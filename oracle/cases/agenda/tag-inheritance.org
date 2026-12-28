@@ -1,0 +1,13 @@
+#+FILETAGS: :all: other
+#+FILETAGS: :secret:
+#+TAGS: { @work(w) @home(h) } laptop
+#+TAGS: phone
+* Parent :a:b:
+** Child :c:
+*** Grandchild with a tag of the parent :a:
+*** Grandchild without tags
+** Private :secret:project:
+*** Child of private
+* Same tag twice :x:x:
+* With a file tag of its own :all:
+* No tag

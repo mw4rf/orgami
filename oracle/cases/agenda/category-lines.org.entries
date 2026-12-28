@@ -1,0 +1,30 @@
+# Written by ./og oracle --update. Do not edit.
+source: category-lines.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 2
+category: third
+priority: 1000
+
+entry: 4
+category: third
+priority: 1000
+
+entry: 5
+category: own
+priority: 1000
+
+entry: 9
+category: own
+priority: 1000
+
+entry: 10
+category: third
+priority: 1000
+
+entry: 13
+category: third
+priority: 1000

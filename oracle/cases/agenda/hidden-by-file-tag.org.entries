@@ -1,0 +1,14 @@
+# Written by ./og oracle --update. Do not edit.
+source: hidden-by-file-tag.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+file-tags: :ARCHIVE:
+
+entry: 2
+keyword: TODO
+state: active
+category: hidden-by-file-tag
+priority: 1000
+inherited-tags: :ARCHIVE:

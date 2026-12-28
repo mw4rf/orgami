@@ -1,0 +1,35 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/demo/demo.org
+profile: sample-preferences
+now: 2026-12-28 09:00
+zone: UTC
+offsets: +0000 +0000
+first: 2026-11-16
+days: 100
+setting: org-tags-column 0
+setting: org-log-done time
+setting: org-log-into-drawer "LOGBOOK"
+setting: org-log-reschedule time
+setting: org-log-redeadline time
+setting: org-clock-into-drawer "LOGBOOK"
+setting: org-blank-before-new-entry ((heading) (plain-list-item))
+setting: org-id-link-to-org-use-id t
+setting: org-startup-folded show2levels
+setting: org-use-property-inheritance ("PELIKAN_CASE_ID" "PELIKAN_INSTANCE_ID")
+setting: org-agenda-skip-scheduled-if-done t
+setting: org-agenda-skip-deadline-if-done t
+
+day: 2026-12-04
+item: scheduled entry=424 line=425 date=2026-12-04 keyword=TODO state=active
+
+day: 2026-12-28
+item: scheduled-reminder entry=424 line=425 date=2026-12-04 days=24 keyword=TODO state=active
+
+day: 2027-01-12
+item: scheduled entry=1146 line=1147 date=2027-01-12 time=14:00 minutes=240 keyword=IMPERATIF state=active
+
+day: 2027-02-14
+item: deadline entry=687 line=688 date=2027-02-14 keyword=EVENT state=active
+
+day: 2027-02-23
+item: scheduled entry=307 line=308 date=2027-02-23 time=13:30 minutes=270 keyword=IMPERATIF state=active

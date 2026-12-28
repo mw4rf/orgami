@@ -1,0 +1,7 @@
+Keyword lines after the first headline.
+* TODO Default keyword above the keyword line
+* WAIT File keyword above the keyword line
+#+TODO: WAIT | OVER
+* WAIT File keyword below the keyword line
+* OVER Done keyword below the keyword line
+* TODO Default keyword below the keyword line

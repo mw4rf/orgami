@@ -1,0 +1,10 @@
+# Written by ./og oracle --update. Do not edit.
+source: category-property-line.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 2
+category: category-property-line
+priority: 1000

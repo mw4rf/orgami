@@ -1,0 +1,58 @@
+# Written by ./og oracle --update. Do not edit.
+source: priorities.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: priorities
+priority: 1000
+
+entry: 2
+category: priorities
+priority: 2000
+
+entry: 3
+category: priorities
+priority: 1000
+
+entry: 4
+category: priorities
+priority: 0
+
+entry: 5
+category: priorities
+priority: -1000
+
+entry: 6
+category: priorities
+priority: 66000
+
+entry: 7
+keyword: TODO
+state: active
+category: priorities
+priority: 2000
+
+entry: 8
+keyword: TODO
+state: active
+category: priorities
+priority: 0
+
+entry: 9
+category: priorities
+priority: 1000
+
+entry: 10
+category: priorities
+priority: 1000
+
+entry: 11
+category: priorities
+priority: 2000
+
+entry: 12
+category: priorities
+priority: 1000

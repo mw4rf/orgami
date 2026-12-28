@@ -1,0 +1,14 @@
+# Written by ./og oracle --update. Do not edit.
+source: category.from.file-name.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: category.from.file-name
+priority: 1000
+
+entry: 2
+category: category.from.file-name
+priority: 1000

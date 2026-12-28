@@ -1,0 +1,18 @@
+* TODO Visible
+SCHEDULED: <2024-02-14 Wed>
+* TODO Archived :ARCHIVE:
+SCHEDULED: <2024-02-14 Wed>
+<2024-02-14 Wed> <2024-02-14 Wed>--<2024-02-15 Thu>
+** TODO Child of archived
+DEADLINE: <2024-02-14 Wed>
+* TODO COMMENT Commented
+SCHEDULED: <2024-02-14 Wed>
+<2024-02-14 Wed>
+** TODO Child of commented
+DEADLINE: <2024-02-14 Wed>
+* COMMENT Commented without keyword
+<2024-02-14 Wed>
+* COMMENTED is a word
+<2024-02-14 Wed>
+* TODO Lower-case tag :archive:
+SCHEDULED: <2024-02-14 Wed>

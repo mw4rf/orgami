@@ -1,0 +1,9 @@
+:PROPERTIES:
+:CATEGORY: drawer
+:END:
+#+CATEGORY: line
+* No property
+* Own
+:PROPERTIES:
+:CATEGORY: own
+:END:

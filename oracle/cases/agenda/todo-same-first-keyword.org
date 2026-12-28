@@ -1,0 +1,5 @@
+#+TODO: SAME OPEN | SHUT
+#+TODO: SAME ELSE | OTHER
+* SAME First keyword of two sequences
+* ELSE Second sequence
+* OTHER Done in the second sequence

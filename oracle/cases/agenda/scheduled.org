@@ -1,0 +1,40 @@
+* TODO Two days ago
+SCHEDULED: <2024-02-12 Mon>
+* TODO Two days ago, with a time
+SCHEDULED: <2024-02-12 Mon 09:00>
+* TODO Today
+SCHEDULED: <2024-02-14 Wed>
+* TODO Today, time range
+SCHEDULED: <2024-02-14 Wed 14:00-15:30>
+* TODO In two days
+SCHEDULED: <2024-02-16 Fri>
+* TODO Two days ago, delay of three days
+SCHEDULED: <2024-02-12 Mon -3d>
+* TODO Two days ago, delay of two days
+SCHEDULED: <2024-02-12 Mon -2d>
+* TODO In one day, delay of two days
+SCHEDULED: <2024-02-15 Thu -2d>
+* TODO Repeated, delay of two days
+SCHEDULED: <2024-02-05 Mon +1w -2d>
+* TODO Repeated, delay of two days on the first only
+SCHEDULED: <2024-02-05 Mon +1w --2d>
+* No keyword, two days ago
+SCHEDULED: <2024-02-12 Mon>
+* DONE Two days ago
+SCHEDULED: <2024-02-12 Mon>
+* DONE Today
+SCHEDULED: <2024-02-14 Wed>
+* DONE In two days
+SCHEDULED: <2024-02-16 Fri>
+* TODO Inactive
+SCHEDULED: [2024-02-14 Wed]
+* TODO 10000 days ago
+SCHEDULED: <1996-09-28 Sat>
+* TODO 10001 days ago
+SCHEDULED: <1996-09-27 Fri>
+* TODO Scheduled two days ago, deadline today
+DEADLINE: <2024-02-14 Wed> SCHEDULED: <2024-02-12 Mon>
+* TODO Scheduled two days ago, deadline in two days
+DEADLINE: <2024-02-16 Fri> SCHEDULED: <2024-02-12 Mon>
+* TODO Two scheduled items
+SCHEDULED: <2024-02-15 Thu> SCHEDULED: <2024-02-17 Sat>

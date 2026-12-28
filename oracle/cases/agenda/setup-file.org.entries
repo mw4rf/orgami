@@ -1,0 +1,29 @@
+# Written by ./og oracle --update. Do not edit.
+source: setup-file.org
+profile: org-defaults
+setting: org-priority-lowest 69
+setting: org-priority-default 67
+active: SHARED HERE
+done: FINISHED THERE
+sequence: sequence SHARED | FINISHED
+sequence: sequence HERE | THERE
+file-tags: :shared:
+
+entry: 3
+keyword: HERE
+state: active
+category: shared
+priority: 2000
+inherited-tags: :shared:
+
+entry: 4
+keyword: SHARED
+state: active
+category: shared
+priority: 2000
+inherited-tags: :shared:
+
+entry: 5
+category: shared
+priority: 2000
+inherited-tags: :shared:

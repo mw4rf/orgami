@@ -1,0 +1,41 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-replaces-profile.org
+profile: sample-preferences
+setting: org-tags-column 0
+setting: org-log-done time
+setting: org-log-into-drawer "LOGBOOK"
+setting: org-log-reschedule time
+setting: org-log-redeadline time
+setting: org-clock-into-drawer "LOGBOOK"
+setting: org-blank-before-new-entry ((heading) (plain-list-item))
+setting: org-id-link-to-org-use-id t
+setting: org-use-property-inheritance ("PELIKAN_CASE_ID" "PELIKAN_INSTANCE_ID")
+setting: org-agenda-skip-scheduled-if-done t
+setting: org-agenda-skip-deadline-if-done t
+active: HERE
+done: THERE
+sequence: sequence HERE | THERE
+
+entry: 2
+keyword: HERE
+state: active
+category: todo-replaces-profile
+priority: 1000
+
+entry: 3
+keyword: THERE
+state: done
+category: todo-replaces-profile
+priority: 1000
+
+entry: 4
+category: todo-replaces-profile
+priority: 1000
+
+entry: 5
+category: todo-replaces-profile
+priority: 1000
+
+entry: 6
+category: todo-replaces-profile
+priority: 1000

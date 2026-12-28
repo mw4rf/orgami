@@ -1,0 +1,27 @@
+* TODO Three days
+<2024-02-13 Tue>--<2024-02-15 Thu>
+* Three days with times
+<2024-02-13 Tue 10:00>--<2024-02-15 Thu 16:00>
+* Same day with times
+<2024-02-14 Wed 10:00>--<2024-02-14 Wed 12:00>
+* Reversed
+<2024-02-15 Thu>--<2024-02-13 Tue>
+* In the title <2024-02-14 Wed>--<2024-02-15 Thu>
+* Longer than the window
+<2024-01-01 Mon>--<2024-12-31 Tue>
+* DONE Done
+<2024-02-14 Wed>--<2024-02-15 Thu>
+* Inactive
+[2024-02-13 Tue]--[2024-02-15 Thu]
+* Time range on the first day
+<2024-02-13 Tue 10:00-11:00>--<2024-02-15 Thu>
+* TODO Scheduled range
+SCHEDULED: <2024-02-13 Tue>--<2024-02-15 Thu>
+* TODO Deadline range
+DEADLINE: <2024-02-15 Thu>--<2024-02-17 Sat>
+* Repeated range
+<2024-02-07 Wed +1w>--<2024-02-08 Thu +1w>
+* Two dashes and a space
+<2024-02-14 Wed> -- <2024-02-15 Thu>
+* 9:30 in the title
+<2024-02-14 Wed>--<2024-02-15 Thu>

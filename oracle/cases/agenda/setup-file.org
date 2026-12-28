@@ -1,0 +1,5 @@
+#+SETUPFILE: setup-file-common.org
+#+TODO: HERE | THERE
+* HERE Keyword of this file
+* SHARED Keyword of the other file
+* TODO Default keyword

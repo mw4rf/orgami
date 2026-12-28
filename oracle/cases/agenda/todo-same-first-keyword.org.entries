@@ -1,0 +1,25 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-same-first-keyword.org
+profile: org-defaults
+active: SAME OPEN SAME ELSE
+done: SHUT OTHER
+sequence: sequence SAME OPEN | SHUT
+sequence: sequence SAME ELSE | OTHER
+
+entry: 3
+keyword: SAME
+state: active
+category: todo-same-first-keyword
+priority: 1000
+
+entry: 4
+keyword: ELSE
+state: active
+category: todo-same-first-keyword
+priority: 1000
+
+entry: 5
+keyword: OTHER
+state: done
+category: todo-same-first-keyword
+priority: 1000

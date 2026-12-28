@@ -13,6 +13,9 @@ final class OracleFiles {
   /** Directory of the syntax family, which holds no {@link OracleCase}. */
   static final String SYNTAX = "cases/syntax";
 
+  /** Directory of the agenda family, which holds no {@link OracleCase} either. */
+  static final String AGENDA = "cases/agenda";
+
   private OracleFiles() {}
 
   static Path directory() {
@@ -24,11 +27,11 @@ final class OracleFiles {
   }
 
   static List<OracleCase> cases() throws IOException {
-    Path syntax = directory().resolve(SYNTAX);
+    List<Path> families = List.of(directory().resolve(SYNTAX), directory().resolve(AGENDA));
     try (Stream<Path> entries = Files.list(directory().resolve("cases"))) {
       return entries
           .filter(Files::isDirectory)
-          .filter(entry -> !entry.equals(syntax))
+          .filter(entry -> !families.contains(entry))
           .sorted()
           .map(OracleCase::new)
           .toList();

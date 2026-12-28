@@ -1,0 +1,124 @@
+# Written by ./og oracle --update. Do not edit.
+source: scheduled.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 7
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 11
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 13
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 15
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 17
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 19
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 21
+category: scheduled
+priority: 1000
+
+entry: 23
+keyword: DONE
+state: done
+category: scheduled
+priority: 1000
+
+entry: 25
+keyword: DONE
+state: done
+category: scheduled
+priority: 1000
+
+entry: 27
+keyword: DONE
+state: done
+category: scheduled
+priority: 1000
+
+entry: 29
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 31
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 33
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 35
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 37
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000
+
+entry: 39
+keyword: TODO
+state: active
+category: scheduled
+priority: 1000

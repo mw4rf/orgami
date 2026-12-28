@@ -1,0 +1,13 @@
+#+CATEGORY: first
+* Between the first and the second line
+#+CATEGORY: second
+* Below the second line
+** Child with a property
+:PROPERTIES:
+:CATEGORY: own
+:END:
+*** Grandchild
+* Below, before the third line
+Text
+#+CATEGORY: third
+* Below the third line

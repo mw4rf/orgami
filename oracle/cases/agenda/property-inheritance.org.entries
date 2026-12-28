@@ -1,0 +1,83 @@
+# Written by ./og oracle --update. Do not edit.
+source: property-inheritance.org
+profile: org-defaults
+setting: org-use-property-inheritance ("Owner" "Drawer" "Add")
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 8
+category: property-inheritance
+priority: 1000
+property: Owner 0 from-line
+property: Drawer 0 from-file-drawer
+property: Add 0 one two
+
+entry: 9
+category: property-inheritance
+priority: 1000
+property: Owner 9 anna
+property: Effort 9 1:00
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 16
+category: property-inheritance
+priority: 1000
+property: Owner 9 anna
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 17
+category: property-inheritance
+priority: 1000
+property: Owner 17 ben
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 21
+category: property-inheritance
+priority: 1000
+property: Owner 17 ben
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 22
+category: property-inheritance
+priority: 1000
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 27
+category: property-inheritance
+priority: 1000
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 28
+category: property-inheritance
+priority: 1000
+property: Owner 28
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 32
+category: property-inheritance
+priority: 1000
+property: Owner 28
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 33
+category: property-inheritance
+priority: 1000
+property: Owner 9 anna and carl
+property: Drawer 9 parent
+property: Add 0 one two three
+
+entry: 37
+category: property-inheritance
+priority: 1000
+property: Owner 9 anna and carl
+property: Drawer 9 parent
+property: Add 0 one two three

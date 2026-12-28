@@ -1,0 +1,10 @@
+* Timestamp
+<%%(diary-float t 3 2)>
+* TODO Scheduled
+SCHEDULED: <%%(diary-float t 3 2)>
+* TODO Deadline
+DEADLINE: <%%(diary-float t 3 2)>
+* Line
+%%(diary-float t 3 2) Second Wednesday
+* Ordinary timestamp
+<2024-02-14 Wed>

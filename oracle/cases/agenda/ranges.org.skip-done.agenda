@@ -1,0 +1,22 @@
+# Written by ./og oracle --update. Do not edit.
+source: ranges.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-14
+days: 1
+setting: org-agenda-skip-timestamp-if-done t
+
+day: 2024-02-14
+item: range entry=26 line=27 part=1/2 time=09:30
+item: range entry=5 line=6 time=10:00 minutes=120
+item: scheduled-reminder entry=18 line=19 date=2024-02-13 days=1 keyword=TODO state=active
+item: range entry=1 line=2 part=2/3 keyword=TODO state=active
+item: range entry=3 line=4 part=2/3
+item: range entry=9 line=9 part=1/2
+item: range entry=10 line=11 part=45/366
+item: range entry=16 line=17 part=2/3
+item: range entry=18 line=19 part=2/3 keyword=TODO state=active
+item: timestamp entry=24 line=25 date=2024-02-14
+item: deadline-warning entry=20 line=21 date=2024-02-15 days=1 keyword=TODO state=active

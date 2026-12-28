@@ -1,0 +1,37 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-without-bar.org
+profile: org-defaults
+active: ANNA DRAFT REVIEW
+done: BEN FINAL
+sequence: type ANNA | BEN
+sequence: sequence DRAFT REVIEW | FINAL
+
+entry: 3
+keyword: DRAFT
+state: active
+category: todo-without-bar
+priority: 1000
+
+entry: 4
+keyword: REVIEW
+state: active
+category: todo-without-bar
+priority: 1000
+
+entry: 5
+keyword: FINAL
+state: done
+category: todo-without-bar
+priority: 1000
+
+entry: 6
+keyword: ANNA
+state: active
+category: todo-without-bar
+priority: 1000
+
+entry: 7
+keyword: BEN
+state: done
+category: todo-without-bar
+priority: 1000

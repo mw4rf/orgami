@@ -1,0 +1,7 @@
+#+TODO: DRAFT REVIEW FINAL
+#+TYP_TODO: ANNA BEN
+* DRAFT First of a sequence without bar
+* REVIEW Middle of a sequence without bar
+* FINAL Last of a sequence without bar
+* ANNA First of a type set without bar
+* BEN Last of a type set without bar

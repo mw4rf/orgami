@@ -1,0 +1,18 @@
+# Written by ./og oracle --update. Do not edit.
+source: log-mode.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-12
+days: 3
+log-mode: closed
+
+day: 2024-02-12
+item: scheduled entry=1 line=2 date=2024-02-12 keyword=DONE state=done
+
+day: 2024-02-13
+item: closed entry=1 line=2 time=10:00
+item: closed entry=5 line=6 time=11:00
+item: closed entry=7 line=9 time=12:00
+item: closed entry=3 line=4

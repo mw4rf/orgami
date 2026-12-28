@@ -1,0 +1,70 @@
+# Written by ./og oracle --update. Do not edit.
+source: ranges.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: ranges
+priority: 1000
+
+entry: 3
+category: ranges
+priority: 1000
+
+entry: 5
+category: ranges
+priority: 1000
+
+entry: 7
+category: ranges
+priority: 1000
+
+entry: 9
+category: ranges
+priority: 1000
+
+entry: 10
+category: ranges
+priority: 1000
+
+entry: 12
+keyword: DONE
+state: done
+category: ranges
+priority: 1000
+
+entry: 14
+category: ranges
+priority: 1000
+
+entry: 16
+category: ranges
+priority: 1000
+
+entry: 18
+keyword: TODO
+state: active
+category: ranges
+priority: 1000
+
+entry: 20
+keyword: TODO
+state: active
+category: ranges
+priority: 1000
+
+entry: 22
+category: ranges
+priority: 1000
+
+entry: 24
+category: ranges
+priority: 1000
+
+entry: 26
+category: ranges
+priority: 1000

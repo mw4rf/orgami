@@ -1,0 +1,58 @@
+# Written by ./og oracle --update. Do not edit.
+source: hidden.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: hidden
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: hidden
+priority: 1000
+tags: :ARCHIVE:
+archived: yes
+
+entry: 6
+keyword: TODO
+state: active
+category: hidden
+priority: 1000
+inherited-tags: :ARCHIVE:
+archived: yes
+
+entry: 8
+keyword: TODO
+state: active
+category: hidden
+priority: 1000
+commented: yes
+
+entry: 11
+keyword: TODO
+state: active
+category: hidden
+priority: 1000
+commented: yes
+
+entry: 13
+category: hidden
+priority: 1000
+commented: yes
+
+entry: 15
+category: hidden
+priority: 1000
+
+entry: 17
+keyword: TODO
+state: active
+category: hidden
+priority: 1000
+tags: :archive:

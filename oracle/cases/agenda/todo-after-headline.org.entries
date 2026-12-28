@@ -1,0 +1,32 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-after-headline.org
+profile: org-defaults
+active: WAIT
+done: OVER
+sequence: sequence WAIT | OVER
+
+entry: 2
+category: todo-after-headline
+priority: 1000
+
+entry: 3
+keyword: WAIT
+state: active
+category: todo-after-headline
+priority: 1000
+
+entry: 5
+keyword: WAIT
+state: active
+category: todo-after-headline
+priority: 1000
+
+entry: 6
+keyword: OVER
+state: done
+category: todo-after-headline
+priority: 1000
+
+entry: 7
+category: todo-after-headline
+priority: 1000

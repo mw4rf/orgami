@@ -1,0 +1,6 @@
+#+TODO: HERE | THERE
+* HERE Active in the file
+* THERE Done in the file
+* TODO In the profile only
+* DONE In the profile only
+* IMPERATIF In the sample preferences only

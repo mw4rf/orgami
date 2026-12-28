@@ -1,0 +1,59 @@
+# Written by ./og oracle --update. Do not edit.
+source: tag-inheritance.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+file-tags: :all:other:secret:
+offered-tags: { @work(w) @home(h) } laptop \\n phone
+
+entry: 5
+category: tag-inheritance
+priority: 1000
+tags: :a:b:
+inherited-tags: :all:other:secret:
+
+entry: 6
+category: tag-inheritance
+priority: 1000
+tags: :c:
+inherited-tags: :all:other:secret:a:b:
+
+entry: 7
+category: tag-inheritance
+priority: 1000
+tags: :a:
+inherited-tags: :all:other:secret:b:c:
+
+entry: 8
+category: tag-inheritance
+priority: 1000
+inherited-tags: :all:other:secret:a:b:c:
+
+entry: 9
+category: tag-inheritance
+priority: 1000
+tags: :secret:project:
+inherited-tags: :all:other:a:b:
+
+entry: 10
+category: tag-inheritance
+priority: 1000
+inherited-tags: :all:other:a:b:secret:project:
+
+entry: 11
+category: tag-inheritance
+priority: 1000
+tags: :x:
+inherited-tags: :all:other:secret:
+
+entry: 12
+category: tag-inheritance
+priority: 1000
+tags: :all:
+inherited-tags: :other:secret:
+
+entry: 13
+category: tag-inheritance
+priority: 1000
+inherited-tags: :all:other:secret:

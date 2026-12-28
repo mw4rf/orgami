@@ -1,0 +1,14 @@
+#+SEQ_TODO: ASK ANSWER | CLOSED
+#+TODO: OPEN BOTH | SHUT
+#+TYP_TODO: ANNA BEN | GONE
+#+TODO: NEW | BOTH OLD
+* ASK From SEQ_TODO, written first
+* CLOSED Done in SEQ_TODO
+* OPEN From the first TODO line
+* BOTH Active in the first TODO line, done in the second
+* SHUT Done in the first TODO line
+* ANNA From TYP_TODO
+* GONE Done in TYP_TODO
+* NEW From the second TODO line
+* OLD Done in the second TODO line
+* TODO Declared nowhere in the file

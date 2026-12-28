@@ -1,0 +1,20 @@
+* TODO Scheduled before the change of March
+SCHEDULED: <2024-03-29 Fri>
+* TODO Deadline after the change of March
+DEADLINE: <2024-04-02 Tue>
+* TODO Daily at an hour that does not exist
+SCHEDULED: <2024-03-30 Sat 02:30 +1d>
+* At an hour that does not exist
+<2024-03-31 Sun 02:30-03:30>
+* Range over the change of March
+<2024-03-30 Sat>--<2024-04-01 Mon>
+* TODO Scheduled before the change of October
+SCHEDULED: <2024-10-25 Fri>
+* TODO Deadline after the change of October
+DEADLINE: <2024-10-29 Tue>
+* At an hour that exists twice
+<2024-10-27 Sun 02:30-03:30>
+* Weekly over both changes
+<2024-03-24 Sun 23:30 +1w>
+* Range over the change of October
+<2024-10-26 Sat>--<2024-10-28 Mon>

@@ -12,6 +12,7 @@ expected result (`plan/TESTING.md` §4, DEC-014).
 |---|---|
 | `cases/<name>/` | one case of the operations family, see "Adding a case" |
 | `cases/syntax/` | the syntax family: the headlines Emacs sees, see "Syntax family" |
+| `cases/agenda/` | the agenda family: what entries mean and what the agenda lists, see "Agenda family" |
 | `cases/versions.txt` | the build that produced the expectations |
 | `org-defaults.txt` | Org's default value of each variable of `plan/CONFIG.md` §12 |
 | `profiles/` | preferences under which cases run |
@@ -55,7 +56,7 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 
 ## Adding a case
 
-1. Create `cases/<name>/`; the name uses `a-z`, `0-9` and hyphens. `syntax` is taken.
+1. Create `cases/<name>/`; the name uses `a-z`, `0-9` and hyphens. `syntax` and `agenda` are taken.
 2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017).
 3. Write `case.el`, one property list, read as data and never evaluated:
 
@@ -153,6 +154,131 @@ records it, empty when it finds nothing. In this Org the two differ on:
 The parser reads priorities and planning keywords under the `case-fold-search` of its caller. With
 Emacs's default, t, it accepts `[#a]`, and takes `deadline: <…>` for a `CLOSED` item. Dumps are made
 with nil, as the other readers do; a test of the harness records the difference.
+
+## Agenda family
+
+Two dumps say what Org understands beyond syntax. `*.entries` gives the state, category, priority,
+tags and properties of each entry; `*.agenda` gives what the agenda lists for some days. The
+sources are the Org files of `fixtures/` and of `cases/agenda/`; the dumps of a fixture are in
+`cases/agenda/fixtures/`. Entries are named by line number: no title or body text is dumped.
+
+To add a source:
+
+1. Write `cases/agenda/<name>.org`, synthetic, with titles that say what each headline shows. Its
+   entries are dumped under `org-defaults` without more.
+2. For another profile, settings or an agenda, add a run to `cases/agenda/runs.el`. It is data,
+   never evaluated. A run without `:now` dumps the entries, a run with `:now` the agenda.
+
+   ```elisp
+   (:source "scheduled.org"
+    :name "skip-done"                      ; optional: tells the runs of a source apart
+    :profile org-defaults
+    :settings "agenda.skip_scheduled_if_done = true" ; optional TOML, on top of the profile
+    :now "2024-02-14 10:00"                ; frozen time; "today" comes from it
+    :first "2024-02-10" :days 14
+    :zone "CET-1CEST,M3.5.0,M10.5.0/3"     ; optional POSIX rule, UTC by default
+    :log (closed))                         ; optional: log mode; only `closed' is supported
+   ```
+
+   `:properties ("Owner" "Effort")` replaces, for a run of the entries, the properties to dump; by
+   default they are those that the settings declare inheritable.
+3. Run `./og oracle --update` and read the dump: `scheduled.org.skip-done.agenda`.
+
+In Java, `AgendaRun.all()` gives the runs, `entriesDump()` an `EntriesDump` and `agendaDump()` an
+`AgendaDump`. A run without its dump fails `./og check`.
+
+The settings of `plan/CONFIG.md` that only matter here are translated by
+`orgami-oracle-agenda-settings` (`lisp/orgami-oracle-agenda.el`), so that the operations family is
+not affected. `agenda.skip_timestamp_if_done` is known to the oracle only: `plan/CONFIG.md` §7 has no
+such key yet.
+
+### Format of the entries
+
+Same syntax and escapes as the syntax family.
+
+```
+source: example.org
+profile: org-defaults
+setting: org-priority-lowest 69
+active: TODO WAIT
+done: DONE
+sequence: sequence TODO WAIT | DONE
+log: WAIT note time
+file-tags: :garden:
+offered-tags: { @work(w) @home(h) }
+
+entry: 7
+keyword: WAIT
+state: active
+category: house
+priority: 3000
+tags: :plants:
+inherited-tags: :garden:
+property: Owner 3 anna
+```
+
+| Field | Value |
+|---|---|
+| `setting` | each Org variable of the settings whose value in this file is not Org's default, in Lisp notation: the profile, the run and the lines of the file together. Keywords have their own fields |
+| `active`, `done` | keywords in force, in Org's order; a keyword of two sequences may be repeated |
+| `sequence` | `sequence` or `type`, active keywords, bar, done keywords; without a bar in the file, the last keyword is after it. `done` decides, not this line: see `todo-only-active.org` and `todo-several-lines.org` |
+| `log` | keyword, what is recorded on entering, on leaving: `none`, `time` or `note` |
+| `file-tags`, `offered-tags` | `#+FILETAGS:` as read; tags offered, in the notation of `#+TAGS:` |
+| `entry` | line of the headline |
+| `state` | `active` or `done`, with a keyword only |
+| `priority` | the number Org sorts by: 1000 × (lowest − priority), where A is 65 |
+| `tags`, `inherited-tags` | own tags; tags of the file then of the ancestors, without the own ones |
+| `archived`, `commented` | `yes` when the entry or an ancestor is |
+| `property` | name, line of the headline that holds it (0: the file), value. Inheritance applies only if declared. Values are left out for fixtures |
+
+### Format of the agenda
+
+```
+source: example.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-10
+days: 14
+
+day: 2024-02-14
+item: scheduled-reminder entry=1 line=2 date=2024-02-12 days=2 keyword=TODO state=active
+item: timestamp entry=5 line=6 date=2024-02-14 time=10:00 minutes=90
+```
+
+`setting` lines follow the header, as above. `offsets` gives the offsets from UTC that Emacs computes
+for the first and the last day, which show that the zone is in force. Days without items are left out; items are in the
+order of the agenda, under Org's default sorting. They are read from the text properties of the
+agenda buffer, not from its text.
+
+| Kind | Listed because of |
+|---|---|
+| `scheduled`, `deadline` | the date itself, or a repeat after today |
+| `scheduled-reminder` | today: scheduled earlier |
+| `deadline-warning`, `deadline-overdue` | today: before, after the deadline |
+| `timestamp` | an active timestamp that is not in the planning line, or its repeat |
+| `range` | a day between two active timestamps joined by `--` |
+| `closed` | log mode |
+| `sexp` | a `%%(…)` line |
+
+| Value | Meaning |
+|---|---|
+| `entry`, `line` | line of the headline, line of the timestamp |
+| `date` | date written in the timestamp, even when the day is a repeat |
+| `days` | distance from today of a reminder, a warning or an overdue deadline |
+| `part` | which day of a range of several days |
+| `time`, `minutes` | time of day and length; see `timestamps.org` for a time in the title |
+| `keyword`, `state` | as in the entries |
+| `diary=yes` | the date comes from a diary sexp, which orgami does not evaluate (`plan/PLAN.md` §4) |
+
+Not dumped: titles, the text of the line, its category, tags and priority (join with the entries on
+`entry`), the time grid, and the other blocks of the agenda (TODO lists, searches).
+
+### Reproducibility
+
+All runs share one Emacs process. Each starts from Org's initial settings, sets its own clock and
+zone, and gives the same dump as when it runs alone.
 
 ## Adding a setting
 

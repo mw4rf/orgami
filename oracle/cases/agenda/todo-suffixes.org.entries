@@ -1,0 +1,64 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-suffixes.org
+profile: org-defaults
+active: PLAIN KEY TIME NOTE BOTH LEAVE
+done: END STOP
+sequence: sequence PLAIN KEY TIME NOTE BOTH LEAVE | END STOP
+log: TIME time none
+log: NOTE note none
+log: BOTH note time
+log: LEAVE none time
+log: END time none
+log: STOP note note
+
+entry: 2
+keyword: PLAIN
+state: active
+category: todo-suffixes
+priority: 1000
+
+entry: 3
+keyword: KEY
+state: active
+category: todo-suffixes
+priority: 1000
+
+entry: 4
+keyword: TIME
+state: active
+category: todo-suffixes
+priority: 1000
+
+entry: 5
+keyword: NOTE
+state: active
+category: todo-suffixes
+priority: 1000
+
+entry: 6
+keyword: BOTH
+state: active
+category: todo-suffixes
+priority: 1000
+
+entry: 7
+keyword: LEAVE
+state: active
+category: todo-suffixes
+priority: 1000
+
+entry: 8
+keyword: END
+state: done
+category: todo-suffixes
+priority: 1000
+
+entry: 9
+keyword: STOP
+state: done
+category: todo-suffixes
+priority: 1000
+
+entry: 10
+category: todo-suffixes
+priority: 1000

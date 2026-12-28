@@ -1,0 +1,13 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-empty.org
+profile: org-defaults
+active:
+done:
+
+entry: 2
+category: todo-empty
+priority: 1000
+
+entry: 3
+category: todo-empty
+priority: 1000

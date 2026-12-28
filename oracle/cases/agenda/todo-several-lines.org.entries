@@ -1,0 +1,67 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-several-lines.org
+profile: org-defaults
+active: ANNA BEN OPEN NEW ASK ANSWER
+done: GONE SHUT BOTH OLD CLOSED
+sequence: type ANNA BEN | GONE
+sequence: sequence OPEN BOTH | SHUT
+sequence: sequence NEW | BOTH OLD
+sequence: sequence ASK ANSWER | CLOSED
+
+entry: 5
+keyword: ASK
+state: active
+category: todo-several-lines
+priority: 1000
+
+entry: 6
+keyword: CLOSED
+state: done
+category: todo-several-lines
+priority: 1000
+
+entry: 7
+keyword: OPEN
+state: active
+category: todo-several-lines
+priority: 1000
+
+entry: 8
+keyword: BOTH
+state: done
+category: todo-several-lines
+priority: 1000
+
+entry: 9
+keyword: SHUT
+state: done
+category: todo-several-lines
+priority: 1000
+
+entry: 10
+keyword: ANNA
+state: active
+category: todo-several-lines
+priority: 1000
+
+entry: 11
+keyword: GONE
+state: done
+category: todo-several-lines
+priority: 1000
+
+entry: 12
+keyword: NEW
+state: active
+category: todo-several-lines
+priority: 1000
+
+entry: 13
+keyword: OLD
+state: done
+category: todo-several-lines
+priority: 1000
+
+entry: 14
+category: todo-several-lines
+priority: 1000

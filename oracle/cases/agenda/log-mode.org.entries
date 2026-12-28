@@ -1,0 +1,44 @@
+# Written by ./og oracle --update. Do not edit.
+source: log-mode.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: DONE
+state: done
+category: log-mode
+priority: 1000
+
+entry: 3
+keyword: DONE
+state: done
+category: log-mode
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: log-mode
+priority: 1000
+
+entry: 7
+keyword: DONE
+state: done
+category: log-mode
+priority: 1000
+
+entry: 10
+keyword: DONE
+state: done
+category: log-mode
+priority: 1000
+tags: :ARCHIVE:
+archived: yes
+
+entry: 12
+keyword: TODO
+state: active
+category: log-mode
+priority: 1000

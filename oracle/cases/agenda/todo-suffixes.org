@@ -1,0 +1,10 @@
+#+TODO: PLAIN KEY(k) TIME(!) NOTE(n@) BOTH(b@/!) LEAVE(/!) | END(x!) STOP(@/@)
+* PLAIN No suffix
+* KEY Key only
+* TIME Time on entering
+* NOTE Key and note
+* BOTH Note on entering, time on leaving
+* LEAVE Time on leaving
+* END Done, key and time
+* STOP Done, notes
+* KEY(k) The suffix is not part of the keyword

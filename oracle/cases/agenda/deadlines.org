@@ -1,0 +1,44 @@
+* TODO Two days ago
+DEADLINE: <2024-02-12 Mon>
+* TODO Two days ago, with a time
+DEADLINE: <2024-02-12 Mon 09:00>
+* TODO Today, with a time
+DEADLINE: <2024-02-14 Wed 09:00>
+* TODO In two days, time range
+DEADLINE: <2024-02-16 Fri 09:00-12:00>
+* TODO In five days
+DEADLINE: <2024-02-19 Mon>
+* TODO In six days
+DEADLINE: <2024-02-20 Tue>
+* TODO In fourteen days
+DEADLINE: <2024-02-28 Wed>
+* TODO In fifteen days
+DEADLINE: <2024-02-29 Thu>
+* TODO In three days, warning of three days
+DEADLINE: <2024-02-17 Sat -3d>
+* TODO In four days, warning of three days
+DEADLINE: <2024-02-18 Sun -3d>
+* TODO In one day, warning of zero days
+DEADLINE: <2024-02-15 Thu -0d>
+* TODO In thirty days, warning of one month
+DEADLINE: <2024-03-15 Fri -1m>
+* TODO In thirty-one days, warning of one month
+DEADLINE: <2024-03-16 Sat -1m>
+* TODO In twenty-one days, warning of three weeks
+DEADLINE: <2024-03-06 Wed -3w>
+* TODO Nine days ago, repeated, warning of one day
+DEADLINE: <2024-02-05 Mon +1w -1d>
+* No keyword, in two days
+DEADLINE: <2024-02-16 Fri>
+* DONE Two days ago
+DEADLINE: <2024-02-12 Mon>
+* DONE Today
+DEADLINE: <2024-02-14 Wed>
+* DONE In two days
+DEADLINE: <2024-02-16 Fri>
+* TODO Inactive
+DEADLINE: [2024-02-14 Wed]
+* TODO 10000 days ago
+DEADLINE: <1996-09-28 Sat>
+* TODO 10001 days ago
+DEADLINE: <1996-09-27 Fri>

@@ -1,0 +1,29 @@
+# Written by ./og oracle --update. Do not edit.
+source: priorities-in-file.org
+profile: org-defaults
+setting: org-priority-highest 1
+setting: org-priority-lowest 9
+setting: org-priority-default 3
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: priorities-in-file
+priority: 8000
+
+entry: 3
+category: priorities-in-file
+priority: 6000
+
+entry: 4
+category: priorities-in-file
+priority: 8000
+
+entry: 5
+category: priorities-in-file
+priority: 0
+
+entry: 6
+category: priorities-in-file
+priority: -56000

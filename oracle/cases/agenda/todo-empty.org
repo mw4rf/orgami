@@ -1,0 +1,3 @@
+#+TODO:
+* TODO Default keyword, the line is empty
+* DONE Default keyword, the line is empty

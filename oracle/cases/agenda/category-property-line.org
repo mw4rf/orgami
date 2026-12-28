@@ -1,0 +1,2 @@
+#+PROPERTY: CATEGORY from-property-line
+* No property

@@ -1,0 +1,136 @@
+# Written by ./og oracle --update. Do not edit.
+source: deadlines.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 7
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 11
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 13
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 15
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 17
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 19
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 21
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 23
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 25
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 27
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 29
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 31
+category: deadlines
+priority: 1000
+
+entry: 33
+keyword: DONE
+state: done
+category: deadlines
+priority: 1000
+
+entry: 35
+keyword: DONE
+state: done
+category: deadlines
+priority: 1000
+
+entry: 37
+keyword: DONE
+state: done
+category: deadlines
+priority: 1000
+
+entry: 39
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 41
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000
+
+entry: 43
+keyword: TODO
+state: active
+category: deadlines
+priority: 1000

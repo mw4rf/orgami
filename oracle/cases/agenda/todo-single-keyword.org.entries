@@ -1,0 +1,12 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-single-keyword.org
+profile: org-defaults
+active:
+done: ONLY
+sequence: sequence | ONLY
+
+entry: 2
+keyword: ONLY
+state: done
+category: todo-single-keyword
+priority: 1000

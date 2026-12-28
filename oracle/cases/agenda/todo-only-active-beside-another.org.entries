@@ -1,0 +1,19 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-only-active-beside-another.org
+profile: org-defaults
+active: OPEN LATER ASK
+done: ANSWERED
+sequence: sequence OPEN LATER |
+sequence: sequence ASK | ANSWERED
+
+entry: 3
+keyword: LATER
+state: active
+category: todo-only-active-beside-another
+priority: 1000
+
+entry: 4
+keyword: ANSWERED
+state: done
+category: todo-only-active-beside-another
+priority: 1000

@@ -1,0 +1,22 @@
+* TODO Planning-shaped line below a paragraph
+Text.
+CLOSED: [2024-02-13 Tue 10:00] DEADLINE: <2024-02-20 Tue> SCHEDULED: <2024-02-12 Mon>
+* TODO The same line in planning position
+CLOSED: [2024-02-13 Tue 10:00] DEADLINE: <2024-02-20 Tue> SCHEDULED: <2024-02-12 Mon>
+* TODO Below a blank line
+
+SCHEDULED: <2024-02-12 Mon>
+* TODO Below the property drawer
+:PROPERTIES:
+:Key: value
+:END:
+DEADLINE: <2024-02-20 Tue 09:00>
+* TODO Second planning line
+SCHEDULED: <2024-02-12 Mon>
+DEADLINE: <2024-02-20 Tue>
+* TODO Repeated, in the body
+Text.
+SCHEDULED: <2024-02-05 Mon +1w>
+* DONE Done entry
+Text.
+DEADLINE: <2024-02-20 Tue> SCHEDULED: <2024-02-12 Mon>

@@ -1,0 +1,102 @@
+# Written by ./og oracle --update. Do not edit.
+source: repeaters.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 7
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 11
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 13
+category: repeaters
+priority: 1000
+
+entry: 15
+category: repeaters
+priority: 1000
+
+entry: 17
+category: repeaters
+priority: 1000
+
+entry: 19
+category: repeaters
+priority: 1000
+
+entry: 21
+category: repeaters
+priority: 1000
+
+entry: 23
+keyword: DONE
+state: done
+category: repeaters
+priority: 1000
+
+entry: 25
+keyword: DONE
+state: done
+category: repeaters
+priority: 1000
+
+entry: 27
+keyword: DONE
+state: done
+category: repeaters
+priority: 1000
+
+entry: 29
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 31
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 33
+keyword: TODO
+state: active
+category: repeaters
+priority: 1000
+
+entry: 35
+category: repeaters
+priority: 1000

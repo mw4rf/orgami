@@ -1,0 +1,30 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-sexps.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: diary-sexps
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: diary-sexps
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: diary-sexps
+priority: 1000
+
+entry: 7
+category: diary-sexps
+priority: 1000
+
+entry: 9
+category: diary-sexps
+priority: 1000

@@ -1,0 +1,38 @@
+<2024-02-14 Wed> before the first headline
+* In the title <2024-02-14 Wed>
+* In the body
+Text <2024-02-14 Wed 10:00> text.
+* TODO With a keyword
+<2024-02-14 Wed 10:00-11:30>
+* DONE With a done keyword
+<2024-02-14 Wed>
+* Two on the same day
+<2024-02-14 Wed 08:00> and <2024-02-14 Wed 18:00>
+* Two on different days
+<2024-02-13 Tue>
+<2024-02-15 Thu>
+* Yesterday is not carried forward
+<2024-02-13 Tue>
+* Inactive [2024-02-14 Wed]
+[2024-02-14 Wed 10:00]
+* Meeting at 9:30, time in the title
+<2024-02-14 Wed>
+* Meeting at 9:30, time in both
+<2024-02-14 Wed 11:00>
+* TODO Scheduled, 9:30-10:15 in the title
+SCHEDULED: <2024-02-14 Wed>
+* Without day name
+<2024-02-14>
+* With a French day name
+<2024-02-14 mer. 10:00>
+* With a wrong day name
+<2024-02-14 Sun>
+* With a warning cookie
+<2024-02-16 Fri -2d>
+* TODO Scheduled and in the body, same day
+SCHEDULED: <2024-02-14 Wed>
+<2024-02-14 Wed>
+* Time past midnight
+<2024-02-14 Wed 22:00-01:00>
+* One digit for the hour
+<2024-02-14 Wed 9:00>

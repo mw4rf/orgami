@@ -1,0 +1,14 @@
+# Written by ./og oracle --update. Do not edit.
+source: category-file-drawer.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 5
+category: drawer
+priority: 1000
+
+entry: 6
+category: own
+priority: 1000

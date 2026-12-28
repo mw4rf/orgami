@@ -1,0 +1,55 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/demo/demo.org
+profile: org-defaults
+now: 2026-12-28 09:00
+zone: UTC
+offsets: +0000 +0000
+first: 2026-11-16
+days: 100
+setting: org-startup-folded show2levels
+
+day: 2026-11-19
+item: deadline entry=693 line=694 date=2026-11-19 time=09:00 minutes=180
+
+day: 2026-11-25
+item: scheduled entry=1425 line=1426 date=2026-11-25 keyword=DONE state=done
+
+day: 2026-11-26
+item: deadline entry=1425 line=1426 date=2026-11-26 keyword=DONE state=done
+
+day: 2026-12-01
+item: scheduled entry=78 line=79 date=2026-12-01
+
+day: 2026-12-02
+item: scheduled entry=70 line=71 date=2026-12-02
+
+day: 2026-12-04
+item: scheduled entry=1411 line=1412 date=2026-12-04 time=09:00 minutes=180
+item: scheduled entry=424 line=425 date=2026-12-04 keyword=TODO state=active
+
+day: 2026-12-28
+item: scheduled-reminder entry=1128 line=1129 date=2024-11-22 days=766
+item: scheduled-reminder entry=1218 line=1219 date=2025-01-03 days=724
+item: scheduled-reminder entry=289 line=290 date=2025-01-20 days=707
+item: deadline-overdue entry=289 line=290 date=2025-01-20 days=707
+item: scheduled-reminder entry=884 line=885 date=2026-02-23 days=308
+item: scheduled-reminder entry=564 line=565 date=2026-09-07 days=112
+item: scheduled-reminder entry=1435 line=1436 date=2026-09-07 days=112
+item: scheduled-reminder entry=551 line=552 date=2026-10-08 days=81
+item: scheduled-reminder entry=94 line=95 date=2026-10-16 days=73
+item: scheduled-reminder entry=178 line=179 date=2026-11-09 days=49
+item: scheduled-reminder entry=78 line=79 date=2026-12-01 days=27
+item: scheduled-reminder entry=70 line=71 date=2026-12-02 days=26
+item: scheduled-reminder entry=424 line=425 date=2026-12-04 days=24 keyword=TODO state=active
+item: scheduled-reminder entry=1411 line=1412 date=2026-12-04 days=24
+item: deadline-overdue entry=564 line=565 date=2026-09-16 days=103
+item: deadline-overdue entry=693 line=694 date=2026-11-19 days=39
+
+day: 2027-01-12
+item: scheduled entry=1146 line=1147 date=2027-01-12 time=14:00 minutes=240
+
+day: 2027-02-14
+item: deadline entry=687 line=688 date=2027-02-14
+
+day: 2027-02-23
+item: scheduled entry=307 line=308 date=2027-02-23 time=13:30 minutes=270

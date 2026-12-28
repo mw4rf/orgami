@@ -69,9 +69,9 @@ cp "$here/../fixtures/demo/preferences.toml" "$work/profiles/sample-preferences.
 for directory in "$here"/cases/*/; do
   [ -d "$directory" ] || die "no case in $here/cases"
   name=$(basename "$directory")
-  # The other family has a layout of its own.
-  [ "$name" != syntax ] || continue
+  # The other families have a layout of their own.
   case $name in
+    syntax | agenda) continue ;;
     *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
   esac
   mkdir "$work/cases/$name"
@@ -92,6 +92,11 @@ syntax=$here/cases/syntax
 copy_sources "$syntax" "$work/syntax"
 copy_sources "$here/../fixtures" "$work/syntax/fixtures"
 cp "$syntax/profiles.txt" "$work/syntax/"
+
+agenda=$here/cases/agenda
+copy_sources "$agenda" "$work/agenda"
+copy_sources "$here/../fixtures" "$work/agenda/fixtures"
+cp "$agenda/runs.el" "$work/agenda/"
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
 run_emacs() {
@@ -125,6 +130,7 @@ done <"$work/out/runs.txt"
 while read -r profile; do
   run_emacs syntax "$profile"
 done <"$work/out/syntax-profiles.txt"
+run_emacs agenda
 
 # Compares a produced file with the committed one, both possibly absent, and reports or replaces.
 differences=0
@@ -181,9 +187,20 @@ while IFS= read -r file; do
   compare "$work/out/syntax/$file" "$syntax/$file"
 done <"$work/dumps.txt"
 
+# The agenda family: the meaning of the entries and what the agenda lists.
+for directory in "$work/out/agenda" "$agenda"; do
+  (cd "$directory" && find . -type f \( -name '*.entries' -o -name '*.agenda' \))
+done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
+agenda_dumps=0
+while IFS= read -r file; do
+  agenda_dumps=$((agenda_dumps + 1))
+  compare "$work/out/agenda/$file" "$agenda/$file"
+done <"$work/dumps.txt"
+checked="$runs case(s), $dumps syntax dump(s) and $agenda_dumps agenda dump(s)"
+
 if $update; then
   compare "$work/out/versions.txt" "$here/cases/versions.txt"
-  echo "oracle: $runs case(s) and $dumps syntax dump(s) regenerated, $differences file(s) changed"
+  echo "oracle: $checked regenerated, $differences file(s) changed"
   exit 0
 fi
 
@@ -203,7 +220,7 @@ if [ "$differences" -gt 0 ]; then
   exit 1
 fi
 if $mismatch; then
-  echo "oracle: $runs case(s) and $dumps syntax dump(s), no difference, but on another build (warning only)"
+  echo "oracle: $checked, no difference, but on another build (warning only)"
 else
-  echo "oracle: $runs case(s) and $dumps syntax dump(s), no difference"
+  echo "oracle: $checked, no difference"
 fi

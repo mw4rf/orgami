@@ -1,0 +1,86 @@
+# Written by ./og oracle --update. Do not edit.
+source: timestamps.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 2
+category: timestamps
+priority: 1000
+
+entry: 3
+category: timestamps
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: timestamps
+priority: 1000
+
+entry: 7
+keyword: DONE
+state: done
+category: timestamps
+priority: 1000
+
+entry: 9
+category: timestamps
+priority: 1000
+
+entry: 11
+category: timestamps
+priority: 1000
+
+entry: 14
+category: timestamps
+priority: 1000
+
+entry: 16
+category: timestamps
+priority: 1000
+
+entry: 18
+category: timestamps
+priority: 1000
+
+entry: 20
+category: timestamps
+priority: 1000
+
+entry: 22
+keyword: TODO
+state: active
+category: timestamps
+priority: 1000
+
+entry: 24
+category: timestamps
+priority: 1000
+
+entry: 26
+category: timestamps
+priority: 1000
+
+entry: 28
+category: timestamps
+priority: 1000
+
+entry: 30
+category: timestamps
+priority: 1000
+
+entry: 32
+keyword: TODO
+state: active
+category: timestamps
+priority: 1000
+
+entry: 35
+category: timestamps
+priority: 1000
+
+entry: 37
+category: timestamps
+priority: 1000

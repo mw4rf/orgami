@@ -1,0 +1,16 @@
+* DONE Closed with a time
+CLOSED: [2024-02-13 Tue 10:00] SCHEDULED: <2024-02-12 Mon>
+* DONE Closed without a time
+CLOSED: [2024-02-13 Tue]
+* TODO Active keyword but closed
+CLOSED: [2024-02-13 Tue 11:00]
+* DONE Closed line in the body
+Text.
+CLOSED: [2024-02-13 Tue 12:00]
+* DONE Archived :ARCHIVE:
+CLOSED: [2024-02-13 Tue 13:00]
+* TODO Clock and state
+:LOGBOOK:
+CLOCK: [2024-02-13 Tue 14:00]--[2024-02-13 Tue 15:00] =>  1:00
+- State "DONE"       from "TODO"       [2024-02-13 Tue 16:00]
+:END:

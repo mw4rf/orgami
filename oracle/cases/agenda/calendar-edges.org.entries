@@ -1,0 +1,60 @@
+# Written by ./og oracle --update. Do not edit.
+source: calendar-edges.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: calendar-edges
+priority: 1000
+
+entry: 3
+category: calendar-edges
+priority: 1000
+
+entry: 5
+category: calendar-edges
+priority: 1000
+
+entry: 7
+category: calendar-edges
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: calendar-edges
+priority: 1000
+
+entry: 11
+category: calendar-edges
+priority: 1000
+
+entry: 13
+category: calendar-edges
+priority: 1000
+
+entry: 15
+category: calendar-edges
+priority: 1000
+
+entry: 17
+category: calendar-edges
+priority: 1000
+
+entry: 19
+category: calendar-edges
+priority: 1000
+
+entry: 21
+keyword: TODO
+state: active
+category: calendar-edges
+priority: 1000
+
+entry: 23
+category: calendar-edges
+priority: 1000

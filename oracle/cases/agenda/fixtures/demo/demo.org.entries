@@ -1,0 +1,1863 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/demo/demo.org
+profile: sample-preferences
+setting: org-tags-column 0
+setting: org-log-done time
+setting: org-log-into-drawer "LOGBOOK"
+setting: org-log-reschedule time
+setting: org-log-redeadline time
+setting: org-clock-into-drawer "LOGBOOK"
+setting: org-blank-before-new-entry ((heading) (plain-list-item))
+setting: org-id-link-to-org-use-id t
+setting: org-startup-folded show2levels
+setting: org-use-property-inheritance ("PELIKAN_CASE_ID" "PELIKAN_INSTANCE_ID")
+setting: org-agenda-skip-scheduled-if-done t
+setting: org-agenda-skip-deadline-if-done t
+active: TODO IMPERATIF EVENT ONGOING AWAITING NEXT PAUSED
+done: DONE CANCELLED SOMEDAY FACTURER
+sequence: sequence TODO IMPERATIF EVENT ONGOING AWAITING NEXT PAUSED | DONE CANCELLED SOMEDAY FACTURER
+
+entry: 5
+category: CNALBA
+priority: 1000
+
+entry: 10
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 16
+keyword: FACTURER
+state: done
+category: CNALBA-Conseil
+priority: 1000
+tags: :recherches:
+property: PELIKAN_CASE_ID 10
+
+entry: 24
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 10
+
+entry: 32
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 40
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 10
+
+entry: 48
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 56
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 61
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 66
+keyword: ONGOING
+state: active
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 70
+keyword: FACTURER
+state: done
+category: CNALBA-Conseil
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 10
+
+entry: 78
+keyword: FACTURER
+state: done
+category: CNALBA-Conseil
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 10
+
+entry: 86
+keyword: FACTURER
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 94
+keyword: FACTURER
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 102
+keyword: FACTURER
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 110
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 118
+keyword: DONE
+state: done
+category: CNALBA-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 10
+
+entry: 126
+category: CNALBA/CARVEL
+priority: 1000
+
+entry: 131
+keyword: DONE
+state: done
+category: CNALBA/CARVEL
+priority: 1000
+tags: :courrier:
+
+entry: 137
+keyword: DONE
+state: done
+category: CNALBA/CARVEL
+priority: 1000
+
+entry: 142
+category: CNALBA/DORVAL
+priority: 1000
+property: PELIKAN_CASE_ID 142
+
+entry: 148
+category: CNALBA/DORVAL
+priority: 1000
+property: PELIKAN_CASE_ID 142
+
+entry: 152
+keyword: DONE
+state: done
+category: CNALBA/DORVAL
+priority: 1000
+tags: :client:rdv:visio:PE:
+property: PELIKAN_CASE_ID 142
+
+entry: 158
+keyword: DONE
+state: done
+category: CNALBA/DORVAL
+priority: 1000
+tags: :rdv:visio:PE:
+property: PELIKAN_CASE_ID 142
+
+entry: 163
+keyword: DONE
+state: done
+category: CNALBA/DORVAL
+priority: 1000
+tags: :rdv:visio:PE:
+property: PELIKAN_CASE_ID 142
+
+entry: 168
+keyword: DONE
+state: done
+category: CNALBA/DORVAL
+priority: 1000
+tags: :rdv:visio:PE:
+property: PELIKAN_CASE_ID 142
+
+entry: 173
+category: CNALBA
+priority: 1000
+property: PELIKAN_CASE_ID 173
+
+entry: 178
+keyword: FACTURER
+state: done
+category: CNALBA
+priority: 1000
+property: PELIKAN_CASE_ID 173
+
+entry: 186
+category: ALBA01
+priority: 1000
+
+entry: 191
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+
+entry: 197
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 202
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :procédure:délai:
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 208
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 214
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 219
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :écritures:
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 227
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 232
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 237
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+property: PELIKAN_INSTANCE_ID 197
+
+entry: 243
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+
+entry: 247
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+
+entry: 252
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+
+entry: 257
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+
+entry: 263
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :courrier:important:
+property: PELIKAN_CASE_ID 191
+
+entry: 268
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 191
+
+entry: 273
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :audience:
+property: PELIKAN_CASE_ID 191
+
+entry: 278
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 191
+
+entry: 283
+keyword: DONE
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+tags: :audience:
+property: PELIKAN_CASE_ID 191
+
+entry: 289
+keyword: CANCELLED
+state: done
+category: ALBA/ESTIENNE
+priority: 1000
+property: PELIKAN_CASE_ID 191
+
+entry: 296
+category: ALBA/FERRAND
+priority: 1000
+property: PELIKAN_CASE_ID 296
+
+entry: 303
+category: ALBA/FERRAND
+priority: 1000
+property: PELIKAN_CASE_ID 296
+
+entry: 307
+keyword: IMPERATIF
+state: active
+category: ALBA/FERRAND
+priority: 1000
+tags: :audience:
+property: PELIKAN_CASE_ID 296
+
+entry: 312
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+property: PELIKAN_CASE_ID 296
+
+entry: 317
+keyword: AWAITING
+state: active
+category: ALBA/FERRAND
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 296
+
+entry: 321
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+tags: :audience:PE:
+property: PELIKAN_CASE_ID 296
+
+entry: 326
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+tags: :PT:
+property: PELIKAN_CASE_ID 296
+
+entry: 331
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 2000
+tags: :écritures:PT:
+property: PELIKAN_CASE_ID 296
+
+entry: 342
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+inherited-tags: :écritures:PT:
+property: PELIKAN_CASE_ID 296
+
+entry: 347
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+inherited-tags: :écritures:PT:
+property: PELIKAN_CASE_ID 296
+
+entry: 352
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+property: PELIKAN_CASE_ID 296
+
+entry: 372
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 296
+
+entry: 377
+keyword: DONE
+state: done
+category: ALBA/FERRAND
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 296
+
+entry: 382
+category: ALBA/GARANCE
+priority: 1000
+
+entry: 387
+category: ALBA/GARANCE
+priority: 1000
+
+entry: 392
+keyword: DONE
+state: done
+category: ALBA/GARANCE
+priority: 1000
+
+entry: 397
+keyword: DONE
+state: done
+category: ALBA/GARANCE
+priority: 1000
+
+entry: 402
+keyword: DONE
+state: done
+category: ALBA/GARANCE
+priority: 1000
+tags: :audience:
+
+entry: 408
+category: ALBA/HERVIEU
+priority: 1000
+
+entry: 413
+category: ALBA/HERVIEU
+priority: 1000
+
+entry: 424
+keyword: TODO
+state: active
+category: ALBA/HERVIEU
+priority: 1000
+tags: :procédure:
+
+entry: 429
+keyword: EVENT
+state: active
+category: ALBA/HERVIEU
+priority: 1000
+tags: :procédure:
+
+entry: 433
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 438
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 442
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 447
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 453
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 458
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 462
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 467
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+tags: :audience:
+
+entry: 472
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 477
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 2000
+tags: :écritures:
+
+entry: 482
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 487
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+tags: :procédure:
+
+entry: 492
+keyword: DONE
+state: done
+category: ALBA01/LESTILLEULS
+priority: 1000
+
+entry: 497
+category: ALBA/JOUVET
+priority: 1000
+
+entry: 502
+category: ALBA/JOUVET
+priority: 1000
+
+entry: 506
+keyword: DONE
+state: done
+category: ALBA/JOUVET
+priority: 1000
+tags: :procédure:
+
+entry: 511
+keyword: DONE
+state: done
+category: ALBA/JOUVET
+priority: 1000
+
+entry: 516
+keyword: DONE
+state: done
+category: ALBA/JOUVET
+priority: 2000
+
+entry: 521
+keyword: CANCELLED
+state: done
+category: ALBA/JOUVET
+priority: 1000
+
+entry: 526
+keyword: DONE
+state: done
+category: ALBA/JOUVET
+priority: 1000
+
+entry: 531
+keyword: DONE
+state: done
+category: ALBA/JOUVET
+priority: 1000
+
+entry: 536
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 542
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 546
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :procédure:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 551
+keyword: FACTURER
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :audience:important:PE:
+property: PELIKAN_CASE_ID 536
+
+entry: 559
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 564
+keyword: FACTURER
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 572
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 577
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 585
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 593
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :rdv:visio:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 598
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 2000
+tags: :audience:important:PE:
+property: PELIKAN_CASE_ID 536
+
+entry: 605
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 2000
+tags: :procédure:PT:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 610
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :client:visio:PE:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 616
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :PT:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 621
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :PT:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 626
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :PT:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 634
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :PT:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 640
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 645
+keyword: DONE
+state: done
+category: ALBA01/ENQUETE_CSE
+priority: 1000
+tags: :visio:PE:
+inherited-tags: :important:
+property: PELIKAN_CASE_ID 536
+
+entry: 652
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+
+entry: 658
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 663
+keyword: IMPERATIF
+state: active
+category: ALBA01/KERMADEC
+priority: 1000
+tags: :audience:
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 669
+keyword: EVENT
+state: active
+category: ALBA01/KERMADEC
+priority: 1000
+tags: :procédure:délai:
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 675
+keyword: EVENT
+state: active
+category: ALBA01/KERMADEC
+priority: 1000
+tags: :procédure:délai:
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 681
+keyword: EVENT
+state: active
+category: ALBA01/KERMADEC
+priority: 1000
+tags: :procédure:délai:
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 687
+keyword: EVENT
+state: active
+category: ALBA01/KERMADEC
+priority: 1000
+tags: :procédure:délai:
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 693
+keyword: FACTURER
+state: done
+category: ALBA01/KERMADEC
+priority: 1000
+tags: :audience:
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 704
+keyword: FACTURER
+state: done
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 712
+keyword: DONE
+state: done
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 720
+keyword: DONE
+state: done
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 725
+keyword: DONE
+state: done
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 730
+keyword: DONE
+state: done
+category: ALBA01/KERMADEC
+priority: 1000
+property: PELIKAN_CASE_ID 652
+property: PELIKAN_INSTANCE_ID 658
+
+entry: 735
+category: ALBA01
+priority: 1000
+property: PELIKAN_CASE_ID 735
+
+entry: 740
+category: ALBA01
+priority: 1000
+property: PELIKAN_CASE_ID 735
+property: PELIKAN_INSTANCE_ID 740
+
+entry: 745
+keyword: FACTURER
+state: done
+category: ALBA01
+priority: 1000
+property: PELIKAN_CASE_ID 735
+property: PELIKAN_INSTANCE_ID 740
+
+entry: 753
+keyword: DONE
+state: done
+category: ALBA01
+priority: 1000
+property: PELIKAN_CASE_ID 735
+property: PELIKAN_INSTANCE_ID 740
+
+entry: 758
+category: ALBA01-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 758
+
+entry: 764
+keyword: DONE
+state: done
+category: ALBA01-Conseil
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 758
+
+entry: 774
+keyword: DONE
+state: done
+category: ALBA01-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 758
+
+entry: 782
+keyword: DONE
+state: done
+category: ALBA01-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 758
+
+entry: 788
+keyword: DONE
+state: done
+category: ALBA01-Conseil
+priority: 1000
+property: PELIKAN_CASE_ID 758
+
+entry: 795
+category: ALBA02
+priority: 1000
+
+entry: 800
+category: ALBA02/NOGARET
+priority: 1000
+
+entry: 806
+keyword: DONE
+state: done
+category: ALBA02/NOGARET
+priority: 1000
+
+entry: 811
+keyword: DONE
+state: done
+category: ALBA02/NOGARET
+priority: 1000
+tags: :procédure:
+
+entry: 817
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 822
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 826
+keyword: DONE
+state: done
+category: ALBA-VDB/ORSINI
+priority: 1000
+tags: :courrier:
+
+entry: 831
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 835
+keyword: DONE
+state: done
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 840
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 844
+keyword: DONE
+state: done
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 849
+keyword: DONE
+state: done
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 854
+keyword: DONE
+state: done
+category: ALBA-VDB/ORSINI
+priority: 1000
+
+entry: 859
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 865
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 869
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+tags: :audience:PE:
+property: PELIKAN_CASE_ID 859
+
+entry: 875
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 879
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 884
+keyword: CANCELLED
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+tags: :client:
+property: PELIKAN_CASE_ID 859
+
+entry: 889
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 895
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 900
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 905
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 912
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+tags: :client:
+property: PELIKAN_CASE_ID 859
+
+entry: 917
+category: ALBA-VDB/PRADELLE
+priority: 1000
+property: PELIKAN_CASE_ID 859
+
+entry: 921
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+tags: :client:courrier:
+property: PELIKAN_CASE_ID 859
+
+entry: 926
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 859
+
+entry: 931
+keyword: DONE
+state: done
+category: ALBA-VDB/PRADELLE
+priority: 1000
+tags: :visio:
+property: PELIKAN_CASE_ID 859
+
+entry: 937
+category: ALBA02
+priority: 1000
+
+entry: 941
+category: ALBA02
+priority: 1000
+
+entry: 945
+keyword: DONE
+state: done
+category: ALBA02
+priority: 1000
+
+entry: 950
+keyword: DONE
+state: done
+category: ALBA02
+priority: 1000
+
+entry: 956
+keyword: DONE
+state: done
+category: ALBA02
+priority: 1000
+
+entry: 963
+category: ALBA-VDB/SAUVAGE
+priority: 1000
+property: PELIKAN_CASE_ID 963
+
+entry: 969
+category: ALBA-VDB/SAUVAGE
+priority: 1000
+property: PELIKAN_CASE_ID 963
+
+entry: 973
+keyword: DONE
+state: done
+category: ALBA-VDB/SAUVAGE
+priority: 1000
+tags: :PE:
+property: PELIKAN_CASE_ID 963
+
+entry: 980
+category: ALBA-VDB
+priority: 1000
+property: PELIKAN_CASE_ID 980
+
+entry: 986
+keyword: FACTURER
+state: done
+category: ALBA-VDB
+priority: 1000
+property: PELIKAN_CASE_ID 980
+
+entry: 994
+keyword: DONE
+state: done
+category: ALBA-VDB
+priority: 1000
+tags: :client:visio:PE:
+property: PELIKAN_CASE_ID 980
+
+entry: 1001
+keyword: DONE
+state: done
+category: ALBA-VDB
+priority: 1000
+tags: :conseil:PE:PT:
+property: PELIKAN_CASE_ID 980
+
+entry: 1009
+category: ALBA03
+priority: 1000
+
+entry: 1014
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1020
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1024
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1030
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1039
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1043
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1049
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1053
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :procédure:
+
+entry: 1058
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :procédure:
+
+entry: 1066
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+inherited-tags: :procédure:
+
+entry: 1071
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+inherited-tags: :procédure:
+
+entry: 1076
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+inherited-tags: :procédure:
+
+entry: 1081
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :client:
+inherited-tags: :procédure:
+
+entry: 1087
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+inherited-tags: :procédure:
+
+entry: 1092
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+inherited-tags: :procédure:
+
+entry: 1097
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1102
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :audience:
+
+entry: 1107
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :audience:
+
+entry: 1113
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+
+entry: 1118
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :procédure:
+
+entry: 1123
+keyword: DONE
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :audience:
+
+entry: 1128
+keyword: CANCELLED
+state: done
+category: ALBA/VASSEUR
+priority: 1000
+tags: :audience:
+
+entry: 1135
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+
+entry: 1141
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1146
+keyword: IMPERATIF
+state: active
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1151
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1156
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1161
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :audience:PE:
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1167
+keyword: CANCELLED
+state: done
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1172
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :audience:PE:
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1177
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :PT:
+property: PELIKAN_CASE_ID 1135
+property: PELIKAN_INSTANCE_ID 1141
+
+entry: 1182
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+
+entry: 1187
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 2000
+tags: :audience:important:
+property: PELIKAN_CASE_ID 1135
+
+entry: 1193
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+
+entry: 1198
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+
+entry: 1203
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :audience:
+property: PELIKAN_CASE_ID 1135
+
+entry: 1208
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 1135
+
+entry: 1213
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 1135
+
+entry: 1218
+keyword: CANCELLED
+state: done
+category: ALBA-WEBER
+priority: 1000
+property: PELIKAN_CASE_ID 1135
+
+entry: 1223
+keyword: DONE
+state: done
+category: ALBA-WEBER
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 1135
+
+entry: 1229
+category: ALBA-LIT/YVON
+priority: 1000
+property: PELIKAN_CASE_ID 1229
+
+entry: 1235
+category: ALBA-LIT/YVON
+priority: 1000
+property: PELIKAN_CASE_ID 1229
+property: PELIKAN_INSTANCE_ID 1235
+
+entry: 1240
+keyword: FACTURER
+state: done
+category: ALBA-LIT/YVON
+priority: 1000
+property: PELIKAN_CASE_ID 1229
+property: PELIKAN_INSTANCE_ID 1235
+
+entry: 1249
+category: ALBA
+priority: 1000
+
+entry: 1253
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+
+entry: 1259
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+property: PELIKAN_INSTANCE_ID 1259
+
+entry: 1264
+keyword: DONE
+state: done
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+property: PELIKAN_INSTANCE_ID 1259
+
+entry: 1269
+keyword: DONE
+state: done
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+property: PELIKAN_INSTANCE_ID 1259
+
+entry: 1274
+keyword: FACTURER
+state: done
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+property: PELIKAN_INSTANCE_ID 1259
+
+entry: 1282
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+
+entry: 1290
+category: ALBA/ODT
+priority: 1000
+property: PELIKAN_CASE_ID 1253
+
+entry: 1297
+category: ALBA
+priority: 1000
+
+entry: 1301
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1306
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1312
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1317
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1322
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1328
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1334
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1340
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1346
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1352
+keyword: DONE
+state: done
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1357
+category: ALBA/ZELLER
+priority: 1000
+
+entry: 1362
+category: ALBA
+priority: 1000
+
+entry: 1366
+category: ALBA
+priority: 1000
+
+entry: 1370
+category: ALBA
+priority: 1000
+
+entry: 1374
+keyword: DONE
+state: done
+category: ALBA
+priority: 1000
+
+entry: 1379
+keyword: DONE
+state: done
+category: ALBA
+priority: 1000
+
+entry: 1385
+keyword: DONE
+state: done
+category: ALBA
+priority: 1000
+
+entry: 1390
+category: ALBA
+priority: 1000
+
+entry: 1394
+category: ALBA/BRUNET
+priority: 1000
+property: PELIKAN_CASE_ID 1394
+
+entry: 1401
+category: ALBA/BRUNET
+priority: 1000
+tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1406
+keyword: EVENT
+state: active
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1411
+keyword: FACTURER
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :audience:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1419
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :client:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1425
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1430
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1435
+keyword: FACTURER
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1443
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :audience:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1448
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1453
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :audience:PE:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1458
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1463
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :écritures:PT:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1469
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:écritures:PT:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1474
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:écritures:PT:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1479
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1485
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :courrier:PE:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1490
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :courrier:PE:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1495
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :courrier:PE:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1500
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :audience:PE:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1506
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :PT:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1511
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :PE:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1516
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :PT:
+inherited-tags: :procédure:
+property: PELIKAN_CASE_ID 1394
+property: PELIKAN_INSTANCE_ID 1401
+
+entry: 1521
+category: ALBA/BRUNET
+priority: 1000
+property: PELIKAN_CASE_ID 1394
+
+entry: 1525
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+tags: :client:visio:PE:
+property: PELIKAN_CASE_ID 1394
+
+entry: 1531
+keyword: DONE
+state: done
+category: ALBA/BRUNET
+priority: 1000
+property: PELIKAN_CASE_ID 1394

@@ -1,0 +1,48 @@
+# Written by ./og oracle --update. Do not edit.
+source: planning-in-body.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: planning-in-body
+priority: 1000
+
+entry: 4
+keyword: TODO
+state: active
+category: planning-in-body
+priority: 1000
+
+entry: 6
+keyword: TODO
+state: active
+category: planning-in-body
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: planning-in-body
+priority: 1000
+
+entry: 14
+keyword: TODO
+state: active
+category: planning-in-body
+priority: 1000
+
+entry: 17
+keyword: TODO
+state: active
+category: planning-in-body
+priority: 1000
+
+entry: 20
+keyword: DONE
+state: done
+category: planning-in-body
+priority: 1000

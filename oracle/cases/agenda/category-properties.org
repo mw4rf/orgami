@@ -1,0 +1,36 @@
+#+CATEGORY: file
+* Structure
+:PROPERTIES:
+:CATEGORY: a/b-c_d
+:END:
+** Inherits from the parent
+*** Inherits from the grandparent
+*** Own category in lower case
+:PROPERTIES:
+:category: lower
+:END:
+**** Inherits the nearest
+** Empty category
+:PROPERTIES:
+:CATEGORY:
+:END:
+*** Child of the empty category
+** Category nil
+:PROPERTIES:
+:CATEGORY: nil
+:END:
+*** Child of nil
+** Category with spaces
+:PROPERTIES:
+:CATEGORY: two  words
+:END:
+** Category extended
+:PROPERTIES:
+:CATEGORY+: more
+:END:
+** Stray drawer
+Text
+:PROPERTIES:
+:CATEGORY: stray
+:END:
+* No property

@@ -1,0 +1,58 @@
+# Written by ./og oracle --update. Do not edit.
+source: category-properties.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 2
+category: a/b-c_d
+priority: 1000
+
+entry: 6
+category: a/b-c_d
+priority: 1000
+
+entry: 7
+category: a/b-c_d
+priority: 1000
+
+entry: 8
+category: lower
+priority: 1000
+
+entry: 12
+category: lower
+priority: 1000
+
+entry: 13
+category:
+priority: 1000
+
+entry: 17
+category:
+priority: 1000
+
+entry: 18
+category: ???
+priority: 1000
+
+entry: 22
+category: ???
+priority: 1000
+
+entry: 23
+category: two  words
+priority: 1000
+
+entry: 27
+category: a/b-c_d more
+priority: 1000
+
+entry: 31
+category: a/b-c_d
+priority: 1000
+
+entry: 36
+category: file
+priority: 1000

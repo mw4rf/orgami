@@ -1,0 +1,4 @@
+#+TODO: OPEN LATER |
+#+TODO: ASK | ANSWERED
+* LATER Last, nothing after the bar, another sequence has a done keyword
+* ANSWERED Done in the other sequence

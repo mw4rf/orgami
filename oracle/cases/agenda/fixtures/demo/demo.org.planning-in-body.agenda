@@ -1,0 +1,26 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/demo/demo.org
+profile: sample-preferences
+now: 2025-06-17 09:00
+zone: UTC
+offsets: +0000 +0000
+first: 2025-06-14
+days: 10
+setting: org-tags-column 0
+setting: org-log-done time
+setting: org-log-into-drawer "LOGBOOK"
+setting: org-log-reschedule time
+setting: org-log-redeadline time
+setting: org-clock-into-drawer "LOGBOOK"
+setting: org-blank-before-new-entry ((heading) (plain-list-item))
+setting: org-id-link-to-org-use-id t
+setting: org-startup-folded show2levels
+setting: org-use-property-inheritance ("PELIKAN_CASE_ID" "PELIKAN_INSTANCE_ID")
+setting: org-agenda-skip-scheduled-if-done t
+setting: org-agenda-skip-deadline-if-done t
+
+day: 2025-06-16
+item: timestamp entry=413 line=419 date=2025-06-16
+
+day: 2025-06-20
+item: timestamp entry=413 line=419 date=2025-06-20

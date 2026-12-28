@@ -1,0 +1,37 @@
+:PROPERTIES:
+:Drawer: from-file-drawer
+:END:
+#+PROPERTY: Owner from-line
+#+PROPERTY: Effort 9:00
+#+PROPERTY: Add one
+#+PROPERTY: Add+ two
+* No property
+* Parent
+:PROPERTIES:
+:Owner: anna
+:Effort: 1:00
+:Drawer: parent
+:Add+: three
+:END:
+** Child without properties
+*** Grandchild with its own
+:PROPERTIES:
+:OWNER: ben
+:END:
+**** Below the grandchild
+** Child with nil
+:PROPERTIES:
+:Owner: nil
+:Effort: nil
+:END:
+*** Below nil
+** Child with an empty value
+:PROPERTIES:
+:Owner:
+:END:
+*** Below the empty value
+** Child that adds
+:PROPERTIES:
+:Owner+: and carl
+:END:
+*** Below the addition

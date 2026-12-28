@@ -1,0 +1,24 @@
+* TODO Monthly from the 31st
+SCHEDULED: <2024-01-31 Wed +1m>
+* Monthly from the 31st, plain
+<2024-01-31 Wed +1m>
+* Monthly from the 30th
+<2024-01-30 Tue +1m>
+* Yearly from a leap day
+<2024-02-29 Thu +1y>
+* TODO Yearly from a leap day, deadline
+DEADLINE: <2024-02-29 Thu +1y -0d>
+* Every four years from a leap day
+<2020-02-29 Sat +4y>
+* On the leap day
+<2024-02-29 Thu>
+* Weekly across the end of the year
+<2024-12-23 Mon +1w>
+* Range across the end of the year
+<2024-12-30 Mon>--<2025-01-02 Thu>
+* Range across the leap day
+<2024-02-28 Wed>--<2024-03-01 Fri>
+* TODO Scheduled on a day that does not exist
+SCHEDULED: <2024-02-30 Fri>
+* Plain day that does not exist
+<2024-02-30 Fri>

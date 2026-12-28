@@ -1,0 +1,18 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-only-active.org
+profile: org-defaults
+active: OPEN
+done: LATER
+sequence: sequence OPEN LATER |
+
+entry: 2
+keyword: OPEN
+state: active
+category: todo-only-active
+priority: 1000
+
+entry: 3
+keyword: LATER
+state: done
+category: todo-only-active
+priority: 1000

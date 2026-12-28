@@ -1,0 +1,70 @@
+# Written by ./og oracle --update. Do not edit.
+source: timestamp-places.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: timestamp-places
+priority: 1000
+
+entry: 5
+category: timestamp-places
+priority: 1000
+
+entry: 9
+category: timestamp-places
+priority: 1000
+
+entry: 11
+category: timestamp-places
+priority: 1000
+
+entry: 13
+category: timestamp-places
+priority: 1000
+
+entry: 17
+category: timestamp-places
+priority: 1000
+
+entry: 21
+category: timestamp-places
+priority: 1000
+
+entry: 25
+category: timestamp-places
+priority: 1000
+
+entry: 29
+category: timestamp-places
+priority: 1000
+
+entry: 31
+category: timestamp-places
+priority: 1000
+
+entry: 33
+category: timestamp-places
+priority: 1000
+
+entry: 35
+category: timestamp-places
+priority: 1000
+
+entry: 37
+category: timestamp-places
+priority: 1000
+
+entry: 39
+category: timestamp-places
+priority: 1000
+
+entry: 43
+category: timestamp-places
+priority: 1000
+
+entry: 45
+category: timestamp-places
+priority: 1000

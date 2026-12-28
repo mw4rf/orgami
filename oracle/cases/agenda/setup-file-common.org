@@ -1,0 +1,5 @@
+#+TODO: SHARED | FINISHED
+#+FILETAGS: :shared:
+#+CATEGORY: shared
+#+PRIORITIES: A E C
+* SHARED Entry of the common file

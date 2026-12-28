@@ -1,0 +1,12 @@
+* No cookie
+* [#A] Highest
+* [#B] Default
+* [#C] Lowest
+* [#D] Below the range
+* [#1] Number under a range of letters
+* TODO Words before [#A] the cookie
+* TODO [#C] Two cookies [#A]
+* [#a] Lower case
+** Child of a lower-case cookie
+* [#A] Parent
+** Child without cookie

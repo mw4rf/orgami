@@ -1,0 +1,7 @@
+#+STARTUP: overview logdone
+#+STARTUP: lognotereschedule nologrepeat logdrawer
+#+STARTUP: nologdone unknown
+#+ARCHIVE: first::
+#+ARCHIVE: second::* Old
+* TODO Entry
+#+STARTUP: logredeadline

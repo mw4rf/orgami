@@ -1,0 +1,46 @@
+# Written by ./og oracle --update. Do not edit.
+source: todo-places.org
+profile: org-defaults
+active: INDENTED INDRAWER INITEM INCOMMENTED
+done: X3 X4 X5 X6
+sequence: sequence INDENTED | X3
+sequence: sequence INDRAWER | X4
+sequence: sequence INITEM | X5
+sequence: sequence INCOMMENTED | X6
+
+entry: 6
+category: todo-places
+priority: 1000
+
+entry: 7
+category: todo-places
+priority: 1000
+
+entry: 8
+keyword: INDENTED
+state: active
+category: todo-places
+priority: 1000
+
+entry: 14
+keyword: INDRAWER
+state: active
+category: todo-places
+priority: 1000
+
+entry: 15
+keyword: INITEM
+state: active
+category: todo-places
+priority: 1000
+
+entry: 16
+category: todo-places
+priority: 1000
+commented: yes
+
+entry: 18
+keyword: INCOMMENTED
+state: active
+category: todo-places
+priority: 1000

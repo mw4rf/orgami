@@ -1,0 +1,18 @@
+# Written by ./og oracle --update. Do not edit.
+source: startup.org
+profile: org-defaults
+setting: org-log-into-drawer t
+setting: org-log-reschedule note
+setting: org-log-redeadline time
+setting: org-log-repeat nil
+setting: org-startup-folded overview
+setting: org-archive-location "first::"
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 6
+keyword: TODO
+state: active
+category: startup
+priority: 1000

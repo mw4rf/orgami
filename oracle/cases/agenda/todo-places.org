@@ -1,0 +1,18 @@
+# #+TODO: COMMENTLINE | X1
+#+begin_example
+#+TODO: INBLOCK | X2
+#+end_example
+  #+todo: INDENTED | X3
+* COMMENTLINE In a comment line
+* INBLOCK In an example block
+* INDENTED Indented and in lower case
+:DRAWER:
+#+TODO: INDRAWER | X4
+:END:
+- item
+  #+TODO: INITEM | X5
+* INDRAWER In a drawer
+* INITEM In a list item
+* COMMENT Commented
+#+TODO: INCOMMENTED | X6
+* INCOMMENTED In a commented entry

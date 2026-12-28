@@ -1,0 +1,56 @@
+# Written by ./og oracle --update. Do not edit.
+source: daylight-saving.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: daylight-saving
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: daylight-saving
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: daylight-saving
+priority: 1000
+
+entry: 7
+category: daylight-saving
+priority: 1000
+
+entry: 9
+category: daylight-saving
+priority: 1000
+
+entry: 11
+keyword: TODO
+state: active
+category: daylight-saving
+priority: 1000
+
+entry: 13
+keyword: TODO
+state: active
+category: daylight-saving
+priority: 1000
+
+entry: 15
+category: daylight-saving
+priority: 1000
+
+entry: 17
+category: daylight-saving
+priority: 1000
+
+entry: 19
+category: daylight-saving
+priority: 1000
