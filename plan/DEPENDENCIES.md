@@ -296,7 +296,7 @@ Transitive dependencies: large, build time only (Guava, protobuf, and others).
 Closed-world notes: build time only. Wired without the `net.ltgt.errorprone` plugin: forked
 compiler with the documented `--add-exports` and `--add-opens` on `jdk.compiler`.
 Exit plan: delete the build block.
-Trial (lead, 2026-12-28), in a scratch clone of `1a2ecb6`, wired as described above, on
+Trial (lead, 2026-12-28), in a scratch clone of `ee9ff71`, wired as described above, on
 JDK 25.0.5.1: Error Prone 2.54.0 loads and runs on every source set (81 Java files).
 - Cost: a clean compilation of all source sets went from about 1.1 s to about 5.7 s (three
   runs each, daemon warm, build cache off, taken while other builds loaded the machine).
