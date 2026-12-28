@@ -1,0 +1,262 @@
+package orgami.checks;
+
+import static orgami.checks.ProductionModule.APP;
+import static orgami.checks.ProductionModule.CLI;
+import static orgami.checks.ProductionModule.ENGINE;
+import static orgami.checks.ProductionModule.ORG_CORE;
+import static orgami.checks.ProductionModule.STORE;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The architecture rules (plan/TESTING.md §7). A later task changes these tables, not the engine.
+ *
+ * <p>Not automated: "no logging call whose arguments are document text" is a convention, checked in
+ * review. Document text types do not implement {@code toString} with content.
+ */
+final class ArchitectureRules {
+  private static final Set<ProductionModule> ALL = EnumSet.allOf(ProductionModule.class);
+
+  /**
+   * The only classes that may use a file-writing API, in the syntax of {@link ClassRule#exempt}.
+   * Empty until M3 adds the {@code FileOps} implementations of {@code orgami.store}, one by one and
+   * by exact name, never with a star.
+   */
+  static final Set<String> FILE_WRITERS = Set.of();
+
+  /**
+   * A1: dependencies between modules point downwards only, a library enters the table with its
+   * {@code DEP-NNN} record, and nothing is wired by services or opened to reflection.
+   */
+  static final ModuleRule A1_MODULES =
+      new ModuleRule(
+          "A1",
+          "module direction, ARCHITECTURE.md §1, DEC-002",
+          Map.of(
+              ORG_CORE,
+              Set.of("java.base"),
+              STORE,
+              Set.of("java.base", "orgami.orgcore"),
+              ENGINE,
+              Set.of("java.base", "orgami.orgcore", "orgami.store"),
+              CLI,
+              Set.of("java.base", "orgami.orgcore", "orgami.store", "orgami.engine"),
+              APP,
+              Set.of(
+                  "java.base",
+                  "orgami.orgcore",
+                  "orgami.store",
+                  "orgami.engine",
+                  "javafx.*",
+                  "jfx.*")));
+
+  /** A2: no class outside {@code app} names a JavaFX type. */
+  static final ClassRule A2_JAVAFX =
+      new ClassRule(
+          "A2",
+          "no JavaFX outside app, ARCHITECTURE.md §1",
+          EnumSet.complementOf(EnumSet.of(APP)),
+          Set.of(),
+          List.of("javafx.*", "jfx.*", "com.sun.javafx.*", "com.sun.glass.*"),
+          List.of());
+
+  /**
+   * A3: no production class uses reflection, loads a class dynamically, looks up a service or loads
+   * FXML. The machinery that the compiler generates for lambdas, records, enums, switches and
+   * string concatenation does not match, nor does reading a resource by explicit path.
+   */
+  static final ClassRule A3_REFLECTION =
+      new ClassRule(
+          "A3",
+          "no reflection or dynamic loading, DEC-002",
+          ALL,
+          Set.of(),
+          List.of(
+              "java.lang.reflect.*",
+              "java.lang.Class#forName",
+              "java.lang.Class#newInstance",
+              "java.lang.Class#getMethod",
+              "java.lang.Class#getMethods",
+              "java.lang.Class#getDeclared*",
+              "java.lang.Class#getConstructor",
+              "java.lang.Class#getConstructors",
+              "java.lang.Class#getField",
+              "java.lang.Class#getFields",
+              "java.lang.Class#getRecordComponents",
+              "java.lang.ClassLoader#loadClass",
+              "java.lang.ClassLoader#defineClass",
+              // An inherited defineClass is called on the subclass, so the subclass is the offence.
+              "extends java.lang.ClassLoader",
+              "extends java.security.SecureClassLoader",
+              "java.net.URLClassLoader",
+              "java.lang.ModuleLayer#defineModules*",
+              "java.util.ServiceLoader",
+              "javafx.fxml.*",
+              // Members only: every class with a lambda names the Lookup type.
+              "java.lang.invoke.MethodHandles$Lookup#find*",
+              "java.lang.invoke.MethodHandles$Lookup#unreflect*",
+              "java.lang.invoke.MethodHandles$Lookup#defineClass",
+              "java.lang.invoke.MethodHandles$Lookup#defineHiddenClass*"),
+          List.of());
+
+  /**
+   * A4: only the classes of {@link #FILE_WRITERS} name an API that creates, changes, moves or
+   * deletes a file. An API that can both read and write is forbidden. Reading is allowed.
+   */
+  static final ClassRule A4_FILE_WRITING = fileWriting(FILE_WRITERS);
+
+  /**
+   * A5: {@code org-core} is a pure function of its arguments: no I/O, no thread, no clock, no
+   * environment, no unseeded randomness.
+   */
+  static final ClassRule A5_PURITY =
+      new ClassRule(
+          "A5",
+          "org-core is pure, ARCHITECTURE.md §1",
+          EnumSet.of(ORG_CORE),
+          Set.of(),
+          List.of(
+              // Input and output.
+              "java.io.*",
+              "java.nio.file.*",
+              "java.nio.channels.*",
+              "java.net.*",
+              "java.util.zip.ZipFile",
+              "java.util.jar.*",
+              "java.lang.IO",
+              "*#printStackTrace()",
+              // Threads and processes.
+              "java.lang.Thread*",
+              "java.lang.InheritableThreadLocal",
+              "java.lang.Process*",
+              "java.lang.Runtime",
+              "java.util.concurrent.*",
+              "java.util.Timer",
+              "java.util.TimerTask",
+              "*#parallelStream()",
+              "java.util.stream.*#parallel()",
+              "java.util.Arrays#parallel*",
+              // Clock.
+              "java.time.Clock",
+              "java.time.InstantSource",
+              "java.time.*#now",
+              "java.time.*#dateNow",
+              "java.util.Date#<init>()",
+              "java.util.Calendar#getInstance",
+              "java.util.GregorianCalendar#<init>()",
+              "java.util.GregorianCalendar#<init>(Ljava/util/",
+              // Environment, and also the clock and the standard streams.
+              "java.lang.System#*",
+              "java.lang.System$Logger",
+              "java.lang.Boolean#getBoolean",
+              "java.lang.Integer#getInteger",
+              "java.lang.Long#getLong",
+              // Randomness without a seed.
+              "java.util.Random#<init>()",
+              "java.util.SplittableRandom#<init>()",
+              "java.util.random.RandomGenerator#getDefault",
+              "java.util.random.RandomGenerator#of",
+              "java.util.random.RandomGeneratorFactory",
+              "java.security.SecureRandom",
+              "java.lang.Math#random",
+              "java.lang.StrictMath#random",
+              "java.util.UUID#randomUUID",
+              "java.util.Collections#shuffle(Ljava/util/List;)"),
+          List.of(
+              // The compiler names it for an expression such as `flag ? "a" : 1`.
+              "java.io.Serializable",
+              "java.lang.System#arraycopy",
+              "java.lang.System#identityHashCode",
+              // Data structures, which start no thread and wait for none.
+              "java.util.concurrent.atomic.*",
+              "java.util.concurrent.ConcurrentMap",
+              "java.util.concurrent.ConcurrentNavigableMap",
+              "java.util.concurrent.ConcurrentHashMap",
+              "java.util.concurrent.ConcurrentLinkedDeque",
+              "java.util.concurrent.ConcurrentLinkedQueue",
+              "java.util.concurrent.ConcurrentSkipListMap",
+              "java.util.concurrent.ConcurrentSkipListSet",
+              "java.util.concurrent.CopyOnWriteArrayList",
+              "java.util.concurrent.CopyOnWriteArraySet"));
+
+  /**
+   * A6: only the {@code platform} package of {@code app} asks which operating system it runs on.
+   */
+  static final ClassRule A6_OPERATING_SYSTEM =
+      new ClassRule(
+          "A6",
+          "operating-system tests only in orgami.app.platform, DEC-003",
+          ALL,
+          Set.of("orgami.app/orgami.app.platform.*"),
+          List.of("\"os.name\"", "\"os.arch\"", "\"os.version\""),
+          List.of());
+
+  static final List<ClassRule> CLASS_RULES =
+      List.of(A2_JAVAFX, A3_REFLECTION, A4_FILE_WRITING, A5_PURITY, A6_OPERATING_SYSTEM);
+
+  private ArchitectureRules() {}
+
+  /** Builds A4 for a given allow-list, so that the effect of the list can be tested. */
+  static ClassRule fileWriting(Set<String> allowedClasses) {
+    return new ClassRule(
+        "A4",
+        "file-writing API only in the FileOps implementations of store, SAFETY.md §10",
+        ALL,
+        allowedClasses,
+        List.of(
+            "java.io.FileOutputStream",
+            "java.io.FileWriter",
+            "java.io.RandomAccessFile",
+            "java.io.PrintStream#<init>(Ljava/io/File;",
+            "java.io.PrintStream#<init>(Ljava/lang/String;",
+            "java.io.PrintWriter#<init>(Ljava/io/File;",
+            "java.io.PrintWriter#<init>(Ljava/lang/String;",
+            "java.util.Formatter#<init>(Ljava/io/File;",
+            "java.util.Formatter#<init>(Ljava/lang/String;",
+            // The inherited mutators are called on the subclass, so the subclass is the offence.
+            "extends java.io.File",
+            "java.io.File#delete",
+            "java.io.File#deleteOnExit",
+            "java.io.File#renameTo",
+            "java.io.File#createNewFile",
+            "java.io.File#createTempFile",
+            "java.io.File#mkdir",
+            "java.io.File#mkdirs",
+            "java.io.File#set*",
+            "java.nio.file.Files#write",
+            "java.nio.file.Files#writeString",
+            "java.nio.file.Files#newOutputStream",
+            "java.nio.file.Files#newBufferedWriter",
+            "java.nio.file.Files#newByteChannel",
+            "java.nio.file.Files#copy",
+            "java.nio.file.Files#move",
+            "java.nio.file.Files#delete",
+            "java.nio.file.Files#deleteIfExists",
+            "java.nio.file.Files#create*",
+            "java.nio.file.Files#set*",
+            "java.nio.channels.FileChannel#open",
+            "java.nio.channels.AsynchronousFileChannel#open",
+            "java.nio.file.SecureDirectoryStream",
+            "java.nio.file.attribute.*#set*",
+            "java.nio.file.attribute.UserDefinedFileAttributeView#write",
+            "java.nio.file.attribute.UserDefinedFileAttributeView#delete",
+            "java.nio.file.spi.FileSystemProvider#newByteChannel",
+            "java.nio.file.spi.FileSystemProvider#newFileChannel",
+            "java.nio.file.spi.FileSystemProvider#newAsynchronousFileChannel",
+            "java.nio.file.spi.FileSystemProvider#newOutputStream",
+            "java.nio.file.spi.FileSystemProvider#copy",
+            "java.nio.file.spi.FileSystemProvider#move",
+            "java.nio.file.spi.FileSystemProvider#delete*",
+            "java.nio.file.spi.FileSystemProvider#create*",
+            "java.nio.file.spi.FileSystemProvider#setAttribute",
+            // A child process whose output goes to a file.
+            "java.lang.ProcessBuilder#redirectOutput(Ljava/io/File;)",
+            "java.lang.ProcessBuilder#redirectError(Ljava/io/File;)",
+            "java.lang.ProcessBuilder$Redirect#to",
+            "java.lang.ProcessBuilder$Redirect#appendTo"),
+        List.of());
+  }
+}
