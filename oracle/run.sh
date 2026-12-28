@@ -1,0 +1,178 @@
+#!/bin/sh
+# Emacs oracle (plan/TESTING.md §4, oracle/README.md). Run it through ./og oracle.
+#
+# Emacs works on copies in a temporary directory, which is also its home: it receives neither the
+# environment of the user nor the path of the repository. Only this script writes to the repository.
+#
+# Exit status: 0 no difference, 1 differences, 2 usage, 3 the oracle could not run.
+set -eu
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+caller=$(pwd -P)
+
+usage() {
+  cat <<'EOF'
+Usage: ./og oracle [--update]
+
+  Regenerates the expectations with Emacs and compares them with the committed files.
+
+  --update   replace the committed files with what Emacs produced
+
+  ORGAMI_EMACS     Emacs to run, a name or a path (default: emacs on PATH)
+  ORGAMI_ORG_LISP  directory of another Org to load, the one that holds org.el
+                   (default: the Org shipped with that Emacs)
+EOF
+}
+
+die() {
+  echo "oracle: $*" >&2
+  exit 3
+}
+
+update=false
+case $#:${1-} in
+  0:) ;;
+  1:--update) update=true ;;
+  1:-h | 1:--help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+emacs=$(command -v -- "${ORGAMI_EMACS:-emacs}") ||
+  die "Emacs not found: ${ORGAMI_EMACS:-emacs}. Install it or set ORGAMI_EMACS (oracle/README.md)."
+case $emacs in
+  /*) ;;
+  */*) emacs=$caller/$emacs ;;
+  *) die "not a program: $emacs" ;;
+esac
+
+org_lisp=${ORGAMI_ORG_LISP:-}
+if [ -n "$org_lisp" ]; then
+  org_lisp=$(CDPATH='' cd -- "$org_lisp" && pwd -P) || die "no such directory: $ORGAMI_ORG_LISP"
+  [ -f "$org_lisp/org.el" ] || die "no org.el in $org_lisp"
+fi
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/orgami-oracle.XXXXXX") || die "no temporary directory"
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 3' HUP INT TERM
+work=$(CDPATH='' cd -- "$work" && pwd -P)
+
+mkdir "$work/cases" "$work/profiles" "$work/out"
+cp -R "$here/lisp" "$work/lisp"
+cp "$here"/profiles/*.toml "$work/profiles/"
+cp "$here/../fixtures/demo/preferences.toml" "$work/profiles/sample-preferences.toml"
+for directory in "$here"/cases/*/; do
+  [ -d "$directory" ] || die "no case in $here/cases"
+  name=$(basename "$directory")
+  case $name in
+    *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
+  esac
+  mkdir "$work/cases/$name"
+  cp "$directory/input.org" "$directory/case.el" "$work/cases/$name/" || die "incomplete case: $name"
+done
+
+# Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
+run_emacs() {
+  rm -rf -- "$work/home"
+  mkdir "$work/home" "$work/home/.emacs.d" "$work/home/tmp"
+  set -- -l "$work/lisp/orgami-oracle.el" -f orgami-oracle-main "$@"
+  [ -z "$org_lisp" ] || set -- -L "$org_lisp" "$@"
+  if ! (
+    cd "$work" &&
+      exec env -i HOME="$work/home" TMPDIR="$work/home/tmp" PATH=/usr/bin:/bin \
+        LC_ALL=C LANG=C TZ=UTC USER=oracle LOGNAME=oracle TERM=dumb \
+        "$emacs" -Q --batch --init-directory="$work/home/.emacs.d" "$@"
+  ) </dev/null >"$work/log" 2>&1; then
+    cat "$work/log" >&2
+    die "Emacs failed: $emacs"
+  fi
+}
+
+run_emacs test
+run_emacs describe
+while read -r name profile; do
+  run_emacs run "$name" "$profile"
+  raw=$work/out/raw/$name
+  # The first profile gives expected.org; another one has a file of its own only if it differs.
+  if [ ! -f "$work/cases/$name/expected.org" ]; then
+    cp "$raw/$profile.org" "$work/cases/$name/expected.org"
+  elif ! cmp -s "$raw/$profile.org" "$work/cases/$name/expected.org"; then
+    cp "$raw/$profile.org" "$work/cases/$name/expected.$profile.org"
+  fi
+done <"$work/out/runs.txt"
+
+# Compares a produced file with the committed one, both possibly absent, and reports or replaces.
+differences=0
+compare() {
+  produced=$1
+  committed=$2
+  label=oracle/${committed#"$here/"}
+  if [ -f "$produced" ] && [ -f "$committed" ] && cmp -s "$produced" "$committed"; then
+    return
+  fi
+  differences=$((differences + 1))
+  if $update; then
+    if [ -f "$produced" ]; then
+      cp "$produced" "$committed"
+      echo "written: $label"
+    else
+      rm -- "$committed"
+      echo "removed: $label"
+    fi
+  elif [ ! -f "$committed" ]; then
+    echo "EXPECTATION MISSING: $label"
+  elif [ ! -f "$produced" ]; then
+    echo "EXPECTATION OBSOLETE: $label is no longer produced"
+  else
+    echo "EXPECTATION DIFFERENCE: $label (- committed, + Emacs)"
+    diff -u "$committed" "$produced" | sed 1,2d
+  fi
+}
+
+compare "$work/out/org-defaults.txt" "$here/org-defaults.txt"
+runs=0
+for directory in "$work"/cases/*/; do
+  name=$(basename "$directory")
+  runs=$((runs + 1))
+  for file in "$directory"expected*.org "$here/cases/$name"/expected*.org; do
+    base=$(basename "$file")
+    # An unmatched pattern stays as it is; a file present on both sides is compared once.
+    [ -f "$file" ] || continue
+    case $file in
+      "$here"/*) [ ! -f "$directory$base" ] || continue ;;
+    esac
+    compare "$directory$base" "$here/cases/$name/$base"
+  done
+done
+
+if $update; then
+  compare "$work/out/versions.txt" "$here/cases/versions.txt"
+  echo "oracle: $runs case(s) regenerated, $differences file(s) changed"
+  exit 0
+fi
+
+mismatch=false
+if ! cmp -s "$work/out/versions.txt" "$here/cases/versions.txt"; then
+  mismatch=true
+  echo "VERSION MISMATCH: the committed files come from another build (- committed, + this one)"
+  [ ! -f "$here/cases/versions.txt" ] ||
+    diff -u "$here/cases/versions.txt" "$work/out/versions.txt" | sed 1,2d
+fi
+
+if [ "$differences" -gt 0 ]; then
+  echo "oracle: $differences file(s) differ from what Emacs produces" >&2
+  if $mismatch; then
+    echo "oracle: the build differs too, so the change may come from Emacs or Org" >&2
+  fi
+  exit 1
+fi
+if $mismatch; then
+  echo "oracle: $runs case(s), no difference, but on another build (warning only)"
+else
+  echo "oracle: $runs case(s), no difference"
+fi

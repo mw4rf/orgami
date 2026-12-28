@@ -1,0 +1,142 @@
+;;; orgami-oracle-tests.el --- Tests of the harness itself  -*- lexical-binding: t; coding: utf-8 -*-
+
+;;; Commentary:
+
+;; Run by every ./og oracle, before the cases.
+
+;;; Code:
+
+(require 'ert)
+(require 'orgami-oracle)
+
+(defun orgami-oracle-tests--get (text path)
+  "Return the value at PATH in the TOML document TEXT."
+  (orgami-oracle-toml-get (orgami-oracle-toml-parse text) path))
+
+(ert-deftest orgami-oracle-toml-values ()
+  (pcase-dolist (`(,text ,value)
+                 '(("a = \"x # \\\"y\\\" \\u00e9\" # comment" "x # \"y\" é")
+                   ("a = 'C:\\n'" "C:\\n")
+                   ("a = -77" -77)
+                   ("a = 1.5" 1.5)
+                   ("a = true" t)
+                   ("a = false" :false)
+                   ("a = []" [])
+                   ("a = [\n  \"x\", # one\n  \"y\",\n]\n" ["x" "y"])))
+    (should (equal (orgami-oracle-tests--get text "a") value))))
+
+(ert-deftest orgami-oracle-toml-tables ()
+  (let ((table (orgami-oracle-toml-parse
+                (concat "[a.\"é b\"]\r\nk = 1\r\n[[l]]\nn = 1\n[[l]]\nn = 2\n[l.sub]\nz = 3\n"
+                        "[t]\ni = [{ x = 1, y.z = 2 }]\n"))))
+    (should (equal (orgami-oracle-toml-get table "a.é b.k") 1))
+    (let ((last (aref (gethash "l" table) 1)))
+      (should (equal (gethash "n" last) 2))
+      (should (equal (orgami-oracle-toml-get last "sub.z") 3)))
+    (should (equal (orgami-oracle-toml-get (aref (orgami-oracle-toml-get table "t.i") 0) "y.z")
+                   2))))
+
+(ert-deftest orgami-oracle-toml-refuses-what-it-cannot-read ()
+  (dolist (text '("a" "a =" "a = 1 2" "a = 1\na = 2" "a = \"\"\"x\"\"\"" "a = 2024-01-01"
+                  "a = 0x10" "a = \"x" "a = [1 2]" "[a" "[a]\n[a]" "a = 1\n[a]" "a = True"))
+    (should-error (orgami-oracle-toml-parse text))))
+
+(ert-deftest orgami-oracle-settings-of-sample-preferences ()
+  (let ((settings (orgami-oracle-translate
+                   (orgami-oracle-toml-parse
+                    (orgami-oracle--read-file "profiles/sample-preferences.toml")))))
+    (pcase-dolist
+        (`(,variable . ,value)
+         '((org-todo-keywords
+            . ((sequence "TODO(t)" "IMPERATIF(i)" "EVENT(e)" "ONGOING" "AWAITING(w)" "NEXT"
+                         "PAUSED" "|" "DONE(d)" "CANCELLED(c)" "SOMEDAY" "FACTURER(f)")))
+           (org-tags-column . 0)
+           (org-log-done . time)
+           (org-log-into-drawer . "LOGBOOK")
+           (org-log-reschedule . time)
+           (org-adapt-indentation . nil)
+           (org-blank-before-new-entry . ((heading . nil) (plain-list-item . nil)))
+           (org-id-link-to-org-use-id . t)))
+      (should (equal (assq variable settings) (cons variable value))))))
+
+(ert-deftest orgami-oracle-documented-defaults-are-the-defaults-of-org ()
+  "The default values of plan/CONFIG.md, translated, are those of Org.
+`log.clock_into_drawer' is left out: its documented default \"LOGBOOK\" is not Org's t."
+  (let ((settings
+         (orgami-oracle-translate
+          (orgami-oracle-toml-parse
+           "[[todo.sequence]]
+type = \"sequence\"
+active = [\"TODO\"]
+done = [\"DONE\"]
+[tags]
+inherit = true
+exclude_from_inheritance = []
+column = -77
+[priorities]
+highest = \"A\"
+lowest = \"C\"
+default = \"B\"
+[log]
+done = \"none\"
+into_drawer = \"\"
+reschedule = \"none\"
+redeadline = \"none\"
+repeat = \"time\"
+states_order_reversed = true
+[format]
+property_format = \"%-10s %s\"
+blank_before_new_entry = \"auto\"
+adapt_indentation = false
+list_indent_offset = 0
+[ids]
+link_with_id = false
+[archive]
+location = \"%s_archive::\"
+"))))
+    (should (= (length settings)
+               (1- (seq-count #'cadr orgami-oracle-settings))))
+    (pcase-dolist (`(,variable . ,value) settings)
+      (let ((default (eval (car (get variable 'standard-value)) t)))
+        ;; "|" may be omitted when the last keyword is the only done state.
+        (should (equal (cons variable (if (eq variable 'org-todo-keywords)
+                                          '((sequence "TODO" "|" "DONE"))
+                                        default))
+                       (cons variable value)))))))
+
+(ert-deftest orgami-oracle-settings-of-keywords ()
+  (should (equal (orgami-oracle-translate
+                  (orgami-oracle-toml-parse
+                   "[todo.keyword.TODO]\nkey = \"t\"\nlog_enter = \"note\"\nlog_leave = \"time\"
+[todo.keyword.DONE]\nlog_enter = \"time\""))
+                 '((org-todo-keywords (sequence "TODO(t@/!)" "|" "DONE(!)"))))))
+
+(ert-deftest orgami-oracle-settings-refuses-unknown-values ()
+  (dolist (text '("log.done = \"maybe\"" "log.done = true" "tags.column = \"0\""
+                  "tags.inherit = \"yes\"" "priorities.highest = \"a\""))
+    (should-error (orgami-oracle-translate (orgami-oracle-toml-parse text))))
+  (should-error (orgami-oracle-check-translated (orgami-oracle-toml-parse "log.doen = \"time\""))))
+
+(ert-deftest orgami-oracle-clock-refuses-impossible-time ()
+  (dolist (time '("2023-02-29 10:00" "2024-02-29" "2024-02-29 25:00" "today"))
+    (should-error (orgami-oracle-freeze time))))
+
+;; Frozen last: the clock of this process does not start again.
+(ert-deftest orgami-oracle-zz-log-record-at-frozen-time ()
+  "A record written from `post-command-hook' is stored and carries the frozen time."
+  (orgami-oracle-freeze "2001-09-09 01:46:40")
+  (let ((org-log-reschedule 'time)
+        (org-log-into-drawer "LOGBOOK"))
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (org-mode)
+      (insert "* TODO Walk\nSCHEDULED: <2001-01-01 Mon>\n")
+      (goto-char (point-min))
+      (orgami-oracle--call 'org-schedule '(nil "2001-10-01"))
+      (should (equal (buffer-substring-no-properties (point-min) (point-max))
+                     (concat "* TODO Walk\nSCHEDULED: <2001-10-01 Mon>\n:LOGBOOK:\n"
+                             "- Rescheduled from \"[2001-01-01 Mon]\" on [2001-09-09 Sun 01:46]\n"
+                             ":END:\n"))))))
+
+(provide 'orgami-oracle-tests)
+;;; orgami-oracle-tests.el ends here

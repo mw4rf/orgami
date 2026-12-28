@@ -1,0 +1,6 @@
+# Written by ./og oracle --update. Do not edit.
+emacs-version: 32.0.50
+emacs-build-time: 2026-09-04T14:19:10Z
+emacs-repository-version: nil
+system-configuration: aarch64-apple-darwin25.6.0
+org-version: Org mode version 9.8.7 (release_9.8.7)

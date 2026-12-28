@@ -1,0 +1,10 @@
+#+title: Garden notes
+
+* TODO Buy seeds :garden:
+Compare prices first.
+* DONE Water the café plants :garden:
+CLOSED: [2024-02-29 Thu 14:05]
+The word TODO in this line is plain text.
+** TODO Fill the watering can
+* DONE Repair the fence
+CLOSED: [2024-02-01 Thu 09:30]

@@ -12,7 +12,8 @@ Usage: ./og <command>
   test [:module]   tests of all modules or one
   format           apply the formatter to all Java sources
   hooks install    install the pre-push hook that runs ./og check
-  oracle           Emacs oracle suite
+  oracle [--update]
+                   compare the expectations with what Emacs writes, or replace them
   fuzz [minutes]   round-trip and edit fuzzing
   bench            performance benchmarks
   run [args]       run the application; --smoke checks the first frame and exits
@@ -112,7 +113,7 @@ case $command in
     [ "$*" = install ] || usage_error "expected: hooks install"
     install_hooks
     ;;
-  oracle) not_implemented oracle M0-T09 ;;
+  oracle) exec "$root/oracle/run.sh" "$@" ;;
   fuzz) not_implemented fuzz M1-T09 ;;
   bench) not_implemented bench M1-T10 ;;
   run) run_app "$@" ;;
