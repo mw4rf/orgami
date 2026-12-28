@@ -29,7 +29,8 @@ final class ArchitectureRules {
 
   /**
    * A1: dependencies between modules point downwards only, a library enters the table with its
-   * {@code DEP-NNN} record, and nothing is wired by services or opened to reflection.
+   * {@code DEP-NNN} record, nothing is wired by services or opened to reflection, and FXML is out
+   * of reach.
    */
   static final ModuleRule A1_MODULES =
       new ModuleRule(
@@ -51,7 +52,8 @@ final class ArchitectureRules {
                   "orgami.store",
                   "orgami.engine",
                   "javafx.*",
-                  "jfx.*")));
+                  "jfx.*")),
+          Set.of("javafx.fxml"));
 
   /** A2: no class outside {@code app} names a JavaFX type. */
   static final ClassRule A2_JAVAFX =
@@ -64,9 +66,10 @@ final class ArchitectureRules {
           List.of());
 
   /**
-   * A3: no production class uses reflection, loads a class dynamically, looks up a service or loads
-   * FXML. The machinery that the compiler generates for lambdas, records, enums, switches and
-   * string concatenation does not match, nor does reading a resource by explicit path.
+   * A3: no production class uses reflection, loads a class dynamically, looks up a service, loads
+   * FXML or binds a JavaFX property by name. The machinery that the compiler generates for lambdas,
+   * records, enums, switches and string concatenation does not match, nor does reading a resource
+   * by explicit path.
    */
   static final ClassRule A3_REFLECTION =
       new ClassRule(
@@ -95,6 +98,10 @@ final class ArchitectureRules {
               "java.lang.ModuleLayer#defineModules*",
               "java.util.ServiceLoader",
               "javafx.fxml.*",
+              // Bindings that find the property by reflection (ARCHITECTURE.md §5).
+              "javafx.scene.control.cell.PropertyValueFactory",
+              "javafx.scene.control.cell.TreeItemPropertyValueFactory",
+              "javafx.beans.property.adapter.*",
               // Members only: every class with a lambda names the Lookup type.
               "java.lang.invoke.MethodHandles$Lookup#find*",
               "java.lang.invoke.MethodHandles$Lookup#unreflect*",
@@ -154,6 +161,10 @@ final class ArchitectureRules {
               "java.lang.Boolean#getBoolean",
               "java.lang.Integer#getInteger",
               "java.lang.Long#getLong",
+              "java.time.ZoneId#systemDefault",
+              "java.util.TimeZone#getDefault",
+              "java.util.Locale#getDefault",
+              "java.nio.charset.Charset#defaultCharset",
               // Randomness without a seed.
               "java.util.Random#<init>()",
               "java.util.SplittableRandom#<init>()",

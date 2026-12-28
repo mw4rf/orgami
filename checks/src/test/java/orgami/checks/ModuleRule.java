@@ -16,8 +16,14 @@ import java.util.Set;
  * @param reason why, with the plan reference; part of every message
  * @param allowedRequires for each module, the module names it may require; a final star stands for
  *     any end of name
+ * @param forbiddenRequires module names that no module may require, even if {@code allowedRequires}
+ *     matches them
  */
-record ModuleRule(String id, String reason, Map<ProductionModule, Set<String>> allowedRequires) {
+record ModuleRule(
+    String id,
+    String reason,
+    Map<ProductionModule, Set<String>> allowedRequires,
+    Set<String> forbiddenRequires) {
 
   /** Returns the breaches of this rule by the descriptor of one module. */
   List<Violation> check(ProductionModule module, ModuleDescriptor descriptor) {
@@ -30,7 +36,8 @@ record ModuleRule(String id, String reason, Map<ProductionModule, Set<String>> a
     }
     Set<String> allowed = allowedRequires.getOrDefault(module, Set.of());
     for (ModuleDescriptor.Requires requires : descriptor.requires()) {
-      if (allowed.stream().noneMatch(p -> ReferencePattern.matchesType(p, requires.name()))) {
+      if (forbiddenRequires.contains(requires.name())
+          || allowed.stream().noneMatch(p -> ReferencePattern.matchesType(p, requires.name()))) {
         offences.add("requires " + requires.name());
       }
     }

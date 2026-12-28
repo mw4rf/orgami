@@ -58,6 +58,7 @@ class ArchitectureRulesTest {
     "CLI, javafx.controls",
     "CLI, orgami.app",
     "APP, java.desktop",
+    "APP, javafx.fxml",
     "APP, orgami.cli",
     "APP, javafxlike",
   })
@@ -155,6 +156,20 @@ class ArchitectureRulesTest {
     assertTrue(rulesBroken(module, ClassReferences.parse(bytes)).contains("A3"));
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "javafx.scene.control.cell.PropertyValueFactory, true",
+    "javafx.scene.control.cell.TreeItemPropertyValueFactory, true",
+    "javafx.beans.property.adapter.JavaBeanStringPropertyBuilder, true",
+    "javafx.scene.control.cell.MapValueFactory, false",
+    "javafx.beans.property.SimpleStringProperty, false",
+  })
+  void reportsReflectiveJavafxBindingInApp(String javafxType, boolean reported) {
+    ClassReferences type = classCalling(javafxType, "create");
+
+    assertEquals(reported ? Set.of("A3") : Set.of(), rulesBroken(ProductionModule.APP, type));
+  }
+
   // A4
 
   @ParameterizedTest
@@ -219,6 +234,11 @@ class ArchitectureRulesTest {
           UsesParallelStream         | java.util.List.parallelStream()Stream
           ReadsProperty              | java.lang.System.getProperty(String)String
           RandomWithoutSeed          | java.util.Random.<init>()void
+          DefaultZone                | java.time.ZoneId.systemDefault()ZoneId
+          DefaultTimeZone            | java.util.TimeZone.getDefault()TimeZone
+          DefaultLocale              | java.util.Locale.getDefault()Locale
+          DefaultLocaleOfCategory    | java.util.Locale.getDefault(Locale$Category)Locale
+          DefaultCharset             | java.nio.charset.Charset.defaultCharset()Charset
           """)
   void reportsImpurityInOrgCoreOnly(String sample, String offence) {
     ClassReferences type = sample("ImpureSamples$" + sample);
