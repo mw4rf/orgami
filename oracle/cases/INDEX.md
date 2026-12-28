@@ -102,6 +102,39 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `priority-set-after-title-word` | F03 | V-01: a cookie that is not directly after the keyword is the one changed. |
 | `priority-up-from-highest` | F03 | org-priority-up on the highest priority removes the cookie; again, it gives the lowest. |
 | `priority-up-from-none` | F03 | org-priority-up on an entry without cookie gives the default priority, then the next one up. |
+| `tags-accents` | F04 | Accented and upper-case tags; the width counts characters. |
+| `tags-add` | F04 | The user types the whole list of tags at the prompt. |
+| `tags-add-keeps-order` | F04 | The order typed is the order written, not an alphabetical one. |
+| `tags-add-trailing-space` | F04 | White space at the end of the headline goes when the first tag is set. |
+| `tags-change-trailing-space` | F04 | White space after the tags goes when they change. |
+| `tags-column-20` | F04 | Positive column: the tags start at column 20, counted from 0. |
+| `tags-column-20-long` | F04 | Positive column, title longer than the column: one space. |
+| `tags-column-default-long` | F04 | Column -77 and a title that leaves no room: one space. |
+| `tags-column-minus-20` | F04 | Negative column: the tags end at column 20. |
+| `tags-column-minus-20-exact` | F04 | Negative column, just enough room: one space. |
+| `tags-column-minus-20-one-short` | F04 | Negative column, one character too many: one space, the tags end after the column. |
+| `tags-crlf` | F04 | A CRLF file. |
+| `tags-duplicate` | F04 | A tag typed twice is written twice. |
+| `tags-empty-tag-in-group` | F04 | A group with an empty tag is a tag group; it is replaced. |
+| `tags-glued` | F04 | A group glued to the title is title text. |
+| `tags-inherited` | F04 | Tags of the ancestors and of the file are not written on the entry. |
+| `tags-invalid-characters` | F04 | Characters that a tag cannot hold become separators. |
+| `tags-not-a-tag-group` | F04 | A group with an invalid character is title text and stays. |
+| `tags-remove` | F04 | Removing all tags takes the spaces before them. |
+| `tags-remove-from-empty-title` | F04 | Removing the tags of an entry without title leaves one space after the stars. |
+| `tags-remove-from-keyword-only` | F04 | Removing the tags of an entry with a keyword and no title. |
+| `tags-remove-trailing-space` | F04 | Removing all tags takes the white space after them too. |
+| `tags-same-trailing-space` | F04 | Setting the same tags realigns them and keeps the white space after them. |
+| `tags-tab-before` | F04 | A tab before the tags is replaced by spaces. |
+| `tags-width-combining` | F04 | A combining mark takes no column. |
+| `tags-width-emoji` | F04 | An emoji takes two columns. |
+| `tags-width-emoji-sequence` | F04 | A sequence joined by ZWJ, and a variation selector. |
+| `tags-width-emphasis` | F04 | Emphasis markers, entities and sub-scripts count as written. |
+| `tags-width-link` | F04 | A link in the title: the alignment counts the description that is displayed, not the text of the link. |
+| `tags-width-right-to-left` | F04 | Hebrew letters take one column each. |
+| `tags-width-tab-in-title` | F04 | A tab in the title reaches the next multiple of eight. |
+| `tags-width-typographic` | F04 | Typographic characters: apostrophe, dash, ellipsis, euro, no-break space. |
+| `tags-width-wide` | F04 | A CJK character takes two columns, in the title and in the tags. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |

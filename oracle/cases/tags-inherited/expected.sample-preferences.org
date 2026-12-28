@@ -1,0 +1,3 @@
+#+FILETAGS: :f:
+* Out :o:
+** TODO Walk :a:
