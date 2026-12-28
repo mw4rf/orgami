@@ -88,6 +88,7 @@ values = ["low", "high"]
 deadline_warning_days = -3
 skip_scheduled_if_done = true
 skip_deadline_if_done = true
+skip_timestamp_if_done = true
 week_start = "sunday"
 default_span = 10
 day_start_hour = 0

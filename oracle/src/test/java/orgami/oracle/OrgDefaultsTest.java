@@ -53,7 +53,6 @@ class OrgDefaultsTest {
           "org-agenda-files",
               "nil means no agenda; without areas, orgami takes every file of the workspace",
           "org-id-method", "no preference: identifiers are always UUIDs",
-          "org-agenda-skip-timestamp-if-done", "no preference in CONFIG.md",
           "org-agenda-custom-commands", "the built-in views come with M2-T09");
 
   @Test
@@ -142,6 +141,7 @@ class OrgDefaultsTest {
     org.put("org-deadline-warning-days", (long) agenda.deadlineWarningDays());
     org.put("org-agenda-skip-scheduled-if-done", flag(agenda.skipScheduledIfDone()));
     org.put("org-agenda-skip-deadline-if-done", flag(agenda.skipDeadlineIfDone()));
+    org.put("org-agenda-skip-timestamp-if-done", flag(agenda.skipTimestampIfDone()));
     org.put("org-agenda-start-on-weekday", (long) agenda.weekStart().getValue());
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
 

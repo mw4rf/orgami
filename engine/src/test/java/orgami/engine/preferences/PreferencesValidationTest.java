@@ -26,6 +26,7 @@ log = 1                             | 1:7: log: expected a table, found 1
 [view]                              | 1:1: view: expected an array, found a table
 view = [1]                          | 1:9: view[0]: expected a table, found 1
 [tags]/inherit = "yes"              | 2:11: tags.inherit: expected true or false, found the text "yes"
+agenda.skip_timestamp_if_done = "x" | 1:33: agenda.skip_timestamp_if_done: expected true or false, found the text "x"
 [tags]/column = "x"                 | 2:10: tags.column: expected a whole number, found the text "x"
 [tags]/column = 1.5                 | 2:10: tags.column: expected a whole number, found 1.5
 [tags]/persistent = "a"             | 2:14: tags.persistent: expected an array, found the text "a"

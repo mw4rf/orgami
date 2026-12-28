@@ -5,8 +5,10 @@ import java.time.DayOfWeek;
 /**
  * Section {@code agenda}.
  *
- * @param deadlineWarningDays as {@code org-deadline-warning-days}: when 0 or negative, its absolute
- *     value applies even to a deadline that states another period
+ * @param deadlineWarningDays as {@code org-deadline-warning-days}: 0 disables warnings, also for a
+ *     deadline that states its own period; a negative number stands for its absolute value, which
+ *     then applies to every deadline
+ * @param skipTimestampIfDone whether a done entry is left out at its plain timestamps
  * @param dayStartHour first hour shown, 0 to 23
  * @param dayEndHour last hour shown, after {@code dayStartHour}, at most 24
  * @param defaultEventMinutes displayed length of a time without range
@@ -15,13 +17,14 @@ public record AgendaPreferences(
     int deadlineWarningDays,
     boolean skipScheduledIfDone,
     boolean skipDeadlineIfDone,
+    boolean skipTimestampIfDone,
     DayOfWeek weekStart,
     Span defaultSpan,
     int dayStartHour,
     int dayEndHour,
     int defaultEventMinutes) {
   public static final AgendaPreferences DEFAULTS =
-      new AgendaPreferences(14, false, false, DayOfWeek.MONDAY, NamedSpan.WEEK, 7, 20, 60);
+      new AgendaPreferences(14, false, false, false, DayOfWeek.MONDAY, NamedSpan.WEEK, 7, 20, 60);
 
   /** The period an agenda shows. */
   public sealed interface Span {}

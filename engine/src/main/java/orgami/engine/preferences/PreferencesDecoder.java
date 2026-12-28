@@ -335,6 +335,7 @@ final class PreferencesDecoder {
                 Integer.MAX_VALUE),
             in.flag("skip_scheduled_if_done", defaults.skipScheduledIfDone()),
             in.flag("skip_deadline_if_done", defaults.skipDeadlineIfDone()),
+            in.flag("skip_timestamp_if_done", defaults.skipTimestampIfDone()),
             weekStart(in),
             span(in),
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),

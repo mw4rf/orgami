@@ -147,7 +147,7 @@ class PreferencesReaderTest {
                     false,
                     false)),
             new AgendaPreferences(
-                -3, true, true, DayOfWeek.SUNDAY, new AgendaPreferences.Days(10), 0, 24, 5),
+                -3, true, true, true, DayOfWeek.SUNDAY, new AgendaPreferences.Days(10), 0, 24, 5),
             List.of(
                 new ViewPreferences(
                     "Plants",
