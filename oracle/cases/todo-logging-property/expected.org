@@ -1,0 +1,5 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* DONE Walk
+:PROPERTIES:
+:LOGGING:  nil
+:END:

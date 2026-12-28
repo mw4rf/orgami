@@ -1,0 +1,6 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* DONE Walk                                                               :a:
+CLOSED: [2024-02-29 Thu 14:05]
+- State "DONE"       from "TODO"       [2024-02-29 Thu 14:05]
+Text
+* Next

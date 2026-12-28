@@ -1,0 +1,5 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* DROP Walk
+- State "DROP"       from "WAIT"       [2024-02-29 Thu 14:05] \\
+  Too late.
+Text

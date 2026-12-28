@@ -1,0 +1,4 @@
+* WAIT Walk
+- State "WAIT"       from "TODO"       [2024-02-29 Thu 14:05] \\
+  Rain.
+Text

@@ -1,0 +1,7 @@
+* DONE Walk
+CLOSED: [2024-02-29 Thu 14:05]
+:LOGBOOK:
+- CLOSING NOTE [2024-02-29 Thu 14:05] \\
+  All of it.
+:END:
+Text

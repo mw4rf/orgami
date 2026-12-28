@@ -1,0 +1,6 @@
+* WAIT Walk
+:LOGBOOK:
+- State "WAIT"       from "TODO"       [2024-02-29 Thu 14:05] \\
+  Rain.
+:END:
+Text

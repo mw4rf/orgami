@@ -5,5 +5,73 @@ is written and what the names of the gestures mean is in `../README.md`.
 
 | Case | Operation | What it settles |
 |---|---|---|
+| `todo-adapt-indentation` | F01 | format.adapt_indentation = true indents the new planning line and the drawer. |
+| `todo-add-keyword` | F01 | Adding a keyword to an entry without one, tags realigned. |
+| `todo-add-keyword-spaces` | F01 | Several spaces after the stars are reduced to one when a keyword is added. |
+| `todo-commented` | F01 | A COMMENT entry: the keyword changes, COMMENT stays, and the tags are aligned as if COMMENT were absent. |
+| `todo-done-again` | F01 | Setting the state the entry already has: CLOSED is not renewed. |
+| `todo-done-log-none` | F01 | Without logging, entering a done state writes the keyword only. |
+| `todo-done-log-note` | F01 | log.done = note: CLOSED, and a record CLOSING NOTE. |
+| `todo-done-log-note-cancelled` | F01 | log.done = note, note cancelled: CLOSED stays. |
+| `todo-done-log-note-with-mark` | F01 | log.done = note and a mark ! on DONE: the mark wins, the record is a State one and no note is asked. |
 | `todo-done-log-time` | F01 | Finishing a task with log.done = time: CLOSED, tags of the headline realigned. |
+| `todo-done-planning-indented` | F01 | An indented planning line keeps its indentation and extra spaces; CLOSED goes after the indentation; trailing white space goes. |
+| `todo-done-planning-order` | F01 | CLOSED goes before the items already on the planning line, whose order is kept. |
+| `todo-done-replaces-closed` | F01 | Entering a done state from an entry that still has CLOSED: the old item is replaced and the new one is first. |
+| `todo-done-then-reopen` | F01 | Two commands: done, then TODO again. The spaces after the keyword and before the tags do not come back. |
+| `todo-done-to-done-adds-no-closed` | F01 | From one done state without CLOSED to another: none is added. |
+| `todo-done-to-other-done` | F01 | From one done state to another: CLOSED stays as it was. |
+| `todo-from-none-to-done` | F01 | From no keyword straight to a done state: CLOSED is written. |
+| `todo-hostile-blank-before-planning` | F01 | A planning-shaped line after a blank line is body text. |
+| `todo-hostile-body-planning` | F01 | A planning-shaped line in the body is not the planning line: a new line is created. |
+| `todo-hostile-byte-order-mark` | F01 | A byte order mark is kept. |
+| `todo-hostile-crlf` | F01 | CRLF line endings: new lines get them too. |
+| `todo-hostile-headline-in-block` | F01 | A headline-like line inside a block ends the entry, as anywhere. |
+| `todo-hostile-logbook-after-text` | F01 | A LOGBOOK further down in the body is the logbook. |
+| `todo-hostile-logbook-in-block` | F01 | A LOGBOOK inside a block: Emacs does not take it for the logbook, but writes the new drawer inside the block, under that line. |
+| `todo-hostile-logbook-of-child` | F01 | The LOGBOOK of a child is not that of the entry. |
+| `todo-hostile-logbook-unclosed` | F01 | A :LOGBOOK: line without :END: is text, yet the new drawer goes under it instead of above. |
+| `todo-hostile-no-final-newline` | F01 | The headline is the last line and has no newline: none is added at the end. |
+| `todo-hostile-no-final-newline-body` | F01 | The body has no final newline. |
+| `todo-hostile-planning-text` | F01 | Free text on the planning line: kept when CLOSED is added. |
+| `todo-hostile-planning-text-reopen` | F01 | Free text after CLOSED is removed with it, up to the next item. |
+| `todo-hostile-reopen-body-closed` | F01 | Leaving a done state does not touch a CLOSED in the body. |
+| `todo-hostile-tab-after-keyword` | F01 | A tab after the keyword: the word is title text, so the new keyword is inserted before it. |
+| `todo-local-keywords` | F01 | A #+TODO: line replaces the keywords of the preferences: a word they know is title text. |
+| `todo-log-existing-logbook` | F01 | The record goes to the top of an existing logbook. |
+| `todo-log-into-drawer-property` | F01 | An inherited property LOG_INTO_DRAWER overrides log.into_drawer. |
+| `todo-log-other-drawer` | F01 | log.into_drawer names another drawer; the LOGBOOK of the entry is left alone. |
+| `todo-logging-property` | F01 | A property LOGGING replaces log.done and the marks for the entry: here nil. |
+| `todo-mark-blank-line-follows` | F01 | A blank line follows the headline: a drawer goes before it, a record without drawer after it. |
+| `todo-mark-blank-lines-then-headline` | F01 | Only blank lines before the next headline: without drawer the record goes after them, with a drawer before. |
+| `todo-mark-body-indented-list` | F01 | Without drawer, an indented list at the start of the body: the record is not indented. |
+| `todo-mark-body-starts-with-list` | F01 | Without drawer, the record goes directly above a list that starts the body, and so becomes its first item. |
+| `todo-mark-both` | F01 | Leaving WAIT (time) for DROP (note): the mark of the new state decides, one record. |
+| `todo-mark-done-and-closed` | F01 | A done state with a mark, and log.done = time: CLOSED and a record. |
+| `todo-mark-from-preferences` | F01 | Marks given by the preferences (log_enter, log_leave) act as those of a #+TODO: line. |
+| `todo-mark-leave` | F01 | Mark after the slash: leaving WAIT for a state without mark is recorded. |
+| `todo-mark-leave-to-none` | F01 | Leaving WAIT for no keyword at all writes no record. |
+| `todo-mark-next-entry-follows` | F01 | The next headline follows directly: drawer or record goes between. |
+| `todo-mark-note` | F01 | A mark @ asks for a note: first line ends with two backslashes, text indented by two. |
+| `todo-mark-note-cancelled` | F01 | Cancelling the note (C-c C-k): the state changes and no record is written. |
+| `todo-mark-note-empty` | F01 | A note left empty: the record is written without backslashes. Without drawer, the last line of the file has no newline any more. |
+| `todo-mark-note-lines` | F01 | A note of several lines, one of them blank, one indented. |
+| `todo-mark-time` | F01 | A mark ! on entering: record State "NEW" from "OLD", padding to 12 columns; in the drawer or in the body. |
+| `todo-mark-time-from-none` | F01 | Record when the entry had no keyword: from is followed by blanks only. |
+| `todo-mark-time-long-keyword` | F01 | Padding when the keywords with their quotes are longer than 12 characters. |
+| `todo-marks-twice` | F01 | Two recorded changes: the second record goes above the first in the drawer, and in the body. |
+| `todo-marks-twice-oldest-first` | F01 | As todo-marks-twice with states_order_reversed = false. |
+| `todo-remove-keyword-from-active` | F01 | Removing the keyword of an active entry. |
+| `todo-remove-keyword-from-done` | F01 | Removing the keyword of a done entry removes CLOSED too. |
+| `todo-reopen-closed-last` | F01 | Leaving a done state with CLOSED last: no trailing space is left. |
+| `todo-reopen-keeps-others` | F01 | Leaving a done state with other items on the planning line, CLOSED being in the middle. |
+| `todo-reopen-log-none` | F01 | Leaving a done state when nothing is logged (log.done none, no marks): CLOSED stays. |
+| `todo-reopen-log-none-with-marks` | F01 | As todo-reopen-log-none, but some keyword of the file has a logging mark: CLOSED is removed. |
+| `todo-reopen-log-time` | F01 | Leaving a done state removes CLOSED, and the planning line when nothing else is on it. |
+| `todo-replace-keyword-spaces` | F01 | Spaces after the keyword are reduced to one; those inside and after the title stay. |
+| `todo-several-sequences` | F01 | With several sequences in the file, any of their keywords may be set. |
+| `todo-startup-logdone` | F01 | #+STARTUP: logdone turns log.done on. |
+| `todo-startup-nologdone` | F01 | #+STARTUP: nologdone turns log.done off. |
+| `todo-trailing-space-with-tags` | F01 | White space after the tags stays when the state changes, and the spaces before them are realigned. |
+| `todo-unknown-state` | F01 | A state that the file does not know is refused and nothing is written. |
 | `priority-set-after-title-word` | F03 | V-01: a cookie that is not directly after the keyword is the one changed. |

@@ -1,0 +1,8 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* HOLD Walk
+Text
+:LOGBOOK:
+- State "HOLD"       from "TODO"       [2024-02-29 Thu 14:05]
+- old
+:END:
+More

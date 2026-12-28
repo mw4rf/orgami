@@ -1,0 +1,4 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* TODO Walk :a:
+Text
+* Next
