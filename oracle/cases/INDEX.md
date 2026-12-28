@@ -259,6 +259,22 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `move-new-date-at-timestamp` | F07 | org-timestamp on a timestamp of the body: a date typed over the proposal drops the range and keeps the repeater. |
 | `move-new-range-at-timestamp` | F07 | org-timestamp on a timestamp of the body: a new day with a new range. |
 | `move-schedule-range` | F07 | A drag to another day, start and duration, with org-schedule and its prompt: new range, repeater kept, record written. |
+| `title-accents-crlf` | F08 | Accents, in a CRLF file. |
+| `title-comment` | F08 | COMMENT belongs to the title: the new title replaces it. |
+| `title-cookie-like` | F08 | A new title that starts with a priority cookie. |
+| `title-from-empty` | F08 | An entry with tags and no title. |
+| `title-from-empty-bare` | F08 | An entry with stars and one space only. |
+| `title-keyword-like` | F08 | A new title that starts with a keyword is written as it is: on the next reading it is a keyword. |
+| `title-no-tags` | F08 | White space after the title of an entry without tags goes with it. |
+| `title-priority-in-title` | F08 | A priority cookie inside the title is replaced with it. |
+| `title-replace` | F08 | Keyword, priority and tags stay; the tags are realigned. |
+| `title-same` | F08 | The same title: nothing is written, not even the alignment. |
+| `title-spaces-before` | F08 | Extra spaces between keyword and title stay. |
+| `title-tags-like` | F08 | A new title that ends with a tag group: it becomes the tags, and is aligned as such. |
+| `title-tags-like-before-tags` | F08 | A new title that ends with a tag group, before existing tags. |
+| `title-to-empty` | F08 | An empty new title. |
+| `title-trailing-space-after-tags` | F08 | White space after the tags stays. |
+| `title-trimmed` | F08 | White space around the new title is removed; that inside stays. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
