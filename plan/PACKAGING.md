@@ -24,6 +24,15 @@ Everything is driven by Gradle tasks that call the JDK tools of the toolchain. A
 plugin is used only if recorded as a dependency (`DEPENDENCIES.md`); plain `Exec` tasks are
 the default.
 
+`./og package link` (M0-T15) runs the pipeline up to `jpackage` and stops: the Gradle task
+`linkImage` builds the image, `packageLink` checks it without starting it (modules of the
+runtime, main class in the image, JavaFX native libraries, launcher file and its
+configuration) and signs it ad hoc. The AOT training run, the start checks and the cache
+belong to `appImage` and `packageApp`, which only `./og package` and `./og dist` run. After
+`link` the image has no AOT cache. Agents use `link` to prove that the application still
+links; the start half was cut out of the old task and has not been run since, so the owner's
+next `./og dist` is its first test.
+
 `./og dist` (M0-T14) is not a second pipeline: it takes the finished, signed image, copies it
 with `ditto` (links, extended attributes and dates kept), checks the signature of the copy,
 and renames it into `dist/orgami.app` at the repository root, a directory that Git ignores.

@@ -41,12 +41,14 @@ is a directory of Emacs Org-mode files. It is written in Java with JavaFX.
    included, never opens a window, an application, a Dock icon, a menu-bar item, a
    notification or a system prompt on the machine it works on. Agents therefore never run
    `./og run`, `./og package`, `./og package measure` or `./og dist`, never use `open`, never
-   start a packaged application, and start a JavaFX program only on the headless platform
+   start a packaged application (`./og package link`, which links the image and starts
+   nothing, is theirs to run), and start a JavaFX program only on the headless platform
    (`-Dglass.platform=headless -Dprism.order=sw`, which `./og check` and `./og test` set
    themselves). Every agent shell exports
    `JAVA_TOOL_OPTIONS="-Dglass.platform=headless -Dprism.order=sw"` as a guard. Emacs is
-   started with `--batch` only. Whatever needs a visible window is prepared, then left to the
-   owner and listed in the report.
+   started with `--batch` only. Interface work is judged on headless tests and on the images
+   that `orgami.app.testing.Snapshots` renders off screen. Whatever needs a visible window is
+   prepared, then left to the owner and listed in the report.
 
 ## 3. Roles (DEC-015)
 
@@ -112,6 +114,7 @@ Open questions / proposed plan edits
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
   | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
+  | `./og package link` | link the app image without starting it (the only packaging command for agents) |
   | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
   | `./og corpus <dir>` | read-only integrity report on a directory of Org files |
   | `./og format` | apply the formatter to all Java sources |

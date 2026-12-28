@@ -182,6 +182,14 @@ types do not implement `toString` with content).
     JavaFX 28: declare accelerators with key codes;
   - a primary click is flagged as a popup trigger, so clicking a table header does not sort.
 
+Images for review (M0-T15, DEC-037). Nobody watches the screen during the unattended run,
+so every interface task also renders what it built with `orgami.app.testing.Snapshots`:
+`save(name, scene)`, `save(name, node)` or `show(component, width, height)` write
+`app/build/snapshots/<name>-light.png` and `<name>-dark.png` on the headless platform. The
+lead reads the images before accepting the task. They show layout, text and colours; they do
+not show menus, tooltips or dialogs (other windows), the macOS title bar, animation, or how
+the real display renders fonts.
+
 ## 9. Performance
 
 Benchmarks for parser throughput, workspace load, agenda queries and list scrolling, on
