@@ -1,0 +1,17 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/mixed-line-endings.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+keyword: TODO
+title: First heading
+components-title: First heading\u000d
+
+headline: 1
+line: 4
+keyword: DONE
+title: Second heading :tag:
+components-title: Second heading :tag:\u000d

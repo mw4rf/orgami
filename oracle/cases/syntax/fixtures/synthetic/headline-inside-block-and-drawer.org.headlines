@@ -1,0 +1,18 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/headline-inside-block-and-drawer.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+keyword: TODO
+title: First heading
+
+headline: 2
+line: 4
+title: This line starts an entry
+
+headline: 3
+line: 9
+title: This line starts an entry too

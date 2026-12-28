@@ -1,0 +1,17 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/planning-line-in-body.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+keyword: TODO
+title: First heading
+DEADLINE: <2026-12-04 Fri 09:00-12:00>
+SCHEDULED: <2026-12-02 Wed>
+
+headline: 1
+line: 7
+keyword: DONE
+title: Second heading

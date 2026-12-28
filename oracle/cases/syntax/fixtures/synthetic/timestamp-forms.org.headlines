@@ -1,0 +1,45 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/timestamp-forms.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: One date <2026-12-02 Wed>
+DEADLINE: <2026-12-16 Wed +1m -3d>
+SCHEDULED: <2026-12-02 Wed 13:00>
+
+headline: 1
+line: 3
+title: Time range
+SCHEDULED: <2026-12-02 Wed 13:00-18:00>
+
+headline: 1
+line: 5
+title: Habit
+SCHEDULED: <2026-12-16 Wed .+2d/4d>
+
+headline: 1
+line: 7
+title: Date range
+SCHEDULED: <2026-12-01 Tue>--<2026-12-03 Thu>
+
+headline: 1
+line: 9
+title: Diary expression
+SCHEDULED: <%%(diary-float 12 5 2)>
+
+headline: 1
+line: 11
+title: Date that does not exist
+DEADLINE: <2026-02-30 Mon>
+
+headline: 1
+line: 13
+title: Unusual spelling
+CLOSED: [2026-12-05  sam. 9:05 ]
+
+headline: 1
+line: 15
+title: No timestamp
