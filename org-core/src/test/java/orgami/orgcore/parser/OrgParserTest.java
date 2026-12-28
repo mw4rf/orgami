@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Random;
 import java.util.TreeMap;
@@ -20,7 +21,10 @@ import orgami.orgcore.Fixtures;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.Drawer;
 import orgami.orgcore.tree.Entry;
+import orgami.orgcore.tree.NodeProperty;
+import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.Trees;
 
 class OrgParserTest {
@@ -162,6 +166,41 @@ class OrgParserTest {
         trailing.getFirst().headline().trailingWhitespace());
   }
 
+  /** The figures of plan/examples/DEMO-NOTES.md §2 on drawers and properties. */
+  @Test
+  void drawersOfTheDemoFile() {
+    Document document = demo();
+    SourceText source = document.source();
+    List<Entry> entries = document.allEntries();
+
+    assertEquals(269, entries.stream().filter(entry -> entry.propertyDrawer().isPresent()).count());
+    assertEquals(269, Trees.all(document, PropertyDrawer.class).size());
+    assertEquals(
+        "{LOGBOOK=3, PROPERTIES=1}",
+        count(
+            Trees.all(document, Drawer.class).stream()
+                .map(drawer -> source.text(drawer.name().orElseThrow()))));
+    assertEquals(
+        List.of(420),
+        Trees.all(document, Drawer.class).stream()
+            .filter(drawer -> source.text(drawer.name().orElseThrow()).equals("PROPERTIES"))
+            .map(drawer -> source.positionAt(drawer.span().start()).line() + 1)
+            .toList());
+
+    List<NodeProperty> properties = Trees.all(document, NodeProperty.class);
+    assertEquals(
+        "{BILL_TIME=44, CATEGORY=27, ID=269, PELIKAN_BILLING_DESCRIPTION=29,"
+            + " PELIKAN_BILLING_LABEL=29, PELIKAN_CASE_ID=16, PELIKAN_INSTANCE_ID=7}",
+        count(properties.stream().map(property -> source.text(property.key().orElseThrow()))));
+    assertEquals(
+        18,
+        properties.stream()
+            .filter(property -> source.text(property.key().orElseThrow()).equals("ID"))
+            .map(property -> source.text(property.value().orElseThrow()))
+            .filter(id -> id.equals(id.toUpperCase(Locale.ROOT)))
+            .count());
+  }
+
   /** The alphabet is made of what the parser looks at, so that short texts have structure. */
   @Test
   void randomTextsRoundTripAndTile() {
@@ -202,7 +241,13 @@ class OrgParserTest {
       "<%%(a)",
       "9",
       ":PROPERTIES:",
+      "\n:PROPERTIES:\n",
+      "\n:END:\n",
       ":END:",
+      "\n:K+: v",
+      "\n:DRAWER:\n",
+      "\nCLOCK: [2026-12-02]",
+      " =>  1:00",
       "#+begin_quote",
       "é",
       "e\u0301",
@@ -249,7 +294,16 @@ class OrgParserTest {
         "SCHEDULED: <2026-12-02 Wed>--",
         "SCHEDULED: <2026-12-02 <%%(a",
         "CLOSED: [2026-12-02 [",
-        "CLOSED: [2026-12-02 x +1"
+        "CLOSED: [2026-12-02 x +1",
+        ":D:\n",
+        ":D:\n\n",
+        ":PROPERTIES:\n",
+        ":PROPERTIES:\n:a: b\n",
+        "* a\n:PROPERTIES:\n",
+        ":END:\n",
+        "CLOCK: ",
+        "CLOCK: [2026-12-02]--",
+        "CLOCK: => 1:0"
       })
   void longLinesTakeLinearTime(String unit) {
     int length = 2_000_000;

@@ -1,5 +1,6 @@
 package orgami.orgcore.parser;
 
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 
 /**
@@ -10,7 +11,7 @@ final class Blanks {
   private Blanks() {}
 
   static boolean isBlank(char c) {
-    return c == ' ' || c == '\t';
+    return OrgCharacters.isBlank(c);
   }
 
   /** Returns the first offset from {@code from} that is not blank, or {@code end}. */

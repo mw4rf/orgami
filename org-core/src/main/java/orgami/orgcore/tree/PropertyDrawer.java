@@ -16,4 +16,9 @@ public record PropertyDrawer(Span span, List<Node> children) implements Containe
         .map(NodeProperty.class::cast)
         .toList();
   }
+
+  /** Returns the span of the lines between the opening and the closing line, possibly empty. */
+  public Span contents() {
+    return Enclosed.contents(children);
+  }
 }

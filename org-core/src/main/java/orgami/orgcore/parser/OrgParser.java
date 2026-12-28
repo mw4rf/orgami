@@ -11,6 +11,7 @@ import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.HeadlineLine;
 import orgami.orgcore.tree.PlanningLine;
+import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.Section;
 import orgami.orgcore.tree.Token;
 import orgami.orgcore.tree.TokenKind;
@@ -29,8 +30,11 @@ public final class OrgParser {
   private static final char BYTE_ORDER_MARK = '\uFEFF';
 
   private final SourceText source;
+  private final Optional<Token> byteOrderMark;
+  private final Lines lines;
   private final HeadlineParser headlines;
   private final PlanningParser planning;
+  private final DrawerParser drawers;
   private final SectionParser sections;
 
   /** Entries whose end is not known yet, innermost first. Their levels decrease. */
@@ -40,9 +44,17 @@ public final class OrgParser {
 
   private OrgParser(SourceText source, SyntaxSettings settings) {
     this.source = source;
+    // Emacs removes the mark when it reads the file, so a headline may follow it.
+    int start = source.length() > 0 && source.charAt(0) == BYTE_ORDER_MARK ? 1 : 0;
+    this.byteOrderMark =
+        start == 0
+            ? Optional.empty()
+            : Optional.of(new Token(new Span(0, 1), TokenKind.BYTE_ORDER_MARK));
+    this.lines = new Lines(source, start);
     this.headlines = new HeadlineParser(source, settings);
     this.planning = new PlanningParser(source);
-    this.sections = new SectionParser(source);
+    this.drawers = new DrawerParser(lines);
+    this.sections = new SectionParser(lines, drawers);
   }
 
   public static Document parse(SourceText source, SyntaxSettings settings) {
@@ -50,69 +62,55 @@ public final class OrgParser {
   }
 
   private Document parse() {
-    // Emacs removes the mark when it reads the file, so a headline may follow it.
-    int start = source.length() > 0 && source.charAt(0) == BYTE_ORDER_MARK ? 1 : 0;
-    Optional<Token> mark =
-        start == 0
-            ? Optional.empty()
-            : Optional.of(new Token(new Span(0, 1), TokenKind.BYTE_ORDER_MARK));
-
-    int lines = source.lineCount();
-    int line = nextHeadline(0, start);
+    int line = nextHeadline(0);
     Optional<ZerothSection> zerothSection = Optional.empty();
-    int zerothEnd = offsetOfLine(line);
-    if (start < zerothEnd) {
+    if (lines.count() > 0 && lines.start(0) < lines.offset(line)) {
       zerothSection =
           Optional.of(
-              new ZerothSection(new Span(start, zerothEnd), sections.parse(start, 0, line)));
+              new ZerothSection(
+                  new Span(lines.start(0), lines.offset(line)), sections.parseZerothSection(line)));
     }
-    while (line < lines) {
-      int next = nextHeadline(line + 1, start);
-      addEntry(line == 0 ? start : source.lineStart(line), line, next);
+    while (line < lines.count()) {
+      int next = nextHeadline(line + 1);
+      addEntry(line, next);
       line = next;
     }
     closeEntries(1, source.length());
-    return new Document(source, mark, zerothSection, topEntries);
+    return new Document(source, byteOrderMark, zerothSection, topEntries);
   }
 
   /** Returns the first line, from a given one, that is a headline, or the number of lines. */
-  private int nextHeadline(int from, int textStart) {
+  private int nextHeadline(int from) {
     int line = from;
-    while (line < source.lineCount()) {
-      int start = line == 0 ? textStart : source.lineStart(line);
-      if (HeadlineParser.level(source, start, source.lineContentEnd(line)) > 0) {
-        break;
-      }
+    while (line < lines.count()
+        && HeadlineParser.level(source, lines.start(line), lines.contentEnd(line)) == 0) {
       line++;
     }
     return line;
   }
 
-  private int offsetOfLine(int line) {
-    return line == source.lineCount() ? source.length() : source.lineStart(line);
-  }
-
   /** Opens the entry of the headline on {@code line}; {@code next} is the line of the next one. */
-  private void addEntry(int start, int line, int next) {
-    HeadlineLine headline =
-        headlines.parse(start, source.lineContentEnd(line), source.lineEnd(line));
+  private void addEntry(int line, int next) {
+    int start = lines.start(line);
+    HeadlineLine headline = headlines.parse(start, lines.contentEnd(line), lines.end(line));
     closeEntries(headline.level(), start);
     OpenEntry entry = new OpenEntry(headline);
     int body = line + 1;
-    if (body < next) {
-      int lineStart = source.lineStart(body);
-      int contentEnd = source.lineContentEnd(body);
-      if (planning.isPlanningLine(lineStart, contentEnd)) {
-        entry.planning = Optional.of(planning.parse(lineStart, contentEnd, source.lineEnd(body)));
-        body++;
-      }
+    if (body < next && planning.isPlanningLine(lines.start(body), lines.contentEnd(body))) {
+      entry.planning =
+          Optional.of(planning.parse(lines.start(body), lines.contentEnd(body), lines.end(body)));
+      body++;
+    }
+    int drawerEnd = drawers.propertyDrawerEnd(body, next);
+    if (drawerEnd >= 0) {
+      entry.propertyDrawer = Optional.of(drawers.propertyDrawer(body, drawerEnd));
+      body = drawerEnd + 1;
     }
     if (body < next) {
-      int bodyStart = source.lineStart(body);
       entry.section =
           Optional.of(
               new Section(
-                  new Span(bodyStart, offsetOfLine(next)), sections.parse(bodyStart, body, next)));
+                  new Span(lines.start(body), lines.offset(next)), sections.parse(body, next)));
     }
     open.push(entry);
   }
@@ -128,6 +126,7 @@ public final class OrgParser {
   private static final class OpenEntry {
     private final HeadlineLine headline;
     private Optional<PlanningLine> planning = Optional.empty();
+    private Optional<PropertyDrawer> propertyDrawer = Optional.empty();
     private Optional<Section> section = Optional.empty();
     private final List<Entry> entries = new ArrayList<>();
 
@@ -140,7 +139,7 @@ public final class OrgParser {
           new Span(headline.span().start(), end),
           headline,
           planning,
-          Optional.empty(),
+          propertyDrawer,
           section,
           entries);
     }
