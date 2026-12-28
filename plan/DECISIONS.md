@@ -246,13 +246,59 @@ maps (DEC-032) and table editing.
 
 ## DEC-024 — File watching is advisory
 
-Status: Accepted for the principle; **Spike** (M0-T08) for the mechanism.
+Status: Accepted for the principle. Mechanism accepted (lead, M0-T08, 2026-12-28) on a local
+volume, measured with the programs of `spikes/file-watching/`. Open: the same measurements
+in a cloud-synchronised folder, which only the owner can run (`M0.md`, status of M0-T08),
+and the binding inside the packaged application.
 
 Correctness never depends on a file-system notification: the store compares fingerprints
-before every write and rescans on window focus and on a timer. A watcher only makes the
-display refresh sooner. The JDK `WatchService` polls on macOS (JDK-8293067 is unresolved), so
-the spike compares it with FSEvents through the Foreign Function & Memory API and with a
-library.
+before every write (`SAFETY.md` S7).
+
+Changes are detected by one operation: a scan that compares, for every file of the
+workspace, what a `stat` gives (size, modification time, file identity; links followed) with
+the last values seen. A file whose values differ is read again; its full fingerprint,
+SHA-256 included, is computed then. The scan runs on a timer, every 2 seconds by default (a
+preference), on window focus, and when a wake-up source asks for it. A wake-up carries no
+information, neither path nor flag: losing one only delays the display until the next tick,
+and a flood of them is one scan. Wake-ups are grouped over a short delay (100 ms,
+provisional) and a file is reloaded once its values are stable, so that a burst gives one
+reload per file.
+
+On macOS the wake-up source is FSEvents through the Foreign Function & Memory API: one
+stream per configured root, directory-level events, latency 50 ms, flags "no defer" and
+"watch root", on a dispatch queue. The native call-back is `dispatch_semaphore_signal`
+itself, adapted with method-handle combinators; a Java thread waits on the semaphore. No
+Java method is looked up by name, so the rule against reflection (DEC-002, rule A3) is
+respected without an exemption; the binding still needs the restricted FFM methods and
+`--enable-native-access` (`TESTING.md` §7, `PACKAGING.md` §5). If the stream fails to start,
+polling continues alone. The command-line tool only polls. Provisional, settled at M3-T12:
+the binding lives in `orgami.app.platform` and reaches the `ChangeDetector` of `store`
+through an interface.
+
+The timer stays on when the wake-up source works: FSEvents reports a file that a program
+keeps open only when it is closed, and does not report a change to the target of a symbolic
+link that lies outside the roots.
+
+Measured on 200 files, on a local APFS volume: a single change (write in place, rename over
+the file, creation, deletion, save by Emacs) is noticed in 13 to 17 ms (median) with the
+wake-up, and within the interval without it; nothing was missed. Polling every 2 seconds
+costs about 0.2 % of one core in a long session; the FSEvents stream costs nothing
+measurable when idle.
+
+Rejected:
+
+- `WatchService` on macOS: it polls every 2 seconds, compares modification times only, and
+  its sensitivity modifier is deprecated and without effect. On Linux and Windows it can
+  serve later as another wake-up source, with its overflow event treated as any wake-up.
+- kqueue: a descriptor per file, to reopen after each rename; on the directory alone it
+  misses writes in place.
+- `io.methvin:directory-watcher` (DEP-013).
+- FSEvents with a Java call-back and file-level events: it needs a method look-up that
+  DEC-002 forbids, and brings duplicates for no useful gain.
+
+Known limit, to consider at M3-T12: a change that keeps the size and puts the modification
+time back is not noticed by the scan (the write gate still catches it through the SHA-256).
+Adding the change time to the compared values is the candidate remedy; not measured.
 
 ## DEC-025 — Title bar
 

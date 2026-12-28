@@ -116,6 +116,11 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 - Entitlements: none beyond what the JVM needs. The application is not sandboxed in v1; it
   reads and writes the directories the user configures.
 - System integration through JavaFX: system menu bar, appearance, file dialogs.
+- From M0-T08: once the FSEvents binding exists (DEC-024, M3-T12), `orgami.app` joins
+  `javafx.graphics` in `--enable-native-access`. The binding needs `java.base` only. Start
+  it after the first frame, off the UI thread: it took 64 to 85 ms in a fresh JVM. Not yet
+  checked: the binding in the packaged application, with the AOT cache, under the hardened
+  runtime, and across sleep and wake.
 - From M0-T02: the launcher needs `--enable-native-access=javafx.graphics`; run from Gradle,
   the application menu is named "java", so M0-T03 checks that the packaged application
   shows its own name there; Metal is the default renderer of JavaFX 27 on macOS.

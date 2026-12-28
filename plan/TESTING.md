@@ -128,7 +128,16 @@ Open points:
   (`toLowerCase()`, `toUpperCase()`, `format` without a `Locale`), which matter for keyword
   matching in the parser.
 - M0-T12: if native callbacks through the Foreign Function & Memory API are chosen, A3 needs
-  a named exemption in `orgami.app.platform`.
+  a named exemption in `orgami.app.platform`. M0-T08 showed that the FSEvents wake-up
+  (DEC-024) needs none: its call-back is a native function adapted with method-handle
+  combinators, and no pattern of A3 matches the compiled classes.
+- From M0-T08, before the binding is written (M3-T12): the FFM methods it calls are
+  restricted, so under `-Xlint:all -Werror` the binding class carries
+  `@SuppressWarnings("restricted")`, and the module that holds it is named in
+  `--enable-native-access` for `./og run`, the tests and the launcher. Decide then whether
+  a rule confines `java.lang.foreign` to `orgami.app.platform`.
+- A gap in A3, for a task on `checks`: `MethodHandles.Lookup#bind` finds a method by name
+  and is matched by no pattern.
 
 Not automated: no logging call whose arguments are document text (convention: document text
 types do not implement `toString` with content).

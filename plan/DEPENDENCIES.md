@@ -69,8 +69,8 @@ Animation, charting and docking libraries are out of scope for v1.
 | Candidate | Purpose | Notes |
 |---|---|---|
 | A TOML reader | Preferences (DEC-018) | Options to present to the owner: an established TOML library for the JVM (several exist; unverified which is best maintained), or an in-house reader for the subset in `CONFIG.md`. Round-tripping comments on rewrite is a requirement. |
-| FSEvents through the Foreign Function & Memory API | File watching on macOS (DEC-024) | In-house binding; no library. Advisory only. |
-| `io.methvin:directory-watcher` (0.19.0 seen) | File watching | Uses JNA for macOS. Alternative to the in-house binding. |
+| FSEvents through the Foreign Function & Memory API | File watching on macOS (DEC-024) | Chosen (M0-T08): in-house binding, JDK only, used as a wake-up for the polling scan. No record needed. |
+| `io.methvin:directory-watcher` | File watching | Rejected, DEP-013. |
 
 No Git library (DEC-019), no iCalendar library in v1 (the export writes a small subset of
 RFC 5545 in-house), no database, no logging framework (`System.Logger`), no dependency
@@ -90,8 +90,8 @@ injection framework, no JSON library unless a need appears.
 ## 4. Records
 
 DEP-001 to DEP-003 were created with M0-T01, which could not build without them, and
-DEP-004 with M0-T02, DEP-005 with M0-T06, DEP-006 to DEP-012 with M0-T04. The next free
-number is DEP-013. Versions, licences and dates were read from Maven Central on
+DEP-004 with M0-T02, DEP-005 with M0-T06, DEP-006 to DEP-012 with M0-T04, DEP-013 with M0-T08.
+The next free number is DEP-014. Versions, licences and dates were read from Maven Central on
 2026-12-28.
 
 ### DEP-001 — JUnit
@@ -331,4 +331,31 @@ In-house line-based tokenisers for a short list of languages, behind one interfa
 a grammar engine can replace them. The engines examined (TextMate grammars through tm4e,
 tree-sitter bindings, RSyntaxTextArea) are automatic modules or need native libraries per
 platform. Confirmed with the editor component at M0-T07; implemented at M8-T02.
+
+### Record of M0-T08
+
+Unlike the records of M0-T04, this candidate was executed: the implementer ran it, with JNA,
+from a scratch directory outside the repository, as the task asked. The lead reviewed the
+measurement programs and checked the coordinates, date and licence on Maven Central, but did
+not run the library again.
+
+### DEP-013 — directory-watcher
+Status: Rejected
+Coordinates and version: `io.methvin:directory-watcher:0.19.1`, published 2025-06-23.
+Used by (module, package): none.
+Purpose: file watching on macOS (DEC-024).
+Alternatives considered (including in-house): chosen: fingerprint polling with an in-house
+FSEvents wake-up (DEC-024).
+Licence: Apache-2.0.
+Transitive dependencies: `net.java.dev.jna:jna` 5.16.0 (LGPL-2.1-or-later or Apache-2.0,
+2.0 MB) and `org.slf4j:slf4j-api` 1.7.36 (MIT), as reported by the implementer.
+Closed-world notes: neither the library nor JNA has a module descriptor, so `jlink` cannot
+link them as published; JNA unpacks and loads a native library at run time.
+Exit plan: not applicable.
+Reason: in the implementer's measurements it lost events without telling the caller when
+its queue overflowed (about 1,000 of 5,000 files reported, no overflow event), stopped
+reporting for good after the watched directory was removed and recreated, and delayed
+grouped changes by 500 ms; it also brings JNA into an image that otherwise needs the JDK
+only.
+Decision by / date: lead, 2026-12-28.
 
