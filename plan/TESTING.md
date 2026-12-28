@@ -114,19 +114,18 @@ names the rule, the module, the class and the reference, never file content.
 |---|---|---|
 | A1 Module direction | every descriptor | `requires` only what `ARCHITECTURE.md` §1 allows: `orgami.orgcore` reads `java.base` only; `store` adds `orgami.orgcore`; `engine` adds `orgami.store`; `cli` adds `orgami.engine`; `app` adds `orgami.engine` and the `javafx.*` and `jfx.*` modules except `javafx.fxml`. No `uses`, `provides`, `opens` or open module. An approved library adds its module name to the table with its DEP identifier. |
 | A2 JavaFX confined | all but `app` | No reference to `javafx.*`, `jfx.*`, `com.sun.javafx.*`, `com.sun.glass.*`. |
-| A3 No reflection or dynamic loading | all | `java.lang.reflect`, the reflective methods of `Class`, class loaders, `ServiceLoader`, `MethodHandles.Lookup` look-ups, `javafx.fxml`, the reflective JavaFX bindings (`PropertyValueFactory`, `TreeItemPropertyValueFactory`, `javafx.beans.property.adapter`). What `javac` generates for lambdas, records, enums, switches, string concatenation and `assert` is allowed. |
+| A3 No reflection or dynamic loading | all | `java.lang.reflect`, the reflective methods of `Class`, class loaders, `ServiceLoader`, `MethodHandles.Lookup` look-ups (including `bind`) and class definition, `MethodHandleProxies`, `javafx.fxml`, the reflective JavaFX bindings (`PropertyValueFactory`, `TreeItemPropertyValueFactory`, `javafx.beans.property.adapter`). What `javac` generates for lambdas, records, enums, switches, string concatenation and `assert` is allowed, and so are the method-handle combinators. |
 | A4 File-writing API | all | File-mutating calls of `java.io` and `java.nio.file` are allowed only in the classes named in `FILE_WRITERS`. The list is empty until M3 adds the `FileOps` implementations of `store`, by exact name. |
-| A5 Pure `org-core` | `org-core` | No I/O, network, threads, processes, clock, environment (`System`, system properties, default zone, locale and charset) or unseeded randomness. A short list of exceptions is in the table (atomics, concurrent collections, `System.arraycopy`). |
+| A5 Pure `org-core` | `org-core` | No I/O, network, threads, processes, clock, environment (`System`, system properties, default zone, locale and charset) or unseeded randomness. The `java.base` members that use the default locale without naming it are forbidden (`toLowerCase()`, `String.format` without a `Locale`, `formatted`, `DateTimeFormatter.ofPattern(String)`, the `java.text` factories, `Scanner` and the like); the overloads that take a `Locale` are allowed. A short list of exceptions is in the table (atomics, concurrent collections, `System.arraycopy`). |
 | A6 Operating-system tests | all | The strings `os.name`, `os.arch`, `os.version` appear only in `orgami.app.platform` (DEC-003). |
 
 Known limits: a forbidden member called through a subclass, what a child process or native
-code writes, and a property name built by concatenation are not seen.
+code writes, and a property name built by concatenation are not seen. In `org-core`, a
+`null` locale and the default time zone read by `DateFormat` and `SimpleDateFormat` are not
+seen either.
 
 Open points:
 
-- Before M1 starts: forbid in `org-core` the `String` methods that use the default locale
-  (`toLowerCase()`, `toUpperCase()`, `format` without a `Locale`), which matter for keyword
-  matching in the parser.
 - M0-T12: if native callbacks through the Foreign Function & Memory API are chosen, A3 needs
   a named exemption in `orgami.app.platform`. M0-T08 showed that the FSEvents wake-up
   (DEC-024) needs none: its call-back is a native function adapted with method-handle
@@ -136,8 +135,17 @@ Open points:
   `@SuppressWarnings("restricted")`, and the module that holds it is named in
   `--enable-native-access` for `./og run`, the tests and the launcher. Decide then whether
   a rule confines `java.lang.foreign` to `orgami.app.platform`.
-- A gap in A3, for a task on `checks`: `MethodHandles.Lookup#bind` finds a method by name
-  and is matched by no pattern.
+- A3 does not match other `java.base` members that resolve by name:
+  `MethodType.fromMethodDescriptorString`, `resolveConstantDesc` and `resolveCallSiteDesc`
+  of `java.lang.constant`, and direct calls to `ConstantBootstraps` (`getStaticFinal`,
+  `enumConstant`, `fieldVarHandle`, `staticFieldVarHandle`). To forbid by member, never by
+  type: `javac` emits `ConstantBootstraps.invoke`, `EnumDesc.of` and `ClassDesc.of` for enum
+  constants in pattern switches. Low risk; for a later task on `checks`.
+- A5 could forbid `SimpleDateFormat` and the `DateFormat` factories altogether (they read
+  the default time zone) and `Locale.setDefault` / `TimeZone.setDefault`; `org-core` has
+  `java.time`. To decide when M1 writes the timestamp code.
+- Three patterns of A3 have no sample of their own (`Lookup#defineHiddenClass*`,
+  `defineClass`, `unreflect*`): removing one fails no test.
 
 Not automated: no logging call whose arguments are document text (convention: document text
 types do not implement `toString` with content).
