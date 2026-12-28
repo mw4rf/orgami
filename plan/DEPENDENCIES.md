@@ -60,7 +60,7 @@ Versions seen on 2026-12-28 are indications; the evaluation pins the actual ones
 | ControlsFX | Extra controls (popovers, notifications) | Unverified. Likely unnecessary given the custom controls of `UI.md` §7. |
 
 | A syntax-highlighting component for source blocks | Colouring code inside `#+begin_src` (DEC-034) | Unverified which JavaFX-compatible options exist. Alternative: small in-house tokenisers for a short list of languages. Decided with the editor component. |
-| JDK desktop tray API (`java.desktop`), or native calls through the Foreign Function & Memory API | Menu-bar item, notifications, global shortcut (DEC-033) | Spike M0-T12. The JDK API adds a module to the runtime image; native calls add none. |
+| JDK desktop tray API (`java.desktop`), or native calls through the Foreign Function & Memory API | Menu-bar item, notifications, global shortcut (DEC-033) | Spike M0-T12. `javafx.graphics` already requires `java.desktop` and `java.xml` (M0-T02), so the JDK API adds no module to the runtime image. |
 
 Animation, charting and docking libraries are out of scope for v1.
 
@@ -89,8 +89,8 @@ injection framework, no JSON library unless a need appears.
 
 ## 4. Records
 
-DEP-001 to DEP-003 were created with M0-T01, which could not build without them. M0-T04
-continues from DEP-004. Versions, licences and dates were read from Maven Central on
+DEP-001 to DEP-003 were created with M0-T01, which could not build without them, and
+DEP-004 with M0-T02. M0-T04 continues from DEP-005. Versions, licences and dates were read from Maven Central on
 2026-12-28.
 
 ### DEP-001 — JUnit
@@ -146,4 +146,25 @@ Exit plan: change the formatter step in the `spotless {}` block and reformat onc
 Note: Spotless resolves the formatter through a detached configuration that Gradle
 dependency locking does not cover. The version is pinned in the catalog and every artifact
 is verified by checksum (`gradle/verification-metadata.xml`).
+Decision by / date: lead, 2026-12-28.
+
+### DEP-004 — JavaFX (OpenJFX)
+Status: Approved
+Coordinates and version: `org.openjfx:javafx-base`, `javafx-graphics`, `javafx-controls`
+27.0.1.1, published 2026-11-17; classifiers `mac-aarch64`, `linux`, `linux-aarch64`.
+Used by (module, package): `app` only.
+Purpose: user interface toolkit (DEC-001).
+Alternatives considered (including in-house): none; the toolkit is fixed by DEC-001. The
+Gradle plugin `org.openjfx.javafxplugin` is not used: the build script selects the classifier.
+Licence: GPLv2 with the Classpath Exception (parent POM `org.openjfx:javafx`). To be weighed
+when DEC-022 is decided.
+Transitive dependencies: none outside `org.openjfx`. The three artifacts are declared
+non-transitive, because their POMs also pull in the empty jars without classifier, which
+would become automatic modules. Sizes for `mac-aarch64`: base 752,540 bytes, graphics
+5,658,878, controls 2,639,775.
+Closed-world notes: explicit modules. `javafx.graphics` loads native libraries (the launcher
+needs `--enable-native-access=javafx.graphics`) and requires `java.desktop` and `java.xml`.
+The toolkit uses reflection internally; orgami's code uses none, and starts the toolkit with
+`Platform.startup` instead of `Application.launch`.
+Exit plan: none realistic; the toolkit is confined to `app`.
 Decision by / date: lead, 2026-12-28.

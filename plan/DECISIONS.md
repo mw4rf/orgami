@@ -16,9 +16,11 @@ Status: Accepted.
 
 - Language level and bundled runtime: Java 25 (LTS). Source and target `--release 25`.
 - UI toolkit: JavaFX, taken from Maven Central (`org.openjfx`), platform classifier per target.
-  The exact JavaFX version is pinned at M0-T02: the newest GA release that runs on JDK 25,
-  otherwise the 25.x line. **Verify** the minimum JDK of JavaFX 27 (JavaFX 26 requires JDK 24
-  or later; JavaFX 25 is designed for JDK 25).
+  JavaFX is pinned to 27.0.1.1, the newest GA release on 2026-12-28 (M0-T02, DEP-004).
+  JavaFX 27 requires JDK 25 or later (release notes) and was run on JDK 25.0.5.1. A later
+  JavaFX line is adopted only if it still runs on JDK 25; otherwise orgami stays on the
+  newest line that does. The platform classifier is selected in `app/build.gradle.kts`,
+  without a plugin.
 - Build: Gradle Wrapper, Kotlin DSL, a version catalog (`gradle/libs.versions.toml`),
   dependency locking and checksum verification. The Gradle toolchain feature selects the JDK.
 
@@ -254,10 +256,12 @@ library.
 
 ## DEC-025 — Title bar
 
-Status: **Spike** (M0-T02). `StageStyle.EXTENDED` and `HeaderBar` were preview features in
-JavaFX 25 and 26 and were proposed for finalisation in JavaFX 27. **Verify** their status in
-the pinned version. If final: unified title bar with controls. If still preview: standard
-decorated window; the layout of `UI.md` §3 works in both cases.
+Status: Accepted (M0-T02). `StageStyle.EXTENDED` and `HeaderBar` are final API in JavaFX 27
+(module `javafx.graphics`, no preview flag; they were preview features in 25 and 26). The
+main window uses a unified title bar with a `HeaderBar`. Where
+`ConditionalFeature.EXTENDED_WINDOW` is not supported it uses the standard decorated window;
+the layout of `UI.md` §3 works in both cases. The rendering of the unified title bar on
+macOS is still to be confirmed on screen by the owner (see `M0.md`, status of M0-T02).
 
 ## DEC-026 — General-purpose software, declarative configuration
 
@@ -368,6 +372,8 @@ A "Sync" command runs pull, commit and push. No automatic or periodic synchronis
 - JDK 27 general availability (15 September 2026), JDK 25 as LTS: Oracle release notes and announcement.
 - JavaFX 26 requires JDK 24 or later: <https://openjfx.io/highlights/26>.
 - JavaFX 25 designed for JDK 25; controls in the title bar as preview: <https://inside.java/2025/09/23/javafx-25/>.
+- JavaFX 27 requires JDK 25 or later: <https://github.com/openjdk/jfx/blob/master/doc-files/release-notes-27.md>.
+- `HeaderBar` final in JavaFX 27: <https://openjfx.io/javadoc/27/javafx.graphics/javafx/scene/layout/HeaderBar.html>.
 - `RichTextArea` incubator: <https://openjfx.io/javadoc/26/jfx.incubator.richtext/module-summary.html>.
 - AOT cache workflow (`-XX:AOTCacheOutput`, `-XX:AOTCache`): <https://inside.java/2026/01/09/run-aot-cache/>.
 - macOS `WatchService`: <https://bugs.openjdk.org/browse/JDK-8293067>.

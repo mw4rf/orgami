@@ -74,6 +74,9 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 - Entitlements: none beyond what the JVM needs. The application is not sandboxed in v1; it
   reads and writes the directories the user configures.
 - System integration through JavaFX: system menu bar, appearance, file dialogs.
+- From M0-T02: the launcher needs `--enable-native-access=javafx.graphics`; run from Gradle,
+  the application menu is named "java", so M0-T03 checks that the packaged application
+  shows its own name there; Metal is the default renderer of JavaFX 27 on macOS.
 - Apple Silicon only in v1 (DEC-003).
 
 ## 6. Versioning and updates
