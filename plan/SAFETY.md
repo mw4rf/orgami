@@ -68,7 +68,9 @@ Every modification is a transaction executed by the write coordinator (S11):
 ```
 
 Abort at any step before 12 leaves the file untouched. The UI reports the reason and offers to
-retry on the fresh content; it never retries by itself with a stale plan.
+retry on the fresh content; it never retries by itself with a stale plan. A failure after
+the replace (directory flush, read-back) is reported as "replaced, not confirmed", never as
+a refusal; the file is read again before anything else is done with it (M3-T05, M3-T07).
 
 Between steps 11 and 12 an external writer can still replace the file. This window is a few
 system calls long and cannot be closed without cooperation from the other writer. Mitigation:
@@ -119,12 +121,21 @@ form 2.
 ## 6. Files on disk
 
 - The temp file is created in the target's directory, with the target's permissions, under a
-  name that neither Emacs nor Org treats as an Org file. Leftover temp files are removed at
-  startup after journal recovery.
+  name that neither Emacs nor Org treats as an Org file: `.orgami-<32 hex digits>.tmp`
+  (M3-T05; checked once with Emacs in batch mode, not yet an oracle case). Leftover temp
+  files are removed at startup after journal recovery.
 - Symbolic links are resolved; the real file is replaced, the link is kept.
-- Flushing uses the strongest durability primitive the platform offers. **Verify** (M3-T05)
-  what `FileChannel.force(true)` guarantees on macOS and whether `F_FULLFSYNC` is needed and
-  reachable.
+- A write-protected file is refused, although a rename could replace it. The new file is
+  another file under the same name: hard links, group, access control lists, extended
+  attributes and creation time are not carried over (M3-T06 looks at what that costs).
+- Flushing uses the strongest durability primitive the platform offers. On macOS
+  `FileChannel.force` issues `F_FULLFSYNC` for files and for directories (M3-T05, read in
+  the native code of JDK 25.0.5.1 and consistent with timings: about 4 ms a flush against
+  0.03 ms for `fsync`), so no native binding is needed. `FileDescriptor.sync()` is plain
+  `fsync` and is never used. Where the volume does not support the request, the JDK fails on
+  a local volume and silently falls back to `fsync` on a network volume: durability there is
+  a residual risk. Not established: that the rename survives a real power cut (no such
+  test), and that the JDK of the final package behaves the same (M9 checks it).
 - **Verify** (M3-T06) atomic rename and attribute preservation inside cloud-synchronised
   folders (File Provider locations such as a Dropbox folder under `~/Library/CloudStorage`)
   and inside a Git working tree during a pull.

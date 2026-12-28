@@ -57,8 +57,11 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   `submit(file, EntryRef, Operation) -> CompletableFuture<WriteResult>` and
   `dryRun(...) -> Diff`.
 - `Gate`: checks G1 to G8 (`SAFETY.md` §4). No knowledge of individual operations.
-- `FileOps`: the only interface that touches the file system (read all bytes, create temp,
-  force, atomic move, stat, list). Implementations: real, in-memory, fault-injecting.
+- `FileOps`: the only interface that touches the file system (read, stat, real path, is
+  writable, list, create, create directory, append, set permissions, force, force directory,
+  move inside a directory, delete). Each call is one step and nothing stays open between two
+  calls; no call truncates or overwrites a file in place. Implementations: real, in-memory
+  (with a model of what a power loss leaves), fault-injecting.
 - `Journal`, `BackupVault`, `Recovery`.
 - `ChangeDetector`: fingerprint polling, focus-triggered rescan, optional watcher
   (DEC-024). It only schedules reloads.
