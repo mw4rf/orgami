@@ -3,7 +3,7 @@
 ;;; Commentary:
 
 ;; Started by oracle/run.sh, never by hand, in a temporary directory that holds copies of what it
-;; needs: lisp/, profiles/, cases/ and out/.  It never knows the path of the repository.
+;; needs: lisp/, profiles/, cases/, syntax/ and out/.  It never knows the path of the repository.
 ;; See oracle/README.md.
 
 ;;; Code:
@@ -53,6 +53,7 @@
 (require 'org-refile)
 (require 'orgami-oracle-toml)
 (require 'orgami-oracle-settings)
+(require 'orgami-oracle-syntax)
 
 ;;; Clock
 
@@ -200,7 +201,7 @@
       (org-with-wide-buffer (write-region (point-min) (point-max) output nil 'silent)))))
 
 (defun orgami-oracle-describe ()
-  "Write the version record, Org's defaults and the list of runs."
+  "Write the version record, Org's defaults, the list of runs and the profiles of the dumps."
   (when (string-match-p "mixed installation\\|can not be found" (org-version nil t))
     (error "Broken Org installation: %s" (org-version nil t)))
   (orgami-oracle--write-file
@@ -223,6 +224,11 @@
            "# Org's default values for the variables of plan/CONFIG.md section 12.\n"
            (orgami-oracle-default-lines)))
   (orgami-oracle--write-file
+   "syntax-profiles.txt"
+   (mapconcat (lambda (profile) (format "%s\n" profile))
+              (delete-dups (mapcar #'cdr (orgami-oracle-syntax-sources)))
+              ""))
+  (orgami-oracle--write-file
    "runs.txt"
    (mapconcat
     (lambda (name)
@@ -238,6 +244,7 @@
       (pcase (prog1 command-line-args-left (setq command-line-args-left nil))
         ('("describe") (orgami-oracle-describe))
         (`("run" ,name ,profile) (orgami-oracle-run-case name profile))
+        (`("syntax" ,profile) (orgami-oracle-syntax-run (intern profile)))
         ('("test")
          (require 'orgami-oracle-tests)
          (let ((stats (ert-run-tests-batch)))

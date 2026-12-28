@@ -1,0 +1,15 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/crlf-line-endings.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+keyword: TODO
+title: First heading
+
+headline: 1
+line: 4
+keyword: DONE
+title: Second heading

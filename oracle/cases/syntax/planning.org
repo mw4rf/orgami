@@ -1,0 +1,48 @@
+* One item
+SCHEDULED: <2024-02-29 Thu>
+* Three items
+CLOSED: [2024-02-29 Thu 14:05] DEADLINE: <2024-03-01 Fri> SCHEDULED: <2024-02-28 Wed>
+* Forms of timestamps
+DEADLINE: <2024-02-29 Thu 09:00-12:00 +1m -3d> SCHEDULED: <2024-02-29 jeu. .+1w>
+* Range of dates
+SCHEDULED: <2024-02-28 Wed>--<2024-02-29 Thu>
+* Diary expression
+SCHEDULED: <%%(diary-float t 4 2)>
+* No day name
+SCHEDULED: <2024-02-29>
+* Inactive and active the other way round
+SCHEDULED: [2024-02-29 Thu] CLOSED: <2024-02-29 Thu>
+* Indented
+   DEADLINE: <2024-02-29 Thu>
+* No space after the colon
+DEADLINE:<2024-02-29 Thu>
+* Lower case
+deadline: <2024-02-29 Thu>
+* After a blank line
+
+DEADLINE: <2024-02-29 Thu>
+* After text
+Text.
+DEADLINE: <2024-02-29 Thu>
+* Two lines
+SCHEDULED: <2024-02-28 Wed>
+DEADLINE: <2024-02-29 Thu>
+* Repeated item
+SCHEDULED: <2024-02-28 Wed> SCHEDULED: <2024-02-29 Thu>
+* Text after the items
+SCHEDULED: <2024-02-29 Thu> and some text
+* Text between the items
+SCHEDULED: <2024-02-28 Wed> and some text DEADLINE: <2024-02-29 Thu>
+* Text before the items
+Text SCHEDULED: <2024-02-29 Thu>
+* No timestamp
+SCHEDULED: tomorrow
+* No timestamp, then a property drawer
+SCHEDULED:
+:PROPERTIES:
+:Key: value
+:END:
+* Impossible date
+SCHEDULED: <2024-02-31 Sat>
+* Clock line first
+CLOCK: [2024-02-29 Thu 14:05]

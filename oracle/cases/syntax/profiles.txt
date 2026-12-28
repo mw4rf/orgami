@@ -1,0 +1,3 @@
+# Profile of each syntax source that does not use org-defaults: source, space, profile.
+# A source is a path below this directory, or below the repository for fixtures/.
+fixtures/demo/demo.org sample-preferences

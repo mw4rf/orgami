@@ -3,6 +3,7 @@
 /og text eol=lf
 /gradlew text eol=lf
 /.githooks/* text eol=lf
+*.headlines text eol=lf
 *.bat text eol=crlf
 *.jar binary
 

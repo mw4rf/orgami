@@ -1,0 +1,54 @@
+* Plain letters :tag:
+* Several tags :one:two:three:
+* Upper case :PE:Mixed:
+* Accented letters :écritures:procédure:délai:
+* Decomposed accent :écrit:
+* Other scripts :日本語:ελληνικά:عربي:
+* Digits only :2024:
+* Digits of another script :٣:
+* Letter number :Ⅳ:
+* Superscript digit :m²:
+* Fraction :½:
+* Circled digit :①:
+* Ordinal indicator :nº:
+* Accepted symbols :a_b:@home:#c:100%:
+* Only symbols :_:@:#:%:
+* Hyphen :a-b:
+* Dot :a.b:
+* Plus :a+b:
+* Slash :a/b:
+* Ampersand :a&b:
+* Apostrophe :l'eau:
+* Typographic apostrophe :l’eau:
+* Euro sign :a€:
+* Emoji :🙂:
+* Exclamation mark :a!:
+* Space inside :a b:
+* One bad tag spoils the group :good:a-b:good:
+* Text in front of a bad tag group :a-b: :good:
+* Two groups :first: :second:
+* Empty tag in the group :a::b:
+* Leading empty tag ::a:
+* Trailing empty tag :a::
+* Two colons ::
+* Three colons :::
+* One colon :
+* Repeated tag :a:a:
+* Not closed :a
+* Not opened a:
+* Glued to the title:tag:
+* Glued to punctuation (:tag:)
+* Word in colons :word: then text
+* Final full stop :word:.
+* Tab before	:tag:
+* Trailing spaces :tag:  
+* Trailing tab :tag:	
+* Many spaces before          :tag:
+* No-break space before :tag:
+* No-break space after :tag: 
+* Zero width space inside :a​b:
+* Trailing spaces and no tag  
+* :tag:
+* TODO :tag:
+* TODO  :tag:
+*  :tag:

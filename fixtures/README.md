@@ -14,6 +14,9 @@ Nothing else. A file from a real Org directory never enters the repository, whol
 `./og check` fails when an Org file appears outside the allowed directories, but it cannot tell
 real data from synthetic data inside them: that is checked in review.
 
+After adding or changing an Org file here, run `./og oracle --update`: every fixture has a dump of
+the headlines that Emacs sees in it (`oracle/README.md`), and `./og check` fails without it.
+
 ## Checking a real directory (owner)
 
 Real files are tested where they are, never copied here:

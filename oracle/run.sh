@@ -69,12 +69,29 @@ cp "$here/../fixtures/demo/preferences.toml" "$work/profiles/sample-preferences.
 for directory in "$here"/cases/*/; do
   [ -d "$directory" ] || die "no case in $here/cases"
   name=$(basename "$directory")
+  # The other family has a layout of its own.
+  [ "$name" != syntax ] || continue
   case $name in
     *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
   esac
   mkdir "$work/cases/$name"
   cp "$directory/input.org" "$directory/case.el" "$work/cases/$name/" || die "incomplete case: $name"
 done
+
+# Copies the Org files below a directory, keeping their relative paths.
+copy_sources() {
+  mkdir -p "$2"
+  (cd "$1" && find . -type f -name '*.org' | sort) >"$work/sources.txt"
+  while IFS= read -r file; do
+    mkdir -p "$2/$(dirname "$file")"
+    cp "$1/$file" "$2/$file"
+  done <"$work/sources.txt"
+}
+
+syntax=$here/cases/syntax
+copy_sources "$syntax" "$work/syntax"
+copy_sources "$here/../fixtures" "$work/syntax/fixtures"
+cp "$syntax/profiles.txt" "$work/syntax/"
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
 run_emacs() {
@@ -105,6 +122,9 @@ while read -r name profile; do
     cp "$raw/$profile.org" "$work/cases/$name/expected.$profile.org"
   fi
 done <"$work/out/runs.txt"
+while read -r profile; do
+  run_emacs syntax "$profile"
+done <"$work/out/syntax-profiles.txt"
 
 # Compares a produced file with the committed one, both possibly absent, and reports or replaces.
 differences=0
@@ -118,6 +138,7 @@ compare() {
   differences=$((differences + 1))
   if $update; then
     if [ -f "$produced" ]; then
+      mkdir -p "$(dirname "$committed")"
       cp "$produced" "$committed"
       echo "written: $label"
     else
@@ -150,9 +171,19 @@ for directory in "$work"/cases/*/; do
   done
 done
 
+# Every dump produced or committed, once.
+for directory in "$work/out/syntax" "$syntax"; do
+  (cd "$directory" && find . -type f -name '*.headlines')
+done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
+dumps=0
+while IFS= read -r file; do
+  dumps=$((dumps + 1))
+  compare "$work/out/syntax/$file" "$syntax/$file"
+done <"$work/dumps.txt"
+
 if $update; then
   compare "$work/out/versions.txt" "$here/cases/versions.txt"
-  echo "oracle: $runs case(s) regenerated, $differences file(s) changed"
+  echo "oracle: $runs case(s) and $dumps syntax dump(s) regenerated, $differences file(s) changed"
   exit 0
 fi
 
@@ -172,7 +203,7 @@ if [ "$differences" -gt 0 ]; then
   exit 1
 fi
 if $mismatch; then
-  echo "oracle: $runs case(s), no difference, but on another build (warning only)"
+  echo "oracle: $runs case(s) and $dumps syntax dump(s), no difference, but on another build (warning only)"
 else
-  echo "oracle: $runs case(s), no difference"
+  echo "oracle: $runs case(s) and $dumps syntax dump(s), no difference"
 fi

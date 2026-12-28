@@ -1,0 +1,89 @@
+* Ordinary drawer of properties
+:PROPERTIES:
+:ID:       00000000-0000-0000-0000-000000000001
+:Key: value
+:key+: more
+:END:
+* Empty property drawer
+:PROPERTIES:
+:END:
+* Lower case drawer
+:properties:
+:Key: value
+:end:
+* Indented drawer
+  :PROPERTIES:
+  :Key: value
+  :END:
+* After the planning line
+SCHEDULED: <2024-02-29 Thu>
+:PROPERTIES:
+:Key: value
+:END:
+* After a blank line
+
+:PROPERTIES:
+:Key: value
+:END:
+* After text
+Text.
+:PROPERTIES:
+:Key: value
+:END:
+* Before the planning line
+:PROPERTIES:
+:Key: value
+:END:
+SCHEDULED: <2024-02-29 Thu>
+* After another drawer
+:LOGBOOK:
+- note
+:END:
+:PROPERTIES:
+:Key: value
+:END:
+* Blank line inside
+:PROPERTIES:
+:Key: value
+
+:Other: value
+:END:
+* Text line inside
+:PROPERTIES:
+:Key: value
+Text.
+:END:
+* No value
+:PROPERTIES:
+:Key:
+:END:
+* No space before the value
+:PROPERTIES:
+:Key:value
+:END:
+* Unusual keys
+:PROPERTIES:
+:with-hyphen: value
+:with.dot: value
+:with:colon: value
+:é: value
+:KEY+: value
+:+: value
+:END:
+* Space in a key
+:PROPERTIES:
+:two words: value
+:END:
+* Repeated key
+:PROPERTIES:
+:Key: one
+:KEY: two
+:Key: three
+:END:
+* Two drawers
+:PROPERTIES:
+:First: value
+:END:
+:PROPERTIES:
+:Second: value
+:END:

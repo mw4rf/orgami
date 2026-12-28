@@ -1,0 +1,212 @@
+# Written by ./og oracle --update. Do not edit.
+source: priority-cookies.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+keyword: TODO
+priority: A
+title: After the keyword
+
+headline: 1
+line: 2
+priority: A
+title: After the stars
+
+headline: 1
+line: 3
+keyword: DONE
+priority: A
+title: After a title word
+components-priority:
+components-title: WORD [#A] After a title word
+
+headline: 1
+line: 4
+priority: A
+title: After a title word without keyword
+components-priority:
+components-title: WORD [#A] After a title word without keyword
+
+headline: 1
+line: 5
+priority: B
+title: In the middle [#A] and again
+components-priority:
+components-title: WORD Two words [#B] In the middle [#A] and again
+
+headline: 1
+line: 6
+keyword: TODO
+priority: A
+title:
+components-priority:
+components-title: At the end [#A]
+
+headline: 1
+line: 7
+keyword: TODO
+priority: A
+title:
+tags: :tag:
+components-priority:
+components-title: At the end before tags [#A]
+
+headline: 1
+line: 8
+keyword: TODO
+priority: A
+title: [#B] Two cookies glued
+components-priority:
+components-title: [#A][#B] Two cookies glued
+
+headline: 1
+line: 9
+keyword: TODO
+priority: A
+title: [#B] Two cookies
+
+headline: 1
+line: 10
+keyword: TODO
+priority: A
+title: Glued to the title
+components-priority:
+components-title: [#A]Glued to the title
+
+headline: 1
+line: 11
+keyword: TODO
+priority: A
+title: Glued to the word before
+components-priority:
+components-title: WORD[#A] Glued to the word before
+
+headline: 1
+line: 12
+keyword: TODO
+priority: A
+title: Several spaces
+
+headline: 1
+line: 13
+priority: A
+title: TODO Keyword after the cookie
+
+headline: 1
+line: 14
+keyword: TODO
+priority: a
+title: Lower case
+components-priority:
+components-title: [#a] Lower case
+
+headline: 1
+line: 15
+keyword: TODO
+priority: Z
+title: Outside the configured range
+
+headline: 1
+line: 16
+keyword: TODO
+priority: 5
+title: A digit
+
+headline: 1
+line: 17
+keyword: TODO
+priority: 0
+title: Zero
+
+headline: 1
+line: 18
+keyword: TODO
+priority: 64
+title: Highest number
+
+headline: 1
+line: 19
+keyword: TODO
+title: [#65] Number too large
+
+headline: 1
+line: 20
+keyword: TODO
+title: [#05] Leading zero
+
+headline: 1
+line: 21
+keyword: TODO
+title: [#AB] Two letters
+
+headline: 1
+line: 22
+keyword: TODO
+title: [#É] Accented letter
+
+headline: 1
+line: 23
+keyword: TODO
+title: [#] Empty
+
+headline: 1
+line: 24
+keyword: TODO
+title: [# A] Space inside
+
+headline: 1
+line: 25
+keyword: TODO
+title: [A] No number sign
+
+headline: 1
+line: 26
+keyword: TODO
+priority: A
+title:
+
+headline: 1
+line: 27
+priority: A
+title:
+
+headline: 1
+line: 28
+keyword: TODO
+priority: A
+title:
+tags: :tag:
+
+headline: 1
+line: 29
+keyword: TODO
+priority: A
+comment: yes
+title: Commented after the cookie
+components-title: COMMENT Commented after the cookie
+
+headline: 1
+line: 30
+priority: A
+title: Commented before the cookie
+components-priority:
+components-title: COMMENT [#A] Commented before the cookie
+
+headline: 1
+line: 31
+keyword: TODO
+priority: A
+title: ] is not a cookie
+components-priority:
+components-title: Link [[#A]] is not a cookie
+
+headline: 1
+line: 32
+keyword: TODO
+priority: A
+title: = in the title
+components-priority:
+components-title: Verbatim =[#A]= in the title

@@ -10,7 +10,8 @@ expected result (`plan/TESTING.md` §4, DEC-014).
 
 | Path | Content |
 |---|---|
-| `cases/<name>/` | one case, see below |
+| `cases/<name>/` | one case of the operations family, see "Adding a case" |
+| `cases/syntax/` | the syntax family: the headlines Emacs sees, see "Syntax family" |
 | `cases/versions.txt` | the build that produced the expectations |
 | `org-defaults.txt` | Org's default value of each variable of `plan/CONFIG.md` §12 |
 | `profiles/` | preferences under which cases run |
@@ -54,7 +55,7 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 
 ## Adding a case
 
-1. Create `cases/<name>/`; the name uses `a-z`, `0-9` and hyphens.
+1. Create `cases/<name>/`; the name uses `a-z`, `0-9` and hyphens. `syntax` is taken.
 2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017).
 3. Write `case.el`, one property list, read as data and never evaluated:
 
@@ -74,6 +75,81 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 
 Profiles are the files of `profiles/`, plus `sample-preferences`, which is
 `fixtures/demo/preferences.toml`.
+
+## Syntax family
+
+Emacs lists the headlines of every Org file of `fixtures/` and of `cases/syntax/`, called sources.
+The dump of `cases/syntax/tags.org` is `cases/syntax/tags.org.headlines`; the dump of
+`fixtures/demo/demo.org` is `cases/syntax/fixtures/demo/demo.org.headlines`.
+
+To add a syntax case:
+
+1. Write `cases/syntax/<name>.org`, synthetic like every case, with titles that say what each
+   headline shows. Write unusual bytes with `printf`. A fixture needs no copy: it is a source.
+2. A source is read under `org-defaults`. If it needs another profile, add a line to
+   `cases/syntax/profiles.txt`. Prefer `#+TODO:` in the file when only the keywords matter.
+3. Run `./og oracle --update` and read the dump.
+
+In Java, `SyntaxSource.all()` gives the sources and `SyntaxSource.dump()` a `SyntaxDump`.
+
+### Format of a dump
+
+UTF-8, one `name: value` per line. The header is followed by one block per headline, in document
+order, each after a blank line. Fields come in this order; a field that Emacs does not find is
+absent, and an empty value is written `name:`.
+
+```
+# Written by ./og oracle --update. Do not edit.
+source: example.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 2
+line: 5
+keyword: TODO
+priority: A
+title: Water the plants
+tags: :garden:home:
+SCHEDULED: <2024-02-29 Thu>
+properties: ID Effort
+element: planning 6-6
+element: property-drawer 7-10
+```
+
+| Field | Value |
+|---|---|
+| `active`, `done` | keywords in force in the file, `#+TODO:` lines included |
+| `headline` | level |
+| `line` | line number in the file, from 1 |
+| `keyword`, `priority` | absent when there is none |
+| `comment` | `yes` when the title starts with `COMMENT` |
+| `title` | always present; without the parts above |
+| `tags` | tags of the line itself, never inherited ones |
+| `CLOSED`, `DEADLINE`, `SCHEDULED` | raw timestamp, in this order whatever the order in the file |
+| `properties` | keys of the property drawer as written; empty for an empty drawer, absent without drawer |
+| `components-<field>` | see below |
+| `element` | type, first and last line of an element, a container before its contents |
+
+`\\` stands for a backslash and `\uXXXX` for a control character or an unusual or invisible space.
+Values of properties and body text are never dumped. `element` lines are written for the sources of
+`cases/syntax/` only; those before the first headline follow the header.
+
+### Two readers in Org
+
+The fields come from `org-element`, Org's parser: it reads headline, planning line and drawer
+alike, and the tag, agenda and mapping functions of Org use it. Commands that show or edit a
+headline (`org-get-heading`, `org-edit-headline`) match `org-complex-heading-regexp` instead, which
+`org-heading-components` exposes. Where that reader gives another value, a `components-<field>` line
+records it, empty when it finds nothing. In this Org the two differ on:
+
+- a priority cookie that is not directly after the keyword or the stars and followed by a space:
+  the parser takes it as the priority and drops the text before it from the title; the other reader
+  leaves everything in the title (`priority-cookies.org`);
+- a cookie with a lower-case letter: only the parser accepts it;
+- `COMMENT`, which the other reader leaves in the title;
+- a carriage return left at the end of a line in a file with mixed line endings
+  (`mixed-line-endings.org`).
 
 ## Adding a setting
 

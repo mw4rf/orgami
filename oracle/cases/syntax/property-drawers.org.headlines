@@ -1,0 +1,118 @@
+# Written by ./og oracle --update. Do not edit.
+source: property-drawers.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Ordinary drawer of properties
+properties: ID Key key+
+element: property-drawer 2-6
+
+headline: 1
+line: 7
+title: Empty property drawer
+properties:
+element: property-drawer 8-9
+
+headline: 1
+line: 10
+title: Lower case drawer
+properties: Key
+element: property-drawer 11-13
+
+headline: 1
+line: 14
+title: Indented drawer
+properties: Key
+element: property-drawer 15-17
+
+headline: 1
+line: 18
+title: After the planning line
+SCHEDULED: <2024-02-29 Thu>
+properties: Key
+element: planning 19-19
+element: property-drawer 20-22
+
+headline: 1
+line: 23
+title: After a blank line
+element: drawer 25-27
+element: paragraph 26-26
+
+headline: 1
+line: 28
+title: After text
+element: paragraph 29-29
+element: drawer 30-32
+element: paragraph 31-31
+
+headline: 1
+line: 33
+title: Before the planning line
+properties: Key
+element: property-drawer 34-36
+element: paragraph 37-37
+
+headline: 1
+line: 38
+title: After another drawer
+element: drawer 39-41
+element: plain-list 40-40
+element: item 40-40
+element: paragraph 40-40
+element: drawer 42-44
+element: paragraph 43-43
+
+headline: 1
+line: 45
+title: Blank line inside
+element: drawer 46-50
+element: paragraph 47-47
+element: paragraph 49-49
+
+headline: 1
+line: 51
+title: Text line inside
+element: drawer 52-55
+element: paragraph 53-54
+
+headline: 1
+line: 56
+title: No value
+properties: Key
+element: property-drawer 57-59
+
+headline: 1
+line: 60
+title: No space before the value
+element: drawer 61-63
+element: paragraph 62-62
+
+headline: 1
+line: 64
+title: Unusual keys
+properties: with-hyphen with.dot with:colon é KEY+ +
+element: property-drawer 65-72
+
+headline: 1
+line: 73
+title: Space in a key
+element: drawer 74-76
+element: paragraph 75-75
+
+headline: 1
+line: 77
+title: Repeated key
+properties: Key KEY Key
+element: property-drawer 78-82
+
+headline: 1
+line: 83
+title: Two drawers
+properties: First
+element: property-drawer 84-86
+element: drawer 87-89
+element: paragraph 88-88

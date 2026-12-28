@@ -1,0 +1,32 @@
+Text before the first headline.
+*bold* at the start of a line
+* Title
+** TODO Level two
+**** DONE Level four
+ * Indented star
+** 
+**
+*** TODO
+*** TODO 
+*	Tab after the star
+* TODO	Tab after the keyword
+*   Spaces after the star
+*   TODO   Spaces around the keyword
+* todo Lower case keyword
+* TODO: Colon after the keyword
+* TODOS Longer word
+* WAITING Undeclared keyword
+* TODO DONE Two keywords
+* COMMENT Commented
+* TODO COMMENT Commented task
+* COMMENT
+* COMMENTED Longer word
+* comment Lower case
+* COMMENT TODO Keyword after the comment word
+* COMMENT :tag:
+* Cookies [1/2] and [50%]
+* Backslash \ and \\ in the title
+* In a block
+#+begin_example
+* Headline inside the block
+#+end_example

@@ -1,0 +1,131 @@
+# Written by ./og oracle --update. Do not edit.
+source: headlines.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: paragraph 1-2
+
+headline: 1
+line: 3
+title: Title
+
+headline: 2
+line: 4
+keyword: TODO
+title: Level two
+
+headline: 4
+line: 5
+keyword: DONE
+title: Level four
+element: plain-list 6-6
+element: item 6-6
+element: paragraph 6-6
+
+headline: 2
+line: 7
+title:
+element: paragraph 8-8
+
+headline: 3
+line: 9
+keyword: TODO
+title:
+
+headline: 3
+line: 10
+keyword: TODO
+title:
+element: paragraph 11-11
+
+headline: 1
+line: 12
+title: TODO\u0009Tab after the keyword
+
+headline: 1
+line: 13
+title: Spaces after the star
+
+headline: 1
+line: 14
+keyword: TODO
+title: Spaces around the keyword
+
+headline: 1
+line: 15
+title: todo Lower case keyword
+
+headline: 1
+line: 16
+title: TODO: Colon after the keyword
+
+headline: 1
+line: 17
+title: TODOS Longer word
+
+headline: 1
+line: 18
+title: WAITING Undeclared keyword
+
+headline: 1
+line: 19
+keyword: TODO
+title: DONE Two keywords
+
+headline: 1
+line: 20
+comment: yes
+title: Commented
+components-title: COMMENT Commented
+
+headline: 1
+line: 21
+keyword: TODO
+comment: yes
+title: Commented task
+components-title: COMMENT Commented task
+
+headline: 1
+line: 22
+comment: yes
+title:
+components-title: COMMENT
+
+headline: 1
+line: 23
+title: COMMENTED Longer word
+
+headline: 1
+line: 24
+title: comment Lower case
+
+headline: 1
+line: 25
+comment: yes
+title: TODO Keyword after the comment word
+components-title: COMMENT TODO Keyword after the comment word
+
+headline: 1
+line: 26
+comment: yes
+title:
+tags: :tag:
+components-title: COMMENT
+
+headline: 1
+line: 27
+title: Cookies [1/2] and [50%]
+
+headline: 1
+line: 28
+title: Backslash \\ and \\\\ in the title
+
+headline: 1
+line: 29
+title: In a block
+element: paragraph 30-30
+
+headline: 1
+line: 31
+title: Headline inside the block
+element: paragraph 32-32

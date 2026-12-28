@@ -1,0 +1,250 @@
+# Written by ./og oracle --update. Do not edit.
+source: tags.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Plain letters
+tags: :tag:
+
+headline: 1
+line: 2
+title: Several tags
+tags: :one:two:three:
+
+headline: 1
+line: 3
+title: Upper case
+tags: :PE:Mixed:
+
+headline: 1
+line: 4
+title: Accented letters
+tags: :écritures:procédure:délai:
+
+headline: 1
+line: 5
+title: Decomposed accent
+tags: :écrit:
+
+headline: 1
+line: 6
+title: Other scripts
+tags: :日本語:ελληνικά:عربي:
+
+headline: 1
+line: 7
+title: Digits only
+tags: :2024:
+
+headline: 1
+line: 8
+title: Digits of another script
+tags: :٣:
+
+headline: 1
+line: 9
+title: Letter number
+tags: :Ⅳ:
+
+headline: 1
+line: 10
+title: Superscript digit :m²:
+
+headline: 1
+line: 11
+title: Fraction :½:
+
+headline: 1
+line: 12
+title: Circled digit :①:
+
+headline: 1
+line: 13
+title: Ordinal indicator
+tags: :nº:
+
+headline: 1
+line: 14
+title: Accepted symbols
+tags: :a_b:@home:#c:100%:
+
+headline: 1
+line: 15
+title: Only symbols
+tags: :_:@:#:%:
+
+headline: 1
+line: 16
+title: Hyphen :a-b:
+
+headline: 1
+line: 17
+title: Dot :a.b:
+
+headline: 1
+line: 18
+title: Plus :a+b:
+
+headline: 1
+line: 19
+title: Slash :a/b:
+
+headline: 1
+line: 20
+title: Ampersand :a&b:
+
+headline: 1
+line: 21
+title: Apostrophe :l'eau:
+
+headline: 1
+line: 22
+title: Typographic apostrophe :l’eau:
+
+headline: 1
+line: 23
+title: Euro sign :a€:
+
+headline: 1
+line: 24
+title: Emoji :🙂:
+
+headline: 1
+line: 25
+title: Exclamation mark :a!:
+
+headline: 1
+line: 26
+title: Space inside :a b:
+
+headline: 1
+line: 27
+title: One bad tag spoils the group :good:a-b:good:
+
+headline: 1
+line: 28
+title: Text in front of a bad tag group :a-b:
+tags: :good:
+
+headline: 1
+line: 29
+title: Two groups :first:
+tags: :second:
+
+headline: 1
+line: 30
+title: Empty tag in the group
+tags: :a::b:
+
+headline: 1
+line: 31
+title: Leading empty tag
+tags: ::a:
+
+headline: 1
+line: 32
+title: Trailing empty tag
+tags: :a::
+
+headline: 1
+line: 33
+title: Two colons ::
+
+headline: 1
+line: 34
+title: Three colons
+tags: :::
+
+headline: 1
+line: 35
+title: One colon :
+
+headline: 1
+line: 36
+title: Repeated tag
+tags: :a:a:
+
+headline: 1
+line: 37
+title: Not closed :a
+
+headline: 1
+line: 38
+title: Not opened a:
+
+headline: 1
+line: 39
+title: Glued to the title:tag:
+
+headline: 1
+line: 40
+title: Glued to punctuation (:tag:)
+
+headline: 1
+line: 41
+title: Word in colons :word: then text
+
+headline: 1
+line: 42
+title: Final full stop :word:.
+
+headline: 1
+line: 43
+title: Tab before
+tags: :tag:
+
+headline: 1
+line: 44
+title: Trailing spaces
+tags: :tag:
+
+headline: 1
+line: 45
+title: Trailing tab
+tags: :tag:
+
+headline: 1
+line: 46
+title: Many spaces before
+tags: :tag:
+
+headline: 1
+line: 47
+title: No-break space before\u00a0:tag:
+
+headline: 1
+line: 48
+title: No-break space after :tag:\u00a0
+
+headline: 1
+line: 49
+title: Zero width space inside :a\u200bb:
+
+headline: 1
+line: 50
+title: Trailing spaces and no tag
+
+headline: 1
+line: 51
+title:
+tags: :tag:
+
+headline: 1
+line: 52
+keyword: TODO
+title:
+tags: :tag:
+
+headline: 1
+line: 53
+keyword: TODO
+title:
+tags: :tag:
+
+headline: 1
+line: 54
+title:
+tags: :tag:

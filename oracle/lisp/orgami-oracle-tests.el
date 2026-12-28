@@ -121,6 +121,42 @@ location = \"%s_archive::\"
   (dolist (time '("2023-02-29 10:00" "2024-02-29" "2024-02-29 25:00" "today"))
     (should-error (orgami-oracle-freeze time))))
 
+(defun orgami-oracle-tests--dump (text)
+  "Return the headlines of the dump of TEXT, without the header."
+  (with-temp-buffer
+    (org-mode)
+    (insert text)
+    (let ((dump (orgami-oracle-syntax-dump "x.org" 'org-defaults nil)))
+      (substring dump (or (string-match "\n\nheadline" dump) (length dump))))))
+
+(ert-deftest orgami-oracle-syntax-dump-of-every-field ()
+  (should (equal (orgami-oracle-tests--dump
+                  (concat "Text\n** TODO [#A] COMMENT A \\ b\tc :x:y:\n"
+                          "SCHEDULED: <2024-02-29 Thu> CLOSED: [2024-02-28 Wed]\n"
+                          ":PROPERTIES:\n:Key: secret\n:END:\nText\n* \n"))
+                 (concat "\n\nheadline: 2\nline: 2\nkeyword: TODO\npriority: A\ncomment: yes\n"
+                         "title: A \\\\ b\\u0009c\ntags: :x:y:\nCLOSED: [2024-02-28 Wed]\n"
+                         "SCHEDULED: <2024-02-29 Thu>\nproperties: Key\n"
+                         "components-title: COMMENT A \\\\ b\\u0009c\n"
+                         "\nheadline: 1\nline: 8\ntitle:\n"))))
+
+(ert-deftest orgami-oracle-syntax-dump-without-headline ()
+  (should (equal (orgami-oracle-tests--dump "Text\n") "")))
+
+(ert-deftest orgami-oracle-syntax-characters-of-tags ()
+  "A tag character is a letter, a mark, a letter number, a decimal digit, or one of _ @ # %.
+Compared for every character, by its Unicode general category; plan/ORG-FORMAT.md relies on it."
+  (let (wrong)
+    (dotimes (character #x110000)
+      (unless (<= #xd800 character #xdfff)
+        (unless (eq (and (string-match-p org-tag-re (string character)) t)
+                    (and (or (memq character '(?_ ?@ ?# ?%))
+                             (memq (get-char-code-property character 'general-category)
+                                   '(Lu Ll Lt Lm Lo Mn Mc Me Nl Nd)))
+                         t))
+          (push character wrong))))
+    (should-not (mapcar (lambda (character) (format "U+%04X" character)) (nreverse wrong)))))
+
 ;; Frozen last: the clock of this process does not start again.
 (ert-deftest orgami-oracle-zz-log-record-at-frozen-time ()
   "A record written from `post-command-hook' is stored and carries the frozen time."

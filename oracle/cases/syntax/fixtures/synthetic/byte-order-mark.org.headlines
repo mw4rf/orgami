@@ -1,0 +1,10 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/byte-order-mark.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+keyword: TODO
+title: First heading

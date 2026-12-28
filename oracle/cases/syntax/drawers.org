@@ -1,0 +1,108 @@
+:PROPERTIES:
+:FILE_KEY: 1
+:END:
+
+* Unterminated drawer
+:NAME:
+Text after the opening line.
+* Unterminated drawer after text
+Text before.
+:NAME:
+Text after.
+* Unterminated drawer before a blank line and a list
+:NAME:
+
+- item
+* Unterminated property drawer
+:PROPERTIES:
+:KEY: value
+* Unterminated property drawer followed by text
+:PROPERTIES:
+:KEY: value
+Text.
+* Unterminated property drawer closed by the end of a later drawer
+:PROPERTIES:
+:KEY: value
+:LOGBOOK:
+- note
+:END:
+* Unterminated drawer closed by the end of a later drawer
+:FIRST:
+Text.
+:SECOND:
+Text.
+:END:
+Text after.
+* Closing line without opening
+:END:
+* Closing line without opening after text
+Text before.
+:END:
+Text after.
+* Closing line without opening before another
+:END:
+Text.
+:END:
+* Drawer interrupted by a headline
+:NAME:
+Text in the drawer.
+* Headline inside the drawer
+Text under the inner headline.
+:END:
+Text after the closing line.
+* Property drawer interrupted by a headline
+:PROPERTIES:
+:KEY: value
+** Headline inside the property drawer
+:OTHER: value
+:END:
+* Drawer in a drawer
+:OUTER:
+:INNER:
+Text.
+:END:
+Text.
+:END:
+* Empty drawer
+:NAME:
+:END:
+* Drawer names
+:a-b_c1:
+:END:
+:é:
+:END:
+:A.B:
+:END:
+:A+B:
+:END:
+:A B:
+:END:
+:A'B:
+:END:
+:A@B:
+:END:
+:A%B:
+:END:
+:A#B:
+:END:
+* Text on the opening line
+:NAME: text
+:END:
+* Text on the closing line
+:NAME:
+:END: text
+* Lower case closing line
+:name:
+Text.
+:end:
+* Drawer inside a block
+#+begin_example
+:NAME:
+Text.
+:END:
+#+end_example
+* Block that opens in a drawer
+:NAME:
+#+begin_example
+:END:
+#+end_example

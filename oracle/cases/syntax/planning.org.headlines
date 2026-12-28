@@ -1,0 +1,133 @@
+# Written by ./og oracle --update. Do not edit.
+source: planning.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: One item
+SCHEDULED: <2024-02-29 Thu>
+element: planning 2-2
+
+headline: 1
+line: 3
+title: Three items
+CLOSED: [2024-02-29 Thu 14:05]
+DEADLINE: <2024-03-01 Fri>
+SCHEDULED: <2024-02-28 Wed>
+element: planning 4-4
+
+headline: 1
+line: 5
+title: Forms of timestamps
+DEADLINE: <2024-02-29 Thu 09:00-12:00 +1m -3d>
+SCHEDULED: <2024-02-29 jeu. .+1w>
+element: planning 6-6
+
+headline: 1
+line: 7
+title: Range of dates
+SCHEDULED: <2024-02-28 Wed>--<2024-02-29 Thu>
+element: planning 8-8
+
+headline: 1
+line: 9
+title: Diary expression
+SCHEDULED: <%%(diary-float t 4 2)>
+element: planning 10-10
+
+headline: 1
+line: 11
+title: No day name
+SCHEDULED: <2024-02-29>
+element: planning 12-12
+
+headline: 1
+line: 13
+title: Inactive and active the other way round
+CLOSED: <2024-02-29 Thu>
+SCHEDULED: [2024-02-29 Thu]
+element: planning 14-14
+
+headline: 1
+line: 15
+title: Indented
+DEADLINE: <2024-02-29 Thu>
+element: planning 16-16
+
+headline: 1
+line: 17
+title: No space after the colon
+DEADLINE: <2024-02-29 Thu>
+element: planning 18-18
+
+headline: 1
+line: 19
+title: Lower case
+CLOSED: <2024-02-29 Thu>
+element: planning 20-20
+
+headline: 1
+line: 21
+title: After a blank line
+element: paragraph 23-23
+
+headline: 1
+line: 24
+title: After text
+element: paragraph 25-26
+
+headline: 1
+line: 27
+title: Two lines
+SCHEDULED: <2024-02-28 Wed>
+element: planning 28-28
+element: paragraph 29-29
+
+headline: 1
+line: 30
+title: Repeated item
+SCHEDULED: <2024-02-29 Thu>
+element: planning 31-31
+
+headline: 1
+line: 32
+title: Text after the items
+SCHEDULED: <2024-02-29 Thu>
+element: planning 33-33
+
+headline: 1
+line: 34
+title: Text between the items
+DEADLINE: <2024-02-29 Thu>
+SCHEDULED: <2024-02-28 Wed>
+element: planning 35-35
+
+headline: 1
+line: 36
+title: Text before the items
+element: paragraph 37-37
+
+headline: 1
+line: 38
+title: No timestamp
+element: planning 39-39
+
+headline: 1
+line: 40
+title: No timestamp, then a property drawer
+properties: Key
+element: planning 41-41
+element: property-drawer 42-44
+
+headline: 1
+line: 45
+title: Impossible date
+SCHEDULED: <2024-02-31 Sat>
+element: planning 46-46
+
+headline: 1
+line: 47
+title: Clock line first
+element: clock 48-48

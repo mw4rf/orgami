@@ -10,6 +10,9 @@ import java.util.stream.Stream;
 final class OracleFiles {
   private static final String PROPERTY = "orgami.oracle.directory";
 
+  /** Directory of the syntax family, which holds no {@link OracleCase}. */
+  static final String SYNTAX = "cases/syntax";
+
   private OracleFiles() {}
 
   static Path directory() {
@@ -21,8 +24,14 @@ final class OracleFiles {
   }
 
   static List<OracleCase> cases() throws IOException {
+    Path syntax = directory().resolve(SYNTAX);
     try (Stream<Path> entries = Files.list(directory().resolve("cases"))) {
-      return entries.filter(Files::isDirectory).sorted().map(OracleCase::new).toList();
+      return entries
+          .filter(Files::isDirectory)
+          .filter(entry -> !entry.equals(syntax))
+          .sorted()
+          .map(OracleCase::new)
+          .toList();
     }
   }
 }

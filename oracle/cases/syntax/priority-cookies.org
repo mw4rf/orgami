@@ -1,0 +1,32 @@
+* TODO [#A] After the keyword
+* [#A] After the stars
+* DONE WORD [#A] After a title word
+* WORD [#A] After a title word without keyword
+* WORD Two words [#B] In the middle [#A] and again
+* TODO At the end [#A]
+* TODO At the end before tags [#A] :tag:
+* TODO [#A][#B] Two cookies glued
+* TODO [#A] [#B] Two cookies
+* TODO [#A]Glued to the title
+* TODO WORD[#A] Glued to the word before
+* TODO   [#A]   Several spaces
+* [#A] TODO Keyword after the cookie
+* TODO [#a] Lower case
+* TODO [#Z] Outside the configured range
+* TODO [#5] A digit
+* TODO [#0] Zero
+* TODO [#64] Highest number
+* TODO [#65] Number too large
+* TODO [#05] Leading zero
+* TODO [#AB] Two letters
+* TODO [#É] Accented letter
+* TODO [#] Empty
+* TODO [# A] Space inside
+* TODO [A] No number sign
+* TODO [#A]
+* [#A]
+* TODO [#A] :tag:
+* TODO [#A] COMMENT Commented after the cookie
+* COMMENT [#A] Commented before the cookie
+* TODO Link [[#A]] is not a cookie
+* TODO Verbatim =[#A]= in the title
