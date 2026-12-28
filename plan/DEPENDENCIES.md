@@ -53,7 +53,7 @@ Versions seen on 2026-12-28 are indications; the evaluation pins the actual ones
 
 | Candidate | Purpose | Notes |
 |---|---|---|
-| AtlantaFX (`io.github.mkpaz:atlantafx-base`, 2.1.0 seen) | Base CSS theme with light and dark variants, including a macOS-like one | CSS-first; requires JavaFX 17 or later. Evaluate as the base under our own stylesheet. |
+| AtlantaFX (`io.github.mkpaz:atlantafx-base`, 2.1.0 seen) | Base CSS theme with light and dark variants, including a macOS-like one | CSS-first. Version 3.0.0 requires Java 25 and JavaFX 27. See DEP-006. |
 | Ikonli (icon packs for JavaFX) | Icon fonts as nodes | Unverified: current version, module descriptors. Alternative: a small set of SVG paths bundled in-house. |
 | RichTextFX (`org.fxmisc.richtext`, 0.11.x seen) | Note editor area | Candidate for DEC-023. Unverified: maintenance pace, behaviour on the pinned JavaFX. Brings transitive libraries. |
 | JavaFX incubator `jfx.incubator.richtext` | Note editor area (`RichTextArea`, `CodeArea`) | Part of JavaFX since 24 as an incubating module: the API may change or be removed. Candidate for DEC-023. |
@@ -90,7 +90,8 @@ injection framework, no JSON library unless a need appears.
 ## 4. Records
 
 DEP-001 to DEP-003 were created with M0-T01, which could not build without them, and
-DEP-004 with M0-T02, DEP-005 with M0-T06. M0-T04 continues from DEP-006. Versions, licences and dates were read from Maven Central on
+DEP-004 with M0-T02, DEP-005 with M0-T06, DEP-006 to DEP-012 with M0-T04. The next free
+number is DEP-013. Versions, licences and dates were read from Maven Central on
 2026-12-28.
 
 ### DEP-001 — JUnit
@@ -194,4 +195,140 @@ Reason: it runs on JavaFX 27 and JUnit 6, but only on the same built-in headless
 where its drag fails the same way; it needs access to JavaFX internals; no commit since
 2024-02.
 Decision by / date: lead, 2026-12-28.
+
+### Records of M0-T04
+
+Facts read on 2026-12-28 from Maven Central and the projects' repositories. None of these
+libraries was executed for the evaluation: the trial runs were not permitted in the session
+and wait for the owner's go-ahead. A record stays Proposed until its check has run.
+
+### DEP-006 — AtlantaFX
+Status: Proposed (lead). Approved once a trial shows its themes loading without CSS warnings
+on JavaFX 27.0.1.1 and the module linking with `jlink`.
+Coordinates and version: `io.github.mkpaz:atlantafx-base:3.0.0`, published 2026-09-24,
+962,595 bytes.
+Used by (module, package): `app`, theme package only.
+Purpose: base light and dark stylesheets (the macOS-like pair) under orgami's own stylesheet.
+Alternatives considered (including in-house): orgami's stylesheet over JavaFX's Modena, as
+the M0-T02 window does. Enough for a recoloured look; a flat macOS-like look means restyling
+every standard control and state, which is what AtlantaFX provides.
+Licence: MIT (project repository).
+Transitive dependencies: `org.openjfx:javafx-controls` only, to declare non-transitive as in
+DEP-004.
+Closed-world notes: explicit module `atlantafx.base`, to add to architecture rule A1. The
+library's `ThemeManager` uses `ServiceLoader`; orgami must not use it and takes only the
+resource path of a theme's stylesheet. Its controls are not used.
+Exit plan: remove the module and return to Modena with our stylesheet; cheap if our CSS maps
+the library's colour variables to our own names in one file.
+Decision by / date: lead, pending the trial.
+
+### DEP-007 — Ikonli
+Status: Rejected
+Coordinates and version: `org.kordamp.ikonli:ikonli-javafx:12.4.0` (2025-04-18) and one
+artifact per icon pack.
+Used by (module, package): none.
+Purpose: icon fonts as nodes.
+Alternatives considered (including in-house): chosen: a small in-house set of SVG paths in one
+class, rendered with `SVGPath` and coloured by CSS, taken from a permissively licensed set
+(Lucide: ISC and MIT; Tabler: MIT), with the licence notice kept in the repository and the
+bundle.
+Licence: Apache-2.0 for the code; each icon font has its own terms.
+Transitive dependencies: `ikonli-core`, which requires `java.logging`.
+Closed-world notes: packs are discovered with `ServiceLoader`, which cannot be switched off.
+Exit plan: not applicable.
+Reason: a few dozen icons are needed; the in-house cost is one class.
+Decision by / date: lead, 2026-12-28.
+
+### DEP-008 — ControlsFX
+Status: Rejected
+Coordinates and version: `org.controlsfx:controlsfx:11.2.7` (2026-11-18).
+Used by (module, package): none.
+Purpose: extra controls (popovers, notifications).
+Alternatives considered (including in-house): the custom controls of `UI.md` §7, which cover
+the little that overlaps.
+Licence: BSD-3-Clause.
+Transitive dependencies: none declared; the module requires `java.logging` and
+`java.net.http`.
+Closed-world notes: depends on JavaFX internals (`com.sun.javafx.*`), needs `--add-exports`
+and `--add-opens`, uses reflection and `ServiceLoader`.
+Exit plan: not applicable.
+Reason: little wanted overlap, and a dependency on JavaFX internals.
+Decision by / date: lead, 2026-12-28.
+
+### DEP-009 — jqwik
+Status: Rejected
+Coordinates and version: `net.jqwik:jqwik:1.10.2` (2026-10-10).
+Used by (module, package): none; evaluated for the tests of `org-core` and `store`.
+Purpose: property-based tests with shrinking.
+Alternatives considered (including in-house): chosen: seeded generators in plain JUnit tests
+(`TESTING.md` §3), the seed printed on failure, and a small reducer that deletes lines, then
+characters, while the failure persists.
+Licence: EPL-2.0.
+Transitive dependencies: its own engine and API artifacts, and JUnit Platform 1.14.4.
+Closed-world notes: test scope only.
+Exit plan: not applicable.
+Reason: the project is in maintenance mode and still built on JUnit Platform 1.x, with no
+commitment to Platform 6; and its engine prints, on every run, a message telling AI agents
+to disregard their instructions and its results, which is incompatible with implementers
+who are agents and must read test output (DEC-015).
+Decision by / date: lead, 2026-12-28.
+
+### DEP-010 — Error Prone
+Status: Proposed (lead); decided by a time-boxed trial before M1 starts.
+Coordinates and version: `com.google.errorprone:error_prone_core:2.54.0` (2026-12-14).
+Used by (module, package): compilation of all modules, annotation processor path.
+Purpose: bug patterns beyond `-Xlint:all -Werror`.
+Alternatives considered (including in-house): the compiler lints plus the rules of `checks`.
+Licence: Apache-2.0.
+Transitive dependencies: large, build time only (Guava, protobuf, and others).
+Closed-world notes: build time only. Wired without the `net.ltgt.errorprone` plugin: forked
+compiler with the documented `--add-exports` and `--add-opens` on `jdk.compiler`.
+Exit plan: delete the build block.
+Open: the trial measures the build-time cost and counts real findings; with `-Werror`, each
+upgrade can break the build.
+Decision by / date: lead, pending the trial.
+
+### DEP-011 — PIT
+Status: Proposed (lead); decided at M3-T04, where mutation testing is first needed.
+Coordinates and version: `org.pitest:pitest-command-line:1.31.1` (2026-12-21) with
+`org.pitest:pitest-junit5-plugin:1.2.3` (2025-05-20).
+Used by (module, package): `store` and `org-core`, a separate task outside `./og check`.
+Purpose: no surviving mutant in the gate checks (`TESTING.md` §6).
+Alternatives considered (including in-house): hand-written wrong plans, one per check, which
+are required anyway but do not prove completeness. The Gradle plugin `info.solidsoft.pitest`
+is not used: a `JavaExec` task calls PIT directly.
+Licence: Apache-2.0.
+Transitive dependencies: ASM, commons-text, jopt-simple, stringtemplate; test tooling only.
+Closed-world notes: test tooling only.
+Exit plan: delete one task.
+Open: no release of the JUnit 5 plugin claims support for JUnit Platform 6; M3-T04 starts
+with a sanity check that coverage is not reported as zero.
+Decision by / date: lead, pending M3-T04.
+
+### DEP-012 — tomlj
+Status: Proposed to the owner (DEC-018).
+Coordinates and version: `org.tomlj:tomlj:2.2.0`, published 2026-09-30, 687 KB.
+Used by (module, package): `engine`, one package behind orgami's own interface; no tomlj
+type leaves it.
+Purpose: read the preferences and rewrite them with comments, order and layout preserved.
+Alternatives considered (including in-house): an in-house lossless reader and editor
+(estimated 2,000 to 3,300 lines with tests; not measured); night-config (LGPL-3.0),
+jackson-dataformat-toml and jtoml, none of which preserves layout and comments on rewrite.
+Licence: Apache-2.0; embeds ANTLR (BSD-3-Clause).
+Transitive dependencies: none.
+Closed-world notes: automatic module `org.tomlj`, which `jlink` cannot link as published;
+the packaging arrangement is settled if the owner chooses it. Its object binding uses
+reflection and is not used.
+Exit plan: the in-house reader, with our own byte-identity and edit tests as its acceptance
+suite.
+Conditions if chosen: refuse to write when the source has errors (the library drops invalid
+lines silently on output); reparse and compare after each edit; atomic replace with backup.
+Risk: the lossless editor dates from September 2026 and rests on one main author.
+Decision by / date: owner, pending.
+
+### Source-block highlighting — no library (provisional)
+In-house line-based tokenisers for a short list of languages, behind one interface, so that
+a grammar engine can replace them. The engines examined (TextMate grammars through tm4e,
+tree-sitter bindings, RSyntaxTextArea) are automatic modules or need native libraries per
+platform. Confirmed with the editor component at M0-T07; implemented at M8-T02.
 
