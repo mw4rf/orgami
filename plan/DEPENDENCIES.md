@@ -55,8 +55,8 @@ Versions seen on 2026-12-28 are indications; the evaluation pins the actual ones
 |---|---|---|
 | AtlantaFX (`io.github.mkpaz:atlantafx-base`, 2.1.0 seen) | Base CSS theme with light and dark variants, including a macOS-like one | CSS-first. Version 3.0.0 requires Java 25 and JavaFX 27. See DEP-006. |
 | Ikonli (icon packs for JavaFX) | Icon fonts as nodes | Unverified: current version, module descriptors. Alternative: a small set of SVG paths bundled in-house. |
-| RichTextFX (`org.fxmisc.richtext`, 0.11.x seen) | Note editor area | Candidate for DEC-023. Unverified: maintenance pace, behaviour on the pinned JavaFX. Brings transitive libraries. |
-| JavaFX incubator `jfx.incubator.richtext` | Note editor area (`RichTextArea`, `CodeArea`) | Part of JavaFX since 24 as an incubating module: the API may change or be removed. Candidate for DEC-023. |
+| RichTextFX (`org.fxmisc.richtext`, 0.11.x seen) | Note editor area | Fallback of DEC-023, in the `spike` source set only. See DEP-014. |
+| JavaFX incubator `jfx.incubator.richtext` | Note editor area (`RichTextArea`, `CodeArea`) | Part of JavaFX since 24 as an incubating module: the API may change or be removed. Rejected for the application by DEC-023; in the `spike` source set only. See DEP-015. |
 | ControlsFX | Extra controls (popovers, notifications) | Unverified. Likely unnecessary given the custom controls of `UI.md` §7. |
 
 | A syntax-highlighting component for source blocks | Colouring code inside `#+begin_src` (DEC-034) | Unverified which JavaFX-compatible options exist. Alternative: small in-house tokenisers for a short list of languages. Decided with the editor component. |
@@ -90,8 +90,8 @@ injection framework, no JSON library unless a need appears.
 ## 4. Records
 
 DEP-001 to DEP-003 were created with M0-T01, which could not build without them, and
-DEP-004 with M0-T02, DEP-005 with M0-T06, DEP-006 to DEP-012 with M0-T04, DEP-013 with M0-T08.
-The next free number is DEP-014. Versions, licences and dates were read from Maven Central on
+DEP-004 with M0-T02, DEP-005 with M0-T06, DEP-006 to DEP-012 with M0-T04, DEP-013 with M0-T08,
+DEP-014 and DEP-015 with M0-T07. The next free number is DEP-016. Versions, licences and dates were read from Maven Central on
 2026-12-28.
 
 ### DEP-001 — JUnit
@@ -403,3 +403,51 @@ grouped changes by 500 ms; it also brings JNA into an image that otherwise needs
 only.
 Decision by / date: lead, 2026-12-28.
 
+### Records of M0-T07
+
+Both are in the build for the prototypes only. They are on the `spike` and test class paths of
+`app`; the runtime class path of the application holds the three JavaFX modules and our own
+projects, nothing else (lead, `:app:dependencies --configuration runtimeClasspath`, 2026-12-28).
+The lead compared the checksums of three of the jars (`richtextfx`, `reactfx`,
+`wellbehavedfx`) with those published by Maven Central; the implementer reports all 18 new
+entries as compared.
+
+### DEP-014 — RichTextFX
+Status: Approved for the `spike` source set only (lead, 2026-12-28); not approved for the
+application. Removed from the build when DEC-023 is final, unless it becomes the choice.
+Coordinates and version: `org.fxmisc.richtext:richtextfx:0.11.8` (2026-12-17).
+Used by (module, package): `app`, source set `spike`, `orgami.app.spike.editor`, and its tests.
+Purpose: candidate and fallback for the note editor (DEC-023).
+Alternatives considered (including in-house): the in-house control (chosen, provisional) and
+the incubating `CodeArea` (DEP-015).
+Licence: BSD-2-Clause, also offered under GPLv2 with the Classpath exception.
+Transitive dependencies: `org.fxmisc.flowless:flowless:0.7.5` (2026-12-08),
+`org.fxmisc.undo:undofx:2.1.1` (2021-03-23), `org.fxmisc.wellbehaved:wellbehavedfx:0.3.3`
+(2018-04-12), `org.reactfx:reactfx:2.0-M5` (2016-04-30), all BSD-2-Clause; 890 KB in all.
+Closed-world notes: none of the five jars has a module descriptor; `jlink` refuses them as
+published and accepted them only after the implementer generated five descriptors in a
+scratch directory (no extra JDK module, 1,816 KiB more). `reactfx` and `wellbehavedfx` have no
+`Automatic-Module-Name`, and `-Xlint:all -Werror` refuses a `requires` on an automatic
+module. The library installs its input-method handler only where JavaFX reports support,
+which the headless platform does not: that path is untested.
+Exit plan: delete the catalog entry, the lock and checksum entries and `RichTextFxEditor`.
+Decision by / date: lead, 2026-12-28.
+
+### DEP-015 — JavaFX incubator rich text
+Status: Approved for the `spike` source set only (lead, 2026-12-28); rejected for the
+application (DEC-023). Kept while `RichTextAreaLimitsTest` is useful as a watch on the two
+defects; removed with the spike at the latest.
+Coordinates and version: `org.openjfx:jfx-incubator-richtext:27.0.1.1` and
+`org.openjfx:jfx-incubator-input:27.0.1.1` (2026-11-17), with the platform classifier, declared
+non-transitive like the other JavaFX modules (DEP-004).
+Used by (module, package): `app`, source set `spike`, `orgami.app.spike.editor`, and its tests.
+Purpose: candidate for the note editor (DEC-023).
+Alternatives considered (including in-house): see DEP-014.
+Licence: GPLv2 with the Classpath exception.
+Transitive dependencies: the JavaFX modules already in the build.
+Closed-world notes: explicit modules; `jlink` accepts them, no extra JDK module, 728 KiB more.
+Loading them prints `WARNING: Using incubator modules` on standard error, which the start
+check of the packaging pipeline treats as a failure.
+Exit plan: delete the catalog entries, the lock and checksum entries, `RichTextAreaEditor`
+and `RichTextAreaLimitsTest`.
+Decision by / date: lead, 2026-12-28.

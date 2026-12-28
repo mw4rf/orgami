@@ -254,10 +254,42 @@ ad hoc until distribution is decided; no licence file is added before the decisi
 
 ## DEC-023 — Note editor component
 
-Status: **Spike** (M0-T07). Candidates: the JavaFX incubator `RichTextArea`/`CodeArea`
-(module `jfx.incubator.richtext`, incubating since JavaFX 24), RichTextFX, or an in-house
-control on a virtualised flow. Criteria in `M0.md`, including the ability to host three key
-maps (DEC-032) and table editing.
+Status: Accepted, provisional (lead, M0-T07, 2026-12-28). Every measurement and test behind
+it ran on the headless platform; it becomes final when the owner has run the manual
+checklist of M0-T07 (`M0.md`), of which the steps on dead keys, press-and-hold accents and
+input methods decide.
+
+The note editor is an in-house control: one `TextFlow` per visible line, over a document of
+ours that holds the lines, the folds and the undo history, behind the interface `OrgEditor`.
+Fallback: RichTextFX, kept runnable in the `spike` source set until the decision is final.
+
+Why. The three candidates were given the same minimal editor
+(`app/src/spike/java/orgami/app/spike/editor/`).
+
+- The incubating `CodeArea` of JavaFX 27.0.1.1 has no folding, so our own document, folds
+  and undo history had to be put under it anyway; its undo loses the text of lines hidden
+  through the decorator, and removing many lines above the viewport leaves the view blank.
+  Both defects are pinned by `RichTextAreaLimitsTest`, which fails the day they are fixed.
+  It is an incubating module and prints a warning on standard error at start.
+- RichTextFX 0.11.8 is the most complete today. It brings five jars without a module
+  descriptor, which `jlink` refuses as published, two of them from 2016 and 2018; it has no
+  accessibility support for its text area.
+- DEC-032 makes most commands ours whatever the component. In the in-house control the block
+  caret is drawn directly, also at a line end, and composed text stays out of the document
+  until it is committed.
+- Latency does not decide: work per key at line 4,000 of 5,000, median and 99th percentile,
+  was 0.37 and 0.63 ms in-house, 1.53 and 2.52 ms with RichTextFX, 5.27 and 6.79 ms with
+  `CodeArea` (lead's rerun, headless, software rendering; rendering and display excluded).
+
+What the in-house prototype does not have, and M8 must build: soft wrapping of long lines
+with rows of varying height (no candidate was tried with wrapping), accessibility beyond the
+role, auto-scroll while selecting, double and triple click, drag and drop, a context menu,
+right-to-left text, caret blinking.
+
+Reverse the choice if: dead keys or input methods fail on the real screen and are not fixed
+quickly (take RichTextFX); VoiceOver is required in v1 and judged too costly in-house
+(`CodeArea` gained accessibility in JavaFX 27); or `CodeArea` leaves incubation with
+folding and the two defects fixed.
 
 ## DEC-024 — File watching is advisory
 
@@ -395,6 +427,10 @@ Status: Accepted (owner, 2026-12-28).
 The note editor offers three key maps, chosen in the preferences: standard macOS (default),
 Emacs-style, and a Vim-style modal subset. The subsets are specified in `UI.md` §8. The key
 map layer is ours and independent of the editor component.
+
+From M0-T07: an event filter on the focused node sees every key before the control's own
+bindings, on the three candidates. Composed text arrives as input-method events, not as
+keys: the key layer filters both, and a modal state must stop both.
 
 ## DEC-033 — Application lifecycle and presence
 
