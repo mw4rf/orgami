@@ -152,7 +152,7 @@ final class PreferencesDecoder {
     Keyword defaults = Keyword.DEFAULTS;
     return new Keyword(
         in.text("key", TextRule.SELECTION_KEY),
-        in.text("color", TextRule.COLOR),
+        in.text("color", TextRule.NOT_BLANK),
         in.word("log_enter", defaults.logEnter(), LogMode.values()),
         in.word("log_leave", defaults.logLeave(), LogMode.values()),
         in.texts("requires", defaults.requires(), TextRule.PROPERTY));
@@ -190,7 +190,7 @@ final class PreferencesDecoder {
                 new TagPreferences.Group(
                     group.flag("exclusive", true), group.requiredTexts("tags", TextRule.TAG))),
         keys,
-        in.textByKey("color", TextRule.TAG, TextRule.COLOR));
+        in.textByKey("color", TextRule.TAG, TextRule.NOT_BLANK));
   }
 
   private static PriorityPreferences priorities(TableReader in) {

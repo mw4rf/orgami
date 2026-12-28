@@ -32,7 +32,6 @@ record TextRule(String expected, Predicate<String> accepts) {
       matching("a drawer name: letters, digits, _ or -", "[\\p{IsAlphabetic}\\p{IsDigit}_-]+");
 
   static final TextRule PROPERTY = matching("a property name without space", "\\S+");
-  static final TextRule COLOR = matching("a colour name or #rrggbb", "[A-Za-z]+|#[0-9A-Fa-f]{6}");
 
   /** {@code org-priority-regexp}. */
   static final TextRule PRIORITY =

@@ -18,6 +18,7 @@ public record PreferencesResult(Preferences preferences, List<PreferenceProblem>
     return !errors().isEmpty();
   }
 
+  /** Returns the problems that make the file invalid, in the order of the text. */
   public List<PreferenceProblem> errors() {
     return problems.stream()
         .filter(problem -> problem.severity() == PreferenceProblem.Severity.ERROR)

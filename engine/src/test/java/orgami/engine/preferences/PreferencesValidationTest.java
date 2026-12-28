@@ -86,7 +86,7 @@ todo.sequence = [{ done = ["A(a)"] }] | 1:28: todo.sequence[0].done[0]: expected
 todo.keyword."A B".key = "a"        | 1:1: todo.keyword."A B": expected as key a word without space, parenthesis or bar
 todo.keyword.DONE.key = "dd"        | 1:25: todo.keyword.DONE.key: expected one character, found the text "dd"
 todo.keyword.DONE.key = ""          | 1:25: todo.keyword.DONE.key: expected one character, found the text ""
-todo.keyword.DONE.color = "#12"     | 1:27: todo.keyword.DONE.color: expected a colour name or #rrggbb, found the text "#12"
+todo.keyword.DONE.color = ""        | 1:27: todo.keyword.DONE.color: expected a text that is not empty, found the text ""
 todo.keyword.DONE.requires = ["a b"] | 1:31: todo.keyword.DONE.requires[0]: expected a property name without space, found the text "a b"
 tags.exclude_from_inheritance = ["a-b"] | 1:34: tags.exclude_from_inheritance[0]: expected a tag: letters, digits, _, @, # or %, found the text "a-b"
 tags.key.a = "xy"                   | 1:14: tags.key.a: expected one character, found the text "xy"

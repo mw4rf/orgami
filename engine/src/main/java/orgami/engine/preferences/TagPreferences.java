@@ -13,7 +13,7 @@ import java.util.Map;
  *     for one space after the title
  * @param groups sets of tags that belong together
  * @param keys fast selection key of a tag, one character
- * @param colors colour name or {@code #rrggbb} of a tag
+ * @param colors the colour of a tag, not checked here
  */
 public record TagPreferences(
     List<String> persistent,

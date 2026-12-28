@@ -1,12 +1,14 @@
 package orgami.engine.preferences;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import orgami.engine.toml.TomlDocument;
 import orgami.engine.toml.TomlNode;
+import orgami.engine.toml.ValueText;
 
 /**
  * Changes one value in the text of a preferences file. Pure: it returns the new text and writes no
@@ -14,8 +16,9 @@ import orgami.engine.toml.TomlNode;
  *
  * <p>Guarantees: comments, order, layout and unknown keys stay as they are; a file with an error is
  * refused; so is a change after which the file would be invalid. Before it is returned, the new
- * text is parsed again and compared with the old one: only the value asked for may differ. In a
- * list, only the items that differ are rewritten; the comment of a removed item goes with it.
+ * text is parsed again and compared with the old one: only the characters of the value asked for
+ * may differ. In a list, only the items that differ are rewritten, but the space around them may
+ * change; the comment of a removed item goes with it.
  *
  * <p>A key that is not in the file is added to its table, which is created if necessary. An item of
  * an array must exist.
@@ -26,22 +29,27 @@ public final class PreferencesEditor {
   /** Makes an editor, which keeps nothing between two calls. */
   public PreferencesEditor() {}
 
+  /** Sets a text, or one of the words of a {@link PreferenceWord}. */
   public PreferencesEdit set(String text, PreferencePath path, String value) {
     return change(text, path, value);
   }
 
+  /** Sets a whole number. */
   public PreferencesEdit set(String text, PreferencePath path, long value) {
     return change(text, path, value);
   }
 
+  /** Sets a decimal number. */
   public PreferencesEdit set(String text, PreferencePath path, double value) {
     return change(text, path, value);
   }
 
+  /** Sets true or false. */
   public PreferencesEdit set(String text, PreferencePath path, boolean value) {
     return change(text, path, value);
   }
 
+  /** Sets a list of texts, keeping the items that are already there as they are written. */
   public PreferencesEdit set(String text, PreferencePath path, List<String> value) {
     return change(text, path, List.copyOf(value));
   }
@@ -84,18 +92,36 @@ public final class PreferencesEditor {
         || !after.root().plain().equals(with(before.root().plain(), path, value))) {
       return false;
     }
-    Optional<TomlNode> replaced = find(before.root(), path);
+    int start = commonPrefix(oldText, newText);
+    int end = oldText.length() - commonSuffix(oldText, newText);
+    TomlNode replaced = find(before.root(), path).orElse(null);
+    if (replaced == null) {
+      return start >= end && after.comments().equals(before.comments());
+    }
+    int valueStart = replaced.position().offsetIn(oldText);
+    boolean inside = start >= valueStart && end <= ValueText.end(oldText, valueStart);
     boolean removesItems =
-        replaced.orElse(null) instanceof TomlNode.Sequence sequence
+        replaced instanceof TomlNode.Sequence sequence
             && value instanceof List<?> items
             && items.size() < sequence.items().size();
-    if (!removesItems && !after.comments().equals(before.comments())) {
-      return false;
-    }
-    int start = commonPrefix(oldText, newText);
-    return replaced
-        .map(node -> start >= node.position().offsetIn(oldText))
-        .orElseGet(() -> oldText.length() - start <= commonSuffix(oldText, newText));
+    return inside
+        && (removesItems
+            ? isSubsequence(after.comments(), before.comments())
+            : after.comments().equals(before.comments()));
+  }
+
+  /** Tells whether {@code part} is {@code whole} without some of its items. */
+  private static boolean isSubsequence(List<String> part, List<String> whole) {
+    Iterator<String> rest = whole.iterator();
+    return part.stream()
+        .allMatch(item -> {
+          while (rest.hasNext()) {
+            if (rest.next().equals(item)) {
+              return true;
+            }
+          }
+          return false;
+        });
   }
 
   /** Returns a copy of a plain value with one part replaced or added. */

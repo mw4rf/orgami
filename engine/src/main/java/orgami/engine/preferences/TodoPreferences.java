@@ -61,7 +61,7 @@ public record TodoPreferences(List<Sequence> sequences, Map<String, Keyword> key
    * The settings of one keyword.
    *
    * @param key fast selection key, one character
-   * @param color a colour name or {@code #rrggbb}
+   * @param color a colour, not checked here
    * @param logEnter what is recorded on entering the state
    * @param logLeave what is recorded on leaving it, if the state entered records nothing
    * @param requires properties asked for on entering the state

@@ -27,6 +27,7 @@ public record PreferencePath(List<Object> steps) {
     }
   }
 
+  /** Returns the path made of these keys, each taken literally: a dot does not separate. */
   public static PreferencePath of(String... keys) {
     return new PreferencePath(List.of((Object[]) keys));
   }

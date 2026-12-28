@@ -226,10 +226,23 @@ class PreferencesEditorTest {
         check(before, before.replace("'none'", "'time'").replace("theme='dark'\n", ""), path));
     assertFalse(check(before, before.replace("'none'", "'time"), path));
 
+    String respaced = before.replace("'none'", "'time'").replace("theme='dark'", "theme = 'dark'");
+    assertFalse(check(before, respaced, path), "layout after the value");
+
     List<Object> added = List.of("log", "repeat");
     String inserted = before.replace("'none'\n", "'none'\nrepeat = 'time'\n");
     assertTrue(check(before, inserted, added));
     assertFalse(check(before, inserted.replace("theme='dark'", "theme = 'dark'"), added));
+  }
+
+  @Test
+  void checkSeesALostCommentWhenAnItemIsRemoved() {
+    String before = "a = [ # 1\n 'x', # 2\n 'y' # 3\n]\n";
+    List<Object> path = List.of("a");
+    List<String> left = List.of("y");
+
+    assertTrue(PreferencesEditor.isExactly(before, "a = [ # 1\n 'y' # 3\n]\n", path, left));
+    assertFalse(PreferencesEditor.isExactly(before, "a = [ # 3\n 'y' # 1\n]\n", path, left));
   }
 
   private static boolean check(String before, String after, List<Object> path) {
