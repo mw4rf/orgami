@@ -1,0 +1,7 @@
+* Year [0/9]
+** Plan [0/9]
+:PROPERTIES:
+:COOKIE_DATA: recursive
+:END:
+*** Part [0/9]
+**** TODO Walk

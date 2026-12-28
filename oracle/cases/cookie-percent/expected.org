@@ -1,0 +1,4 @@
+* Plan [66%]
+** DONE Walk
+** DONE Run
+** TODO Swim

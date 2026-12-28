@@ -1,0 +1,6 @@
+* Plan [2/2]
+** DONE Walk
+CLOSED: [2024-02-29 Thu 14:05]
+** DONE Run
+** Note
+*** TODO Deep

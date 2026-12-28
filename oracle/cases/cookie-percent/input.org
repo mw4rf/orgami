@@ -1,0 +1,4 @@
+* Plan [%]
+** TODO Walk
+** DONE Run
+** TODO Swim

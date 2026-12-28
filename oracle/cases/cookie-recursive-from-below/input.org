@@ -1,0 +1,7 @@
+* Plan [0/9]
+:PROPERTIES:
+:COOKIE_DATA: todo recursive
+:END:
+** TODO Part [0/9]
+*** TODO Walk
+*** TODO Deep

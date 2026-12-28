@@ -1,0 +1,5 @@
+* Plan [0/9]
+:PROPERTIES:
+:COOKIE_DATA: checkbox
+:END:
+** TODO Walk

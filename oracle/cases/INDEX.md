@@ -75,3 +75,25 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-trailing-space-with-tags` | F01 | White space after the tags stays when the state changes, and the spaces before them are realigned. |
 | `todo-unknown-state` | F01 | A state that the file does not know is refused and nothing is written. |
 | `priority-set-after-title-word` | F03 | V-01: a cookie that is not directly after the keyword is the one changed. |
+| `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
+| `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
+| `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
+| `cookie-command` | F17 | org-update-statistics-cookies on the headline itself. |
+| `cookie-command-all` | F17 | With a prefix argument, all cookies of the file. |
+| `cookie-command-checkboxes` | F17 | org-update-statistics-cookies on an entry with checkboxes and children: the checkboxes win. |
+| `cookie-command-no-children` | F17 | org-update-statistics-cookies on an entry without child: [0/0] and [100%]. |
+| `cookie-crlf` | F17 | A CRLF file. |
+| `cookie-empty-forms` | F17 | [/] and [%] both filled, and a cookie in the middle of the title. |
+| `cookie-fraction` | F17 | [n/m] of the parent counts the direct children that have a keyword. |
+| `cookie-in-link` | F17 | A cookie inside a link or verbatim text is not updated. |
+| `cookie-level-mixed` | F17 | Children of different levels: those with the level of the changed entry count. |
+| `cookie-level-skip` | F17 | Children two levels below the parent. |
+| `cookie-no-children-with-keyword` | F17 | Removing the last keyword gives [0/0] and [0%]. |
+| `cookie-not-in-grandparent` | F17 | Only the direct parent is updated; the grandparent counts its own children when one of them changes. |
+| `cookie-parent-done-does-not-propagate` | F17 | A parent whose cookie becomes 100% keeps its state. |
+| `cookie-percent` | F17 | [%] is rounded down. |
+| `cookie-realigns-parent-tags` | F17 | A cookie that changes length realigns the tags of the parent. |
+| `cookie-recursive` | F17 | COOKIE_DATA recursive: all descendants with a keyword count. |
+| `cookie-recursive-from-below` | F17 | COOKIE_DATA recursive on the top entry, state changed two levels below: every level up to it is updated. |
+| `cookie-recursive-stops-at-owner` | F17 | The update stops at the entry that holds COOKIE_DATA. |
+| `cookie-unchanged-value-keeps-tags` | F17 | A cookie whose value does not change leaves the headline of the parent alone, badly aligned tags included. |

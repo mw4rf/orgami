@@ -1,0 +1,3 @@
+* Walk [/] :a:
+** TODO Run
+** DONE Swim

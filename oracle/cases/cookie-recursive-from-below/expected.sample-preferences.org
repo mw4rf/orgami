@@ -1,0 +1,8 @@
+* Plan [1/3]
+:PROPERTIES:
+:COOKIE_DATA: todo recursive
+:END:
+** TODO Part [1/2]
+*** DONE Walk
+CLOSED: [2024-02-29 Thu 14:05]
+*** TODO Deep

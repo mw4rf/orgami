@@ -1,0 +1,5 @@
+* Plan [0/2]
+** TODO Walk
+** DONE Run
+** Note
+*** TODO Deep

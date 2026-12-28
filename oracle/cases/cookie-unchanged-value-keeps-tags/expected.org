@@ -1,0 +1,3 @@
+* Plan [1/2]   :a:
+** NEXT Walk
+** DONE Run
