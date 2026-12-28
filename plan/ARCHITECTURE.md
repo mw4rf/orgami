@@ -155,6 +155,19 @@ machine:
 
 Lists and the editor are virtualised. Calendar views render only visible days.
 
+From M0-T05 (JavaFX 27.0.1.1; to review at each JavaFX upgrade):
+
+- The time grid uses scene-graph nodes, one per visible entry, recycled while scrolling. A
+  canvas was not faster in the measurements and would have to rebuild what nodes give for
+  free: CSS styling, text ellipsis, hit-testing and accessibility (`UI.md` §7 and §11).
+- A background corner radius is 0 or more than 4 px, after JavaFX has reduced it to half the
+  node's smallest side: smaller radii are drawn as paths, several times slower.
+- The viewport of a `ScrollPane` that holds many nodes has its image cache switched off;
+  otherwise any change redraws the whole viewport.
+- At 60 Hz a frame on time lasts about 16.7 ms give or take the timer, so a missed frame is
+  an interval over 25 ms. The 16 ms budget above is read that way.
+- Still unmeasured: pacing and GPU time on a lit display (owner, `M0.md` status of M0-T05).
+
 ## 9. Application data directory
 
 Resolved by `platform` (macOS: `~/Library/Application Support/<AppName>/`):
