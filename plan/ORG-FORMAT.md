@@ -46,25 +46,38 @@ STARS SP [KEYWORD SP] [PRIORITY SP] [COMMENT SP] TITLE [SP+ TAGS] [trailing spac
 
 - `STARS`: one or more `*` at column 0, followed by a space. The count is the level.
 - `KEYWORD`: the first word, if and only if it is a keyword of the effective settings of the
-  file. Case-sensitive. An undeclared upper-case word is title text (DEC-009).
-- `PRIORITY`: `[#X]` directly after the keyword (or after the stars). `X` is a letter or a
-  number within the configured range. **Verify** how Emacs treats a cookie that is not in
-  first position; the demo file contains `DONE FACTURER [#A] Préparer…`, where `FACTURER` is
-  title text and the cookie follows it.
+  file and is followed by a space or the end of the line (a tab does not count).
+  Case-sensitive. An undeclared upper-case word is title text (DEC-009).
+- `PRIORITY`: `[#X]`. `X` is a capital letter A–Z or a number 0–64 without leading zero; the
+  configured range is not checked on reading. The first valid cookie anywhere on the line is
+  the priority (V-01, oracle `syntax/priority-cookies.org` and
+  `priority-set-after-title-word`: Org's parser, the command `org-priority` and the agenda
+  all use `org-priority-regexp`). When the cookie is in first position, directly after the
+  keyword or the stars, the title starts after it. When words precede it, as in the demo
+  file's `DONE FACTURER [#A] Préparer…`, the entry has priority A and the cookie stays in
+  the title as written: orgami never drops the words before it, which Org's parser does and
+  `org-get-heading` does not. Lower-case `[#a]` is title text; Org's parser accepts it only
+  under case folding, which the oracle dumps switch off.
 - `TITLE`: the rest, parsed for inline objects when displayed.
-- `TAGS`: `:tag1:tag2:` at the end of the line, preceded by at least one space. Tag
-  characters are alphanumerics (any script), `_`, `@`, `#`, `%`. The demo file uses accented
-  tags (`:écritures:`, `:procédure:`, `:délai:`) and upper-case tags (`:PE:`, `:PT:`).
+- `TAGS`: `:tag1:tag2:` at the end of the line, preceded by at least one space or tab and
+  followed only by spaces and tabs. Tag characters are the Unicode categories L, M, Nl and
+  Nd, and `_`, `@`, `#`, `%` (V-03, oracle `syntax/tags.org`; Org: `org-tag-group-re`). One
+  other character makes the whole group title text; `:a::b:` is a group with an empty tag.
+  The demo file uses accented tags (`:écritures:`, `:procédure:`, `:délai:`) and upper-case
+  tags (`:PE:`, `:PT:`). In a file with mixed line endings Emacs keeps the carriage return
+  as a character of the line, so a tag group before it is title text.
 - Trailing whitespace after the tags or the title is part of the line and preserved; the
   demo file has two such lines.
 - Statistics cookies (`[6/6]`, `[50%]`) are inline objects of the title.
 
 ## 3. Planning line
 
-Directly after the headline line, a line made of one or more `KEYWORD: TIMESTAMP` pairs with
-`KEYWORD` in `SCHEDULED`, `DEADLINE`, `CLOSED`. The order of pairs is free and preserved; the
-demo file contains `CLOSED … DEADLINE … SCHEDULED`, `CLOSED … SCHEDULED … DEADLINE`, and
-single pairs.
+Directly after the headline line, a line that starts, after optional indentation, with
+`SCHEDULED:`, `DEADLINE:` or `CLOSED:` (oracle `syntax/planning.org`). It normally holds one
+or more `KEYWORD: TIMESTAMP` pairs; other text on it is preserved, an item may lack its
+timestamp, and the last of a repeated item counts. The order of pairs is free and preserved;
+the demo file contains `CLOSED … DEADLINE … SCHEDULED`, `CLOSED … SCHEDULED … DEADLINE`, and
+single pairs. The three words are read case-sensitively.
 
 A line of the same shape elsewhere in the body is **not** a planning line. The demo file has
 one (`CLOSED: … DEADLINE: … SCHEDULED: …` below a paragraph). It is a paragraph. **Verify**
@@ -110,7 +123,13 @@ contents
   usual layout `:ID:` followed by seven spaces comes from the property format `%-10s %s`.
 - `LOGBOOK` (name configurable) holds state changes, notes, rescheduling records and clock
   lines. Records are list items; a note continues on following indented lines after `\\`.
-- An unterminated drawer is not a drawer: its opening line is a paragraph line.
+- A drawer ends at the next `:END:` of the same section, whichever drawer it was meant for;
+  drawers do not nest. Without one before the next headline (headlines win), the opening
+  line is paragraph text, as is an `:END:` that closes nothing (V-06, oracle
+  `syntax/drawers.org`).
+- A `:PROPERTIES:` drawer in legal position that holds a line which is not `:KEY:` or
+  `:KEY: value` is an ordinary drawer (oracle `syntax/property-drawers.org`).
+- Drawer names are made of word characters, `-`, `_` and `@`.
 
 Special properties with meaning for the application: `ID`, `CATEGORY`, `ARCHIVE`,
 `LAST_REPEAT`, `REPEAT_TO_STATE`, `STYLE`, `COOKIE_DATA`, `ORDERED`, `Effort`. Properties
@@ -199,9 +218,9 @@ table formulas.
 
 | Id | Question | Resolved by |
 |---|---|---|
-| V-01 | Priority cookie not directly after the keyword | M2-T03, oracle |
+| V-01 | Priority cookie not directly after the keyword | Resolved (M1-T12): §2 |
 | V-02 | Agenda treatment of planning-shaped lines in the body | M2-T07, oracle |
-| V-03 | Exact tag character class in the pinned Org version | M1-T05, oracle |
+| V-03 | Exact tag character class in the pinned Org version | Resolved (M1-T12): §2 |
 | V-04 | Fuzzy link resolution order | M8-T05, oracle |
 | V-05 | Effect of `#+TODO:` lines placed after the first headline | M2-T02, oracle |
-| V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | M1-T06, oracle |
+| V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |

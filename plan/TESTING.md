@@ -65,6 +65,10 @@ Purpose: establish what Emacs writes, instead of guessing.
 - The runner starts Emacs in batch mode with no user configuration, loads Org, applies
   variables derived from a preferences file (keywords, logging, tag column, property
   format, …), freezes the clock, runs the command on the target, and writes the buffer.
+- Syntax family (M1-T12): for every fixture and every `oracle/cases/syntax/*.org`, Emacs
+  dumps the headlines it reads (level, keyword, priority, title, tags, planning items,
+  property keys) into a `*.headlines` file; `oracle/README.md` gives the format. A fixture
+  without a dump fails `./og check` until `./og oracle --update` has written it.
 - `expected.org` files are committed. `./og check` compares the application's output with
   them and needs no Emacs. `./og oracle` regenerates them with Emacs and fails if anything
   changes; the lead runs it before closing any task that touches an operation.
