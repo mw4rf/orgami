@@ -3,18 +3,33 @@ package orgami.oracle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.FormatPreferences;
+import orgami.engine.preferences.LogMode;
+import orgami.engine.preferences.LogPreferences;
+import orgami.engine.preferences.LogPreferences.ClockDrawer;
+import orgami.engine.preferences.PreferenceWord;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
+import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.TagPreferences;
+import orgami.engine.preferences.TodoPreferences;
 import orgami.oracle.LispReader.Symbol;
 
 /**
- * The dump of Org's defaults can be read. Comparing it with orgami's built-in defaults comes with
- * those defaults.
+ * orgami's built-in defaults are those of Org (plan/CONFIG.md §12), as dumped by Emacs. Each line
+ * of the dump is either compared or listed with the reason why it cannot be.
  */
 class OrgDefaultsTest {
   @Test
@@ -27,6 +42,131 @@ class OrgDefaultsTest {
     assertEquals(
         List.of(List.of(new Symbol("sequence"), "TODO", "DONE")),
         defaults.get("org-todo-keywords"));
+  }
+
+  /** What Org would hold with the built-in preferences. */
+  private static final Map<String, Object> BUILT_IN = builtIn(Preferences.DEFAULTS);
+
+  /** The variables without a value to compare, and why. */
+  private static final Map<String, String> NOT_COMPARED =
+      Map.of(
+          "org-agenda-files",
+              "nil means no agenda; without areas, orgami takes every file of the workspace",
+          "org-id-method", "no preference: identifiers are always UUIDs",
+          "org-agenda-skip-timestamp-if-done", "no preference in CONFIG.md",
+          "org-agenda-custom-commands", "the built-in views come with M2-T09");
+
+  @Test
+  void builtInDefaultsAreThoseOfOrg() throws IOException {
+    Map<String, Object> expected = read();
+    expected.keySet().removeAll(NOT_COMPARED.keySet());
+
+    assertEquals(new TreeMap<>(expected), new TreeMap<>(BUILT_IN));
+  }
+
+  @Test
+  void everyExceptionIsInTheDump() throws IOException {
+    assertTrue(read().keySet().containsAll(NOT_COMPARED.keySet()));
+  }
+
+  @Test
+  void profileWithoutPreferenceGivesTheDefaults() throws IOException {
+    byte[] profile =
+        Files.readAllBytes(OracleFiles.directory().resolve("profiles/org-defaults.toml"));
+
+    assertEquals(
+        new PreferencesResult(Preferences.DEFAULTS, List.of()),
+        new PreferencesReader().read(profile));
+  }
+
+  private static Map<String, Object> builtIn(Preferences preferences) {
+    Symbol nil = new Symbol("nil");
+    Map<String, Object> org = new HashMap<>();
+    org.put("org-directory", preferences.workspace().roots().getFirst());
+    assertEquals(1, preferences.workspace().roots().size());
+
+    // Org writes the active and done states without a bar when only the last one is done.
+    TodoPreferences.Sequence sequence = preferences.todo().sequences().getFirst();
+    List<Object> words = new ArrayList<>();
+    words.add(new Symbol(sequence.type().word()));
+    words.addAll(sequence.active());
+    words.addAll(sequence.done());
+    assertEquals(1, sequence.done().size());
+    org.put("org-todo-keywords", List.of(words));
+    assertEquals(1, preferences.todo().sequences().size());
+    // No selection key, colour or logging mark on any keyword.
+    org.put("org-todo-keyword-faces", list(preferences.todo().keywords()));
+
+    TagPreferences tags = preferences.tags();
+    assertEquals(Map.of(), tags.keys());
+    org.put("org-tag-alist", list(tags.groups()));
+    org.put("org-tag-persistent-alist", list(tags.persistent()));
+    org.put("org-use-tag-inheritance", flag(tags.inherit()));
+    org.put("org-tags-exclude-from-inheritance", list(tags.excludeFromInheritance()));
+    org.put("org-tags-column", (long) tags.column());
+
+    org.put("org-priority-highest", (long) preferences.priorities().highest().value());
+    org.put("org-priority-lowest", (long) preferences.priorities().lowest().value());
+    org.put("org-priority-default", (long) preferences.priorities().standard().value());
+
+    LogPreferences log = preferences.log();
+    org.put("org-log-done", logging(log.done()));
+    org.put("org-log-into-drawer", log.intoDrawer().<Object>map(name -> name).orElse(nil));
+    org.put("org-log-reschedule", logging(log.reschedule()));
+    org.put("org-log-redeadline", logging(log.redeadline()));
+    org.put("org-log-repeat", logging(log.repeat()));
+    org.put("org-log-states-order-reversed", flag(log.statesOrderReversed()));
+    org.put(
+        "org-clock-into-drawer",
+        switch (log.clockIntoDrawer()) {
+          case ClockDrawer.SameAsLog _ -> new Symbol("t");
+          case ClockDrawer.Body _ -> nil;
+          case ClockDrawer.Named(String drawer) -> drawer;
+        });
+
+    FormatPreferences format = preferences.format();
+    org.put("org-property-format", format.propertyFormat());
+    org.put("org-adapt-indentation", flag(format.adaptIndentation()));
+    org.put("org-list-indent-offset", (long) format.listIndentOffset());
+    assertEquals(FormatPreferences.BlankBeforeEntry.AUTO, format.blankBeforeNewEntry());
+    org.put(
+        "org-blank-before-new-entry",
+        LispReader.read("((heading . auto) (plain-list-item . auto))"));
+
+    org.put("org-id-link-to-org-use-id", flag(preferences.ids().linkWithId()));
+    org.put("org-startup-folded", new Symbol(preferences.startup().folded().word()));
+    org.put("org-global-properties", list(preferences.properties()));
+    org.put("org-use-property-inheritance", list(preferences.properties()));
+
+    AgendaPreferences agenda = preferences.agenda();
+    org.put("org-deadline-warning-days", (long) agenda.deadlineWarningDays());
+    org.put("org-agenda-skip-scheduled-if-done", flag(agenda.skipScheduledIfDone()));
+    org.put("org-agenda-skip-deadline-if-done", flag(agenda.skipDeadlineIfDone()));
+    org.put("org-agenda-start-on-weekday", (long) agenda.weekStart().getValue());
+    org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
+
+    org.put("org-capture-templates", list(preferences.capture().templates()));
+    org.put("org-refile-targets", list(preferences.refile().targets()));
+    org.put("org-archive-location", preferences.archive().location());
+    return org;
+  }
+
+  private static Symbol flag(boolean value) {
+    return new Symbol(value ? "t" : "nil");
+  }
+
+  private static Symbol logging(LogMode mode) {
+    return new Symbol(mode == LogMode.NONE ? "nil" : mode.word());
+  }
+
+  /** The only list that the defaults hold is the empty one, which Lisp reads as nil. */
+  private static Symbol list(Collection<?> values) {
+    assertEquals(List.of(), List.copyOf(values));
+    return new Symbol("nil");
+  }
+
+  private static Symbol list(Map<?, ?> values) {
+    return list(values.keySet());
   }
 
   private static Map<String, Object> read() throws IOException {

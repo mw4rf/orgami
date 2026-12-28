@@ -42,7 +42,8 @@ final class ArchitectureRules {
               STORE,
               Set.of("java.base", "orgami.orgcore"),
               ENGINE,
-              Set.of("java.base", "orgami.orgcore", "orgami.store"),
+              // DEP-012
+              Set.of("java.base", "orgami.orgcore", "orgami.store", "org.tomlj"),
               CLI,
               Set.of("java.base", "orgami.orgcore", "orgami.store", "orgami.engine"),
               APP,
@@ -109,7 +110,16 @@ final class ArchitectureRules {
               "java.lang.invoke.MethodHandles$Lookup#defineClass",
               "java.lang.invoke.MethodHandles$Lookup#defineHiddenClass*",
               // Implements an interface with a class generated at run time.
-              "java.lang.invoke.MethodHandleProxies"),
+              "java.lang.invoke.MethodHandleProxies",
+              // Object binding of tomlj, by reflection (DEP-012). Tables inherit as, from and
+              // update.
+              "org.tomlj.*#as",
+              "org.tomlj.*#from",
+              "org.tomlj.*#update",
+              "org.tomlj.Toml#parseAs",
+              "org.tomlj.Toml#toToml",
+              "org.tomlj.TomlBind*",
+              "org.tomlj.GenericType"),
           List.of());
 
   /**
@@ -260,8 +270,21 @@ final class ArchitectureRules {
           List.of("\"os.name\"", "\"os.arch\"", "\"os.version\""),
           List.of());
 
+  /** The only package that may name a type of tomlj. */
+  static final String TOMLJ_PACKAGE = "orgami.engine/orgami.engine.toml.tomlj.*";
+
+  /** A7: tomlj stays in one package of {@code engine}, so that it can be replaced (DEP-012). */
+  static final ClassRule A7_TOMLJ =
+      new ClassRule(
+          "A7",
+          "tomlj only in its package of engine, DEP-012",
+          ALL,
+          Set.of(TOMLJ_PACKAGE),
+          List.of("org.tomlj.*"),
+          List.of());
+
   static final List<ClassRule> CLASS_RULES =
-      List.of(A2_JAVAFX, A3_REFLECTION, A4_FILE_WRITING, A5_PURITY, A6_OPERATING_SYSTEM);
+      List.of(A2_JAVAFX, A3_REFLECTION, A4_FILE_WRITING, A5_PURITY, A6_OPERATING_SYSTEM, A7_TOMLJ);
 
   private ArchitectureRules() {}
 

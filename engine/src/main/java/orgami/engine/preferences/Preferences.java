@@ -1,0 +1,72 @@
+package orgami.engine.preferences;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Everything the preferences file can say (plan/CONFIG.md). Immutable data, without behaviour.
+ *
+ * <p>Invariant: an instance made by {@link PreferencesReader} satisfies the constraints stated on
+ * the records; their constructors do not check them.
+ *
+ * @param shortcuts key combination of an action, for the ones that differ from the application's
+ *     own; neither side is checked here
+ */
+public record Preferences(
+    WorkspacePreferences workspace,
+    TodoPreferences todo,
+    TagPreferences tags,
+    PriorityPreferences priorities,
+    LogPreferences log,
+    FormatPreferences format,
+    IdPreferences ids,
+    StartupPreferences startup,
+    List<TypedProperty> properties,
+    AgendaPreferences agenda,
+    List<ViewPreferences> views,
+    CapturePreferences capture,
+    RefilePreferences refile,
+    ArchivePreferences archive,
+    NotePreferences notes,
+    List<ReminderPreferences> reminders,
+    GitPreferences git,
+    IcalPreferences ical,
+    SafetyPreferences safety,
+    EmacsPreferences emacs,
+    InterfacePreferences ui,
+    EditorPreferences editor,
+    Map<String, String> shortcuts) {
+  /** What applies without a preferences file: the defaults of Org wherever Org has one. */
+  public static final Preferences DEFAULTS =
+      new Preferences(
+          WorkspacePreferences.DEFAULTS,
+          TodoPreferences.DEFAULTS,
+          TagPreferences.DEFAULTS,
+          PriorityPreferences.DEFAULTS,
+          LogPreferences.DEFAULTS,
+          FormatPreferences.DEFAULTS,
+          IdPreferences.DEFAULTS,
+          StartupPreferences.DEFAULTS,
+          List.of(),
+          AgendaPreferences.DEFAULTS,
+          List.of(),
+          CapturePreferences.DEFAULTS,
+          RefilePreferences.DEFAULTS,
+          ArchivePreferences.DEFAULTS,
+          NotePreferences.DEFAULTS,
+          List.of(),
+          GitPreferences.DEFAULTS,
+          IcalPreferences.DEFAULTS,
+          SafetyPreferences.DEFAULTS,
+          EmacsPreferences.DEFAULTS,
+          InterfacePreferences.DEFAULTS,
+          EditorPreferences.DEFAULTS,
+          Map.of());
+
+  public Preferences {
+    properties = List.copyOf(properties);
+    views = List.copyOf(views);
+    reminders = List.copyOf(reminders);
+    shortcuts = Copies.ordered(shortcuts);
+  }
+}

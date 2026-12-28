@@ -1,0 +1,82 @@
+package orgami.engine.preferences;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Section {@code todo}: the task keywords.
+ *
+ * @param sequences at least one; no word appears twice in all of them
+ * @param keywords the settings of the words that have some, in the order of the file
+ */
+public record TodoPreferences(List<Sequence> sequences, Map<String, Keyword> keywords) {
+  public static final TodoPreferences DEFAULTS =
+      new TodoPreferences(
+          List.of(new Sequence(SequenceType.SEQUENCE, List.of("TODO"), List.of("DONE"))), Map.of());
+
+  public TodoPreferences {
+    sequences = List.copyOf(sequences);
+    keywords = Copies.ordered(keywords);
+  }
+
+  /** Returns the settings of a word; Org's defaults when it has none. */
+  public Keyword keyword(String word) {
+    return keywords.getOrDefault(word, Keyword.DEFAULTS);
+  }
+
+  /** How Org moves through a list of keywords. */
+  public enum SequenceType implements PreferenceWord {
+    /** Steps of one task. */
+    SEQUENCE("sequence"),
+    /** Kinds of tasks: from any of them, the next state is done. */
+    TYPE("type");
+
+    private final String word;
+
+    SequenceType(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /**
+   * One ordered list of keywords.
+   *
+   * @param active the states of an open task; may be empty
+   * @param done never empty: without a done state, Org takes the last active one for it
+   */
+  public record Sequence(SequenceType type, List<String> active, List<String> done) {
+    public Sequence {
+      active = List.copyOf(active);
+      done = List.copyOf(done);
+    }
+  }
+
+  /**
+   * The settings of one keyword.
+   *
+   * @param key fast selection key, one character
+   * @param color a colour name or {@code #rrggbb}
+   * @param logEnter what is recorded on entering the state
+   * @param logLeave what is recorded on leaving it, if the state entered records nothing
+   * @param requires properties asked for on entering the state
+   */
+  public record Keyword(
+      Optional<String> key,
+      Optional<String> color,
+      LogMode logEnter,
+      LogMode logLeave,
+      List<String> requires) {
+    public static final Keyword DEFAULTS =
+        new Keyword(Optional.empty(), Optional.empty(), LogMode.NONE, LogMode.NONE, List.of());
+
+    public Keyword {
+      requires = List.copyOf(requires);
+    }
+  }
+}

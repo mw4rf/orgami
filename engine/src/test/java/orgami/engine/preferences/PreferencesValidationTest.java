@@ -1,0 +1,257 @@
+package orgami.engine.preferences;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import orgami.engine.preferences.PreferenceProblem.Severity;
+
+/** One row per validation rule: the text, with {@code /} for a line end, and what is reported. */
+class PreferencesValidationTest {
+  private final PreferencesReader reader = new PreferencesReader();
+
+  // Types.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+log = 1                             | 1:7: log: expected a table, found 1
+[[log]]                             | 1:1: log: expected a table, found an array
+[view]                              | 1:1: view: expected an array, found a table
+view = [1]                          | 1:9: view[0]: expected a table, found 1
+[tags]/inherit = "yes"              | 2:11: tags.inherit: expected true or false, found the text "yes"
+[tags]/column = "x"                 | 2:10: tags.column: expected a whole number, found the text "x"
+[tags]/column = 1.5                 | 2:10: tags.column: expected a whole number, found 1.5
+[tags]/persistent = "a"             | 2:14: tags.persistent: expected an array, found the text "a"
+[tags]/persistent = ["a", 2]        | 2:20: tags.persistent[1]: expected a tag: letters, digits, _, @, # or %, found 2
+[git]/repository = 1                | 2:14: git.repository: expected a text that is not empty, found 1
+shortcuts.a = 1                     | 1:15: shortcuts.a: expected a text, found 1
+[ui]/theme = {}                     | 2:9: ui.theme: expected "system", "light" or "dark", found a table
+""")
+  void wrongType(String text, String expected) {
+    assertErrors(text, expected);
+  }
+
+  // Words.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+todo.sequence = [{ type = "x", done = ["D"] }] | 1:27: todo.sequence[0].type: expected "sequence" or "type", found the text "x"
+todo.keyword.DONE.log_enter = "x"   | 1:31: todo.keyword.DONE.log_enter: expected "none", "time" or "note", found the text "x"
+todo.keyword.DONE.log_leave = "x"   | 1:31: todo.keyword.DONE.log_leave: expected "none", "time" or "note", found the text "x"
+log.done = "Time"                   | 1:12: log.done: expected "none", "time" or "note", found the text "Time"
+log.reschedule = "x"                | 1:18: log.reschedule: expected "none", "time" or "note", found the text "x"
+log.redeadline = "x"                | 1:18: log.redeadline: expected "none", "time" or "note", found the text "x"
+log.repeat = "x"                    | 1:14: log.repeat: expected "none", "time" or "note", found the text "x"
+format.blank_before_new_entry = "x" | 1:33: format.blank_before_new_entry: expected "auto", "always" or "never", found the text "x"
+ids.ensure = "x"                    | 1:14: ids.ensure: expected "never", "created", "touched" or "file", found the text "x"
+ids.case = "x"                      | 1:12: ids.case: expected "lower" or "upper", found the text "x"
+startup.folded = "x"                | 1:18: startup.folded: expected "overview", "content", "show2levels", "show3levels", "show4levels", "show5levels", "showall" or "showeverything", found the text "x"
+property = [{ key = "K", type = "x" }] | 1:33: property[0].type: expected "text", "integer", "decimal", "duration", "enum", "date", "url" or "uuid", found the text "x"
+agenda.week_start = "Monday"        | 1:21: agenda.week_start: expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday", found the text "Monday"
+agenda.default_span = "x"           | 1:23: agenda.default_span: expected "day", "week", "fortnight", "month" or "year", found the text "x"
+view = [{ name = "V", block = [{ query = "q", group_by = "x" }] }] | 1:58: view[0].block[0].group_by: expected "day", "category", "keyword", "tag", "parent", "file" or "none", found the text "x"
+capture.position = "x"              | 1:20: capture.position: expected "first-child", "last-child", "by-date-desc" or "ask", found the text "x"
+notes.daily.mode = "x"              | 1:20: notes.daily.mode: expected "file-per-day", "datetree" or "off", found the text "x"
+refile.targets = [{ scope = "x", max_level = 1 }] | 1:29: refile.targets[0].scope: expected "workspace", found the text "x"
+emacs.lock_files = "x"              | 1:20: emacs.lock_files: expected "warn", "refuse" or "ignore", found the text "x"
+ui.language = "x"                   | 1:15: ui.language: expected "system", "fr" or "en", found the text "x"
+ui.density = "x"                    | 1:14: ui.density: expected "comfortable" or "compact", found the text "x"
+editor.keymap = "x"                 | 1:17: editor.keymap: expected "macos", "emacs" or "vim", found the text "x"
+""")
+  void unknownWord(String text, String expected) {
+    assertErrors(text, expected);
+  }
+
+  // Texts and numbers.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+todo.sequence = [{ done = ["A B"] }] | 1:28: todo.sequence[0].done[0]: expected a word without space, parenthesis or bar, found the text "A B"
+todo.sequence = [{ done = ["A(a)"] }] | 1:28: todo.sequence[0].done[0]: expected a word without space, parenthesis or bar, found the text "A(a)"
+todo.keyword."A B".key = "a"        | 1:1: todo.keyword."A B": expected as key a word without space, parenthesis or bar
+todo.keyword.DONE.key = "dd"        | 1:25: todo.keyword.DONE.key: expected one character, found the text "dd"
+todo.keyword.DONE.key = ""          | 1:25: todo.keyword.DONE.key: expected one character, found the text ""
+todo.keyword.DONE.color = "#12"     | 1:27: todo.keyword.DONE.color: expected a colour name or #rrggbb, found the text "#12"
+todo.keyword.DONE.requires = ["a b"] | 1:31: todo.keyword.DONE.requires[0]: expected a property name without space, found the text "a b"
+tags.exclude_from_inheritance = ["a-b"] | 1:34: tags.exclude_from_inheritance[0]: expected a tag: letters, digits, _, @, # or %, found the text "a-b"
+tags.key.a = "xy"                   | 1:14: tags.key.a: expected one character, found the text "xy"
+tags.key."a b" = "x"                | 1:1: tags.key."a b": expected as key a tag: letters, digits, _, @, # or %
+priorities.highest = "a"            | 1:22: priorities.highest: expected a capital letter, or a number from 0 to 64, found the text "a"
+priorities.lowest = "65"            | 1:21: priorities.lowest: expected a capital letter, or a number from 0 to 64, found the text "65"
+log.into_drawer = "A:B"             | 1:19: log.into_drawer: expected a drawer name: letters, digits, _ or -, found the text "A:B"
+log.clock_into_drawer = "A B"       | 1:25: log.clock_into_drawer: expected true, false or a drawer name: letters, digits, _ or -, found the text "A B"
+format.day_names = "not a language" | 1:20: format.day_names: expected a language such as en or fr, found the text "not a language"
+format.property_format = "%s"       | 1:26: format.property_format: expected a format with %s for the key and %s for the value, found the text "%s"
+format.property_format = "%d %s"    | 1:26: format.property_format: expected a format with %s for the key and %s for the value, found the text "%d %s"
+format.list_indent_offset = -1      | 1:29: format.list_indent_offset: expected a whole number, at least 0, found -1
+workspace.max_file_size_kb = 0      | 1:30: workspace.max_file_size_kb: expected a whole number, at least 1, found 0
+workspace.roots = [" "]             | 1:20: workspace.roots[0]: expected a text that is not empty, found the text " "
+agenda.default_span = 0             | 1:23: agenda.default_span: expected a whole number, at least 1, found 0
+agenda.day_start_hour = 24          | 1:25: agenda.day_start_hour: expected a whole number from 0 to 23, found 24
+agenda.day_end_hour = 25            | 1:23: agenda.day_end_hour: expected a whole number from 1 to 24, found 25
+agenda.default_event_minutes = 0    | 1:32: agenda.default_event_minutes: expected a whole number from 1 to 1440, found 0
+archive.location = "old.org"        | 1:20: archive.location: expected a file and a heading separated by ::, found the text "old.org"
+reminder = [{ query = "q", before = ["1x"] }] | 1:38: reminder[0].before[0]: expected a duration such as 30min, 2h, 1d or 1w, found the text "1x"
+reminder = [{ query = "q", all_day_at = "9:00" }] | 1:41: reminder[0].all_day_at: expected a time such as 09:00, found the text "9:00"
+ical.output = "~/a.org"             | 1:15: ical.output: expected a file that is not an Org file, found the text "~/a.org"
+safety.backup_keep_days = 0         | 1:27: safety.backup_keep_days: expected a whole number, at least 1, found 0
+safety.backup_keep_count = 0        | 1:28: safety.backup_keep_count: expected a whole number, at least 1, found 0
+ui.font_scale = 0                   | 1:17: ui.font_scale: expected a number greater than 0, found 0
+ui.font_scale = inf                 | 1:17: ui.font_scale: expected a number greater than 0, found Infinity
+shortcuts."" = "x"                  | 1:1: shortcuts."": expected as key a text that is not empty
+refile.targets = [{ scope = "workspace", max_level = 0 }] | 1:54: refile.targets[0].max_level: expected a whole number, at least 1, found 0
+view = [{ name = "V", key = "a b", block = [{ query = "q" }] }] | 1:29: view[0].key: expected one character or more, without space, found the text "a b"
+""")
+  void valueOutOfRule(String text, String expected) {
+    assertErrors(text, expected);
+  }
+
+  // What must be there.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+[[workspace.area]]/paths = ["a"]    | 1:1: workspace.area[0].name: missing, expected a text that is not empty
+[[workspace.area]]/name = "a"       | 1:1: workspace.area[0].paths: missing, expected a list, each item a text that is not empty
+[[workspace.area]]/name = "a"/paths = [] | 3:9: workspace.area[0].paths: expected at least one item
+workspace.roots = []                | 1:19: workspace.roots: expected at least one item
+todo.sequence = []                  | 1:17: todo.sequence: expected at least one item
+[[todo.sequence]]/active = ["A"]    | 1:1: todo.sequence[0].done: missing, expected a list, each item a word without space, parenthesis or bar
+[[todo.sequence]]/done = []         | 2:8: todo.sequence[0].done: expected at least one item
+[[tags.group]]                      | 1:1: tags.group[0].tags: missing, expected a list, each item a tag: letters, digits, _, @, # or %
+[[property]]                        | 1:1: property[0].key: missing, expected a property name without space
+[[property]]/key = "K"/type = "enum" | 1:1: property[0].values: missing, expected a list, each item a text that is not empty
+[[view]]/name = "V"                 | 1:1: view[0].block: missing, expected at least one block
+[[view]]/name = "V"/block = []      | 3:9: view[0].block: expected at least one item
+[[view]]/[[view.block]]/query = "q" | 1:1: view[0].name: missing, expected a text that is not empty
+[[view]]/name = "V"/[[view.block]]  | 3:1: view[0].block[0].query: missing, expected a text that is not empty
+[[capture.template]]/target = { ask = true } | 1:1: capture.template[0].name: missing, expected a text that is not empty
+[[capture.template]]/name = "T"     | 1:1: capture.template[0].target: missing, expected a table with one of file, datetree, selected and ask
+[[reminder]]                        | 1:1: reminder[0].query: missing, expected a text that is not empty
+refile.targets = [{ max_level = 1 }] | 1:19: refile.targets[0].scope: missing, expected "workspace"
+refile.targets = [{ scope = "workspace" }] | 1:19: refile.targets[0].max_level: missing, expected a whole number, at least 1
+""")
+  void missingValue(String text, String expected) {
+    assertErrors(text, expected);
+  }
+
+  // Values that contradict each other.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+[[todo.sequence]]/active = ["A"]/done = ["A"] | 3:8: todo.sequence[0].done: the keyword "A" is declared twice
+[[todo.sequence]]/done = ["A"]/[[todo.sequence]]/done = ["A"] | 4:8: todo.sequence[1].done: the keyword "A" is declared twice
+priorities.highest = "1"            | 1:1: priorities: highest, lowest and default must be all letters or all numbers
+priorities.highest = "C"            | 1:22: priorities.highest: C does not come before the lowest, C
+priorities.default = "D"            | 1:22: priorities.default: D is not between A and C
+[[property]]/key = "K"/[[property]]/key = "k" | 4:7: property[1].key: the property "k" is declared twice
+[[property]]/key = "K"/values = ["a"] | 3:10: property[0].values: only a property of type "enum" has a list of values
+[agenda]/day_start_hour = 20/day_end_hour = 8 | 3:16: agenda.day_end_hour: the day ends at 8, not after its start at 20
+[agenda]/day_start_hour = 20        | 2:18: agenda.day_start_hour: the day ends at 20, not after its start at 20
+[[capture.template]]/name = "T"/target = {} | 3:10: capture.template[0].target: expected one of file, datetree, selected and ask
+[[capture.template]]/name = "T"/target = { ask = true, file = "f" } | 3:10: capture.template[0].target: expected one of file, datetree, selected and ask
+[[capture.template]]/name = "T"/target = { ask = false } | 3:18: capture.template[0].target.ask: expected true; leave the key out otherwise
+[[capture.template]]/name = "T"/target = { datetree = "f", outline = [] } | 3:38: capture.template[0].target.outline: only a file has an outline
+""")
+  void contradiction(String text, String expected) {
+    assertErrors(text, expected);
+  }
+
+  // Warnings: the file applies.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+colour = 1                          | 1:1: colour: unknown key, ignored
+[colours]/a = 1                     | 1:1: colours: unknown key, ignored
+[log]/dome = "time"                 | 2:1: log.dome: unknown key, ignored
+todo.words = 1                      | 1:1: todo.words: unknown key, ignored
+todo.keyword.DONE.face = "x"        | 1:1: todo.keyword.DONE.face: unknown key, ignored
+notes.daily.x = 1                   | 1:1: notes.daily.x: unknown key, ignored
+[[view]]/name = "V"/x = 1/[[view.block]]/query = "q"/y = 1 | 3:1: view[0].x: unknown key, ignored; 6:1: view[0].block[0].y: unknown key, ignored
+[[capture.template]]/name = "T"/target = { ask = true, x = 1 } | 3:24: capture.template[0].target.x: unknown key, ignored
+refile.targets = [{ scope = "workspace", max_level = 1, x = 1 }] | 1:57: refile.targets[0].x: unknown key, ignored
+todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has this keyword
+[todo.keyword]/TODO.key = "t"/DONE.key = "t" | 3:12: todo.keyword.DONE.key: already the selection key of "TODO"
+[tags.key]/a = "x"/b = "x"          | 3:5: tags.key.b: already the selection key of "a"
+[[view]]/name = "V"/[[view.block]]/query = "q"/columns = ["K"] | 5:12: view[0].block[0].columns[0]: no such property is declared
+[[view]]/name = "V"/[[view.block]]/query = "q"/sum = "K" | 5:7: view[0].block[0].sum: no integer, decimal or duration property has this key
+[[capture.template]]/name = "T"/target = { ask = true }/keyword = "X" | 4:11: capture.template[0].keyword: no sequence has this keyword
+""")
+  void doubtfulValue(String text, String expected) {
+    assertProblems(Severity.WARNING, text, expected);
+  }
+
+  @Test
+  void sumOfATextPropertyIsDoubtful() {
+    assertProblems(
+        Severity.WARNING,
+        "[[property]]/key = \"K\"/[[view]]/name = \"V\"/block = [{ query = \"q\", sum = \"K\" }]",
+        "5:31: view[0].block[0].sum: no integer, decimal or duration property has this key");
+  }
+
+  // Syntax: the messages are the library's, the positions are checked.
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      textBlock =
+"""
+a =/b = 1        | 1:4
+a = 1/a = 2      | 2:1
+[a]/[a]          | 2:1
+a = "x/b = 2     | 1:7
+/a = 1 2         | 2:7
+a = "é😀" x      | 1:10
+""")
+  void syntaxErrorIsPositioned(String text, String position) {
+    List<PreferenceProblem> errors = reader.read(text.replace('/', '\n')).errors();
+
+    assertEquals(position, errors.getFirst().line() + ":" + errors.getFirst().column());
+    assertEquals("", errors.getFirst().path());
+  }
+
+  private void assertErrors(String text, String expected) {
+    assertProblems(Severity.ERROR, text, expected);
+  }
+
+  private void assertProblems(Severity severity, String text, String expected) {
+    // The home directory and globs need a slash of their own.
+    String lines = text.replace('/', '\n').replace("~\n", "~/");
+    List<PreferenceProblem> problems = reader.read(lines).problems();
+
+    assertEquals(
+        expected,
+        problems.stream()
+            .map(p -> p.line() + ":" + p.column() + ": " + p.path() + ": " + p.message())
+            .collect(Collectors.joining("; ")));
+    assertEquals(
+        List.of(severity), problems.stream().map(PreferenceProblem::severity).distinct().toList());
+  }
+}

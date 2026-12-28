@@ -1,0 +1,305 @@
+package orgami.engine.preferences;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.preferences.CapturePreferences.DateChoice;
+import orgami.engine.preferences.CapturePreferences.Position;
+import orgami.engine.preferences.CapturePreferences.Target;
+import orgami.engine.preferences.CapturePreferences.Template;
+import orgami.engine.preferences.LogPreferences.ClockDrawer;
+import orgami.engine.preferences.PriorityPreferences.Priority;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
+import orgami.engine.preferences.ReminderPreferences.Unit;
+import orgami.engine.preferences.TodoPreferences.Keyword;
+import orgami.engine.preferences.TodoPreferences.Sequence;
+import orgami.engine.preferences.TodoPreferences.SequenceType;
+import orgami.engine.preferences.ViewPreferences.Block;
+import orgami.engine.preferences.ViewPreferences.GroupBy;
+
+class PreferencesReaderTest {
+  private final PreferencesReader reader = new PreferencesReader();
+
+  @ParameterizedTest
+  @ValueSource(strings = {Texts.SAMPLE, Texts.CONFIG_DOCUMENT, Texts.EVERY_KEY})
+  void completeFileHasNoErrorAndNoUnknownKey(String resource) {
+    assertEquals(List.of(), reader.read(Texts.bytes(resource)).problems());
+  }
+
+  @Test
+  void sampleIsRead() {
+    Preferences sample = reader.read(Texts.bytes(Texts.SAMPLE)).preferences();
+
+    assertEquals(7, sample.todo().sequences().getFirst().active().size());
+    assertEquals(4, sample.todo().sequences().getFirst().done().size());
+    assertEquals(9, sample.todo().keywords().size());
+    assertEquals(20, sample.tags().persistent().size());
+    assertEquals(6, sample.properties().size());
+    assertEquals(
+        List.of(1, 1, 1, 2), sample.views().stream().map(view -> view.blocks().size()).toList());
+    assertEquals(4, sample.capture().templates().size());
+    assertEquals(2, sample.reminders().size());
+    assertEquals(new ClockDrawer.Named("LOGBOOK"), sample.log().clockIntoDrawer());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "\n", "# nothing\n", "[log]\n[ui]\n[todo.keyword]\n", "\ufeff"})
+  void textWithoutValueGivesTheDefaults(String text) {
+    assertEquals(new PreferencesResult(Preferences.DEFAULTS, List.of()), reader.read(text));
+  }
+
+  /** CONFIG.md shows the built-in values, except in the sections that are examples. */
+  @Test
+  void configDocumentShowsTheDefaults() {
+    Preferences shown = reader.read(Texts.bytes(Texts.CONFIG_DOCUMENT)).preferences();
+    Preferences defaults = Preferences.DEFAULTS;
+
+    assertEquals(defaults.workspace().roots(), shown.workspace().roots());
+    assertEquals(defaults.workspace().include(), shown.workspace().include());
+    assertEquals(defaults.workspace().exclude(), shown.workspace().exclude());
+    assertEquals(defaults.workspace().archives(), shown.workspace().archives());
+    assertEquals(defaults.workspace().maxFileSizeKb(), shown.workspace().maxFileSizeKb());
+    assertEquals(defaults.todo().sequences(), shown.todo().sequences());
+    assertEquals(defaults.tags().column(), shown.tags().column());
+    assertEquals(defaults.priorities(), shown.priorities());
+    assertEquals(defaults.log(), shown.log());
+    assertEquals(defaults.format(), shown.format());
+    assertEquals(defaults.ids(), shown.ids());
+    assertEquals(defaults.startup(), shown.startup());
+    assertEquals(defaults.agenda(), shown.agenda());
+    assertEquals(defaults.capture().position(), shown.capture().position());
+    assertEquals(defaults.archive(), shown.archive());
+    assertEquals(defaults.notes(), shown.notes());
+    assertEquals(defaults.git(), shown.git());
+    assertEquals(defaults.ical(), shown.ical());
+    assertEquals(defaults.safety(), shown.safety());
+    assertEquals(defaults.emacs(), shown.emacs());
+    assertEquals(defaults.ui(), shown.ui());
+    assertEquals(defaults.editor(), shown.editor());
+  }
+
+  @Test
+  void everyKeyIsRead() {
+    Preferences expected =
+        new Preferences(
+            new WorkspacePreferences(
+                List.of("~/a", "~/b"),
+                List.of("*.txt"),
+                List.of("old/**"),
+                List.of("*.old"),
+                1,
+                List.of(
+                    new WorkspacePreferences.Area(
+                        "Garden", List.of("garden/**", "plants.txt"), false))),
+            new TodoPreferences(
+                List.of(
+                    new Sequence(SequenceType.TYPE, List.of("SEED", "GROW"), List.of("EATEN")),
+                    new Sequence(SequenceType.SEQUENCE, List.of(), List.of("LOST"))),
+                Map.of(
+                    "SEED",
+                    new Keyword(
+                        Optional.of("s"),
+                        Optional.of("#00Ff7f"),
+                        LogMode.TIME,
+                        LogMode.NOTE,
+                        List.of("Area", "Depth")))),
+            new TagPreferences(
+                List.of("été", "@home"),
+                false,
+                List.of("été"),
+                0,
+                List.of(new TagPreferences.Group(false, List.of("sun", "shade"))),
+                Map.of("@home", "h"),
+                Map.of("été", "gold")),
+            new PriorityPreferences(new Priority(1), new Priority(64), new Priority(10)),
+            new LogPreferences(
+                LogMode.NOTE,
+                Optional.of("NOTES"),
+                LogMode.TIME,
+                LogMode.NOTE,
+                LogMode.NONE,
+                false,
+                new ClockDrawer.Named("CLOCK")),
+            new FormatPreferences(
+                Locale.FRENCH, "%s = %s", FormatPreferences.BlankBeforeEntry.ALWAYS, true, 2),
+            new IdPreferences(IdPreferences.Ensure.TOUCHED, IdPreferences.LetterCase.UPPER, true),
+            new StartupPreferences(StartupPreferences.Folding.CONTENT),
+            List.of(
+                new TypedProperty(
+                    "Area", "Surface", TypedProperty.Type.DECIMAL, List.of(), true, true),
+                new TypedProperty(
+                    "Depth",
+                    "Depth",
+                    TypedProperty.Type.ENUM,
+                    List.of("low", "high"),
+                    false,
+                    false)),
+            new AgendaPreferences(
+                -3, true, true, DayOfWeek.SUNDAY, new AgendaPreferences.Days(10), 0, 24, 5),
+            List.of(
+                new ViewPreferences(
+                    "Plants",
+                    Optional.of("gp"),
+                    List.of(
+                        new Block(
+                            "By area",
+                            "todo:GROW",
+                            GroupBy.PARENT,
+                            List.of("scheduled"),
+                            List.of("Depth"),
+                            Optional.of("Area"))))),
+            new CapturePreferences(
+                Position.ASK,
+                List.of(
+                    new Template(
+                        "Under a heading",
+                        Optional.of("u"),
+                        new Target.InFile("garden.txt", List.of("North", "Wall")),
+                        Optional.of("SEED"),
+                        List.of("sun"),
+                        DateChoice.TODAY,
+                        DateChoice.ASK,
+                        Map.of("Depth", "low"),
+                        "Line one\n",
+                        Optional.of(Position.LAST_CHILD)),
+                    plainTemplate("Diary", new Target.InDateTree("diary.txt")),
+                    plainTemplate("Here", new Target.UnderSelected()),
+                    plainTemplate("Anywhere", new Target.Asked()))),
+            new RefilePreferences(
+                List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2))),
+            new ArchivePreferences("::* Old"),
+            new NotePreferences(
+                List.of("n"),
+                List.of(),
+                false,
+                new NotePreferences.Daily(
+                    NotePreferences.DailyMode.DATETREE, "d", "{dd}.txt", List.of("x"), "days.txt")),
+            List.of(
+                new ReminderPreferences(
+                    "tag:sun",
+                    List.of(
+                        new LeadTime(90, Unit.MINUTE),
+                        new LeadTime(2, Unit.HOUR),
+                        new LeadTime(1, Unit.DAY),
+                        new LeadTime(3, Unit.WEEK)),
+                    LocalTime.of(23, 59))),
+            new GitPreferences(true, "~/garden", "watered"),
+            new IcalPreferences(true, "~/garden.ics", "tag:shade"),
+            new SafetyPreferences(1, 2, true),
+            new EmacsPreferences(EmacsPreferences.LockFiles.REFUSE),
+            new InterfacePreferences(
+                InterfacePreferences.Theme.DARK,
+                Optional.of("~/my.css"),
+                InterfacePreferences.Language.FRENCH,
+                InterfacePreferences.Density.COMPACT,
+                2.0,
+                false,
+                Optional.of("Cmd-Shift-N")),
+            new EditorPreferences(EditorPreferences.Keymap.VIM),
+            Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));
+
+    assertEquals(expected, reader.read(Texts.bytes(Texts.EVERY_KEY)).preferences());
+  }
+
+  private static Template plainTemplate(String name, Target target) {
+    return new Template(
+        name,
+        Optional.empty(),
+        target,
+        Optional.empty(),
+        List.of(),
+        DateChoice.NONE,
+        DateChoice.NONE,
+        Map.of(),
+        "",
+        Optional.empty());
+  }
+
+  @Test
+  void clockDrawerAcceptsThreeForms() {
+    assertEquals(new ClockDrawer.SameAsLog(), clockDrawer("true"));
+    assertEquals(new ClockDrawer.Body(), clockDrawer("false"));
+    assertEquals(new ClockDrawer.Body(), clockDrawer("\"\""));
+    assertEquals(new ClockDrawer.Named("C"), clockDrawer("\"C\""));
+  }
+
+  private ClockDrawer clockDrawer(String value) {
+    PreferencesResult result = reader.read("[log]\nclock_into_drawer = " + value);
+    assertEquals(List.of(), result.problems());
+    return result.preferences().log().clockIntoDrawer();
+  }
+
+  @Test
+  void foldingAcceptsTheSynonymsOfOrg() {
+    assertEquals(
+        reader.read("startup.folded = 'overview'"), reader.read("startup.folded = 'fold'"));
+    assertEquals(
+        reader.read("startup.folded = 'showall'"), reader.read("startup.folded = 'nofold'"));
+  }
+
+  @Test
+  void anErrorSetsTheWholeFileAside() {
+    PreferencesResult result = reader.read("[ui]\ntheme = \"dark\"\ndensity = \"loose\"\n");
+
+    assertTrue(result.hasErrors());
+    assertSame(Preferences.DEFAULTS, result.preferences());
+  }
+
+  @Test
+  void aWarningDoesNot() {
+    PreferencesResult result = reader.read("[ui]\ntheme = \"dark\"\ncolour = 1\n");
+
+    assertTrue(!result.hasErrors());
+    assertEquals(1, result.problems().size());
+    assertEquals(InterfacePreferences.Theme.DARK, result.preferences().ui().theme());
+  }
+
+  @Test
+  void problemsFollowTheText() {
+    List<Integer> lines =
+        reader
+            .read("[ui]\ntheme = 1\n[log]\ndone = 1\n[zz]\n[[view]]\nname = 1\n")
+            .problems()
+            .stream()
+            .map(PreferenceProblem::line)
+            .distinct()
+            .toList();
+
+    assertEquals(List.of(2, 4, 5, 6, 7), lines);
+  }
+
+  @Test
+  void invalidUtf8IsPositioned() {
+    byte[] content = "# é😀\n# é😀 x\n".getBytes(StandardCharsets.UTF_8);
+    content[content.length - 2] = (byte) 0xff;
+
+    assertEquals(
+        List.of("line 2, column 6: not valid UTF-8"),
+        reader.read(content).errors().stream().map(PreferenceProblem::toString).toList());
+  }
+
+  @Test
+  void truncatedUtf8IsAnError() {
+    assertTrue(reader.read(new byte[] {'#', (byte) 0xc3}).hasErrors());
+  }
+
+  @Test
+  void defaultsAreImmutable() {
+    PreferencesResult result = reader.read(Texts.bytes(Texts.EVERY_KEY));
+
+    assertThrows(
+        UnsupportedOperationException.class, () -> result.preferences().shortcuts().clear());
+  }
+}

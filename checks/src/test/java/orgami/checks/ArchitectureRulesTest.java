@@ -347,6 +347,40 @@ class ArchitectureRulesTest {
     assertEquals(reported ? Set.of("A6") : Set.of(), rulesBroken(module, type));
   }
 
+  // A7, and the part of A3 on the same library, on synthetic classes.
+
+  @ParameterizedTest
+  @CsvSource({
+    "ENGINE, orgami.engine.toml.tomlj.Syntax, false",
+    "ENGINE, orgami.engine.toml.Syntax, true",
+    "ENGINE, orgami.engine.preferences.Reader, true",
+    "APP, orgami.engine.toml.tomlj.Syntax, true",
+  })
+  void tomljIsAllowedInItsPackageOnly(ProductionModule module, String name, boolean reported) {
+    Set<Reference> references = classCalling("org.tomlj.Toml", "parse").references();
+    ClassReferences type = new ClassReferences(name, references);
+
+    assertEquals(reported ? Set.of("A7") : Set.of(), rulesBroken(module, type));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "org.tomlj.TomlParseResult, as",
+    "org.tomlj.MutableTomlTable, from",
+    "org.tomlj.MutableTomlArray, update",
+    "org.tomlj.Toml, parseAs",
+    "org.tomlj.Toml, toToml",
+    "org.tomlj.TomlBindOptions, defaults",
+    "org.tomlj.GenericType, type",
+  })
+  void reportsReflectiveBindingOfTomljInItsPackage(String owner, String method) {
+    ClassReferences type =
+        new ClassReferences(
+            "orgami.engine.toml.tomlj.Syntax", classCalling(owner, method).references());
+
+    assertEquals(Set.of("A3"), rulesBroken(ProductionModule.ENGINE, type));
+  }
+
   // What must pass.
 
   @ParameterizedTest

@@ -1,0 +1,193 @@
+# Every key of plan/CONFIG.md, each with a value that is not the built-in default.
+
+[workspace]
+roots = ["~/a", "~/b"]
+include = ["*.txt"]
+exclude = ["old/**"]
+archives = ["*.old"]
+max_file_size_kb = 1
+
+[[workspace.area]]
+name = "Garden"
+paths = ["garden/**", "plants.txt"]
+agenda = false
+
+[[todo.sequence]]
+type = "type"
+active = ["SEED", "GROW"]
+done = ["EATEN"]
+
+[[todo.sequence]]
+done = ["LOST"]
+
+[todo.keyword.SEED]
+key = "s"
+color = "#00Ff7f"
+log_enter = "time"
+log_leave = "note"
+requires = ["Area", "Depth"]
+
+[tags]
+persistent = ["été", "@home"]
+inherit = false
+exclude_from_inheritance = ["été"]
+column = 0
+
+[[tags.group]]
+exclusive = false
+tags = ["sun", "shade"]
+
+[tags.key]
+"@home" = "h"
+
+[tags.color]
+"été" = "gold"
+
+[priorities]
+highest = "1"
+lowest = "64"
+default = "10"
+
+[log]
+done = "note"
+into_drawer = "NOTES"
+reschedule = "time"
+redeadline = "note"
+repeat = "none"
+states_order_reversed = false
+clock_into_drawer = "CLOCK"
+
+[format]
+day_names = "fr"
+property_format = "%s = %s"
+blank_before_new_entry = "always"
+adapt_indentation = true
+list_indent_offset = 2
+
+[ids]
+ensure = "touched"
+case = "upper"
+link_with_id = true
+
+[startup]
+folded = "content"
+
+[[property]]
+key = "Area"
+label = "Surface"
+type = "decimal"
+inherit = true
+read_only = true
+
+[[property]]
+key = "Depth"
+type = "enum"
+values = ["low", "high"]
+
+[agenda]
+deadline_warning_days = -3
+skip_scheduled_if_done = true
+skip_deadline_if_done = true
+week_start = "sunday"
+default_span = 10
+day_start_hour = 0
+day_end_hour = 24
+default_event_minutes = 5
+
+[[view]]
+name = "Plants"
+key = "gp"
+
+  [[view.block]]
+  title = "By area"
+  query = "todo:GROW"
+  group_by = "parent"
+  sort = ["scheduled"]
+  columns = ["Depth"]
+  sum = "Area"
+
+[capture]
+position = "ask"
+
+[[capture.template]]
+name = "Under a heading"
+key = "u"
+target = { file = "garden.txt", outline = ["North", "Wall"] }
+keyword = "SEED"
+tags = ["sun"]
+scheduled = "today"
+deadline = "ask"
+properties = { Depth = "low" }
+body = """
+Line one
+"""
+position = "last-child"
+
+[[capture.template]]
+name = "Diary"
+target = { datetree = "diary.txt" }
+
+[[capture.template]]
+name = "Here"
+target = { selected = true }
+
+[[capture.template]]
+name = "Anywhere"
+target = { ask = true }
+
+[refile]
+targets = [{ scope = "workspace", max_level = 2 }]
+
+[archive]
+location = "::* Old"
+
+[notes]
+roots = ["n"]
+new_note_template = []
+file_id = false
+
+[notes.daily]
+mode = "datetree"
+directory = "d"
+file_name = "{dd}.txt"
+template = ["x"]
+datetree_file = "days.txt"
+
+[[reminder]]
+query = "tag:sun"
+before = ["90min", "2h", "1d", "3w"]
+all_day_at = "23:59"
+
+[git]
+enabled = true
+repository = "~/garden"
+commit_message = "watered"
+
+[ical]
+enabled = true
+output = "~/garden.ics"
+include = "tag:shade"
+
+[safety]
+backup_keep_days = 1
+backup_keep_count = 2
+dry_run = true
+
+[emacs]
+lock_files = "refuse"
+
+[ui]
+theme = "dark"
+user_stylesheet = "~/my.css"
+language = "fr"
+density = "compact"
+font_scale = 2
+menu_bar_item = false
+global_capture_shortcut = "Cmd-Shift-N"
+
+[editor]
+keymap = "vim"
+
+[shortcuts]
+"capture" = "Cmd-J"
+"go to today" = "Cmd-0"

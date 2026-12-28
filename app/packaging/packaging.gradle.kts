@@ -22,6 +22,7 @@ val appName = "orgami"
 val cacheName = "$appName.aot"
 
 val packageDir = layout.buildDirectory.dir("package")
+val modularJarsDir = packageDir.map { it.dir("modular-jars") }
 val jmodsDir = packageDir.map { it.dir("jmods") }
 val runtimeDir = packageDir.map { it.dir("runtime") }
 val moduleDepsFile = packageDir.map { it.file("module-deps.txt") }
@@ -40,6 +41,10 @@ fun jdkTool(name: String) = javaHome.get().file("bin/$name").asFile.path
 val runtimeJars = files(tasks.named("jar"), configurations.named("runtimeClasspath"))
 val javafxJars = runtimeJars.filter { it.name.startsWith("javafx-") }
 val applicationJars = runtimeJars.filter { !it.name.startsWith("javafx-") }
+
+/** The jars that end up in the runtime, all with a module descriptor. Needs the task modularJars. */
+fun linkedJars(): List<File> =
+    modularJarsDir.get().asFile.listFiles { file -> file.extension == "jar" }!!.sorted() + javafxJars
 
 /**
  * Runs a JDK tool and returns its standard output only: with JAVA_TOOL_OPTIONS in the environment,
@@ -120,14 +125,60 @@ val javafxJmods = tasks.register("javafxJmods") {
     }
 }
 
+/**
+ * Adds to [jar], in place, the module descriptor that jdeps derives from its classes: every package
+ * exported, and the modules it needs. --ignore-missing-deps: annotations that the library was
+ * compiled with and does not bring along.
+ */
+fun addModuleDescriptor(jar: File, workDir: File) {
+    tools.files.delete { delete(workDir) }
+    val generate = listOf("--ignore-missing-deps", "--generate-module-info", workDir.path, jar.path)
+    output(listOf(jdkTool("jdeps")) + generate)
+    val source = workDir.walkTopDown().single { it.name == "module-info.java" }
+    val moduleName = source.relativeTo(workDir).invariantSeparatorsPath.substringBefore('/')
+    val classes = workDir.resolve("classes")
+    output(
+        listOf(jdkTool("javac"), "-d", classes.path, "--patch-module", "$moduleName=${jar.path}") +
+            source.path,
+    )
+    // A fixed date, so that the same jar always gives the same bytes.
+    output(
+        listOf(jdkTool("jar"), "--update", "--file", jar.path, "--date", "1980-01-01T00:00:02Z") +
+            listOf("-C", classes.path, "module-info.class"),
+    )
+}
+
+// jlink refuses a jar without module descriptor (an automatic module). Such a library is linked from
+// a copy that has one; the build, the tests and ./og run keep using the published jar.
+val modularJars = tasks.register("modularJars") {
+    dependsOn(requireMacOs)
+    inputs.files(applicationJars)
+    inputs.property("jdk", javaHome.map { it.asFile.path })
+    outputs.dir(modularJarsDir)
+    doLast {
+        tools.files.sync {
+            from(applicationJars)
+            into(modularJarsDir)
+        }
+        modularJarsDir.get().asFile.listFiles().orEmpty()
+            .filter { jar ->
+                zipTree(jar).matching {
+                    include("module-info.class", "META-INF/versions/*/module-info.class")
+                }.isEmpty
+            }
+            .forEach { jar -> addModuleDescriptor(jar, temporaryDir.resolve(jar.name)) }
+    }
+}
+
 // --ignore-missing-deps: javafx.base refers to jdk.jfr, which its descriptor declares optional.
 val moduleDeps = tasks.register("moduleDeps") {
-    dependsOn(requireMacOs)
-    inputs.files(runtimeJars)
+    dependsOn(modularJars)
+    inputs.files(javafxJars)
+    inputs.dir(modularJarsDir)
     inputs.property("jdk", javaHome.map { it.asFile.path })
     outputs.file(moduleDepsFile)
     doLast {
-        val jars = runtimeJars.map { it.path }
+        val jars = linkedJars().map { it.path }
         val modules = toolOutput(
             listOf(jdkTool("jdeps"), "--multi-release", "base", "--print-module-deps") +
                 listOf("--ignore-missing-deps", "--module-path", jars.joinToString(":")) + jars,
@@ -137,15 +188,15 @@ val moduleDeps = tasks.register("moduleDeps") {
 }
 
 val linkRuntime = tasks.register("linkRuntime") {
-    dependsOn(javafxJmods, moduleDeps)
-    inputs.files(applicationJars)
+    dependsOn(modularJars, javafxJmods, moduleDeps)
+    inputs.dir(modularJarsDir)
     inputs.dir(jmodsDir)
     inputs.file(moduleDepsFile)
     inputs.property("jdk", javaHome.map { it.asFile.path })
     outputs.dir(runtimeDir)
     doLast {
         tools.files.delete { delete(runtimeDir) }
-        val modulePath = applicationJars.map { it.path } + jmodsDir.get().asFile.path
+        val modulePath = listOf(modularJarsDir, jmodsDir).map { it.get().asFile.path }
         // The native commands stay: the JVM starts bin/java of this runtime to write the AOT cache.
         output(
             listOf(jdkTool("jlink"), "--module-path", modulePath.joinToString(":")) +
@@ -241,7 +292,7 @@ tasks.register("packageLink") {
         val modules = toolOutput(listOf(home.resolve("bin/java").path, "--list-modules"))
             .lines().filter { it.isNotBlank() }.map { it.substringBefore('@') }
         // First line of the description: name[@version] location.
-        val packed = runtimeJars.map { jar ->
+        val packed = linkedJars().map { jar ->
             toolOutput(listOf(jdkTool("jar"), "--describe-module", "--file", jar.path))
                 .substringBefore(' ').substringBefore('@')
         }

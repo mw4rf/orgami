@@ -1,0 +1,199 @@
+# The samples of plan/CONFIG.md, one after the other.
+
+[workspace]
+roots = ["~/org"]                   # directories scanned recursively
+include = ["**/*.org"]
+exclude = ["**/.*"]
+archives = ["**/*.org_archive"]     # loaded read-only (DEC-029)
+max_file_size_kb = 4096             # larger files are read-only
+
+[[workspace.area]]                  # optional grouping in the sidebar
+name = "Agenda"
+paths = ["agenda/**"]
+agenda = true                       # contributes to calendar and lists
+
+[[workspace.area]]
+name = "Notes"
+paths = ["notes/**"]
+agenda = false
+
+[[todo.sequence]]                   # built-in default
+type = "sequence"
+active = ["TODO"]
+done = ["DONE"]
+
+[todo.keyword.TODO]
+key = "t"                           # fast selection key
+color = "red"
+log_enter = "none"                  # "none" | "time" | "note"   (Org: ! and @)
+log_leave = "none"                  # Org: the part after "/"
+requires = []                       # properties asked for when entering this state
+
+[tags]
+persistent = []                     # tags always offered
+inherit = true                      # org-use-tag-inheritance
+exclude_from_inheritance = []
+column = -77                        # org-tags-column (Org's default); 0 = one space
+
+[[tags.group]]                      # mutually exclusive set, Org's { a b }
+exclusive = true
+tags = ["@work", "@home"]
+
+[tags.key]                          # fast selection keys
+"@work" = "w"
+
+[tags.color]
+"@work" = "blue"
+
+[priorities]
+highest = "A"
+lowest = "C"
+default = "B"
+
+[log]
+done = "none"                       # org-log-done: "none" | "time" | "note"
+into_drawer = ""                    # org-log-into-drawer: "" = body, else drawer name
+reschedule = "none"                 # org-log-reschedule
+redeadline = "none"                 # org-log-redeadline
+repeat = "time"                     # org-log-repeat
+states_order_reversed = true        # org-log-states-order-reversed
+clock_into_drawer = true            # org-clock-into-drawer: true = the drawer of into_drawer,
+                                    # or LOGBOOK when that is ""; false = body; else a name
+
+[format]
+day_names = "en"                    # locale of day abbreviations in new timestamps
+property_format = "%-10s %s"        # org-property-format
+blank_before_new_entry = "auto"     # org-blank-before-new-entry: "auto" | "always" | "never"
+adapt_indentation = false           # org-adapt-indentation
+list_indent_offset = 0              # org-list-indent-offset
+
+[ids]
+ensure = "never"                    # "never" | "created" | "touched" | "file"  (DEC-028)
+case = "lower"                      # "lower" | "upper"
+link_with_id = false                # org-id-link-to-org-use-id: links to entries use id:
+
+[startup]
+folded = "showeverything"           # org-startup-folded; #+STARTUP: wins per file
+
+[[property]]
+key = "Effort"
+label = "Effort"
+type = "duration"                   # text | integer | decimal | duration | enum | date | url | uuid
+inherit = false                     # org-use-property-inheritance, per property
+read_only = false
+
+[[property]]
+key = "STATUS"
+type = "enum"
+values = ["draft", "review", "final"]
+
+[agenda]
+deadline_warning_days = 14          # org-deadline-warning-days
+skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
+skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
+week_start = "monday"               # org-agenda-start-on-weekday
+default_span = "week"               # org-agenda-span
+day_start_hour = 7
+day_end_hour = 20
+default_event_minutes = 60          # displayed length of a time without range
+
+[[view]]
+name = "Review"
+key = "r"
+
+  [[view.block]]
+  title = "Waiting"
+  query = "todo:WAIT"
+  group_by = "category"             # day | category | keyword | tag | parent | file | none
+  sort = ["priority", "scheduled"]
+  columns = ["Effort"]              # typed properties shown as columns
+
+  [[view.block]]
+  title = "Effort by category"
+  query = "not done"
+  sum = "Effort"                    # aggregate a numeric or duration property
+  group_by = "category"
+
+[capture]
+position = "first-child"            # default: "first-child" | "last-child" | "by-date-desc" | "ask"
+
+[[capture.template]]
+name = "Task"
+key = "t"
+target = { file = "inbox.org" }                       # top level of a file
+keyword = "TODO"
+tags = []
+scheduled = "none"                  # "none" | "today" | "ask"
+deadline = "none"
+properties = {}
+body = ""
+
+[[capture.template]]
+name = "Meeting"
+key = "m"
+target = { file = "work.org", outline = ["Meetings"] } # under a heading path
+keyword = "TODO"
+tags = ["meeting"]
+scheduled = "ask"
+position = "by-date-desc"           # overrides the default for this template
+
+[[capture.template]]
+name = "Journal entry"
+key = "j"
+target = { datetree = "journal.org" }                 # Org date tree
+
+[refile]
+targets = [{ scope = "workspace", max_level = 3 }]    # org-refile-targets
+
+[archive]
+location = "%s_archive::"           # org-archive-location; #+ARCHIVE: wins per file
+
+[notes]
+roots = ["notes"]                   # relative to a workspace root
+new_note_template = ["#+title: {title}"]
+file_id = true                      # file-level :ID: for links (org-roam style)
+
+[notes.daily]
+mode = "file-per-day"               # "file-per-day" | "datetree" | "off"
+directory = "journal"
+file_name = "{yyyy}-{MM}-{dd}.org"
+template = ["#+title: {yyyy}-{MM}-{dd}"]
+datetree_file = "journal.org"       # when mode = "datetree"
+
+[[reminder]]                        # notifications while orgami is running (DEC-033)
+query = "sched:any or dead:any"
+before = ["1d", "1h"]               # lead times for timed entries
+all_day_at = "09:00"                # time of day for date-only entries
+
+[git]                               # manual "Sync" command (DEC-036)
+enabled = false
+repository = "~/org"
+commit_message = "update"
+
+[ical]                              # export to orgami's own file
+enabled = false
+output = "~/org/orgami.ics"
+include = "sched:any or dead:any"
+
+[safety]
+backup_keep_days = 30
+backup_keep_count = 200
+dry_run = false                     # show diffs, write nothing
+
+[emacs]
+lock_files = "warn"                 # "warn" | "refuse" | "ignore"   (DEC-030)
+
+[ui]
+theme = "system"                    # "system" | "light" | "dark"
+user_stylesheet = ""                # optional CSS file loaded after the theme
+language = "system"                 # "system" | "fr" | "en"
+density = "comfortable"             # "comfortable" | "compact"
+font_scale = 1.0
+menu_bar_item = true
+global_capture_shortcut = ""        # empty = none
+
+[editor]
+keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
+
+[shortcuts]                         # action name -> key; overrides defaults of UI.md §12
+"capture" = "Cmd-N"

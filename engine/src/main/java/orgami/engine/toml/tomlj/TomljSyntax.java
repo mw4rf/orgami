@@ -1,0 +1,161 @@
+package orgami.engine.toml.tomlj;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.tomlj.MutableTomlArray;
+import org.tomlj.MutableTomlTable;
+import org.tomlj.Toml;
+import org.tomlj.TomlArray;
+import org.tomlj.TomlComment;
+import org.tomlj.TomlElement;
+import org.tomlj.TomlEntry;
+import org.tomlj.TomlInvalidTypeException;
+import org.tomlj.TomlKeyValue;
+import org.tomlj.TomlParseResult;
+import org.tomlj.TomlPosition;
+import org.tomlj.TomlTable;
+import orgami.engine.toml.SourcePosition;
+import orgami.engine.toml.TomlDocument;
+import orgami.engine.toml.TomlNode;
+import orgami.engine.toml.TomlSyntax;
+
+/**
+ * {@link TomlSyntax} on tomlj (DEP-012). No other package names a type of the library, and its
+ * object binding, which works by reflection, is never used: rule A7 of the architecture tests.
+ */
+public final class TomljSyntax implements TomlSyntax {
+  @Override
+  public TomlDocument parse(String text) {
+    TomlParseResult result = Toml.parse(text);
+    List<String> comments = new ArrayList<>();
+    TomlNode.Table root = table(result, SourcePosition.START, comments);
+    List<TomlDocument.SyntaxError> errors =
+        result.errors().stream()
+            .map(error ->
+                new TomlDocument.SyntaxError(
+                    position(error.position(), SourcePosition.START), error.getMessage()))
+            .toList();
+    return new TomlDocument(root, errors, comments);
+  }
+
+  private static TomlNode.Table table(
+      TomlTable table, SourcePosition position, List<String> comments) {
+    Map<String, TomlNode.Entry> entries = new LinkedHashMap<>();
+    for (TomlElement element : table.elements()) {
+      if (element instanceof TomlKeyValue entry) {
+        SourcePosition key = position(entry.position(), position);
+        entries.put(entry.key(), new TomlNode.Entry(key, value(entry, key, comments)));
+      } else if (element instanceof TomlComment comment) {
+        comments.addAll(comment.lines());
+      }
+    }
+    return new TomlNode.Table(position, entries);
+  }
+
+  private static TomlNode value(TomlEntry entry, SourcePosition fallback, List<String> comments) {
+    entry.comments().forEach(comment -> comments.addAll(comment.lines()));
+    SourcePosition position = position(entry.value().position(), fallback);
+    return switch (entry.value().get()) {
+      case TomlTable table -> table(table, position, comments);
+      case TomlArray array -> {
+        List<TomlNode> items = new ArrayList<>();
+        for (TomlElement element : array.elements()) {
+          if (element instanceof TomlEntry item) {
+            items.add(value(item, position(item.position(), position), comments));
+          } else if (element instanceof TomlComment comment) {
+            comments.addAll(comment.lines());
+          }
+        }
+        yield new TomlNode.Sequence(position, items);
+      }
+      case Object scalar -> new TomlNode.Scalar(position, scalar);
+    };
+  }
+
+  /** The library gives no position to a table that exists only through the name of another. */
+  private static SourcePosition position(TomlPosition position, SourcePosition fallback) {
+    return position == null ? fallback : new SourcePosition(position.line(), position.column());
+  }
+
+  @Override
+  public String set(String text, List<Object> path, Object value) {
+    TomlParseResult root = Toml.parse(text);
+    if (root.hasErrors()) {
+      // The library would leave the invalid lines out of what it writes.
+      throw new IllegalArgumentException("the text has syntax errors");
+    }
+    try {
+      set(root, path, value);
+    } catch (TomlInvalidTypeException e) {
+      throw new IllegalArgumentException(e.getMessage(), e);
+    }
+    return root.toToml();
+  }
+
+  private static void set(Object container, List<Object> path, Object value) {
+    Object step = path.getFirst();
+    List<Object> rest = path.subList(1, path.size());
+    switch (container) {
+      case MutableTomlTable table when step instanceof String key -> {
+        Object current = table.get(List.of(key));
+        if (current == null) {
+          table.set(path.stream().map(TomljSyntax::key).toList(), value);
+        } else if (!rest.isEmpty()) {
+          set(current, rest, value);
+        } else if (current instanceof MutableTomlArray array && value instanceof List<?> items) {
+          setItems(array, items);
+        } else {
+          table.set(List.of(key), value);
+        }
+      }
+      case MutableTomlArray array when step instanceof Integer index -> {
+        Objects.checkIndex(index, array.size());
+        if (rest.isEmpty()) {
+          array.set(index, value);
+        } else {
+          set(array.get(index), rest, value);
+        }
+      }
+      default -> throw new IllegalArgumentException("nothing named " + step + " can be there");
+    }
+  }
+
+  private static String key(Object step) {
+    if (step instanceof String key) {
+      return key;
+    }
+    throw new IllegalArgumentException("no array to take item " + step + " from");
+  }
+
+  /** Changes only the items that differ, so that the others keep their layout and comments. */
+  private static void setItems(MutableTomlArray array, List<?> items) {
+    int shorter = Math.min(array.size(), items.size());
+    int start = 0;
+    while (start < shorter && array.get(start).equals(items.get(start))) {
+      start++;
+    }
+    int kept = 0; // at the end
+    while (kept < shorter - start
+        && array.get(array.size() - 1 - kept).equals(items.get(items.size() - 1 - kept))) {
+      kept++;
+    }
+    int end = items.size() - kept;
+    while (array.size() > items.size() && array.size() - kept > start) {
+      array.remove(array.size() - 1 - kept);
+    }
+    for (int i = start; i < end; i++) {
+      if (i < array.size() - kept) {
+        if (!array.get(i).equals(items.get(i))) {
+          array.set(i, items.get(i));
+        }
+      } else if (i < array.size()) {
+        array.insertBefore(i, items.get(i));
+      } else {
+        array.add(items.get(i));
+      }
+    }
+  }
+}
