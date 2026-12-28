@@ -1,0 +1,348 @@
+package orgami.app.testing;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.event.EventType;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
+import javafx.scene.robot.Robot;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.BeforeAllCallback;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+
+/**
+ * Runs JavaFX tests without a display. Use with {@link ExtendWith} on the test class, then call the
+ * static methods from the test thread.
+ *
+ * <p>Guarantees:
+ *
+ * <ul>
+ *   <li>The toolkit starts once per test JVM, when the first class using this extension runs, and
+ *       only on the JavaFX headless platform: otherwise the tests fail and no window opens.
+ *   <li>Every wait has a time limit. When the JavaFX Application Thread does not answer, the test
+ *       fails with the stack of that thread, and the calls that follow fail at once until it is
+ *       free again. The toolkit never keeps the JVM alive.
+ *   <li>What an action throws is thrown in the test thread. Exceptions that reach the handler of
+ *       the JavaFX Application Thread (from listeners, pulses or {@code runLater}) are thrown by
+ *       the next call, at the latest at the end of the test. Errors of the render thread are only
+ *       printed, and shown in the output of the build.
+ *   <li>All windows are closed after each test. The toolkit survives the last window.
+ * </ul>
+ *
+ * <p>The headless screen measures 1000 by 1000 and cannot be configured in JavaFX 27; a window that
+ * leaves it breaks rendering (JDK-8399454), hence the explicit size in {@link #show}.
+ */
+public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
+  private static final Duration TIMEOUT = Duration.ofSeconds(10);
+  private static final Duration START_TIMEOUT = Duration.ofSeconds(60);
+  private static final String HEADLESS_GLASS = "com.sun.glass.ui.headless.";
+
+  /** Exceptions that JavaFX handed to the thread instead of throwing them to a caller. */
+  private static final Queue<Throwable> UNCAUGHT = new ConcurrentLinkedQueue<>();
+
+  private static boolean started;
+  private static volatile Thread fxThread;
+
+  /** The action that exceeded its time limit, if any. */
+  private static volatile FutureTask<?> overdue;
+
+  @Override
+  public void beforeAll(ExtensionContext context) {
+    start();
+  }
+
+  @Override
+  public void afterEach(ExtensionContext context) {
+    run(() -> List.copyOf(Window.getWindows()).forEach(Window::hide));
+  }
+
+  /** Runs an action on the JavaFX Application Thread and waits for its end. */
+  public static void run(Runnable action) {
+    call(() -> {
+      action.run();
+      return null;
+    });
+  }
+
+  /** Computes a value on the JavaFX Application Thread and waits for it. */
+  public static <T> T call(Callable<T> action) {
+    return call(action, TIMEOUT);
+  }
+
+  static <T> T call(Callable<T> action, Duration timeout) {
+    if (Platform.isFxApplicationThread()) {
+      throw new IllegalStateException("Call from the test thread");
+    }
+    FutureTask<?> earlier = overdue;
+    if (earlier != null && !earlier.isDone()) {
+      throw new AssertionError(
+          "The JavaFX Application Thread is still busy with an earlier action");
+    }
+    FutureTask<T> task = new FutureTask<>(action);
+    Platform.runLater(task);
+    T result = await(task, timeout);
+    throwUncaught();
+    return result;
+  }
+
+  /** Waits until a pulse has laid out a scene. Its window must be showing. */
+  public static void awaitLayout(Scene scene) {
+    CountDownLatch laidOut = new CountDownLatch(1);
+    run(() -> {
+      scene.addPostLayoutPulseListener(
+          new Runnable() {
+            @Override
+            public void run() {
+              scene.removePostLayoutPulseListener(this);
+              laidOut.countDown();
+            }
+          });
+      Platform.requestNextPulse();
+    });
+    try {
+      if (!laidOut.await(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+        throw new AssertionError("No layout pulse after " + TIMEOUT);
+      }
+    } catch (InterruptedException e) {
+      throw interrupted(e);
+    }
+    throwUncaught();
+  }
+
+  /** Waits until a condition, evaluated on the JavaFX Application Thread, holds. */
+  public static void waitUntil(String description, BooleanSupplier condition) {
+    long start = System.nanoTime();
+    while (!call(condition::getAsBoolean)) {
+      if (System.nanoTime() - start > TIMEOUT.toNanos()) {
+        throw new AssertionError("Not true after " + TIMEOUT + ": " + description);
+      }
+      try {
+        Thread.sleep(10);
+      } catch (InterruptedException e) {
+        throw interrupted(e);
+      }
+    }
+  }
+
+  /**
+   * Shows a stage in the corner of the headless screen and waits until it is laid out and focused.
+   */
+  public static void show(Stage stage, double width, double height) {
+    run(() -> {
+      Rectangle2D screen = Screen.getPrimary().getBounds();
+      if (width > screen.getWidth() || height > screen.getHeight()) {
+        throw new IllegalArgumentException("The window is larger than the headless screen");
+      }
+      stage.setX(0);
+      stage.setY(0);
+      stage.setWidth(width);
+      stage.setHeight(height);
+      stage.show();
+    });
+    awaitLayout(call(stage::getScene));
+    waitUntil("window focused", stage::isFocused);
+  }
+
+  // Each gesture uses a new Robot: that of the headless platform keeps a key pressed forever when
+  // the key closes the window.
+
+  /** Clicks the centre of a node with the primary button. */
+  public static void click(Node node) {
+    run(() -> {
+      Bounds bounds = node.localToScreen(node.getLayoutBounds());
+      if (bounds == null) {
+        throw new IllegalArgumentException("Not in a window: " + node);
+      }
+      Robot robot = new Robot();
+      robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
+      robot.mouseClick(MouseButton.PRIMARY);
+    });
+  }
+
+  /**
+   * Drags a node by its centre with the primary button, in two moves with a layout after each.
+   *
+   * <p>The events are fired at the node instead of going through {@link Robot}: that of the
+   * headless platform reports no button down while dragging, so JavaFX sends every move but the
+   * first to whatever lies under the pointer. Handlers see the same mouse events as in a real drag,
+   * but JavaFX picks no node and starts no drag-and-drop gesture.
+   */
+  public static void drag(Node node, double deltaX, double deltaY) {
+    Scene scene = call(node::getScene);
+    Point2D from =
+        call(() -> {
+          Bounds bounds = node.localToScene(node.getLayoutBounds());
+          return new Point2D(bounds.getCenterX(), bounds.getCenterY());
+        });
+    Point2D to = from.add(deltaX, deltaY);
+
+    run(() -> fire(node, MouseEvent.MOUSE_PRESSED, from, true));
+    for (Point2D point : List.of(from.midpoint(to), to)) {
+      run(() -> fire(node, MouseEvent.MOUSE_DRAGGED, point, true));
+      awaitLayout(scene);
+    }
+    run(() -> fire(node, MouseEvent.MOUSE_RELEASED, to, false));
+  }
+
+  private static void fire(
+      Node node, EventType<MouseEvent> type, Point2D point, boolean primaryDown) {
+    double x = point.getX();
+    double y = point.getY();
+    Point2D screen = node.getScene().getRoot().localToScreen(point);
+    boolean still = type == MouseEvent.MOUSE_PRESSED;
+    Event.fireEvent(
+        node,
+        new MouseEvent(
+            type,
+            x,
+            y,
+            screen.getX(),
+            screen.getY(),
+            MouseButton.PRIMARY,
+            1,
+            false,
+            false,
+            false,
+            false,
+            primaryDown,
+            false,
+            false,
+            true,
+            false,
+            still,
+            new PickResult(node, x, y)));
+  }
+
+  /** Types keys, one after the other, into the focused window. */
+  public static void type(KeyCode... keys) {
+    run(() -> Stream.of(keys).forEach(new Robot()::keyType));
+  }
+
+  /** Types a key while holding the shortcut modifier: Command on macOS, Control elsewhere. */
+  public static void typeShortcut(KeyCode key) {
+    run(() -> {
+      KeyEvent control = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, true, false, false);
+      KeyCode modifier = control.isShortcutDown() ? KeyCode.CONTROL : KeyCode.COMMAND;
+      Robot robot = new Robot();
+      robot.keyPress(modifier);
+      robot.keyType(key);
+      robot.keyRelease(modifier);
+    });
+  }
+
+  private static synchronized void start() {
+    if (started) {
+      return;
+    }
+    // Checked first: with another platform the toolkit could open windows on the user's screen.
+    if (!"headless".equalsIgnoreCase(System.getProperty("glass.platform"))) {
+      throw new IllegalStateException(
+          "UI tests need -Dglass.platform=headless, as set by ./og test :app");
+    }
+
+    FutureTask<StackTraceElement[]> firstAction =
+        new FutureTask<>(() -> {
+          fxThread = Thread.currentThread();
+          fxThread.setUncaughtExceptionHandler((thread, e) -> UNCAUGHT.add(e));
+          Platform.setImplicitExit(false);
+          return fxThread.getStackTrace();
+        });
+    FutureTask<Void> startup = new FutureTask<>(() -> Platform.startup(firstAction), null);
+    // The threads of the toolkit inherit the daemon status, so a stuck one cannot block the exit.
+    Thread.ofPlatform().daemon().name("toolkit-startup").start(startup);
+    await(startup, START_TIMEOUT);
+    StackTraceElement[] eventLoop = await(firstAction, START_TIMEOUT);
+
+    // No public API names the platform; the event loop at the bottom of the stack belongs to it.
+    if (Stream.of(eventLoop).noneMatch(f -> f.getClassName().startsWith(HEADLESS_GLASS))) {
+      throw new IllegalStateException("The headless platform is not in use");
+    }
+    started = true;
+    System.out.println(
+        "JavaFX "
+            + System.getProperty("javafx.runtime.version")
+            + " for UI tests: event loop "
+            + HEADLESS_GLASS
+            + "*, prism.order "
+            + System.getProperty("prism.order")
+            + ", "
+            + Stage.class.getModule()
+            + ", screens "
+            + call(() -> Screen.getScreens().stream().map(Screen::getBounds).toList()));
+  }
+
+  private static <T> T await(FutureTask<T> task, Duration timeout) {
+    try {
+      return task.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (ExecutionException e) {
+      throw rethrow(e.getCause());
+    } catch (TimeoutException e) {
+      overdue = task;
+      throw new AssertionError(
+          "JavaFX Application Thread: no answer after " + timeout + "; it is at" + fxStack());
+    } catch (InterruptedException e) {
+      throw interrupted(e);
+    }
+  }
+
+  private static String fxStack() {
+    Thread thread = fxThread;
+    return thread == null
+        ? " (not started)"
+        : Stream.of(thread.getStackTrace())
+            .map(frame -> "\n    " + frame)
+            .collect(Collectors.joining());
+  }
+
+  private static void throwUncaught() {
+    List<Throwable> failures = new ArrayList<>();
+    for (Throwable e = UNCAUGHT.poll(); e != null; e = UNCAUGHT.poll()) {
+      failures.add(e);
+    }
+    if (!failures.isEmpty()) {
+      Throwable first = failures.removeFirst();
+      failures.stream().filter(e -> e != first).forEach(first::addSuppressed);
+      throw rethrow(first);
+    }
+  }
+
+  /** Throws the exception itself when the compiler allows it, so that assertions stay readable. */
+  private static AssertionError rethrow(Throwable e) {
+    switch (e) {
+      case RuntimeException unchecked -> throw unchecked;
+      case Error error -> throw error;
+      default -> throw new AssertionError("On the JavaFX Application Thread: " + e, e);
+    }
+  }
+
+  private static AssertionError interrupted(InterruptedException e) {
+    Thread.currentThread().interrupt();
+    return new AssertionError("Interrupted while waiting for JavaFX", e);
+  }
+}

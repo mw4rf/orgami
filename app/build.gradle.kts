@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     application
 }
@@ -47,6 +49,35 @@ application {
     mainClass = "orgami.app.shell.Main"
     // JavaFX loads its native libraries itself; without this the JDK prints a warning.
     applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
+}
+
+// UI tests run on the headless platform of JavaFX: no window, no display needed (M0-T06).
+tasks.test {
+    // JavaFX supports only the module path and warns when it is loaded from the class path. The
+    // module orgami.app itself stays on the class path with its tests, as in the other modules.
+    val testClasspath = classpath
+    val javafxJars = testClasspath.filter { it.name.startsWith("javafx-") }
+    classpath = testClasspath.filter { !it.name.startsWith("javafx-") }
+    inputs.files(javafxJars).withPropertyName("javafx").withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("--module-path", javafxJars.asPath, "--add-modules", "javafx.controls")
+        },
+    )
+    jvmArgs("--enable-native-access=javafx.graphics")
+
+    systemProperty("glass.platform", "headless")
+    // The hardware pipelines do not work with the headless platform (JDK-8382148).
+    systemProperty("prism.order", "sw")
+
+    // Last resort: the waits of the tests have their own, shorter limits.
+    timeout = Duration.ofMinutes(5)
+
+    // The output of the test JVM is shown so that no JavaFX warning goes unnoticed.
+    testLogging {
+        events("passed", "skipped", "failed", "standardOut", "standardError")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 apply(from = "packaging/packaging.gradle.kts")
