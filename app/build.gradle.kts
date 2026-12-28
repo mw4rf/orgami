@@ -7,6 +7,7 @@ plugins {
 // JavaFX publishes one jar per platform, told apart by the Maven classifier.
 val javafxPlatforms = listOf("mac-aarch64", "linux", "linux-aarch64")
 val javafxModules = listOf(libs.javafx.base, libs.javafx.graphics, libs.javafx.controls)
+val incubatorModules = listOf(libs.jfx.incubator.input, libs.jfx.incubator.richtext)
 
 val hostOs = providers.systemProperty("os.name").get()
 val hostArch = providers.systemProperty("os.arch").get()
@@ -25,9 +26,13 @@ val javafxAllPlatforms = configurations.create("javafxAllPlatforms") {
 }
 
 // Not transitive: the POMs also pull in the jars without classifier, which are empty and would put
-// automatic modules on the module path. All three modules are therefore listed.
-fun addJavafx(configuration: String, platform: String) =
-    javafxModules.forEach { module ->
+// automatic modules on the module path. All modules are therefore listed.
+fun addJavafx(
+    configuration: String,
+    platform: String,
+    modules: List<Provider<MinimalExternalModuleDependency>> = javafxModules,
+) =
+    modules.forEach { module ->
         dependencies.addProvider(
             configuration,
             dependencies.variantOf(module) { classifier(platform) },
@@ -36,7 +41,10 @@ fun addJavafx(configuration: String, platform: String) =
     }
 
 addJavafx("implementation", hostPlatform)
-javafxPlatforms.forEach { addJavafx(javafxAllPlatforms.name, it) }
+javafxPlatforms.forEach {
+    addJavafx(javafxAllPlatforms.name, it)
+    addJavafx(javafxAllPlatforms.name, it, incubatorModules)
+}
 
 dependencies {
     implementation(project(":org-core"))
@@ -44,44 +52,70 @@ dependencies {
     implementation(project(":engine"))
 }
 
-// Prototypes (M0-T05). A source set of its own, which the main one does not know: nothing in it
-// reaches the jar or the application image. It sees JavaFX and the stylesheets of the application;
-// the tests see it, so `check` compiles it with the rules of the other sources.
+// Prototypes (M0-T05, M0-T07). A source set of its own, which the main one does not know: nothing in
+// it, and none of its libraries, reaches the jar or the application image. It sees JavaFX and the
+// stylesheets of the application; the tests see it, so `check` compiles it with the rules of the
+// other sources.
 val spike = sourceSets.create("spike")
 addJavafx(spike.implementationConfigurationName, hostPlatform)
+addJavafx(spike.implementationConfigurationName, hostPlatform, incubatorModules)
+configurations.testImplementation {
+    extendsFrom(configurations[spike.implementationConfigurationName])
+}
 
 dependencies {
+    add(spike.implementationConfigurationName, libs.richtextfx)
     add(spike.runtimeOnlyConfigurationName, sourceSets.main.get().output)
     testImplementation(spike.output)
 }
 
-tasks.register<JavaExec>("timeGridSpike") {
-    group = "verification"
-    description = "Time grid prototype (M0-T05); --args=--help lists the options."
-    val spikeClasspath = spike.runtimeClasspath
-    val javafxJars = spikeClasspath.filter { it.name.startsWith("javafx-") }
-    classpath = spikeClasspath.filter { !it.name.startsWith("javafx-") }
-    inputs.files(javafxJars).withPropertyName("javafx").withNormalizer(ClasspathNormalizer::class)
-    jvmArgumentProviders.add(
-        CommandLineArgumentProvider {
-            listOf("--module-path", javafxJars.asPath, "--add-modules", "javafx.controls")
-        },
-    )
-    jvmArgs("--enable-native-access=javafx.graphics")
-    mainClass = "orgami.app.spike.timegrid.TimeGridSpike"
-}
+val spikeModules = "javafx.controls,jfx.incubator.richtext"
+
+/** JavaFX supports only the module path and warns when it is loaded from the class path. */
+fun isJavafxJar(file: File) =
+    file.name.startsWith("javafx-") || file.name.startsWith("jfx-incubator-")
+
+/** Runs a prototype with JavaFX on the module path and the rest on the class path. */
+fun registerSpike(name: String, main: String, about: String) =
+    tasks.register<JavaExec>(name) {
+        group = "verification"
+        description = "$about; --args=--help lists the options."
+        val spikeClasspath = spike.runtimeClasspath
+        val javafxJars = spikeClasspath.filter(::isJavafxJar)
+        classpath = spikeClasspath.filter { !isJavafxJar(it) }
+        inputs.files(javafxJars)
+            .withPropertyName("javafx")
+            .withNormalizer(ClasspathNormalizer::class)
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf("--module-path", javafxJars.asPath, "--add-modules", spikeModules)
+            },
+        )
+        jvmArgs("--enable-native-access=javafx.graphics")
+        mainClass = main
+    }
+
+registerSpike(
+    "timeGridSpike",
+    "orgami.app.spike.timegrid.TimeGridSpike",
+    "Time grid prototype (M0-T05)",
+)
+registerSpike(
+    "noteEditorSpike",
+    "orgami.app.spike.editor.NoteEditorSpike",
+    "Note editor prototype (M0-T07)",
+)
 
 // UI tests run on the headless platform of JavaFX: no window, no display needed (M0-T06).
 tasks.test {
-    // JavaFX supports only the module path and warns when it is loaded from the class path. The
-    // module orgami.app itself stays on the class path with its tests, as in the other modules.
+    // The module orgami.app itself stays on the class path with its tests, as in the other modules.
     val testClasspath = classpath
-    val javafxJars = testClasspath.filter { it.name.startsWith("javafx-") }
-    classpath = testClasspath.filter { !it.name.startsWith("javafx-") }
+    val javafxJars = testClasspath.filter(::isJavafxJar)
+    classpath = testClasspath.filter { !isJavafxJar(it) }
     inputs.files(javafxJars).withPropertyName("javafx").withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add(
         CommandLineArgumentProvider {
-            listOf("--module-path", javafxJars.asPath, "--add-modules", "javafx.controls")
+            listOf("--module-path", javafxJars.asPath, "--add-modules", spikeModules)
         },
     )
     jvmArgs("--enable-native-access=javafx.graphics")

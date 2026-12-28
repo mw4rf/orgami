@@ -3,6 +3,10 @@
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :app:dependencies --write-locks
 org.apiguardian:apiguardian-api:1.1.2=testCompileClasspath
+org.fxmisc.flowless:flowless:0.7.5=spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.fxmisc.richtext:richtextfx:0.11.8=spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.fxmisc.undo:undofx:2.1.1=spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.fxmisc.wellbehaved:wellbehavedfx:0.3.3=spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.jspecify:jspecify:1.0.0=testCompileClasspath
 org.junit.jupiter:junit-jupiter-api:6.1.3=testCompileClasspath,testRuntimeClasspath
 org.junit.jupiter:junit-jupiter-engine:6.1.3=testRuntimeClasspath
@@ -15,5 +19,8 @@ org.junit:junit-bom:6.1.3=testCompileClasspath,testRuntimeClasspath
 org.openjfx:javafx-base:27.0.1.1=compileClasspath,javafxAllPlatforms,runtimeClasspath,spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.openjfx:javafx-controls:27.0.1.1=compileClasspath,javafxAllPlatforms,runtimeClasspath,spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.openjfx:javafx-graphics:27.0.1.1=compileClasspath,javafxAllPlatforms,runtimeClasspath,spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.openjfx:jfx-incubator-input:27.0.1.1=javafxAllPlatforms,spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.openjfx:jfx-incubator-richtext:27.0.1.1=javafxAllPlatforms,spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.opentest4j:opentest4j:1.3.0=testCompileClasspath,testRuntimeClasspath
+org.reactfx:reactfx:2.0-M5=spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 empty=annotationProcessor,spikeAnnotationProcessor,testAnnotationProcessor

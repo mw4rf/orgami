@@ -1,0 +1,27 @@
+/* Prototype M0-T07. Same style classes for every candidate. The colours of the text and of the
+   background come from the stylesheet of the application. */
+.org-editor {
+    -fx-font-family: "monospace";
+    -fx-font-size: 13px;
+    -fx-background-color: -fx-control-inner-background;
+}
+.org-editor .text { -fx-fill: -fx-text-background-color; }
+.org-editor .org-headline { -fx-fill: #2f6fd6; -fx-font-weight: bold; }
+.org-editor .org-todo { -fx-fill: #d6352b; -fx-font-weight: bold; }
+.org-editor .org-done { -fx-fill: #4b8a5a; -fx-font-weight: bold; }
+.org-editor .org-tags { -fx-fill: #7a5ba6; }
+.org-editor .org-timestamp { -fx-fill: #a8653a; }
+.org-editor .org-drawer { -fx-fill: #8a8a8f; }
+.org-editor .org-table { -fx-fill: #2f8791; }
+
+/* In-house editor */
+.flow-editor .composed { -fx-underline: true; }
+.flow-editor .fold-mark { -fx-fill: #8a8a8f; }
+.flow-editor .selection-shape { -fx-fill: -fx-accent; -fx-opacity: 0.35; -fx-stroke: null; }
+.flow-editor .caret-shape { -fx-fill: #2f6fd680; -fx-stroke: -fx-text-background-color; }
+
+/* Block caret of the two libraries */
+.block-caret { -fx-fill: #2f6fd680; }
+
+/* RichTextFX draws its caret in black whatever the theme. */
+.org-editor .caret { -fx-stroke: -fx-text-background-color; }
