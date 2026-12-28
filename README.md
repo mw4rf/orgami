@@ -20,6 +20,7 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og run [args]` | run the application |
 | `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache |
 | `./og package measure [runs]` | startup times of that image and of the plain JVM, 10 runs per condition by default |
+| `./og dist` | build the application and put it in `dist/orgami.app`, ready for a double click; a new run replaces it |
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
 

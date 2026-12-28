@@ -24,6 +24,14 @@ Everything is driven by Gradle tasks that call the JDK tools of the toolchain. A
 plugin is used only if recorded as a dependency (`DEPENDENCIES.md`); plain `Exec` tasks are
 the default.
 
+`./og dist` (M0-T14) is not a second pipeline: it takes the finished, signed image, copies it
+with `ditto` (links, extended attributes and dates kept), checks the signature of the copy,
+and renames it into `dist/orgami.app` at the repository root, a directory that Git ignores.
+The previous bundle is set aside first and deleted only after the new one has passed its
+signature check and shown its first frame from `dist/`; otherwise it is put back. Only that
+one bundle is ever moved or deleted, and links are never followed. The bundle has the limits
+of §2: on a machine without the packaging JDK's libraries it is not self-contained.
+
 ## 2. Runtime image
 
 - `jlink` with the modules reported by `jdeps` for the application, plus the JavaFX modules
