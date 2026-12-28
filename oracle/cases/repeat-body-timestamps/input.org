@@ -1,0 +1,8 @@
+* TODO Walk
+SCHEDULED: <2024-02-27 Tue +1w>
+Also <2024-02-28 Wed +1w> and <2024-02-28 Wed>, [2024-02-28 Wed +1w].
+#+begin_example
+<2024-02-28 Wed +1w>
+#+end_example
+** Child
+SCHEDULED: <2024-02-28 Wed +1w>

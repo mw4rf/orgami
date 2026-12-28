@@ -1,0 +1,6 @@
+* TODO Walk
+DEADLINE: <2024-04-03 Wed +1m -3d> SCHEDULED: <2024-03-02 Sat .+2d>
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-29 Thu 14:05]
+:END:
+- State "DONE"       from "TODO"       [2024-02-29 Thu 14:05]

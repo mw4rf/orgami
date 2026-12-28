@@ -74,6 +74,46 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-startup-nologdone` | F01 | #+STARTUP: nologdone turns log.done off. |
 | `todo-trailing-space-with-tags` | F01 | White space after the tags stays when the state changes, and the spaces before them are realigned. |
 | `todo-unknown-state` | F01 | A state that the file does not know is refused and nothing is written. |
+| `repeat-body-only` | F02 | No planning line, a repeater in the body: the entry repeats. |
+| `repeat-body-timestamps` | F02 | Timestamps of the body: active ones with a repeater move too, inactive ones, those in blocks and those of children do not. |
+| `repeat-cancel-repeater` | F02 | org-todo with prefix argument -1: the repeater becomes +0 and the entry is closed for good. |
+| `repeat-crlf` | F02 | A CRLF file. |
+| `repeat-deadline-only-repeats` | F02 | A SCHEDULED item without repeater is removed when the deadline repeats. |
+| `repeat-dot-plus-day` | F02 | .+3d: three days from today; the time of day stays. |
+| `repeat-dot-plus-future` | F02 | .+1w with a date to come: a week from today, which may be earlier than the old date. |
+| `repeat-double-plus-future` | F02 | ++1w with a date to come: one step all the same. |
+| `repeat-double-plus-today` | F02 | ++1w on the day itself, with a time still to come: one step. |
+| `repeat-double-plus-week` | F02 | ++1w: steps until the date is after today; the weekday is kept. |
+| `repeat-existing-drawers` | F02 | Existing LAST_REPEAT, properties and logbook, tags and a parent cookie. |
+| `repeat-first-delay-only` | F02 | A delay --2d applies to the first occurrence: it is removed; -2d stays. |
+| `repeat-from-no-keyword` | F02 | An entry without keyword, set to DONE: it ends without keyword. |
+| `repeat-habit` | F02 | A repeater .+2d/4d. |
+| `repeat-hour` | F02 | +2h. |
+| `repeat-hour-dot-plus` | F02 | .+2h: two hours from now, to the minute. |
+| `repeat-hour-double-plus` | F02 | ++5h: steps until the time is after now. |
+| `repeat-hour-without-time` | F02 | +2h without time of day: Emacs stops half way: the entry is reset, LAST_REPEAT and the record are written, and the date does not move. |
+| `repeat-log-done-note` | F02 | log.done = note and log.repeat = time: the record is a CLOSING NOTE, not a State one. |
+| `repeat-log-repeat-none` | F02 | log.repeat = none: no record and no LAST_REPEAT. |
+| `repeat-log-repeat-none-clock` | F02 | log.repeat = none, but the entry has a clock line: LAST_REPEAT is written. |
+| `repeat-log-repeat-note` | F02 | log.repeat = note: the State record has a text. |
+| `repeat-many-steps` | F02 | More than ten steps of ++1d: Emacs asks whether to go on; answered yes. |
+| `repeat-many-steps-refused` | F02 | The same, answered no: the entry is reset and recorded, and its date has moved by nine steps. |
+| `repeat-mark-on-todo` | F02 | A mark ! on TODO: the way back to TODO writes no record of its own. |
+| `repeat-month-end` | F02 | 31 January + 1 month is 2 March in a leap year. |
+| `repeat-month-end-double-plus` | F02 | 31 January, ++1m, done on 5 April: the overflow of each step adds up. |
+| `repeat-month-end-twice` | F02 | 31 January + 1 month, done twice: the second step starts from 2 March. LAST_REPEAT is replaced. |
+| `repeat-no-final-newline` | F02 | The planning line is the last line and has no newline. |
+| `repeat-other-done-state` | F02 | Any done state repeats, cancelling included. |
+| `repeat-plus-week` | F02 | +1w: one step, even when the result is still past; state reset, LAST_REPEAT, a State record, no CLOSED. |
+| `repeat-schedule-and-deadline` | F02 | Both items repeat, each by its own repeater; the warning cookie stays. |
+| `repeat-schedule-only-repeats` | F02 | A DEADLINE without repeater stays when the schedule repeats. |
+| `repeat-time-range` | F02 | A time range is kept. |
+| `repeat-to-first-state` | F02 | Without REPEAT_TO_STATE, the first keyword of the sequence, not the one before. |
+| `repeat-to-state-property` | F02 | REPEAT_TO_STATE names the state after completion. |
+| `repeat-to-state-unknown` | F02 | REPEAT_TO_STATE that is no keyword of the file is ignored. |
+| `repeat-type-keywords` | F02 | With a type sequence, the state before. |
+| `repeat-year` | F02 | +1y from 29 February. |
+| `repeat-zero` | F02 | +0d is no repeater: the entry is done and keeps CLOSED. |
 | `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
 | `priority-add-comment` | F03 | The cookie goes before COMMENT. |
 | `priority-add-crlf` | F03 | A CRLF file. |

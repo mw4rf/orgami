@@ -1,0 +1,9 @@
+#+TYP_TODO: Ann Bob | DONE
+* Bob Walk
+SCHEDULED: <2024-03-05 Tue +1w>
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-29 Thu 14:05]
+:END:
+:LOGBOOK:
+- State "DONE"       from "Bob"        [2024-02-29 Thu 14:05]
+:END:

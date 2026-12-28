@@ -1,0 +1,10 @@
+* Plan [/]
+** TODO Walk :a:
+SCHEDULED: <2024-02-27 Tue +1w>
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-20 Tue 08:00]
+:Effort:   1:00
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO"       [2024-02-20 Tue 08:00]
+:END:
