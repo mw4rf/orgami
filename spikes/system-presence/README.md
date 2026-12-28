@@ -5,7 +5,8 @@ application on macOS. They are not part of the build: `./og check` does not comp
 
 **The programs appear on the screen.** Only the owner starts them (`AGENTS.md` §2 rule 8).
 `run.sh build` shows nothing; every other command prints what will appear and starts nothing
-without `--i-am-at-the-screen`. The programs themselves refuse to start without it too.
+without `--i-am-at-the-screen`. The programs themselves refuse to start without it too. These two
+refusals were read in the code, never run.
 
 The spike was stopped before its end, on 2026-12-28, by that rule. Each statement below has a
 status:
@@ -40,8 +41,8 @@ started.
 - **[open]** That a person sees the item and that a click opens the menu. Whether the capture window
   comes in front of another application: after `activateIgnoringOtherApps:` the program was active
   in the run ended by Quit, and not active in the other complete runs that were read.
-- The menu is rebuilt when the data changes. It cannot be filled at the moment it opens: that needs
-  an answer from Java inside a call-back, which the technique below does not give.
+- By design, not tried: the menu is rebuilt when the data changes. Filling it at the moment it opens
+  would need Java to run inside a call-back, which the technique below does not give.
 - A popover is not prototyped. The frame of the item is known, so a small JavaFX window could be
   placed under it [open].
 
@@ -77,12 +78,13 @@ Alternatives:
 - **[seen]** Outside an application bundle, `currentNotificationCenter` raises an Objective-C
   exception that ends the JVM (`bundleProxyForCurrentProcess is nil`, exit status 134). The bundle
   identifier does not tell: `bin/java` has its own, `net.java.openjdk.java`. The program now tests
-  that the bundle path ends in `.app` [open: not run since]. `./og run` therefore has no
-  notifications.
+  that the bundle path ends in `.app` [open: not run since]. It follows that `./og run`, which has no
+  bundle, cannot have notifications.
 - **[doc]** The delegate must be set before the application finishes launching
   ([UNUserNotificationCenterDelegate](https://developer.apple.com/documentation/usernotifications/unusernotificationcenterdelegate)).
-  A runnable given to `Platform.startup` is too late for that [seen: `finished launching=true`], so
-  the delegate is set before `Platform.startup`.
+  The delegate is therefore set before `Platform.startup`, on the thread of `main`, which is not the
+  main thread of AppKit **[seen]**. After the first frame launching has finished **[seen]**; whether
+  the runnable given to `Platform.startup` would still be in time was not checked **[open]**.
 - **[doc]** The first request shows the question, later ones do not; the answer may arrive on a
   background thread; the person can change it at any time in the system settings
   ([requestAuthorization](https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:))).
@@ -114,7 +116,8 @@ Alternatives: `java.awt.TrayIcon.displayMessage` goes through `NSUserNotificatio
   ([forum thread 735223](https://developer.apple.com/forums/thread/735223)). An event tap needs the
   Input Monitoring permission (same page), out of proportion for one shortcut. The risk is accepted
   with open eyes: the shortcut is optional.
-- The key is a position on the keyboard, not a letter. A preference that names a letter must be
+- **[doc]** The function takes a virtual key code (`CarbonEvents.h`), a position on the keyboard and
+  not a letter. A preference that names a letter must be
   translated with the current keyboard layout; not prototyped.
 
 ### Life cycle
@@ -122,7 +125,9 @@ Alternatives: `java.awt.TrayIcon.displayMessage` goes through `NSUserNotificatio
 **[seen]** With the item and the shortcut in place, `performClose:` on the window ended the process by
 itself (status 0), with and without removing them first; so did `terminate:`, the action of Quit,
 after which the window's close handler still ran. No process was left. The item and the key belong to the process, so
-they should go with it, also after a crash; that they did was not checked [open].
+they should go with it, also after a crash; that they did was not checked [open]. The process ends
+only when every JavaFX window is closed: the prototype closes the capture window together with the
+main one, and orgami must do the same.
 
 A notification already delivered may stay in Notification Center after orgami quits, and a click on
 it may start orgami [open]. The prototype removes its notifications when the window closes.
@@ -157,7 +162,8 @@ None qualifies. Read from Maven Central on 2026-12-28; none was run.
 | `jnativehook` | 2.2.2, 2022-03-18, (L)GPL-3.0 | JNI; listens to the whole keyboard through an event tap |
 | `jkeymaster` | 1.3, 2020-07-08 | JNA |
 | `io.github.dogla:hotkeys` | 1.0.0, 2022-12-27 | JNA |
-| `nucleus.*`, `composenativetray` | 2026 | JNI according to its description (`nucleus.global-hotkey`); need the Kotlin library |
+| `nucleus.global-hotkey`, `nucleus.notification-macos` | 3.1.0-dev, 2026-12-27; 1.15.11, 2026-06-24, MIT | Bring their own native libraries (`.dylib` in the jars) and the Kotlin library |
+| `composenativetray` | 1.3.3, 2026-06-19, MIT | Needs the Kotlin library; its mechanism was not examined |
 
 JavaFX 27.0.1.1 has no tray or notification class **[static]**; the request for one,
 [JDK-8090475](https://bugs.openjdk.org/browse/JDK-8090475), is unresolved **[doc]**.
@@ -181,8 +187,10 @@ about 36 MB more memory than the window alone and three more threads (one sample
 - **Native access [static]**: `--enable-native-access=javafx.graphics,<module of the binding>`.
   **[seen]** Without it JDK 25 prints a warning and goes on; the warning says that a later JDK will
   refuse.
-- **`Info.plist`**: a bundle identifier. No usage-description key is known to be needed for these
-  three. `LSUIElement` must stay absent: orgami has a window and a Dock icon.
+- **`Info.plist`**: a bundle identifier, for the notifications. **[seen]** The item, the shortcut and
+  the settings call-back worked with the file `jpackage` writes, unchanged. **[open]** That posting a
+  notification needs no other key; none was found in the pages read. `LSUIElement`, which hides the
+  Dock icon, is not used.
 - **Ad hoc signature [static]**: valid, no hardened runtime, no entitlement.
 - **Hardened runtime**, needed for notarisation **[doc]**
   ([Hardened Runtime](https://developer.apple.com/documentation/security/hardened-runtime)):
@@ -191,8 +199,9 @@ about 36 MB more memory than the window alone and three more threads (one sample
   [disable-library-validation](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation)
   is for libraries of another team, so not if one Developer ID signs everything. No entitlement for
   these three capabilities is in Apple's list there. **[seen]** Signed ad hoc with the hardened
-  runtime and `allow-jit`, `allow-unsigned-executable-memory` and `disable-library-validation`, all
-  call-backs worked. Three smaller sets were tried too, but their output was lost: **[open]**, see
+  runtime and `allow-jit`, `allow-unsigned-executable-memory` and `disable-library-validation`
+  (signature inspected afterwards), all call-backs worked and the window closed; the exit status was
+  lost. Three smaller sets were tried too, but their output was lost: **[open]**, see
   `run.sh hardened`. `jpackage` by default also asks for the debugger, `dyld` variables and the
   microphone **[static]**: an own entitlements file is better.
 
