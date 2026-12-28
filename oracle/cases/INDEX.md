@@ -74,7 +74,34 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-startup-nologdone` | F01 | #+STARTUP: nologdone turns log.done off. |
 | `todo-trailing-space-with-tags` | F01 | White space after the tags stays when the state changes, and the spaces before them are realigned. |
 | `todo-unknown-state` | F01 | A state that the file does not know is refused and nothing is written. |
+| `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
+| `priority-add-comment` | F03 | The cookie goes before COMMENT. |
+| `priority-add-crlf` | F03 | A CRLF file. |
+| `priority-add-empty-title` | F03 | An entry without title. |
+| `priority-add-lower-case` | F03 | A lower-case [#a] is taken for the cookie and replaced. |
+| `priority-add-no-keyword` | F03 | Without keyword, the cookie goes after the stars. |
+| `priority-add-spaces` | F03 | Extra spaces before the title stay after the new cookie. |
+| `priority-add-spaces-no-keyword` | F03 | Without keyword, extra spaces after the stars stay before the new cookie. |
+| `priority-add-trailing-space` | F03 | White space at the end of the headline stays. |
+| `priority-add-undeclared-keyword` | F03 | After a word that is no keyword of the file, the cookie goes before that word. |
+| `priority-change` | F03 | The letter only is replaced, spaces around the cookie included. |
+| `priority-change-in-title` | F03 | A cookie at the end of the title is the priority and is changed there. |
+| `priority-change-no-space` | F03 | A cookie not followed by a space. |
+| `priority-change-same` | F03 | Setting the priority the entry already has still realigns the tags. |
+| `priority-change-second-cookie` | F03 | With two cookies, the first is changed. |
+| `priority-number` | F03 | Priorities that are numbers. |
+| `priority-out-of-range` | F03 | A letter outside the range is refused. |
+| `priority-range-in-file` | F03 | A #+PRIORITIES: line extends the range. |
+| `priority-range-in-preferences` | F03 | The range of the preferences. |
+| `priority-remove` | F03 | Removing takes the cookie and one space. |
+| `priority-remove-absent` | F03 | Removing a cookie that is not there is an error and writes nothing. |
+| `priority-remove-at-end` | F03 | Removing a cookie at the end of the title leaves the space before it. |
+| `priority-remove-in-title` | F03 | Removing a cookie in the middle of the title. |
+| `priority-remove-only-cookie` | F03 | Removing the cookie of an entry whose title is empty. |
+| `priority-remove-spaces` | F03 | Removing leaves the other spaces. |
 | `priority-set-after-title-word` | F03 | V-01: a cookie that is not directly after the keyword is the one changed. |
+| `priority-up-from-highest` | F03 | org-priority-up on the highest priority removes the cookie; again, it gives the lowest. |
+| `priority-up-from-none` | F03 | org-priority-up on an entry without cookie gives the default priority, then the next one up. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
