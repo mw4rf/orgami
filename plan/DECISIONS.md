@@ -529,5 +529,8 @@ What this does not lift:
 
 Process, for this run: an implementer may receive a short chain of consecutive tasks of one
 module on one branch, with one commit per task; branches are cut from the lead's current
-`master` and integrated by cherry-pick; commits stay local until the owner says to push.
+`master` and integrated by cherry-pick. Every commit on `master` is pushed to `origin` as
+soon as it is made (owner's order, 2026-12-28), after the lead has checked that `master`
+descends from the rewritten history and that no commit holds the former text of the demo
+file.
 The status table of each milestone file is the record of where the run stands.
