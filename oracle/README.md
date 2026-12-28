@@ -94,13 +94,15 @@ any syntax it does not know.
   refuses to run if `~` or its own directory is elsewhere.
 - **Environment.** Locale `C`, zone UTC, English day names, UTF-8, fixed user and host names.
 - **Clock.** Org reads the time through Emacs primitives, either `current-time` or a nil time
-  argument. The harness redefines both. Native-compiled Lisp ignores such a redefinition without
-  any warning, so Org is loaded as byte code. Before each case the harness checks that every way of
-  reading the clock gives the time of the case.
+  argument. The harness redefines both. Native-compiled Lisp sees such a redefinition only through
+  trampolines that Emacs compiles at run time, which needs a C tool chain; without them it reads
+  the real time, silently. So trampolines are off and Org is loaded as byte code. Before each case
+  the harness checks that the usual ways of reading the clock give the time of the case.
 - **Log records.** Org writes them from `post-command-hook`, which batch mode never runs; the
   harness runs it after the command.
 - **Output.** The buffer is written as the command left it, without the changes that saving would
   add, such as a final newline.
 
 Known limits: commands that wait for a typed note are refused; identifiers produced by `org-id`
-are random, so a case cannot create one yet.
+are random, so a case cannot create one yet; Lisp preloaded in Emacs stays native, so a preloaded
+function that reads the clock itself would see the real time.

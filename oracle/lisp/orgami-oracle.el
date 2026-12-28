@@ -20,8 +20,9 @@
 ;; Before anything is loaded: from here on, Emacs cannot reach the user's files through `~'.
 (orgami-oracle--check-isolation)
 
-;; Native-compiled Lisp calls primitives directly and ignores the advice that freezes the clock,
-;; silently.  Byte code honours it, so Org is loaded as byte code.
+;; Native-compiled Lisp calls primitives directly.  It honours the advice that freezes the clock only
+;; through trampolines, which Emacs compiles at run time with a C tool chain; without them it ignores
+;; the advice silently.  Byte code always honours it, so Org is loaded as byte code.
 (defvar load-no-native)
 (defvar native-comp-jit-compilation)
 (defvar native-comp-enable-subr-trampolines)
