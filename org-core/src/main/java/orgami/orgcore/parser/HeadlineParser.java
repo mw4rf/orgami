@@ -48,6 +48,7 @@ final class HeadlineParser {
     tokens = new ArrayList<>(8);
     at = start;
     Optional<Span> cookieInTitle = Optional.empty();
+    Optional<Span> commentInTitle = Optional.empty();
     int starsEnd = start + level(source, start, contentEnd);
     take(TokenKind.STARS, starsEnd);
 
@@ -63,17 +64,23 @@ final class HeadlineParser {
         take(TokenKind.TODO_KEYWORD, keywordEnd);
         take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
       }
-      take(TokenKind.PRIORITY, cookieEnd(at, textEnd));
-      if (tokens.getLast().kind() == TokenKind.PRIORITY) {
+      int cookieEnd = cookieEnd(at, textEnd);
+      if (cookieEnd > at) {
+        take(TokenKind.PRIORITY, cookieEnd);
+        int commentStart = afterCookie(cookieEnd, textEnd);
         take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
-      }
-      int commentEnd = wordEnd(at, textEnd, contentEnd);
-      if (commentEnd - at == COMMENT.length() && text(at, commentEnd).equals(COMMENT)) {
-        take(TokenKind.COMMENT_KEYWORD, commentEnd);
-        take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
-      }
-      if (tokens.stream().noneMatch(token -> token.kind() == TokenKind.PRIORITY)) {
+        takeComment(commentEnd(commentStart, textEnd, contentEnd), textEnd);
+      } else {
         cookieInTitle = firstCookie(at, textEnd);
+        if (cookieInTitle.isEmpty()) {
+          takeComment(commentEnd(at, textEnd, contentEnd), textEnd);
+        } else {
+          int commentStart = afterCookie(cookieInTitle.get().end(), textEnd);
+          int commentEnd = commentEnd(commentStart, textEnd, contentEnd);
+          if (commentEnd > commentStart) {
+            commentInTitle = Optional.of(new Span(commentStart, commentEnd));
+          }
+        }
       }
       take(TokenKind.TITLE, textEnd);
     }
@@ -83,7 +90,7 @@ final class HeadlineParser {
     }
     take(TokenKind.TRAILING_WHITESPACE, contentEnd);
     take(TokenKind.LINE_END, end);
-    return new HeadlineLine(new Span(start, end), tokens, cookieInTitle);
+    return new HeadlineLine(new Span(start, end), tokens, cookieInTitle, commentInTitle);
   }
 
   /** Adds a token from the current offset to another one, unless it would be empty. */
@@ -92,6 +99,28 @@ final class HeadlineParser {
       tokens.add(new Token(new Span(at, end), kind));
       at = end;
     }
+  }
+
+  private void takeComment(int commentEnd, int textEnd) {
+    if (commentEnd > at) {
+      take(TokenKind.COMMENT_KEYWORD, commentEnd);
+      take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
+    }
+  }
+
+  /**
+   * Returns where the word that comments the entry out must start after a priority cookie. Org
+   * skips one space there and no more: after two spaces or a tab the word is title text (oracle
+   * {@code syntax/comment.org}).
+   */
+  private int afterCookie(int cookieEnd, int textEnd) {
+    return cookieEnd < textEnd && source.charAt(cookieEnd) == ' ' ? cookieEnd + 1 : cookieEnd;
+  }
+
+  /** Returns the end of the word {@code COMMENT} at an offset, or the offset itself. */
+  private int commentEnd(int start, int textEnd, int contentEnd) {
+    int end = wordEnd(start, textEnd, contentEnd);
+    return end - start == COMMENT.length() && text(start, end).equals(COMMENT) ? end : start;
   }
 
   private String text(int start, int end) {

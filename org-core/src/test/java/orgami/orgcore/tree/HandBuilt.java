@@ -37,6 +37,7 @@ final class HandBuilt {
                     token(9, 2, 3, TokenKind.WHITESPACE),
                     token(9, 3, 6, TokenKind.TITLE),
                     token(9, 6, 7, TokenKind.LINE_END)),
+                Optional.empty(),
                 Optional.empty()),
             Optional.empty(),
             Optional.empty(),
@@ -58,6 +59,7 @@ final class HandBuilt {
                     token(1, 15, 16, TokenKind.WHITESPACE),
                     token(1, 16, 21, TokenKind.TAGS),
                     token(1, 21, 22, TokenKind.LINE_END)),
+                Optional.empty(),
                 Optional.empty()),
             Optional.of(
                 new PlanningLine(
@@ -113,6 +115,7 @@ final class HandBuilt {
                     token(10, 1, 2, TokenKind.WHITESPACE),
                     token(10, 2, 7, TokenKind.TITLE),
                     token(10, 7, 8, TokenKind.LINE_END)),
+                Optional.empty(),
                 Optional.empty()),
             Optional.empty(),
             Optional.empty(),

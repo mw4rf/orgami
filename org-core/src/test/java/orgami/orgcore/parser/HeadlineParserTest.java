@@ -72,8 +72,13 @@ class HeadlineParserTest {
     assertEquals(stars.length(), line.level(), text);
     assertEquals(keyword, text(document, line.keyword()), text);
     assertEquals(priority, text(document, line.priority()), text);
-    assertEquals(!comment.isEmpty(), line.commented(), text);
-    assertEquals(title, text(document, line.title()), text);
+    // After a priority cookie, Org reads the word only behind one space.
+    boolean commented = !comment.isEmpty() && (priority.isEmpty() || space.length() == 1);
+    assertEquals(commented, line.commented(), text);
+    assertEquals(
+        commented || comment.isEmpty() ? title : (comment + space + title).strip(),
+        text(document, line.title()),
+        text);
     assertEquals(tags, text(document, line.tags()), text);
     // Without any other part, all the space separates the stars from an empty title.
     assertEquals(parts.isEmpty() ? "" : trailing, text(document, line.trailingWhitespace()), text);
@@ -121,7 +126,13 @@ class HeadlineParserTest {
         "* =[#A]= x;|[#A]||=[#A]= x|",
         "* [[#A]] x;|[#A]||[[#A]] x|",
         "* [#a] [#65] [#B] [#C] :a:;|[#B]||[#a] [#65] [#B] [#C]|:a:",
-        "* COMMENT [#A] x;|[#A]|COMMENT|[#A] x|",
+        "* COMMENT [#A] x;|[#A]||COMMENT [#A] x|",
+        "* x [#A] COMMENT y;|[#A]|COMMENT|x [#A] COMMENT y|",
+        "* x [#A]COMMENT;|[#A]|COMMENT|x [#A]COMMENT|",
+        "* COMMENT x [#A] COMMENT :a:;|[#A]|COMMENT|COMMENT x [#A] COMMENT|:a:",
+        "* x [#A]  COMMENT y;|[#A]||x [#A]  COMMENT y|",
+        "* [#A]\tCOMMENT y;|[#A]||COMMENT y|",
+        "* x [#A] [#B] COMMENT y;|[#A]||x [#A] [#B] COMMENT y|",
         // COMMENT.
         "* COMMENTx;|||COMMENTx|",
         "* comment x;|||comment x|",
@@ -157,7 +168,7 @@ class HeadlineParserTest {
             "|",
             text(document, line.keyword()),
             text(document, line.priority()),
-            text(document, line.token(TokenKind.COMMENT_KEYWORD)),
+            text(document, line.commentKeyword()),
             text(document, line.title()),
             text(document, line.tags())));
   }
@@ -170,6 +181,20 @@ class HeadlineParserTest {
     assertFalse(headline("* x [#A]").priorityIsFirst());
     assertEquals(Optional.of(new Span(4, 8)), headline("* x [#A]").cookieInTitle());
     assertFalse(headline("* x").priorityIsFirst());
+  }
+
+  @Test
+  void tagsWithAndWithoutEmptyNames() {
+    SourceText source = SourceText.of("* x :a::\u00E9:a:\n");
+    HeadlineLine line = headline(source.text());
+
+    assertEquals(List.of("a", "\u00E9", "a"), line.tagNames(source));
+    assertEquals(List.of(new Span(5, 6), new Span(8, 9), new Span(10, 11)), line.tagSpans(source));
+    assertEquals(List.of("a", "", "\u00E9", "a"), line.tagNamesWithEmpty(source));
+
+    assertEquals(List.of(), headline("* x :::").tagNames(SourceText.of("* x :::")));
+    assertEquals(List.of("", ""), headline("* x :::").tagNamesWithEmpty(SourceText.of("* x :::")));
+    assertEquals(List.of(), headline("* x").tagNamesWithEmpty(SourceText.of("* x")));
   }
 
   /** With mixed line endings, a carriage return is a character of the line (V-03). */

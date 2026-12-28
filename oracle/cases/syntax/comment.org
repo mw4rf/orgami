@@ -1,0 +1,24 @@
+* COMMENT Directly after the stars
+* TODO COMMENT Directly after the keyword
+* TODO   COMMENT Several spaces after the keyword
+* [#A] COMMENT After a cookie in first position
+* TODO [#A] COMMENT After the keyword and a cookie
+* COMMENT [#A] Before the cookie
+* COMMENT Words before [#A] the cookie
+* Words [#A] COMMENT After a cookie in the title
+* Words [#A]COMMENT Glued to a cookie in the title
+* [#A]COMMENT Glued to a cookie in first position
+* Words [#A]  COMMENT Two spaces after a cookie in the title
+* [#A]  COMMENT Two spaces after a cookie in first position
+* Words [#A]	COMMENT Tab after a cookie in the title
+* [#A]	COMMENT Tab after a cookie in first position
+* COMMENT	Tab after the word
+* COMMENT	:tag:
+* Words [#A] COMMENT
+* Words [#A] COMMENT :tag:
+* Words [#A] COMMENTED Longer word
+* Words [#A] comment Lower case
+* Words [#A] words COMMENT Not directly after the cookie
+* COMMENT Words [#A] COMMENT On both sides of the cookie
+* Words [#A] [#B] COMMENT After a second cookie
+* Words [#a] COMMENT After what is not a cookie

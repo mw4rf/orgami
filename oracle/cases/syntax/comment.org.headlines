@@ -1,0 +1,170 @@
+# Written by ./og oracle --update. Do not edit.
+source: comment.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+comment: yes
+title: Directly after the stars
+components-title: COMMENT Directly after the stars
+
+headline: 1
+line: 2
+keyword: TODO
+comment: yes
+title: Directly after the keyword
+components-title: COMMENT Directly after the keyword
+
+headline: 1
+line: 3
+keyword: TODO
+comment: yes
+title: Several spaces after the keyword
+components-title: COMMENT Several spaces after the keyword
+
+headline: 1
+line: 4
+priority: A
+comment: yes
+title: After a cookie in first position
+components-title: COMMENT After a cookie in first position
+
+headline: 1
+line: 5
+keyword: TODO
+priority: A
+comment: yes
+title: After the keyword and a cookie
+components-title: COMMENT After the keyword and a cookie
+
+headline: 1
+line: 6
+priority: A
+title: Before the cookie
+components-priority:
+components-title: COMMENT [#A] Before the cookie
+
+headline: 1
+line: 7
+priority: A
+title: the cookie
+components-priority:
+components-title: COMMENT Words before [#A] the cookie
+
+headline: 1
+line: 8
+priority: A
+comment: yes
+title: After a cookie in the title
+components-priority:
+components-title: Words [#A] COMMENT After a cookie in the title
+
+headline: 1
+line: 9
+priority: A
+comment: yes
+title: Glued to a cookie in the title
+components-priority:
+components-title: Words [#A]COMMENT Glued to a cookie in the title
+
+headline: 1
+line: 10
+priority: A
+comment: yes
+title: Glued to a cookie in first position
+components-priority:
+components-title: [#A]COMMENT Glued to a cookie in first position
+
+headline: 1
+line: 11
+priority: A
+title: COMMENT Two spaces after a cookie in the title
+components-priority:
+components-title: Words [#A]  COMMENT Two spaces after a cookie in the title
+
+headline: 1
+line: 12
+priority: A
+title: COMMENT Two spaces after a cookie in first position
+
+headline: 1
+line: 13
+priority: A
+title: COMMENT Tab after a cookie in the title
+components-priority:
+components-title: Words [#A]\u0009COMMENT Tab after a cookie in the title
+
+headline: 1
+line: 14
+priority: A
+title: COMMENT Tab after a cookie in first position
+components-priority:
+components-title: [#A]\u0009COMMENT Tab after a cookie in first position
+
+headline: 1
+line: 15
+title: COMMENT\u0009Tab after the word
+
+headline: 1
+line: 16
+title: COMMENT
+tags: :tag:
+
+headline: 1
+line: 17
+priority: A
+comment: yes
+title:
+components-priority:
+components-title: Words [#A] COMMENT
+
+headline: 1
+line: 18
+priority: A
+comment: yes
+title:
+tags: :tag:
+components-priority:
+components-title: Words [#A] COMMENT
+
+headline: 1
+line: 19
+priority: A
+title: COMMENTED Longer word
+components-priority:
+components-title: Words [#A] COMMENTED Longer word
+
+headline: 1
+line: 20
+priority: A
+title: comment Lower case
+components-priority:
+components-title: Words [#A] comment Lower case
+
+headline: 1
+line: 21
+priority: A
+title: words COMMENT Not directly after the cookie
+components-priority:
+components-title: Words [#A] words COMMENT Not directly after the cookie
+
+headline: 1
+line: 22
+priority: A
+comment: yes
+title: On both sides of the cookie
+components-priority:
+components-title: COMMENT Words [#A] COMMENT On both sides of the cookie
+
+headline: 1
+line: 23
+priority: A
+title: [#B] COMMENT After a second cookie
+components-priority:
+components-title: Words [#A] [#B] COMMENT After a second cookie
+
+headline: 1
+line: 24
+title: Words [#a] COMMENT After what is not a cookie
