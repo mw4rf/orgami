@@ -1,8 +1,10 @@
 package orgami.checks.samples;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.ServiceLoader;
@@ -71,6 +73,34 @@ final class ReflectionSamples {
     static MethodHandle find() throws ReflectiveOperationException {
       return MethodHandles.lookup()
           .findVirtual(String.class, "length", MethodType.methodType(int.class));
+    }
+  }
+
+  static final class BindsMethod {
+    static MethodHandle find(String receiver) throws ReflectiveOperationException {
+      return MethodHandles.lookup().bind(receiver, "length", MethodType.methodType(int.class));
+    }
+  }
+
+  static final class BindAsMethodReference {
+    interface Finder {
+      MethodHandle find(Object receiver, String name, MethodType type)
+          throws ReflectiveOperationException;
+    }
+
+    static final Finder FINDER = MethodHandles.lookup()::bind;
+  }
+
+  /** No pattern names the method: its descriptor names a type of {@code java.lang.reflect}. */
+  static final class ReflectsHandle {
+    static Object reflect(MethodHandle handle) {
+      return MethodHandles.reflectAs(Method.class, handle);
+    }
+  }
+
+  static final class ImplementsInterfaceWithHandle {
+    static Runnable create(MethodHandle handle) {
+      return MethodHandleProxies.asInterfaceInstance(Runnable.class, handle);
     }
   }
 

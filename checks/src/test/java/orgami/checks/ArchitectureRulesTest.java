@@ -120,17 +120,21 @@ class ArchitectureRulesTest {
       delimiter = '|',
       textBlock =
           """
-          ImportsReflectionType       | java.lang.reflect.Modifier.isFinal(int)boolean
-          CallsForName                | java.lang.Class.forName(String)Class
-          ForNameAsMethodReference    | java.lang.Class.forName(String)Class
-          CallsNewInstance            | java.lang.Class.newInstance()Object
-          UsesServiceLoader           | java.util.ServiceLoader.load(Class)ServiceLoader
-          DeclaresServiceLoader       | java.util.ServiceLoader
-          ServiceLoaderAsTypeArgument | java.util.ServiceLoader
-          ExtendsClassLoader          | extends java.lang.ClassLoader
-          CallsLoadClass              | java.lang.ClassLoader.loadClass(String)Class
-          UsesLookup                  | java.lang.invoke.MethodHandles$Lookup.findVirtual(Class,String,MethodType)MethodHandle
-          HiddenInLambda              | java.lang.Class.getDeclaredMethods()Method[]
+          ImportsReflectionType         | java.lang.reflect.Modifier.isFinal(int)boolean
+          CallsForName                  | java.lang.Class.forName(String)Class
+          ForNameAsMethodReference      | java.lang.Class.forName(String)Class
+          CallsNewInstance              | java.lang.Class.newInstance()Object
+          UsesServiceLoader             | java.util.ServiceLoader.load(Class)ServiceLoader
+          DeclaresServiceLoader         | java.util.ServiceLoader
+          ServiceLoaderAsTypeArgument   | java.util.ServiceLoader
+          ExtendsClassLoader            | extends java.lang.ClassLoader
+          CallsLoadClass                | java.lang.ClassLoader.loadClass(String)Class
+          UsesLookup                    | java.lang.invoke.MethodHandles$Lookup.findVirtual(Class,String,MethodType)MethodHandle
+          BindsMethod                   | java.lang.invoke.MethodHandles$Lookup.bind(Object,String,MethodType)MethodHandle
+          BindAsMethodReference         | java.lang.invoke.MethodHandles$Lookup.bind(Object,String,MethodType)MethodHandle
+          ReflectsHandle                | java.lang.reflect.Member
+          ImplementsInterfaceWithHandle | java.lang.invoke.MethodHandleProxies.asInterfaceInstance(Class,MethodHandle)Object
+          HiddenInLambda                | java.lang.Class.getDeclaredMethods()Method[]
           """)
   void reportsReflection(String sample, String offence) {
     assertReportedInEveryModule("A3", "ReflectionSamples$" + sample, offence);
@@ -248,6 +252,78 @@ class ArchitectureRulesTest {
     assertEquals(Set.of(), rulesBroken(ProductionModule.STORE, type));
   }
 
+  /** Offences against A5 too, one row or more per pattern, each named with its overload. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          LowerCase                    | java.lang.String.toLowerCase()String
+          UpperCase                    | java.lang.String.toUpperCase()String
+          LowerCaseAsMethodReference   | java.lang.String.toLowerCase()String
+          StringFormat                 | java.lang.String.format(String,Object[])String
+          StringFormatted              | java.lang.String.formatted(Object[])String
+          NewFormatter                 | java.util.Formatter.<init>()void
+          NewFormatterOnBuilder        | java.util.Formatter.<init>(Appendable)void
+          DatePattern                  | java.time.format.DateTimeFormatter.ofPattern(String)DateTimeFormatter
+          LocalizedDate                | java.time.format.DateTimeFormatter.ofLocalizedDate(FormatStyle)DateTimeFormatter
+          BuiltDateFormatter           | java.time.format.DateTimeFormatterBuilder.toFormatter()DateTimeFormatter
+          DefaultDecimalStyle          | java.time.format.DecimalStyle.ofDefaultLocale()DecimalStyle
+          AnyNumberFormat              | java.text.NumberFormat.getInstance()NumberFormat
+          NumberFormatThroughSubclass  | java.text.DecimalFormat.getInstance()NumberFormat
+          DefaultCollator              | java.text.Collator.getInstance()Collator
+          NumberInstance               | java.text.NumberFormat.getNumberInstance()NumberFormat
+          IntegerInstance              | java.text.NumberFormat.getIntegerInstance()NumberFormat
+          CurrencyInstance             | java.text.NumberFormat.getCurrencyInstance()NumberFormat
+          PercentInstance              | java.text.NumberFormat.getPercentInstance()NumberFormat
+          CompactNumberInstance        | java.text.NumberFormat.getCompactNumberInstance()NumberFormat
+          DateInstance                 | java.text.DateFormat.getDateInstance()DateFormat
+          DateInstanceOfStyle          | java.text.DateFormat.getDateInstance(int)DateFormat
+          TimeInstance                 | java.text.DateFormat.getTimeInstance()DateFormat
+          TimeInstanceOfStyle          | java.text.DateFormat.getTimeInstance(int)DateFormat
+          DateTimeInstance             | java.text.DateFormat.getDateTimeInstance()DateFormat
+          DateTimeInstanceOfStyle      | java.text.DateFormat.getDateTimeInstance(int,int)DateFormat
+          CharacterInstance            | java.text.BreakIterator.getCharacterInstance()BreakIterator
+          WordInstance                 | java.text.BreakIterator.getWordInstance()BreakIterator
+          LineInstance                 | java.text.BreakIterator.getLineInstance()BreakIterator
+          SentenceInstance             | java.text.BreakIterator.getSentenceInstance()BreakIterator
+          NewDecimalFormat             | java.text.DecimalFormat.<init>()void
+          NewDecimalFormatOfPattern    | java.text.DecimalFormat.<init>(String)void
+          NewDecimalSymbols            | java.text.DecimalFormatSymbols.<init>()void
+          NewSimpleDateFormat          | java.text.SimpleDateFormat.<init>()void
+          NewSimpleDateFormatOfPattern | java.text.SimpleDateFormat.<init>(String)void
+          NewSimpleDateFormatOfSymbols | java.text.SimpleDateFormat.<init>(String,DateFormatSymbols)void
+          NewDateSymbols               | java.text.DateFormatSymbols.<init>()void
+          NewMessageFormat             | java.text.MessageFormat.<init>(String)void
+          FormatsMessage               | java.text.MessageFormat.format(String,Object[])String
+          LocaleName                   | java.util.Locale.getDisplayName()String
+          LanguageName                 | java.util.Locale.getDisplayLanguage()String
+          CurrencySymbol               | java.util.Currency.getSymbol()String
+          CurrencyName                 | java.util.Currency.getDisplayName()String
+          TimeZoneName                 | java.util.TimeZone.getDisplayName()String
+          TimeZoneNameOfStyle          | java.util.TimeZone.getDisplayName(boolean,int)String
+          DateToLocaleString           | java.util.Date.toLocaleString()String
+          CalendarOfDate               | java.util.GregorianCalendar.<init>(int,int,int)void
+          CharsetName                  | java.nio.charset.Charset.displayName()String
+          ScansText                    | java.util.Scanner.<init>(String)void
+          BuildsCalendar               | java.util.Calendar$Builder.build()Calendar
+          GetsBundle                   | java.util.ResourceBundle.getBundle(String)ResourceBundle
+          GetsBundleOfLocale           | java.util.ResourceBundle.getBundle(String,Locale)ResourceBundle
+          """)
+  void reportsDefaultLocaleInOrgCoreOnly(String sample, String offence) {
+    ClassReferences type = sample("DefaultLocaleSamples$" + sample);
+
+    assertEquals(
+        List.of(
+            "[A5] org-core: orgami.checks.samples.DefaultLocaleSamples$"
+                + sample
+                + ": "
+                + offence
+                + " (org-core is pure, ARCHITECTURE.md §1)"),
+        violations(ProductionModule.ORG_CORE, type).stream().map(Violation::toString).toList());
+    assertEquals(Set.of(), rulesBroken(ProductionModule.STORE, type));
+  }
+
   // A6
 
   @Test
@@ -285,6 +361,33 @@ class ArchitectureRulesTest {
     }
   }
 
+  @ParameterizedTest
+  @EnumSource
+  void acceptsNeighboursOfForbiddenMembers(ProductionModule module) {
+    assertEquals(List.of(), violations(module, sample("ExplicitLocaleSample")));
+    assertEquals(List.of(), violations(module, sample("MethodHandleSample")));
+  }
+
+  /** Guards the samples of the test above. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          ExplicitLocaleSample | java.lang.String.toLowerCase(Locale)String
+          ExplicitLocaleSample | java.lang.String.toUpperCase(Locale)String
+          ExplicitLocaleSample | java.lang.String.format(Locale,String,Object[])String
+          ExplicitLocaleSample | java.lang.String.equalsIgnoreCase(String)boolean
+          ExplicitLocaleSample | java.lang.Character.toLowerCase(char)char
+          ExplicitLocaleSample | java.time.format.DateTimeFormatter.ofPattern(String,Locale)DateTimeFormatter
+          MethodHandleSample   | java.lang.invoke.MethodHandle.bindTo(Object)MethodHandle
+          MethodHandleSample   | java.lang.invoke.MethodHandles$Lookup.accessClass(Class)Class
+          """)
+  void neighbourSampleHoldsTheMember(String sample, String member) {
+    assertTrue(
+        sample(sample).references().stream().map(Reference::toString).anyMatch(member::equals));
+  }
+
   /** Guards the sample itself: it must hold what it claims to exercise. */
   @Test
   void innocentSampleHoldsTheMachinery() throws Exception {
@@ -301,6 +404,7 @@ class ArchitectureRulesTest {
                 "java.io.Serializable",
                 "java.lang.AssertionError",
                 "java.lang.MatchException",
+                "java.lang.invoke.ConstantBootstraps",
                 "java.lang.invoke.LambdaMetafactory",
                 "java.lang.invoke.MethodHandles$Lookup",
                 "java.lang.invoke.StringConcatFactory",
@@ -386,6 +490,9 @@ class ArchitectureRulesTest {
     for (ProductionModule module : ProductionModule.values()) {
       List<String> offences = offences(rule, module, type);
       assertTrue(offences.contains(offence), () -> module + " reported only " + offences);
+      assertTrue(
+          violations(module, type).stream()
+              .allMatch(violation -> violation.className().equals(SAMPLES + sample)));
       if (module != ProductionModule.ORG_CORE) {
         assertEquals(Set.of(rule), rulesBroken(module, type));
       }

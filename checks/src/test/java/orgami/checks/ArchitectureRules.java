@@ -104,9 +104,12 @@ final class ArchitectureRules {
               "javafx.beans.property.adapter.*",
               // Members only: every class with a lambda names the Lookup type.
               "java.lang.invoke.MethodHandles$Lookup#find*",
+              "java.lang.invoke.MethodHandles$Lookup#bind",
               "java.lang.invoke.MethodHandles$Lookup#unreflect*",
               "java.lang.invoke.MethodHandles$Lookup#defineClass",
-              "java.lang.invoke.MethodHandles$Lookup#defineHiddenClass*"),
+              "java.lang.invoke.MethodHandles$Lookup#defineHiddenClass*",
+              // Implements an interface with a class generated at run time.
+              "java.lang.invoke.MethodHandleProxies"),
           List.of());
 
   /**
@@ -117,7 +120,8 @@ final class ArchitectureRules {
 
   /**
    * A5: {@code org-core} is a pure function of its arguments: no I/O, no thread, no clock, no
-   * environment, no unseeded randomness.
+   * environment, no unseeded randomness. In particular its result does not vary with the default
+   * locale: the overloads that take a {@code Locale} are allowed, the ones that do not are listed.
    */
   static final ClassRule A5_PURITY =
       new ClassRule(
@@ -165,6 +169,57 @@ final class ArchitectureRules {
               "java.util.TimeZone#getDefault",
               "java.util.Locale#getDefault",
               "java.nio.charset.Charset#defaultCharset",
+              // Default locale, used without being named.
+              "java.lang.String#toLowerCase()",
+              "java.lang.String#toUpperCase()",
+              "java.lang.String#format(Ljava/lang/String;",
+              "java.lang.String#formatted",
+              "java.util.Formatter#<init>()",
+              "java.util.Formatter#<init>(Ljava/lang/Appendable;)",
+              "java.time.format.DateTimeFormatter#ofPattern(Ljava/lang/String;)",
+              "java.time.format.DateTimeFormatter#ofLocalized*",
+              "java.time.format.DateTimeFormatterBuilder#toFormatter()",
+              "java.time.format.DecimalStyle#ofDefaultLocale",
+              // A star for the owner: DecimalFormat.getInstance() names DecimalFormat.
+              "java.text.*#getInstance()",
+              "java.text.*#getNumberInstance()",
+              "java.text.*#getIntegerInstance()",
+              "java.text.*#getCurrencyInstance()",
+              "java.text.*#getPercentInstance()",
+              "java.text.*#getCompactNumberInstance()",
+              "java.text.*#getDateInstance()",
+              "java.text.*#getDateInstance(I)",
+              "java.text.*#getTimeInstance()",
+              "java.text.*#getTimeInstance(I)",
+              "java.text.*#getDateTimeInstance()",
+              "java.text.*#getDateTimeInstance(II)",
+              "java.text.*#getCharacterInstance()",
+              "java.text.*#getWordInstance()",
+              "java.text.*#getLineInstance()",
+              "java.text.*#getSentenceInstance()",
+              "java.text.DecimalFormat#<init>()",
+              "java.text.DecimalFormat#<init>(Ljava/lang/String;)",
+              "java.text.DecimalFormatSymbols#<init>()",
+              "java.text.SimpleDateFormat#<init>()",
+              "java.text.SimpleDateFormat#<init>(Ljava/lang/String;)",
+              // The symbols are given, but the calendar and the digits are those of the default.
+              "java.text.SimpleDateFormat#<init>(Ljava/lang/String;Ljava/text/DateFormatSymbols;)",
+              "java.text.DateFormatSymbols#<init>()",
+              "java.text.MessageFormat#<init>(Ljava/lang/String;)",
+              "java.text.MessageFormat#format(Ljava/lang/String;",
+              "java.util.Locale#getDisplay*()",
+              "java.util.Currency#getSymbol()",
+              "java.util.Currency#getDisplayName()",
+              "java.util.TimeZone#getDisplayName()",
+              "java.util.TimeZone#getDisplayName(ZI)",
+              "java.util.Date#toLocaleString",
+              "java.util.GregorianCalendar#<init>(III",
+              "java.nio.charset.Charset#displayName()",
+              // The default applies unless a setter is called, which the rule cannot see.
+              "java.util.Scanner#<init>",
+              "java.util.Calendar$Builder#build",
+              // Falls back to the default locale even when it is given one.
+              "java.util.ResourceBundle#getBundle",
               // Randomness without a seed.
               "java.util.Random#<init>()",
               "java.util.SplittableRandom#<init>()",

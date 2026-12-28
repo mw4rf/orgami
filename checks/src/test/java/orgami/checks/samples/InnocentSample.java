@@ -63,6 +63,15 @@ final class InnocentSample {
     };
   }
 
+  /** A qualified enum constant as a label is a constant that the compiler builds from its name. */
+  static int enumConstantInPatternSwitch(Object object) {
+    return switch (object) {
+      case Color.RED -> 1;
+      case DayOfWeek.MONDAY -> 2;
+      default -> 0;
+    };
+  }
+
   static Color enumLookup(String name) {
     assert !name.isEmpty() : "empty name";
     return Color.valueOf(name);
