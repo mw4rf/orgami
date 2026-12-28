@@ -272,7 +272,8 @@ Why. The three candidates were given the same minimal editor
   Both defects are pinned by `RichTextAreaLimitsTest`, which fails the day they are fixed.
   It is an incubating module and prints a warning on standard error at start.
 - RichTextFX 0.11.8 is the most complete today. It brings five jars without a module
-  descriptor, which `jlink` refuses as published, two of them from 2016 and 2018; it has no
+  descriptor, two of them from 2016 and 2018. As reported by the implementer and not
+  replayed by the lead: `jlink` refuses them as published, and the library has no
   accessibility support for its text area.
 - DEC-032 makes most commands ours whatever the component. In the in-house control the block
   caret is drawn directly, also at a line end, and composed text stays out of the document
@@ -280,10 +281,11 @@ Why. The three candidates were given the same minimal editor
 - Latency does not decide: work per key at line 4,000 of 5,000, median and 99th percentile,
   was 0.37 and 0.63 ms in-house, 1.53 and 2.52 ms with RichTextFX, 5.27 and 6.79 ms with
   `CodeArea` (lead's rerun, headless, software rendering; rendering and display excluded).
+  The comparison flatters the in-house prototype: the two libraries wrap long lines, it does
+  not. All three stay well inside a frame.
 
 What the in-house prototype does not have, and M8 must build: soft wrapping of long lines
-with rows of varying height (no candidate was tried with wrapping), accessibility beyond the
-role, auto-scroll while selecting, double and triple click, drag and drop, a context menu,
+with rows of varying height (both libraries have it), accessibility beyond the role, auto-scroll while selecting, double and triple click, drag and drop, a context menu,
 right-to-left text, caret blinking.
 
 Reverse the choice if: dead keys or input methods fail on the real screen and are not fixed
