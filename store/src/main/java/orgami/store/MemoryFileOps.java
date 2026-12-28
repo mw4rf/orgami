@@ -8,10 +8,12 @@ import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /**
  * {@link FileOps} in memory, for tests: time comes from the caller, and a power loss can be
@@ -50,6 +52,16 @@ final class MemoryFileOps implements FileOps {
       this.durablePermissions = permissions;
     }
 
+    /** Arrays are never modified once in a node: they can be shared. */
+    Node copy() {
+      Node copy = new Node(type, identity, modified, permissions);
+      copy.durablePermissions = durablePermissions;
+      copy.content = content;
+      copy.durableContent = durableContent;
+      copy.linkTarget = linkTarget;
+      return copy;
+    }
+
     void makeDurable() {
       durableContent = content;
       durablePermissions = permissions;
@@ -69,12 +81,8 @@ final class MemoryFileOps implements FileOps {
     }
   }
 
-  /** What a power loss leaves of the bytes and permissions that were never forced. */
-  private enum Survival {
-    NOTHING,
-    HALF,
-    EVERYTHING
-  }
+  /** The most states {@link #afterPowerLoss} returns; beyond, it fails rather than sample. */
+  static final int MAX_POWER_LOSS_STATES = 10_000;
 
   private final InstantSource clock;
   private final Map<Path, Node> names = new TreeMap<>();
@@ -129,57 +137,132 @@ final class MemoryFileOps implements FileOps {
   // Power loss.
 
   /**
-   * Returns every state the drive may be in if power is lost now. The names changed since they were
-   * last forced survive up to some point in their order, possibly none or all of them; the bytes
-   * appended since a file was last forced are lost, cut in the middle, or kept, whatever happened
-   * to the names. This object is not modified.
+   * Returns every state the drive may be in if power is lost now. This object is not modified.
+   *
+   * <p>Each directory and each file has its own fate, whatever happened to the others. The changes
+   * to the names of a directory since it was last forced survive up to some point in their order,
+   * possibly none or all of them. The bytes appended to a file since it was last forced are lost,
+   * cut in the middle, or kept; new permissions survive with all of the bytes only.
+   *
+   * <p>The number of states is the product, over the directories, of one plus their pending
+   * changes, times three at most for each file that kept a name and was not forced. Fates that come
+   * to the same are counted once. Forcing keeps the product small; a scenario that exceeds {@link
+   * #MAX_POWER_LOSS_STATES} is refused with an {@link IllegalStateException}. The first state is
+   * the one where the least survives.
    */
   synchronized List<MemoryFileOps> afterPowerLoss() {
     List<MemoryFileOps> states = new ArrayList<>();
-    for (int kept = 0; kept <= pendingNames.size(); kept++) {
-      for (Survival survival : Survival.values()) {
-        states.add(survivor(kept, survival));
+    for (Map<Path, Node> kept : survivingNames()) {
+      List<Node> files = List.copyOf(new LinkedHashSet<>(kept.values()));
+      for (List<Node> fates : product(files.stream().map(MemoryFileOps::fates).toList())) {
+        Map<Node, Node> copies = new IdentityHashMap<>();
+        for (int i = 0; i < files.size(); i++) {
+          copies.put(files.get(i), fates.get(i));
+        }
+        MemoryFileOps state = new MemoryFileOps(clock);
+        state.nextIdentity = nextIdentity;
+        kept.forEach((path, node) -> state.names.put(path, copies.get(node)));
+        state.durableNames.putAll(state.names);
+        states.add(state);
+        requireEnumerable(states.size());
       }
     }
     return states;
   }
 
-  private MemoryFileOps survivor(int keptNameChanges, Survival survival) {
-    Map<Path, Node> kept = new TreeMap<>(durableNames);
-    pendingNames.subList(0, keptNameChanges).forEach(change -> change.applyTo(kept));
-
-    MemoryFileOps result = new MemoryFileOps(clock);
-    result.nextIdentity = nextIdentity;
-    Map<Node, Node> copies = new IdentityHashMap<>();
-    // In path order, so that a directory comes before its entries: what it held is lost with it.
-    kept.forEach((path, node) -> {
-      if (path.getParent() == null || result.names.containsKey(path.getParent())) {
-        Node copy = copies.computeIfAbsent(node, original -> survivor(original, survival));
-        result.names.put(path, copy);
-        result.durableNames.put(path, copy);
-      }
-    });
-    return result;
+  /** The names that may be left, without the entries of a directory that lost its own name. */
+  private List<Map<Path, Node>> survivingNames() {
+    Map<Path, List<NameChange>> pending = new TreeMap<>();
+    for (NameChange change : pendingNames) {
+      pending.computeIfAbsent(change.directory(), key -> new ArrayList<>()).add(change);
+    }
+    List<List<List<NameChange>>> prefixes = new ArrayList<>();
+    for (List<NameChange> changes : pending.values()) {
+      prefixes.add(
+          IntStream.rangeClosed(0, changes.size()).mapToObj(n -> changes.subList(0, n)).toList());
+    }
+    Set<Map<Path, Node>> result = new LinkedHashSet<>();
+    for (List<List<NameChange>> choice : product(prefixes)) {
+      Map<Path, Node> state = new TreeMap<>(durableNames);
+      choice.forEach(changes -> changes.forEach(change -> change.applyTo(state)));
+      Map<Path, Node> kept = new TreeMap<>();
+      // In path order, so that a directory comes before its entries.
+      state.forEach((path, node) -> {
+        if (path.getParent() == null || kept.containsKey(path.getParent())) {
+          kept.put(path, node);
+        }
+      });
+      result.add(kept);
+    }
+    return List.copyOf(result);
   }
 
-  private static Node survivor(Node node, Survival survival) {
-    Node copy =
-        new Node(
-            node.type,
-            node.identity,
-            node.modified,
-            survival == Survival.EVERYTHING ? node.permissions : node.durablePermissions);
+  /** The different states a power loss may leave this file in, as nodes with nothing pending. */
+  private static List<Node> fates(Node node) {
     int durable = node.durableContent.length;
-    int length =
-        switch (survival) {
-          case NOTHING -> durable;
-          case HALF -> durable + (node.content.length - durable) / 2;
-          case EVERYTHING -> node.content.length;
-        };
+    int half = durable + (node.content.length - durable) / 2;
+    List<Node> fates = new ArrayList<>();
+    fates.add(survivor(node, durable, node.durablePermissions));
+    if (half > durable) {
+      fates.add(survivor(node, half, node.durablePermissions));
+    }
+    if (node.content.length > durable || !node.permissions.equals(node.durablePermissions)) {
+      fates.add(survivor(node, node.content.length, node.permissions));
+    }
+    return fates;
+  }
+
+  private static Node survivor(Node node, int length, Set<PosixFilePermission> permissions) {
+    Node copy = new Node(node.type, node.identity, node.modified, permissions);
     copy.content = Arrays.copyOf(node.content, length);
     copy.durableContent = copy.content;
     copy.linkTarget = node.linkTarget;
     return copy;
+  }
+
+  /** Every way to take one element of each list, the first elements first. */
+  private static <T> List<List<T>> product(List<List<T>> choices) {
+    List<List<T>> result = List.of(List.of());
+    for (List<T> choice : choices) {
+      requireEnumerable((long) result.size() * choice.size());
+      List<List<T>> longer = new ArrayList<>();
+      for (List<T> start : result) {
+        for (T element : choice) {
+          List<T> extended = new ArrayList<>(start);
+          extended.add(element);
+          longer.add(extended);
+        }
+      }
+      result = longer;
+    }
+    return result;
+  }
+
+  private static void requireEnumerable(long states) {
+    if (states > MAX_POWER_LOSS_STATES) {
+      throw new IllegalStateException(
+          "more than " + MAX_POWER_LOSS_STATES + " states after a power loss: force more often");
+    }
+  }
+
+  /** Returns an independent copy, with the same changes still to be forced. */
+  synchronized MemoryFileOps copy() {
+    MemoryFileOps copy = new MemoryFileOps(clock);
+    copy.nextIdentity = nextIdentity;
+    Map<Node, Node> copies = new IdentityHashMap<>();
+    copyNames(names, copy.names, copies);
+    copyNames(durableNames, copy.durableNames, copies);
+    for (NameChange change : pendingNames) {
+      Map<Path, Node> changed = new TreeMap<>();
+      copyNames(change.names(), changed, copies);
+      copy.pendingNames.add(new NameChange(change.directory(), changed));
+    }
+    return copy;
+  }
+
+  private static void copyNames(Map<Path, Node> from, Map<Path, Node> to, Map<Node, Node> copies) {
+    from.forEach((path, node) ->
+        to.put(path, node == null ? null : copies.computeIfAbsent(node, Node::copy)));
   }
 
   // FileOps.

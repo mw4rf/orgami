@@ -18,12 +18,14 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import orgami.store.AtomicReplace.Preparation;
 import orgami.store.AtomicReplace.Prepared;
+import orgami.store.FaultyFileOps.Action;
+import orgami.store.FaultyFileOps.Call;
+import orgami.store.FaultyFileOps.Kind;
 import orgami.store.ReplaceOutcome.NotReplaced;
 import orgami.store.ReplaceOutcome.Replaced;
 import orgami.store.ReplaceOutcome.Step;
@@ -41,94 +43,94 @@ class AtomicReplaceTest {
   private static final Path TARGET = DIRECTORY.resolve("target");
   private static final Path NEIGHBOUR = DIRECTORY.resolve("neighbour");
 
-  private static final List<String> CALLS =
+  private static final List<Kind> CALLS =
       List.of(
-          "realPath",
-          "stat",
-          "isWritable",
-          "create",
-          "append",
-          "setPermissions",
-          "force",
-          "move",
-          "forceDirectory",
-          "read");
+          Kind.REAL_PATH,
+          Kind.STAT,
+          Kind.IS_WRITABLE,
+          Kind.CREATE,
+          Kind.APPEND,
+          Kind.SET_PERMISSIONS,
+          Kind.FORCE,
+          Kind.MOVE,
+          Kind.FORCE_DIRECTORY,
+          Kind.READ);
 
   // Enumeration of every stop and every failure, on the in-memory implementation.
 
   @Test
-  void successIsDurableAndMakesTheExpectedCalls() throws FileOpsException {
+  void successMakesTheExpectedCalls() throws FileOpsException {
     MemoryFileOps memory = scene();
-    StepFileOps ops = new StepFileOps(memory, (index, call) -> StepFileOps.Action.PASS);
+    FaultyFileOps ops = new FaultyFileOps(memory, call -> Action.PASS);
 
     assertEquals(new Replaced(), replace(ops, LINK));
 
-    assertEquals(CALLS, ops.calls);
+    assertEquals(CALLS, ops.calls().stream().map(Call::kind).toList());
     assertEquals(List.of(NEIGHBOUR, TARGET), memory.list(DIRECTORY));
-    assertHolds("after success", memory, Set.of(NEW));
-    for (MemoryFileOps survivor : memory.afterPowerLoss()) {
-      assertHolds("power loss after success", survivor, Set.of(NEW));
-    }
   }
 
-  @ParameterizedTest
-  @EnumSource(names = {"STOP_BEFORE", "STOP_HALFWAY"})
-  void stopAnywhereLeavesOldOrNew(StepFileOps.Action action) throws FileOpsException {
-    int states = 0;
-    for (int stop = 0; stop < CALLS.size(); stop++) {
-      MemoryFileOps memory = scene();
-      StepFileOps ops = at(stop, action, memory);
+  @Test
+  void crashMatrixHoldsAndOutcomeTellsTheTruth() throws FileOpsException {
+    CrashMatrix.Counts counts =
+        CrashMatrix.check(
+            AtomicReplaceTest::scene,
+            ops -> replace(ops, LINK),
+            AtomicReplaceTest::checkOutcomeAndContent,
+            2);
 
-      assertThrows(StepFileOps.Stopped.class, () -> replace(ops, LINK));
-
-      String point = action + " " + ops.calls.getLast();
-      assertEquals(stop + 1, ops.calls.size(), point);
-      boolean moved = ops.calls.subList(0, stop).contains("move");
-      // The program died: the machine goes on, or loses power too.
-      assertHolds(point, memory, Set.of(moved ? NEW : OLD));
-      states++;
-      for (MemoryFileOps survivor : memory.afterPowerLoss()) {
-        assertHolds(point + ", power loss", survivor, moved ? Set.of(OLD, NEW) : Set.of(OLD));
-        states++;
-      }
-    }
-    // 10 stop points: 10 states of a machine that goes on, and 48 that a power loss may leave.
-    assertEquals(58, states);
+    // 74 runs with up to 2 failures: 45 come to an end, 29 are stopped.
+    assertEquals(new CrashMatrix.Counts(74, 29, 255), counts);
   }
 
-  @ParameterizedTest
-  @EnumSource(names = {"FAIL_WITHOUT_EFFECT", "FAIL_HALFWAY", "FAIL_AFTER_EFFECT"})
-  void anyFailureLeavesOldOrNewAndTellsWhich(StepFileOps.Action action) throws FileOpsException {
-    for (int failure = 0; failure < CALLS.size(); failure++) {
-      MemoryFileOps memory = scene();
-
-      ReplaceOutcome outcome = replace(at(failure, action, memory), LINK);
-
-      String point = action + " " + CALLS.get(failure);
-      boolean movedAnyway =
-          CALLS.get(failure).equals("move") && action == StepFileOps.Action.FAIL_AFTER_EFFECT;
-      Set<String> now;
-      Set<String> afterPowerLoss;
-      if (failure > CALLS.indexOf("move")) {
-        assertInstanceOf(Unconfirmed.class, outcome, point);
-        now = Set.of(NEW);
-        afterPowerLoss = Set.of(OLD, NEW);
-      } else if (movedAnyway) {
-        assertInstanceOf(Replaced.class, outcome, point);
-        now = Set.of(NEW);
-        afterPowerLoss = Set.of(NEW);
-      } else {
-        assertEquals(
-            Optional.empty(), assertInstanceOf(NotReplaced.class, outcome, point).leftover());
-        now = Set.of(OLD);
-        afterPowerLoss = Set.of(OLD);
-      }
-      assertHolds(point, memory, now);
-      assertEquals(List.of(NEIGHBOUR, TARGET), memory.list(DIRECTORY), point);
-      for (MemoryFileOps survivor : memory.afterPowerLoss()) {
-        assertHolds(point + ", power loss", survivor, afterPowerLoss);
+  private static void checkOutcomeAndContent(
+      CrashMatrix.Run<ReplaceOutcome> run, MemoryFileOps drive, boolean powerLost)
+      throws FileOpsException {
+    boolean moved = run.tookEffect(Kind.MOVE);
+    Set<String> allowed = Set.of(moved ? NEW : OLD);
+    if (moved && powerLost && !(run.result().orElse(null) instanceof Replaced)) {
+      allowed = Set.of(OLD, NEW);
+    }
+    if (run.result().isPresent()) {
+      switch (run.result().get()) {
+        case Replaced() -> assertTrue(moved);
+        case NotReplaced notReplaced -> {
+          assertFalse(moved);
+          assertTrue(notReplaced.leftover().isEmpty() || run.faults().size() == 2);
+          if (!powerLost && notReplaced.leftover().isEmpty()) {
+            assertEquals(List.of(NEIGHBOUR, TARGET), drive.list(DIRECTORY));
+          }
+        }
+        case Unconfirmed unconfirmed ->
+            assertTrue(moved || unconfirmed.step() == Step.MOVE, unconfirmed::toString);
       }
     }
+    assertHolds("", drive, allowed);
+  }
+
+  @Test
+  void crashMatrixCatchesMissingFlush() {
+    CrashMatrix.Scenario<Boolean> careless =
+        ops -> {
+          Path temp = TempFileName.nextTo(TARGET);
+          ops.create(temp);
+          ops.append(temp, bytes(NEW));
+          ops.setPermissions(temp, MODE);
+          ops.move(temp, TARGET);
+          return true;
+        };
+
+    AssertionError error =
+        assertThrows(
+            AssertionError.class,
+            () ->
+                CrashMatrix.check(
+                    AtomicReplaceTest::scene,
+                    careless,
+                    (run, drive, powerLost) -> assertHolds("", drive, Set.of(OLD, NEW)),
+                    0));
+
+    assertTrue(error.getMessage().contains("no fault, then power loss"), error::getMessage);
+    assertTrue(error.getMessage().contains("CORRUPT"), error::getMessage);
   }
 
   /** Checks everything but the outcome: contents, permissions, link, neighbour, stray files. */
@@ -161,9 +163,8 @@ class AtomicReplaceTest {
     return memory;
   }
 
-  private static StepFileOps at(int chosen, StepFileOps.Action action, FileOps ops) {
-    return new StepFileOps(
-        ops, (index, call) -> index == chosen ? action : StepFileOps.Action.PASS);
+  private static FaultyFileOps failing(FileOps ops, Predicate<Call> chosen) {
+    return new FaultyFileOps(ops, FaultyFileOps.when(chosen, Action.FAIL_WITHOUT_EFFECT));
   }
 
   // What the enumeration cannot show.
@@ -172,15 +173,15 @@ class AtomicReplaceTest {
   void readBackNoticesAnotherContent() throws FileOpsException {
     for (String found : List.of("", OLD, NEW + "x", NEW.toUpperCase(Locale.ROOT))) {
       MemoryFileOps memory = scene();
-      StepFileOps ops =
-          new StepFileOps(memory, (index, call) -> StepFileOps.Action.PASS) {
-            @Override
-            void after(String call) {
-              if (call.equals("move")) {
-                memory.putFile(TARGET, bytes(found));
-              }
-            }
-          };
+      FaultyFileOps ops =
+          new FaultyFileOps(
+              memory,
+              call -> {
+                if (call.kind() == Kind.READ) {
+                  memory.putFile(TARGET, bytes(found));
+                }
+                return Action.PASS;
+              });
 
       Unconfirmed outcome = assertInstanceOf(Unconfirmed.class, replace(ops, LINK));
 
@@ -192,8 +193,7 @@ class AtomicReplaceTest {
 
   @Test
   void unconfirmedNamesTheDirectoryFlush() throws FileOpsException {
-    StepFileOps ops =
-        at(CALLS.indexOf("forceDirectory"), StepFileOps.Action.FAIL_WITHOUT_EFFECT, scene());
+    FaultyFileOps ops = failing(scene(), call -> call.kind() == Kind.FORCE_DIRECTORY);
 
     assertEquals(
         Step.FORCE_DIRECTORY, assertInstanceOf(Unconfirmed.class, replace(ops, LINK)).step());
@@ -202,13 +202,7 @@ class AtomicReplaceTest {
   @Test
   void moveOfUnknownEffectIsUnconfirmed() throws FileOpsException {
     // The move fails, then so does the look at the temp file that would tell what happened.
-    StepFileOps ops =
-        new StepFileOps(
-            scene(),
-            (index, call) ->
-                index >= CALLS.indexOf("move")
-                    ? StepFileOps.Action.FAIL_WITHOUT_EFFECT
-                    : StepFileOps.Action.PASS);
+    FaultyFileOps ops = failing(scene(), call -> call.index() >= CALLS.indexOf(Kind.MOVE));
 
     assertEquals(Step.MOVE, assertInstanceOf(Unconfirmed.class, replace(ops, LINK)).step());
   }
@@ -216,13 +210,8 @@ class AtomicReplaceTest {
   @Test
   void tempFileThatCannotBeDeletedIsReported() throws FileOpsException {
     MemoryFileOps memory = scene();
-    StepFileOps ops =
-        new StepFileOps(
-            memory,
-            (index, call) ->
-                call.equals("force") || call.equals("delete")
-                    ? StepFileOps.Action.FAIL_WITHOUT_EFFECT
-                    : StepFileOps.Action.PASS);
+    FaultyFileOps ops =
+        failing(memory, call -> call.kind() == Kind.FORCE || call.kind() == Kind.DELETE);
 
     NotReplaced outcome = assertInstanceOf(NotReplaced.class, replace(ops, LINK));
 
@@ -297,15 +286,16 @@ class AtomicReplaceTest {
   @Test
   void anyFailureOnRealFilesLeavesOldOrNew(@TempDir Path temporary) throws Exception {
     Path target = temporary.toRealPath().resolve("target");
-    for (StepFileOps.Action action :
-        List.of(
-            StepFileOps.Action.FAIL_WITHOUT_EFFECT,
-            StepFileOps.Action.FAIL_HALFWAY,
-            StepFileOps.Action.FAIL_AFTER_EFFECT)) {
+    for (Action action :
+        List.of(Action.FAIL_WITHOUT_EFFECT, Action.FAIL_HALFWAY, Action.FAIL_AFTER_EFFECT)) {
       for (int failure = 0; failure < CALLS.size(); failure++) {
         Files.writeString(target, OLD);
 
-        ReplaceOutcome outcome = replace(at(failure, action, new RealFileOps()), target);
+        int chosen = failure;
+        FaultyFileOps ops =
+            new FaultyFileOps(
+                new RealFileOps(), FaultyFileOps.when(call -> call.index() == chosen, action));
+        ReplaceOutcome outcome = replace(ops, target);
 
         String point = action + " " + CALLS.get(failure);
         assertEquals(outcome instanceof NotReplaced ? OLD : NEW, Files.readString(target), point);

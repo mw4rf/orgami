@@ -2,11 +2,13 @@ package orgami.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
@@ -139,10 +141,94 @@ class MemoryFileOpsTest extends FileOpsContract {
     assertEquals("old!", text(survivor, FILE));
   }
 
-  private List<String> survivors(Path file) throws FileOpsException {
+  @Test
+  void unforcedFilesSurviveIndependently() throws FileOpsException {
+    Path other = DIRECTORY.resolve("other");
+    memory.putFile(FILE, bytes("a"));
+    memory.putFile(other, bytes("b"));
+    memory.append(FILE, bytes("12"));
+    memory.append(other, bytes("34"));
+
+    assertEquals(
+        List.of("a b", "a b3", "a b34", "a1 b", "a1 b3", "a1 b34", "a12 b", "a12 b3", "a12 b34"),
+        survivors(FILE, other));
+  }
+
+  @Test
+  void unforcedDirectoriesSurviveIndependentlyEachInOrder() throws FileOpsException {
+    Path elsewhere = Path.of("/elsewhere");
+    memory.putDirectory(elsewhere);
+    memory.create(DIRECTORY.resolve("1"));
+    memory.create(elsewhere.resolve("x"));
+    memory.create(DIRECTORY.resolve("2"));
+
+    // Never "2" without "1".
+    assertEquals(
+        List.of("- - -", "- - ", " - -", " - ", "  -", "  ").stream().sorted().toList(),
+        survivors(DIRECTORY.resolve("1"), DIRECTORY.resolve("2"), elsewhere.resolve("x")));
+  }
+
+  @Test
+  void sameStateIsListedOnce() throws FileOpsException {
+    memory.putFile(FILE, bytes("old"));
+    assertEquals(1, memory.afterPowerLoss().size());
+    memory.append(FILE, bytes("1"));
+    assertEquals(2, memory.afterPowerLoss().size(), "one byte has no middle");
+    memory.delete(FILE);
+    assertEquals(3, memory.afterPowerLoss().size(), "a deleted file has no content to vary");
+  }
+
+  @Test
+  void leastSurvivesFirst() throws FileOpsException {
+    memory.putFile(FILE, bytes("old"));
+    memory.append(FILE, bytes("new"));
+    memory.create(DIRECTORY.resolve("other"));
+
+    MemoryFileOps first = memory.afterPowerLoss().getFirst();
+
+    assertEquals("old", text(first, FILE));
+    assertEquals(List.of(FILE), first.list(DIRECTORY));
+  }
+
+  @Test
+  void tooManyStatesAreRefusedNotSampled() throws FileOpsException {
+    for (int i = 0; i < 9; i++) {
+      Path file = DIRECTORY.resolve("file" + i);
+      memory.putFile(file, bytes("x"));
+      memory.append(file, bytes("12"));
+    }
+
+    // 3^9 states.
+    assertThrows(IllegalStateException.class, memory::afterPowerLoss);
+  }
+
+  @Test
+  void copyIsIndependentAndKeepsWhatIsPending() throws FileOpsException {
+    memory.putFile(FILE, bytes("old"));
+    memory.append(FILE, bytes("12"));
+    memory.create(DIRECTORY.resolve("other"));
+    List<String> before = survivors(FILE, DIRECTORY.resolve("other"));
+
+    MemoryFileOps copy = memory.copy();
+    memory.force(FILE);
+    memory.delete(DIRECTORY.resolve("other"));
+
+    assertEquals(before, survivors(copy, FILE, DIRECTORY.resolve("other")));
+  }
+
+  private List<String> survivors(Path... files) throws FileOpsException {
+    return survivors(memory, files);
+  }
+
+  private static List<String> survivors(MemoryFileOps memory, Path... files)
+      throws FileOpsException {
     TreeSet<String> contents = new TreeSet<>();
     for (MemoryFileOps state : memory.afterPowerLoss()) {
-      contents.add(text(state, file));
+      List<String> texts = new ArrayList<>();
+      for (Path file : files) {
+        texts.add(text(state, file));
+      }
+      contents.add(String.join(" ", texts));
     }
     return List.copyOf(contents);
   }
