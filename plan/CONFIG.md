@@ -254,6 +254,9 @@ targets = [{ scope = "workspace", max_level = 3 }]    # org-refile-targets
 location = "%s_archive::"           # org-archive-location; #+ARCHIVE: wins per file
 ```
 
+The `targets` line above is an example. The built-in default is Org's: no target list,
+which means the top-level headings of the entry's own file.
+
 ## 10. Notes and daily notes
 
 ```toml
@@ -356,3 +359,24 @@ told so by the documentation, not surprised by the files.
 | Unknown preference key | Key not recognised by this version |
 
 Diagnostics never modify files.
+
+## 14. Value rules settled when the reader was written (M2-T01)
+
+- Severity: an error is a value that cannot be represented, or that would make orgami write
+  something other than what the file says; everything else is a warning. After an error the
+  defaults apply and the file is never rewritten.
+- Built-in keywords are Org's `TODO | DONE`, with no shortcut key and no colour; the keys and
+  colours shown in §2 are examples.
+- A sequence must name its `done` states (Emacs would otherwise turn the last active state
+  into a done state); `active` may be missing.
+- `clock_into_drawer`: `true`, `false`, or a drawer name.
+- Lead-time units are `min`, `h`, `d`, `w` (in Org `m` means month). `week_start` takes one
+  of the seven day names. A refile `scope` is `workspace`.
+- Defaults where the sections above are silent: an area has `agenda = true`, a tag group is
+  exclusive, a property has `type = "text"`, a view block has `group_by = "none"`, an
+  all-day reminder fires at `09:00`, there is no reminder rule and no keyword in a template.
+- Errors beyond the type of each key: an iCalendar output ending in `.org` or
+  `.org_archive`; a backup limit below 1; a keyword or a property declared twice (properties
+  compare without case); a shortcut key longer than one character; no workspace root.
+- `day_names` other than `en` need locale data that the runtime image may lack: checked at
+  M4, when timestamps are first written.

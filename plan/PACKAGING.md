@@ -53,8 +53,11 @@ of §2: on a machine without the packaging JDK's libraries it is not self-contai
 - The application's own modules are linked into the runtime image. Jars on the module path
   of the launcher work with the AOT cache too, but are slightly slower and the cache is
   rejected when a jar's timestamp changes.
-- Third-party libraries that are not explicit modules cannot be linked by `jlink`; how such
-  a library is carried is decided with its DEP record.
+- Third-party libraries that are not explicit modules cannot be linked by `jlink`. The task
+  `modularJars` copies the application jars and gives each jar without descriptor the one
+  `jdeps --generate-module-info` derives from its classes (compiled with `--patch-module`,
+  added with a fixed date so that the bytes are stable). The build, the tests and `./og run`
+  keep the published jar. Today this concerns `org.tomlj` (DEP-012).
 - Result of M0-T03: modules `java.base`, `java.datatransfer`, `java.desktop`, `java.prefs`,
   `java.xml`, the three JavaFX modules and the four orgami modules; runtime 90 MB, cache
   24 MB, application image 115 MB. `jdk.localedata` and `java.logging` are not included;

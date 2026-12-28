@@ -70,6 +70,10 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 
 ## 4. `engine`
 
+- `preferences`: the immutable model of `CONFIG.md`, its reader with positioned problems
+  and its editor, which returns new text and never writes a file (M2-T01). `toml` is our
+  own positioned tree behind `TomlSyntax`; `toml.tomlj` is the only package that names the
+  library (DEP-012).
 - `Settings`: effective Org settings per file = preferences merged with in-file keywords
   (`CONFIG.md`).
 - `operations`: one class per operation of `FIDELITY.md`, each a pure function returning an

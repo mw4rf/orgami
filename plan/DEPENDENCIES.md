@@ -342,21 +342,27 @@ trial were equivalent ones (a boundary changed where both branches return the sa
 Decision by / date: lead, 2026-12-28.
 
 ### DEP-012 — tomlj
-Status: Proposed to the owner (DEC-018). Lead's provisional choice (2026-12-28): tomlj, for
-reading at M2; it is not in the build and enters it only with the M2 task that needs it. The
-owner can overturn the choice until that task starts.
+Status: In the build since M2-T01 on the lead's provisional choice (DEC-018, DEC-037); the
+owner's confirmation is open. Replacing it means rewriting one class
+(`orgami.engine.toml.tomlj.TomljSyntax`); rule A7 keeps it there.
 Coordinates and version: `org.tomlj:tomlj:2.2.0`, published 2026-09-30, 687 KB.
-Used by (module, package): `engine`, one package behind orgami's own interface; no tomlj
-type leaves it.
+Used by (module, package): `engine`, package `orgami.engine.toml.tomlj`, behind
+`orgami.engine.toml.TomlSyntax`; no tomlj type leaves it (rule A7).
 Purpose: read the preferences and rewrite them with comments, order and layout preserved.
 Alternatives considered (including in-house): an in-house lossless reader and editor
 (estimated 2,000 to 3,300 lines with tests; not measured); night-config (LGPL-3.0),
 jackson-dataformat-toml and jtoml, none of which preserves layout and comments on rewrite.
 Licence: Apache-2.0; embeds ANTLR (BSD-3-Clause).
 Transitive dependencies: none.
-Closed-world notes: automatic module `org.tomlj`, which `jlink` cannot link as published;
-the packaging arrangement is settled if the owner chooses it. Its object binding uses
-reflection and is not used.
+Closed-world notes: automatic module `org.tomlj`, no services, needs `java.base` only.
+`jlink` cannot link it as published: the packaging links a copy to which it adds the
+descriptor that `jdeps --generate-module-info` derives (task `modularJars`, deterministic).
+Its object binding uses reflection; rule A3 forbids calling it, but the classes are in the
+image. The jar carries no licence file: the Apache-2.0 and BSD-3-Clause notices must be added
+to the bundle before distribution (M9). Checksums compared with Maven Central's at M2-T01.
+Rewriting: done by the library's editor, which passed our byte-identity tests; every edit is
+parsed again and refused unless the model differs by that one value, the comments are intact
+and only characters of the old value changed. The text-splice fallback was not needed.
 Exit plan: the in-house reader, with our own byte-identity and edit tests as its acceptance
 suite.
 Conditions if chosen: refuse to write when the source has errors (the library drops invalid

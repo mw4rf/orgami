@@ -211,8 +211,8 @@ positions, counts and hashes. Backups and journals stay on the user's machine.
 
 Status: Accepted for the format; **Pending** for the reading library. The lead's provisional
 choice is tomlj 2.2.0 behind orgami's own interface (DEP-012, 2026-12-28), made on the
-owner's instruction to proceed without waiting; the owner can overturn it until the M2 task
-that reads the preferences starts.
+owner's instruction to proceed without waiting. It is in use since M2-T01; the owner's
+confirmation stays open, and the library sits behind one class so that it can be replaced.
 
 The preferences file is TOML: readable, commentable, typed, with tables and arrays of tables
 that fit sequences, templates and views. The reader is chosen by the owner at M0-T04 on the
