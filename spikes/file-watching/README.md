@@ -33,10 +33,12 @@ synchronised location and give it to the script, for example:
 
 ```
 spikes/file-watching/run.sh -n 10 latency "<synchronised location>/watch-spike"
-spikes/file-watching/run.sh probe "<synchronised location>/watch-spike"
+spikes/file-watching/run.sh -s 1,2,3,4,5,6 probe "<synchronised location>/watch-spike"
 ```
 
-The client will upload and then delete a few hundred small files. macOS may ask whether the
+Keep the `-s 1,2,3,4,5,6` selection there: without it `probe` also runs its two storm cases,
+which create more than 65,000 small files. With these commands the client will upload and then
+delete a few hundred small files. macOS may ask whether the
 terminal can access the folder. These two show how changes made on this Mac are noticed there. For
 changes arriving from another device, start the command below on the empty folder, then create,
 edit and delete a file in it from that device; every notification is printed with its time:
