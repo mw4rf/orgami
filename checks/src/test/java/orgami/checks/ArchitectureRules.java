@@ -22,10 +22,10 @@ final class ArchitectureRules {
 
   /**
    * The only classes that may use a file-writing API, in the syntax of {@link ClassRule#exempt}.
-   * Empty until M3 adds the {@code FileOps} implementations of {@code orgami.store}, one by one and
-   * by exact name, never with a star.
+   * The {@code FileOps} implementations of {@code orgami.store}, one by one and by exact name,
+   * never with a star.
    */
-  static final Set<String> FILE_WRITERS = Set.of();
+  static final Set<String> FILE_WRITERS = Set.of("orgami.store/orgami.store.RealFileOps");
 
   /**
    * A1: dependencies between modules point downwards only, a library enters the table with its

@@ -1,0 +1,380 @@
+package orgami.store;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+/** What every {@link FileOps} must do. Each implementation has a subclass that runs it all. */
+abstract class FileOpsContract {
+  private FileOps ops;
+  private Path directory;
+
+  abstract FileOps ops();
+
+  /** An empty directory, by a path without symbolic link. */
+  abstract Path directory() throws IOException;
+
+  /** Creates what {@link FileOps} deliberately cannot. */
+  abstract void putLink(Path link, Path target) throws IOException;
+
+  @BeforeEach
+  void open() throws IOException {
+    ops = ops();
+    directory = directory();
+  }
+
+  @AfterEach
+  void makeDirectoryDeletable() throws FileOpsException {
+    ops.setPermissions(directory, permissions("rwx------"));
+  }
+
+  @Test
+  void createdFileIsEmptyAndPrivate() throws FileOpsException {
+    Path file = directory.resolve("file");
+
+    ops.create(file);
+
+    assertArrayEquals(new byte[0], ops.read(file));
+    FileStat stat = ops.stat(file);
+    assertEquals(FileStat.Type.FILE, stat.type());
+    assertEquals(0, stat.size());
+    assertEquals(permissions("rw-------"), stat.permissions());
+  }
+
+  @Test
+  void createdDirectoryIsEmptyAndPrivate() throws FileOpsException {
+    Path created = directory.resolve("directory");
+
+    ops.createDirectory(created);
+
+    assertEquals(List.of(), ops.list(created));
+    assertEquals(FileStat.Type.DIRECTORY, ops.stat(created).type());
+    assertEquals(permissions("rwx------"), ops.stat(created).permissions());
+  }
+
+  @Test
+  void createRefusesTakenName() throws Exception {
+    Path file = file("file", "old");
+    putLink(directory.resolve("dangling"), directory.resolve("absent"));
+
+    assertFails(FileOpsException.Kind.ALREADY_EXISTS, () -> ops.create(file));
+    assertFails(FileOpsException.Kind.ALREADY_EXISTS, () -> ops.createDirectory(file));
+    assertFails(
+        FileOpsException.Kind.ALREADY_EXISTS, () -> ops.create(directory.resolve("dangling")));
+    assertEquals("old", text(file));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.stat(directory.resolve("absent")));
+  }
+
+  @Test
+  void createNeedsParent() {
+    Path orphan = directory.resolve("absent/file");
+
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.create(orphan));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.createDirectory(orphan));
+  }
+
+  @Test
+  void appendAddsBytesAtTheEnd() throws FileOpsException {
+    Path file = directory.resolve("file");
+    byte[] everyByte = new byte[256];
+    for (int i = 0; i < everyByte.length; i++) {
+      everyByte[i] = (byte) i;
+    }
+    ops.create(file);
+
+    ops.append(file, "\r\n".getBytes(StandardCharsets.UTF_8));
+    ops.append(file, new byte[0]);
+    ops.append(file, everyByte);
+
+    byte[] content = ops.read(file);
+    assertEquals(258, content.length);
+    assertEquals('\r', content[0]);
+    assertEquals('\n', content[1]);
+    assertArrayEquals(everyByte, Arrays.copyOfRange(content, 2, 258));
+    assertEquals(258, ops.stat(file).size());
+  }
+
+  @Test
+  void appendNeedsExistingRegularFile() throws Exception {
+    Path file = file("file", "old");
+    Path link = directory.resolve("link");
+    putLink(link, file);
+
+    assertFails(
+        FileOpsException.Kind.NOT_FOUND,
+        () -> ops.append(directory.resolve("absent"), new byte[] {1}));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.append(link, new byte[] {1}));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.append(directory, new byte[] {1}));
+    assertEquals("old", text(file));
+  }
+
+  @Test
+  void bytesReadAndWrittenAreCopies() throws FileOpsException {
+    Path file = directory.resolve("file");
+    byte[] written = {1};
+    ops.create(file);
+    ops.append(file, written);
+
+    written[0] = 2;
+    ops.read(file)[0] = 3;
+
+    assertArrayEquals(new byte[] {1}, ops.read(file));
+  }
+
+  @Test
+  void permissionsAreSetExactly() throws FileOpsException {
+    Path file = file("file", "x");
+
+    // The usual umask would strip some of these.
+    for (String mode : List.of("rw-rw-rw-", "rwxrwxrwx", "rw-r-----", "r--r--r--")) {
+      ops.setPermissions(file, permissions(mode));
+      assertEquals(permissions(mode), ops.stat(file).permissions());
+    }
+  }
+
+  @Test
+  void permissionsAreEnforced() throws FileOpsException {
+    Path file = file("file", "x");
+    assertTrue(ops.isWritable(file));
+
+    ops.setPermissions(file, permissions("r--------"));
+    assertFalse(ops.isWritable(file));
+    assertFails(FileOpsException.Kind.ACCESS_DENIED, () -> ops.append(file, new byte[] {1}));
+
+    ops.setPermissions(file, permissions("-w-------"));
+    assertFails(FileOpsException.Kind.ACCESS_DENIED, () -> ops.read(file));
+  }
+
+  @Test
+  void namesOfReadOnlyDirectoryCannotChange() throws FileOpsException {
+    Path file = file("file", "x");
+    ops.setPermissions(directory, permissions("r-x------"));
+
+    assertFails(FileOpsException.Kind.ACCESS_DENIED, () -> ops.create(directory.resolve("other")));
+    assertFails(
+        FileOpsException.Kind.ACCESS_DENIED, () -> ops.move(file, directory.resolve("other")));
+    assertFails(FileOpsException.Kind.ACCESS_DENIED, () -> ops.delete(file));
+    assertEquals(List.of(file), ops.list(directory));
+  }
+
+  @Test
+  void moveReplacesTheTargetWithTheFileItself() throws FileOpsException {
+    Path source = file("source", "new");
+    Path target = file("target", "old");
+    ops.setPermissions(source, permissions("rw-r-----"));
+    FileStat moved = ops.stat(source);
+    String replaced = ops.stat(target).identity();
+
+    ops.move(source, target);
+
+    assertEquals("new", text(target));
+    assertEquals(moved, ops.stat(target));
+    assertNotEquals(replaced, moved.identity());
+    assertEquals(List.of(target), ops.list(directory));
+  }
+
+  @Test
+  void moveToFreeNameRenames() throws FileOpsException {
+    Path source = file("source", "x");
+
+    ops.move(source, directory.resolve("target"));
+
+    assertEquals(List.of(directory.resolve("target")), ops.list(directory));
+  }
+
+  @Test
+  void moveOverLinkReplacesTheLinkNotItsTarget() throws Exception {
+    Path source = file("source", "new");
+    Path target = file("target", "old");
+    Path link = directory.resolve("link");
+    putLink(link, target);
+
+    ops.move(source, link);
+
+    assertEquals(FileStat.Type.FILE, ops.stat(link).type());
+    assertEquals("new", text(link));
+    assertEquals("old", text(target));
+  }
+
+  @Test
+  void moveRefusesWhatIsNotRenamingOneFileInItsDirectory() throws FileOpsException {
+    Path file = file("file", "x");
+    Path other = directory.resolve("other");
+    ops.createDirectory(other);
+
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.move(file, other.resolve("file")));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.move(file, other));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.move(other, directory.resolve("new")));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.move(directory.resolve("absent"), file));
+    assertEquals(List.of(file, other), ops.list(directory));
+    assertEquals("x", text(file));
+  }
+
+  @Test
+  void deleteRemovesFileOrLinkOnly() throws Exception {
+    Path file = file("file", "x");
+    Path link = directory.resolve("link");
+    putLink(link, file);
+
+    ops.delete(link);
+    assertEquals("x", text(file));
+    ops.delete(file);
+    assertEquals(List.of(), ops.list(directory));
+
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.delete(file));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.delete(directory));
+  }
+
+  @Test
+  void statDescribesTheLinkItself() throws Exception {
+    // The shape of an Emacs lock file: a link to something that is not a file.
+    Path lock = directory.resolve(".#file.org");
+    putLink(lock, Path.of("user@host.1234:567"));
+
+    assertEquals(FileStat.Type.SYMBOLIC_LINK, ops.stat(lock).type());
+    assertEquals(List.of(lock), ops.list(directory));
+    assertFalse(ops.isWritable(lock));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.read(lock));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.realPath(lock));
+  }
+
+  @Test
+  void linksAreFollowedToTheRealFile() throws Exception {
+    ops.createDirectory(directory.resolve("real"));
+    Path file = file("real/file", "x");
+    putLink(directory.resolve("alias"), Path.of("real"));
+    putLink(directory.resolve("first"), Path.of("alias/file"));
+    putLink(directory.resolve("second"), directory.resolve("first"));
+
+    for (String name : List.of("real/file", "alias/file", "first", "second", "real/../first")) {
+      assertEquals(file, ops.realPath(directory.resolve(name)), name);
+      assertEquals("x", text(directory.resolve(name)), name);
+    }
+    assertEquals(List.of(directory.resolve("alias/file")), ops.list(directory.resolve("alias")));
+  }
+
+  @Test
+  void linkLoopIsFailure() throws Exception {
+    putLink(directory.resolve("a"), Path.of("b"));
+    putLink(directory.resolve("b"), Path.of("a"));
+
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.read(directory.resolve("a")));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.realPath(directory.resolve("a")));
+  }
+
+  @Test
+  void listIsSortedCompleteAndNotRecursive() throws FileOpsException {
+    Path b = file("b", "");
+    Path hidden = file(".hidden", "");
+    Path a = directory.resolve("a");
+    ops.createDirectory(a);
+    file("a/inside", "");
+
+    assertEquals(List.of(hidden, a, b), ops.list(directory));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.list(b));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.list(directory.resolve("absent")));
+  }
+
+  @Test
+  void identityBelongsToTheFileNotToItsName() throws FileOpsException {
+    Path file = file("file", "x");
+    String identity = ops.stat(file).identity();
+
+    ops.append(file, new byte[] {1});
+    assertEquals(identity, ops.stat(file).identity());
+
+    ops.move(file, directory.resolve("renamed"));
+    file("file", "x");
+    assertEquals(identity, ops.stat(directory.resolve("renamed")).identity());
+    assertNotEquals(identity, ops.stat(file).identity());
+  }
+
+  @Test
+  void modificationTimeNeverGoesBack() throws FileOpsException {
+    Path file = file("file", "x");
+    Instant before = ops.stat(file).modified();
+
+    ops.append(file, new byte[] {1});
+
+    assertFalse(ops.stat(file).modified().isBefore(before));
+  }
+
+  @Test
+  void forcingChangesNothingVisible() throws Exception {
+    Path file = file("file", "x");
+    Path link = directory.resolve("link");
+    putLink(link, file);
+    FileStat before = ops.stat(file);
+
+    ops.force(file);
+    ops.force(link);
+    ops.forceDirectory(directory);
+
+    assertEquals("x", text(file));
+    assertEquals(before, ops.stat(file));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.force(directory.resolve("absent")));
+    assertFails(
+        FileOpsException.Kind.NOT_FOUND, () -> ops.forceDirectory(directory.resolve("absent")));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.forceDirectory(file));
+  }
+
+  @Test
+  void fileInTheMiddleOfPathIsFailure() throws FileOpsException {
+    Path below = file("file", "x").resolve("below");
+
+    // The kind is not specified: for the same cause the JDK says "no such file" here only.
+    assertThrows(FileOpsException.class, () -> ops.stat(below));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.read(below));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.create(below));
+  }
+
+  @Test
+  void failureNamesOperationAndPathNotContent() throws FileOpsException {
+    Path file = file("file", "secret");
+    ops.setPermissions(file, permissions("r--------"));
+
+    FileOpsException failure =
+        assertThrows(
+            FileOpsException.class,
+            () -> ops.append(file, "more secret".getBytes(StandardCharsets.UTF_8)));
+
+    assertTrue(failure.getMessage().contains("append to " + file), failure.getMessage());
+    assertFalse(failure.getMessage().contains("secret"), failure.getMessage());
+  }
+
+  private Path file(String name, String content) throws FileOpsException {
+    Path file = directory.resolve(name);
+    ops.create(file);
+    ops.append(file, content.getBytes(StandardCharsets.UTF_8));
+    return file;
+  }
+
+  private String text(Path file) throws FileOpsException {
+    return new String(ops.read(file), StandardCharsets.UTF_8);
+  }
+
+  private static Set<PosixFilePermission> permissions(String mode) {
+    return PosixFilePermissions.fromString(mode);
+  }
+
+  private static void assertFails(FileOpsException.Kind kind, Executable call) {
+    assertEquals(kind, assertThrows(FileOpsException.class, call).kind());
+  }
+}
