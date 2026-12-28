@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.OrgTimestamp;
 
 /** A document built without the parser, with the kinds of nodes that the digest reads. */
 final class HandBuilt {
@@ -69,7 +70,9 @@ final class HandBuilt {
                                 token(2, 0, 6, TokenKind.PLANNING_KEYWORD),
                                 token(2, 6, 7, TokenKind.DELIMITER),
                                 token(2, 7, 8, TokenKind.WHITESPACE),
-                                new TimestampNode(span(2, 8, 24)))),
+                                new TimestampNode(
+                                    span(2, 8, 24),
+                                    OrgTimestamp.parse("[2026-12-02 Wed]").orElseThrow()))),
                         token(2, 24, 25, TokenKind.LINE_END)))),
             Optional.of(
                 new PropertyDrawer(

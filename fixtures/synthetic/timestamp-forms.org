@@ -1,0 +1,16 @@
+* One date <2026-12-02 Wed>
+SCHEDULED: <2026-12-02 Wed 13:00> DEADLINE: <2026-12-16 Wed +1m -3d>
+* Time range
+SCHEDULED: <2026-12-02 Wed 13:00-18:00>
+* Habit
+SCHEDULED: <2026-12-16 Wed .+2d/4d>
+* Date range
+SCHEDULED: <2026-12-01 Tue>--<2026-12-03 Thu>
+* Diary expression
+SCHEDULED: <%%(diary-float 12 5 2)>
+* Date that does not exist
+DEADLINE: <2026-02-30 Mon>
+* Unusual spelling
+CLOSED: [2026-12-05  sam. 9:05 ]
+* No timestamp
+DEADLINE: soon

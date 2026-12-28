@@ -1,0 +1,9 @@
+* TODO First heading
+SCHEDULED: <2026-12-02 Wed> DEADLINE: <2026-12-04 Fri 09:00-12:00>
+A line of text.
+CLOSED: [2026-12-03 Thu 10:00] SCHEDULED: <2026-12-02 Wed>
+
+DEADLINE: <2026-12-04 Fri>
+* DONE Second heading
+
+CLOSED: [2026-12-03 Thu 10:00]

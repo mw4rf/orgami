@@ -10,6 +10,7 @@ import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.HeadlineLine;
+import orgami.orgcore.tree.PlanningLine;
 import orgami.orgcore.tree.Section;
 import orgami.orgcore.tree.Token;
 import orgami.orgcore.tree.TokenKind;
@@ -29,6 +30,7 @@ public final class OrgParser {
 
   private final SourceText source;
   private final HeadlineParser headlines;
+  private final PlanningParser planning;
   private final SectionParser sections;
 
   /** Entries whose end is not known yet, innermost first. Their levels decrease. */
@@ -39,6 +41,7 @@ public final class OrgParser {
   private OrgParser(SourceText source, SyntaxSettings settings) {
     this.source = source;
     this.headlines = new HeadlineParser(source, settings);
+    this.planning = new PlanningParser(source);
     this.sections = new SectionParser(source);
   }
 
@@ -95,13 +98,21 @@ public final class OrgParser {
         headlines.parse(start, source.lineContentEnd(line), source.lineEnd(line));
     closeEntries(headline.level(), start);
     OpenEntry entry = new OpenEntry(headline);
-    if (line + 1 < next) {
-      int bodyStart = source.lineStart(line + 1);
+    int body = line + 1;
+    if (body < next) {
+      int lineStart = source.lineStart(body);
+      int contentEnd = source.lineContentEnd(body);
+      if (planning.isPlanningLine(lineStart, contentEnd)) {
+        entry.planning = Optional.of(planning.parse(lineStart, contentEnd, source.lineEnd(body)));
+        body++;
+      }
+    }
+    if (body < next) {
+      int bodyStart = source.lineStart(body);
       entry.section =
           Optional.of(
               new Section(
-                  new Span(bodyStart, offsetOfLine(next)),
-                  sections.parse(bodyStart, line + 1, next)));
+                  new Span(bodyStart, offsetOfLine(next)), sections.parse(bodyStart, body, next)));
     }
     open.push(entry);
   }
@@ -116,6 +127,7 @@ public final class OrgParser {
 
   private static final class OpenEntry {
     private final HeadlineLine headline;
+    private Optional<PlanningLine> planning = Optional.empty();
     private Optional<Section> section = Optional.empty();
     private final List<Entry> entries = new ArrayList<>();
 
@@ -127,7 +139,7 @@ public final class OrgParser {
       return new Entry(
           new Span(headline.span().start(), end),
           headline,
-          Optional.empty(),
+          planning,
           Optional.empty(),
           section,
           entries);

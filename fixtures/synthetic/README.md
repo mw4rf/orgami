@@ -17,5 +17,7 @@ Small Org files written for the tests.
 | `headline-inside-block-and-drawer.org` | headline-like lines between `#+begin_` and `#+end_`, and in a drawer |
 | `mixed-line-endings.org` | lines ending with `\r\n` and with `\n`, and a `\r` inside a line |
 | `no-final-newline.org` | the last line has no newline |
+| `planning-line-in-body.org` | lines shaped like a planning line that are not directly after a headline |
+| `timestamp-forms.org` | the forms of timestamps, on planning lines |
 
 Tests read them from the class path: `/synthetic/no-final-newline.org`.
