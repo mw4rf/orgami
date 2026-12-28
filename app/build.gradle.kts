@@ -44,13 +44,6 @@ dependencies {
     implementation(project(":engine"))
 }
 
-application {
-    mainModule = "orgami.app"
-    mainClass = "orgami.app.shell.Main"
-    // JavaFX loads its native libraries itself; without this the JDK prints a warning.
-    applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
-}
-
 // UI tests run on the headless platform of JavaFX: no window, no display needed (M0-T06).
 tasks.test {
     // JavaFX supports only the module path and warns when it is loaded from the class path. The
@@ -78,6 +71,13 @@ tasks.test {
         events("passed", "skipped", "failed", "standardOut", "standardError")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
+}
+
+application {
+    mainModule = "orgami.app"
+    mainClass = "orgami.app.shell.Main"
+    // JavaFX loads its native libraries itself; without this the JDK prints a warning.
+    applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
 
 apply(from = "packaging/packaging.gradle.kts")
