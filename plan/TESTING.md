@@ -105,12 +105,33 @@ Purpose: establish what Emacs writes, instead of guessing.
 
 ## 7. Architecture tests
 
-- Module dependency direction (`ARCHITECTURE.md` §1).
-- No file-writing API referenced outside `store`'s `FileOps` implementations.
-- No JavaFX type outside `app`; no reflection, `Class.forName`, `ServiceLoader` or FXML
-  loader in production code.
-- No logging call whose arguments are document text (checked by convention: document text
-  types do not implement `toString` with content).
+The rules run in `checks` on the compiled production classes of the five modules, read with
+the JDK Class-File API; the classes are never loaded (M0-T11). The tables are in
+`orgami.checks.ArchitectureRules`, which is the reference for the exact lists. A violation
+names the rule, the module, the class and the reference, never file content.
+
+| Rule | Applies to | Content |
+|---|---|---|
+| A1 Module direction | every descriptor | `requires` only what `ARCHITECTURE.md` §1 allows: `orgami.orgcore` reads `java.base` only; `store` adds `orgami.orgcore`; `engine` adds `orgami.store`; `cli` adds `orgami.engine`; `app` adds `orgami.engine` and the `javafx.*` and `jfx.*` modules except `javafx.fxml`. No `uses`, `provides`, `opens` or open module. An approved library adds its module name to the table with its DEP identifier. |
+| A2 JavaFX confined | all but `app` | No reference to `javafx.*`, `jfx.*`, `com.sun.javafx.*`, `com.sun.glass.*`. |
+| A3 No reflection or dynamic loading | all | `java.lang.reflect`, the reflective methods of `Class`, class loaders, `ServiceLoader`, `MethodHandles.Lookup` look-ups, `javafx.fxml`, the reflective JavaFX bindings (`PropertyValueFactory`, `TreeItemPropertyValueFactory`, `javafx.beans.property.adapter`). What `javac` generates for lambdas, records, enums, switches, string concatenation and `assert` is allowed. |
+| A4 File-writing API | all | File-mutating calls of `java.io` and `java.nio.file` are allowed only in the classes named in `FILE_WRITERS`. The list is empty until M3 adds the `FileOps` implementations of `store`, by exact name. |
+| A5 Pure `org-core` | `org-core` | No I/O, network, threads, processes, clock, environment (`System`, system properties, default zone, locale and charset) or unseeded randomness. A short list of exceptions is in the table (atomics, concurrent collections, `System.arraycopy`). |
+| A6 Operating-system tests | all | The strings `os.name`, `os.arch`, `os.version` appear only in `orgami.app.platform` (DEC-003). |
+
+Known limits: a forbidden member called through a subclass, what a child process or native
+code writes, and a property name built by concatenation are not seen.
+
+Open points:
+
+- Before M1 starts: forbid in `org-core` the `String` methods that use the default locale
+  (`toLowerCase()`, `toUpperCase()`, `format` without a `Locale`), which matter for keyword
+  matching in the parser.
+- M0-T12: if native callbacks through the Foreign Function & Memory API are chosen, A3 needs
+  a named exemption in `orgami.app.platform`.
+
+Not automated: no logging call whose arguments are document text (convention: document text
+types do not implement `toString` with content).
 
 ## 8. UI tests
 
