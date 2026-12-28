@@ -69,6 +69,11 @@ Purpose: establish what Emacs writes, instead of guessing.
   dumps the headlines it reads (level, keyword, priority, title, tags, planning items,
   property keys) into a `*.headlines` file; `oracle/README.md` gives the format. A fixture
   without a dump fails `./og check` until `./og oracle --update` has written it.
+- Agenda family (M2 oracle): `oracle/cases/agenda/` holds synthetic sources, `runs.el`
+  (profile, settings, frozen time and days of each run) and two kinds of dump: `*.entries`
+  (per entry: keyword and state, category, priority value, own and inherited tags, inherited
+  properties) and `*.agenda` (per day: the items Emacs lists, by source line and kind).
+  Entries are named by line; no title or body text is dumped.
 - `expected.org` files are committed. `./og check` compares the application's output with
   them and needs no Emacs. `./og oracle` regenerates them with Emacs and fails if anything
   changes; the lead runs it before closing any task that touches an operation.

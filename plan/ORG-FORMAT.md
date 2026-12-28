@@ -86,9 +86,10 @@ the demo file contains `CLOSED … DEADLINE … SCHEDULED`, `CLOSED … SCHEDULE
 single pairs. The three words are read case-sensitively.
 
 A line of the same shape elsewhere in the body is **not** a planning line. The demo file has
-one (`CLOSED: … DEADLINE: … SCHEDULED: …` below a paragraph). It is a paragraph. **Verify**
-with the oracle whether the Emacs agenda shows the timestamps of such a line; the application
-shows what Emacs shows.
+one (`CLOSED: … DEADLINE: … SCHEDULED: …` below a paragraph). It is a paragraph. The Emacs
+agenda shows its active timestamps as plain timestamps: on their dates, without warning or
+carry-forward, whatever the skip settings of scheduled and deadline items (V-02, oracle
+`agenda/planning-in-body.org`). The application does the same.
 
 ## 4. Timestamps
 
@@ -164,13 +165,14 @@ Read from keyword lines, usually in the zeroth section:
 | Keyword | Meaning |
 |---|---|
 | `#+TITLE:` | Display name of the file |
-| `#+CATEGORY:` | Default category of entries below it |
+| `#+CATEGORY:` | Default category of every entry of the file; the last line wins, and a `:CATEGORY:` in the file-level drawer wins over it |
 | `#+FILETAGS:` | Tags inherited by every entry |
-| `#+TODO:`, `#+SEQ_TODO:`, `#+TYP_TODO:` | Keyword sequences for this file; they replace the preferences for the file |
+| `#+TODO:`, `#+SEQ_TODO:`, `#+TYP_TODO:` | Keyword sequences for this file; they replace the preferences for the file. They apply to the whole file wherever they stand, and add up: `TYP_TODO` lines, then `TODO`, then `SEQ_TODO`. A keyword done in one sequence is done everywhere. Without `\|`, the last keyword is done. An empty line leaves the file without keywords. The suffix in parentheses is not part of the keyword (V-05, oracle `agenda/todo-*.org`) |
 | `#+TAGS:` | Tags offered for this file |
-| `#+PRIORITIES:` | Highest, lowest, default priority |
-| `#+PROPERTY:` | Default property values, `NAME_ALL` lists |
-| `#+ARCHIVE:` | Archive location |
+| `#+PRIORITIES:` | Highest, lowest, default priority; the first line wins |
+| `#+PROPERTY:` | Default property values, `NAME_ALL` lists; seen by entries only for properties declared inheritable |
+| `#+ARCHIVE:` | Archive location; the first line wins |
+| `#+SETUPFILE:` | Emacs reads settings from the named file. Not followed in v1: the line is preserved and reported as a diagnostic (M2-T11), because the file's keywords may then differ from what Emacs uses |
 | `#+STARTUP:` | Initial folding and other options (`show2levels`, `overview`, `logdone`, …) |
 | `#+LINK:` | Link abbreviations |
 
@@ -196,13 +198,26 @@ Unresolved links are shown as such and never rewritten.
 - **Tag inheritance**: an entry has its own tags plus those of its ancestors and the file
   tags, unless a tag is excluded from inheritance by the settings. The demo file sets tags on
   structural headings (`:procédure:`, `:important:`).
-- **Category**: nearest `:CATEGORY:` property up the tree, else `#+CATEGORY:` (the last one
-  above the entry), else the file name. The demo file defines categories at three levels,
-  with `/`, `-` and `_` in values.
+- **Category**: nearest `:CATEGORY:` property up the tree, the file-level drawer included,
+  else the last `#+CATEGORY:` of the file, else the file name without its last extension
+  (oracle `agenda/category-*.org`). The demo file defines categories at three levels, with
+  `/`, `-` and `_` in values.
+- **Priority value**: 1000 × (lowest − priority); an entry without cookie has the default
+  priority. The range is not checked.
 - **Property inheritance**: off unless configured per property.
 - **Scheduled, deadline, closed**: from the planning line. Plain active timestamps in the
   title or body are calendar occurrences of the entry too.
 - **Repeaters**: an occurrence series; see `FIDELITY.md` F02 for the effect of completing one.
+  A month or year step that lands on a missing day overflows into the next month, as in
+  Emacs (31 January `+1m` gives 2 March; oracle `agenda/calendar-edges.org`). In the agenda,
+  a scheduled or deadline repeater shows its base date, today's reminder and future
+  repeats, not past repeats; a plain timestamp shows every repeat.
+- **Agenda rules** are the oracle's (`oracle/cases/agenda/*.agenda`): reminders appear on
+  today only; done entries are never reminded but stay on their own date unless the skip
+  setting is on; a delay cookie on `SCHEDULED` hides the item until the delay has passed;
+  date ranges are listed on each of their days; timestamps inside source, example and
+  comment blocks, comments, verbatim and links are not occurrences; the `ARCHIVE` tag and
+  `COMMENT` hide the subtree.
 - **Archived, commented**: the `ARCHIVE` tag and the `COMMENT` keyword hide an entry from
   lists by default.
 
@@ -230,10 +245,10 @@ table formulas.
 | Id | Question | Resolved by |
 |---|---|---|
 | V-01 | Priority cookie not directly after the keyword | Resolved (M1-T12): §2 |
-| V-02 | Agenda treatment of planning-shaped lines in the body | M2-T07, oracle |
+| V-02 | Agenda treatment of planning-shaped lines in the body | Resolved (M2 oracle): §3 |
 | V-03 | Exact tag character class in the pinned Org version | Resolved (M1-T12): §2 |
 | V-04 | Fuzzy link resolution order | M8-T05, oracle |
-| V-05 | Effect of `#+TODO:` lines placed after the first headline | M2-T02, oracle |
+| V-05 | Effect of `#+TODO:` lines placed after the first headline | Resolved (M2 oracle): §7 |
 | V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |
 | V-07 | Case folding. Org's parser reads `[#a]` as a priority and `scheduled:` as a planning keyword when the caller folds case, which is Emacs's default in a buffer; orgami reads both case-sensitively, as Org writes them. Decide whether to follow the folded reading | M2-T03, oracle |
 | V-08 | A file whose only line ends are lone carriage returns: Emacs reads each as a line end, orgami sees one line. Such a file should be read-only | M3-T02 |

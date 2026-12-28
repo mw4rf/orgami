@@ -60,7 +60,8 @@ log_leave = "none"                  # Org: the part after "/"
 requires = []                       # properties asked for when entering this state
 ```
 
-- A file with its own `#+TODO:` line uses that line only.
+- A file with its own keyword lines (`#+TODO:`, `#+SEQ_TODO:`, `#+TYP_TODO:`) uses those
+  lines only, all of them.
 - `requires` only drives the interface: the state change and the property values are
   written as one transaction. A file edited elsewhere without those properties is displayed
   as found.
@@ -166,9 +167,10 @@ rewritten.
 
 ```toml
 [agenda]
-deadline_warning_days = 14          # org-deadline-warning-days
+deadline_warning_days = 14          # org-deadline-warning-days; 0 disables warnings, cookies included
 skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
 skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
+skip_timestamp_if_done = false      # org-agenda-skip-timestamp-if-done
 week_start = "monday"               # org-agenda-start-on-weekday
 default_span = "week"               # org-agenda-span
 day_start_hour = 7
