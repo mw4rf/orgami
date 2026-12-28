@@ -194,6 +194,31 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `deadline-remove-log-note` | F06 | Removal: with a note. |
 | `deadline-warning-prompt` | F06 | Two prefix arguments: org-deadline asks for the day from which to warn and writes the cookie. |
 | `planning-schedule-then-deadline` | F06 | Dates given: a schedule, then a deadline, then done: each new item goes first. |
+| `move-crlf` | F07 | A CRLF file. |
+| `move-day-body` | F07 | A timestamp of the body moves in the same way; several days at once. |
+| `move-day-double-delay` | F07 | A cookie --2d is kept when the user moves the date. |
+| `move-day-down-french` | F07 | A French day name becomes the English one. |
+| `move-day-inactive` | F07 | An inactive timestamp stays inactive. |
+| `move-day-no-name` | F07 | A timestamp without day name gets one. |
+| `move-day-range-end` | F07 | The second timestamp of a date range moves alone. |
+| `move-day-range-start` | F07 | The first timestamp of a date range moves alone. |
+| `move-day-scheduled` | F07 | S-right on the planning line: the day and its name change, in place, and no record is written. |
+| `move-day-spaces` | F07 | Several spaces inside a timestamp are reduced, those before a cookie are not. |
+| `move-day-title` | F07 | A timestamp in the title: the tags are not realigned. |
+| `move-end-hour` | F07 | S-up on the hour of the end: the duration changes. |
+| `move-end-hour-with-warning` | F07 | The end moves; repeater and warning stay. |
+| `move-end-minute` | F07 | S-up on the minutes of the end, by fifteen. |
+| `move-hour` | F07 | S-up on the hour: start and end move together. |
+| `move-hour-past-midnight` | F07 | The hours pass midnight: the start changes day, the end is folded into 0-23. |
+| `move-hour-single-digit` | F07 | An hour written with one digit gets two. |
+| `move-in-block` | F07 | A timestamp in an example block moves too. |
+| `move-leap-year` | F07 | S-up on the year from 29 February overflows into March. |
+| `move-minute` | F07 | S-up on the minutes goes by steps of five, whatever the start. |
+| `move-minute-prefix` | F07 | A prefix argument goes by the exact number of minutes. |
+| `move-month-end` | F07 | S-up on the month from 31 January overflows into March. |
+| `move-new-date-at-timestamp` | F07 | org-timestamp on a timestamp of the body: a date typed over the proposal drops the range and keeps the repeater. |
+| `move-new-range-at-timestamp` | F07 | org-timestamp on a timestamp of the body: a new day with a new range. |
+| `move-schedule-range` | F07 | A drag to another day, start and duration, with org-schedule and its prompt: new range, repeater kept, record written. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
