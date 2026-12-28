@@ -1,7 +1,8 @@
 package orgami.orgcore.text;
 
 /**
- * The line terminators found in a text.
+ * The line terminators found in a text, as they are written. In a text of style {@link Style#MIXED}
+ * the {@code \r} before a {@code \n} is read as a character of the line, see {@link SourceText}.
  *
  * @param lineFeeds number of lines ended by {@code \n} alone
  * @param carriageReturnLineFeeds number of lines ended by {@code \r\n}

@@ -9,8 +9,16 @@ import orgami.orgcore.text.Span;
 /**
  * The first line of an entry, terminator included. Each part has its own token, and none is
  * mandatory except the stars and the space after them.
+ *
+ * <p>The priority cookie may be anywhere (V-01). In first position, directly after the stars or the
+ * keyword, it is a token of its own and the title starts after it. Elsewhere it stays inside the
+ * title, whose text is never cut: the title is then one token, and {@code cookieInTitle} points
+ * into it without being a child.
+ *
+ * @param cookieInTitle the priority cookie when it is not in first position
  */
-public record HeadlineLine(Span span, List<Token> tokens) implements Container {
+public record HeadlineLine(Span span, List<Token> tokens, Optional<Span> cookieInTitle)
+    implements Container {
   public HeadlineLine {
     tokens = List.copyOf(tokens);
   }
@@ -29,9 +37,14 @@ public record HeadlineLine(Span span, List<Token> tokens) implements Container {
     return token(TokenKind.TODO_KEYWORD);
   }
 
-  /** Returns the priority cookie, brackets included. */
+  /** Returns the priority cookie, brackets included, wherever it is on the line. */
   public Optional<Span> priority() {
-    return token(TokenKind.PRIORITY);
+    return token(TokenKind.PRIORITY).or(() -> cookieInTitle);
+  }
+
+  /** Returns whether there is a priority cookie directly after the stars or the keyword. */
+  public boolean priorityIsFirst() {
+    return token(TokenKind.PRIORITY).isPresent();
   }
 
   /** Returns whether the entry is commented out. */
@@ -39,7 +52,7 @@ public record HeadlineLine(Span span, List<Token> tokens) implements Container {
     return token(TokenKind.COMMENT_KEYWORD).isPresent();
   }
 
-  /** Returns the title; nothing if it is empty. */
+  /** Returns the title as written; nothing if it is empty. */
   public Optional<Span> title() {
     return token(TokenKind.TITLE);
   }

@@ -1,6 +1,7 @@
 package orgami.orgcore.parser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.orgcore.Fixtures;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
@@ -79,8 +81,8 @@ class HeadlineParserTest {
   }
 
   /**
-   * Particular lines. The expected parts were read from Emacs 32.0.50 with Org 9.8.7, except where
-   * a comment says otherwise. Notation: keyword, priority, COMMENT, title and tags between bars.
+   * Particular lines, as Org 9.8.7 reads them, except that a title is never cut. Notation: keyword,
+   * priority, COMMENT, title and tags between bars.
    */
   @ParameterizedTest
   @CsvSource(
@@ -100,7 +102,7 @@ class HeadlineParserTest {
         // Priority.
         "* [#A]x;|[#A]||x|",
         "* TODO  \t[#A]\tx;TODO|[#A]||x|",
-        "* TODO [#a] x;TODO|[#a]||x|",
+        "* TODO [#a] x;TODO|||[#a] x|",
         "* [#0] x;|[#0]||x|",
         "* [#64] x;|[#64]||x|",
         "* [#65] x;|||[#65] x|",
@@ -109,10 +111,17 @@ class HeadlineParserTest {
         "* [#\u00E9] x;|||[#\u00E9] x|",
         "* [#A;|||[#A|",
         "* [#;|||[#|",
+        "* [#] x;|||[#] x|",
+        "* [# A] x;|||[# A] x|",
         "* TODO [#A] [#B] x;TODO|[#A]||[#B] x|",
-        // Verify V-01: Emacs takes these two cookies and drops the words before them.
-        "* DONE FACTURER [#A] x;DONE|||FACTURER [#A] x|",
-        "* x [#A] y;|||x [#A] y|",
+        // Not in first position (V-01): the cookie counts and stays in the title.
+        "* DONE WORD [#A] x;DONE|[#A]||WORD [#A] x|",
+        "* x [#A] y;|[#A]||x [#A] y|",
+        "* x[#7];|[#7]||x[#7]|",
+        "* =[#A]= x;|[#A]||=[#A]= x|",
+        "* [[#A]] x;|[#A]||[[#A]] x|",
+        "* [#a] [#65] [#B] [#C] :a:;|[#B]||[#a] [#65] [#B] [#C]|:a:",
+        "* COMMENT [#A] x;|[#A]|COMMENT|[#A] x|",
         // COMMENT.
         "* COMMENTx;|||COMMENTx|",
         "* comment x;|||comment x|",
@@ -121,6 +130,9 @@ class HeadlineParserTest {
         // Tags.
         "* x :a::b:;|||x|:a::b:",
         "* x ::;|||x ::|",
+        "* x :a-b: :good:;|||x :a-b:|:good:",
+        "* x :good:a-b:good:;|||x :good:a-b:good:|",
+        "* x ::a:;|||x|::a:",
         "* x :::;|||x|:::",
         "* x :a:b;|||x :a:b|",
         "* x:a:;|||x:a:|",
@@ -131,7 +143,6 @@ class HeadlineParserTest {
         "* x :e\u0301:;|||x|:e\u0301:",
         "* x :a:\u00A0;|||x :a:\u00A0|",
         "* x\u00A0:a:;|||x\u00A0:a:|",
-        // Not read from Emacs.
         "* x :\uD835\uDC00:;|||x|:\uD835\uDC00:",
         "* x :\uD83D\uDE00:;|||x :\uD83D\uDE00:|",
       })
@@ -149,6 +160,32 @@ class HeadlineParserTest {
             text(document, line.token(TokenKind.COMMENT_KEYWORD)),
             text(document, line.title()),
             text(document, line.tags())));
+  }
+
+  @Test
+  void firstPositionOfThePriority() {
+    assertTrue(headline("* TODO  [#A] x").priorityIsFirst());
+    assertTrue(headline("* [#A]x [#B]").priorityIsFirst());
+    assertEquals(Optional.empty(), headline("* [#A]x [#B]").cookieInTitle());
+    assertFalse(headline("* x [#A]").priorityIsFirst());
+    assertEquals(Optional.of(new Span(4, 8)), headline("* x [#A]").cookieInTitle());
+    assertFalse(headline("* x").priorityIsFirst());
+  }
+
+  /** With mixed line endings, a carriage return is a character of the line (V-03). */
+  @Test
+  void carriageReturnBeforeMixedLineEndings() {
+    Document mixed =
+        ParserChecks.parseChecked(
+            Fixtures.source("/synthetic/mixed-line-endings.org"),
+            SyntaxSettings.DEFAULTS,
+            "mixed-line-endings");
+    assertEquals(2, mixed.entries().size());
+    assertEquals(Optional.empty(), mixed.entries().getLast().headline().tags());
+
+    assertTrue(headline("* x :tag:\r\n").tags().isPresent());
+    assertEquals(Optional.empty(), headline("* x :tag:\r\n\n").tags());
+    assertEquals(Optional.empty(), headline("* TODO\r\n\n").keyword());
   }
 
   @Test
@@ -182,6 +219,10 @@ class HeadlineParserTest {
   void impossibleKeywordsAreRefused() {
     assertThrows(IllegalArgumentException.class, () -> new SyntaxSettings(Set.of("")));
     assertThrows(IllegalArgumentException.class, () -> new SyntaxSettings(Set.of("IN PROGRESS")));
+  }
+
+  private static HeadlineLine headline(String text) {
+    return ParserChecks.parse(text).entries().getFirst().headline();
   }
 
   private static String text(Document document, Optional<Span> span) {

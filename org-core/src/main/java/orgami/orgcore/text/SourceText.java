@@ -9,10 +9,13 @@ import java.util.Objects;
  * <p>Nothing is normalised: line terminators, a byte order mark and a missing final newline are
  * kept (plan/SAFETY.md §2). Any string is accepted, unpaired surrogates included.
  *
- * <p>A line ends with {@code \n} or {@code \r\n}, and the terminator belongs to the line. A {@code
- * \r} that no {@code \n} follows is an ordinary character. The lines tile the text and none is
- * empty: a text that ends with a newline has no additional last line, and the empty text has no
- * line. Lines are numbered from 0.
+ * <p>A line ends after {@code \n}, and the terminator belongs to the line. The terminator is {@code
+ * \r\n} only when every {@code \n} of the text follows a {@code \r}. In a text with mixed line
+ * endings Emacs keeps each {@code \r} as a character of its line, and so does this class: there
+ * {@code :tag:\r} is no tag group and {@code \r} alone no blank line. A {@code \r} without {@code
+ * \n} is always an ordinary character. The lines tile the text and none is empty: a text that ends
+ * with a newline has no additional last line, and the empty text has no line. Lines are numbered
+ * from 0.
  */
 public final class SourceText {
   private final String text;
@@ -20,9 +23,12 @@ public final class SourceText {
   /** Offset of the start of each line, followed by the length of the text. */
   private final int[] lineBounds;
 
-  private SourceText(String text, int[] lineBounds) {
+  private final boolean everyNewlineAfterCarriageReturn;
+
+  private SourceText(String text, int[] lineBounds, boolean everyNewlineAfterCarriageReturn) {
     this.text = text;
     this.lineBounds = lineBounds;
+    this.everyNewlineAfterCarriageReturn = everyNewlineAfterCarriageReturn;
   }
 
   public static SourceText of(String text) {
@@ -30,16 +36,18 @@ public final class SourceText {
     int[] bounds = new int[16];
     int lines = 0;
     int start = 0;
+    boolean carriageReturns = true;
     while (start < text.length()) {
       if (lines + 1 == bounds.length) {
         bounds = Arrays.copyOf(bounds, bounds.length * 2);
       }
       bounds[lines++] = start;
       int newline = text.indexOf('\n', start);
+      carriageReturns &= newline < 0 || newline > 0 && text.charAt(newline - 1) == '\r';
       start = newline < 0 ? text.length() : newline + 1;
     }
     bounds[lines] = text.length();
-    return new SourceText(text, Arrays.copyOf(bounds, lines + 1));
+    return new SourceText(text, Arrays.copyOf(bounds, lines + 1), carriageReturns);
   }
 
   /** Returns the whole text, equal to the string this object was made from. */
@@ -81,8 +89,7 @@ public final class SourceText {
     if (text.charAt(end - 1) != '\n') {
       return end;
     }
-    end--;
-    return end > start && text.charAt(end - 1) == '\r' ? end - 1 : end;
+    return everyNewlineAfterCarriageReturn ? end - 2 : end - 1;
   }
 
   /** Returns the span of a line, terminator included. */
@@ -119,15 +126,22 @@ public final class SourceText {
     return start + Objects.checkIndex(position.column(), end - start + (open ? 1 : 0));
   }
 
-  /** Counts the line terminators. Runs in time linear in the text. */
+  /**
+   * Counts the line terminators as they are written, also when they are mixed. Runs in time linear
+   * in the text.
+   */
   public LineEndings lineEndings() {
     int lineFeeds = 0;
     int carriageReturnLineFeeds = 0;
     for (int line = 0; line < lineCount(); line++) {
-      switch (lineEnd(line) - lineContentEnd(line)) {
-        case 1 -> lineFeeds++;
-        case 2 -> carriageReturnLineFeeds++;
-        default -> {}
+      int end = lineEnd(line);
+      if (text.charAt(end - 1) != '\n') {
+        break;
+      }
+      if (end > 1 && text.charAt(end - 2) == '\r') {
+        carriageReturnLineFeeds++;
+      } else {
+        lineFeeds++;
       }
     }
     int carriageReturns = 0;

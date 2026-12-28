@@ -1,6 +1,7 @@
 package orgami.orgcore.parser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -119,7 +120,7 @@ class OrgParserTest {
             + " TODO=1}",
         count(entries.stream().map(e -> text(document, e.headline().keyword()))));
     assertEquals(
-        "{=263, [#A]=5, [#B]=1}",
+        "{=262, [#A]=6, [#B]=1}",
         count(entries.stream().map(e -> text(document, e.headline().priority()))));
     assertEquals(
         "{PE=22, PT=12, audience=23, client=9, conseil=1, courrier=7, délai=5, important=5,"
@@ -128,12 +129,13 @@ class OrgParserTest {
   }
 
   @Test
-  void cookieAfterATitleWordOfTheDemoFileIsTitleText() {
+  void cookieAfterATitleWordOfTheDemoFileStaysInTheTitle() {
     Document document = demo();
     Entry entry = entryOnLine(document, 516);
 
     assertEquals("DONE", text(document, entry.headline().keyword()));
-    assertEquals(Optional.empty(), entry.headline().priority());
+    assertEquals("[#A]", text(document, entry.headline().priority()));
+    assertFalse(entry.headline().priorityIsFirst());
     assertTrue(text(document, entry.headline().title()).startsWith("FACTURER [#A] "));
   }
 
@@ -237,6 +239,7 @@ class OrgParserTest {
         "x ",
         "TODO ",
         "[#A] ",
+        "[#a",
         "COMMENT ",
         "* :a: ",
         "\r",

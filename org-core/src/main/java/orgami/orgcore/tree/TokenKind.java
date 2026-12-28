@@ -8,7 +8,7 @@ public enum TokenKind {
   STARS,
   /** The task keyword of a headline. */
   TODO_KEYWORD,
-  /** A priority cookie, brackets included. */
+  /** A priority cookie in first position, brackets included. */
   PRIORITY,
   /** The word that comments an entry out. */
   COMMENT_KEYWORD,

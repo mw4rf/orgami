@@ -13,18 +13,29 @@ import orgami.orgcore.text.LineEndings.Style;
 class SourceTextTest {
   @Test
   void linesKeepTheirTerminators() {
-    SourceText source = SourceText.of("ab\n\r\nc\rd\r\nlast");
+    SourceText source = SourceText.of("ab\r\n\r\nc\rd\r\nlast");
 
     assertEquals(4, source.lineCount());
-    assertEquals(new Span(0, 3), source.lineSpan(0));
-    assertEquals(new Span(3, 5), source.lineSpan(1));
-    assertEquals(new Span(5, 10), source.lineSpan(2));
-    assertEquals(new Span(10, 14), source.lineSpan(3));
+    assertEquals(new Span(0, 4), source.lineSpan(0));
+    assertEquals(new Span(4, 6), source.lineSpan(1));
+    assertEquals(new Span(6, 11), source.lineSpan(2));
+    assertEquals(new Span(11, 15), source.lineSpan(3));
     assertEquals(2, source.lineContentEnd(0));
-    assertEquals(3, source.lineContentEnd(1));
-    assertEquals(8, source.lineContentEnd(2));
-    assertEquals(14, source.lineContentEnd(3));
+    assertEquals(4, source.lineContentEnd(1));
+    assertEquals(9, source.lineContentEnd(2));
+    assertEquals(15, source.lineContentEnd(3));
     assertThrows(IndexOutOfBoundsException.class, () -> source.lineStart(4));
+  }
+
+  /** Read from Emacs 32.0.50: the buffer of such a file shows the carriage returns. */
+  @Test
+  void carriageReturnBelongsToTheLineWhenEndingsAreMixed() {
+    SourceText source = SourceText.of("a\r\nb\nc\r\n");
+
+    assertEquals(2, source.lineContentEnd(0));
+    assertEquals(4, source.lineContentEnd(1));
+    assertEquals(7, source.lineContentEnd(2));
+    assertEquals(new Span(0, 3), source.lineSpan(0));
   }
 
   @ParameterizedTest

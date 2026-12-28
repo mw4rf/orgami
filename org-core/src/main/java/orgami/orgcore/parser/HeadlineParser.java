@@ -2,6 +2,7 @@ package orgami.orgcore.parser;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.HeadlineLine;
@@ -46,6 +47,7 @@ final class HeadlineParser {
   HeadlineLine parse(int start, int contentEnd, int end) {
     tokens = new ArrayList<>(8);
     at = start;
+    Optional<Span> cookieInTitle = Optional.empty();
     int starsEnd = start + level(source, start, contentEnd);
     take(TokenKind.STARS, starsEnd);
 
@@ -61,7 +63,7 @@ final class HeadlineParser {
         take(TokenKind.TODO_KEYWORD, keywordEnd);
         take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
       }
-      take(TokenKind.PRIORITY, priorityEnd(at, textEnd));
+      take(TokenKind.PRIORITY, cookieEnd(at, textEnd));
       if (tokens.getLast().kind() == TokenKind.PRIORITY) {
         take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
       }
@@ -69,6 +71,9 @@ final class HeadlineParser {
       if (commentEnd - at == COMMENT.length() && text(at, commentEnd).equals(COMMENT)) {
         take(TokenKind.COMMENT_KEYWORD, commentEnd);
         take(TokenKind.WHITESPACE, Blanks.skip(source, at, textEnd));
+      }
+      if (tokens.stream().noneMatch(token -> token.kind() == TokenKind.PRIORITY)) {
+        cookieInTitle = firstCookie(at, textEnd);
       }
       take(TokenKind.TITLE, textEnd);
     }
@@ -78,7 +83,7 @@ final class HeadlineParser {
     }
     take(TokenKind.TRAILING_WHITESPACE, contentEnd);
     take(TokenKind.LINE_END, end);
-    return new HeadlineLine(new Span(start, end), tokens);
+    return new HeadlineLine(new Span(start, end), tokens, cookieInTitle);
   }
 
   /** Adds a token from the current offset to another one, unless it would be empty. */
@@ -107,20 +112,32 @@ final class HeadlineParser {
   }
 
   /**
-   * Returns the end of the priority cookie, or the offset itself if there is none there: {@code
-   * [#X]} where X is a letter or a number from 0 to 64. No space is needed after it.
-   *
-   * <p>Verify V-01: a cookie counts only in first position, directly after the keyword or the
-   * stars, as plan/ORG-FORMAT.md §2 says. Anywhere else it is title text.
+   * Verify V-01, settled by the oracle (Org 9.8.7): the priority is the first valid cookie of the
+   * line, also after words, glued to them or inside markup. The configured range does not count.
    */
-  private int priorityEnd(int start, int textEnd) {
+  private Optional<Span> firstCookie(int start, int textEnd) {
+    for (int i = start; i < textEnd; i++) {
+      int end = cookieEnd(i, textEnd);
+      if (end > i) {
+        return Optional.of(new Span(i, end));
+      }
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Returns the end of the priority cookie at an offset, or the offset itself if there is none:
+   * {@code [#X]} where X is a capital letter from A to Z or a number from 0 to 64 without leading
+   * zero. No space is needed after it.
+   */
+  private int cookieEnd(int start, int textEnd) {
     if (textEnd - start < 4 || source.charAt(start) != '[' || source.charAt(start + 1) != '#') {
       return start;
     }
     char first = source.charAt(start + 2);
     char second = source.charAt(start + 3);
     if (second == ']') {
-      return isAsciiLetter(first) || isAsciiDigit(first) ? start + 4 : start;
+      return first >= 'A' && first <= 'Z' || isAsciiDigit(first) ? start + 4 : start;
     }
     boolean twoDigits =
         first != '0'
@@ -153,9 +170,8 @@ final class HeadlineParser {
   }
 
   /**
-   * Verify V-03: letters and digits of any script, {@code _}, {@code @}, {@code #} and {@code %},
-   * as plan/ORG-FORMAT.md §2 says. Combining marks are taken as parts of letters, so that an
-   * accented tag does not depend on how the accent is encoded.
+   * Verify V-03, settled by the oracle (Org 9.8.7): the Unicode categories L, M, Nl and Nd, and
+   * {@code _}, {@code @}, {@code #} and {@code %}.
    */
   private static boolean isTagCharacter(int c) {
     return switch (c) {
@@ -176,10 +192,6 @@ final class HeadlineParser {
             default -> false;
           };
     };
-  }
-
-  private static boolean isAsciiLetter(char c) {
-    return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
   }
 
   private static boolean isAsciiDigit(char c) {
