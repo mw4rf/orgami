@@ -1,0 +1,8 @@
+# Only build and source files are listed: Org files must never have their line endings converted.
+*.java text eol=lf
+*.kts text eol=lf
+/og text eol=lf
+/gradlew text eol=lf
+/.githooks/* text eol=lf
+*.bat text eol=crlf
+*.jar binary

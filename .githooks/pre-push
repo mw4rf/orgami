@@ -1,0 +1,15 @@
+#!/bin/sh
+# Blocks the push when ./og check fails (DEC-031). Installed by ./og hooks install.
+# It checks the working tree, so commit or set aside local changes before pushing.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+
+# Git exports GIT_DIR and similar variables to hooks; they must not reach the build or its tests.
+unset $(git rev-parse --local-env-vars)
+
+echo "pre-push: running ./og check" >&2
+if ! "$root/og" check </dev/null; then
+  echo "pre-push: ./og check failed, push blocked" >&2
+  exit 1
+fi

@@ -1,0 +1,86 @@
+#!/bin/sh
+# Project commands (AGENTS.md §4). POSIX sh, usable from any directory.
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+
+usage() {
+  cat <<'EOF'
+Usage: ./og <command>
+
+  check            format check, compile all modules with -Werror, unit tests
+  test [:module]   tests of all modules or one
+  format           apply the formatter to all Java sources
+  hooks install    install the pre-push hook that runs ./og check
+  oracle           Emacs oracle suite
+  fuzz [minutes]   round-trip and edit fuzzing
+  bench            performance benchmarks
+  run              run the application
+  package          app image, AOT cache, installer
+  corpus <dir>     read-only integrity report on a directory of Org files
+EOF
+}
+
+fail() {
+  echo "og: $*" >&2
+  exit 1
+}
+
+usage_error() {
+  echo "og: $*" >&2
+  usage >&2
+  exit 2
+}
+
+gradle() {
+  exec "$root/gradlew" -p "$root" "$@"
+}
+
+not_implemented() {
+  fail "$1: not implemented yet ($2)"
+}
+
+install_hooks() {
+  current=$(git -C "$root" config --local --get core.hooksPath || true)
+  case $current in
+    '' | .githooks) ;;
+    *) fail "core.hooksPath is already set to '$current'; unset it first" ;;
+  esac
+  git -C "$root" config --local core.hooksPath .githooks
+  echo "Pre-push hook installed (core.hooksPath = .githooks)."
+}
+
+[ $# -gt 0 ] || usage_error "missing command"
+command=$1
+shift
+
+case $command in
+  check)
+    [ $# -eq 0 ] || usage_error "check takes no argument"
+    gradle check
+    ;;
+  test)
+    [ $# -le 1 ] || usage_error "test takes at most one module"
+    case ${1-} in
+      '') gradle test ;;
+      :?*) gradle "$1:test" ;;
+      *) usage_error "module must be written :name, for example :store" ;;
+    esac
+    ;;
+  format)
+    [ $# -eq 0 ] || usage_error "format takes no argument"
+    gradle spotlessApply
+    ;;
+  hooks)
+    [ "$*" = install ] || usage_error "expected: hooks install"
+    install_hooks
+    ;;
+  oracle) not_implemented oracle M0-T09 ;;
+  fuzz) not_implemented fuzz M1-T09 ;;
+  bench) not_implemented bench M1-T10 ;;
+  run) not_implemented run M0-T02 ;;
+  package) not_implemented package M0-T03 ;;
+  corpus) not_implemented corpus M1-T11 ;;
+  help | -h | --help) usage ;;
+  *) usage_error "unknown command: $command" ;;
+esac

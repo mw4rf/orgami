@@ -1,0 +1,21 @@
+# Gradle
+build/
+.gradle/
+.kotlin/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# macOS
+.DS_Store
+
+# Claude Code
+.claude/worktrees/
+.claude/settings.local.json
