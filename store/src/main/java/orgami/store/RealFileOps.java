@@ -26,7 +26,9 @@ import java.util.Set;
  * use a file-writing API (plan/SAFETY.md §10). Needs a file system with POSIX permissions.
  *
  * <p>Flushing goes through {@link FileChannel#force} and nothing else: on macOS it asks the drive
- * itself to flush ({@code F_FULLFSYNC}), which {@link java.io.FileDescriptor#sync} does not.
+ * itself to flush ({@code F_FULLFSYNC}), which {@link java.io.FileDescriptor#sync} does not. Where
+ * the volume does not support that request, the JDK reports a failure on a local volume and
+ * silently uses the weaker {@code fsync} on a network one.
  */
 final class RealFileOps implements FileOps {
   private static final Set<PosixFilePermission> PRIVATE_FILE =
