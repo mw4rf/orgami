@@ -43,9 +43,12 @@ import javafx.stage.Stage;
  *
  * <ul>
  *   <li>One pixel per unit, and at most 1000 by 1000, the size of the headless screen.
- *   <li>Only the scene: no title bar, no system menu bar, and no menu, tooltip or dialog, which are
- *       windows of their own. The scene of such a window can be saved in the same way.
- *   <li>Rendered in software: the shapes of the letters differ from those of the application.
+ *   <li>Only the scene: no title bar, and no menu, tooltip or dialog, which are windows of their
+ *       own. The scene of such a window can be saved in the same way.
+ *   <li>Not the frame of the macOS application: the headless platform draws the menu bar inside the
+ *       window and has no extended window, hence no header bar.
+ *   <li>Rendered in software; not compared with what the application shows on a screen.
+ *   <li>The file of a snapshot that no test writes any more stays until {@code ./gradlew clean}.
  * </ul>
  */
 public final class Snapshots {
