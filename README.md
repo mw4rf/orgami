@@ -17,11 +17,20 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 |---|---|
 | `./og check` | format check, compile all modules with `-Werror`, unit tests |
 | `./og test [:module]` | tests of all modules or one, for example `./og test :store` |
+| `./og run [args]` | run the application |
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
 
-`oracle`, `fuzz`, `bench`, `run`, `package` and `corpus` are reserved: they fail with the
+`oracle`, `fuzz`, `bench`, `package` and `corpus` are reserved: they fail with the
 identifier of the task that will implement them.
+
+### Options of `./og run`
+
+| Option | Effect |
+|---|---|
+| `--smoke` | show the window, print one line about the first rendered frame, exit (0 on success) |
+| `--stage=extended` | header bar in the title bar (default; standard title bar where unsupported) |
+| `--stage=decorated` | standard title bar |
 
 ## Pre-push hook
 
@@ -51,6 +60,13 @@ GRADLE_USER_HOME=$(mktemp -d) ./gradlew check :dependencies :org-core:dependenci
 ```
 
 Review the diff of `gradle/verification-metadata.xml`.
+
+JavaFX has one jar per platform, selected by a classifier from the host in `app/build.gradle.kts`.
+Lock files record no classifier, so they are the same on every host. Checksums are per file: the
+command above also records the jars of the other platforms, through the configuration
+`javafxAllPlatforms`, whatever host it runs on. After a JavaFX change, each of the three modules
+must have a `mac-aarch64`, a `linux` and a `linux-aarch64` jar in the metadata. To support another
+platform, add its classifier to `javafxPlatforms` and its host to `hostPlatform`.
 
 ## Working on the project
 

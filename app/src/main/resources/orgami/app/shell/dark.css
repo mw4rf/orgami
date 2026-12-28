@@ -1,0 +1,35 @@
+/* Same rules in light.css and dark.css; only the colours differ. */
+.root {
+    -fx-base: #3a3a3d;
+    -fx-background: #1e1e20;
+    -fx-control-inner-background: #1e1e20;
+    -fx-accent: #5b93f0;
+    -fx-focus-color: #5b93f0;
+}
+
+.header-bar {
+    -fx-background-color: #262629;
+}
+
+.navigation-pane {
+    -fx-background-color: #262629;
+}
+
+.content-pane {
+    -fx-background-color: #1e1e20;
+}
+
+.detail-pane {
+    -fx-background-color: #232326;
+}
+
+.split-pane {
+    -fx-background-color: #3d3d42;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: #3d3d42;
+    -fx-padding: 0 1 0 0;
+}

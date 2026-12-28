@@ -15,7 +15,7 @@ Usage: ./og <command>
   oracle           Emacs oracle suite
   fuzz [minutes]   round-trip and edit fuzzing
   bench            performance benchmarks
-  run              run the application
+  run [args]       run the application; --smoke checks the first frame and exits
   package          app image, AOT cache, installer
   corpus <dir>     read-only integrity report on a directory of Org files
 EOF
@@ -34,6 +34,21 @@ usage_error() {
 
 gradle() {
   exec "$root/gradlew" -p "$root" "$@"
+}
+
+# Gradle takes the application arguments as one string and splits it itself. It knows quotes but no
+# escape character, so an argument containing both kinds of quotes cannot be passed.
+run_app() {
+  [ $# -gt 0 ] || gradle --quiet --console=plain :app:run
+  line=
+  for arg in "$@"; do
+    case $arg in
+      *\"*\'* | *\'*\"*) usage_error "argument with both kinds of quotes: $arg" ;;
+      *\"*) line="$line '$arg'" ;;
+      *) line="$line \"$arg\"" ;;
+    esac
+  done
+  gradle --quiet --console=plain :app:run --args="$line"
 }
 
 not_implemented() {
@@ -78,7 +93,7 @@ case $command in
   oracle) not_implemented oracle M0-T09 ;;
   fuzz) not_implemented fuzz M1-T09 ;;
   bench) not_implemented bench M1-T10 ;;
-  run) not_implemented run M0-T02 ;;
+  run) run_app "$@" ;;
   package) not_implemented package M0-T03 ;;
   corpus) not_implemented corpus M1-T11 ;;
   help | -h | --help) usage ;;
