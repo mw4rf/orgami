@@ -33,10 +33,13 @@ hook checks the working tree, not the commits being pushed.
 
 Versions are pinned in `gradle/libs.versions.toml`, locked in the `*.lockfile` files and
 verified by checksum. After an approved change (`plan/DEPENDENCIES.md`), regenerate both, with
-an empty Gradle home so that no artifact is missed:
+an empty Gradle home so that no artifact is missed. The `dependencies` tasks resolve the
+configurations that `check` does not; without them their lock state is lost:
 
 ```
-GRADLE_USER_HOME=$(mktemp -d) ./gradlew check --write-locks --write-verification-metadata sha256
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew check :dependencies :org-core:dependencies \
+  :store:dependencies :engine:dependencies :app:dependencies :cli:dependencies \
+  :oracle:dependencies --rerun-tasks --write-locks --write-verification-metadata sha256
 ```
 
 Review the diff of `gradle/verification-metadata.xml`.
