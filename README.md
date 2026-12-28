@@ -18,11 +18,13 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og check` | format check, compile all modules with `-Werror`, unit tests |
 | `./og test [:module]` | tests of all modules or one, for example `./og test :store` |
 | `./og run [args]` | run the application |
+| `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache |
+| `./og package measure [runs]` | startup times of that image and of the plain JVM, 10 runs per condition by default |
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
 
-`oracle`, `fuzz`, `bench`, `package` and `corpus` are reserved: they fail with the
-identifier of the task that will implement them.
+`oracle`, `fuzz`, `bench` and `corpus` are reserved: they fail with the identifier of the task
+that will implement them.
 
 ### Options of `./og run`
 
@@ -31,6 +33,17 @@ identifier of the task that will implement them.
 | `--smoke` | show the window, print one line about the first rendered frame, exit (0 on success) |
 | `--stage=extended` | header bar in the title bar (default; standard title bar where unsupported) |
 | `--stage=decorated` | standard title bar |
+
+### Packaging
+
+`./og package` runs on macOS only and writes only under `app/build/package`. It opens the
+application window briefly three times (once to train the cache, twice to check the result), so it
+needs a logged-in session; the screen may be locked. The image is signed ad hoc, for this machine:
+with a JDK from Homebrew, some of its libraries still refer to Homebrew packages.
+
+For representative figures from `./og package measure`, keep the display on and the machine idle.
+The output says whether the display was active. Each run is a new process; the files are already in
+the file cache.
 
 ## Pre-push hook
 

@@ -48,3 +48,5 @@ application {
     // JavaFX loads its native libraries itself; without this the JDK prints a warning.
     applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
+
+apply(from = "packaging/packaging.gradle.kts")

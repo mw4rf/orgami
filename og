@@ -16,7 +16,9 @@ Usage: ./og <command>
   fuzz [minutes]   round-trip and edit fuzzing
   bench            performance benchmarks
   run [args]       run the application; --smoke checks the first frame and exits
-  package          app image, AOT cache, installer
+  package          macOS app image with its AOT cache, started once with and once without it
+  package measure [runs]
+                   startup times of the last app image (default: 10 runs per condition)
   corpus <dir>     read-only integrity report on a directory of Org files
 EOF
 }
@@ -49,6 +51,17 @@ run_app() {
     esac
   done
   gradle --quiet --console=plain :app:run --args="$line"
+}
+
+package_app() {
+  case ${1-} in
+    '') gradle :app:packageApp ;;
+    measure)
+      [ $# -le 2 ] || usage_error "expected: package measure [runs]"
+      gradle --quiet --console=plain :app:measureStartup "-Pruns=${2-10}"
+      ;;
+    *) usage_error "expected: package, or package measure [runs]" ;;
+  esac
 }
 
 not_implemented() {
@@ -94,7 +107,7 @@ case $command in
   fuzz) not_implemented fuzz M1-T09 ;;
   bench) not_implemented bench M1-T10 ;;
   run) run_app "$@" ;;
-  package) not_implemented package M0-T03 ;;
+  package) package_app "$@" ;;
   corpus) not_implemented corpus M1-T11 ;;
   help | -h | --help) usage ;;
   *) usage_error "unknown command: $command" ;;
