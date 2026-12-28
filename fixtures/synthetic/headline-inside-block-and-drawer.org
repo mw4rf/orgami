@@ -1,0 +1,10 @@
+* TODO First heading
+#+begin_example
+Text of the block.
+** This line starts an entry
+#+end_example
+
+:NOTES:
+Text of the drawer.
+*** This line starts an entry too
+:END:

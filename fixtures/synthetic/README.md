@@ -14,6 +14,7 @@ Small Org files written for the tests.
 |---|---|
 | `byte-order-mark.org` | starts with a UTF-8 byte order mark |
 | `crlf-line-endings.org` | every line ends with `\r\n` |
+| `headline-inside-block-and-drawer.org` | headline-like lines between `#+begin_` and `#+end_`, and in a drawer |
 | `mixed-line-endings.org` | lines ending with `\r\n` and with `\n`, and a `\r` inside a line |
 | `no-final-newline.org` | the last line has no newline |
 
