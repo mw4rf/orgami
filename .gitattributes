@@ -1,4 +1,3 @@
-# Only build and source files are listed: Org files must never have their line endings converted.
 *.java text eol=lf
 *.kts text eol=lf
 /og text eol=lf
@@ -6,3 +5,10 @@
 /.githooks/* text eol=lf
 *.bat text eol=crlf
 *.jar binary
+
+# Org files and fixtures are bytes: git must never convert their line endings, on any platform.
+# These rules come last because the last matching line wins.
+*.org -text
+*.org_archive -text
+/fixtures/** -text
+/plan/examples/** -text

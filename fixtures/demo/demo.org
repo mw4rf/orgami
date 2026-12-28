@@ -1,0 +1,1535 @@
+#+title: ALBA
+#+CATEGORY: ALBA
+#+STARTUP: show2levels
+
+* CNALBA
+:PROPERTIES:
+:ID:       9e0ccfbc-847e-4e1f-a0fb-28f66932bd9e
+:CATEGORY: CNALBA
+:END:
+** Conseil
+:PROPERTIES:
+:ID:       802b598e-7d31-44b5-a5fe-b170172b945c
+:PELIKAN_CASE_ID: 2398ca29-e830-4464-aa6e-30fe7b989c84
+:CATEGORY: CNALBA-Conseil
+:END:
+*** FACTURER Dossier BELMONT - Etude des pièces et visioconférence :recherches:
+CLOSED: [2026-10-22 Thu 16:57]
+:PROPERTIES:
+:PELIKAN_BILLING_DESCRIPTION: Dossier BELMONT - Etude des pièces et visioconférence
+:BILL_TIME: 2
+:PELIKAN_BILLING_LABEL: Visioconférence
+:ID:       afe7d4a1-baa1-4d7e-bf9e-af4c25149a9d
+:END:
+*** DONE Visioconférence FNEALBA :visio:
+CLOSED: [2026-09-09 Wed 13:14] SCHEDULED: <2026-09-09 Wed 12:30-14:00>
+:PROPERTIES:
+:ID:       377476d2-6c9e-418d-8062-4a7d39616caa
+:BILL_TIME: 0.5
+:PELIKAN_BILLING_LABEL: Visioconférence
+:PELIKAN_BILLING_DESCRIPTION: Visioconférence sur la stratégie pour mise à pied conservatoire cadre dirigeant
+:END:
+*** DONE Consultation sur les accords sur l'intéressement
+CLOSED: [2026-09-15 Tue 12:07] DEADLINE: <2026-09-14 Mon> SCHEDULED: <2026-09-09 Wed>
+:PROPERTIES:
+:ID:       07f9f272-a050-41fe-8d01-80da0be9d809
+:PELIKAN_BILLING_LABEL: Consultation
+:PELIKAN_BILLING_DESCRIPTION: Consultation FNEALBA sur les accords relatifs à l'intéressement
+:BILL_TIME: 6
+:END:
+*** DONE Visioconférence - Accords intéressement :visio:
+CLOSED: [2026-09-09 Wed 12:11] SCHEDULED: <2026-09-09 Wed 11:00-12:00>
+:PROPERTIES:
+:ID:       5ee89bcd-cd6e-4c36-ad26-cd9e444da752
+:BILL_TIME: 1
+:PELIKAN_BILLING_LABEL: Visioconférence
+:PELIKAN_BILLING_DESCRIPTION: Visioconférence sur les accords relatifs à l'intéressement
+:END:
+*** DONE Visioconférence et note écrite sur les relations DG / Président d'une agence locale
+CLOSED: [2026-08-25 Tue 10:26]
+:PROPERTIES:
+:PELIKAN_BILLING_DESCRIPTION: Analyse des relations DG / Président d'une agence locale : visioconférence du 11 août et note du 25 août.
+:PELIKAN_BILLING_LABEL: Consultation
+:BILL_TIME: 5
+:ID:       f142c3d4-20d7-47ec-8b50-2c1a3d995343
+:END:
+*** DONE Courrier de circularisation au comptable (Auditex)
+CLOSED: [2026-02-07 Sat 09:02]
+:PROPERTIES:
+:ID:       36e0c2f4-97a1-493b-a09e-f6c9078f7fab
+:END:
+*** DONE Visio
+CLOSED: [2026-01-11 Sun 20:40] SCHEDULED: <2025-10-08 Wed 14:00-15:00>
+:PROPERTIES:
+:ID:       06bb53cc-55d6-4a48-aa86-c6ce3cec16ca
+:END:
+*** ONGOING CNALBA - ALBA Rhône
+:PROPERTIES:
+:ID:       c2c42dca-bfab-43ca-a8dd-a97c702700c7
+:END:
+**** FACTURER Visioconférence du 2 décembre :visio:
+CLOSED: [2026-12-04 Fri 16:49] SCHEDULED: <2026-12-02 Wed>
+:PROPERTIES:
+:ID:       27ad2ae1-13d9-4a52-a7f3-48faa502de67
+:BILL_TIME: 1
+:PELIKAN_BILLING_LABEL: Visioconférence
+:PELIKAN_BILLING_DESCRIPTION: Visioconférence du 2 décembre sur le dossier ALBA RHO
+:END:
+**** FACTURER Visioconférence du 1er décembre :visio:
+CLOSED: [2026-12-04 Fri 16:49] SCHEDULED: <2026-12-01 Tue>
+:PROPERTIES:
+:ID:       8e05e090-2139-4f40-9dd2-3c8709b154fc
+:BILL_TIME: 1
+:PELIKAN_BILLING_LABEL: Visioconférence
+:PELIKAN_BILLING_DESCRIPTION: Visioconférence du 1er décembre sur le dossier ALBA RHO
+:END:
+**** FACTURER Note de préparation du Président aux auditions de la commission de discipline
+CLOSED: [2026-12-04 Fri 16:49]
+:PROPERTIES:
+:ID:       369ae0b6-1827-4bd7-88b8-f0d6252c5d78
+:BILL_TIME: 2
+:PELIKAN_BILLING_LABEL: Ecritures
+:PELIKAN_BILLING_DESCRIPTION: Note de préparation du Président aux auditions de la commission de discipline (ALBA RHO)
+:END:
+**** FACTURER Visioconférence
+CLOSED: [2026-10-16 Fri 08:08] SCHEDULED: <2026-10-16 Fri>
+:PROPERTIES:
+:PELIKAN_BILLING_DESCRIPTION: Réunion sur le dossier ALBA RHO
+:BILL_TIME: 1
+:PELIKAN_BILLING_LABEL: Visioconférence
+:ID:       94CDFFD3-4600-414D-ACA9-CC688FBA096D
+:END:
+**** FACTURER Rapports circonstanciés pour le Président de l'agence et l'ODT
+CLOSED: [2026-10-16 Fri 08:07]
+:PROPERTIES:
+:BILL_TIME: 10
+:PELIKAN_BILLING_DESCRIPTION: Rapports circonstanciés Castel et Delmas
+:PELIKAN_BILLING_LABEL: Ecritures
+:ID:       7332EC41-C80A-49F4-8629-DF860B0DD4F0
+:END:
+**** DONE Questions complémentaires sur la mise à pied conservatoire
+CLOSED: [2026-09-15 Tue 14:00]
+:PROPERTIES:
+:BILL_TIME: 3
+:PELIKAN_BILLING_DESCRIPTION: Questions complémenires sur les mises à pied et la procédure de licenciement
+:PELIKAN_BILLING_LABEL: Consultation
+:ID:       c171b67f-2812-45f3-8788-f208abd71f33
+:END:
+**** DONE Consultation sur la mise à pied conservatoire de cadres dirigeants d'une agence locale
+CLOSED: [2026-09-11 Fri 11:57] DEADLINE: <2026-09-11 Fri> SCHEDULED: <2026-09-09 Wed>
+:PROPERTIES:
+:ID:       070e7965-cceb-4e7c-bb72-38b1e8e63e48
+:BILL_TIME: 4
+:PELIKAN_BILLING_DESCRIPTION: Consultation sur la mise à pied conservatoire et la procédure de licenciement de deux cadres dirigeants d'une agence locale (ALBA RHO)
+:PELIKAN_BILLING_LABEL: Consultation
+:END:
+** CNALBA - CARVEL
+:PROPERTIES:
+:CATEGORY: CNALBA/CARVEL
+:ID:       775dec9c-472e-44a0-b334-81fd4345e653
+:END:
+*** DONE Suite du licenciement - E-mail 4 févr. 2026 + projet courrier :courrier:
+CLOSED: [2026-02-04 Wed 18:03]
+:PROPERTIES:
+:ID:       b161fed6-387f-4bc9-b399-b2bdb64cb6ae
+:END:
+Le salarié conserve l'accès informatique. Echanges d'e-mails et projet de courrier.
+*** DONE Relecture et modification Projet de lettre de licenciement
+CLOSED: [2026-01-22 Thu 20:19] SCHEDULED: <2026-01-22 Thu>
+:PROPERTIES:
+:ID:       2ede2966-56c0-4c2d-8877-b8af2505c2eb
+:END:
+** CNALBA - DORVAL
+:PROPERTIES:
+:CATEGORY: CNALBA/DORVAL
+:PELIKAN_CASE_ID: 6c6d963f-43d8-4e8c-89da-32119543bcd4
+:ID:       623be75c-7363-4caf-b1d0-189a3e4a87f5
+:END:
+*** Phrase préparatoire
+:PROPERTIES:
+:ID:       d4b0ce63-251e-4673-9cd7-b66af391fbb1
+:END:
+**** DONE RV Visio :client:rdv:visio:PE:
+CLOSED: [2026-04-01 Wed 13:59] SCHEDULED: <2026-03-31 Tue 09:00-10:00>
+:PROPERTIES:
+:ID:       8ae021ab-8771-456c-a9cc-779868b4a0dd
+:BILL_TIME: 1
+:END:
+**** DONE RV Visio :rdv:visio:PE:
+CLOSED: [2026-03-31 Tue 08:16] SCHEDULED: <1970-01-15 Thu>
+:PROPERTIES:
+:ID:       2929e7ed-ceb0-4fe8-bfb2-fd14e8c1a789
+:END:
+**** DONE RV Visio :rdv:visio:PE:
+CLOSED: [2026-03-31 Tue 08:30] SCHEDULED: <2025-11-19 Wed>
+:PROPERTIES:
+:ID:       054497f3-323d-4cd7-9ffd-c0d352f8d70e
+:END:
+**** DONE RV Visio :rdv:visio:PE:
+CLOSED: [2026-03-31 Tue 08:29] SCHEDULED: <2025-10-31 Fri 10:00>
+:PROPERTIES:
+:ID:       62515ce3-e87f-4b5b-bc6e-6a88496b4624
+:END:
+** CNALBA - BELMONT
+:PROPERTIES:
+:ID:       57f59608-6b4b-42d0-8bef-90d93b8dd2aa
+:PELIKAN_CASE_ID: 4ecf70d3-9c47-4eaf-b1a6-e93ca881f080
+:END:
+*** FACTURER Visioconférence CNALBA
+CLOSED: [2026-11-09 Mon 14:46] SCHEDULED: <2026-11-09 Mon>
+:PROPERTIES:
+:BILL_TIME: 3
+:PELIKAN_BILLING_DESCRIPTION: Etude des pièces, révision du projet de courrier, visiconférence
+:PELIKAN_BILLING_LABEL: Consultation
+:ID:       897d4301-3eab-4705-b635-3ac82c36fac6
+:END:
+* ALBA Nord
+:PROPERTIES:
+:CATEGORY: ALBA01
+:ID:       f2933c5a-d6fc-4da8-8602-9257c869a1c5
+:END:
+** ALBA Nord / ESTIENNE MORLAIX
+:PROPERTIES:
+:CATEGORY: ALBA/ESTIENNE
+:ID:       6ae9b3c5-2c31-487c-9a3e-397f49e2af32
+:PELIKAN_CASE_ID: 6d311dec-516f-43f5-92f1-5eddb5e9cf9f
+:END:
+*** CA Lutèce
+:PROPERTIES:
+:PELIKAN_INSTANCE_ID: 5e9d0227-6d66-4271-8f3a-99cf3ff263f6
+:ID:       abafb441-db8f-48d6-bbf9-df346e225a8e
+:END:
+**** DONE Délai pour nos conclusions d'intimé :procédure:délai:
+CLOSED: [2026-10-05 Mon 20:48] DEADLINE: <2026-10-09 Fri>
+:PROPERTIES:
+:ID:       a1cd446d-1b86-4bc3-8ce9-c73dbdfc5e06
+:END:
+
+**** DONE Conclusions d'intimé n°1 evoyées à la Cour d'appel et aux confrères :procédure:
+CLOSED: [2026-10-05 Mon 20:48]
+:PROPERTIES:
+:ID:       FE752228-32AC-415F-AD41-2B1A770D28EF
+:END:
+
+**** DONE Conclusions d'intimé n°1 envoyées à l'ALBA
+CLOSED: [2026-10-05 Mon 09:37]
+:PROPERTIES:
+:ID:       04838C03-8723-441E-B24A-E75B40E4F049
+:END:
+**** DONE Préparer conclusions d'intimé :écritures:
+CLOSED: [2026-10-05 Mon 09:35] DEADLINE: <2026-10-06 Tue> SCHEDULED: <2026-07-14 Tue>
+:PROPERTIES:
+:ID:       855c2389-a033-4c44-8e44-f82cd4641449
+:BILL_TIME: 6
+:PELIKAN_BILLING_DESCRIPTION: Conclusions d'intimé n°1
+:PELIKAN_BILLING_LABEL: Ecritures
+:END:
+**** DONE Conclusions de l'appelante (9 juillet 2026)
+CLOSED: [2026-07-14 Tue 19:11]
+:PROPERTIES:
+:ID:       e6145128-ffe7-488b-a2ba-4a3e228bfeef
+:END:
+**** DONE Constitution en défense pour l'ALBA Nord
+CLOSED: [2026-06-02 Tue 15:13]
+:PROPERTIES:
+:ID:       901d1bc8-5d00-423c-b730-83ec48c6d4ad
+:END:
+**** DONE Déclaration d'appel (Estienne-Morlaix)
+CLOSED: [2026-06-02 Tue 15:13] SCHEDULED: <2026-05-04 Mon>
+:PROPERTIES:
+:ID:       8a69c3c3-26f9-4308-9bad-6d2bf42bbb71
+:END:
+
+*** CPH Valmont
+:PROPERTIES:
+:ID:       0596a108-d927-40e1-9040-5c20a3cdc452
+:END:
+**** DONE Notification du jugement au client
+CLOSED: [2026-04-21 Tue 15:38]
+:PROPERTIES:
+:ID:       5a44253b-26ed-480a-9d5d-8a58bf2778fd
+:END:
+**** DONE Informer le client du délibéré
+CLOSED: [2026-02-13 Fri 09:26]
+:PROPERTIES:
+:ID:       437fc91b-da05-46a7-b833-8428ef1d49a7
+:END:
+**** DONE En attente du délibéré (demande faite)
+CLOSED: [2026-02-13 Fri 09:26] SCHEDULED: <2026-02-12 Thu>
+:PROPERTIES:
+:ID:       ce6823ca-5c21-4854-85c8-77b84a0c5ae9
+:END:
+Dossier gagné : salariée déboutée de toutes ses demandes.
+**** DONE [#B] Demander le délibéré par e-mail :courrier:important:
+CLOSED: [2026-02-12 Thu 21:03] SCHEDULED: <2026-02-12 Thu> DEADLINE: <2026-02-12 Thu>
+:PROPERTIES:
+:ID:       17e4f7b4-a81a-4529-a197-44b340b2d23c
+:END:
+**** DONE Délibéré :procédure:
+CLOSED: [2026-02-12 Thu 21:03] SCHEDULED: <2026-02-12 Thu> DEADLINE: <2026-02-12 Thu>
+:PROPERTIES:
+:ID:       0a86dff7-3136-45ae-a15a-9472a61c2e0a
+:END:
+**** DONE Audience BJ :audience:
+CLOSED: [2025-10-02 Thu 19:28] SCHEDULED: <2025-10-02 Thu 13:30-18:00>
+:PROPERTIES:
+:ID:       3b716240-54d5-4569-855c-105214808b69
+:END:
+**** DONE Clôture :procédure:
+CLOSED: [2025-10-02 Thu 19:28] SCHEDULED: <2025-09-06 Sat>
+:PROPERTIES:
+:ID:       bedab497-2f3e-4031-a3a4-f2b3514e4b24
+:END:
+**** DONE Audience BJ :audience:
+CLOSED: [2025-01-21 Tue 09:17] SCHEDULED: <2025-01-21 Mar 13:30-18:30>
+:PROPERTIES:
+:ID:       1aa95fa6-7b42-4a40-910d-72d1b0c7dc2c
+:END:
+Renvoi demandé, nous l'acceptons.
+**** CANCELLED Ecrire au CPH pour accepter demande de renvoi
+CLOSED: [2025-01-21 Tue 09:16] DEADLINE: <2025-01-20 Lun> SCHEDULED: <2025-01-20 Lun>
+:PROPERTIES:
+:ID:       f6069d40-7d9f-48e4-bb72-c7f1c9764a9e
+:END:
+Accord donné aux confrères.
+
+** ALBA Nord / FERRAND
+:PROPERTIES:
+:CATEGORY: ALBA/FERRAND
+:ID:       4dbd4aa5-a82c-4282-af27-2e2534fd44fe
+:PELIKAN_CASE_ID: 0809b105-313b-4828-8279-de66b290156f
+:END:
+
+*** CPH Valmont
+:PROPERTIES:
+:ID:       b7c3123c-be78-4059-9c38-c8a60f6798ba
+:END:
+**** IMPERATIF Audience BJ :audience:
+SCHEDULED: <2027-02-23 Tue 13:30-18:00>
+:PROPERTIES:
+:ID:       36e40097-1a3f-438b-8d46-e511f44f11d8
+:END:
+**** DONE Demander la date de la nouvelle audience BJ après renvoi
+CLOSED: [2026-08-19 Wed 12:40] SCHEDULED: <2026-06-08 Mon>
+:PROPERTIES:
+:ID:       2a75c754-c161-4ae6-b412-3302cd0e2f16
+:END:
+**** AWAITING Conclusions adverses :procédure:
+:PROPERTIES:
+:ID:       bb5ae451-807c-4096-b565-38a317ee6ee8
+:END:
+**** DONE Audience BJ :audience:PE:
+CLOSED: [2026-05-27 Wed 07:26] SCHEDULED: <2026-05-07 Thu 13:30>
+:PROPERTIES:
+:ID:       2b7c9db8-43ba-4666-88d3-b4f96c1c0a29
+:END:
+**** DONE Conclusions communiquées au confrère :PT:
+CLOSED: [2026-05-04 Mon 18:27]
+:PROPERTIES:
+:ID:       fe5e6405-8665-43b4-a63d-97d918191361
+:END:
+**** DONE [#A] Conclusions en défense (au fond) :écritures:PT:
+CLOSED: [2026-05-02 Sat 09:37] DEADLINE: <2026-05-05 Tue> SCHEDULED: <2026-03-16 Mon>
+:PROPERTIES:
+:ID:       6af12d79-7419-47d7-86a9-efa5c2e48ff9
+:BILL_TIME: 5
+:END:
+:LOGBOOK:
+CLOCK: [2026-03-21 Sat 07:26]--[2026-03-21 Sat 09:13] =>  1:47
+- Clocked out on [2026-03-21 Sat 09:13] \\
+  premier jet
+:END:
+***** DONE Pièces demandées à Hélène Marceau
+CLOSED: [2026-05-02 Sat 09:37]
+:PROPERTIES:
+:ID:       0ae17b77-1bbd-4d25-aea9-fe101fd231b7
+:END:
+***** DONE Projet 1 envoyé à Hélène Marceau
+CLOSED: [2026-03-21 Sat 19:14]
+:PROPERTIES:
+:ID:       6e01ab12-0e97-4278-b745-cc0c2c16e10d
+:END:
+**** DONE Obtenir le jugement du 15 janvier 2026, élucider la question de la caducité
+CLOSED: [2026-03-14 Sat 11:27] SCHEDULED: <2026-02-11 Wed>
+:PROPERTIES:
+:ID:       4f37650f-c7b4-44ce-a8e2-c356012c9eb9
+:END:
+
+Il y a un problème dans la motivation, puisque la caducité a déjà été prononcée...
+
+#+begin_quote
+Le greffe vous indique la décision datée du 15 janvier 2026 (la date de la mise à disposition a été avancée en raison du départ de la présidente de l’audience ) pour les dossiers N° RG 00/0001 et N° RG 00/0002 venus à l’audience BJ du 14 mars 2024 :
+
+PAR CES MOTIFS
+Le Conseil des Prud’hommes, statuant contradictoirement, par jugement mis à disposition au greffe et après en avoir délibéré conformément à la loi,
+Dit n’y avoir lieu à prononcer la caducité du dossier
+Ordonne la jonction des dossiers enregistrés sur sous les numéros, RG 00/00001 et RG 00/00002 ;
+Renvoi l’affaire devant le BJ du 7 mai 2026 à 13h30, pour entendre les parties sur le fond ;
+Dit que la présente mention vaudra convocation des parties à l’audience indiquée ci-dessus ;
+Réserve les dépens et les frais irrépétible de l’instance ;
+#+end_quote
+
+**** DONE Délibéré :procédure:
+CLOSED: [2026-01-12 Mon 11:15] SCHEDULED: <2025-10-09 Thu>
+:PROPERTIES:
+:ID:       7f463615-e339-4549-b32d-230efd217f0f
+:END:
+**** DONE Délibéré :procédure:
+CLOSED: [2024-12-21 Sat 10:26] SCHEDULED: <2024-11-07 Thu>
+:PROPERTIES:
+:ID:       2029b51e-6a14-4526-9e41-8b3618d2f3b2
+:END:
+** ALBA Nord / GARANCE
+:PROPERTIES:
+:CATEGORY: ALBA/GARANCE
+:ID:       1156d965-3102-4a32-8cec-ea9608910e88
+:END:
+*** Cassation
+:PROPERTIES:
+:ID:       9bed7620-6dcc-4903-9dae-9252f15fab33
+:END:
+En cours.
+*** DONE CA Lutèce
+CLOSED: [2025-06-04 Wed 11:29]
+:PROPERTIES:
+:ID:       45b95d5b-6224-45aa-8abc-216dc5e8c6cc
+:END:
+**** DONE DPL à envoyer à la cour d'appel
+CLOSED: [2024-11-10 Sun 22:04] SCHEDULED: <2024-11-06 Wed>
+:PROPERTIES:
+:ID:       b228209c-fce4-4ed8-8dda-774585718fac
+:END:
+**** DONE Audience Plaidoiries :audience:
+CLOSED: [2024-12-01 Sun 20:10] SCHEDULED: <2024-11-28 Thu 13:30-17:00>
+:PROPERTIES:
+:ID:       2b44a8da-b4b5-4e02-b881-d27a058d76d0
+:END:
+v. [[20240402 Garance]]
+** ALBA Nord / HERVIEU LOMBARD
+:PROPERTIES:
+:CATEGORY: ALBA/HERVIEU
+:ID:       0b17c2e8-f784-4fea-a481-52473a444afc
+:END:
+*** CA Lutèce
+:PROPERTIES:
+:ID:       e3006284-8f3a-4db2-ba10-984fd6ff9827
+:END:
+Pôle 4 chambre 2
+En attente de FACTURER Transmettre conclusions adverses n°3 au client + note de synthèse :client:
+CLOSED: [2025-06-16 Mon 15:03] DEADLINE: <2025-06-20 Fri> SCHEDULED: <2025-06-16 Mon>
+:PROPERTIES:
+:DURATION: 60
+:END:
+1 heure
+**** TODO Se constituer devant la cour d’appel de Lutèce :procédure:
+SCHEDULED: <2026-12-04 Fri>
+:PROPERTIES:
+:ID:       647b58d8-a993-48ea-8efd-d56c3fcdcd96
+:END:
+**** EVENT Conclusions adverses n°3 :procédure:
+:PROPERTIES:
+:ID:       c94fa7b5-5a95-406c-8fe7-83558bfe6d64
+:END:
+** ALBA Nord / LES TILLEULS
+:PROPERTIES:
+:CATEGORY: ALBA01/LESTILLEULS
+:ID:       2f766e6a-5a7a-421b-a106-3ec78c383d25
+:END:
+*** Expertise
+:PROPERTIES:
+:ID:       1425c9f2-18ae-4a86-bcb1-9076fff5c371
+:END:
+**** DONE Compte-rendu au client de la réunion d'expertise
+CLOSED: [2026-02-18 Wed 06:11]
+:PROPERTIES:
+:ID:       533e8f49-266d-4c22-84ee-feb0400c2a4d
+:END:
+**** DONE Première réunion d'expertise
+CLOSED: [2026-02-18 Wed 06:11] SCHEDULED: <2026-02-17 Tue 10:00-12:00>
+:PROPERTIES:
+:ID:       76159235-be2c-4a68-8b86-a0fe7bbaf0b5
+:END:
+Facturer 3 heures
+**** DONE Echanges de mails pour fixer la première réunion d'expertise
+CLOSED: [2026-01-23 Fri 10:39]
+:PROPERTIES:
+:ID:       38aeda2e-e929-4901-90ed-eb8aaf1a7b0a
+:END:
+*** TJ Clairval - Référé-expertise
+:PROPERTIES:
+:ID:       af912f75-1dd5-4f39-86d3-e890d46636da
+:END:
+**** DONE Délibéré
+CLOSED: [2025-09-02 Tue 12:25] DEADLINE: <2025-08-26 Tue> SCHEDULED: <2025-08-26 Tue>
+:PROPERTIES:
+:ID:       dfc400cd-307f-438a-b67f-40d0ae9ba8f5
+:END:
+**** DONE Audience de référé :audience:
+CLOSED: [2025-07-22 Tue 11:50] SCHEDULED: <2025-07-22 Tue 09:30-12:00>
+:PROPERTIES:
+:ID:       e1fda71c-369a-4fcf-a2fb-96cf6447666d
+:END:
+**** DONE Communiquer conclusions en défense
+CLOSED: [2025-07-18 Fri 09:35] SCHEDULED: <2025-07-17 Thu> DEADLINE: <2025-07-21 Mon>
+:PROPERTIES:
+:ID:       78e396c3-845f-4f62-822d-1e4326b191a9
+:END:
+**** DONE [#A] Conclusions en défense :écritures:
+CLOSED: [2025-07-16 Wed 17:11] DEADLINE: <2025-07-12 Sat> SCHEDULED: <2025-07-03 Thu>
+:PROPERTIES:
+:ID:       26b4a448-6f30-4ba0-9da7-57d389f7130a
+:END:
+**** DONE Constitution en défense
+CLOSED: [2025-07-09 Wed 19:54]
+:PROPERTIES:
+:ID:       5b8ef246-570a-4e2f-971c-2936d87e6356
+:END:
+**** DONE Demander les pièces demandeur :procédure:
+CLOSED: [2025-07-04 Fri 16:04] DEADLINE: <2025-07-05 Sat> SCHEDULED: <2025-07-03 Thu>
+:PROPERTIES:
+:ID:       52e08a1e-f979-4c39-bed5-8a1fc8dda486
+:END:
+**** DONE Réception assignation et dossier client
+CLOSED: [2025-07-03 Thu 10:16]
+:PROPERTIES:
+:ID:       5d78362f-7976-48f9-9177-3f09e98b4e3c
+:END:
+** ALBA Nord / JOUVET
+:PROPERTIES:
+:CATEGORY: ALBA/JOUVET
+:ID:       32cb8886-1319-43ab-ab80-e5340110a18d
+:END:
+*** Appel
+:PROPERTIES:
+:ID:       381e6e70-cab1-4529-9725-498b9acf35ac
+:END:
+**** DONE Délai pour nos conclusions d'intimé :procédure:
+CLOSED: [2026-01-12 Mon 11:15] DEADLINE: <2025-10-21 Tue>
+:PROPERTIES:
+:ID:       854efe49-2576-49eb-8b9e-8bf0b44fa359
+:END:
+**** DONE Conclusions d'intimé en attente de validation client
+CLOSED: [2026-01-19 Mon 19:58]
+:PROPERTIES:
+:ID:       62f191eb-8821-4c9e-8704-003b3185a143
+:END:
+**** DONE FACTURER [#A] Préparer conclusions d'intimé
+CLOSED: [2026-01-17 Sat 11:05] DEADLINE: <2025-10-16 Thu> SCHEDULED: <2025-08-18 Mon>
+:PROPERTIES:
+:ID:       aa792976-c057-423b-9e13-1c53e47c5496
+:END:
+**** CANCELLED Résumé et analyse conclusions d'appelant pour le client
+CLOSED: [2025-08-22 Fri 13:02]
+:PROPERTIES:
+:ID:       9e760826-bc96-4295-ba15-8575b5dc60a2
+:END:
+**** DONE Conclusions adverses appelant = 21 juillet 2025
+CLOSED: [2025-07-22 Tue 07:54]
+:PROPERTIES:
+:ID:       6d38a589-0ec6-459d-a688-94555cd38381
+:END:
+**** DONE Déclaration d'appel adverse = 31 mai 2025
+CLOSED: [2025-07-22 Tue 07:54]
+:PROPERTIES:
+:ID:       c2845804-0d9b-470c-b40f-7a8a58dd5e02
+:END:
+** ALBA Nord / Expertise CSE :important:
+:PROPERTIES:
+:CATEGORY: ALBA01/ENQUETE_CSE
+:PELIKAN_CASE_ID: 23f11393-12dd-4c55-bd1d-e1a4046289d0
+:ID:       19b69933-a3ee-44ea-9314-b071b70c52fb
+:END:
+*** TJ Valmont - Instance
+:PROPERTIES:
+:ID:       a9a58eba-fb8f-4063-85fc-221964c46d38
+:END:
+**** DONE Délibéré :procédure:
+CLOSED: [2026-11-20 Fri 07:23] SCHEDULED: <2026-11-13 Fri>
+:PROPERTIES:
+:ID:       149A6EDE-9EC8-4246-BD3C-28F5B1EC4C70
+:END:
+**** FACTURER Audience de plaidoiries :audience:important:PE:
+CLOSED: [2026-10-08 Thu 19:07] SCHEDULED: <2026-10-08 Thu 14:30-18:30>
+:PROPERTIES:
+:ID:       0bff2a53-da34-45ac-8d84-035b62505f82
+:BILL_TIME: 6
+:PELIKAN_BILLING_LABEL: Audience
+:PELIKAN_BILLING_DESCRIPTION: Préparation du dossier de plaidoirie et audience du 8 octobre 2026
+:END:
+**** DONE Conclusions en réponse envoyées au confrère et au tribunal le 6 octobre 2026
+CLOSED: [2026-10-06 Tue 21:58]
+:PROPERTIES:
+:ID:       75783D73-33A7-4A07-9A69-C5E5CDD63C1D
+:END:
+**** FACTURER Conclusions en réponse
+CLOSED: [2026-10-06 Tue 21:58] DEADLINE: <2026-09-16 Wed> SCHEDULED: <2026-09-07 Mon>
+:PROPERTIES:
+:ID:       cebfc2a4-fc09-4dac-85d2-2034ea6db91a
+:PELIKAN_BILLING_LABEL: Ecritures
+:PELIKAN_BILLING_DESCRIPTION: Analyses des pièces et conclusions en réponse
+:BILL_TIME: 8
+:END:
+**** DONE Intégrer observations de Julien Perrot aux conclutions
+CLOSED: [2026-10-06 Tue 21:58]
+:PROPERTIES:
+:ID:       1c7fc9d4-7bc4-4909-a88d-e83d599d4671
+:END:
+**** DONE Visioconférence pour préparer la réponse au CSE
+CLOSED: [2026-08-27 Thu 15:27]
+:PROPERTIES:
+:PELIKAN_BILLING_LABEL: Visioconférence
+:PELIKAN_BILLING_DESCRIPTION: Visioconférence du 27 août 2026 pour préparer la réponse au CSE
+:BILL_TIME: 1
+:ID:       46cc6f4e-1cd2-4df0-9ec8-5ea9e9ae079e
+:END:
+**** DONE Analyse conclusions adverses et projet de réponse
+CLOSED: [2026-08-27 Thu 15:27] DEADLINE: <2026-09-09 Wed> SCHEDULED: <2026-08-19 Wed>
+:PROPERTIES:
+:ID:       c1eb0d7a-ed44-463c-9cc9-30b09531e37c
+:PELIKAN_BILLING_LABEL: Ecritures
+:PELIKAN_BILLING_DESCRIPTION: Analyse conclusions et pièces adverses, premier projet de conclusions en réponse
+:BILL_TIME: 5
+:END:
+**** DONE Point Expertise - RV Visio M. Perrot et Hélène Marceau :rdv:visio:
+CLOSED: [2026-09-07 Mon 08:01] SCHEDULED: <2026-08-27 Thu 14:30-15:30>
+:PROPERTIES:
+:ID:       9b740a9e-02b0-44e2-9048-c4e368db348a
+:END:
+**** DONE [#A] Audience de plaidoiries :audience:important:PE:
+CLOSED: [2026-05-21 Thu 14:57] SCHEDULED: <2026-05-21 Thu 13:30-17:30>
+:PROPERTIES:
+:ID:       29df8aa9-68fe-4fb4-8ee2-f6f2f4b76825
+:BILL_TIME: 4
+:END:
+Renvoi au 8 octobre 2026 14h30
+**** DONE [#A] Placer assignation :procédure:PT:
+CLOSED: [2026-05-03 Sun 15:52] SCHEDULED: <2026-01-26 Mon>
+:PROPERTIES:
+:ID:       54ea5aaa-c640-48c4-ba62-c3ef96ac13b0
+:END:
+**** DONE Visioconférence sur l'évolution de la procédure :client:visio:PE:
+SCHEDULED: <2026-04-21 Tue 15:00-16:00>
+:PROPERTIES:
+:ID:       61eb1f2d-75f7-488e-a4b9-088ecc8d3480
+:BILL_TIME: 1
+:END:
+**** DONE Faire délivrer assignation (envoyer SMS à Nicolas Baron) :PT:
+CLOSED: [2026-01-17 Sat 11:01] DEADLINE: <2026-01-18 Sun> SCHEDULED: <2026-01-16 Fri>
+:PROPERTIES:
+:ID:       f0bc4265-4854-4478-b9bd-38b2b9e4d06c
+:END:
+**** DONE Compléter assignation avec les pièces :PT:
+CLOSED: [2026-01-17 Sat 11:01] DEADLINE: <2026-01-18 Sun> SCHEDULED: <2026-01-16 Fri>
+:PROPERTIES:
+:ID:       4c9108b3-8800-4f51-9f7b-386121ede86b
+:END:
+**** DONE Vérifier enregistrement dossier sur RPVA :PT:
+CLOSED: [2026-01-25 Sun 10:54] SCHEDULED: <2026-01-16 Fri>
+:PROPERTIES:
+:ID:       94da8d26-e4cd-4c73-914a-2628cb5fd36a
+:END:
+:LOGBOOK:
+- Rescheduled from "[2026-01-19 Mon]" on [2026-01-16 Fri 11:08]
+:END:
+**** DONE Prise de date par RPVA :PT:
+CLOSED: [2026-01-16 Fri 11:06]
+:PROPERTIES:
+:ID:       6a562deb-788d-414c-be66-de041c2ce49b
+:END:
+Date prise à l'audience de référé - procédure accélérée au fond - pour le 21 mai 2026 à 13h30
+*** DONE Préparation
+CLOSED: [2026-01-25 Sun 11:02]
+:PROPERTIES:
+:ID:       98729ea2-258b-4f3a-a804-f6daa6ef7cea
+:END:
+**** DONE Visioconférence Hélène Marceau & Julien Perrot :visio:PE:
+CLOSED: [2026-01-18 Sun 12:24] SCHEDULED: <2026-01-12 Mon 09:00-10:00>
+:PROPERTIES:
+:ID:       c77b1997-21b4-4fc9-8828-02bdccb00cf1
+:END:
+[[file:../../notes/20260112 ALBA Nord.org::+title: 20260112 Alba Nord][Notes]]
+Facturer : 3-4 heures (visio + préparation assignation)
+** ALBA Nord / KERMADEC DE VAL
+:PROPERTIES:
+:CATEGORY: ALBA01/KERMADEC
+:PELIKAN_CASE_ID: e3866dbf-31ab-49ec-bb5d-91a56ab40ab1
+:ID:       09cbcec3-569c-49e3-b937-fde29c35b577
+:END:
+*** CPH Valmont - Encadrement
+:PROPERTIES:
+:ID:       f6dca3e5-0f81-46c8-861f-0aeb981b4944
+:PELIKAN_INSTANCE_ID: 71d16eb2-324b-440c-897d-9ea3d3c307aa
+:END:
+**** IMPERATIF Audience BJ :audience:
+SCHEDULED: <2027-09-13 Mon 09:00>
+:PROPERTIES:
+:ID:       345a6a50-4d1b-4bc7-979a-7d985f38df1a
+:END:
+Source : courriel de Me Sophie Lenoir du 19 novembre 2026 (10h15).
+**** EVENT Délai pour notre réplique :procédure:délai:
+DEADLINE: <2027-07-16 Fri>
+:PROPERTIES:
+:ID:       c703b649-dd20-4ba1-8018-917a4e938af7
+:END:
+Source : courriel de Me Sophie Lenoir du 19 novembre 2026 (10h15).
+**** EVENT Délai pour la réponse en demande :procédure:délai:
+DEADLINE: <2027-05-07 Fri>
+:PROPERTIES:
+:ID:       4b7b13f0-62a3-4a8d-ac33-0498908f5f6b
+:END:
+Source : courriel de Me Sophie Lenoir du 19 novembre 2026 (10h15).
+**** EVENT Délai pour communiquer nos pièces :procédure:délai:
+DEADLINE: <2027-04-16 Fri>
+:PROPERTIES:
+:ID:       d71280a1-b404-4cd5-8e29-76b3c6307d7d
+:END:
+Source : courriel de Me Sophie Lenoir du 19 novembre 2026 (10h15).
+**** EVENT Délai pour communication des pièces de la demanderesse :procédure:délai:
+DEADLINE: <2027-02-14 Sun>
+:PROPERTIES:
+:ID:       acf535aa-c1a0-4c05-80d3-d718d44072a9
+:END:
+Source : courriel de Me Sophie Lenoir du 19 novembre 2026 (10h15).
+**** FACTURER Audience BCO :audience:
+CLOSED: [2026-11-19 Thu 10:15] DEADLINE: <2026-11-19 Thu 09:00-12:00>
+:PROPERTIES:
+:ID:       dc07f949-5efe-4cb5-ab0d-062eda45e36a
+:BILL_TIME: 3
+:PELIKAN_BILLING_LABEL: Audience
+:PELIKAN_BILLING_DESCRIPTION: Première audience devant le bureau de conciliation et d'orientation du 19 novembre 2026
+:END:
+Convocation du 19 juin 2026 : salle B, CPH Valmont, 1 avenue de la République (n° d'affaire 2026-00012345).
+Renvoi au BJ du 13 septembre 2027 à 9h, avec calendrier de procédure (courriel de Me Lenoir du 19 novembre 2026).
+La consœur propose de reprendre contact en vue d'une éventuelle transaction.
+**** FACTURER Premier projet de conclusions en défense
+CLOSED: [2026-11-19 Thu 14:39]
+:PROPERTIES:
+:PELIKAN_BILLING_DESCRIPTION: Analyse des pièces et projet V1 de conclusions en défense
+:PELIKAN_BILLING_LABEL: Ecritures
+:BILL_TIME: 5
+:ID:       4AB04C71-8E1A-4D35-BAF4-52AA3ABB82F6
+:END:
+**** DONE Envoyer à Hélène demandes de pièces et questions
+CLOSED: [2026-08-19 Wed 15:12] SCHEDULED: <2026-08-19 Wed>
+:PROPERTIES:
+:ID:       2aa25f83-f58d-4c5d-9eec-006fc5cdc37c
+:PELIKAN_BILLING_LABEL: Correspondances
+:PELIKAN_BILLING_DESCRIPTION: Première analyse, questions et demandes de pièces
+:BILL_TIME: 3
+:END:
+**** DONE Préparer stratégie - Contacter Hélène Marceau pour discuter du dossier
+CLOSED: [2026-08-19 Wed 13:33] SCHEDULED: <2026-08-06 Thu>
+:PROPERTIES:
+:ID:       bb9cade6-a440-4314-9c05-282cf4eca100
+:END:
+**** DONE Convocation au BCO (faite le 19 juin 2026)
+CLOSED: [2026-07-16 Thu 12:08]
+:PROPERTIES:
+:ID:       2fa30506-233e-4a64-ba4b-89f22ef3e3ce
+:END:
+**** DONE Requête introductive d'instance du 20 mars 2026
+CLOSED: [2026-07-16 Thu 12:08]
+:PROPERTIES:
+:ID:       eb37412d-3209-48e3-b3a0-95603ab8fbe6
+:END:
+** ALBA Nord / LAVERGNE MOREL
+:PROPERTIES:
+:PELIKAN_CASE_ID: f845e8dc-4929-4ebf-bb6a-e1583450e5cc
+:ID:       c9f1099a-e7de-4652-ac50-81d164efcf99
+:END:
+*** Plaine pénale
+:PROPERTIES:
+:PELIKAN_INSTANCE_ID: 32ba626e-7a18-4376-8e9f-e483eff8e427
+:ID:       b1be773d-6b05-42f2-9841-8fea178eb354
+:END:
+**** FACTURER Projet V1 de plainte envoyée au client + courrier d'accompagnement
+CLOSED: [2026-10-25 Sun 22:47]
+:PROPERTIES:
+:BILL_TIME: 4
+:PELIKAN_BILLING_LABEL: Ecritures
+:PELIKAN_BILLING_DESCRIPTION: Projet de plainte V1
+:ID:       CEDDAFA2-1861-4586-9306-89377AED268A
+:END:
+**** DONE Préparer une plainte pénale / Se joindre à la plainte de l'ordre professionnel
+CLOSED: [2026-10-25 Sun 22:46] SCHEDULED: <2026-08-19 Wed>
+:PROPERTIES:
+:ID:       ee7087ca-4179-4c4c-a258-b2752bf581da
+:END:
+** Conseil
+:PROPERTIES:
+:CATEGORY: ALBA01-Conseil
+:PELIKAN_CASE_ID: a7ca4c5c-0c13-4e1b-b6b7-b34c8a08fcd6
+:ID:       5f718a27-8b77-4387-961a-bafe25cee257
+:END:
+*** DONE Visioconférence point sur les dossiers en cours :visio:
+SCHEDULED: <2026-08-19 Wed>
+:PROPERTIES:
+:PELIKAN_BILLING_LABEL: Visioconférence
+:PELIKAN_BILLING_DESCRIPTION: Visioconférence et préparation
+:BILL_TIME: 3
+:ID:       a17dd65d-0faf-4362-a379-ca6820f3af54
+:END:
+[[id:05b99256-305d-4aaf-9f3e-2ee962ccf015][20260819 Alba Nord]]
+
+*** DONE Analyse sur un salarié dont une autorisation administrative a expiré et placé en arrêt pour AT
+CLOSED: [2026-07-14 Tue 08:27]
+:PROPERTIES:
+:ID:       DF682BC1-E5F1-4396-ABE4-374BF1A79AA1
+:BILL_TIME: 1
+:PELIKAN_BILLING_LABEL: Correspondances
+:PELIKAN_BILLING_DESCRIPTION: Analyse concernant un salarié en AT dont une autorisation administrative a expiré
+:END:
+*** DONE Analyse sur un salarié ayant utilisé le numéro de téléphone d'une salariée GIPS en violation RGPD
+CLOSED: [2026-06-08 Mon 10:52]
+:PROPERTIES:
+:ID:       ac88d0e2-437a-4ced-ba06-18cff56bbf84
+:BILL_TIME: 2
+:END:
+*** DONE Consultation sur un salarié radié de son ordre professionnel et sorti des effectifs
+CLOSED: [2026-05-29 Fri 20:27]
+:PROPERTIES:
+:ID:       d02618b2-fe11-4309-944e-883b2ff703cd
+:BILL_TIME: 2
+:END:
+Facturer 2 heures
+* ALBA Val de Brume
+:PROPERTIES:
+:CATEGORY: ALBA02
+:ID:       180169e9-043b-4ebf-83ae-4d85c781d642
+:END:
+** ALBA VDB / NOGARET
+:PROPERTIES:
+:CATEGORY: ALBA02/NOGARET
+:ID:       1e9016f1-851a-4640-b737-cad02d93aa1b
+:END:
+
+*** DONE CPH Beaulieu
+CLOSED: [2025-06-03 Tue 12:31]
+:PROPERTIES:
+:ID:       ea651a95-e80f-4708-b99a-2f4ba72a0a6f
+:END:
+**** DONE Délibéré :procédure:
+CLOSED: [2024-10-23 Wed 22:28] SCHEDULED: <2024-10-22 Tue>
+:PROPERTIES:
+:ID:       3e7e675b-8508-43e4-b4cb-971b85bd56d8
+:END:
+
+** ALBA VDB / ORSINI
+:PROPERTIES:
+:CATEGORY: ALBA-VDB/ORSINI
+:ID:       94af4eb8-6735-4dd4-828c-7c4d9d9a324a
+:END:
+*** Licenciement
+:PROPERTIES:
+:ID:       f1924751-2465-402f-9264-9b0154234eb7
+:END:
+**** DONE E-mail réponse à diverses questions sur la procédure de licenciement :courrier:
+CLOSED: [2026-02-04 Wed 18:04]
+:PROPERTIES:
+:ID:       f1775c82-7cc9-4718-95f1-ccc40a8ad740
+:END:
+*** Négociations
+:PROPERTIES:
+:ID:       aadcc6f3-0e4a-436f-8f40-09003534e4ba
+:END:
+**** DONE Soumettre offre consoeur à l'ALBA et réponse consoeur
+CLOSED: [2026-01-12 Mon 11:15] SCHEDULED: <2025-10-03 Fri>
+:PROPERTIES:
+:ID:       3278c4c2-c1b1-47d3-ac4d-6698cf4aaf94
+:END:
+*** Première analyse dossier
+:PROPERTIES:
+:ID:       8301e35d-ce2e-46c0-9070-9501074a75c7
+:END:
+**** DONE Correction de la lettre de blâme et corresponsances
+CLOSED: [2025-08-20 Wed 12:12]
+:PROPERTIES:
+:ID:       981ea02e-1512-4ca2-accb-3e7c13528495
+:END:
+**** DONE Réponse mail client
+CLOSED: [2025-07-27 Sun 08:38]
+:PROPERTIES:
+:ID:       b63b3587-fdc4-427d-8f3a-8ace3031a70e
+:END:
+**** DONE Analyse enquête interne
+CLOSED: [2025-06-14 Sat 16:37] SCHEDULED: <2025-06-12 Thu>
+:PROPERTIES:
+:ID:       d3fc2a58-392c-4871-a6e9-90bbc0a7af1d
+:END:
+** ALBA VDB / PRADELLE
+:PROPERTIES:
+:CATEGORY: ALBA-VDB/PRADELLE
+:PELIKAN_CASE_ID: 5dd7f0b8-156a-4d51-88a1-f374d6b7ecac
+:ID:       e2b136d4-873d-4a4e-a01d-b7cb996e9db1
+:END:
+*** CPH Montclar
+:PROPERTIES:
+:ID:       c13f91e0-04d1-4931-979c-ea9c9af7d6c6
+:END:
+**** DONE Audience BCO Montclar (pour PV de conciliation) :audience:PE:
+CLOSED: [2026-05-26 Tue 12:06] SCHEDULED: <2026-05-26 Tue 09:00-12:00>
+:PROPERTIES:
+:ID:       1ab0d039-2282-4ead-a519-af820dceb969
+:BILL_TIME: 4
+:END:
+*** Négociations
+:PROPERTIES:
+:ID:       9cfe665d-4858-4259-a951-fb2f4f8e1c53
+:END:
+**** DONE Envoyer projet de PV de conciliation à la consoeur
+CLOSED: [2026-02-26 Thu 07:16] SCHEDULED: <2026-02-23 Mon>
+:PROPERTIES:
+:ID:       001954d7-fc56-499e-88b9-94ef6b8ddecf
+:END:
+**** CANCELLED Relancer ALBA pour feuille de paie rectifiée :client:
+CLOSED: [2026-02-26 Thu 07:17] SCHEDULED: <2026-02-23 Mon>
+:PROPERTIES:
+:ID:       c6e73409-6c3f-41ea-bea1-340643c4a6f7
+:END:
+**** DONE Rédiger PV de conciliation
+CLOSED: [2026-02-23 Mon 22:13]
+:PROPERTIES:
+:ID:       354c84af-705a-4d79-8b35-00d14442abad
+:END:
+Sur le fondement de R1454-10 CT
+**** DONE Echanges sur le solde de tout compte et la portabilité de la mutuelle
+CLOSED: [2026-02-18 Wed 06:35]
+:PROPERTIES:
+:ID:       dc72f7a5-b041-44b4-bcb0-2521547c790d
+:END:
+**** DONE Echanges e-mails à propos du solde de tout compte
+CLOSED: [2026-02-11 Wed 18:16]
+:PROPERTIES:
+:ID:       c38f94f7-9c7d-414d-85bf-37876d0e2ea9
+:END:
+**** DONE Répondre au courrier de la consoeur
+CLOSED: [2026-02-09 Mon 14:06] SCHEDULED: <2026-02-07 Sat>
+:PROPERTIES:
+:ID:       18a835aa-fe05-414a-bba9-da805cba50ca
+:END:
+Fait le 9 février 2026
+On accepte les conditions du salarié tout en exigent la formalisation de l'accord devant le BCO.
+**** DONE Validation proposition de négociation avec le client :client:
+CLOSED: [2026-02-09 Mon 14:06] SCHEDULED: <2026-02-07 Sat>
+:PROPERTIES:
+:ID:       6df73a08-50f5-486b-a1f4-de43cebc9425
+:END:
+*** Phase préparatoire
+:PROPERTIES:
+:ID:       f259cd96-7e29-47a3-92ec-80ddfd6eae00
+:END:
+**** DONE Mail de réponse au client sur les négociations :client:courrier:
+CLOSED: [2026-02-07 Sat 10:22]
+:PROPERTIES:
+:ID:       90fd9a0d-dc5e-496f-b767-aacdf1d6fea7
+:END:
+**** DONE Visioconférence + analyse :visio:
+CLOSED: [2026-01-26 Mon 12:45]
+:PROPERTIES:
+:ID:       e55738f0-2ab2-49c3-aee2-2292141725e2
+:END:
+**** DONE Visioconférence début dossier :visio:
+CLOSED: [2026-01-26 Mon 12:45] SCHEDULED: <2026-01-22 Thu>
+:PROPERTIES:
+:ID:       505edfca-4e1f-4e1d-b022-0c8f8c0831c3
+:END:
+[[file:../../notes/20260122 ALBA VDB Pradelle.org][Note préparatoire]] 
+** ALBA VDB / QUENTIN (/ROUVIER)
+:PROPERTIES:
+:ID:       48bb75c3-3840-432b-9663-c7225a766e3e
+:END:
+*** Enquête
+:PROPERTIES:
+:ID:       addbc961-823a-44f8-b166-6f76628510e3
+:END:
+**** DONE Analyse / e-mail sur stratégie et communication
+CLOSED: [2026-02-25 Wed 10:38]
+:PROPERTIES:
+:ID:       406e5bca-5a80-4893-84c6-7d97106d33e7
+:END:
+**** DONE Visioconférence pour déterminer la stratégie
+CLOSED: [2026-02-19 Thu 11:41]
+:PROPERTIES:
+:ID:       237968b0-33c4-41a5-9ff1-9cdfb549b85d
+:END:
+1 heure
+**** DONE Première consultation sur 2 stratégies alternatives
+CLOSED: [2026-02-18 Wed 07:11]
+:PROPERTIES:
+:ID:       33e9d60a-e281-448f-b247-21ebc2034b09
+:END:
+1 heure
+Mail du 18 février 2026 8h13
+** ALBA VDB / SAUVAGE
+:PROPERTIES:
+:CATEGORY: ALBA-VDB/SAUVAGE
+:PELIKAN_CASE_ID: f2cb2682-5b38-4d20-8f87-30db908e2030
+:ID:       1456cb78-b857-4a72-bb3f-bab2a1af49ca
+:END:
+*** Phase préparatoire
+:PROPERTIES:
+:ID:       0b3848af-5442-4a2f-b0f0-2f83ece3de34
+:END:
+**** DONE Réponse à l'e-mail de saisine, stratégies possibles et conseils :PE:
+CLOSED: [2026-05-18 Mon 08:28] SCHEDULED: <2026-05-18 Mon>
+:PROPERTIES:
+:ID:       cdb28461-6f0f-4685-9eba-77efb383bc13
+:BILL_TIME: 1
+:END:
+[[file:../../notes/20260518 ALBA VDB SAUVAGE.org][E-mail réponse stratégie]]
+** ALBA VDB Conseil
+:PROPERTIES:
+:CATEGORY: ALBA-VDB
+:PELIKAN_CASE_ID: 7e5f4dab-216a-49e9-afd7-1414fa59813b
+:ID:       9087137e-b6d0-4a9a-be65-adab56746d52
+:END:
+*** FACTURER Analyse du dossier Tessier-Aubry et visioconférence du 20 octobre 2026
+CLOSED: [2026-10-20 Tue 15:13]
+:PROPERTIES:
+:BILL_TIME: 2
+:PELIKAN_BILLING_DESCRIPTION: Analyse du dossier Tessier-Aubry et visiconférence du 20 octobre 2026
+:PELIKAN_BILLING_LABEL: Visioconférence
+:ID:       002fb415-92c2-4d62-bcde-e21f8b05d7b6
+:END:
+*** DONE Visioconférence point sur les dossiers :client:visio:PE:
+CLOSED: [2026-05-15 Fri 11:41] SCHEDULED: <2026-04-22 Wed 10:00-11:00>
+:PROPERTIES:
+:ID:       1f15a6d1-e5e0-4a1f-9361-ae02789106a2
+:BILL_TIME: 1
+:END:
+Facturer 1 heure.
+*** DONE Consultation analyse temps de travail :conseil:PE:PT:
+SCHEDULED: <2026-05-15 Fri>
+:PROPERTIES:
+:ID:       2ca3f045-3588-4b3a-ba90-e88dc587ba2a
+:BILL_TIME: 4
+:END:
+Facturer 4 heures.
+Consultation envoyée le 16 mai 2026.
+* ALBA 12 Littoral
+:PROPERTIES:
+:CATEGORY: ALBA03
+:ID:       0022d5ab-56ab-427c-8c1d-5ade4601cbf0
+:END:
+** ALBA Littoral / VASSEUR
+:PROPERTIES:
+:CATEGORY: ALBA/VASSEUR
+:ID:       b7c4cdd6-a67a-414a-856f-c7f96b8fad58
+:END:
+
+*** Données
+:PROPERTIES:
+:ID:       2c30b5d6-6d10-4f2b-b8df-85064c77ec98
+:END:
+**** CPH Port-Aval
+:PROPERTIES:
+:ID:       6974e816-f4b7-4438-9760-0a72e62356c9
+:END:
+Section encadrement
+Adresse: 1 place du Marché 00000 Port-Aval
+***** Greffe
+:PROPERTIES:
+:ID:       ab6ac17d-e807-42dc-aea3-18c39c545d2c
+:END:
+Agnès Picard
+encadrement.cph-portaval@example.org
+section2.cph-portaval@example.org
+01 23 45 67 89
+
+*** Négociations
+:PROPERTIES:
+:ID:       b4241f5f-57c0-4a7f-bf20-67ac0071f006
+:END:
+**** DONE Proposition de rupture conventionnelle
+CLOSED: [2025-06-27 Fri 15:10]
+:PROPERTIES:
+:ID:       69a955df-cfcb-41f5-9eb2-a99ca7e78ebe
+:END:
+Envoyée à la consoeur. Attente de réponse.
+*** CPH Port-Aval
+:PROPERTIES:
+:ID:       9bb5d2e6-6919-4b07-91a2-1b53e8829c5f
+:END:
+**** DONE Délibéré :procédure:
+CLOSED: [2026-01-12 Mon 11:14] SCHEDULED: <2025-09-19 Fri>
+:PROPERTIES:
+:ID:       921dc5a1-d9df-43d3-b3ff-77d51b7451a4
+:END:
+**** DONE Note en délibéré [6/6] :procédure:
+CLOSED: [2025-06-27 Fri 15:09] SCHEDULED: <2025-06-23 Mon> DEADLINE: <2025-06-27 Fri>
+:PROPERTIES:
+:ID:       e9baf87c-268f-4ccf-8c0a-5c35e75c7938
+:END:
+:LOGBOOK:
+- Rescheduled from "[2025-06-26 Thu]" on [2025-06-26 Thu 11:24]
+:END:
+***** DONE Envoyer note en délibéré au CPH et à la consoeur
+CLOSED: [2025-06-27 Fri 15:09] DEADLINE: <2025-07-03 Thu>
+:PROPERTIES:
+:ID:       b85376cc-a5a9-4ebe-80f9-2314d6cad174
+:END:
+***** DONE Attendre réponse client sur le projet de note en délibéré
+CLOSED: [2025-06-27 Fri 15:09] SCHEDULED: <2025-06-26 Thu>
+:PROPERTIES:
+:ID:       d965521d-658d-4947-a74d-e52402da051c
+:END:
+***** DONE Envoyer projet de note en délibéré au client
+CLOSED: [2025-06-26 Thu 14:42]
+:PROPERTIES:
+:ID:       8b698bda-6dd2-41e1-9fa7-1a0b31445811
+:END:
+***** DONE Relancer client sur les documents demandés par le CPH (note en délibéré) :client:
+CLOSED: [2025-06-26 Thu 11:23] DEADLINE: <2025-07-04 Fri> SCHEDULED: <2025-06-27 Fri>
+:PROPERTIES:
+:ID:       81422e0e-b385-48f1-9672-d882fd63ab2b
+:END:
+Rédiger une note en délibéré en produisant :
+***** DONE Entretiens annuels 2017 à 2021 inclus
+CLOSED: [2025-06-26 Thu 14:40]
+:PROPERTIES:
+:ID:       db76f2aa-1ba6-4061-b0bb-bc78b2226203
+:END:
+***** DONE Réglement intérieur de l'entreprise
+CLOSED: [2025-06-26 Thu 14:40]
+:PROPERTIES:
+:ID:       460570a2-1343-4de3-b5e4-c428ed1b6fb0
+:END:
+**** DONE Compte rendu de l'audience du BJ Port-Aval du 20 juin 2025
+CLOSED: [2025-06-20 Fri 18:19]
+:PROPERTIES:
+:ID:       03c70022-2946-443f-a2d1-14c732944a9a
+:END:
+**** DONE Audience BJ Port-Aval :audience:
+CLOSED: [2025-06-20 Fri 18:18] SCHEDULED: <2025-06-20 Fri 14:00-17:00>
+:PROPERTIES:
+:ID:       a365bac7-0376-4e1e-89f0-38bde17cc3b4
+:END:
+**** DONE Audience (BCO ? BJ ?) :audience:
+CLOSED: [2025-06-01 Sun 15:12] SCHEDULED: <2025-05-04 Sun 09:00-12:00>
+:PROPERTIES:
+:ID:       40e596c8-46ef-4ab1-8b55-ceb3b0b7cc27
+:END:
+Deuxième requête.
+**** DONE Vérifier si l'audience du 4 mai est un BCO comme indiqué sur le calendrier ou un BJ
+CLOSED: [2025-06-01 Sun 15:11] DEADLINE: <2025-04-17 Thu> SCHEDULED: <2025-04-14 Mon>
+:PROPERTIES:
+:ID:       b8c3d773-7242-4f6a-8148-072c4511cc5c
+:END:
+**** DONE Date pour conclusions adverses :procédure:
+CLOSED: [2025-06-03 Tue 12:28]
+:PROPERTIES:
+:ID:       5170090b-dbfc-4600-b9ce-b558fe7c06b8
+:END:
+**** DONE Audience BCO :audience:
+CLOSED: [2025-01-06 Mon 10:39] SCHEDULED: <2025-01-03 Ven 10:00-12:00>
+:PROPERTIES:
+:ID:       9ef72297-a168-487b-b7c9-ac4218f51252
+:END:
+**** CANCELLED Audience BCO :audience:
+CLOSED: [2024-11-22 Ven 06:36] SCHEDULED: <2024-11-22 Ven 10:00-12:00>
+:PROPERTIES:
+:ID:       c6942588-249a-4c70-91e5-2875c7e84a44
+:END:
+Audience annulé par le CPH.
+
+** ALBA Littoral / WEBER
+:PROPERTIES:
+:CATEGORY: ALBA-WEBER
+:ID:       6e971d41-40c4-4803-be79-8cf6b266a250
+:PELIKAN_CASE_ID: d829a662-742f-4435-b3a4-568d1547a676
+:END:
+*** CPH Hautmont
+:PROPERTIES:
+:PELIKAN_INSTANCE_ID: 5d090c76-9a13-4829-a594-a1ff86675b53
+:ID:       06f899a8-1d82-4d44-9bb5-6d9a9e2f58f7
+:END:
+**** IMPERATIF Audience Départage
+SCHEDULED: <2027-01-12 Tue 14:00-18:00>
+:PROPERTIES:
+:ID:       41ac8dbb-b718-4878-97b0-e3ea97def3c4
+:END:
+**** DONE Délibéré :procédure:
+CLOSED: [2026-10-20 Tue 15:14] SCHEDULED: <2026-10-01 Thu>
+:PROPERTIES:
+:ID:       cda7ccb2-15e7-4701-9616-0652a1fbb050
+:END:
+**** DONE Demander le délibéré au CPH Hautmont :procédure:
+CLOSED: [2026-10-20 Tue 15:14] SCHEDULED: <2026-10-01 Thu>
+:PROPERTIES:
+:ID:       d0ffa5c4-ecf1-4578-877c-35bba8ab0b96
+:END:
+**** DONE Audience BJ :audience:PE:
+CLOSED: [2026-06-04 Thu 18:43] SCHEDULED: <2026-06-04 Thu 13:30-18:30>
+:PROPERTIES:
+:ID:       3ea8a057-29b3-41de-8236-bbe56d96ceb5
+:BILL_TIME: 5
+:END:
+**** CANCELLED Interroger le greffe préalablement à l'audience sur les conflits d'intérêts entre conseillers et ALBA
+CLOSED: [2026-05-12 Tue 15:57]
+:PROPERTIES:
+:ID:       b3459b04-cd35-4baf-bd9e-6a86b279bd02
+:END:
+**** DONE Audience BJ (renvoi demandé) :audience:PE:
+CLOSED: [2026-05-12 Tue 15:57] SCHEDULED: <2026-05-07 Thu 13:30>
+:PROPERTIES:
+:ID:       5b82e44c-1afd-4cc6-9053-75879c3bb4f8
+:END:
+**** DONE Demande de renvoi faite pour l'audience du 7 mai 2026 :PT:
+CLOSED: [2026-04-27 Mon 19:09]
+:PROPERTIES:
+:ID:       b6ea8c44-a360-4dc3-987f-4eb0eb8b22a7
+:END:
+*** DONE CPH Grandrive
+CLOSED: [2026-04-27 Mon 18:57]
+:PROPERTIES:
+:ID:       0607c2c5-f4e8-4a05-9db5-bc5a13d12472
+:END:
+**** DONE [#A] Audience BJ :audience:important:
+CLOSED: [2026-02-11 Wed 18:16] SCHEDULED: <2026-02-11 Wed 10:00-13:00>
+:PROPERTIES:
+:ID:       54976734-b667-4fb8-a20c-d79e2dd524ee
+:END:
+Dépaysement à Hautmont
+*** DONE CPH Port-Aval
+CLOSED: [2025-06-03 Tue 12:25]
+:PROPERTIES:
+:ID:       060b503d-ee92-4654-9d30-716fbf4be2af
+:END:
+**** DONE Jugement du 21 mars 2025 -> Renvoi au CPH de GRANDRIVE
+SCHEDULED: <2025-03-21 Fri>
+:PROPERTIES:
+:ID:       b385b55a-697b-4284-a16d-28c17b106e86
+:END:
+**** DONE Audience BJ (CPH Port-Aval) :audience:
+CLOSED: [2025-04-03 Thu 22:59] SCHEDULED: <2025-03-21 Fri 14:00-17:00>
+:PROPERTIES:
+:ID:       16dc63f5-4f3b-4479-bb38-5f6149d5ca92
+:END:
+**** DONE Délai pour nos conclusions :procédure:
+CLOSED: [2025-04-03 Thu 22:59] DEADLINE: <2025-02-19 Wed>
+:PROPERTIES:
+:ID:       66fdc01b-7f83-4f25-a2a5-a59ea84db191
+:END:
+**** DONE Délai pour conclusions adverses :procédure:
+CLOSED: [2025-04-03 Thu 22:58] SCHEDULED: <2025-01-20 Mon> DEADLINE: <2025-01-22 Wed>
+:PROPERTIES:
+:ID:       2c694c78-f948-4c7f-9353-9620ba6455fe
+:END:
+**** CANCELLED Audience BJ (CPH Port-Aval)
+CLOSED: [2025-01-06 Mon 10:39] SCHEDULED: <2025-01-03 Fri 14:00-17:00>
+:PROPERTIES:
+:ID:       decffd00-755b-4598-9917-ea5d06aa7b25
+:END:
+**** DONE Délai pour nos conclusions et pièces :procédure:
+CLOSED: [2024-10-29 Tue 13:44] DEADLINE: <2024-10-25 Fri>
+:PROPERTIES:
+:ID:       aa773133-1c8a-4d9c-b9b0-76783c9f1d40
+:END:
+
+** ALBA Littoral / YVON
+:PROPERTIES:
+:CATEGORY: ALBA-LIT/YVON
+:PELIKAN_CASE_ID: a6c30627-87c5-456f-8b22-44d7db010d2c
+:ID:       4E032E73-7D02-4705-9539-DF73AA8B8E07
+:END:
+*** Phase préparatoire
+:PROPERTIES:
+:PELIKAN_INSTANCE_ID: ae9b6747-7db5-4b48-b9cb-ca1e406f22d9
+:ID:       6B3822AA-FE3D-43A2-AA51-F415285CBE31
+:END:
+**** FACTURER Consultation et projet de courrier en réponse à l'avocate adverse
+CLOSED: [2026-11-23 Mon 10:11]
+:PROPERTIES:
+:PELIKAN_BILLING_LABEL: Consultation
+:PELIKAN_BILLING_DESCRIPTION: Prise de connaissances des pièces et première consultation, accompagnée d'un projet de courrier en réponse à l'avocate adverse
+:BILL_TIME: 4
+:ID:       F035F431-38FD-4F17-88FF-84218BE69E05
+:END:
+
+* ALBA Estuaire
+:PROPERTIES:
+:ID:       d8e3d3f1-81aa-4451-ae73-a45e57efa559
+:END:
+** ALBA Estuaire / ODT
+:PROPERTIES:
+:CATEGORY: ALBA/ODT
+:ID:       29c58f5d-11ba-4c0b-a3be-f9ae9bed3f14
+:PELIKAN_CASE_ID: 663f6bc2-6440-40a6-a4d2-248136931c35
+:END:
+*** Appel désistement
+:PROPERTIES:
+:ID:       AA327863-FDA9-4A5F-8745-B0AA06EE4FCB
+:PELIKAN_INSTANCE_ID: 215a95e2-cae0-4839-8145-26d199f3aef9
+:END:
+**** DONE Requête déposée à la CAA Loirac
+CLOSED: [2026-11-12 Thu 09:57]
+:PROPERTIES:
+:ID:       CBB29D7F-CF49-4E76-8A61-7C8088C5E197
+:END:
+**** DONE Projet envoyé à M. Renaud
+CLOSED: [2026-11-08 Sun 07:59]
+:PROPERTIES:
+:ID:       276C030C-2479-4612-A963-F275D7E117A1
+:END:
+**** FACTURER Projet de requête
+CLOSED: [2026-11-12 Thu 09:58]
+:PROPERTIES:
+:PELIKAN_BILLING_DESCRIPTION: Requête devant la cour administrative d'appel de Loirac contre l'ordonnance du 12 octobre 2026 du tribunal administratif d'Armor
+:PELIKAN_BILLING_LABEL: Ecritures
+:BILL_TIME: 4
+:ID:       26972D41-09A9-40E4-8325-435DE65B1919
+:END:
+*** TA Armor (REP)
+:PROPERTIES:
+:ID:       3781d734-300b-4b97-88aa-362082a42e2a
+:END:
+Accès à la procédure :
+- http://procedure.example.org
+- X00 0000000 00000
+
+*** En attente de fixation
+:PROPERTIES:
+:ID:       d43d6efb-b57d-42af-8aa9-22c3d8d26507
+:END:
+La procédure est écrite, on attend.
+Antoine est constitué, il faut donc consulter la procédure...
+
+* ALBA Trois Vallées
+:PROPERTIES:
+:ID:       0db22b4c-4291-4831-a71b-439002308dc6
+:END:
+** ALBA04 / ZELLER
+:PROPERTIES:
+:CATEGORY: ALBA/ZELLER
+:ID:       ee1c1f9e-4969-478d-b67e-642bb7ef9f81
+:END:
+*** CA Sommeville
+:PROPERTIES:
+:ID:       115808eb-ddec-4112-a9d8-19a83c09a19c
+:END:
+En attente des conclusions en réponse de l'appelante.
+Pas de date de clôture pour le moment.
+**** DONE Informer le médiateur du refus de médiation
+CLOSED: [2025-09-01 Mon 10:15]
+:PROPERTIES:
+:ID:       62a89b1a-1366-468a-b862-8b1b6ed215bd
+:END:
+**** DONE Réunion de médiation
+CLOSED: [2025-09-01 Mon 10:14] SCHEDULED: <2025-08-27 Wed>
+:PROPERTIES:
+:ID:       f19c8973-12f9-4df5-ab05-57965634e411
+:END:
+**** DONE Incident jonction appels
+CLOSED: [2025-06-04 Wed 11:42]
+:PROPERTIES:
+:ID:       b874d471-f0e9-4865-ba86-abf9ac266b4b
+:END:
+5 sept. 2024
+**** DONE Conclusions d'intimé (nous)
+CLOSED: [2025-06-04 Wed 11:42]
+:PROPERTIES:
+:ID:       6b48ec86-0e53-4fc4-ae34-90792b15ee7a
+:END:
+19 juin 2024
+**** DONE Conclusions adverses (appelant)
+CLOSED: [2025-06-04 Wed 11:42]
+:PROPERTIES:
+:ID:       3b5be8ec-4529-4152-b44c-090ff9bc47bd
+:END:
+6 juin 2024
+**** DONE Constitution d'intimée (nous)
+CLOSED: [2025-06-04 Wed 11:42]
+:PROPERTIES:
+:ID:       6ea0e52a-f619-40f2-8361-2ab50e02e6a4
+:END:
+15 mars 2024
+**** DONE Déclaration d'appel (adversaire)
+CLOSED: [2025-06-04 Wed 11:42]
+:PROPERTIES:
+:ID:       546c0074-3fcd-4182-94ec-ddaf81d1be24
+:END:
+8 mars 2024
+*** DONE CPH Boisjoli
+CLOSED: [2025-06-04 Wed 11:38]
+:PROPERTIES:
+:ID:       5caef029-7586-40d9-86fc-a661393858ad
+:END:
+**** Jugement du 2 février 2024
+:PROPERTIES:
+:ID:       e40af2c5-bdba-4e71-9147-225d55290435
+:END:
+
+* ALBA Garonne
+:PROPERTIES:
+:ID:       9e8b3de0-62ef-4fb3-8610-5a2abc2b4e6b
+:END:
+** ALBA 05 / ARNOUX
+:PROPERTIES:
+:ID:       5280eddd-7e5e-46ec-8e64-988fb8452bae
+:END:
+*** Cassation
+:PROPERTIES:
+:ID:       0873d2d0-17e0-437e-8095-2eea97df0029
+:END:
+**** DONE Délai pour mémoire en défense (Étienne Roche)
+CLOSED: [2025-10-02 Thu 19:33] SCHEDULED: <2025-09-22 Mon>
+:PROPERTIES:
+:ID:       3fd01b07-f196-4e88-9a03-11c5df648eae
+:END:
+**** DONE Mémoire ampliatif
+CLOSED: [2025-07-24 Thu 17:05]
+:PROPERTIES:
+:ID:       b4f2a221-be12-431a-b258-b0ea4decfafb
+:END:
+Transmis au client avec note d'honoraires de Étienne Roche.
+*** DONE Transmission du RIP CARPA à l'ALBA
+CLOSED: [2025-07-04 Fri 16:54]
+:PROPERTIES:
+:ID:       09d235e8-e79a-4cbf-86fe-b9124df24e6b
+:END:
+* ALBA Massif
+:PROPERTIES:
+:ID:       01e1d3db-a0f1-4490-8072-9caab956fe47
+:END:
+** ALBA Massif / Odile BRUNET 
+:PROPERTIES:
+:CATEGORY: ALBA/BRUNET
+:PELIKAN_CASE_ID: cfdbec88-b434-46db-8bd3-53a1d58f487a
+:ID:       69aaeed7-16d7-46f4-9af0-05ed6f32a7e5
+:END:
+Dossier envoyé par la CNALBA (Mme Giraud)
+*** CPH Vichel :procédure:
+:PROPERTIES:
+:PELIKAN_INSTANCE_ID: 153baac6-9107-4a80-88b9-a50e1316a6e7
+:ID:       70e2d7c8-072f-4a6d-afd2-a12e3b2347bf
+:END:
+**** EVENT Délibéré
+SCHEDULED: <2027-02-26 Fri>
+:PROPERTIES:
+:ID:       5be2acb3-4bea-429a-8dfe-95a8125a8606
+:END:
+**** FACTURER Audience BJ :audience:
+SCHEDULED: <2026-12-04 Fri 09:00-12:00>
+:PROPERTIES:
+:ID:       26dca823-e078-405c-913e-0c95bcad4f76
+:BILL_TIME: 6
+:PELIKAN_BILLING_DESCRIPTION: Préparation du dossier de plaidoirie et audience du 4 décembre 2026 (déplacement inclus)
+:PELIKAN_BILLING_LABEL: Audience
+:END:
+**** DONE Compte rendu de l’audience envoyé à Mme Giraud :client:
+CLOSED: [2026-12-04 Fri 16:37]
+:PROPERTIES:
+:ID:       3f3e461b-fe81-4320-86e3-bcb0f476d98e
+:END:
+Non facturé. [[https://mail.example.org/mail/AbCdEfGh1234][Courriel envoyé]].
+**** DONE Envoyer projet de conclusions n°2 au confrère
+CLOSED: [2026-12-02 Wed 11:14] SCHEDULED: <2026-11-25 Wed> DEADLINE: <2026-11-26 Thu>
+:PROPERTIES:
+:ID:       90ACB10B-8A14-4E78-A244-22B489C1C9ED
+:END:
+**** DONE Projet de conclusions n°2 envoyées à l'ALBA
+CLOSED: [2026-11-19 Thu 05:36]
+:PROPERTIES:
+:ID:       ECDDCF36-C4B1-41D8-9144-802399DE8E99
+:END:
+**** FACTURER Préparer conclusions en réponse
+CLOSED: [2026-11-19 Thu 05:35] SCHEDULED: <2026-09-07 Mon>
+:PROPERTIES:
+:ID:       a8decd8f-c38c-4b00-a31b-24e9d53e893c
+:BILL_TIME: 3
+:PELIKAN_BILLING_LABEL: Ecritures
+:PELIKAN_BILLING_DESCRIPTION: Etude des conclusions adverses et rédaction des conclusions n°2 en réponse
+:END:
+**** DONE Audience BCO MEE pour conclusions adverses :audience:
+CLOSED: [2026-09-11 Fri 15:37] SCHEDULED: <2026-09-11 Fri 09:05-10:00>
+:PROPERTIES:
+:ID:       10cb8dca-1fa0-43bc-817b-f178f02db69c
+:END:
+**** DONE Conclusions adverses reçues
+CLOSED: [2026-09-07 Mon 08:04]
+:PROPERTIES:
+:ID:       baa0ec34-1dcc-4845-a650-75f024a062fe
+:END:
+**** DONE Audience BCO MEE pour nos conclusions :audience:PE:
+CLOSED: [2026-06-12 Fri 06:28] SCHEDULED: <2026-06-10 Wed>
+:PROPERTIES:
+:ID:       e13c9863-5de1-42be-857d-3a6f1bde8b92
+:END:
+**** DONE Communiquer conclusions en défense
+CLOSED: [2026-06-06 Sat 19:27] SCHEDULED: <2026-06-10 Wed>
+:PROPERTIES:
+:ID:       50930c4f-60e3-4a42-b77d-3bb9fd5e6246
+:END:
+**** DONE Conclusions en défense à rédiger :écritures:PT:
+CLOSED: [2026-06-06 Sat 19:27] DEADLINE: <2026-06-04 Thu> SCHEDULED: <2026-05-13 Wed>
+:PROPERTIES:
+:ID:       f964feb3-28ec-4521-b5b7-97491a1b677b
+:BILL_TIME: 5
+:END:
+***** DONE Projet 2 avec observations client
+CLOSED: [2026-06-06 Sat 19:27] DEADLINE: <2026-06-09 Tue> SCHEDULED: <2026-06-05 Fri>
+:PROPERTIES:
+:ID:       dec8401a-a530-4de6-a5e7-3bfb6683e528
+:END:
+***** DONE Projet 1 de conclusions en défense communiqué à Mme Giraud + pièces demandées
+CLOSED: [2026-06-02 Tue 14:39]
+:PROPERTIES:
+:ID:       d6f1268a-141e-4e33-9a69-ac1c287f13e3
+:END:
+**** DONE Négociations
+CLOSED: [2026-06-02 Tue 14:36]
+:PROPERTIES:
+:ID:       62b9c72c-3aa3-457e-b9c6-e3aed3576e30
+:BILL_TIME: 1
+:END:
+***** DONE E-mail confrère : alerte sur un possible conflit d'intérêts :courrier:PE:
+CLOSED: [2026-05-13 Wed 18:55] SCHEDULED: <2026-05-13 Wed>
+:PROPERTIES:
+:ID:       46ca52f7-012c-496e-af47-3ab6f29a8b8b
+:END:
+***** DONE Réponse négative du confrère à la proposition de négociation :courrier:PE:
+CLOSED: [2026-05-13 Wed 18:55] SCHEDULED: <2026-05-13 Wed>
+:PROPERTIES:
+:ID:       abf3e60f-3cf3-4184-bf30-0216cceef8e6
+:END:
+***** DONE Proposition de négociations faite au confrère :courrier:PE:
+CLOSED: [2026-05-13 Wed 18:54] SCHEDULED: <2026-05-12 Tue>
+:PROPERTIES:
+:ID:       1025963f-2c00-48eb-aa5b-ccb9f24a60b0
+:END:
+**** DONE Audience BCO :audience:PE:
+CLOSED: [2026-05-12 Tue 16:11] SCHEDULED: <2026-04-10 Fri 09:00-12:00>
+:PROPERTIES:
+:ID:       54f32dff-d7ed-41bf-b024-ed52e00da2e2
+:BILL_TIME: 5
+:END:
+**** DONE Contacter confrère avec offre de négociation client :PT:
+CLOSED: [2026-05-12 Tue 16:11] SCHEDULED: <2026-05-06 Wed>
+:PROPERTIES:
+:ID:       69b8b4a7-bb46-408f-b321-194f387a62ce
+:END:
+**** DONE Client relancé pour plafond maximal de négociation (11 mai 2026) :PE:
+CLOSED: [2026-05-11 Mon 09:23]
+:PROPERTIES:
+:ID:       cb3455b9-7a6f-4e63-80e1-82d557c291e7
+:END:
+**** DONE Réception/confirmation offre de négociation client (montant à préciser) :PT:
+CLOSED: [2026-05-12 Tue 16:11] SCHEDULED: <2026-05-06 Wed>
+:PROPERTIES:
+:ID:       0d850a0f-3117-408c-a46e-47ccec1abd19
+:END:
+*** Client
+:PROPERTIES:
+:ID:       3e56ed28-346c-469a-a5b7-7fb047357f33
+:END:
+**** DONE Visioconférence avec CNALBA et ALBA Massif :client:visio:PE:
+CLOSED: [2026-05-05 Tue 17:39]
+:PROPERTIES:
+:ID:       9011fde9-37a6-49ed-97d1-91005eb8ac1b
+:BILL_TIME: 1
+:END:
+**** DONE Visioconférence présentation dossier
+CLOSED: [2026-03-14 Sat 11:26] SCHEDULED: <2026-03-11 Wed 12:00-13:00>
+:PROPERTIES:
+:ID:       8ef9ea06-bbfb-48c1-8ba8-978dd3abb18f
+:END:

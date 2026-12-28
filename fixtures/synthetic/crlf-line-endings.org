@@ -1,0 +1,5 @@
+* TODO First heading
+A line of text.
+
+* DONE Second heading
+Another line of text.

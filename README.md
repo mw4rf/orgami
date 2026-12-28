@@ -29,6 +29,13 @@ There is no hosted CI: `./og check` is the gate. Run `./og hooks install` once p
 then runs `.githooks/pre-push` before each push and blocks the push when the check fails. The
 hook checks the working tree, not the commits being pushed.
 
+## Fixtures
+
+Test data lives in [`fixtures/`](fixtures/README.md) and is on the test class path of every
+module. Only the anonymised demo file and synthetic files are allowed. `./og check` fails when an
+Org file, or an Emacs backup of one, appears anywhere else than `fixtures/`, `plan/examples/` or
+`oracle/cases/`, even if git ignores it.
+
 ## Changing a dependency
 
 Versions are pinned in `gradle/libs.versions.toml`, locked in the `*.lockfile` files and
@@ -39,7 +46,8 @@ configurations that `check` does not; without them their lock state is lost:
 ```
 GRADLE_USER_HOME=$(mktemp -d) ./gradlew check :dependencies :org-core:dependencies \
   :store:dependencies :engine:dependencies :app:dependencies :cli:dependencies \
-  :oracle:dependencies --rerun-tasks --write-locks --write-verification-metadata sha256
+  :oracle:dependencies :checks:dependencies \
+  --rerun-tasks --write-locks --write-verification-metadata sha256
 ```
 
 Review the diff of `gradle/verification-metadata.xml`.

@@ -32,6 +32,13 @@ subprojects {
         }
     }
 
+    // Test resources only: the main class path of the modules carries no fixture.
+    extensions.configure<SourceSetContainer> {
+        named(SourceSet.TEST_SOURCE_SET_NAME) {
+            resources.srcDir(rootProject.layout.projectDirectory.dir("fixtures"))
+        }
+    }
+
     dependencies {
         "testImplementation"(platform(junitBom))
         "testImplementation"(junitJupiter)

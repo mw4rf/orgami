@@ -1,0 +1,317 @@
+# Sample preferences for orgami: one user's customised setup, matching demo.org.
+#
+# orgami itself knows none of the names below. Keywords, tags, properties, views and
+# templates are this user's own; the code must not refer to any of them (DEC-026).
+# See plan/CONFIG.md for every key and for the built-in defaults (Org's defaults).
+
+[workspace]
+roots = ["~/org"]
+include = ["**/*.org"]
+exclude = ["**/.*"]
+archives = ["**/*.org_archive", "**/*.org_done"]
+max_file_size_kb = 4096
+
+[[workspace.area]]
+name = "Agenda"
+paths = ["agenda/**"]
+agenda = true
+
+[[workspace.area]]
+name = "Notes"
+paths = ["notes/**"]
+agenda = false
+
+[[workspace.area]]
+name = "Journal"
+paths = ["journal/**"]
+agenda = false
+
+# --- Keywords ---------------------------------------------------------------
+
+[[todo.sequence]]
+type = "sequence"
+active = ["TODO", "IMPERATIF", "EVENT", "ONGOING", "AWAITING", "NEXT", "PAUSED"]
+done = ["DONE", "CANCELLED", "SOMEDAY", "FACTURER"]
+
+[todo.keyword.TODO]
+key = "t"
+color = "blue"
+
+[todo.keyword.IMPERATIF]
+key = "i"
+color = "red"
+
+[todo.keyword.EVENT]
+key = "e"
+color = "purple"
+
+[todo.keyword.ONGOING]
+color = "teal"
+
+[todo.keyword.AWAITING]
+key = "w"
+color = "orange"
+
+[todo.keyword.PAUSED]
+color = "gray"
+
+[todo.keyword.DONE]
+key = "d"
+color = "green"
+
+[todo.keyword.CANCELLED]
+key = "c"
+color = "gray"
+
+[todo.keyword.FACTURER]
+key = "f"
+color = "gold"
+requires = ["BILL_TIME", "PELIKAN_BILLING_LABEL", "PELIKAN_BILLING_DESCRIPTION"]
+
+# --- Tags and priorities ----------------------------------------------------
+
+[tags]
+persistent = [
+  "perso", "famille", "cab", "compta", "vacances",
+  "audience", "procédure", "délai", "client", "rdv",
+  "écritures", "courrier", "visio", "recherches", "conseil",
+  "urgent", "important", "noexport", "PE", "PT",
+]
+inherit = true
+exclude_from_inheritance = []
+column = 0
+
+[tags.color]
+audience = "orange"
+"procédure" = "purple"
+"délai" = "red"
+important = "red"
+
+[priorities]
+highest = "A"
+lowest = "C"
+default = "B"
+
+# --- Logging ----------------------------------------------------------------
+
+[log]
+done = "time"
+into_drawer = "LOGBOOK"
+reschedule = "time"
+redeadline = "time"
+repeat = "time"
+states_order_reversed = true
+clock_into_drawer = "LOGBOOK"
+
+# --- Text written by orgami -------------------------------------------------
+
+[format]
+day_names = "en"
+property_format = "%-10s %s"
+blank_before_new_entry = "never"
+adapt_indentation = false
+list_indent_offset = 0
+
+[ids]
+ensure = "file"
+case = "lower"
+link_with_id = true
+
+[startup]
+folded = "show2levels"
+
+# --- Typed properties -------------------------------------------------------
+
+[[property]]
+key = "BILL_TIME"
+label = "Hours"
+type = "decimal"
+
+[[property]]
+key = "BILL_AMOUNT"
+label = "Amount"
+type = "decimal"
+
+[[property]]
+key = "PELIKAN_BILLING_LABEL"
+label = "Label"
+type = "enum"
+values = [
+  "Audience", "Consultation", "Correspondances", "Ecritures",
+  "Visioconférence", "Négociations", "Analyse", "Provision",
+]
+
+[[property]]
+key = "PELIKAN_BILLING_DESCRIPTION"
+label = "Description"
+type = "text"
+
+[[property]]
+key = "PELIKAN_CASE_ID"
+label = "Case"
+type = "uuid"
+inherit = true
+read_only = true
+
+[[property]]
+key = "PELIKAN_INSTANCE_ID"
+label = "Instance"
+type = "uuid"
+inherit = true
+read_only = true
+
+# --- Agenda and views -------------------------------------------------------
+
+[agenda]
+deadline_warning_days = 14
+skip_scheduled_if_done = true
+skip_deadline_if_done = true
+week_start = "monday"
+default_span = "week"
+day_start_hour = 7
+day_end_hour = 20
+default_event_minutes = 60
+
+[[view]]
+name = "Hearings"
+key = "h"
+
+  [[view.block]]
+  title = "Upcoming hearings"
+  query = "tag:audience and not done"
+  group_by = "day"
+
+[[view]]
+name = "Deadlines"
+key = "l"
+
+  [[view.block]]
+  title = "Procedural deadlines"
+  query = "tag:procédure and dead:any and not done"
+  group_by = "day"
+
+[[view]]
+name = "Waiting"
+key = "w"
+
+  [[view.block]]
+  title = "Waiting for others"
+  query = "todo:AWAITING"
+  group_by = "category"
+
+[[view]]
+name = "To bill"
+key = "b"
+
+  [[view.block]]
+  title = "Entries"
+  query = "todo:FACTURER"
+  group_by = "category"
+  columns = ["BILL_TIME", "PELIKAN_BILLING_LABEL"]
+
+  [[view.block]]
+  title = "Hours by category"
+  query = "todo:FACTURER"
+  sum = "BILL_TIME"
+  group_by = "category"
+
+# --- Capture ----------------------------------------------------------------
+
+[capture]
+position = "first-child"
+
+[[capture.template]]
+name = "Hearing"
+key = "a"
+target = { selected = true }
+keyword = "IMPERATIF"
+tags = ["audience"]
+scheduled = "ask"
+position = "by-date-desc"
+
+[[capture.template]]
+name = "Deadline"
+key = "d"
+target = { selected = true }
+keyword = "EVENT"
+tags = ["procédure"]
+deadline = "ask"
+position = "by-date-desc"
+
+[[capture.template]]
+name = "Billable work"
+key = "f"
+target = { selected = true }
+keyword = "FACTURER"
+
+[[capture.template]]
+name = "Inbox"
+key = "t"
+target = { file = "agenda/todo.org" }
+keyword = "TODO"
+
+# --- Refile and archive -----------------------------------------------------
+
+[refile]
+targets = [{ scope = "workspace", max_level = 3 }]
+
+[archive]
+location = "%s_archive::"
+
+# --- Notes ------------------------------------------------------------------
+
+[notes]
+roots = ["notes"]
+new_note_template = ["#+title: {title}"]
+file_id = true
+
+[notes.daily]
+mode = "file-per-day"
+directory = "journal"
+file_name = "{yyyy}-{MM}-{dd}.org"
+template = ["#+title: {yyyy}-{MM}-{dd}"]
+
+# --- Reminders, sync, export, safety, interface -----------------------------
+
+[[reminder]]
+query = "todo:IMPERATIF"
+before = ["1d", "2h"]
+all_day_at = "09:00"
+
+[[reminder]]
+query = "dead:any and not done"
+before = ["3d", "1d"]
+all_day_at = "09:00"
+
+[git]
+enabled = true
+repository = "~/org"
+commit_message = "update"
+
+[ical]
+enabled = false
+output = "~/org/orgami.ics"
+include = "todo:IMPERATIF or todo:EVENT or tag:audience"
+
+[safety]
+backup_keep_days = 30
+backup_keep_count = 200
+dry_run = false
+
+[emacs]
+lock_files = "warn"
+
+[ui]
+theme = "system"
+user_stylesheet = ""
+language = "system"
+density = "comfortable"
+font_scale = 1.0
+menu_bar_item = true
+global_capture_shortcut = ""
+
+[editor]
+keymap = "macos"
+
+[shortcuts]
+"capture" = "Cmd-N"

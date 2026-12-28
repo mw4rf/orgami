@@ -1,0 +1,2 @@
+﻿* TODO First heading
+The file starts with a byte order mark.

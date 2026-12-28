@@ -1,0 +1,5 @@
+* TODO First heading
+A line of text.
+
+* Second heading
+The last line has no newline.
