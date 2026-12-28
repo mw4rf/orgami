@@ -198,13 +198,15 @@ Decision by / date: lead, 2026-12-28.
 
 ### Records of M0-T04
 
-Facts read on 2026-12-28 from Maven Central and the projects' repositories. None of these
-libraries was executed for the evaluation: the trial runs were not permitted in the session
-and wait for the owner's go-ahead. A record stays Proposed until its check has run.
+Facts read on 2026-12-28 from Maven Central and the projects' repositories. The evaluation
+itself executed none of these libraries. After the owner's go-ahead the lead ran two trials
+on 2026-12-28, from a scratch directory outside the repository, with jars downloaded from
+Maven Central and checked against their published SHA-1: AtlantaFX (DEP-006) and PIT
+(DEP-011). Ikonli, ControlsFX, jqwik, Error Prone and tomlj were not executed.
 
 ### DEP-006 — AtlantaFX
-Status: Proposed (lead). Approved once a trial shows its themes loading without CSS warnings
-on JavaFX 27.0.1.1 and the module linking with `jlink`.
+Status: Approved (lead, 2026-12-28), after the trial below. It enters the build with the
+first task that uses it; its look on screen is still to be seen by the owner.
 Coordinates and version: `io.github.mkpaz:atlantafx-base:3.0.0`, published 2026-09-24,
 962,595 bytes.
 Used by (module, package): `app`, theme package only.
@@ -220,7 +222,16 @@ library's `ThemeManager` uses `ServiceLoader`; orgami must not use it and takes 
 resource path of a theme's stylesheet. Its controls are not used.
 Exit plan: remove the module and return to Modena with our stylesheet; cheap if our CSS maps
 the library's colour variables to our own names in one file.
-Decision by / date: lead, pending the trial.
+Trial (lead, 2026-12-28): a modular test program set the Cupertino and Primer stylesheets,
+light and dark, as the user-agent stylesheet on JavaFX 27.0.1.1 (headless platform, JDK
+25.0.5.1) over a scene of about thirty standard controls. Nothing was written to the error
+stream, while a control run with a deliberately wrong stylesheet did print CSS warnings;
+the button colours read back differed between light and dark as expected. `jlink` linked
+`atlantafx.base` from the published jar with the JavaFX modules, adding no JDK module beyond
+those the application image already has, and the image ran the same program. Not tried: the
+rendering on a real screen, the JMOD route of `PACKAGING.md` §2, the AOT cache. Jar SHA-256:
+`6e14976a7ff86627c5ce8fc398443cceb0cf1683642ff59a0c8b77f7f56f904d`.
+Decision by / date: lead, 2026-12-28.
 
 ### DEP-007 — Ikonli
 Status: Rejected
@@ -289,7 +300,8 @@ upgrade can break the build.
 Decision by / date: lead, pending the trial.
 
 ### DEP-011 — PIT
-Status: Proposed (lead); decided at M3-T04, where mutation testing is first needed.
+Status: Approved (lead, 2026-12-28) for use from M3-T04, after the trial below. It is not
+added to the build before that task.
 Coordinates and version: `org.pitest:pitest-command-line:1.31.1` (2026-12-21) with
 `org.pitest:pitest-junit5-plugin:1.2.3` (2025-05-20).
 Used by (module, package): `store` and `org-core`, a separate task outside `./og check`.
@@ -301,9 +313,17 @@ Licence: Apache-2.0.
 Transitive dependencies: ASM, commons-text, jopt-simple, stringtemplate; test tooling only.
 Closed-world notes: test tooling only.
 Exit plan: delete one task.
-Open: no release of the JUnit 5 plugin claims support for JUnit Platform 6; M3-T04 starts
-with a sanity check that coverage is not reported as zero.
-Decision by / date: lead, pending M3-T04.
+Trial (lead, 2026-12-28): PIT 1.31.1 with the JUnit 5 plugin 1.2.3, run from the command
+line on a toy class compiled for Java 25 (class-file version 69) and tested with JUnit
+6.1.3, including a parameterised test. It reported 91 % line coverage and 10 mutants, 6 of
+them killed; the mutants of a deliberately weak test survived, as they should. The class
+path also needs `pitest`, `pitest-entry`, `pitest-html-report`, `jopt-simple` 4.9,
+`commons-text` 1.14.0, `commons-lang3` 3.18.0 and `stringtemplate` 3.2.1.
+Open: no release of the JUnit 5 plugin claims support for JUnit Platform 6, so M3-T04 keeps
+a sanity check that coverage is not reported as zero. Two of the surviving mutants of the
+trial were equivalent ones (a boundary changed where both branches return the same value):
+"no surviving mutant" (`TESTING.md` §6) needs a stated way to handle equivalent mutants.
+Decision by / date: lead, 2026-12-28.
 
 ### DEP-012 — tomlj
 Status: Proposed to the owner (DEC-018).
