@@ -24,7 +24,7 @@ The file must be treated as a fixture. It is not a description of real matters.
 
 | Item | Count |
 |---|---|
-| Lines | 1,536 |
+| Lines | 1,535 (each ends with a newline) |
 | Headings | 269 (level 1: 8, level 2: 27, level 3: 57, level 4: 163, level 5: 14) |
 | Headings without keyword (structure) | 70 |
 | `DONE` | 164 |

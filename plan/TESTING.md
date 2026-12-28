@@ -21,11 +21,17 @@ here is not done.
 
 ## 2. Fixtures and confidentiality (DEC-017)
 
-- `plan/examples/demo.org` is copied into test resources. It is anonymised: names, places,
+- `fixtures/demo/` holds byte-identical copies of `plan/examples/demo.org` and
+  `preferences.toml`; a test fails when they differ. `fixtures/` is on the test class path
+  of every module (`/demo/demo.org`, `/synthetic/<name>.org`). The demo file is anonymised: names, places,
   identifiers, links and dates were replaced or shifted; the syntax is untouched.
 - Other fixtures are synthetic and small, one construct per file, named after the construct.
-- No file from a user's real directory is ever added. `./og check` fails if an `.org` file
-  appears outside the allow-listed fixture directories.
+- No file from a user's real directory is ever added. `./og check` fails if an Org file
+  (`.org`, `.org_archive`, any letter case, or an Emacs backup or auto-save of one) exists
+  outside `plan/examples/`, `fixtures/` and `oracle/cases/`, tracked by git or not. Skipped:
+  `build` directories, and `.git`, `.gradle`, `.kotlin`, `.idea`, `.claude` at the root. A
+  symbolic link with such a name is refused everywhere. The guard cannot tell real data
+  from synthetic data inside the allowed directories: that is checked in review.
 - Test output, assertion messages and logs print offsets and hashes for fixture content that
   could one day be real data paths (corpus tool); fixture text itself may be printed.
 

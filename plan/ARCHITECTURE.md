@@ -11,7 +11,13 @@ store      workspace, safe I/O, journal, backups       -> org-core
 org-core   text model, parser, tree, inline objects    -> (nothing)
 cli        headless corpus and dry-run tool            -> engine, store, org-core
 oracle     test-only: Emacs batch harness and cases    -> engine (tests)
+checks     test-only: repository guards, architecture   -> (nothing)
+           tests
 ```
+
+`checks` has no production code and no `module-info`. Its tests receive the repository root
+from the build and always run, because Gradle does not track the whole repository as an
+input. Shared test data lives in the top-level `fixtures/` directory (`TESTING.md` §2).
 
 | Module | JPMS name | May use | Must not use |
 |---|---|---|---|
