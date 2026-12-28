@@ -15,9 +15,28 @@ import java.util.StringJoiner;
  */
 final class FsEventsDetector implements Detector {
   private static final String[] FLAGS = {
-    "MustScanSubDirs", "UserDropped", "KernelDropped", "IdsWrapped", "HistoryDone", "RootChanged",
-    "Mount", "Unmount", "Created", "Removed", "InodeMeta", "Renamed", "Modified", "FinderInfo",
-    "Owner", "Xattr", "IsFile", "IsDir", "IsSymlink", "OwnEvent", "IsHardlink", "LastHardlink",
+    "MustScanSubDirs",
+    "UserDropped",
+    "KernelDropped",
+    "IdsWrapped",
+    "HistoryDone",
+    "RootChanged",
+    "Mount",
+    "Unmount",
+    "Created",
+    "Removed",
+    "InodeMeta",
+    "Renamed",
+    "Modified",
+    "FinderInfo",
+    "Owner",
+    "Xattr",
+    "IsFile",
+    "IsDir",
+    "IsSymlink",
+    "OwnEvent",
+    "IsHardlink",
+    "LastHardlink",
     "Cloned"
   };
 
@@ -54,8 +73,7 @@ final class FsEventsDetector implements Detector {
                     MemorySegment.class,
                     MemorySegment.class))
             .bindTo(this);
-    MemorySegment callback =
-        FsEvents.LINKER.upcallStub(target, FsEvents.CALLBACK, Arena.global());
+    MemorySegment callback = FsEvents.LINKER.upcallStub(target, FsEvents.CALLBACK, Arena.global());
     stream =
         new FsEvents(
             directory,
@@ -76,8 +94,7 @@ final class FsEventsDetector implements Detector {
       MemorySegment pathArray = paths.reinterpret(count * ADDRESS.byteSize());
       MemorySegment flagArray = flags.reinterpret(count * JAVA_INT.byteSize());
       for (long i = 0; i < count; i++) {
-        String path =
-            pathArray.getAtIndex(ADDRESS, i).reinterpret(Long.MAX_VALUE).getString(0);
+        String path = pathArray.getAtIndex(ADDRESS, i).reinterpret(Long.MAX_VALUE).getString(0);
         boolean inside = path.startsWith(root + "/");
         sink.event(
             inside ? path.substring(root.length() + 1) : null,

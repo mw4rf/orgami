@@ -83,8 +83,7 @@ final class Probe {
         "target of a symbolic link, outside",
         (d, o) -> Files.write(o.resolve("target.txt"), Bench.text(77)));
     cases.put(
-        "accented name (NFC)",
-        (d, o) -> Files.write(d.resolve("caf\u00e9.txt"), Bench.text(1)));
+        "accented name (NFC)", (d, o) -> Files.write(d.resolve("caf\u00e9.txt"), Bench.text(1)));
     cases.put(
         "directory renamed, recreated 3 s later, file written 3 s later",
         (d, o) -> {
@@ -213,7 +212,9 @@ final class Probe {
     }
     events.stream()
         .map(Bench.Event::kind)
-        .filter(kind -> kind.contains("OVERFLOW") || kind.contains("Dropped") || kind.contains("MustScan"))
+        .filter(
+            kind ->
+                kind.contains("OVERFLOW") || kind.contains("Dropped") || kind.contains("MustScan"))
         .distinct()
         .forEach(kind -> System.out.println("    LOSS REPORTED: " + kind));
   }

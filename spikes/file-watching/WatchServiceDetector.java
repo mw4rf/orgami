@@ -29,8 +29,7 @@ final class WatchServiceDetector implements Detector {
       StandardWatchEventKinds.ENTRY_DELETE
     };
     if (high) {
-      directory.register(
-          service, kinds, com.sun.nio.file.SensitivityWatchEventModifier.HIGH);
+      directory.register(service, kinds, com.sun.nio.file.SensitivityWatchEventModifier.HIGH);
     } else {
       directory.register(service, kinds);
     }

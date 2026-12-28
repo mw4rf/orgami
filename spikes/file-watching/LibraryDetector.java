@@ -35,9 +35,7 @@ final class LibraryDetector implements Detector {
             .listener(
                 event ->
                     sink.event(
-                        event.path() == null
-                            ? null
-                            : directory.relativize(event.path()).toString(),
+                        event.path() == null ? null : directory.relativize(event.path()).toString(),
                         event.eventType().name()))
             .build();
     watcher.watchAsync(

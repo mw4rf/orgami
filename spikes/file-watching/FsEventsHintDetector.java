@@ -49,17 +49,12 @@ final class FsEventsHintDetector implements Detector {
     MethodHandle signal =
         MethodHandles.dropReturn(MethodHandles.insertArguments(SEMAPHORE_SIGNAL, 0, semaphore));
     MethodHandle target =
-        MethodHandles.dropArguments(
-            signal, 0, FsEvents.CALLBACK.toMethodType().parameterList());
-    MemorySegment callback =
-        FsEvents.LINKER.upcallStub(target, FsEvents.CALLBACK, Arena.global());
+        MethodHandles.dropArguments(signal, 0, FsEvents.CALLBACK.toMethodType().parameterList());
+    MemorySegment callback = FsEvents.LINKER.upcallStub(target, FsEvents.CALLBACK, Arena.global());
     // Directory-level events are enough: the scan finds the files.
     stream =
         new FsEvents(
-            directory,
-            callback,
-            latencyMillis / 1000.0,
-            FsEvents.NO_DEFER | FsEvents.WATCH_ROOT);
+            directory, callback, latencyMillis / 1000.0, FsEvents.NO_DEFER | FsEvents.WATCH_ROOT);
     Scan scan = new Scan(directory);
     Thread.ofPlatform().daemon().name(name()).start(() -> loop(scan, sink));
   }

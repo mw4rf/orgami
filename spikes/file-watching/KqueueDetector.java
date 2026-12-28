@@ -43,8 +43,7 @@ final class KqueueDetector implements Detector {
   private static final MethodHandle KEVENT =
       FsEvents.system(
           "kevent",
-          FunctionDescriptor.of(
-              JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
+          FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
   private static final MethodHandle OPEN =
       FsEvents.LINKER.downcallHandle(
           FsEvents.LINKER.defaultLookup().findOrThrow("open"),
@@ -93,8 +92,7 @@ final class KqueueDetector implements Detector {
       MemorySegment timeout = arena.allocate(16, 8);
       timeout.set(JAVA_LONG, 0, 3600); // Only so that a closed detector ends one day.
       while (!closed) {
-        int count =
-            (int) KEVENT.invokeExact(queue, MemorySegment.NULL, 0, events, BATCH, timeout);
+        int count = (int) KEVENT.invokeExact(queue, MemorySegment.NULL, 0, events, BATCH, timeout);
         if (count < 0) {
           return; // The queue was closed.
         }
@@ -186,8 +184,7 @@ final class KqueueDetector implements Detector {
       change.set(JAVA_SHORT, 10, EV_ADD_CLEAR);
       change.set(JAVA_INT, 12, NOTE_ALL);
       int result =
-          (int)
-              KEVENT.invokeExact(queue, change, 1, MemorySegment.NULL, 0, MemorySegment.NULL);
+          (int) KEVENT.invokeExact(queue, change, 1, MemorySegment.NULL, 0, MemorySegment.NULL);
       if (result < 0) {
         throw new IllegalStateException("kevent refused the registration");
       }

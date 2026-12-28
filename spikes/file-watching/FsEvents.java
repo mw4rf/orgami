@@ -30,13 +30,9 @@ final class FsEvents {
       SymbolLookup.libraryLookup("/usr/lib/libSystem.B.dylib", Arena.global());
 
   private static final MethodHandle STRING =
-      core(
-          "CFStringCreateWithCString",
-          FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
+      core("CFStringCreateWithCString", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
   private static final MethodHandle ARRAY =
-      core(
-          "CFArrayCreate",
-          FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
+      core("CFArrayCreate", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
   private static final MethodHandle CF_RELEASE =
       core("CFRelease", FunctionDescriptor.ofVoid(ADDRESS));
   private static final MethodHandle CREATE =
@@ -73,18 +69,17 @@ final class FsEvents {
           (MemorySegment)
               STRING.invokeExact(none, arena.allocateFrom(directory.toString()), 0x08000100);
       MemorySegment paths =
-          (MemorySegment)
-              ARRAY.invokeExact(none, arena.allocateFrom(ADDRESS, path), 1L, none);
+          (MemorySegment) ARRAY.invokeExact(none, arena.allocateFrom(ADDRESS, path), 1L, none);
       stream =
           (MemorySegment)
               CREATE.invokeExact(none, callback, none, paths, -1L, latencySeconds, flags);
-      queue =
-          (MemorySegment) QUEUE_CREATE.invokeExact(arena.allocateFrom("spike.fsevents"), none);
+      queue = (MemorySegment) QUEUE_CREATE.invokeExact(arena.allocateFrom("spike.fsevents"), none);
       SET_QUEUE.invokeExact(stream, queue);
       if ((byte) START.invokeExact(stream) == 0) {
         throw new IllegalStateException("FSEventStreamStart failed");
       }
-      // The stream keeps its own copy of the array. The array was created without retain call-backs.
+      // The stream keeps its own copy of the array. The array was created without retain
+      // call-backs.
       CF_RELEASE.invokeExact(paths);
     } catch (Throwable e) {
       throw new IllegalStateException(e);

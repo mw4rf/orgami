@@ -158,7 +158,16 @@ public final class Bench {
       throws Exception {
     System.out.printf(
         "%n%-12s %-17s %5s %6s %8s %8s %8s %6s %7s %6s %s%n",
-        "scenario", "mechanism", "n", "missed", "median", "p95", "max", "early", "ev/chg", "other",
+        "scenario",
+        "mechanism",
+        "n",
+        "missed",
+        "median",
+        "p95",
+        "max",
+        "early",
+        "ev/chg",
+        "other",
         "names file");
     for (String scenario : scenarios.equals("all") ? SCENARIOS : List.of(scenarios.split(","))) {
       if (!available(scenario)) {
@@ -228,8 +237,8 @@ public final class Bench {
     return null;
   }
 
-  private static void account(
-      Tally tally, List<Event> events, List<Change> changes, Path directory) throws IOException {
+  private static void account(Tally tally, List<Event> events, List<Change> changes, Path directory)
+      throws IOException {
     Set<String> names = new HashSet<>();
     for (Change change : changes) {
       names.add(change.name());
@@ -267,8 +276,7 @@ public final class Bench {
     String clocks =
         scenario.equals("write") && !tally.biases.isEmpty()
             ? String.format(
-                "  mtime clock %+.2f ms",
-                percentile(tally.biases.stream().sorted().toList(), 0.5))
+                "  mtime clock %+.2f ms", percentile(tally.biases.stream().sorted().toList(), 0.5))
             : "";
     System.out.printf(
         "%-12s %-17s %5d %6d %8.1f %8.1f %8.1f %6d %7.2f %6d %s%s%n",
@@ -282,7 +290,7 @@ public final class Bench {
         tally.early,
         (double) tally.matching / tally.changes,
         tally.other,
-        tally.identifies ? "yes" : "no",
+        sorted.isEmpty() ? "-" : tally.identifies ? "yes" : "no",
         clocks);
   }
 
@@ -295,8 +303,7 @@ public final class Bench {
 
   // ---------------------------------------------------------------- operations
 
-  private static List<Change> operate(String scenario, Path directory, int turn)
-      throws Exception {
+  private static List<Change> operate(String scenario, Path directory, int turn) throws Exception {
     String name = name(turn % FILES);
     Path file = directory.resolve(name);
     switch (scenario) {
@@ -453,8 +460,7 @@ public final class Bench {
     }
     Thread.sleep(10_000); // Start-up work and first compilations.
     var system =
-        (com.sun.management.UnixOperatingSystemMXBean)
-            ManagementFactory.getOperatingSystemMXBean();
+        (com.sun.management.UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     long cpu = system.getProcessCpuTime();
     Thread.sleep(seconds * 1000);
     double used = (system.getProcessCpuTime() - cpu) / 1e6;
@@ -465,7 +471,8 @@ public final class Bench {
     long heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed() / 1024;
     Process ps = new ProcessBuilder("ps", "-o", "rss=", "-p", "" + pid).start();
     long resident =
-        Long.parseLong(new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip());
+        Long.parseLong(
+            new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip());
     System.out.printf(
         "%-17s %8.1f ms CPU in %d s = %.4f %% of one core; %d threads, %d open files,"
             + " heap %d KiB, resident %d MiB, events %d%n",
@@ -500,7 +507,9 @@ public final class Bench {
   private static void inOwnDirectory(Path parent, Body body) throws Exception {
     Path directory =
         Files.createDirectory(
-            parent.toAbsolutePath().resolve("file-watching-spike-" + ProcessHandle.current().pid()));
+            parent
+                .toAbsolutePath()
+                .resolve("file-watching-spike-" + ProcessHandle.current().pid()));
     try {
       body.run(directory);
     } finally {
