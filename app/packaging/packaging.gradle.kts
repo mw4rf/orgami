@@ -138,6 +138,8 @@ val appImage = tasks.register("appImage") {
         val cache = image.resolve("Contents/app/$cacheName")
         tools.files.delete { delete(imageDir) }
 
+        // VerifySharedSpaces: without it the JVM trusts the content of the cache, and a damaged file
+        // can make the application fail at startup instead of starting without the cache.
         // jpackage refuses a version starting with 0; the real one is put back below.
         val acceptedVersion = appVersion.replace(Regex("^0(?=\\.|$)"), "1")
         output(
@@ -147,12 +149,16 @@ val appImage = tasks.register("appImage") {
                 listOf("--runtime-image", runtimeDir.get().asFile.path) +
                 listOf("--module", "$mainModule/$mainClass") +
                 listOf("--java-options", "--enable-native-access=javafx.graphics") +
+                listOf("--java-options", "-XX:+VerifySharedSpaces") +
                 listOf("--dest", packageDir.get().asFile.path),
         )
         val infoPlist = image.resolve("Contents/Info.plist").path
         listOf("CFBundleShortVersionString", "CFBundleVersion").forEach { key ->
             output(listOf("/usr/bin/plutil", "-replace", key, "-string", appVersion, infoPlist))
         }
+        val options = config.readText().trimEnd()
+            .replace("app-version=$acceptedVersion", "app-version=$appVersion")
+        config.writeText("$options\n")
 
         // Training goes through the launcher, so it has the JVM options of the launcher.
         val training = output(
@@ -163,11 +169,7 @@ val appImage = tasks.register("appImage") {
             throw GradleException("The training run wrote no AOT cache:\n$training")
         }
         // Only now: the JVM refuses AOTCache and AOTCacheOutput together.
-        config.writeText(
-            config.readText().trimEnd()
-                .replace("app-version=$acceptedVersion", "app-version=$appVersion") +
-                "\njava-options=-XX:AOTCache=\$APPDIR/$cacheName\n",
-        )
+        config.writeText("$options\njava-options=-XX:AOTCache=\$APPDIR/$cacheName\n")
 
         // jpackage signed the image; the changes above invalidated the seal.
         output(listOf("/usr/bin/codesign", "--force", "--sign", "-", image.path))
@@ -177,7 +179,10 @@ val appImage = tasks.register("appImage") {
 
 /** Starts the packaged application and checks whether the JVM complained about its AOT cache. */
 fun smoke(image: File, cacheExpected: Boolean) {
-    val text = output(listOf(image.resolve("Contents/MacOS/$appName").path, "--smoke"))
+    val command = listOf(image.resolve("Contents/MacOS/$appName").path, "--smoke")
+    // The first start of new binaries is slower; the figure of the second one is comparable.
+    output(command)
+    val text = output(command)
     val line = text.lines().singleOrNull { it.startsWith("smoke: ") }
     val cacheAccepted = "[aot]" !in text
     if (line == null || cacheAccepted != cacheExpected || "WARNING:" in text) {

@@ -37,8 +37,8 @@ that will implement them.
 ### Packaging
 
 `./og package` runs on macOS only and writes only under `app/build/package`. It opens the
-application window briefly three times (once to train the cache, twice to check the result), so it
-needs a logged-in session; the screen may be locked. The image is signed ad hoc, for this machine:
+application window briefly five times (once to train the cache, then twice with it and twice without
+it), so it needs a logged-in session; the screen may be locked. The image is signed ad hoc, for this machine:
 with a JDK from Homebrew, some of its libraries still refer to Homebrew packages.
 
 For representative figures from `./og package measure`, keep the display on and the machine idle.
