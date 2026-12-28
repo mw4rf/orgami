@@ -1,0 +1,6 @@
+* Walk
+:PROPERTIES:
+:B:        1
+:A:        2
+:END:
+Text

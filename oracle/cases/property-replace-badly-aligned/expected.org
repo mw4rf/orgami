@@ -1,0 +1,5 @@
+* Walk
+:PROPERTIES:
+:Effort:   2:00
+:C: 3
+:END:

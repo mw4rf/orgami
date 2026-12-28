@@ -1,0 +1,3 @@
+# -*- mode: org -*-
+#+title: Notes
+* Walk

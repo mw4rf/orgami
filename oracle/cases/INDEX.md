@@ -275,6 +275,42 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `title-to-empty` | F08 | An empty new title. |
 | `title-trailing-space-after-tags` | F08 | White space after the tags stays. |
 | `title-trimmed` | F08 | White space around the new title is removed; that inside stays. |
+| `property-adapt-indentation` | F09 | format.adapt_indentation = true. |
+| `property-append` | F09 | A new key goes last. |
+| `property-append-to-empty-drawer` | F09 | An empty drawer. |
+| `property-create` | F09 | The drawer is created under the headline. |
+| `property-create-after-planning` | F09 | The drawer is created under the planning line. |
+| `property-create-before-blank-line` | F09 | A blank line follows the headline: it stays below the drawer. |
+| `property-create-before-logbook` | F09 | The drawer goes above an existing logbook. |
+| `property-create-no-final-newline` | F09 | Creating the drawer at the end of a file without final newline adds one. |
+| `property-delete-absent` | F09 | A key that is not there: nothing is written. |
+| `property-delete-absent-empty-drawer` | F09 | Deleting an absent key from an empty drawer removes the drawer. |
+| `property-delete-last` | F09 | Deleting the last property removes the drawer. |
+| `property-delete-no-final-newline` | F09 | Deleting the last property when the drawer ends the file without newline. |
+| `property-delete-one` | F09 | The line goes; key in any letter case. |
+| `property-delete-plus-lines` | F09 | Deleting A removes the A+ lines and the duplicates too. |
+| `property-empty-value` | F09 | An empty value: no trailing white space. |
+| `property-file-level` | F09 | Before the first headline: the drawer goes to the top of the file, above the keywords. |
+| `property-file-level-comments` | F09 | Before the first headline: comments at the top of the file stay above the drawer. |
+| `property-format` | F09 | format.property_format. |
+| `property-format-no-padding` | F09 | format.property_format without padding. |
+| `property-hostile-blank-before-drawer` | F09 | A property drawer after a blank line is an ordinary drawer. |
+| `property-hostile-crlf` | F09 | A CRLF file. |
+| `property-hostile-invalid-line` | F09 | A drawer with a line that is no property is an ordinary drawer: a new one goes above it. |
+| `property-hostile-misplaced-drawer` | F09 | A property drawer below text is an ordinary drawer: a new one is created. |
+| `property-indented-drawer` | F09 | An indented drawer gives its indentation to the new line. |
+| `property-invalid-key` | F09 | A key with a space is refused. |
+| `property-long-key` | F09 | A key longer than the padding: one space. |
+| `property-lower-case-drawer` | F09 | A drawer written in lower case is a property drawer. |
+| `property-plus-key` | F09 | The key A+ : a line :A+: is written, beside :A:. |
+| `property-plus-key-again` | F09 | The key A+ when the entry has one already. |
+| `property-replace` | F09 | The value is replaced in place. |
+| `property-replace-badly-aligned` | F09 | The line is written again in the format, its indentation and spacing included. |
+| `property-replace-duplicate` | F09 | A key present twice: the first line is replaced. |
+| `property-replace-other-case` | F09 | The key found in another letter case takes the case of the command, not that of the file. |
+| `property-replace-same` | F09 | The value it already has: nothing is written. |
+| `property-replace-with-plus-lines` | F09 | Setting A when A+ lines exist: they stay. |
+| `property-value-kept` | F09 | A value with accents; the white space around it is removed. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |

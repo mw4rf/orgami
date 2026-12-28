@@ -1,0 +1,5 @@
+* Walk
+:PROPERTIES:
+:A:        3
+:A+:       2
+:END:

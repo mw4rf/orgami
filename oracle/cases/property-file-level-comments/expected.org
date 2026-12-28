@@ -1,0 +1,6 @@
+# -*- mode: org -*-
+:PROPERTIES:
+:Effort:   1:00
+:END:
+#+title: Notes
+* Walk

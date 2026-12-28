@@ -1,0 +1,7 @@
+* TODO Walk
+:PROPERTIES:
+:Effort:   1:00
+:END:
+:LOGBOOK:
+- old
+:END:
