@@ -3,8 +3,8 @@
 Decision: DEC-002. The application is delivered as a native application bundle containing its
 own Java runtime and an ahead-of-time (AOT) cache. No JDK is required on the user's machine.
 
-Facts in this document were checked on 2026-12-28. The **Verify** items were settled by the
-packaging spike (M0-T03); M9 finalises the pipeline. The pipeline is in
+Facts in this document were checked on 2026-12-28. The **Verify** items of §2 and §3 were settled by
+the packaging spike (M0-T03); M9 finalises the pipeline. The pipeline is in
 `app/packaging/packaging.gradle.kts`, run by `./og package`.
 
 ## 1. Pipeline
