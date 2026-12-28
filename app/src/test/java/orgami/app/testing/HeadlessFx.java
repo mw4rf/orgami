@@ -111,6 +111,14 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
     return result;
   }
 
+  /** Waits for the end of the action that exceeded its time limit, if any. */
+  static void awaitOverdue() {
+    FutureTask<?> task = overdue;
+    if (task != null) {
+      await(task, TIMEOUT);
+    }
+  }
+
   /** Waits until a pulse has laid out a scene. Its window must be showing. */
   public static void awaitLayout(Scene scene) {
     CountDownLatch laidOut = new CountDownLatch(1);

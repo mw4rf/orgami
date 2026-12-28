@@ -94,7 +94,9 @@ class HeadlessFxTest {
       assertTrue(next.getMessage().contains("still busy"), next.getMessage());
     } finally {
       release.countDown();
+      HeadlessFx.awaitOverdue();
     }
+    HeadlessFx.run(() -> {});
   }
 
   @Test

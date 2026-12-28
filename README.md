@@ -55,8 +55,7 @@ hook checks the working tree, not the commits being pushed.
 
 The tests of `app` that show windows run on the headless platform of JavaFX: nothing appears on the
 screen and no display is needed. Start them with Gradle (`./og test :app`), which selects that
-platform. On Linux, JavaFX still needs the FreeType, Pango and Fontconfig libraries and at least one
-font. New UI tests use `orgami.app.testing.HeadlessFx`, whose documentation lists the limits.
+platform. New UI tests use `orgami.app.testing.HeadlessFx`, whose documentation lists the limits.
 
 ## Fixtures
 
