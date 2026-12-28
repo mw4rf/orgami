@@ -33,9 +33,10 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 
 - `SourceText`: immutable decoded text with line index.
 - `OrgParser.parse(SourceText, SyntaxSettings) -> Document`: total, deterministic.
-  `SyntaxSettings` carries only what syntax needs: the set of TODO keywords and the drawer
-  names. File-level `#+TODO:` lines are discovered in a first pass, then the document is
-  parsed with the merged keyword set.
+  `SyntaxSettings` carries only what syntax needs: the set of TODO keywords (any valid name
+  is a drawer name for Org, so drawer names are not settings). File-level `#+TODO:` lines
+  are found by the caller in a first pass (M2-T02), then the document is parsed with the
+  merged keyword set.
 - Node types as sealed interfaces and records (`ORG-FORMAT.md` §1). Each node exposes its
   span and typed accessors (`Headline.keyword()`, `Planning.scheduled()`, …) returning spans
   and parsed values.

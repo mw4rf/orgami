@@ -67,7 +67,13 @@ STARS SP [KEYWORD SP] [PRIORITY SP] [COMMENT SP] TITLE [SP+ TAGS] [trailing spac
   tags (`:PE:`, `:PT:`). In a file with mixed line endings Emacs keeps the carriage return
   as a character of the line, so a tag group before it is title text.
 - Trailing whitespace after the tags or the title is part of the line and preserved; the
-  demo file has two such lines.
+  demo file has one such headline (line 1394).
+- `COMMENT`: the entry is commented when the text that follows the priority cookie, wherever
+  the cookie is, or the keyword when there is no cookie, starts with `COMMENT` followed by a
+  space or the end of the line. So `* COMMENT [#A] x` has priority A and is not commented,
+  and `* x [#A] COMMENT y` is commented (probed in Emacs by M1-T03; the oracle case comes
+  with M1-T05).
+- A byte order mark is the first child of the document; a headline may follow it directly.
 - Statistics cookies (`[6/6]`, `[50%]`) are inline objects of the title.
 
 ## 3. Planning line
@@ -103,7 +109,12 @@ shows what Emacs shows.
   `Mar`, `Ven`) beside English ones. A timestamp the application rewrites gets the day name
   of the configured locale, as Emacs does; untouched timestamps keep theirs.
 - Dates are local and floating: no time zone.
-- Implausible dates are valid: the demo file has `<1970-01-15 Thu>`.
+- Implausible dates are valid: the demo file has `<1970-01-15 Thu>`. Impossible ones are
+  timestamps too (`<2026-02-30>`, an hour past 24): the digits are kept as written and have
+  no calendar value. The day name may be missing; extra words are kept; habit repeaters
+  (`.+2d/4d`) and first-occurrence warnings (`--3d`) are read.
+- A formatter writes the usual spelling (`9:05` becomes `09:05`); when the value did not
+  change, the original text is kept (`formatOver`).
 - A `DEADLINE` may carry a time range (demo file: `DEADLINE: <… 09:00-12:00>`).
 
 ## 5. Drawers
@@ -224,3 +235,5 @@ table formulas.
 | V-04 | Fuzzy link resolution order | M8-T05, oracle |
 | V-05 | Effect of `#+TODO:` lines placed after the first headline | M2-T02, oracle |
 | V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |
+| V-07 | Case folding. Org's parser reads `[#a]` as a priority and `scheduled:` as a planning keyword when the caller folds case, which is Emacs's default in a buffer; orgami reads both case-sensitively, as Org writes them. Decide whether to follow the folded reading | M2-T03, oracle |
+| V-08 | A file whose only line ends are lone carriage returns: Emacs reads each as a line end, orgami sees one line. Such a file should be read-only | M3-T02 |
