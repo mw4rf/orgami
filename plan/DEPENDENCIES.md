@@ -90,7 +90,7 @@ injection framework, no JSON library unless a need appears.
 ## 4. Records
 
 DEP-001 to DEP-003 were created with M0-T01, which could not build without them, and
-DEP-004 with M0-T02. M0-T04 continues from DEP-005. Versions, licences and dates were read from Maven Central on
+DEP-004 with M0-T02, DEP-005 with M0-T06. M0-T04 continues from DEP-006. Versions, licences and dates were read from Maven Central on
 2026-12-28.
 
 ### DEP-001 — JUnit
@@ -168,3 +168,30 @@ The toolkit uses reflection internally; orgami's code uses none, and starts the 
 `Platform.startup` instead of `Application.launch`.
 Exit plan: none realistic; the toolkit is confined to `app`.
 Decision by / date: lead, 2026-12-28.
+
+### UI tests — JavaFX built-in (no dependency)
+Decision of M0-T06 (lead, 2026-12-28). `:app:test` runs on the headless Glass platform of
+`javafx.graphics` (`-Dglass.platform=headless -Dprism.order=sw`) through the test class
+`orgami.app.testing.HeadlessFx`. The platform appeared in JavaFX 26 as a prototype and its
+property is not public API, so each JavaFX upgrade reruns the UI tests and reviews the limits
+listed in `TESTING.md` §8. Exit: the tests use only `HeadlessFx`, JUnit and public JavaFX
+API; on Linux the real platform under a virtual display is the fallback, by changing the two
+properties and the platform check in `HeadlessFx`.
+
+### DEP-005 — TestFX
+Status: Rejected
+Coordinates and version: `org.testfx:testfx-core` and `testfx-junit5` 4.0.18 (2024-02).
+Used by (module, package): none; evaluated for the tests of `app` (M0-T06).
+Purpose: UI test robot and queries.
+Alternatives considered (including in-house): the JavaFX headless platform with a small test
+support class, which was chosen.
+Licence: EUPL-1.1.
+Transitive dependencies: hamcrest 2.1, assertj-core 3.13.2, org.osgi.core 6.0.0.
+Closed-world notes: test scope only; needs `--add-exports` and `--add-opens` on
+`javafx.graphics/com.sun.javafx.application`.
+Exit plan: not applicable.
+Reason: it runs on JavaFX 27 and JUnit 6, but only on the same built-in headless platform,
+where its drag fails the same way; it needs access to JavaFX internals; no commit since
+2024-02.
+Decision by / date: lead, 2026-12-28.
+

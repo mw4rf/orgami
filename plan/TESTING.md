@@ -141,6 +141,22 @@ types do not implement `toString` with content).
   reschedule by drag, capture, edit a note, undo; assert on the resulting file bytes through
   oracle expectations where an oracle case exists.
 - Screenshots are not compared pixel by pixel; structural assertions are preferred.
+- UI tests run on the JavaFX headless platform through `orgami.app.testing.HeadlessFx`
+  (M0-T06): no window appears, no display is needed, every wait has a time limit, and a
+  failure on the JavaFX Application Thread fails the test. Limits of that platform in
+  JavaFX 27.0.1.1, to review at each JavaFX upgrade:
+  - the screen is fixed at 1000 by 1000 and a window must stay inside it;
+  - no drag-and-drop gesture, and a `Robot` drag loses the pressed button: drags are tested
+    with mouse events fired at the node (`HeadlessFx.drag`), so views keep their drag logic
+    behind plain mouse handlers or a testable seam, and one real drag is checked by hand on
+    the packaged application before a milestone with drags closes (M6);
+  - `StageStyle.EXTENDED` and `HeaderBar` are unsupported: the unified title bar is checked
+    on the packaged application;
+  - no input methods or dead keys, and the platform colour scheme is always light (tests
+    override it on the scene);
+  - an accelerator declared as a character combination makes key presses throw before
+    JavaFX 28: declare accelerators with key codes;
+  - a primary click is flagged as a popup trigger, so clicking a table header does not sort.
 
 ## 9. Performance
 
