@@ -124,6 +124,10 @@ tasks.test {
     // The hardware pipelines do not work with the headless platform (JDK-8382148).
     systemProperty("prism.order", "sw")
 
+    // Images of the interface for whoever reviews it (orgami.app.testing.Snapshots). Declared, so
+    // that the tests run again when the images are missing.
+    outputs.dir(layout.buildDirectory.dir("snapshots")).withPropertyName("snapshots")
+
     // Last resort: the waits of the tests have their own, shorter limits.
     timeout = Duration.ofMinutes(5)
 

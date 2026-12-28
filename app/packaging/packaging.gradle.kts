@@ -1,5 +1,7 @@
 // Packaging pipeline (plan/PACKAGING.md §1 to §5), applied by app/build.gradle.kts and called by
-// ./og package and ./og dist. macOS only; `check` runs none of it except checkBundleReplacement,
+// ./og package, ./og package link and ./og dist. The application is started only by appImage (the AOT
+// training run), packageApp, dist and measureStartup; packageLink depends on none of them, because
+// agents run it (AGENTS.md §2, rule 8). macOS only; `check` runs none of it except checkBundleReplacement,
 // which needs no bundle. Everything is written under app/build/package, and ./og dist also writes
 // dist/orgami.app.
 import java.io.ByteArrayOutputStream
@@ -38,6 +40,27 @@ fun jdkTool(name: String) = javaHome.get().file("bin/$name").asFile.path
 val runtimeJars = files(tasks.named("jar"), configurations.named("runtimeClasspath"))
 val javafxJars = runtimeJars.filter { it.name.startsWith("javafx-") }
 val applicationJars = runtimeJars.filter { !it.name.startsWith("javafx-") }
+
+/**
+ * Runs a JDK tool and returns its standard output only: with JAVA_TOOL_OPTIONS in the environment,
+ * every JVM announces it on the standard error. Fails on a non-zero status.
+ */
+fun toolOutput(command: List<String>): String {
+    val out = ByteArrayOutputStream()
+    val err = ByteArrayOutputStream()
+    val result = tools.exec.exec {
+        commandLine(command)
+        standardOutput = out
+        errorOutput = err
+        isIgnoreExitValue = true
+    }
+    if (result.exitValue != 0) {
+        throw GradleException(
+            "Exit status ${result.exitValue}: ${command.joinToString(" ")}\n$out$err",
+        )
+    }
+    return out.toString(Charsets.UTF_8)
+}
 
 /** Runs a command and returns its standard output and error, mixed. Fails on a non-zero status. */
 fun output(command: List<String>, environment: Map<String, String> = emptyMap()): String {
@@ -105,7 +128,7 @@ val moduleDeps = tasks.register("moduleDeps") {
     outputs.file(moduleDepsFile)
     doLast {
         val jars = runtimeJars.map { it.path }
-        val modules = output(
+        val modules = toolOutput(
             listOf(jdkTool("jdeps"), "--multi-release", "base", "--print-module-deps") +
                 listOf("--ignore-missing-deps", "--module-path", jars.joinToString(":")) + jars,
         )
@@ -133,17 +156,15 @@ val linkRuntime = tasks.register("linkRuntime") {
     }
 }
 
-// One task, because every step after jpackage changes the image in place.
-val appImage = tasks.register("appImage") {
-    description = "Builds the signed application image with its trained AOT cache."
+// Neither this task nor appImage declares outputs: appImage and packageLink change the image in place.
+val linkImage = tasks.register("linkImage") {
+    description = "Builds the application image without AOT cache; starts nothing."
     dependsOn(linkRuntime)
     val appVersion = project.version.toString()
     val bundleId = providers.gradleProperty("orgami.bundleId")
     doLast {
         val image = imageDir.get().asFile
-        val launcher = image.resolve("Contents/MacOS/$appName").path
         val config = image.resolve("Contents/app/$appName.cfg")
-        val cache = image.resolve("Contents/app/$cacheName")
         tools.files.delete { delete(imageDir) }
 
         // VerifySharedSpaces: without it the JVM trusts the content of the cache, and a damaged file
@@ -167,6 +188,23 @@ val appImage = tasks.register("appImage") {
         val options = config.readText().trimEnd()
             .replace("app-version=$acceptedVersion", "app-version=$appVersion")
         config.writeText("$options\n")
+    }
+}
+
+fun signImage(image: File) {
+    output(listOf("/usr/bin/codesign", "--force", "--sign", "-", image.path))
+    output(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", image.path))
+}
+
+val appImage = tasks.register("appImage") {
+    description = "Trains the AOT cache of the application image, which it starts, and signs it."
+    dependsOn(linkImage)
+    doLast {
+        val image = imageDir.get().asFile
+        val launcher = image.resolve("Contents/MacOS/$appName").path
+        val config = image.resolve("Contents/app/$appName.cfg")
+        val cache = image.resolve("Contents/app/$cacheName")
+        val options = config.readText().trimEnd()
 
         // Training goes through the launcher, so it has the JVM options of the launcher.
         val training = output(
@@ -180,8 +218,61 @@ val appImage = tasks.register("appImage") {
         config.writeText("$options\njava-options=-XX:AOTCache=\$APPDIR/$cacheName\n")
 
         // jpackage signed the image; the changes above invalidated the seal.
-        output(listOf("/usr/bin/codesign", "--force", "--sign", "-", image.path))
-        output(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", image.path))
+        signImage(image)
+    }
+}
+
+tasks.register("packageLink") {
+    group = "distribution"
+    description = "Builds the application image without its AOT cache and checks it unstarted."
+    dependsOn(linkImage)
+    doLast {
+        val image = imageDir.get().asFile
+        val home = image.resolve("Contents/runtime/Contents/Home")
+
+        fun expect(condition: Boolean, what: String) {
+            if (!condition) throw GradleException("${image.path}: $what")
+        }
+
+        // The copy belongs to an earlier image; without it, measureStartup refuses to run.
+        tools.files.delete { delete(noCacheDir) }
+
+        // bin/java of the runtime prints the names and exits; it loads no class of the application.
+        val modules = toolOutput(listOf(home.resolve("bin/java").path, "--list-modules"))
+            .lines().filter { it.isNotBlank() }.map { it.substringBefore('@') }
+        // First line of the description: name[@version] location.
+        val packed = runtimeJars.map { jar ->
+            toolOutput(listOf(jdkTool("jar"), "--describe-module", "--file", jar.path))
+                .substringBefore(' ').substringBefore('@')
+        }
+        val expected = moduleDepsFile.get().asFile.readText().split(',') + packed
+        expect(modules.containsAll(expected), "missing modules: ${expected - modules.toSet()}")
+
+        val content = toolOutput(
+            listOf(jdkTool("jimage"), "list", "--include", "regex:/$mainModule/.*") +
+                home.resolve("lib/modules").path,
+        )
+        val mainFile = "${mainClass.replace('.', '/')}.class"
+        expect(content.lines().any { it.trim() == mainFile }, "no class $mainClass")
+
+        val libraries = javafxJars.flatMap { jar ->
+            zipTree(jar).matching { include("*.dylib") }.map { it.name }
+        }
+        val missing = libraries.filter { !home.resolve("lib/$it").isFile }
+        expect(libraries.isNotEmpty() && missing.isEmpty(), "missing JavaFX libraries: $missing")
+
+        expect(image.resolve("Contents/MacOS/$appName").canExecute(), "no launcher")
+        val config = image.resolve("Contents/app/$appName.cfg").readText()
+        expect("app.mainmodule=$mainModule/$mainClass" in config, "wrong main class in $appName.cfg")
+
+        signImage(image)
+
+        fun megabytes(directory: File) =
+            directory.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1_000_000
+        logger.quiet("Modules (${modules.size}): ${modules.joinToString(" ")}")
+        logger.quiet("Size: image ${megabytes(image)} MB, of which runtime ${megabytes(home)} MB")
+        logger.quiet("Signature: ad hoc, verified")
+        logger.quiet("Linked, never started, without AOT cache: ${image.path}")
     }
 }
 

@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import javafx.application.ColorScheme;
@@ -23,7 +26,9 @@ import javafx.stage.StageStyle;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import orgami.app.testing.DecodedPng;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
 
 @ExtendWith(HeadlessFx.class)
 class MainWindowTest {
@@ -103,6 +108,20 @@ class MainWindowTest {
         HeadlessFx.call(
             () -> scene.getRoot().lookupAll("*").stream().noneMatch(HeaderBar.class::isInstance)),
         "header bar in a decorated window");
+  }
+
+  @Test
+  void rendersInBothAppearances() throws IOException {
+    Snapshots.Images images = Snapshots.save("main-window", scene);
+
+    DecodedPng light = DecodedPng.decode(Files.readAllBytes(images.light()));
+    DecodedPng dark = DecodedPng.decode(Files.readAllBytes(images.dark()));
+    for (DecodedPng image : List.of(light, dark)) {
+      assertEquals(HeadlessFx.call(scene::getWidth), image.width());
+      assertEquals(HeadlessFx.call(scene::getHeight), image.height());
+      assertTrue(Arrays.stream(image.argb()).distinct().count() > 1, "uniform image");
+    }
+    assertFalse(Arrays.equals(light.argb(), dark.argb()), "same image in light and dark");
   }
 
   private SplitPane panes() {

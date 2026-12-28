@@ -18,6 +18,7 @@ Usage: ./og <command>
   bench            performance benchmarks
   run [args]       run the application; --smoke checks the first frame and exits
   package          macOS app image with its AOT cache, started once with and once without it
+  package link     macOS app image without its AOT cache; checks it without starting it
   package measure [runs]
                    startup times of the last app image (default: 10 runs per condition)
   dist             macOS application in dist/, replaced at each run
@@ -58,11 +59,15 @@ run_app() {
 package_app() {
   case ${1-} in
     '') gradle :app:packageApp ;;
+    link)
+      [ $# -eq 1 ] || usage_error "package link takes no argument"
+      gradle :app:packageLink
+      ;;
     measure)
       [ $# -le 2 ] || usage_error "expected: package measure [runs]"
       gradle --quiet --console=plain :app:measureStartup "-Pruns=${2-10}"
       ;;
-    *) usage_error "expected: package, or package measure [runs]" ;;
+    *) usage_error "expected: package, package link or package measure [runs]" ;;
   esac
 }
 
