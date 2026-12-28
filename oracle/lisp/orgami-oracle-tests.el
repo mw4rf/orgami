@@ -143,6 +143,27 @@ location = \"%s_archive::\"
 (ert-deftest orgami-oracle-syntax-dump-without-headline ()
   (should (equal (orgami-oracle-tests--dump "Text\n") "")))
 
+(ert-deftest orgami-oracle-syntax-lower-case-depends-on-the-caller ()
+  "The parser accepts lower case in two places when `case-fold-search' is t, its default.
+It then takes any planning keyword in lower case for CLOSED.  Dumps are made with nil."
+  (let ((text "* [#a] Title\ndeadline: <2024-02-29 Thu>\n")
+        (read (lambda (fold)
+                (let* ((case-fold-search fold)
+                       (headline (org-element-map (org-element-parse-buffer 'element)
+                                     'headline #'identity nil t)))
+                  (list (org-element-property :priority headline)
+                        (org-element-property :raw-value headline)
+                        (org-element-property :deadline headline)
+                        (org-element-property
+                         :raw-value (org-element-property :closed headline)))))))
+    (with-temp-buffer
+      (org-mode)
+      (insert text)
+      (should (equal (funcall read t) '(?a "Title" nil "<2024-02-29 Thu>")))
+      (should (equal (funcall read nil) '(nil "[#a] Title" nil nil))))
+    (should (equal (orgami-oracle-tests--dump text)
+                   "\n\nheadline: 1\nline: 1\ntitle: [#a] Title\n"))))
+
 (ert-deftest orgami-oracle-syntax-characters-of-tags ()
   "A tag character is a letter, a mark, a letter number, a decimal digit, or one of _ @ # %.
 Compared for every character, by its Unicode general category; plan/ORG-FORMAT.md relies on it."

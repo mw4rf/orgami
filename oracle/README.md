@@ -146,10 +146,13 @@ records it, empty when it finds nothing. In this Org the two differ on:
 - a priority cookie that is not directly after the keyword or the stars and followed by a space:
   the parser takes it as the priority and drops the text before it from the title; the other reader
   leaves everything in the title (`priority-cookies.org`);
-- a cookie with a lower-case letter: only the parser accepts it;
 - `COMMENT`, which the other reader leaves in the title;
 - a carriage return left at the end of a line in a file with mixed line endings
   (`mixed-line-endings.org`).
+
+The parser reads priorities and planning keywords under the `case-fold-search` of its caller. With
+Emacs's default, t, it accepts `[#a]`, and takes `deadline: <…>` for a `CLOSED` item. Dumps are made
+with nil, as the other readers do; a test of the harness records the difference.
 
 ## Adding a setting
 
