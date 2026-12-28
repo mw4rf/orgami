@@ -182,6 +182,18 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `schedule-typed-range` | F05 | Prompt: a range typed as 9:00-10:30. |
 | `schedule-typed-time-only` | F05 | Prompt: a time alone keeps the old day. |
 | `schedule-typed-unchanged` | F05 | Prompt: the proposed value accepted as it is. |
+| `deadline-add` | F06 | Date given: a planning line is created under the headline. |
+| `deadline-add-to-closed` | F06 | Date given: CLOSED is removed when a date is set, even on a done entry. |
+| `deadline-change-keeps-warning` | F06 | Date given: repeater and warning cookie are kept. |
+| `deadline-change-moves-first` | F06 | Date given: the item that changes is taken out and written first: the order of the line changes. |
+| `deadline-log-existing-logbook` | F06 | Date given: the record goes to the top of the logbook, after the property drawer; the old time is in the record. |
+| `deadline-log-note` | F06 | Date given: log = note: a record with its text. |
+| `deadline-remove` | F06 | Removal: the planning line goes when it becomes empty; with its record. |
+| `deadline-remove-body` | F06 | Removal: an item of the same kind in the body is removed too. |
+| `deadline-remove-keeps-others` | F06 | Removal: the other item stays. |
+| `deadline-remove-log-note` | F06 | Removal: with a note. |
+| `deadline-warning-prompt` | F06 | Two prefix arguments: org-deadline asks for the day from which to warn and writes the cookie. |
+| `planning-schedule-then-deadline` | F06 | Dates given: a schedule, then a deadline, then done: each new item goes first. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
