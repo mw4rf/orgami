@@ -311,6 +311,18 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `property-replace-same` | F09 | The value it already has: nothing is written. |
 | `property-replace-with-plus-lines` | F09 | Setting A when A+ lines exist: they stay. |
 | `property-value-kept` | F09 | A value with accents; the white space around it is removed. |
+| `id-append` | F10 | In an existing drawer, :ID: goes last. |
+| `id-create` | F10 | A new drawer under the planning line. |
+| `id-everywhere` | F10 | ids.ensure = "file" (DEC-028): every headline without ID gets one, in document order: archived, commented and empty ones, and headline-like lines in blocks. The text before the first headline gets none. |
+| `id-everywhere-complete` | F10 | ids.ensure = "file" when every entry has an ID: nothing is written. |
+| `id-everywhere-crlf` | F10 | ids.ensure = "file" on a CRLF file. |
+| `id-everywhere-inline-task` | F10 | ids.ensure = "file": an inline task and its END line are headlines like others when org-inlinetask is not loaded, which is the default. |
+| `id-existing` | F10 | An entry with an ID, in any letter case, is left alone. |
+| `id-existing-empty` | F10 | An empty :ID: is filled. |
+| `id-file-level` | F10 | Before the first headline: a drawer at the top of the file. |
+| `id-force` | F10 | With a prefix argument, a new ID replaces the old one in place. |
+| `id-not-inherited` | F10 | The ID of the parent does not count. |
+| `id-upper-case` | F10 | The identifier is written as the generator gives it: on macOS uuidgen gives capitals and Org keeps them. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
