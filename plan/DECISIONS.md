@@ -503,3 +503,31 @@ A "Sync" command runs pull, commit and push. No automatic or periodic synchronis
 - AOT cache workflow (`-XX:AOTCacheOutput`, `-XX:AOTCache`): <https://inside.java/2026/01/09/run-aot-cache/>.
 - macOS `WatchService`: <https://bugs.openjdk.org/browse/JDK-8293067>.
 - Org syntax reference: <https://orgmode.org/worg/org-syntax.html>.
+
+## DEC-037 — The implementation runs unattended to the end
+
+Status: Accepted (owner, 2026-12-28).
+
+The owner asked that the whole implementation, M1 to M9, be carried to the end without
+stopping and without questions, while the owner is away from the machine. The lead decides
+what the plan leaves open, records each decision here or in the milestone file, and moves on.
+A task that cannot be done is recorded with its reason and the next independent task is
+taken.
+
+What this does not lift:
+
+- Rule 8 of `AGENTS.md`: nothing is shown on the screen. The application is never started by
+  an agent; interface work is judged on headless tests and on images rendered off screen
+  (M0-T15). The finished application is built by the owner with `./og dist`.
+- The confidentiality rule: no real Org directory is ever read. `./og corpus` runs on
+  fixtures only; the owner's run on the real directory stays the owner's.
+- The owner's own decisions and gates: licence, bundle identifier, signing and notarisation,
+  the demo scenarios, the corpus report. A milestone is therefore marked "accepted on
+  unattended evidence", never closed.
+- "Never guess Emacs behaviour": expectations come from `./og oracle` before the Java that
+  must match them.
+
+Process, for this run: an implementer may receive a short chain of consecutive tasks of one
+module on one branch, with one commit per task; branches are cut from the lead's current
+`master` and integrated by cherry-pick; commits stay local until the owner says to push.
+The status table of each milestone file is the record of where the run stands.
