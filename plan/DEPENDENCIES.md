@@ -285,7 +285,8 @@ who are agents and must read test output (DEC-015).
 Decision by / date: lead, 2026-12-28.
 
 ### DEP-010 — Error Prone
-Status: Proposed (lead); decided by a time-boxed trial before M1 starts.
+Status: Rejected for now (lead, 2026-12-28), after the trial below. To be tried again when
+`org-core` has its parser (end of M1): only then can the trial count findings in real code.
 Coordinates and version: `com.google.errorprone:error_prone_core:2.54.0` (2026-12-14).
 Used by (module, package): compilation of all modules, annotation processor path.
 Purpose: bug patterns beyond `-Xlint:all -Werror`.
@@ -295,9 +296,24 @@ Transitive dependencies: large, build time only (Guava, protobuf, and others).
 Closed-world notes: build time only. Wired without the `net.ltgt.errorprone` plugin: forked
 compiler with the documented `--add-exports` and `--add-opens` on `jdk.compiler`.
 Exit plan: delete the build block.
-Open: the trial measures the build-time cost and counts real findings; with `-Werror`, each
-upgrade can break the build.
-Decision by / date: lead, pending the trial.
+Trial (lead, 2026-12-28), in a scratch clone of `1a2ecb6`, wired as described above, on
+JDK 25.0.5.1: Error Prone 2.54.0 loads and runs on every source set (81 Java files).
+- Cost: a clean compilation of all source sets went from about 1.1 s to about 5.7 s (three
+  runs each, daemon warm, build cache off, taken while other builds loaded the machine).
+  Forking the compiler alone costs nothing measurable. The lock files of all seven modules
+  and 200 lines of verification metadata are added.
+- Findings: 13 warnings, none in production code, of which there is almost none yet. Six are
+  in `checks/…/samples`, classes that are wrong on purpose; under `-Werror` they need an
+  exclusion by path, not a fix. The other seven are in the time grid spike and in test
+  support: `ReferenceEquality` twice (both intended identity comparisons),
+  `ArrayRecordComponent` twice, `ImmutableEnumChecker`, `FutureReturnValueIgnored`,
+  `StringSplitter`. None is a defect.
+- Reason for the decision: the cost is measured and the benefit is not, because the code that
+  could contain the bugs it finds does not exist yet. The default-locale and default-charset
+  patterns it reported are already enforced in `org-core` by rule A5.
+- If approved later: enable it on production source sets only, list the disabled patterns in
+  this record, and wire it in a task of its own, since it rewrites every lock file.
+Decision by / date: lead, 2026-12-28.
 
 ### DEP-011 — PIT
 Status: Approved (lead, 2026-12-28) for use from M3-T04, after the trial below. It is not
@@ -326,7 +342,9 @@ trial were equivalent ones (a boundary changed where both branches return the sa
 Decision by / date: lead, 2026-12-28.
 
 ### DEP-012 — tomlj
-Status: Proposed to the owner (DEC-018).
+Status: Proposed to the owner (DEC-018). Lead's provisional choice (2026-12-28): tomlj, for
+reading at M2; it is not in the build and enters it only with the M2 task that needs it. The
+owner can overturn the choice until that task starts.
 Coordinates and version: `org.tomlj:tomlj:2.2.0`, published 2026-09-30, 687 KB.
 Used by (module, package): `engine`, one package behind orgami's own interface; no tomlj
 type leaves it.
@@ -344,7 +362,13 @@ suite.
 Conditions if chosen: refuse to write when the source has errors (the library drops invalid
 lines silently on output); reparse and compare after each edit; atomic replace with backup.
 Risk: the lossless editor dates from September 2026 and rests on one main author.
-Decision by / date: owner, pending.
+Reason for the provisional choice: the policy of §1 names TOML reading as the case where a
+library is justified; tomlj is the only candidate that keeps comments and layout; it has no
+transitive dependency and stays behind our interface, with the in-house reader as the exit.
+Reading (M2) and rewriting (M5) are separate steps: the rewrite through the library is
+accepted at M5 only if our byte-identity tests pass on it; otherwise the edits become text
+splices of our own on the positions the parser reports.
+Decision by / date: owner, pending; provisional choice by the lead, 2026-12-28.
 
 ### Source-block highlighting — no library (provisional)
 In-house line-based tokenisers for a short list of languages, behind one interface, so that
