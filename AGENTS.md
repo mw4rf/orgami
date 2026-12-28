@@ -102,6 +102,7 @@ Open questions / proposed plan edits
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
   | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
+  | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
   | `./og corpus <dir>` | read-only integrity report on a directory of Org files |
   | `./og format` | apply the formatter to all Java sources |
   | `./og hooks install` | install the pre-push hook, once per clone |
