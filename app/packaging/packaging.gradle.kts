@@ -127,13 +127,11 @@ val javafxJmods = tasks.register("javafxJmods") {
 
 /**
  * Adds to [jar], in place, the module descriptor that jdeps derives from its classes: every package
- * exported, and the modules it needs. --ignore-missing-deps: annotations that the library was
- * compiled with and does not bring along.
+ * exported, and the modules it needs. Fails if a class refers to something that no module has.
  */
 fun addModuleDescriptor(jar: File, workDir: File) {
     tools.files.delete { delete(workDir) }
-    val generate = listOf("--ignore-missing-deps", "--generate-module-info", workDir.path, jar.path)
-    output(listOf(jdkTool("jdeps")) + generate)
+    output(listOf(jdkTool("jdeps"), "--generate-module-info", workDir.path, jar.path))
     val source = workDir.walkTopDown().single { it.name == "module-info.java" }
     val moduleName = source.relativeTo(workDir).invariantSeparatorsPath.substringBefore('/')
     val classes = workDir.resolve("classes")
