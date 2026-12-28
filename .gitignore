@@ -4,6 +4,9 @@ build/
 .kotlin/
 !gradle/wrapper/gradle-wrapper.jar
 
+# ./og dist
+/dist/
+
 # IDE
 .idea/
 *.iml

@@ -1,6 +1,12 @@
 // Packaging pipeline (plan/PACKAGING.md §1 to §5), applied by app/build.gradle.kts and called by
-// ./og package. macOS only; never part of `check`. Everything is written under app/build/package.
+// ./og package and ./og dist. macOS only; `check` runs none of it except checkBundleReplacement,
+// which needs no bundle. Everything is written under app/build/package, and ./og dist also writes
+// dist/orgami.app.
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 interface Tools {
     @get:Inject val exec: ExecOperations
@@ -19,6 +25,8 @@ val runtimeDir = packageDir.map { it.dir("runtime") }
 val moduleDepsFile = packageDir.map { it.file("module-deps.txt") }
 val imageDir = packageDir.map { it.dir("$appName.app") }
 val noCacheDir = packageDir.map { it.dir("no-cache") }
+val distStagingDir = packageDir.map { it.dir("dist-staging") }
+val distDir = rootProject.layout.projectDirectory.dir("dist")
 
 val javaHome =
     extensions.getByType<JavaToolchainService>()
@@ -208,6 +216,165 @@ tasks.register("packageApp") {
         logger.quiet("Application image: ${image.path}")
     }
 }
+
+/** Deletes a file or a directory tree. A symbolic link is removed, never what it points to. */
+fun deleteTree(path: Path) {
+    tools.files.delete {
+        delete(path.toFile())
+        setFollowSymlinks(false)
+    }
+}
+
+/**
+ * Moves the bundle [fresh] into the directory [dist], in place of the entry of the same name; no
+ * other entry of [dist] is touched. The previous bundle waits beside [fresh] until [accept] has
+ * returned for the new one, and is put back when it throws. Both directories must be on the same
+ * volume: a rename either happens completely or not at all.
+ */
+fun replaceBundle(fresh: Path, dist: Path, accept: (Path) -> Unit) {
+    if (Files.isSymbolicLink(dist)) {
+        throw GradleException("$dist is a symbolic link; remove it first")
+    }
+    Files.createDirectories(dist)
+    val target = dist.resolve(fresh.fileName)
+    val previous = fresh.resolveSibling("${fresh.fileName}.previous")
+    deleteTree(previous)
+    val replaces = Files.exists(target, LinkOption.NOFOLLOW_LINKS)
+    if (replaces) {
+        Files.move(target, previous, StandardCopyOption.ATOMIC_MOVE)
+    }
+    try {
+        Files.move(fresh, target, StandardCopyOption.ATOMIC_MOVE)
+        accept(target)
+    } catch (e: Exception) {
+        deleteTree(target)
+        if (replaces) {
+            Files.move(previous, target, StandardCopyOption.ATOMIC_MOVE)
+        }
+        throw e
+    }
+    deleteTree(previous)
+}
+
+fun verifySignature(bundle: Path) {
+    output(listOf("/usr/bin/codesign", "--verify", "--deep", "--strict", bundle.toString()))
+}
+
+tasks.register("dist") {
+    group = "distribution"
+    description = "Puts the application built by packageApp in dist/, replacing the previous one."
+    dependsOn("packageApp")
+    doLast {
+        val staged = distStagingDir.get().file("$appName.app").asFile.toPath()
+        deleteTree(distStagingDir.get().asFile.toPath())
+        // ditto keeps symbolic links, extended attributes, permissions and modification times.
+        output(listOf("/usr/bin/ditto", imageDir.get().asFile.path, staged.toString()))
+        verifySignature(staged)
+        replaceBundle(staged, distDir.asFile.toPath()) { bundle ->
+            verifySignature(bundle)
+            smoke(bundle.toFile(), cacheExpected = true)
+        }
+        logger.quiet("Application: ${distDir.file("$appName.app").asFile.path}")
+    }
+}
+
+// Runs replaceBundle on small directories, so that `check` covers it without building a bundle.
+val checkBundleReplacement = tasks.register("checkBundleReplacement") {
+    group = "verification"
+    description = "Checks that ./og dist replaces its own bundle and nothing else."
+    doLast {
+        val root = temporaryDir.toPath()
+
+        fun write(path: Path, text: String) {
+            Files.createDirectories(path.parent)
+            Files.writeString(path, text)
+        }
+
+        fun expect(condition: Boolean, what: String) {
+            if (!condition) throw GradleException("Bundle replacement: $what")
+        }
+
+        /** Runs [body] on a new bundle, a dist path not created yet and a directory outside it. */
+        fun case(name: String, body: (fresh: Path, dist: Path, outside: Path) -> Unit) {
+            val dir = root.resolve(name)
+            val outside = dir.resolve("outside")
+            val fresh = dir.resolve("staging/a.app")
+            deleteTree(dir)
+            write(outside.resolve("kept"), "outside")
+            write(fresh.resolve("Contents/new"), "new")
+            Files.createSymbolicLink(fresh.resolve("Contents/link"), Path.of("new"))
+            body(fresh, dir.resolve("dist"), outside)
+            expect(Files.readString(outside.resolve("kept")) == "outside", "$name: outside changed")
+        }
+
+        fun populate(dist: Path, outside: Path) {
+            write(dist.resolve("other.txt"), "other")
+            write(dist.resolve("b.app/Contents/file"), "other")
+            write(dist.resolve("a.app/Contents/old"), "old")
+            Files.createSymbolicLink(dist.resolve("a.app/Contents/outside"), outside)
+        }
+
+        fun expectOthersKept(dist: Path) {
+            expect(Files.readString(dist.resolve("other.txt")) == "other", "other file changed")
+            expect(Files.readString(dist.resolve("b.app/Contents/file")) == "other", "b.app changed")
+        }
+
+        fun expectNew(bundle: Path) {
+            val names = Files.list(bundle.resolve("Contents")).use { entries ->
+                entries.map { it.fileName.toString() }.sorted().toList()
+            }
+            expect(!Files.isSymbolicLink(bundle), "the bundle is a link")
+            expect(names == listOf("link", "new"), "the bundle contains $names")
+            expect(Files.isSymbolicLink(bundle.resolve("Contents/link")), "a link was not kept")
+        }
+
+        fun fails(action: () -> Unit) =
+            try {
+                action()
+                false
+            } catch (e: GradleException) {
+                true
+            }
+
+        case("first") { fresh, dist, _ ->
+            replaceBundle(fresh, dist) { expectNew(it) }
+            expectNew(dist.resolve("a.app"))
+        }
+        case("replace") { fresh, dist, outside ->
+            populate(dist, outside)
+            replaceBundle(fresh, dist) {}
+            expectNew(dist.resolve("a.app"))
+            expectOthersKept(dist)
+            expect(fresh.parent.toFile().list()?.isEmpty() == true, "staging is not empty")
+        }
+        case("bundle-is-link") { fresh, dist, outside ->
+            Files.createDirectories(dist)
+            Files.createSymbolicLink(dist.resolve("a.app"), outside)
+            replaceBundle(fresh, dist) {}
+            expectNew(dist.resolve("a.app"))
+        }
+        case("dist-is-link") { fresh, dist, outside ->
+            write(outside.resolve("a.app/Contents/old"), "old")
+            Files.createSymbolicLink(dist, outside)
+            expect(fails { replaceBundle(fresh, dist) {} }, "a linked dist was accepted")
+            expect(Files.exists(outside.resolve("a.app/Contents/old")), "deleted through the link")
+        }
+        case("rejected") { fresh, dist, outside ->
+            populate(dist, outside)
+            val failed = fails { replaceBundle(fresh, dist) { throw GradleException("rejected") } }
+            expect(failed, "the failure was hidden")
+            expect(Files.exists(dist.resolve("a.app/Contents/old")), "previous bundle not restored")
+            expect(!Files.exists(dist.resolve("a.app/Contents/new")), "rejected bundle left behind")
+            expectOthersKept(dist)
+        }
+        case("first-rejected") { fresh, dist, _ ->
+            fails { replaceBundle(fresh, dist) { throw GradleException("rejected") } }
+            expect(dist.toFile().list()?.isEmpty() == true, "rejected bundle left behind")
+        }
+    }
+}
+
+tasks.named("check") { dependsOn(checkBundleReplacement) }
 
 tasks.register<Exec>("measureStartup") {
     group = "verification"

@@ -19,6 +19,7 @@ Usage: ./og <command>
   package          macOS app image with its AOT cache, started once with and once without it
   package measure [runs]
                    startup times of the last app image (default: 10 runs per condition)
+  dist             macOS application in dist/, replaced at each run
   corpus <dir>     read-only integrity report on a directory of Org files
 EOF
 }
@@ -62,6 +63,14 @@ package_app() {
       ;;
     *) usage_error "expected: package, or package measure [runs]" ;;
   esac
+}
+
+# Quiet, so that the path of the application is the last line.
+dist_app() {
+  [ $# -eq 0 ] || usage_error "dist takes no argument"
+  [ "$(uname -s)" = Darwin ] || fail "dist builds a macOS application and runs on macOS only"
+  echo "Building the application..."
+  gradle --quiet --console=plain :app:dist
 }
 
 not_implemented() {
@@ -108,6 +117,7 @@ case $command in
   bench) not_implemented bench M1-T10 ;;
   run) run_app "$@" ;;
   package) package_app "$@" ;;
+  dist) dist_app "$@" ;;
   corpus) not_implemented corpus M1-T11 ;;
   help | -h | --help) usage ;;
   *) usage_error "unknown command: $command" ;;
