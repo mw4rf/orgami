@@ -37,6 +37,16 @@ is a directory of Emacs Org-mode files. It is written in Java with JavaFX.
    tags, property names, views and templates of `plan/examples/` are one user's
    configuration: they may appear in fixtures and tests, never in production code or
    resources. Built-in defaults are Org's defaults.
+8. **Never show anything on the owner's screen** (owner, 2026-12-28). An agent, lead
+   included, never opens a window, an application, a Dock icon, a menu-bar item, a
+   notification or a system prompt on the machine it works on. Agents therefore never run
+   `./og run`, `./og package`, `./og package measure` or `./og dist`, never use `open`, never
+   start a packaged application, and start a JavaFX program only on the headless platform
+   (`-Dglass.platform=headless -Dprism.order=sw`, which `./og check` and `./og test` set
+   themselves). Every agent shell exports
+   `JAVA_TOOL_OPTIONS="-Dglass.platform=headless -Dprism.order=sw"` as a guard. Emacs is
+   started with `--batch` only. Whatever needs a visible window is prepared, then left to the
+   owner and listed in the report.
 
 ## 3. Roles (DEC-015)
 
