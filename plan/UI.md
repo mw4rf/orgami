@@ -1,0 +1,218 @@
+# UI — Interface
+
+Decisions: DEC-011 (spacious, single window, three panes), DEC-012 (in-house calendar
+components), DEC-013 (third-party JavaFX libraries allowed), DEC-025 (title bar), DEC-026
+(general-purpose: every name on screen comes from the user's files and preferences),
+DEC-032 (key maps), DEC-033 (presence).
+
+## 1. Principles
+
+1. **Calm and spacious.** Generous spacing, few borders, one accent colour, restrained use of
+   colour for keywords and categories. NotePlan is the reference, not a template to copy.
+2. **The text is never far.** Every item can reveal its Org source; the note editor edits the
+   real text.
+3. **Direct manipulation, exact result.** Dragging, checking and typing produce the same
+   lines as the Emacs commands (`FIDELITY.md`). The view shows the result read from the file,
+   not a prediction.
+4. **Keyboard first.** Every action has a shortcut and appears in the command palette.
+5. **Honest about state.** Read-only files, refused writes, conflicts and diagnostics are
+   visible and explained.
+
+## 2. Vocabulary shown to the user
+
+The interface speaks Org: keyword, tag, priority, scheduled, deadline, property, category.
+Keyword and tag names are the user's own. The interface adds nothing to the files to make
+itself work.
+
+## 3. Window layout
+
+```
++------------------------------------------------------------------------------+
+| [sidebar toggle]   <  Today  >   Day  Week  Month  Year  List      Search  + |  header
++--------------+-------------------------------------------+-------------------+
+| Mini month   |                                           | Inspector         |
+|              |                                           |  keyword priority |
+| Today        |        Content: calendar, list,           |  title            |
+| Upcoming     |        outline or note editor             |  tags             |
+| Deadlines    |                                           |  scheduled        |
+| User views   |                                           |  deadline         |
+|              |                                           |  properties       |
+|              |                                           |  logbook          |
+| Files        |                                           |  notes            |
+| Categories   |                                           |                   |
+| Tags         |                                           |  [show source]    |
++--------------+-------------------------------------------+-------------------+
+| status: files loaded, sync state, diagnostics count, last write               |
++------------------------------------------------------------------------------+
+```
+
+- Sidebar and inspector collapse. Minimum window width keeps the content pane usable alone.
+- The header is a unified title bar when the pinned JavaFX provides it as a final API
+  (DEC-025); otherwise a toolbar under the system title bar.
+- The system menu bar is used on macOS, with the standard application, Edit, View and
+  Window menus.
+
+## 4. Navigation and lists
+
+- **Views** are named pages made of blocks, each a query with grouping, sorting, columns
+  and optional sums (`CONFIG.md` §7). Built-in views: Today (agenda semantics: scheduled
+  today, overdue, deadlines within the warning period), Upcoming, Deadlines. They are
+  defined like user views and can be replaced. A view may have a selection key.
+- **Files** shows the workspace tree; selecting a file opens its outline. **Categories** and
+  **Tags** filter the current view.
+- **List view**: rows grouped by day, category, keyword or parent. A row shows the keyword
+  badge, priority, title, tags, category, date information and typed properties chosen per
+  list. Rows are virtualised.
+- **Outline view**: the hierarchy of one file, foldable, honouring `#+STARTUP:` folding.
+- **Search** (`Cmd-F`, `Cmd-K` for the palette): text plus the query language
+  (`todo:`, `tag:`, `cat:`, `prop:KEY=value`, `sched:`, `dead:`, `closed:`, `file:`), with
+  date ranges and boolean operators.
+
+## 5. Calendar views (in-house)
+
+| View | Content |
+|---|---|
+| Day, 3-day, week | Time grid; all-day lane for date-only entries; deadlines lane |
+| Month | Six-week grid; entries as chips; overflow counter opening a popover |
+| Year | Twelve mini months with a density indication; click opens the day |
+| Timeline list | Agenda as a continuous list by day |
+
+Rules:
+
+- An entry appears on its `SCHEDULED` date, at its time or range when it has one; a time
+  without range uses the default displayed length.
+- A `DEADLINE` appears on its date in a distinct style, and in Today within its warning
+  period.
+- Plain active timestamps create occurrences too. Repeaters generate occurrences inside the
+  visible range; only the base occurrence is draggable.
+- Done entries are dimmed or hidden per settings. `CLOSED` dates appear in a log overlay
+  toggled by the user.
+- Overlapping timed entries are laid out in columns; the algorithm is deterministic and
+  tested separately from rendering.
+- Drag to another day or time, and resize, perform F07. During the drag the chip follows the
+  pointer; on drop the write runs; the chip settles where the new snapshot places it or
+  returns with an explanation.
+- Colour comes from category by default, from keyword or tag by preference.
+- "Today" and "now" indicators; week numbers; first day of week from settings.
+
+## 6. Editing
+
+- **Inspector**: the selected entry as a form. Each field change is one operation. Keyword
+  picker lists the states valid for the file. Dates use a popover with calendar, time, range,
+  repeater and warning fields, and accept typed input such as `+3d`, `fri`, `14:00-15:30`.
+  Typed properties get typed editors; other properties are text. "Show source" reveals the
+  entry's Org text read-only, with "Open in editor".
+- **Quick capture** (`Cmd-N`): optional template chosen by its key (`CONFIG.md` §8), title
+  with inline shortcuts for keyword, tags and dates, a target chooser (file and parent,
+  with recent targets), the insertion position when it is asked, and a preview of the lines
+  that will be inserted.
+- **Inline edits** in lists: click the keyword badge to cycle or choose a state; edit the
+  title in place.
+- **Undo** (`Cmd-Z`) reverts the last committed operation through the journal; a toast shows
+  what was undone. Redo likewise.
+- **Dry run**: with the preference on, every edit shows its diff and writes nothing.
+
+## 7. Custom controls
+
+| Control | Role |
+|---|---|
+| `TimeGridView` | Day and week grids, drag and resize, overlap layout |
+| `MonthGridView`, `YearView` | Month and year |
+| `MiniMonth` | Sidebar navigation |
+| `AgendaListView` | Virtualised grouped list |
+| `OutlineView` | Virtualised foldable tree |
+| `EntryChip`, `KeywordBadge`, `TagPill`, `PriorityMark` | Entry rendering |
+| `DateTimePopover` | Timestamp editor |
+| `InspectorPane` | Form over an entry |
+| `OrgEditor` | Note editor (DEC-023) with Org highlighting, folding, link completion |
+| `CommandPalette` | Actions, navigation, search |
+| `DiffView` | Dry run, conflicts, backups |
+| `Banner`, `Toast` | Read-only, lock file, refused write, undo |
+| `DiagnosticsPanel` | List of findings with navigation |
+
+Controls follow the JavaFX control and skin separation, are styled only through CSS, and are
+testable without a workspace.
+
+## 8. Note editor
+
+- Edits the Org source of a section, a subtree or a whole file (F19).
+- Highlighting for headlines, keywords, tags, timestamps, drawers, blocks, links, emphasis,
+  lists and tables. Drawers fold by default. Source blocks are highlighted by language and
+  never executed.
+- **Lists and checkboxes**: Enter continues a list, Tab and Shift-Tab indent and outdent,
+  ordered lists renumber, a click or a shortcut toggles a checkbox and updates parents and
+  statistics cookies.
+- **Tables**: Tab and Enter move between cells, columns align as you type, rows and columns
+  can be inserted, deleted and moved. Formulas are shown and preserved, never evaluated.
+- Link insertion with completion over headings and IDs; following a link navigates; a
+  backlinks panel lists entries linking to the current one.
+- Notes and daily notes live where the preferences say (`CONFIG.md` §10); creating a note
+  uses the configured template (F21). In the day view, the day's note can be shown beside
+  the agenda.
+- Save is explicit and automatic on focus loss; conflict handling per `SAFETY.md` §7.
+
+### Key maps (DEC-032)
+
+Chosen in preferences; application shortcuts work in all three.
+
+| Profile | Content |
+|---|---|
+| macOS (default) | Standard text-editing keys of the system |
+| Emacs | Movement by character, word, line, paragraph and buffer; kill and yank with a kill ring; mark and region; transpose; incremental search; undo |
+| Vim | Modal editing subset: normal, insert and visual (character and line) modes; counts; motions `h j k l w b e 0 ^ $ gg G { } f t`; operators `d c y` with motions and text objects `iw aw ip ap i" a"`; `x p P o O r J u Ctrl-R . / ? n N`; `:w` saves. Not included: registers, macros, ex commands beyond `:w`, split windows, plug-in behaviours |
+
+A mode indicator shows the Vim mode. The limits of each profile are documented.
+
+## 9. Theming
+
+- CSS themes, light and dark, following the system appearance, with a manual override.
+- A base theme library may be adopted (DEC-013, candidates in `DEPENDENCIES.md`); the
+  application's own stylesheet defines spacing, typography and the calendar.
+- System font by default; font scale and density in preferences.
+- An optional user stylesheet is loaded after the theme; the style classes of entries,
+  keywords, tags and calendar elements are documented and stable.
+- Colours for keywords, tags and categories come from preferences, with accessible defaults.
+
+## 10. States to design explicitly
+
+Empty workspace (first launch: choose a directory, declare keywords); loading; file
+read-only (reason); Emacs lock file present; write refused (reason, retry on fresh content);
+conflict in the editor; external change reloaded; diagnostics present; Git operation
+running or failed; no results.
+
+## 11. Accessibility and localisation
+
+- Full keyboard operation, visible focus, sufficient contrast in both themes, accessible
+  names on custom controls, respect for reduced motion.
+- All strings in resource bundles from the first UI task (DEC-021). Dates and numbers follow
+  the interface locale; text written into files follows `[format]` settings only.
+
+## 12. Shortcuts (defaults; every one can be reassigned in preferences)
+
+| Shortcut | Action |
+|---|---|
+| `Cmd-N` | Quick capture |
+| `Cmd-K` | Command palette |
+| `Cmd-F` | Search |
+| `Cmd-1` … `Cmd-5` | Day, week, month, year, list |
+| `Cmd-T` | Go to today |
+| `Cmd-Enter` | Mark done (first done state) |
+| `Cmd-Shift-S`, `Cmd-Shift-D` | Schedule, deadline |
+| `Cmd-Shift-T` | Tags |
+| `Cmd-Z`, `Cmd-Shift-Z` | Undo, redo |
+| `Cmd-E` | Open in editor |
+| `Cmd-,` | Preferences |
+
+## 13. Presence while running (DEC-033)
+
+Closing the main window quits orgami. While it runs:
+
+- **Reminders**: rules in preferences (`CONFIG.md` §11) produce system notifications before
+  matching entries; clicking one opens the entry. Reminders that fell due while orgami was
+  closed are listed once at the next start.
+- **Menu-bar item**: today's agenda at a glance and an entry point to quick capture; an
+  optional global shortcut opens quick capture from any application.
+
+Both can be switched off. Their mechanism is settled by the spike M0-T12; if a capability
+proves impossible from a JavaFX application, it is dropped with a DEC entry rather than
+approximated.

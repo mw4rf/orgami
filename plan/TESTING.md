@@ -1,0 +1,150 @@
+# TESTING — Strategy
+
+Tests are the enforcement of `SAFETY.md` and `FIDELITY.md`. A feature without the tests named
+here is not done.
+
+## 1. Layers
+
+| Layer | Target | Runs in |
+|---|---|---|
+| Unit | Every module | `./og check` |
+| Round-trip and tiling | `org-core` | `./og check`, `./og fuzz` |
+| Property-based | `org-core`, operations, gate | `./og check` (bounded), `./og fuzz` (long) |
+| Oracle | Operations, syntax, agenda | `./og check` against committed expectations; `./og oracle` regenerates with Emacs |
+| Fault injection | `store` | `./og check` |
+| Interleaving | `store` | `./og check` |
+| Architecture | All modules | `./og check` |
+| UI | `app` | `./og test :app` (headless per M0-T06) |
+| Generality | Production code and resources | `./og check` (DEC-026, M7-T11) |
+| Performance | Parser, load, views | `./og bench`, tracked per milestone |
+| Corpus | Real directories, read-only | `./og corpus <dir>`, run by the owner |
+
+## 2. Fixtures and confidentiality (DEC-017)
+
+- `plan/examples/demo.org` is copied into test resources. It is anonymised: names, places,
+  identifiers, links and dates were replaced or shifted; the syntax is untouched.
+- Other fixtures are synthetic and small, one construct per file, named after the construct.
+- No file from a user's real directory is ever added. `./og check` fails if an `.org` file
+  appears outside the allow-listed fixture directories.
+- Test output, assertion messages and logs print offsets and hashes for fixture content that
+  could one day be real data paths (corpus tool); fixture text itself may be printed.
+
+## 3. Round-trip, tiling, generators
+
+- **Round-trip**: for each input, `text(parse(x)) == x`, and for bytes,
+  `encode(decode(b)) == b` when `b` is valid UTF-8.
+- **Tiling**: recursive assertion that children cover their parent without gap or overlap.
+- **Inputs**: fixtures; documents generated from a grammar covering every node kind with
+  adversarial variations (headline-like lines in blocks, unterminated drawers, mixed line
+  endings, missing final newline, byte order mark, tabs, very long lines, non-BMP
+  characters, combining marks, right-to-left text); and uniformly random strings and bytes.
+- **Idempotence**: parsing is deterministic; parsing the text of a parsed document yields an
+  equal structure digest.
+- Generators are seeded; a failing seed is printed and added as a regression case.
+
+## 4. Emacs oracle (DEC-014)
+
+Purpose: establish what Emacs writes, instead of guessing.
+
+- `oracle/` contains an Emacs Lisp runner, a settings translator, and cases.
+- A case is a directory: `input.org`, `case.el` (target entry, command, arguments, frozen
+  time), and `expected.org` produced by Emacs.
+- The runner starts Emacs in batch mode with no user configuration, loads Org, applies
+  variables derived from a preferences file (keywords, logging, tag column, property
+  format, …), freezes the clock, runs the command on the target, and writes the buffer.
+- `expected.org` files are committed. `./og check` compares the application's output with
+  them and needs no Emacs. `./og oracle` regenerates them with Emacs and fails if anything
+  changes; the lead runs it before closing any task that touches an operation.
+- The oracle targets the current stable Emacs and Org, always (DEC-014). The versions used
+  are recorded next to the expectations. At the start of each milestone the lead checks
+  for new stable releases; an upgrade is a task: regenerate, review differences, update
+  `FIDELITY.md` and the code.
+- Each case runs under the settings profiles it declares; at least Org's defaults and the
+  sample preferences where the setting affects the text.
+- The oracle also dumps Org's default values for the variables of `CONFIG.md` §12; a test
+  compares orgami's built-in defaults with them.
+- Three oracle families:
+  1. **Operations**: one or more cases per operation and per relevant setting, plus edge
+     cases listed in `FIDELITY.md` as **Verify**.
+  2. **Syntax**: the element tree Emacs builds for fixtures, reduced to headlines, planning,
+     property drawers and tags, compared with ours.
+  3. **Agenda**: the entries Emacs lists for given days on fixtures, compared with the
+     agenda engine.
+- Every **Verify** in the plan is closed by naming the oracle case that settled it.
+
+## 5. Operations: required tests per operation
+
+1. Oracle cases: byte-equal output.
+2. Containment property: on generated documents, the diff lies inside the declared region
+   and all other entries are byte-identical.
+3. Hostile neighbours: look-alike structure around and inside the target.
+4. Refusals: invalid arguments, missing target, duplicate ID, read-only file.
+5. Round-trip after edit: the result parses, and applying the inverse restores the input.
+6. Line endings: the same cases on `\r\n` files and on files without final newline.
+
+## 6. Store: fault injection and interleaving
+
+- `FileOps` has a fault-injecting implementation: any call can fail, and a "crash" can be
+  simulated after any call by discarding non-flushed data according to a pessimistic model.
+- **Crash matrix**: for each step of the transaction (`SAFETY.md` §3) and each failure mode,
+  assert that the target file equals the old or the new content, that recovery classifies
+  the situation correctly, and that no temp file survives recovery.
+- **Interleaving**: a scripted external writer modifies, replaces, deletes or locks the file
+  between every pair of steps; assert no lost update and a correct typed result.
+- **Gate**: each check G1 to G8 has tests with plans that are wrong in exactly one way.
+  Mutation testing on the gate and the coordinator must leave no surviving mutant in the
+  checks.
+- **Coordinator stress**: concurrent submissions on many files with a deterministic
+  scheduler.
+
+## 7. Architecture tests
+
+- Module dependency direction (`ARCHITECTURE.md` §1).
+- No file-writing API referenced outside `store`'s `FileOps` implementations.
+- No JavaFX type outside `app`; no reflection, `Class.forName`, `ServiceLoader` or FXML
+  loader in production code.
+- No logging call whose arguments are document text (checked by convention: document text
+  types do not implement `toString` with content).
+
+## 8. UI tests
+
+- Controls are tested in isolation with synthetic models: layout of overlapping entries,
+  drag arithmetic, keyboard navigation, virtualisation.
+- Scenario tests on a temporary copy of the demo workspace: change a state from the list,
+  reschedule by drag, capture, edit a note, undo; assert on the resulting file bytes through
+  oracle expectations where an oracle case exists.
+- Screenshots are not compared pixel by pixel; structural assertions are preferred.
+
+## 9. Performance
+
+Benchmarks for parser throughput, workspace load, agenda queries and list scrolling, on
+synthetic corpora of documented size. Results are recorded per milestone; a regression
+beyond a stated tolerance fails the milestone review. Budgets: `ARCHITECTURE.md` §8.
+
+## 10. Corpus tool on real data
+
+`./og corpus <dir>` opens every Org file read-only and reports: number of files, lines and
+entries; round-trip and tiling failures (path and offset); read-only reasons; diagnostics by
+kind with counts; settings found in files. It never prints file content and never writes.
+The owner runs it on the real directory at M1, M3, M4 and before release
+(`SAFETY.md` §12).
+
+## 11. Fuzzing durations
+
+- Each change to `org-core` or to an operation: ten minutes of `./og fuzz` before review.
+- Before a milestone closes: one hour.
+- Before release: a continuous run whose length is set at M9-T05 (**Provisional**: 24 hours
+  across parser and operations).
+
+## 12. Local gates (no hosted CI, DEC-031)
+
+| Gate | When | Who |
+|---|---|---|
+| `./og check` | Before every push (pre-push hook) and on a clean checkout before a change is accepted | Implementer, then lead |
+| `./og oracle` | Before closing a task touching an operation, the parser or the agenda engine | Lead |
+| `./og fuzz 10` | Before review of a change to `org-core` or an operation | Implementer |
+| `./og package` and smoke start | Before closing each milestone from M5 on; on a Mac | Lead |
+| `./og bench` | Before closing each milestone | Lead |
+
+The result of each gate is pasted in the task's review record. A change is accepted only
+with a green `./og check` run by the lead.

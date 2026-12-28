@@ -1,0 +1,216 @@
+# SAFETY — Data-integrity contract
+
+This document is normative and outranks every other document of the plan (DEC-007).
+
+Goal: the application cannot corrupt an Org file. "Corrupt" means any of the following:
+
+- a byte changes outside the region an operation was meant to change;
+- a file is left truncated, partially written or empty;
+- a change made by Emacs, Git or a sync client is overwritten or lost;
+- text that the application does not understand is altered, reordered or dropped;
+- an operation applies to another entry than the one the user acted on.
+
+The design does not rely on the code being bug-free. It relies on independent checks placed
+between every computation and the disk, so that a bug results in a refused write, never in a
+bad write.
+
+## 1. Invariants
+
+Each invariant has an identifier used by tests and code comments.
+
+| Id | Invariant |
+|---|---|
+| S1 | **Lossless reading.** For every file accepted for writing, `encode(decode(bytes)) == bytes`, and the text of the parsed document equals the decoded text. |
+| S2 | **Total parser.** Parsing any string terminates without exception and yields a tree whose leaves tile the text exactly. |
+| S3 | **Splice-only writes.** New content is `old text + ordered, non-overlapping replacements`. No component produces a whole file from a model. |
+| S4 | **Containment.** Every replacement lies inside the region declared by the operation (an entry, a headline line, a drawer, a section). Text outside the declared regions is byte-identical before and after. |
+| S5 | **Expected effect.** After the splice, the new text parses, and its structure differs from the old one exactly as the operation specifies and in no other way. |
+| S6 | **Fresh base.** A splice is computed on the bytes read from disk inside the same transaction. No write is computed from an older copy. |
+| S7 | **No lost update.** The file is replaced only if its fingerprint on disk still equals the fingerprint of the bytes the splice was computed on. |
+| S8 | **Atomic replace.** Readers see the complete old file or the complete new file, at any instant and after any crash. |
+| S9 | **Read-back.** After replacement, the file is read again and its hash must equal the hash of the intended content. |
+| S10 | **Recoverability.** The content of a file before each write is retained in the backup vault for the retention period, and every write is journalled with its inverse. |
+| S11 | **Single writer.** All writes of a workspace go through one coordinator, one transaction at a time per file. |
+| S12 | **Read-only fallback.** A file that fails a precondition is opened read-only with a visible reason. Nothing is ever "repaired" silently. |
+
+## 2. Text model
+
+- Files are read as bytes and decoded as UTF-8 with a strict decoder. A byte order mark is
+  kept as an ordinary leading character. Line endings are never normalised: `\n`, `\r\n` and
+  mixed endings are preserved as found; a missing final newline stays missing.
+- A file that is not valid UTF-8 is read-only (S12). The reason is shown; the file is still
+  displayed using a lenient decoding that is never written back.
+- The decoded text is immutable. Positions are offsets into it. The tree holds spans, never
+  copies that could diverge (DEC-006).
+- S1 is checked on every load, not assumed.
+
+## 3. Transactions
+
+Every modification is a transaction executed by the write coordinator (S11):
+
+```
+ 1. LOCK       acquire the per-file slot of the coordinator
+ 2. READ       read bytes from disk; compute fingerprint F0 (size, mtime, SHA-256)
+ 3. DECODE     strict UTF-8; verify S1; otherwise abort -> read-only
+ 4. PARSE      build the tree; verify tiling (S2)
+ 5. LOCATE     find the target entry (see §5); otherwise abort
+ 6. PLAN       the operation returns an EditPlan: replacements + declared regions
+                + expected structural delta
+ 7. APPLY      compute the new text in memory
+ 8. GATE       run every check of §4 on (old text, new text, plan)
+ 9. BACKUP     store the old bytes in the vault; append "begin" to the journal
+10. WRITE      temp file in the same directory, full content, flush to stable storage
+11. RECHECK    fingerprint on disk must still be F0 (S7); otherwise delete temp, abort
+12. REPLACE    atomic rename of the temp file over the target (S8); flush the directory
+13. READBACK   read the file; hash must equal the hash of the new content (S9)
+14. COMMIT     append "commit" to the journal; publish the new snapshot
+15. UNLOCK
+```
+
+Abort at any step before 12 leaves the file untouched. The UI reports the reason and offers to
+retry on the fresh content; it never retries by itself with a stale plan.
+
+Between steps 11 and 12 an external writer can still replace the file. This window is a few
+system calls long and cannot be closed without cooperation from the other writer. Mitigation:
+the backup of step 9 holds the content we read, read-back (13) detects an unexpected result,
+and Emacs lock files are reported (§7). The residual risk and its mitigation are part of the
+user documentation.
+
+Operations spanning two files (refile, archive) are ordered so that a failure duplicates text
+and never loses it: the destination is written and committed first, the source second. The
+journal records the pair; recovery completes or reports the half-done pair (§8).
+
+## 4. The gate
+
+The gate is a separate component from the operations. It receives the old text, the new text
+and the plan, and trusts none of them. All checks must pass.
+
+| Check | Content |
+|---|---|
+| G1 Containment | Recompute the diff between old and new text independently of the plan. Every changed range must lie inside a declared region (S4). |
+| G2 Reparse | The new text parses and tiles (S2). |
+| G3 Outside identity | For every entry not declared as affected, the entry's text hash is identical before and after, and the sequence of those entries is unchanged. |
+| G4 Structural delta | The list of headlines (level, keyword, priority, title, tags), planning lines, drawers and properties of the affected entries differs exactly as the plan's expected delta says (S5). |
+| G5 Encoding | The new text encodes to UTF-8 and decodes back to itself; no lone surrogate, no change of line-ending style inside touched lines, no newline introduced into a single-line field. |
+| G6 Size sanity | The size change equals the sum of the replacement deltas. |
+| G7 Target identity | The entry modified in the new text is the entry that was located (same ID, or same path and fingerprint when it has no ID). |
+| G8 Syntax safety | No inserted text creates structure by accident: a body line beginning with `*` and a space, an unbalanced drawer or block delimiter, a title containing a newline. Such input is escaped as Org prescribes or the operation is refused. |
+
+A gate failure is a bug in an operation. It is logged with operation name, check identifier
+and offsets (no content), surfaced to the user as "change refused, file untouched", and
+counted by telemetry-free local diagnostics.
+
+## 5. Locating the target
+
+An operation designates its target with an **entry reference** captured when the user acted:
+
+1. the `:ID:` of the entry when it has one;
+2. otherwise the outline path (titles from the root), the ordinal among identical siblings,
+   and a hash of the entry's own text at capture time.
+
+At step 5 the reference is resolved against the fresh tree. Resolution fails, and the
+transaction aborts, when: the ID is absent or duplicated in the file; the path does not
+resolve to exactly one entry; the content hash differs for a reference without ID. Positions
+are never reused across transactions.
+
+Duplicate IDs inside a workspace are reported by diagnostics; operations on such entries use
+form 2.
+
+## 6. Files on disk
+
+- The temp file is created in the target's directory, with the target's permissions, under a
+  name that neither Emacs nor Org treats as an Org file. Leftover temp files are removed at
+  startup after journal recovery.
+- Symbolic links are resolved; the real file is replaced, the link is kept.
+- Flushing uses the strongest durability primitive the platform offers. **Verify** (M3-T05)
+  what `FileChannel.force(true)` guarantees on macOS and whether `F_FULLFSYNC` is needed and
+  reachable.
+- **Verify** (M3-T06) atomic rename and attribute preservation inside cloud-synchronised
+  folders (File Provider locations such as a Dropbox folder under `~/Library/CloudStorage`)
+  and inside a Git working tree during a pull.
+- The application never creates, edits or deletes: Emacs backup files (`name~`), auto-save
+  files (`#name#`), lock files (`.#name`), `.orgids`, archive files unless the archive operation
+  is invoked, and any file outside the configured directories.
+
+## 7. Coexistence with other writers (DEC-005)
+
+- **Fingerprint before write** (S7) is the correctness mechanism. Watching the file system
+  only speeds up refresh (DEC-024).
+- **Emacs lock files.** When `.#name` exists next to a file, Emacs holds unsaved changes to
+  it. Preference `emacs.lock_files` (DEC-030): `warn` (default) writes and shows a warning
+  naming the file, Emacs then reports the conflict at its next save; `refuse` refuses the
+  write with a per-write override; `ignore` does nothing. In every mode the fingerprint
+  check and the backup apply.
+- **External change while the editor holds text.** The note editor remembers the hash of the
+  section it loaded. On save, if the section on disk is unchanged, the splice applies even
+  when other parts of the file changed. If the section itself changed, the user chooses:
+  keep theirs as a copy below, discard, or compare.
+- **Reload.** When a fingerprint changes, the file is reparsed and views update. Selection
+  and scroll position are restored through entry references.
+- Recommended Emacs setting, stated in the user documentation: `global-auto-revert-mode`.
+
+## 8. Backups, journal, undo, recovery
+
+- **Backup vault**: before each write, the old bytes are stored under the application
+  directory, keyed by file path hash and time. Retention is by age and count
+  (`CONFIG.md` §11). The vault is never inside the Org directory.
+- **Journal**: append-only records `begin` / `commit` / `abort` with transaction id, time,
+  operation name, file path, fingerprints before and after, and the inverse replacements.
+  The journal contains file text; it stays local and is never logged or transmitted.
+- **Undo** is a new transaction applying the inverse replacements. It passes the same gate,
+  and additionally requires the affected region to still equal the "after" text.
+- **Recovery at startup**: for each `begin` without `commit`, compare the file with the
+  recorded fingerprints. Equal to "before": the write did not happen; record `abort`. Equal to
+  the intended "after": record `commit`. Anything else: an external change intervened; report
+  it and offer the backup. Never modify a file during recovery without the user's decision.
+- A "Restore from backup" command lists vault entries with a diff against the current file.
+
+## 9. Read-only conditions (S12)
+
+A file is read-only, with the reason displayed, when: it is not valid UTF-8; S1 fails; it is
+larger than the configured limit; it lives outside the configured directories; it is an
+archive file (written only by the archive operation, DEC-029); the file system refuses writes; its fingerprint
+cannot be computed. A workspace is read-only when the journal or the vault cannot be written:
+no backup, no write.
+
+## 10. What the code must never do
+
+- Write an Org file with any API outside `store` (enforced by an architecture test that scans
+  for file-writing calls in other modules).
+- Serialise a tree, a model object or a view state into file content.
+- Trim, re-indent, re-wrap, re-align or re-encode text that an operation does not target.
+- Reorder properties, tags, drawers or entries as a side effect.
+- Add an `:ID:` to an entry the user did not act on, unless the preference `ids.ensure`
+  says so. With `ids.ensure = "file"` (DEC-028) the completion of missing IDs is its own
+  transaction after the user's operation: its declared regions are exactly the headings
+  lacking an ID, its expected delta is "one `:ID:` property added per such heading", and
+  it has its own journal record. It never rides inside another operation's plan.
+- Keep a file open across transactions, or keep offsets across transactions.
+- Retry a refused write automatically.
+
+## 11. Proof obligations (tests that guard the invariants)
+
+| Invariant | Guard (see TESTING.md) |
+|---|---|
+| S1, S2 | Round-trip on the fixture corpus, on generated documents and on random bytes; tiling assertion in the parser; corpus tool on real directories (counts only). |
+| S3, S4 | Architecture test (no writer outside `store`); gate G1 unit tests with deliberately wrong plans; mutation tests on the gate. |
+| S5 | Per-operation oracle cases; gate G4 tests. |
+| S6, S7 | Interleaving tests with a scripted external writer between every pair of steps. |
+| S8, S9 | Fault-injection file system: failure and simulated crash after each system call; assertion that the target equals old or new content. |
+| S10 | Journal replay tests; undo round-trips; vault retention tests. |
+| S11 | Concurrency stress on the coordinator. |
+| S12 | One test per read-only condition. |
+
+Each operation of `FIDELITY.md` ships with: oracle cases, a containment property test on
+generated documents, and a "hostile neighbour" test where the surrounding text contains
+look-alike structure (headline-like lines in blocks, drawer names in paragraphs, duplicate
+titles).
+
+## 12. Release criteria tied to safety
+
+- Fuzzing of round-trip and of every operation has run for the duration set in `TESTING.md`
+  without a finding.
+- The fault-injection suite covers every step of §3.
+- `./og corpus` on the owner's real directory reports zero round-trip differences, zero
+  tiling errors, and the diagnostics the owner expects. Only counts and positions are shown.
+- A dry-run mode exists: any operation can display its diff without writing.

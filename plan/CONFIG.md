@@ -1,0 +1,355 @@
+# CONFIG — Preferences and in-file settings
+
+orgami is general-purpose (DEC-026). Out of the box it behaves like a fresh Org installation.
+Everything a user needs beyond that is declared in the preferences: a TOML file (DEC-018)
+in the application data directory, editable by hand and through the preferences window.
+
+Configuration is declarative. No code is executed. What cannot be expressed here is a
+feature request, not a hook.
+
+Reading order for a given file: built-in defaults (Org's defaults), then preferences, then
+the keyword lines of the file itself (`ORG-FORMAT.md` §7). The result is the file's
+effective settings.
+
+Unknown keys are kept when orgami rewrites the preferences file, and reported in
+diagnostics. An invalid file is never overwritten: orgami starts with defaults, opens Org
+files read-only and shows the error.
+
+`examples/preferences.toml` is a complete sample: one user's heavily customised setup,
+matching `examples/demo.org`. Nothing in it is known to the code.
+
+## 1. Workspace
+
+```toml
+[workspace]
+roots = ["~/org"]                   # directories scanned recursively
+include = ["**/*.org"]
+exclude = ["**/.*"]
+archives = ["**/*.org_archive"]     # loaded read-only (DEC-029)
+max_file_size_kb = 4096             # larger files are read-only
+
+[[workspace.area]]                  # optional grouping in the sidebar
+name = "Agenda"
+paths = ["agenda/**"]
+agenda = true                       # contributes to calendar and lists
+
+[[workspace.area]]
+name = "Notes"
+paths = ["notes/**"]
+agenda = false
+```
+
+Without areas, every file is an agenda file.
+
+## 2. Keywords
+
+Equivalent of `org-todo-keywords` and `org-todo-keyword-faces`. Several sequences are
+allowed; `type = "type"` gives the semantics of Org's `type` sets.
+
+```toml
+[[todo.sequence]]                   # built-in default
+type = "sequence"
+active = ["TODO"]
+done = ["DONE"]
+
+[todo.keyword.TODO]
+key = "t"                           # fast selection key
+color = "red"
+log_enter = "none"                  # "none" | "time" | "note"   (Org: ! and @)
+log_leave = "none"                  # Org: the part after "/"
+requires = []                       # properties asked for when entering this state
+```
+
+- A file with its own `#+TODO:` line uses that line only.
+- `requires` only drives the interface: the state change and the property values are
+  written as one transaction. A file edited elsewhere without those properties is displayed
+  as found.
+- Words that look like keywords but are declared nowhere are reported by diagnostics, never
+  altered.
+
+## 3. Tags and priorities
+
+Equivalent of `org-tag-alist`, `org-tag-persistent-alist`, `org-tags-exclude-from-inheritance`,
+`org-tags-column`, `org-priority-*`.
+
+```toml
+[tags]
+persistent = []                     # tags always offered
+inherit = true                      # org-use-tag-inheritance
+exclude_from_inheritance = []
+column = -77                        # org-tags-column (Org's default); 0 = one space
+
+[[tags.group]]                      # mutually exclusive set, Org's { a b }
+exclusive = true
+tags = ["@work", "@home"]
+
+[tags.key]                          # fast selection keys
+"@work" = "w"
+
+[tags.color]
+"@work" = "blue"
+
+[priorities]
+highest = "A"
+lowest = "C"
+default = "B"
+```
+
+Tags outside the lists are accepted when read and offered with a notice when typed.
+
+## 4. Logging
+
+```toml
+[log]
+done = "none"                       # org-log-done: "none" | "time" | "note"
+into_drawer = ""                    # org-log-into-drawer: "" = body, else drawer name
+reschedule = "none"                 # org-log-reschedule
+redeadline = "none"                 # org-log-redeadline
+repeat = "time"                     # org-log-repeat
+states_order_reversed = true        # org-log-states-order-reversed
+clock_into_drawer = "LOGBOOK"       # org-clock-into-drawer
+```
+
+## 5. Formatting of written text
+
+```toml
+[format]
+day_names = "en"                    # locale of day abbreviations in new timestamps
+property_format = "%-10s %s"        # org-property-format
+blank_before_new_entry = "auto"     # org-blank-before-new-entry: "auto" | "always" | "never"
+adapt_indentation = false           # org-adapt-indentation
+list_indent_offset = 0              # org-list-indent-offset
+
+[ids]
+ensure = "never"                    # "never" | "created" | "touched" | "file"  (DEC-028)
+case = "lower"                      # "lower" | "upper"
+link_with_id = false                # org-id-link-to-org-use-id: links to entries use id:
+
+[startup]
+folded = "showeverything"           # org-startup-folded; #+STARTUP: wins per file
+```
+
+`ids.ensure`:
+
+| Value | Effect |
+|---|---|
+| `never` | orgami never adds an `:ID:` unless a command asks for it (Org's behaviour) |
+| `created` | every heading orgami creates gets one |
+| `touched` | also any entry orgami modifies |
+| `file` | after each write to a file, every heading of that file lacking an ID gets one, in a separate verified transaction |
+
+## 6. Typed properties
+
+Properties are free text in Org. Declaring a type gives a property an editor in the
+inspector, validation, a list column, and makes it usable in reports. Equivalent in spirit
+to `org-global-properties` and `_ALL` lists, plus types.
+
+```toml
+[[property]]
+key = "Effort"
+label = "Effort"
+type = "duration"                   # text | integer | decimal | duration | enum | date | url | uuid
+inherit = false                     # org-use-property-inheritance, per property
+read_only = false
+
+[[property]]
+key = "STATUS"
+type = "enum"
+values = ["draft", "review", "final"]
+```
+
+Values that do not match the declared type are displayed as text with a notice and are never
+rewritten.
+
+## 7. Agenda, queries and views
+
+```toml
+[agenda]
+deadline_warning_days = 14          # org-deadline-warning-days
+skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
+skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
+week_start = "monday"               # org-agenda-start-on-weekday
+default_span = "week"               # org-agenda-span
+day_start_hour = 7
+day_end_hour = 20
+default_event_minutes = 60          # displayed length of a time without range
+```
+
+A **view** is the equivalent of an entry of `org-agenda-custom-commands`: a named page made
+of one or more blocks. Each block is a query with presentation options. Views appear in the
+sidebar; the built-in ones (Today, Upcoming, Deadlines) are defined the same way and can be
+replaced.
+
+```toml
+[[view]]
+name = "Review"
+key = "r"
+
+  [[view.block]]
+  title = "Waiting"
+  query = "todo:WAIT"
+  group_by = "category"             # day | category | keyword | tag | parent | file | none
+  sort = ["priority", "scheduled"]
+  columns = ["Effort"]              # typed properties shown as columns
+
+  [[view.block]]
+  title = "Effort by category"
+  query = "not done"
+  sum = "Effort"                    # aggregate a numeric or duration property
+  group_by = "category"
+```
+
+Query language: `UI.md` §4.
+
+## 8. Capture templates
+
+Equivalent of `org-capture-templates`, in structured form. A template pre-fills the capture
+dialog; the insertion itself is operation F11.
+
+```toml
+[capture]
+position = "first-child"            # default: "first-child" | "last-child" | "by-date-desc" | "ask"
+
+[[capture.template]]
+name = "Task"
+key = "t"
+target = { file = "inbox.org" }                       # top level of a file
+keyword = "TODO"
+tags = []
+scheduled = "none"                  # "none" | "today" | "ask"
+deadline = "none"
+properties = {}
+body = ""
+
+[[capture.template]]
+name = "Meeting"
+key = "m"
+target = { file = "work.org", outline = ["Meetings"] } # under a heading path
+keyword = "TODO"
+tags = ["meeting"]
+scheduled = "ask"
+position = "by-date-desc"           # overrides the default for this template
+
+[[capture.template]]
+name = "Journal entry"
+key = "j"
+target = { datetree = "journal.org" }                 # Org date tree
+```
+
+Other targets: `{ selected = true }` (under the selected entry), `{ ask = true }`.
+`by-date-desc` places the new entry among open siblings from the latest date to the
+earliest, before closed ones; entries without date go first; equal dates keep insertion
+order.
+
+## 9. Refile and archive
+
+```toml
+[refile]
+targets = [{ scope = "workspace", max_level = 3 }]    # org-refile-targets
+
+[archive]
+location = "%s_archive::"           # org-archive-location; #+ARCHIVE: wins per file
+```
+
+## 10. Notes and daily notes
+
+```toml
+[notes]
+roots = ["notes"]                   # relative to a workspace root
+new_note_template = ["#+title: {title}"]
+file_id = true                      # file-level :ID: for links (org-roam style)
+
+[notes.daily]
+mode = "file-per-day"               # "file-per-day" | "datetree" | "off"
+directory = "journal"
+file_name = "{yyyy}-{MM}-{dd}.org"
+template = ["#+title: {yyyy}-{MM}-{dd}"]
+datetree_file = "journal.org"       # when mode = "datetree"
+```
+
+## 11. Reminders, synchronisation, export, safety, interface
+
+```toml
+[[reminder]]                        # notifications while orgami is running (DEC-033)
+query = "sched:any or dead:any"
+before = ["1d", "1h"]               # lead times for timed entries
+all_day_at = "09:00"                # time of day for date-only entries
+
+[git]                               # manual "Sync" command (DEC-036)
+enabled = false
+repository = "~/org"
+commit_message = "update"
+
+[ical]                              # export to orgami's own file
+enabled = false
+output = "~/org/orgami.ics"
+include = "sched:any or dead:any"
+
+[safety]
+backup_keep_days = 30
+backup_keep_count = 200
+dry_run = false                     # show diffs, write nothing
+
+[emacs]
+lock_files = "warn"                 # "warn" | "refuse" | "ignore"   (DEC-030)
+
+[ui]
+theme = "system"                    # "system" | "light" | "dark"
+user_stylesheet = ""                # optional CSS file loaded after the theme
+language = "system"                 # "system" | "fr" | "en"
+density = "comfortable"             # "comfortable" | "compact"
+font_scale = 1.0
+menu_bar_item = true
+global_capture_shortcut = ""        # empty = none
+
+[editor]
+keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
+
+[shortcuts]                         # action name -> key; overrides defaults of UI.md §12
+"capture" = "Cmd-N"
+```
+
+## 12. Org variable equivalents
+
+Every row is a commitment: the preference exists, has Org's default, and the behaviour is
+checked against the oracle where it affects written text.
+
+| Org variable | Preference |
+|---|---|
+| `org-directory`, `org-agenda-files` | `workspace.roots`, `workspace.area` |
+| `org-todo-keywords` | `todo.sequence`, `todo.keyword.*.key`, `log_enter`, `log_leave` |
+| `org-todo-keyword-faces` | `todo.keyword.*.color` |
+| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` |
+| `org-use-tag-inheritance`, `org-tags-exclude-from-inheritance` | `tags.inherit`, `tags.exclude_from_inheritance` |
+| `org-tags-column` | `tags.column` |
+| `org-priority-highest`, `-lowest`, `-default` | `priorities.*` |
+| `org-log-done`, `org-log-into-drawer`, `org-log-reschedule`, `org-log-redeadline`, `org-log-repeat`, `org-log-states-order-reversed` | `log.*` |
+| `org-clock-into-drawer` | `log.clock_into_drawer` |
+| `org-property-format`, `org-adapt-indentation`, `org-blank-before-new-entry`, `org-list-indent-offset` | `format.*` |
+| `org-id-method`, `org-id-link-to-org-use-id` | `ids.*` (UUID only in v1) |
+| `org-startup-folded` | `startup.folded` |
+| `org-global-properties`, `org-use-property-inheritance` | `property` entries |
+| `org-deadline-warning-days`, `org-agenda-skip-*-if-done`, `org-agenda-start-on-weekday`, `org-agenda-span` | `agenda.*` |
+| `org-agenda-custom-commands` | `view` |
+| `org-capture-templates` | `capture.template` |
+| `org-refile-targets` | `refile.targets` |
+| `org-archive-location` | `archive.location` |
+| `org-roam-directory`, dailies directory | `notes.*` |
+
+Variables without an equivalent in v1 are listed in the user documentation with the
+behaviour orgami assumes (Org's default). A user whose Emacs differs on such a variable is
+told so by the documentation, not surprised by the files.
+
+## 13. Diagnostics derived from settings
+
+| Diagnostic | Trigger |
+|---|---|
+| Probable undeclared keyword | First word of a headline in capitals, at least three letters, repeated in the workspace, not a keyword |
+| Unknown tag | Tag absent from the persistent list and from `#+TAGS:` |
+| Invalid typed property | Value not matching its declared type |
+| Duplicate ID | Same `:ID:` on two entries |
+| Day name mismatch | Day abbreviation that is not the configured locale's name for that date (information only) |
+| Planning-shaped line in body | `ORG-FORMAT.md` §3 |
+| Unknown preference key | Key not recognised by this version |
+
+Diagnostics never modify files.

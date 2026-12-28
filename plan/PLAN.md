@@ -1,0 +1,143 @@
+# PLAN — orgami
+
+Status: plan approved for implementation start (milestone M0). Date: 2026-12-28.
+Revision 2: project named, scope and configuration model refined with the owner.
+
+## 1. Vision
+
+orgami is a complete, general-purpose Org system with the ergonomics of a modern calendar
+and notes application. It shows a full calendar, task lists and notes on top of a directory
+of Emacs Org-mode files. The files stay plain `.org` files, edited by Emacs and by orgami at
+the same time, forever. orgami reads and writes Org syntax the way Emacs does: TODO keywords,
+priorities, tags, planning lines, property drawers, logbooks, IDs, categories, links, lists,
+tables. It does not need Emacs to run.
+
+The reference for the look and the interaction model is NotePlan on macOS: a calm, spacious
+window with a sidebar, a calendar, lists, a daily note and a note editor.
+
+orgami is **not** tailored to any workflow. Like Emacs, it ships with Org's own defaults and
+lets each user declare keywords, tags, properties, views, capture templates, reminders and
+shortcuts. Whatever a particular user needs (a profession's vocabulary, a billing routine)
+is expressed in that user's preferences, never in the code (DEC-026).
+
+`plan/examples/demo.org` is an anonymised demonstration file supplied by the owner, and
+`plan/examples/preferences.toml` the configuration that goes with it. Together they show a
+real, heavily customised setup that orgami must handle through configuration alone.
+`plan/examples/DEMO-NOTES.md` lists the constructs the file contains.
+
+## 2. Product principles
+
+1. **The files are the database.** No import, no export, no hidden store. Deleting orgami
+   loses nothing.
+2. **Zero corruption.** The engine is built so that a write either produces exactly the
+   intended change or does not happen (`SAFETY.md`).
+3. **Indistinguishable from Emacs.** A line written by orgami is the line Emacs would have
+   written for the same command with the same settings (`FIDELITY.md`).
+4. **Tolerant reader.** Any file opens. What is not understood is displayed as text and
+   preserved byte for byte (`ORG-FORMAT.md`).
+5. **General-purpose and fully configurable.** Built-in defaults are Org's defaults.
+   Everything else is declarative configuration (`CONFIG.md`). No user code is executed.
+6. **Configuration in the preferences.** Settings come from orgami's preferences file and
+   from the files themselves (`#+TODO:` and similar lines), never from the Emacs
+   configuration.
+
+## 3. Scope of version 1 (DEC-010)
+
+| Area | Content |
+|---|---|
+| Core | Lossless Org reader, safe writer, workspace of many files, live reload |
+| Configuration | Keywords, tags, priorities, logging, typed properties, composed views, capture templates, reminders, shortcuts, themes |
+| Tasks | Lists and composed views, editing, capture with templates, refile, archive, search |
+| Calendar | Day, multi-day, week, month and year views, drag and drop, deadlines with warning period |
+| Properties and reports | Typed properties as columns and editors; reports that aggregate numeric properties; clocking |
+| Sync and export | Manual Git pull/commit/push through the system `git`; iCalendar export to its own file |
+| Presence | Reminders as system notifications and a menu-bar item, while orgami is running |
+| Notes | Org text editor: highlighting, folding, lists and checkboxes, tables without formulas, code-block highlighting, links; three key maps |
+| Linked notes | ID links, backlinks, notes directory, configurable daily notes |
+| Delivery | macOS application for Apple Silicon: bundled runtime, AOT cache, signed app image |
+
+The workspace covers the whole Org directory of a user: agenda files of any kind, notes and
+journal.
+
+## 4. Non-goals of version 1
+
+- Babel execution, export back-ends (HTML, LaTeX, PDF), table formulas, column view.
+- Evaluating diary sexps or any Emacs Lisp; scripting or plug-ins.
+- Reading the Emacs configuration.
+- Mobile, web, multi-user editing, a server; a background agent after the window closes.
+- CalDAV, Exchange or Google calendar synchronisation; integration with third-party
+  business software.
+- A GraalVM native image. The door stays open (DEC-002, `PACKAGING.md` §8).
+
+Unsupported constructs are still preserved and shown as text.
+
+## 5. Technology summary
+
+| Topic | Choice | Decision |
+|---|---|---|
+| Language and runtime | Java 25 (LTS), `--release 25` | DEC-001 |
+| UI toolkit | JavaFX, UI built in code, CSS themes | DEC-001, DEC-011 |
+| Build | Gradle Wrapper, Kotlin DSL, version catalog | DEC-001 |
+| Distribution | `jlink` runtime + `jpackage` app image + AOT cache | DEC-002 |
+| First platform | macOS on Apple Silicon; Linux and Windows later | DEC-003 |
+| Parser | In-house, lossless, zero dependency | DEC-006 |
+| Writes | Minimal text splices through a verification gate | DEC-007, DEC-008 |
+| Calendar components | In-house | DEC-012 |
+| UI libraries | Third-party JavaFX libraries allowed under policy | DEC-013 |
+| Emacs fidelity | Emacs batch oracle on the current stable Emacs and Org | DEC-014 |
+| Hosting and checks | GitHub; local gate `./og check`, no hosted CI | DEC-031 |
+
+## 6. Document map
+
+| File | Purpose | Normative |
+|---|---|---|
+| `PLAN.md` | This overview | yes |
+| `DECISIONS.md` | Decision log, pending decisions | yes |
+| `SAFETY.md` | Data-integrity contract and write gate | yes, highest |
+| `ORG-FORMAT.md` | Org syntax read by orgami, text model | yes |
+| `FIDELITY.md` | Write operations, each mapped to an Emacs command | yes |
+| `ARCHITECTURE.md` | Modules, layering, threading, data flow | yes |
+| `CONFIG.md` | Preferences file, Org variable equivalents, in-file settings | yes |
+| `UI.md` | Views, components, interaction, theming | yes |
+| `PACKAGING.md` | Runtime image, installer, AOT cache, signing | yes |
+| `DEPENDENCIES.md` | Dependency policy, candidates, records | yes |
+| `TESTING.md` | Test strategy, oracle, fuzzing, UI tests | yes |
+| `GLOSSARY.md` | Vocabulary | informative |
+| `ROADMAP.md` | Milestones and their order | yes |
+| `M0.md` … `M9.md` | Tasks with acceptance criteria | yes |
+| `examples/demo.org` | Anonymised demonstration file | fixture |
+| `examples/DEMO-NOTES.md` | Inventory of constructs in the demo file | informative |
+| `examples/preferences.toml` | Sample user configuration matching the demo file | fixture |
+
+When two documents disagree, the order of precedence is: `SAFETY.md`, `DECISIONS.md`,
+`FIDELITY.md`, `ORG-FORMAT.md`, the other documents, the milestone files. Report the
+contradiction; do not pick silently.
+
+## 7. Markers used in the plan
+
+- **Verify**: a statement about Emacs or a tool that has not been established. It must be
+  resolved with the oracle or a spike before dependent code is written.
+- **Pending**: a decision that belongs to the owner.
+- **Provisional**: a number (budget, target) to be confirmed by measurement at the cited task.
+
+## 8. Method
+
+Milestones are executed in order. Inside a milestone, tasks are ordered by dependency; tasks
+with no dependency between them may run in parallel on separate branches. The lead (Fable,
+latest generation) assigns tasks to implementers (Opus, latest generation) and reviews every
+change (DEC-015, `AGENTS.md` §3).
+
+There is no hosted continuous integration (DEC-031). The local gate `./og check` is
+authoritative: the lead runs it on a clean checkout before accepting any change. Tasks that
+build or run the macOS application are executed on a Mac.
+
+Every milestone ends with a demo scenario executed on the packaged application from M5 on,
+and on the command-line tool before that.
+
+## 9. Still open
+
+| Item | Needed by | Used for |
+|---|---|---|
+| Licence (DEC-022) | Before any public distribution | Licence file, dependency review |
+| Bundle identifier | M0-T03 | macOS bundle metadata; a build property until then |
+| Non-UI dependencies (DEC-018 reader) | M0-T04 | Dependency records, decided by the owner on the lead's proposal |

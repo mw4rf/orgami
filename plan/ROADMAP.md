@@ -1,0 +1,65 @@
+# ROADMAP
+
+Ten milestones, executed in order (DEC-027). Each has its own file with tasks, acceptance
+criteria, a demo scenario and exit criteria. The first four produce no window: they build
+the engine that makes the interface safe to write.
+
+| Milestone | Title | Result | Tasks |
+|---|---|---|---|
+| M0 | Foundations and spikes | Repository, build, local gate, oracle harness; open technical choices settled by prototypes | 13 |
+| M1 | Lossless core | `org-core`: every file parses, every byte is preserved | 12 |
+| M2 | Semantics and settings | Preferences, effective settings, indices, agenda engine, queries, views, diagnostics | 12 |
+| M3 | Safe store | Workspace, transactions, gate, atomic replace, journal, backups, recovery | 13 |
+| M4 | Operations | The write operations of `FIDELITY.md`, archive included, proven against the Emacs oracle | 13 |
+| M5 | Application shell and lists | Window, navigation, lists and views, inspector, capture with templates, search, preferences | 14 |
+| M6 | Calendar | Day, week, month and year views with drag and drop | 11 |
+| M7 | Properties, reports, sync, presence | Typed properties, reports, clocking, manual Git, iCalendar, reminders, menu-bar item | 11 |
+| M8 | Notes and linked notes | Org editor with lists, tables, code blocks, three key maps; links, backlinks, daily notes | 13 |
+| M9 | Packaging and release | App image with AOT cache, safety release criteria, documentation | 12 |
+
+Total: 124 tasks.
+
+## Dependencies between milestones
+
+```
+M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9
+        \-> M3 -/
+```
+
+- M2 and M3 both depend on M1 only and may proceed in parallel.
+- M4 needs M2 (settings) and M3 (gate, coordinator).
+- M6, M7 and M8 each depend on M5 only; the order between them is the owner's (DEC-027).
+- Packaging is exercised from M0 (spike) and at the end of every milestone from M5 on; M9
+  finalises it.
+
+## First usable versions
+
+- End of M4: a command-line tool that reads a directory and applies any operation in dry run
+  or for real, with the full safety machinery.
+- End of M5: a daily-usable task manager.
+- End of M6: the calendar; the product as first envisioned.
+- End of M8: the complete Org system with notes.
+
+## Gates between milestones
+
+A milestone closes when the lead has checked its exit criteria and the owner has seen the
+demo scenario. Before M4 closes, the owner runs `./og corpus` on a real directory and
+confirms the report. Before any build is used on real files, the owner works on a copy and
+has `global-auto-revert-mode` enabled in Emacs.
+
+At the start of each milestone the lead checks for new stable Emacs and Org releases
+(DEC-014).
+
+## Risks tracked across milestones
+
+| Risk | Where it is addressed |
+|---|---|
+| Emacs behaviour assumed instead of observed | Oracle from M0-T09; every **Verify** closed by a case |
+| No hosted CI: a broken change could be accepted | Local gate and lead review (DEC-031); pre-push hook (M0-T01) |
+| JavaFX version and title-bar API status | M0-T02, DEC-025 |
+| Menu-bar item, notifications and global shortcut from JavaFX | M0-T12, DEC-033; M7-T08, M7-T09 |
+| Note editor component maturity, modal key map | M0-T07, DEC-023; M8 sized after the spike |
+| Atomic replace in cloud-synchronised folders | M3-T06 |
+| AOT cache benefit | M0-T03, M9-T02, M9-T04 |
+| Custom calendar performance | M0-T05, M6-T11 |
+| Use-case leakage into the code | DEC-026; test M7-T11; review checklist |

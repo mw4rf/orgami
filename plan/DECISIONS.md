@@ -1,0 +1,374 @@
+# DECISIONS — orgami
+
+Decision log. Each entry states the decision, why it was taken, and what it rules out.
+Status is one of: **Accepted**, **Pending** (belongs to the owner), **Spike** (decided by the
+cited M0 task, then recorded here).
+
+A decision is changed only by a new entry that supersedes it.
+
+Facts about tool versions were checked on 2026-12-28; sources are listed at the end.
+
+---
+
+## DEC-001 — Java 25 LTS, JavaFX, Gradle
+
+Status: Accepted.
+
+- Language level and bundled runtime: Java 25 (LTS). Source and target `--release 25`.
+- UI toolkit: JavaFX, taken from Maven Central (`org.openjfx`), platform classifier per target.
+  The exact JavaFX version is pinned at M0-T02: the newest GA release that runs on JDK 25,
+  otherwise the 25.x line. **Verify** the minimum JDK of JavaFX 27 (JavaFX 26 requires JDK 24
+  or later; JavaFX 25 is designed for JDK 25).
+- Build: Gradle Wrapper, Kotlin DSL, a version catalog (`gradle/libs.versions.toml`),
+  dependency locking and checksum verification. The Gradle toolchain feature selects the JDK.
+
+Why: an LTS runtime receives fixes without feature churn while the application bundles its own
+runtime.
+
+Rules out: preview language features; a JDK newer than 25 as a requirement.
+
+## DEC-002 — Bundled JVM with AOT cache; no native image in v1
+
+Status: Accepted (owner's choice, 2026-12-28).
+
+The application ships as a `jpackage` app image containing a `jlink` runtime and an
+ahead-of-time cache (JEP 483, JEP 514, JEP 515) trained at build time. See `PACKAGING.md`.
+
+"As native as possible" is honoured as follows: native launcher and bundle, system menu bar,
+native file dialogs, system appearance, AOT cache for startup, and code written so that a
+closed-world compilation stays possible: no reflection, no FXML, no dynamic class loading, no
+`ServiceLoader` discovery of our own code, resources referenced by explicit path.
+
+A GraalVM native image is not a v1 deliverable. M9 contains an optional feasibility spike.
+
+Why: JavaFX on the standard JVM is the path supported by OpenJDK and OpenJFX; native-image
+support for desktop JavaFX depends on third-party toolchains.
+
+Rules out: code that only works on a JVM by accident of reflection; GluonFX in the build.
+
+## DEC-003 — macOS on Apple Silicon first
+
+Status: Accepted.
+
+Version 1 targets macOS on Apple Silicon. Linux and Windows follow. Platform-specific code
+(paths, menu bar, notifications, file watching, appearance) lives behind interfaces in a
+`platform` package with one implementation per system; nothing else may test the operating
+system.
+
+## DEC-004 — The Org files are the only source of truth
+
+Status: Accepted.
+
+No database, no sidecar files in the Org directory, no cache that the application needs in
+order to be correct. Indices are built in memory from the files and rebuilt at will. The
+application's own data (preferences, backups, journal) lives in the per-user application
+directory, never among the Org files.
+
+## DEC-005 — Permanent coexistence with Emacs
+
+Status: Accepted.
+
+Emacs and orgami edit the same files, possibly at the same time, indefinitely. orgami detects
+external changes before every write and never requires a migration. Git and cloud-sync
+clients are treated as external writers too. Lock files: DEC-030.
+
+## DEC-006 — In-house lossless Org parser
+
+Status: Accepted.
+
+The parser is written for this project in a module without dependencies and without I/O
+(`org-core`). Its tree is a tiling of the source text: every node is a span, the spans of the
+children of a node cover it exactly, and the text of the document is the concatenation of its
+leaves. Parsing never fails.
+
+Rules out: third-party Org parsers; any model that regenerates text from a semantic tree.
+
+## DEC-007 — Writes are minimal splices through a verification gate
+
+Status: Accepted. This is the owner's explicit requirement of a "very robust engine with no
+possibility of corrupting the Org files".
+
+A write is a list of text replacements applied to the bytes just read from disk. Before the
+file is replaced, the gate proves that the change is confined to the declared region, that the
+result parses back to the expected structure, and that the file did not change meanwhile.
+The replacement is atomic and verified by read-back. `SAFETY.md` is normative.
+
+Rules out: "save buffer" semantics; reformatting, re-indenting or normalising anything that the
+operation does not target; writing through any API other than the store.
+
+## DEC-008 — No dirty buffers for structured operations
+
+Status: Accepted.
+
+Changing a keyword, a date, a tag, a property or the outline is a short transaction:
+read the file, locate the target, compute the splice, pass the gate, replace the file. The
+application holds no modified copy of a file between two operations. Only the note editor
+holds unsaved text, limited to one section, and it saves through the same gate.
+
+## DEC-009 — Org settings come from the preferences
+
+Status: Accepted.
+
+Settings are declared in orgami's preferences file (`CONFIG.md`). Settings written in the
+files (`#+TODO:`, `#+TAGS:`, `#+CATEGORY:`, `#+FILETAGS:`, `#+PROPERTY:`, `#+ARCHIVE:`,
+`#+STARTUP:`) take precedence for that file. The Emacs configuration is never read.
+
+Consequence: a keyword that is not declared is title text. A diagnostics panel reports
+probable undeclared keywords without changing anything.
+
+## DEC-010 — Scope of version 1
+
+Status: Accepted (revised 2026-12-28). See `PLAN.md` §3 and §4.
+
+In: core, declarative configuration, tasks with capture templates, refile and archive,
+calendar, typed properties and reports, clocking, manual Git synchronisation, iCalendar
+export, reminders and menu-bar item while running, note editor (lists, checkboxes, tables
+without formulas, code-block highlighting, three key maps), linked notes and daily notes.
+
+Out: export back-ends, Babel execution, table formulas, scripting and plug-ins, background
+agent, third-party software integration.
+
+## DEC-011 — Spacious single-window interface
+
+Status: Accepted (owner's choice, 2026-12-28).
+
+One main window with three panes (navigation, content, detail), in the spirit of NotePlan.
+The scene graph is built in Java code; there is no FXML. Styling is CSS, with light and dark
+themes that follow the system appearance, and an optional user stylesheet. See `UI.md`.
+
+Rules out: an MDI window manager; a dense "classic" layout as the default.
+
+## DEC-012 — Calendar views are in-house components
+
+Status: Accepted (owner's choice, 2026-12-28).
+
+Day, multi-day, week, month and year views are custom controls that render Org entries
+directly. No calendar library with its own event model.
+
+## DEC-013 — Third-party JavaFX libraries are allowed for the interface
+
+Status: Accepted (owner's statement, 2026-12-28): third-party JavaFX libraries may be used to
+improve the interface, and any custom component may be written.
+
+Policy (`DEPENDENCIES.md`): a UI library is adopted after an evaluation recorded as `DEP-NNN`
+and approved by the lead. Runtime dependencies outside the interface stay minimal and are
+approved by the owner. `org-core` has no dependency at all.
+
+## DEC-014 — Fidelity is established by an oracle on current Emacs and Org
+
+Status: Accepted (revised 2026-12-28: "current, always current").
+
+For each write operation, Emacs in batch mode, with a configuration derived from the
+preferences, produces the reference text. Tests compare orgami's output with it byte for
+byte. See `TESTING.md` §4.
+
+The oracle always targets the current stable releases of Emacs and Org. The versions in use
+are recorded with the committed expectations. At the start of each milestone the lead checks
+for new stable releases; an upgrade is a task: regenerate, review every difference, update
+`FIDELITY.md` and the code.
+
+Rules out: freezing fidelity on an old Org version; supporting several Org versions at once.
+
+## DEC-015 — Fable leads, Opus implements
+
+Status: Accepted.
+
+Implementation is always done by Fable of the latest generation directing Opus agents of the
+latest generation, who write the code under Fable's control and supervision. Implementers
+never approve their own work. See `AGENTS.md` §3.
+
+## DEC-016 — Plan in English, house conventions
+
+Status: Accepted.
+
+The plan and the code are in English. Conventions: Google Java Style, compilation with
+`-Xlint:all -Werror`, a wrapper script (`./og`), a decision log with `DEC-NNN` identifiers,
+plan files at `plan/` with one file per milestone.
+
+## DEC-017 — Confidentiality of real files
+
+Status: Accepted.
+
+A user's real Org files never enter the repository, the tests, the logs or agent
+transcripts. Fixtures are synthetic or anonymised. The corpus tool prints only paths,
+positions, counts and hashes. Backups and journals stay on the user's machine.
+
+## DEC-018 — Preferences in TOML
+
+Status: Accepted for the format; **Pending** for the reading library.
+
+The preferences file is TOML: readable, commentable, typed, with tables and arrays of tables
+that fit sequences, templates and views. The reader is chosen by the owner at M0-T04 on the
+lead's proposal, among the candidates of `DEPENDENCIES.md`; a small in-house reader for the
+subset in use is one of the options. Comments and unknown keys must survive a rewrite.
+
+## DEC-019 — Git through the system executable
+
+Status: Accepted.
+
+Synchronisation runs the user's `git` as a subprocess, with the user's configuration and
+credentials. No Git library is embedded. Trigger: DEC-036.
+
+## DEC-020 — Name and identifiers
+
+Status: Accepted (owner, 2026-12-28).
+
+The project is named **orgami**, written in lower case. Repository `orgami`, application name
+`orgami`, module prefix `orgami.`, root package `orgami`, wrapper script `./og`. The bundle
+identifier is a build property set at M0-T03.
+
+Two web searches on 2026-12-28 returned no Org-related software of that name. This is not a
+trademark clearance; one is needed before public distribution (DEC-022).
+
+## DEC-021 — Interface languages
+
+Status: Accepted (owner, 2026-12-28).
+
+French and English, following the system language, with a manual override. All user-visible
+strings go through resource bundles from the first UI task. Text written into Org files is
+governed by `[format]` settings only, never by the interface language.
+
+## DEC-022 — Licence and distribution
+
+Status: **Pending** (owner: to be decided later).
+
+The plan keeps every option open: each `DEP-NNN` records the dependency's licence; signing is
+ad hoc until distribution is decided; no licence file is added before the decision.
+
+## DEC-023 — Note editor component
+
+Status: **Spike** (M0-T07). Candidates: the JavaFX incubator `RichTextArea`/`CodeArea`
+(module `jfx.incubator.richtext`, incubating since JavaFX 24), RichTextFX, or an in-house
+control on a virtualised flow. Criteria in `M0.md`, including the ability to host three key
+maps (DEC-032) and table editing.
+
+## DEC-024 — File watching is advisory
+
+Status: Accepted for the principle; **Spike** (M0-T08) for the mechanism.
+
+Correctness never depends on a file-system notification: the store compares fingerprints
+before every write and rescans on window focus and on a timer. A watcher only makes the
+display refresh sooner. The JDK `WatchService` polls on macOS (JDK-8293067 is unresolved), so
+the spike compares it with FSEvents through the Foreign Function & Memory API and with a
+library.
+
+## DEC-025 — Title bar
+
+Status: **Spike** (M0-T02). `StageStyle.EXTENDED` and `HeaderBar` were preview features in
+JavaFX 25 and 26 and were proposed for finalisation in JavaFX 27. **Verify** their status in
+the pinned version. If final: unified title bar with controls. If still preview: standard
+decorated window; the layout of `UI.md` §3 works in both cases.
+
+## DEC-026 — General-purpose software, declarative configuration
+
+Status: Accepted (owner, 2026-12-28).
+
+orgami is a generalist Org system. It is not adapted to its owner's workflow and contains no
+profession-specific concept: no built-in keyword beyond Org's defaults, no built-in tag, no
+built-in property meaning beyond Org's special properties, no "billing" feature. A custom
+keyword such as the `FACTURER` of the demo file is an ordinary user-declared keyword.
+
+- Built-in defaults are Org's defaults (`TODO | DONE`, priorities A to C, no tags, …).
+- Every behaviour that Org exposes as a common variable has a preference (`CONFIG.md` §12).
+- Views, capture templates, reminders, typed properties, colours and shortcuts are data.
+- Configuration is declarative only in v1. No user code, script or plug-in is executed.
+- `examples/preferences.toml` is one user's configuration, used as a fixture. Production
+  code must not contain any identifier from it; a test enforces this (M7-T11).
+
+Rules out: features named after a use case; defaults chosen to suit the demo file.
+
+## DEC-027 — Order of milestones after the application shell
+
+Status: Accepted (owner, 2026-12-28).
+
+After M5: calendar (M6), then properties, reports, synchronisation, export and presence
+(M7), then notes and linked notes (M8). The note editor is the heaviest and least certain
+part; placing it last delays nothing else.
+
+## DEC-028 — ID policy
+
+Status: Accepted (owner, 2026-12-28).
+
+Preference `ids.ensure`: `never` (built-in default, as Org), `created`, `touched`, `file`.
+With `file`, after each successful write to a file orgami gives an `:ID:` to every heading of
+that file lacking one, as a `before-save-hook` calling `org-id-get-create` on all entries
+does in Emacs. This runs as its own transaction through the gate, with its own journal
+record (`FIDELITY.md` F10, `SAFETY.md` §10). The owner uses `file`.
+
+## DEC-029 — Archives
+
+Status: Accepted (owner, 2026-12-28).
+
+Archiving a subtree from orgami is part of v1 (`FIDELITY.md` F14), following the configured
+archive location. Archive files are loaded read-only for search and history; the archive
+operation is the only writer of archive files.
+
+## DEC-030 — Emacs lock files: warn, then write
+
+Status: Accepted (owner, 2026-12-28).
+
+When a lock file shows unsaved changes in Emacs, orgami by default warns and writes. Emacs
+will report the conflict at its next save. Preference `emacs.lock_files`: `warn` (default),
+`refuse`, `ignore`.
+
+## DEC-031 — GitHub hosting, local checks, no hosted CI
+
+Status: Accepted (owner, 2026-12-28).
+
+The repository is hosted on GitHub. There is no hosted continuous integration. `./og check`
+is the gate; the lead runs it on a clean checkout before accepting a change, and a
+pre-push Git hook runs it locally. Oracle, fuzzing, packaging and benchmarks are run by the
+lead at the points stated in `TESTING.md` §12.
+
+Consequence: discipline rests on the lead's review. `AGENTS.md` makes the checks part of the
+definition of done.
+
+## DEC-032 — Editor key maps
+
+Status: Accepted (owner, 2026-12-28).
+
+The note editor offers three key maps, chosen in the preferences: standard macOS (default),
+Emacs-style, and a Vim-style modal subset. The subsets are specified in `UI.md` §8. The key
+map layer is ours and independent of the editor component.
+
+## DEC-033 — Application lifecycle and presence
+
+Status: Accepted (owner, 2026-12-28); mechanism **Spike** (M0-T12).
+
+Closing the main window quits orgami. Reminders (system notifications) and the menu-bar item
+(today's agenda, quick capture, global shortcut) work while orgami is running. No background
+agent, no launch at login. The spike establishes how to create a menu-bar item, post
+notifications and register a global shortcut from a JavaFX application on macOS.
+
+## DEC-034 — Org features interpreted in v1
+
+Status: Accepted (owner, 2026-12-28).
+
+Beyond preservation: lists and checkboxes with statistics cookies; tables with assisted
+editing and alignment, without formulas (formula lines are preserved untouched); source
+blocks with syntax highlighting, without execution. Export and Babel execution stay out.
+
+## DEC-035 — The Rust project is superseded
+
+Status: Accepted (owner, 2026-12-28).
+
+orgami replaces the Rust project planned earlier under the working name "Calepin". This plan
+is self-contained and refers to no other plan.
+
+## DEC-036 — Git synchronisation is manual
+
+Status: Accepted (owner, 2026-12-28).
+
+A "Sync" command runs pull, commit and push. No automatic or periodic synchronisation in v1.
+
+---
+
+## Sources checked on 2026-12-28
+
+- JDK 27 general availability (15 September 2026), JDK 25 as LTS: Oracle release notes and announcement.
+- JavaFX 26 requires JDK 24 or later: <https://openjfx.io/highlights/26>.
+- JavaFX 25 designed for JDK 25; controls in the title bar as preview: <https://inside.java/2025/09/23/javafx-25/>.
+- `RichTextArea` incubator: <https://openjfx.io/javadoc/26/jfx.incubator.richtext/module-summary.html>.
+- AOT cache workflow (`-XX:AOTCacheOutput`, `-XX:AOTCache`): <https://inside.java/2026/01/09/run-aot-cache/>.
+- macOS `WatchService`: <https://bugs.openjdk.org/browse/JDK-8293067>.
+- Org syntax reference: <https://orgmode.org/worg/org-syntax.html>.

@@ -1,0 +1,171 @@
+# ARCHITECTURE — orgami
+
+## 1. Modules
+
+Gradle subprojects, each a Java module (JPMS). Dependencies point downwards only.
+
+```
+app        JavaFX user interface                       -> engine, store, org-core
+engine     settings, operations, queries, services     -> store, org-core
+store      workspace, safe I/O, journal, backups       -> org-core
+org-core   text model, parser, tree, inline objects    -> (nothing)
+cli        headless corpus and dry-run tool            -> engine, store, org-core
+oracle     test-only: Emacs batch harness and cases    -> engine (tests)
+```
+
+| Module | JPMS name | May use | Must not use |
+|---|---|---|---|
+| `org-core` | `orgami.orgcore` | `java.base` | I/O, threads, clock, JavaFX, any library |
+| `store` | `orgami.store` | `java.base`, logging | JavaFX, operations knowledge |
+| `engine` | `orgami.engine` | `java.base`, logging, approved non-UI deps | JavaFX |
+| `app` | `orgami.app` | JavaFX, approved UI libraries | file writes, parsing internals |
+| `cli` | `orgami.cli` | as `engine` | JavaFX |
+
+Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail the build.
+
+## 2. `org-core`
+
+- `SourceText`: immutable decoded text with line index.
+- `OrgParser.parse(SourceText, SyntaxSettings) -> Document`: total, deterministic.
+  `SyntaxSettings` carries only what syntax needs: the set of TODO keywords and the drawer
+  names. File-level `#+TODO:` lines are discovered in a first pass, then the document is
+  parsed with the merged keyword set.
+- Node types as sealed interfaces and records (`ORG-FORMAT.md` §1). Each node exposes its
+  span and typed accessors (`Headline.keyword()`, `Planning.scheduled()`, …) returning spans
+  and parsed values.
+- `Timestamp`, `Repeater`, `Link`, `TagSet`, `PropertyLine` value types with parsing and
+  formatting. Formatting functions exist only for fragments (a timestamp, a property line,
+  a tag group); nothing formats a whole entry or document.
+- `TextEdit(start, end, replacement)` and `EditPlan(edits, regions, expectedDelta)`.
+- `StructureDigest`: the comparable summary of a document used by the gate (headlines,
+  planning, drawers, properties, per-entry text hashes).
+
+## 3. `store`
+
+- `Workspace`: the configured roots, include and exclude patterns, the set of files.
+- `FileSnapshot`: path, fingerprint, `SourceText`, `Document`, writability and reason.
+  Immutable. A new snapshot replaces the previous one atomically.
+- `WorkspaceSnapshot`: immutable map of all file snapshots plus derived indices handed to
+  it by the engine. This is what the UI reads.
+- `WriteCoordinator`: the single writer (SAFETY S11). API:
+  `submit(file, EntryRef, Operation) -> CompletableFuture<WriteResult>` and
+  `dryRun(...) -> Diff`.
+- `Gate`: checks G1 to G8 (`SAFETY.md` §4). No knowledge of individual operations.
+- `FileOps`: the only interface that touches the file system (read all bytes, create temp,
+  force, atomic move, stat, list). Implementations: real, in-memory, fault-injecting.
+- `Journal`, `BackupVault`, `Recovery`.
+- `ChangeDetector`: fingerprint polling, focus-triggered rescan, optional watcher
+  (DEC-024). It only schedules reloads.
+- `LockFiles`: detection of Emacs lock files.
+
+## 4. `engine`
+
+- `Settings`: effective Org settings per file = preferences merged with in-file keywords
+  (`CONFIG.md`).
+- `operations`: one class per operation of `FIDELITY.md`, each a pure function returning an
+  `EditPlan`.
+- `EntryRef` and its resolution (`SAFETY.md` §5).
+- `index`: ID index, tag and keyword indices, category resolution, backlinks.
+- `agenda`: occurrence computation (scheduled, deadline with warning period, plain
+  timestamps, repeaters, closed), day and range queries, list definitions.
+- `search`: query language (keyword, tag, category, property, date, text) compiled to
+  predicates over entries.
+- `views`: composed views (blocks of queries) and reports aggregating numeric properties.
+- `capture`: capture templates resolved into arguments of F11.
+- `reminders`: pure computation of the notification schedule from reminder rules.
+- `notes`: linked notes, daily notes, link completion.
+- `sync`: Git runner; `ical`: iCalendar export.
+- `diagnostics`: undeclared keywords, duplicate IDs, unknown tags, malformed timestamps,
+  read-only reasons.
+
+## 5. `app`
+
+- `shell`: application start, window, menus, key bindings, theming, localisation.
+- `model`: observable view models fed by `WorkspaceSnapshot`; no file access.
+- `views`: sidebar, lists, calendar views, inspector, editor, command palette, diagnostics,
+  preferences.
+- `controls`: custom controls (`UI.md` §7).
+- `platform`: per-system services (paths, appearance, menu bar, menu-bar item, system
+  notifications, global shortcut, open URL, reveal in Finder), each behind an interface
+  with a no-op fallback (DEC-033).
+- `keymap`: the editor key-map layer with its three profiles (DEC-032).
+
+UI classes build their scene graph in code. No FXML, no reflection-based binding (DEC-002).
+
+## 6. Threads
+
+| Thread | Work |
+|---|---|
+| JavaFX Application Thread | Scene graph, input. Never parses, never does I/O. |
+| Loader pool | Read and parse files; build snapshots and indices. |
+| Write coordinator | One thread; executes transactions in order. |
+| Change detector | Timer and watcher callbacks; schedules reloads. |
+| Subprocess runner | Git, opening external links. |
+
+Data crossing threads is immutable (records, persistent collections or defensive copies).
+The UI receives a new `WorkspaceSnapshot` through a single hand-off and updates view models
+by diffing against the previous one, so that selection and scroll survive reloads.
+
+## 7. Data flow
+
+Read path:
+
+```
+files -> FileOps.read -> decode (strict) -> parse -> FileSnapshot
+      -> indices, agenda -> WorkspaceSnapshot -> view models -> views
+```
+
+Write path:
+
+```
+user action -> EntryRef + Operation -> WriteCoordinator
+            -> transaction (SAFETY §3) -> new FileSnapshot
+            -> WorkspaceSnapshot -> views update
+```
+
+The UI never predicts the result of a write. It shows a pending state on the affected row and
+then renders what the new snapshot contains. An aborted write restores the row and shows the
+reason.
+
+External change path:
+
+```
+fingerprint differs -> reload file -> new snapshot -> views update
+                    -> note editor compares its base hash (SAFETY §7)
+```
+
+## 8. Performance model
+
+Whole-file reparse after each write is the design: files are small and the parser is linear.
+**Provisional** budgets, to be confirmed by measurement at M1-T10 and M5-T12 on the reference
+machine:
+
+| Operation | Budget |
+|---|---|
+| Parse a 2,000-line file | under 10 ms |
+| Load a workspace of 200 files, 200,000 lines | under 1.5 s, off the UI thread |
+| Structured write, end to end | under 50 ms excluding durability flush |
+| Frame time while scrolling lists and calendar | 16 ms |
+
+Lists and the editor are virtualised. Calendar views render only visible days.
+
+## 9. Application data directory
+
+Resolved by `platform` (macOS: `~/Library/Application Support/<AppName>/`):
+
+```
+preferences.toml
+state.toml            window geometry, last view; safe to delete
+backups/              vault (SAFETY §8)
+journal/              append-only segments
+logs/                 no file content
+```
+
+Nothing is written next to the Org files except the transient temp file of a transaction.
+
+## 10. Error handling
+
+- `org-core` has no checked failure: parsing is total; formatting helpers validate arguments.
+- `store` returns typed results: `Committed`, `Refused(reason)`, `Conflict`, `ReadOnly`,
+  `IoFailure`. Exceptions do not cross the coordinator boundary.
+- The UI shows every refusal with the reason and the affected file; nothing fails silently.
