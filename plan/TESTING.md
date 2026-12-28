@@ -61,10 +61,10 @@ Purpose: establish what Emacs writes, instead of guessing.
 - `expected.org` files are committed. `./og check` compares the application's output with
   them and needs no Emacs. `./og oracle` regenerates them with Emacs and fails if anything
   changes; the lead runs it before closing any task that touches an operation.
-- The oracle targets the current stable Emacs and Org, always (DEC-014). The versions used
-  are recorded next to the expectations. At the start of each milestone the lead checks
-  for new stable releases; an upgrade is a task: regenerate, review differences, update
-  `FIDELITY.md` and the code.
+- The oracle targets the newest Emacs on the machine, development builds included, with
+  the Org it ships (DEC-014). The build used is recorded next to the expectations. At the
+  start of each milestone the lead checks whether Emacs or Org has moved; an upgrade is a
+  task: regenerate, review differences, update `FIDELITY.md` and the code.
 - Each case runs under the settings profiles it declares; at least Org's defaults and the
   sample preferences where the setting affects the text.
 - The oracle also dumps Org's default values for the variables of `CONFIG.md` §12; a test

@@ -158,16 +158,28 @@ approved by the owner. `org-core` has no dependency at all.
 
 ## DEC-014 — Fidelity is established by an oracle on current Emacs and Org
 
-Status: Accepted (revised 2026-12-28: "current, always current").
+Status: Accepted (revised 2026-12-28: "current, always current"; revised again the same day
+by the owner: the newest Emacs, development builds included).
 
 For each write operation, Emacs in batch mode, with a configuration derived from the
 preferences, produces the reference text. Tests compare orgami's output with it byte for
 byte. See `TESTING.md` §4.
 
-The oracle always targets the current stable releases of Emacs and Org. The versions in use
-are recorded with the committed expectations. At the start of each milestone the lead checks
-for new stable releases; an upgrade is a task: regenerate, review every difference, update
-`FIDELITY.md` and the code.
+The oracle always targets the newest Emacs available on the machine that regenerates the
+expectations, with the Org that this Emacs ships. A development build counts: the owner works
+with one, and it is the reference (owner, 2026-12-28). Nothing is installed beside it for the
+oracle, and no older stable release is kept for it. The runner accepts another Org directory,
+so that a newer Org release can be tried without changing the harness.
+
+The build in use is recorded with the committed expectations: Emacs version, build date,
+repository revision when the build reports one, system configuration, and the full Org
+version string. A version number alone does not identify a development build. At the start of
+each milestone the lead checks whether Emacs or Org has moved; an upgrade is a task:
+regenerate, review every difference, update `FIDELITY.md` and the code.
+
+First build used (M0-T09): GNU Emacs 32.0.50 built 2026-09-04, with Org 9.8.7. Org 9.8.13 was
+the newest separate Org release on that date; it is not used, because the reference is the
+Org that the owner's Emacs loads.
 
 Rules out: freezing fidelity on an old Org version; supporting several Org versions at once.
 

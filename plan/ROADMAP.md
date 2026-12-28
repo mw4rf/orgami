@@ -47,8 +47,7 @@ demo scenario. Before M4 closes, the owner runs `./og corpus` on a real director
 confirms the report. Before any build is used on real files, the owner works on a copy and
 has `global-auto-revert-mode` enabled in Emacs.
 
-At the start of each milestone the lead checks for new stable Emacs and Org releases
-(DEC-014).
+At the start of each milestone the lead checks whether Emacs or Org has moved (DEC-014).
 
 ## Risks tracked across milestones
 

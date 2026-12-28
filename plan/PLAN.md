@@ -84,7 +84,7 @@ Unsupported constructs are still preserved and shown as text.
 | Writes | Minimal text splices through a verification gate | DEC-007, DEC-008 |
 | Calendar components | In-house | DEC-012 |
 | UI libraries | Third-party JavaFX libraries allowed under policy | DEC-013 |
-| Emacs fidelity | Emacs batch oracle on the current stable Emacs and Org | DEC-014 |
+| Emacs fidelity | Emacs batch oracle on the newest Emacs and the Org it ships | DEC-014 |
 | Hosting and checks | GitHub; local gate `./og check`, no hosted CI | DEC-031 |
 
 ## 6. Document map
