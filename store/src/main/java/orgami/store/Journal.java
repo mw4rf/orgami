@@ -3,12 +3,14 @@ package orgami.store;
 import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import orgami.store.JournalRecord.Abort;
@@ -75,6 +77,7 @@ final class Journal {
   private final InstantSource clock;
   private final int segmentLimit;
   private final SequencedMap<UUID, Begin> unfinished = new LinkedHashMap<>();
+  private final Set<UUID> leftOpen = new HashSet<>();
   private final List<Damage> damage = new ArrayList<>();
   private long lastNumber;
   private Path segment;
@@ -178,6 +181,12 @@ final class Journal {
    * Records that a file is about to be replaced. Needs the backup of its present content: no
    * backup, no write. If the result is not {@link Started}, the file must not be written.
    *
+   * <p>If an earlier transaction of this file is still {@link #unfinished}, the {@link Recovery}
+   * must have concluded on it, before the file was read: what the file shows may not be flushed,
+   * and a new transaction must not start from a content that a power loss can take back. Without
+   * such a conclusion, {@link Recovery.Finding.Undetermined} included, this call throws an {@link
+   * IllegalStateException}.
+   *
    * @param file absolute path with symbolic links resolved
    * @param after the content the file is meant to hold
    * @param inverse the edits that lead from {@code after} back to the backup; checked here
@@ -192,6 +201,14 @@ final class Journal {
             backup.fingerprint(),
             Fingerprint.of(after),
             inverse);
+    if (directory.readOnly().isPresent()) {
+      return directory.readOnly().get();
+    }
+    if (unfinished.values().stream()
+        .anyMatch(
+            earlier -> earlier.file().equals(file) && !leftOpen.contains(earlier.transaction()))) {
+      throw new IllegalStateException("an earlier transaction is not settled: " + file);
+    }
     if (!backup.isOf(file)) {
       throw new IllegalArgumentException("a backup of another file than " + file);
     }
@@ -218,6 +235,14 @@ final class Journal {
   /** Records that the file was not replaced. Same result as {@link #commit}. */
   Optional<ReadOnly> abort(UUID transaction) {
     return complete(new Abort(transaction, clock.instant()));
+  }
+
+  /**
+   * Notes that a recovery has examined this transaction and leaves it open for the user, so that
+   * its file can be written again. Holds for this session only; nothing is recorded.
+   */
+  void leaveOpen(UUID transaction) {
+    leftOpen.add(transaction);
   }
 
   private Optional<ReadOnly> complete(JournalRecord completion) {

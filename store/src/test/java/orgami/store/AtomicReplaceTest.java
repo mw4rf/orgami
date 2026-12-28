@@ -92,7 +92,14 @@ class AtomicReplaceTest {
     }
     if (run.result().isPresent()) {
       switch (run.result().get()) {
-        case Replaced() -> assertTrue(moved);
+        case Replaced() -> {
+          assertTrue(moved);
+          assertTrue(
+              run.calls().stream()
+                  .filter(call -> Set.of(Kind.FORCE_DIRECTORY, Kind.READ).contains(call.kind()))
+                  .noneMatch(call -> run.faults().containsKey(call.index())),
+              "replaced, although not confirmed");
+        }
         case NotReplaced notReplaced -> {
           assertFalse(moved);
           assertTrue(notReplaced.leftover().isEmpty() || run.faults().size() == 2);

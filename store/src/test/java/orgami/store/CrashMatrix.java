@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -143,7 +144,7 @@ final class CrashMatrix<R> {
       stopped++;
     }
     runs++;
-    Run<R> run = new Run<>(Map.copyOf(faults), ops.calls(), result);
+    Run<R> run = new Run<>(Collections.unmodifiableMap(faults), ops.calls(), result);
     List<MemoryFileOps> survivors = drive.afterPowerLoss();
     check(run, drive, false);
     for (MemoryFileOps survivor : survivors) {

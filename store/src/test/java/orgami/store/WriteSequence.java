@@ -33,6 +33,7 @@ final class WriteSequence {
   }
 
   final FileOps ops;
+  private final Path application;
   final SafetyDirectory directory;
   final BackupVault vault;
   final Journal journal;
@@ -43,6 +44,7 @@ final class WriteSequence {
 
   WriteSequence(FileOps ops, Path application, InstantSource clock, int segmentLimit) {
     this.ops = ops;
+    this.application = application;
     this.directory = new SafetyDirectory(ops, application);
     this.vault = BackupVault.open(directory, clock);
     this.journal = Journal.open(directory, clock, segmentLimit);
@@ -54,6 +56,9 @@ final class WriteSequence {
     byte[] before;
     try {
       file = ops.realPath(target);
+      if (!settle(file)) {
+        return Result.NOT_REPLACED;
+      }
       before = ops.read(file);
     } catch (FileOpsException e) {
       return Result.NOT_REPLACED;
@@ -81,6 +86,24 @@ final class WriteSequence {
       }
       case Unconfirmed unconfirmed -> Result.UNCONFIRMED;
     };
+  }
+
+  /**
+   * Concludes on an earlier transaction of this file left without completion, as {@link
+   * Journal#begin} asks. False if that is not possible now.
+   */
+  private boolean settle(Path file) {
+    if (journal.unfinished().stream().noneMatch(begin -> begin.file().equals(file))) {
+      return true;
+    }
+    return recover(List.of()).findings().stream()
+        .filter(finding -> finding.transaction().file().equals(file))
+        .noneMatch(finding -> finding instanceof Recovery.Finding.Undetermined);
+  }
+
+  /** Every recovery of the tests goes through here, and so through {@link #guarded}. */
+  Recovery.Report recover(List<Path> workspace) {
+    return Recovery.run(guarded(ops, application), vault, journal, workspace);
   }
 
   /** The edit that leads from the new content to the old one, without what they share. */
@@ -116,6 +139,24 @@ final class WriteSequence {
           Arrays.copyOfRange(before, edit.start(), edit.start() + edit.replacement().length));
     }
     return history;
+  }
+
+  /**
+   * Ends the test at any change outside the application directory, but the removal of a temp file
+   * of ours.
+   */
+  static FileOps guarded(FileOps ops, Path application) {
+    return new FaultyFileOps(
+        ops,
+        call -> {
+          boolean allowed =
+              !call.kind().mutates()
+                  || call.paths().stream().allMatch(path -> path.startsWith(application))
+                  || (call.kind() == FaultyFileOps.Kind.DELETE
+                      && TempFileName.matches(call.path()));
+          assertTrue(allowed, () -> "recovery touches an Org file: " + call);
+          return FaultyFileOps.Action.PASS;
+        });
   }
 
   static byte[] bytes(String text) {
