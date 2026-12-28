@@ -32,6 +32,9 @@ Replace, insert or remove the keyword of the headline.
 
 - Entering a done state with log done = time: put `CLOSED: [now]` first on the planning line,
   creating the line when absent. An existing `CLOSED` is replaced.
+- The tags of the changed headline are realigned to the tags column; the other headlines are
+  left as they are (oracle case `todo-done-log-time`, under Org's defaults and under the
+  sample preferences).
 - Leaving a done state: remove the `CLOSED` pair; remove the planning line when it becomes
   empty.
 - Keywords configured with logging marks (`!`, `@`) add a record at the top of the logbook:

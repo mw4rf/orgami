@@ -54,7 +54,14 @@ Purpose: establish what Emacs writes, instead of guessing.
 
 - `oracle/` contains an Emacs Lisp runner, a settings translator, and cases.
 - A case is a directory: `input.org`, `case.el` (target entry, command, arguments, frozen
-  time), and `expected.org` produced by Emacs.
+  time, profiles, optional settings laid over each profile), and `expected.org` produced by
+  Emacs. `expected.org` is the result under the first profile; another profile has
+  `expected.<profile>.org` when its result differs. The build is recorded in
+  `oracle/cases/versions.txt`; a build that differs is a warning when the expectations still
+  match, and is named beside the differences when they do not.
+- Org is loaded as byte code. The Org that ships with a native-compiled Emacs ignores the
+  frozen clock silently (M0-T09); the runner checks before each case that every way of
+  reading the time gives the frozen value, and stops otherwise.
 - The runner starts Emacs in batch mode with no user configuration, loads Org, applies
   variables derived from a preferences file (keywords, logging, tag column, property
   format, …), freezes the clock, runs the command on the target, and writes the buffer.

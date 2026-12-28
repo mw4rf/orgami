@@ -172,8 +172,8 @@ oracle, and no older stable release is kept for it. The runner accepts another O
 so that a newer Org release can be tried without changing the harness.
 
 The build in use is recorded with the committed expectations: Emacs version, build date,
-repository revision when the build reports one, system configuration, and the full Org
-version string. A version number alone does not identify a development build. At the start of
+repository revision when the build reports one, system configuration, and the Org version
+string without its installation path. A version number alone does not identify a development build. At the start of
 each milestone the lead checks whether Emacs or Org has moved; an upgrade is a task:
 regenerate, review every difference, update `FIDELITY.md` and the code.
 

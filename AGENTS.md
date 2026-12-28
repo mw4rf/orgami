@@ -107,7 +107,7 @@ Open questions / proposed plan edits
   |---|---|
   | `./og check` | format check, compile all modules with `-Werror`, unit tests |
   | `./og test [:module]` | tests of all modules or one |
-  | `./og oracle` | Emacs oracle suite (needs Emacs, see TESTING.md) |
+  | `./og oracle [--update]` | Emacs oracle suite (needs Emacs, see TESTING.md); `--update` rewrites the expectations |
   | `./og fuzz [minutes]` | round-trip and edit fuzzing |
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |

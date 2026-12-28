@@ -107,7 +107,8 @@ reschedule = "none"                 # org-log-reschedule
 redeadline = "none"                 # org-log-redeadline
 repeat = "time"                     # org-log-repeat
 states_order_reversed = true        # org-log-states-order-reversed
-clock_into_drawer = "LOGBOOK"       # org-clock-into-drawer
+clock_into_drawer = true            # org-clock-into-drawer: true = the drawer of into_drawer,
+                                    # or LOGBOOK when that is ""; false = body; else a name
 ```
 
 ## 5. Formatting of written text
@@ -334,7 +335,7 @@ checked against the oracle where it affects written text.
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
 | `org-archive-location` | `archive.location` |
-| `org-roam-directory`, dailies directory | `notes.*` |
+| `org-roam-directory`, dailies directory (variables of the Org-roam package, not of Org: the oracle's dump records them as absent) | `notes.*` |
 
 Variables without an equivalent in v1 are listed in the user documentation with the
 behaviour orgami assumes (Org's default). A user whose Emacs differs on such a variable is
