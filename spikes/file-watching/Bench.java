@@ -466,7 +466,7 @@ public final class Bench {
     double used = (system.getProcessCpuTime() - cpu) / 1e6;
     long pid = ProcessHandle.current().pid();
     long threads = lines("ps", "-M", "-p", "" + pid) - 1;
-    long opened = lines("lsof", "-n", "-P", "-p", "" + pid) - 1;
+    long opened = lines("lsof", "-n", "-P", "-a", "-p", "" + pid, "-d", "0-99999") - 1;
     System.gc();
     long heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed() / 1024;
     Process ps = new ProcessBuilder("ps", "-o", "rss=", "-p", "" + pid).start();
@@ -474,7 +474,7 @@ public final class Bench {
         Long.parseLong(
             new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip());
     System.out.printf(
-        "%-17s %8.1f ms CPU in %d s = %.4f %% of one core; %d threads, %d open files,"
+        "%-17s %8.1f ms CPU in %d s = %.4f %% of one core; %d threads, %d descriptors,"
             + " heap %d KiB, resident %d MiB, events %d%n",
         mechanism,
         used,

@@ -75,13 +75,18 @@ holding these jars from Maven Central: `io.methvin:directory-watcher:0.19.1`,
   the notification is stamped with the wall clock. The `write` lines give the difference between
   the two methods. Percentiles are nearest-rank.
 - **Columns.** `n`: changed files. `missed`: files with no notification after the change within
-  8 s. `early`: notifications that came before the file was complete. `ev/chg`: notifications per
+  8 s. `early`: notifications that came before the change was complete; in `emacs-next` these are the
+  notifications of the first of the two saves. `ev/chg`: notifications per
   changed file, for that file or without a name. `other`: notifications for other names (temporary
   files, backups, `.git`).
 - **Idle.** One JVM per mechanism, 200 files, no change; process CPU time over the period after 10 s
-  of settling. `none` is a JVM with no mechanism, to subtract. Threads and descriptors are counted
+  of settling. `none` is a JVM with no mechanism, to subtract. A young JVM still runs interpreted
+  code: the default 60 s gives the cost of the first minute, `-t 600` is closer to a long session.
+  Threads and descriptors are counted
   from outside with `ps -M` and `lsof`. Work done in the kernel or in `fseventsd` on behalf of the
   process is not included.
+- **Scope of the comparison.** Polling and the hint variants compare only the regular files directly
+  in the directory; subdirectories are ignored by that code, not by FSEvents, which is recursive.
 - **Probe.** One occurrence of each awkward case (Emacs saves, a file kept open, symbolic links,
   the directory removed and recreated, a storm of changes, a blocked consumer) with every event
   printed.
