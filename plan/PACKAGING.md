@@ -129,6 +129,12 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
   it after the first frame, off the UI thread: it took 64 to 85 ms in a fresh JVM. Not yet
   checked: the binding in the packaged application, with the AOT cache, under the hardened
   runtime, and across sleep and wake.
+- From M0-T12 (provisional, DEC-033): the presence binding adds no JDK module to the runtime
+  image; its module joins `--enable-native-access`. Notifications exist only inside the
+  `.app`. Loading the frameworks before `Platform.startup` took 69 to 86 ms in single
+  starts: to be measured. For the hardened runtime, write an entitlements file of our own
+  instead of the default of `jpackage`, which also asks for the debugger, `dyld` variables
+  and the microphone; the smallest working set is open.
 - From M0-T02: the launcher needs `--enable-native-access=javafx.graphics`; run from Gradle,
   the application menu is named "java", so M0-T03 checks that the packaged application
   shows its own name there; Metal is the default renderer of JavaFX 27 on macOS.

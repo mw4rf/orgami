@@ -398,12 +398,38 @@ map layer is ours and independent of the editor component.
 
 ## DEC-033 — Application lifecycle and presence
 
-Status: Accepted (owner, 2026-12-28); mechanism **Spike** (M0-T12).
+Status: Accepted (owner, 2026-12-28). Mechanism provisional (M0-T12): chosen on programs
+that ran but that nobody watched, and stopped before its end; it stands until the owner has
+run the checklist of `spikes/system-presence/README.md`.
 
 Closing the main window quits orgami. Reminders (system notifications) and the menu-bar item
 (today's agenda, quick capture, global shortcut) work while orgami is running. No background
 agent, no launch at login. The spike establishes how to create a menu-bar item, post
 notifications and register a global shortcut from a JavaFX application on macOS.
+
+Mechanism on macOS, through the Foreign Function & Memory API and without any look-up (rule
+A3 needs no exemption: each call-back is native code composed with method-handle
+combinators, which queues the object and signals a semaphore that a Java thread waits on):
+
+- Menu-bar item: `NSStatusItem` with an `NSMenu`. The item, its menu entries and the path
+  from a menu action to Java were seen working in the packaged prototype. Fallback:
+  `java.awt.SystemTray`, whose icon must be removed before exit or the process does not end,
+  and which loads AWT libraries.
+- Notifications: `UNUserNotificationCenter`. **Not established**: the permission was never
+  requested, nothing was posted, no click was received. Known: it exists only inside an
+  application bundle (outside one the call ends the JVM, so the code tests the bundle path
+  first), and the delegate is set before `Platform.startup`. If macOS refuses notifications
+  to the ad hoc signed application, reminders are shown inside orgami only.
+- Global shortcut: Carbon `RegisterEventHotKey`, optional and off by default. Registration
+  and a synthetic event were seen working; a real key press with another application in
+  front was not. Apple does not recommend Carbon and points to event taps, which need the
+  Input Monitoring permission: out of proportion for one shortcut. A conflict with another
+  program cannot be detected.
+
+Every JavaFX window closes with the main one, the capture window included: the process ends
+only then. Rejected: event taps; `TrayIcon.displayMessage` (deprecated system interface);
+the libraries listed in the spike's README (JNA, JNI, AWT with reflection, or a helper
+program).
 
 ## DEC-034 — Org features interpreted in v1
 
