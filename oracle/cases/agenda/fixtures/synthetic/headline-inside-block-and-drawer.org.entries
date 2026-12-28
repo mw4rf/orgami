@@ -1,0 +1,20 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/headline-inside-block-and-drawer.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: headline-inside-block-and-drawer
+priority: 1000
+
+entry: 4
+category: headline-inside-block-and-drawer
+priority: 1000
+
+entry: 9
+category: headline-inside-block-and-drawer
+priority: 1000

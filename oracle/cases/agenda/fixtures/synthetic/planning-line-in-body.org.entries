@@ -1,0 +1,18 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/planning-line-in-body.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: planning-line-in-body
+priority: 1000
+
+entry: 7
+keyword: DONE
+state: done
+category: planning-line-in-body
+priority: 1000

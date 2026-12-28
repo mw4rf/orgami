@@ -1,0 +1,38 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/timestamp-forms.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: timestamp-forms
+priority: 1000
+
+entry: 3
+category: timestamp-forms
+priority: 1000
+
+entry: 5
+category: timestamp-forms
+priority: 1000
+
+entry: 7
+category: timestamp-forms
+priority: 1000
+
+entry: 9
+category: timestamp-forms
+priority: 1000
+
+entry: 11
+category: timestamp-forms
+priority: 1000
+
+entry: 13
+category: timestamp-forms
+priority: 1000
+
+entry: 15
+category: timestamp-forms
+priority: 1000

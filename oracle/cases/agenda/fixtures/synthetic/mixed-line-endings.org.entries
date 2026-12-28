@@ -1,0 +1,18 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/mixed-line-endings.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: mixed-line-endings
+priority: 1000
+
+entry: 4
+keyword: DONE
+state: done
+category: mixed-line-endings
+priority: 1000
