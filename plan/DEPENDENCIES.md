@@ -89,4 +89,61 @@ injection framework, no JSON library unless a need appears.
 
 ## 4. Records
 
-None yet. M0-T04 creates DEP-001 onward.
+DEP-001 to DEP-003 were created with M0-T01, which could not build without them. M0-T04
+continues from DEP-004. Versions, licences and dates were read from Maven Central on
+2026-12-28.
+
+### DEP-001 — JUnit
+Status: Approved
+Coordinates and version: `org.junit:junit-bom:6.1.3` (platform), `org.junit.jupiter:junit-jupiter`,
+`org.junit.platform:junit-platform-launcher`; 6.1.3 published 2026-08-07.
+Used by (module, package): every module, test source sets only.
+Purpose: unit tests run by `./og check` and `./og test`.
+Alternatives considered (including in-house): none seriously; an in-house runner would give up
+IDE and Gradle integration for no gain. TestNG has no advantage here.
+Licence: EPL-2.0.
+Transitive dependencies: `org.opentest4j:opentest4j` 1.3.0, `org.apiguardian:apiguardian-api`
+1.1.2, `org.jspecify:jspecify` 1.0.0 (all Apache-2.0), test scope.
+Closed-world notes: test scope only; never in the runtime image. JUnit discovers tests by
+reflection, which DEC-002 forbids in production code only.
+Exit plan: tests use the Jupiter API directly; replacing it means rewriting test annotations
+and assertions, nothing in production code.
+Decision by / date: lead, 2026-12-28.
+
+### DEP-002 — Spotless Gradle plugin
+Status: Approved
+Coordinates and version: plugin `com.diffplug.spotless` 8.12.0, published 2026-11-21.
+Used by (module, package): root build script; tasks `spotlessCheck` (part of `./og check`) and
+`spotlessApply` (`./og format`).
+Purpose: runs the formatter of DEP-003 over all Java sources and fails the build on a
+difference (DEC-016).
+Alternatives considered (including in-house): a `JavaExec` task calling google-java-format
+directly (lighter, but we would maintain the up-to-date check, the diff report and the JVM
+flags the formatter needs); `com.github.sherter.google-java-format` (unverified, not
+evaluated further).
+Licence: Apache-2.0.
+Transitive dependencies: 22 build-script artifacts, listed in `buildscript-gradle.lockfile`
+(among them JGit, OkHttp, the Kotlin standard library and Eclipse OSGi). Build time only.
+Closed-world notes: build time only; nothing reaches the application or its tests.
+Exit plan: remove the plugin and the `spotless {}` block of the root build script; replace by
+a `JavaExec` task. One file.
+Decision by / date: lead, 2026-12-28.
+
+### DEP-003 — google-java-format
+Status: Approved
+Coordinates and version: `com.google.googlejavaformat:google-java-format:2.0.0`, published
+2026-10-30.
+Used by (module, package): resolved by Spotless (DEP-002) at build time; no module depends
+on it.
+Purpose: the reference implementation of Google Java Style (DEC-016).
+Alternatives considered (including in-house): palantir-java-format (a different style);
+Eclipse formatter profiles (approximation of the style, more configuration).
+Licence: Apache-2.0.
+Transitive dependencies: Guava 33.6.0-jre with its annotation artifacts, commonmark 0.29.0.
+Build time only.
+Closed-world notes: build time only.
+Exit plan: change the formatter step in the `spotless {}` block and reformat once.
+Note: Spotless resolves the formatter through a detached configuration that Gradle
+dependency locking does not cover. The version is pinned in the catalog and every artifact
+is verified by checksum (`gradle/verification-metadata.xml`).
+Decision by / date: lead, 2026-12-28.

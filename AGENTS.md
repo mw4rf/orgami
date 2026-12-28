@@ -103,6 +103,8 @@ Open questions / proposed plan edits
   | `./og run` | run the application on the JVM |
   | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
   | `./og corpus <dir>` | read-only integrity report on a directory of Org files |
+  | `./og format` | apply the formatter to all Java sources |
+  | `./og hooks install` | install the pre-push hook, once per clone |
 
 - Commits: imperative subject, task id as prefix (`M3-T05: atomic replace with read-back`).
   One task per branch `task/M3-T05-atomic-replace`. No force-push on shared branches.
