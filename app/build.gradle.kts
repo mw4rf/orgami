@@ -44,6 +44,33 @@ dependencies {
     implementation(project(":engine"))
 }
 
+// Prototypes (M0-T05). A source set of its own, which the main one does not know: nothing in it
+// reaches the jar or the application image. It sees JavaFX and the stylesheets of the application;
+// the tests see it, so `check` compiles it with the rules of the other sources.
+val spike = sourceSets.create("spike")
+addJavafx(spike.implementationConfigurationName, hostPlatform)
+
+dependencies {
+    add(spike.runtimeOnlyConfigurationName, sourceSets.main.get().output)
+    testImplementation(spike.output)
+}
+
+tasks.register<JavaExec>("timeGridSpike") {
+    group = "verification"
+    description = "Time grid prototype (M0-T05); --args=--help lists the options."
+    val spikeClasspath = spike.runtimeClasspath
+    val javafxJars = spikeClasspath.filter { it.name.startsWith("javafx-") }
+    classpath = spikeClasspath.filter { !it.name.startsWith("javafx-") }
+    inputs.files(javafxJars).withPropertyName("javafx").withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("--module-path", javafxJars.asPath, "--add-modules", "javafx.controls")
+        },
+    )
+    jvmArgs("--enable-native-access=javafx.graphics")
+    mainClass = "orgami.app.spike.timegrid.TimeGridSpike"
+}
+
 // UI tests run on the headless platform of JavaFX: no window, no display needed (M0-T06).
 tasks.test {
     // JavaFX supports only the module path and warns when it is loaded from the class path. The

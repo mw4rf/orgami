@@ -1,0 +1,52 @@
+/* Prototype M0-T05. The colours of the grid come from the stylesheet of the theme (.root). */
+.time-grid {
+    -grid-line: -fx-base;
+    -grid-hour: -fx-text-background-color;
+    -grid-now: #d6352b;
+    -grid-category-0: #3f6fb5;
+    -grid-category-1: #4b8a5a;
+    -grid-category-2: #a8653a;
+    -grid-category-3: #7a5ba6;
+    -grid-category-4: #2f8791;
+    -grid-category-5: #a34d6d;
+    -fx-background: -fx-control-inner-background;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* Nodes */
+.grid-line { -fx-background-color: -grid-line; }
+.now-line { -fx-background-color: -grid-now; }
+.hour-label { -fx-font-size: 10px; -fx-text-fill: -grid-hour; -fx-alignment: top-left; }
+
+/* On desktop systems JavaFX 27 draws a background with a corner radius of 4 or less (but not
+   0) as a path, many times slower than a rectangle or larger corners. It also reduces the radius to
+   half the width of the node, hence the square corners of a narrow entry. */
+.entry-chip {
+    -fx-background-color: derive(-chip-color, -30%), -chip-color;
+    -fx-background-insets: 0, 0 0 0 3;
+    -fx-background-radius: 5;
+}
+.entry-chip:narrow { -fx-background-radius: 0; }
+.entry-chip:dragged { -fx-opacity: 0.8; }
+.entry-title { -fx-font-size: 11px; -fx-text-fill: white; }
+.entry-time { -fx-font-size: 10px; -fx-text-fill: white; }
+.category-0 { -chip-color: -grid-category-0; }
+.category-1 { -chip-color: -grid-category-1; }
+.category-2 { -chip-color: -grid-category-2; }
+.category-3 { -chip-color: -grid-category-3; }
+.category-4 { -chip-color: -grid-category-4; }
+.category-5 { -chip-color: -grid-category-5; }
+
+/* Canvas: styleable properties of CanvasSurface */
+.canvas-surface {
+    -grid-line-color: -grid-line;
+    -grid-hour-color: -grid-hour;
+    -grid-now-color: -grid-now;
+    -grid-category-0-color: -grid-category-0;
+    -grid-category-1-color: -grid-category-1;
+    -grid-category-2-color: -grid-category-2;
+    -grid-category-3-color: -grid-category-3;
+    -grid-category-4-color: -grid-category-4;
+    -grid-category-5-color: -grid-category-5;
+}
