@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import orgami.oracle.LispReader.Symbol;
 
 /** One case directory, as described in {@code oracle/README.md}. */
@@ -33,8 +34,9 @@ record OracleCase(Path directory) {
     return LocalDateTime.parse((String) property(":time"), TIME);
   }
 
-  String target() throws IOException {
-    return (String) property(":target");
+  /** Title of the headline the command is called on; empty for the start of the file. */
+  Optional<String> target() throws IOException {
+    return property(":target") instanceof String title ? Optional.of(title) : Optional.empty();
   }
 
   String command() throws IOException {

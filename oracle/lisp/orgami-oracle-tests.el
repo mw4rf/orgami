@@ -178,6 +178,60 @@ Compared for every character, by its Unicode general category; plan/ORG-FORMAT.m
           (push character wrong))))
     (should-not (mapcar (lambda (character) (format "U+%04X" character)) (nreverse wrong)))))
 
+;; Calls of commands
+
+(defmacro orgami-oracle-tests--in-org (text &rest body)
+  "Run BODY at the start of a displayed Org buffer that holds TEXT."
+  (declare (indent 1))
+  `(with-temp-buffer
+     (switch-to-buffer (current-buffer))
+     (org-mode)
+     (insert ,text)
+     (goto-char (point-min))
+     ,@body))
+
+(ert-deftest orgami-oracle-case-refuses-wrong-keys ()
+  (let ((keys orgami-oracle--step-keys))
+    (orgami-oracle--check-keys "x" '(:command org-todo :note cancel :prefix (4)) keys)
+    (dolist (step '((:command org-todo :nott "x") (:command org-no-such-command) (:note "x")
+                    (:command org-todo :note later) (:command org-todo :prefix "4")))
+      (should-error (orgami-oracle--check-keys "x" step keys)))))
+
+(ert-deftest orgami-oracle-target-and-cursor ()
+  (orgami-oracle-tests--in-org "Text\n* TODO [#A] Walk :a:\none two\n** Run\nthree two\n* Swim\n* Swim\n"
+    (orgami-oracle--go-to-target "Walk")
+    (should (looking-at-p "\\* TODO"))
+    (orgami-oracle--go-to-target "Walk" "one t|wo")
+    (should (looking-at-p "wo\n"))
+    (orgami-oracle--go-to-target nil)
+    (should (bobp))
+    (dolist (wrong '(("Swim") ("Fly") ("Walk" "one two") ("Walk" "th|ree") ("Walk" "o|")))
+      (should-error (apply #'orgami-oracle--go-to-target wrong)))))
+
+(ert-deftest orgami-oracle-input-must-match-the-prompts ()
+  (orgami-oracle-tests--in-org "* Walk\n"
+    (orgami-oracle--call 'org-set-tags-command nil :interactive t :input "a RET")
+    (should (string-suffix-p ":a:\n" (buffer-string)))
+    (should-error (orgami-oracle--call 'org-set-tags-command nil :interactive t :input "b"))
+    (should-error (orgami-oracle--call 'org-set-tags-command nil :interactive t :input "b RET c"))))
+
+(ert-deftest orgami-oracle-returns-the-message-of-a-refusal ()
+  (orgami-oracle-tests--in-org "* Walk\n"
+    (should (equal (orgami-oracle--call 'org-set-property '("My key" "x"))
+                   "Invalid property name: \"My key\""))
+    (should-not (orgami-oracle--call 'org-set-property '("Key" "x")))))
+
+(ert-deftest orgami-oracle-notes ()
+  (orgami-oracle-tests--in-org "* Walk\n"
+    (orgami-oracle--call 'org-add-note nil :note 'cancel)
+    (should (equal (buffer-string) "* Walk\n"))
+    (orgami-oracle--call 'org-add-note nil :note "One\nTwo")
+    (should (string-suffix-p " \\\\\n  One\n  Two" (buffer-string)))
+    (should-error (orgami-oracle--call 'org-todo '("TODO") :note "x")))
+  (orgami-oracle-tests--in-org "* Walk\n"
+    (should-error (orgami-oracle--call 'org-add-note nil)))
+  (when (get-buffer "*Org Note*") (kill-buffer "*Org Note*")))
+
 ;; Frozen last: the clock of this process does not start again.
 (ert-deftest orgami-oracle-zz-log-record-at-frozen-time ()
   "A record written from `post-command-hook' is stored and carries the frozen time."

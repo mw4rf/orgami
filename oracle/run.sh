@@ -99,26 +99,51 @@ copy_sources "$here/../fixtures" "$work/agenda/fixtures"
 cp "$agenda/runs.el" "$work/agenda/"
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
+home=$work/home
 run_emacs() {
-  rm -rf -- "$work/home"
-  mkdir "$work/home" "$work/home/.emacs.d" "$work/home/tmp"
+  action=$*
+  rm -rf -- "$home"
+  mkdir "$home" "$home/.emacs.d" "$home/tmp"
   set -- -l "$work/lisp/orgami-oracle.el" -f orgami-oracle-main "$@"
   [ -z "$org_lisp" ] || set -- -L "$org_lisp" "$@"
   if ! (
     cd "$work" &&
-      exec env -i HOME="$work/home" TMPDIR="$work/home/tmp" PATH=/usr/bin:/bin \
+      exec env -i HOME="$home" TMPDIR="$home/tmp" PATH=/usr/bin:/bin \
         LC_ALL=C LANG=C TZ=UTC USER=oracle LOGNAME=oracle TERM=dumb \
-        "$emacs" -Q --batch --init-directory="$work/home/.emacs.d" "$@"
-  ) </dev/null >"$work/log" 2>&1; then
-    cat "$work/log" >&2
-    die "Emacs failed: $emacs"
+        "$emacs" -Q --batch --init-directory="$home/.emacs.d" "$@"
+  ) </dev/null >"$home.log" 2>&1; then
+    cat "$home.log" >&2
+    die "Emacs failed: $emacs ($action)"
   fi
 }
 
 run_emacs test
 run_emacs describe
+
+# The runs are independent and take most of the time: they are dealt out to several shells, each
+# with a home of its own. A shell stops at its first failure.
+jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || jobs=1
+[ "$jobs" -le 8 ] || jobs=8
+job=0
+pids=
+while [ "$job" -lt "$jobs" ]; do
+  (
+    home=$work/home-$job
+    awk -v jobs="$jobs" -v job="$job" 'NR % jobs == job' "$work/out/runs.txt" >"$work/runs-$job.txt"
+    while read -r name profile; do
+      run_emacs run "$name" "$profile"
+    done <"$work/runs-$job.txt"
+  ) &
+  pids="$pids $!"
+  job=$((job + 1))
+done
+failed=false
+for pid in $pids; do
+  wait "$pid" || failed=true
+done
+! $failed || exit 3
+
 while read -r name profile; do
-  run_emacs run "$name" "$profile"
   raw=$work/out/raw/$name
   # The first profile gives expected.org; another one has a file of its own only if it differs.
   if [ ! -f "$work/cases/$name/expected.org" ]; then

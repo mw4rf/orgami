@@ -31,7 +31,7 @@ class OracleCasesTest {
     String actual =
         SetTodoStateStub.apply(
             oracleCase.input(),
-            oracleCase.target(),
+            oracleCase.target().orElseThrow(),
             (String) oracleCase.arguments().getFirst(),
             oracleCase.time(),
             TAGS_COLUMN.get(profile));
@@ -44,14 +44,27 @@ class OracleCasesTest {
     assertFalse(OracleFiles.cases().isEmpty());
   }
 
+  /** {@code cases/INDEX.md} says what each case settles. */
+  @Test
+  void indexListsEveryCaseOnce() throws IOException {
+    List<String> listed =
+        Files.readAllLines(OracleFiles.directory().resolve("cases/INDEX.md")).stream()
+            .filter(line -> line.startsWith("| `"))
+            .map(line -> line.substring(3, line.indexOf('`', 3)))
+            .sorted()
+            .toList();
+
+    assertEquals(OracleFiles.cases().stream().map(OracleCase::name).sorted().toList(), listed);
+  }
+
   @ParameterizedTest
   @MethodSource("orgami.oracle.OracleFiles#cases")
   void caseIsComplete(OracleCase oracleCase) throws IOException {
     assertAll(
         () -> assertFalse(oracleCase.input().isEmpty()),
-        () -> assertFalse(oracleCase.target().isEmpty()),
         () -> assertFalse(oracleCase.profiles().isEmpty()),
         () -> assertTrue(Files.exists(oracleCase.directory().resolve("expected.org"))),
+        oracleCase::target,
         oracleCase::time);
   }
 

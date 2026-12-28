@@ -126,31 +126,60 @@
     (make-directory (file-name-directory file) t)
     (write-region text nil file nil 'silent)))
 
+(defconst orgami-oracle--step-keys
+  `((:target . string-or-null-p)
+    (:at . string-or-null-p)
+    (:command . commandp)
+    (:arguments . listp)
+    (:prefix . ,(lambda (prefix) (or (null prefix) (integerp prefix) (consp prefix))))
+    (:input . string-or-null-p)
+    (:note . ,(lambda (note) (or (stringp note) (memq note '(nil cancel)))))
+    (:fails . string-or-null-p)
+    (:time . string-or-null-p))
+  "Keys of a step, with the test of their value.")
+
+(defconst orgami-oracle--case-keys
+  `((:time . stringp)
+    (:settings . string-or-null-p)
+    (:profiles . ,(lambda (profiles) (and (consp profiles) (seq-every-p #'symbolp profiles))))
+    (:ids . ,(lambda (ids) (and (listp ids) (seq-every-p #'stringp ids))))
+    (:unchanged . booleanp)
+    (:steps . listp))
+  "Keys of a case as a whole, with the test of their value.")
+
+(defun orgami-oracle--check-keys (where plist keys)
+  "Fail unless PLIST, found in WHERE, holds valid values for some of KEYS and nothing else."
+  (unless (plistp plist) (error "%s: not a property list" where))
+  (cl-loop for (key) on plist by #'cddr
+           unless (assq key keys) do (error "%s: unknown key %s" where key))
+  (pcase-dolist (`(,key . ,valid) keys)
+    (unless (funcall valid (plist-get plist key))
+      (error "%s: missing or invalid %s" where key))))
+
 (defun orgami-oracle--read-case (name)
-  "Return the property list of the case NAME.  It is read as data, never evaluated."
+  "Return the property list of the case NAME, always with `:steps'.
+It is read as data, never evaluated.  A case without `:steps' is itself its only step."
   (let* ((text (orgami-oracle--read-file (format "cases/%s/case.el" name)))
          (form (read-from-string text))
-         (case (car form))
-         (known '(:time :target :command :arguments :settings :profiles)))
+         (case (car form)))
     (unless (string-match-p "\\`\\(?:[ \t\n]\\|;.*\n\\)*\\'" (substring text (cdr form)))
       (error "%s: text after the property list" name))
-    (unless (plistp case) (error "%s: not a property list" name))
-    (cl-loop for (key) on case by #'cddr
-             unless (memq key known) do (error "%s: unknown key %s" name key))
-    (cl-flet ((check (key valid)
-                (unless (funcall valid (plist-get case key))
-                  (error "%s: missing or invalid %s" name key))))
-      (check :time #'stringp)
-      (check :target #'stringp)
-      (check :command #'commandp)
-      (check :arguments #'listp)
-      (check :settings #'string-or-null-p)
-      (check :profiles (lambda (profiles) (and (consp profiles) (seq-every-p #'symbolp profiles)))))
+    (unless (and (plistp case) (plist-member case :target))
+      (error "%s: not a property list with :target" name))
+    (if (plist-get case :steps)
+        ;; Beside the steps, only the default target; a step may name its own.
+        (progn
+          (orgami-oracle--check-keys
+           name case `((:target . string-or-null-p) ,@orgami-oracle--case-keys))
+          (dolist (step (plist-get case :steps))
+            (orgami-oracle--check-keys (format "%s, a step" name) step orgami-oracle--step-keys)))
+      (orgami-oracle--check-keys name case (append orgami-oracle--case-keys
+                                                   orgami-oracle--step-keys)))
     (dolist (profile (plist-get case :profiles))
       (unless (file-exists-p (expand-file-name (format "profiles/%s.toml" profile)
                                                orgami-oracle-root))
         (error "%s: unknown profile %s" name profile)))
-    case))
+    (if (plist-get case :steps) case (plist-put case :steps (list case)))))
 
 ;;; Actions
 
@@ -164,42 +193,145 @@
                    (orgami-oracle-translate (orgami-oracle-toml-merge preferences extra)))
       (set-default variable value))))
 
-(defun orgami-oracle--go-to-target (target)
-  "Move to the only headline whose title is TARGET."
-  (let (found)
-    (org-map-entries (lambda ()
-                       (when (equal (org-get-heading t t t t) target)
-                         (push (point) found))))
-    (unless (= (length found) 1)
-      (error "%d headlines have the title %S" (length found) target))
-    (goto-char (car found))))
+(defun orgami-oracle--go-to-target (target &optional at)
+  "Move to the only headline whose title is TARGET, or to the start of the file when it is nil.
+AT is text of that entry, children excluded, found once, in which a bar marks the cursor."
+  (goto-char (point-min))
+  (when target
+    (let (found)
+      (org-map-entries (lambda ()
+                         (when (equal (org-get-heading t t t t) target)
+                           (push (point) found))))
+      (unless (= (length found) 1)
+        (error "%d headlines have the title %S" (length found) target))
+      (goto-char (car found))))
+  (when at
+    (let ((parts (split-string at "|"))
+          (end (save-excursion (outline-next-heading) (point)))
+          (case-fold-search nil))
+      (unless (= (length parts) 2) (error "Not one bar in :at %S" at))
+      (unless (search-forward (string-join parts) end t) (error "Not in the entry: %S" at))
+      (when (save-excursion (search-forward (string-join parts) end t))
+        (error "Twice in the entry: %S" at))
+      (backward-char (length (cadr parts))))))
 
-(defun orgami-oracle--call (command arguments)
-  "Call COMMAND with ARGUMENTS as the command loop would, then store the pending log record."
-  (setq this-command command)
-  (apply command arguments)
-  ;; Org writes log records from `post-command-hook', which batch mode never runs.
-  (run-hooks 'post-command-hook)
-  (when (get-buffer "*Org Note*")
-    (error "The command waits for a note: not supported yet")))
+(defun orgami-oracle--finish-note (note)
+  "Type NOTE in the note buffer, if there is one, and store it; cancel it when NOTE is `cancel'."
+  (let ((buffer (get-buffer "*Org Note*")))
+    (cond ((and buffer (null note)) (error "The command waits for a note: no :note in the case"))
+          ((and note (null buffer)) (error "The command did not ask for the note %S" note))
+          (buffer
+           (with-current-buffer buffer
+             (goto-char (point-max))
+             (when (stringp note) (insert note))
+             (call-interactively (key-binding (kbd (if (eq note 'cancel) "C-c C-k" "C-c C-c")))))
+           (when (get-buffer "*Org Note*") (error "The note is still open"))))))
+
+(cl-defun orgami-oracle--call (command arguments &key interactive prefix input note)
+  "Call COMMAND as the command loop would, then store the pending log record.
+It receives ARGUMENTS, or finds them itself when INTERACTIVE, under the prefix argument PREFIX.
+INPUT, in the notation of `kbd', is typed at its prompts, and NOTE in the note buffer.
+Return the message of the `user-error' that ended the command, or nil."
+  (let (failure)
+    (setq this-command command)
+    ;; A prompt reads `unread-command-events', and in batch mode does so only during a macro.  When
+    ;; they run out it reads an end of file and accepts what is there, silently: hence the last key.
+    (let ((unread-command-events (append (listify-key-sequence (kbd (or input ""))) (list ?\C-g)))
+          (executing-kbd-macro t)
+          ;; Otherwise `y-or-n-p' reads a line, which changes `this-command', and Org then does not
+          ;; store the record it prepared before the question, as it does in a session.
+          (noninteractive nil)
+          ;; An error in a typed key would discard the rest and leave Emacs waiting for ever.
+          (command-error-function
+           (lambda (data &rest _)
+             (message "oracle: error while typing %S: %s" input (error-message-string data))
+             (kill-emacs 1)))
+          (current-prefix-arg prefix))
+      (condition-case signal
+          (if interactive (call-interactively command) (apply command arguments))
+        (user-error (setq failure (error-message-string signal)))
+        (quit (error "The command asks for more than the :input %S" input)))
+      (unless (equal unread-command-events (list ?\C-g))
+        (error "The command did not read all of the :input %S" input)))
+    ;; Org writes log records from `post-command-hook', which batch mode never runs.  The command
+    ;; loop runs it after an error too.
+    (run-hooks 'post-command-hook)
+    (when org-log-setup (error "The log record was not stored"))
+    (orgami-oracle--finish-note note)
+    (setq last-command command)
+    failure))
+
+(defun orgami-oracle--run-step (step target)
+  "Run one STEP of a case on TARGET, or on the target it names itself."
+  (when (plist-get step :time) (orgami-oracle-freeze (plist-get step :time)))
+  (orgami-oracle--go-to-target (if (plist-member step :target) (plist-get step :target) target)
+                               (plist-get step :at))
+  ;; As in a buffer on screen: Org aligns tags to the column displayed, in which the hidden part of
+  ;; a link has no width, and what is hidden comes from fontification.
+  (font-lock-ensure)
+  (let ((failure (orgami-oracle--call (plist-get step :command) (plist-get step :arguments)
+                                      :interactive (not (plist-member step :arguments))
+                                      :prefix (plist-get step :prefix)
+                                      :input (plist-get step :input)
+                                      :note (plist-get step :note))))
+    ;; Compared in full, so that a case shows the message of Org.
+    (unless (equal failure (plist-get step :fails))
+      (error "The command should end with %S, not %S" (plist-get step :fails) failure))))
+
+(defun orgami-oracle--supply-ids (ids)
+  "Make `org-id-new' use each of IDS in turn, and fail when none is left.
+Return a function that gives those left.  The external program prints nothing, so `org-id-new'
+falls back on Org's own generator, replaced here for that caller only: org-persist uses it too."
+  (let (creating)
+    (setq org-id-uuid-program ":")
+    (advice-add 'org-id-new :around
+                (lambda (new &rest arguments)
+                  (setq creating t)
+                  (unwind-protect (apply new arguments) (setq creating nil))))
+    (advice-add 'org-id-uuid :around
+                (lambda (uuid)
+                  (cond ((not creating) (funcall uuid))
+                        ((pop ids))
+                        (t (error "No identifier left in :ids")))))
+    (lambda () ids)))
+
+(defun orgami-oracle-id-get-create-everywhere ()
+  "Give an identifier to every entry, as the usual function of `before-save-hook' does (DEC-028)."
+  (interactive)
+  (org-map-entries #'org-id-get-create))
+
+(defun orgami-oracle--file-bytes (file)
+  "Return the bytes of FILE."
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally file)
+    (buffer-string)))
 
 (defun orgami-oracle-run-case (name profile)
   "Run the case NAME under PROFILE and write the resulting text."
-  (let ((case (orgami-oracle--read-case name))
-        (input (expand-file-name "~/oracle/input.org")))
+  (let* ((case (orgami-oracle--read-case name))
+         (source (expand-file-name (format "cases/%s/input.org" name) orgami-oracle-root))
+         (input (expand-file-name "~/oracle/input.org"))
+         (ids-left (orgami-oracle--supply-ids (plist-get case :ids))))
     ;; Under the throwaway home, so that a path written by Org is the same on every machine.
     (make-directory (file-name-directory input) t)
-    (copy-file (expand-file-name (format "cases/%s/input.org" name) orgami-oracle-root) input)
+    (copy-file source input)
     (orgami-oracle--apply-settings profile (plist-get case :settings))
     (orgami-oracle-freeze (plist-get case :time))
     (switch-to-buffer (find-file-noselect input))
-    (orgami-oracle--go-to-target (plist-get case :target))
-    (orgami-oracle--call (plist-get case :command) (plist-get case :arguments))
+    (dolist (step (plist-get case :steps))
+      (orgami-oracle--run-step step (plist-get case :target)))
+    (when (funcall ids-left) (error "Not used: %S" (funcall ids-left)))
     ;; Not `save-buffer', whose hooks and `require-final-newline' would add their own changes.
     (let ((output (expand-file-name (format "out/raw/%s/%s.org" name profile) orgami-oracle-root))
           (coding-system-for-write buffer-file-coding-system))
       (make-directory (file-name-directory output) t)
-      (org-with-wide-buffer (write-region (point-min) (point-max) output nil 'silent)))))
+      (org-with-wide-buffer (write-region (point-min) (point-max) output nil 'silent))
+      ;; A command that does nothing is more often a mistake in the case than a finding.  The key does
+      ;; not require it, since a command may do nothing under one profile only.
+      (when (and (not (plist-get case :unchanged))
+                 (equal (orgami-oracle--file-bytes source) (orgami-oracle--file-bytes output)))
+        (error "The text is unchanged; say :unchanged t if that is the finding")))))
 
 (defun orgami-oracle-describe ()
   "Write the version record, Org's defaults, the list of runs and the profiles of the dumps."

@@ -56,8 +56,13 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 
 ## Adding a case
 
-1. Create `cases/<name>/`; the name uses `a-z`, `0-9` and hyphens. `syntax` and `agenda` are taken.
-2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017).
+`cases/INDEX.md` lists every case with the operation of `plan/FIDELITY.md` it belongs to and what it
+settles. `./og check` fails when the list and the directories differ.
+
+1. Create `cases/<operation>-<what>/`; the name uses `a-z`, `0-9` and hyphens. `syntax` and
+   `agenda` are taken.
+2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017). Write
+   unusual bytes with `printf`.
 3. Write `case.el`, one property list, read as data and never evaluated:
 
    ```elisp
@@ -69,13 +74,66 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
     :profiles (org-defaults sample-preferences))
    ```
 
-4. Run `./og oracle --update` and read what Emacs wrote.
+4. Add the row to `cases/INDEX.md`.
+5. Run `./og oracle --update` and read what Emacs wrote.
 
 `expected.org` is the result under the first profile. Another profile gets
 `expected.<profile>.org` only when its result differs.
 
 Profiles are the files of `profiles/`, plus `sample-preferences`, which is
 `fixtures/demo/preferences.toml`.
+
+### Keys of a case
+
+| Key | Value |
+|---|---|
+| `:time` | frozen time |
+| `:target` | title of the headline on which the command is called, without keyword, priority, `COMMENT` or tags; `nil` for the start of the file |
+| `:settings` | TOML on top of each profile |
+| `:profiles` | profiles to run |
+| `:ids` | identifiers that `org-id` creates, in turn; all must be used |
+| `:unchanged` | `t` when the finding is that the command writes nothing; without it, a result equal to the input under any profile is an error |
+| `:steps` | several commands in a row, see below |
+
+Keys of a command, beside those above or in a step:
+
+| Key | Value |
+|---|---|
+| `:command` | an Emacs command |
+| `:arguments` | its arguments. Without this key the command is called interactively, as from its key, and asks its questions. |
+| `:prefix` | prefix argument: a number, or `(4)` for `C-u` |
+| `:at` | place of the cursor: text of the entry, found once, with one bar where the cursor is, such as `"<2024-02-2\|9 Thu"` |
+| `:input` | keys typed at the prompts, in the notation of `kbd`: `"S-<right> RET"` |
+| `:note` | text typed in the note buffer, stored with `C-c C-c`; the symbol `cancel` cancels it |
+| `:fails` | the message, in full, of the error by which the command refuses; what it wrote before is the result |
+
+`:steps` holds one list per command, run in the same buffer. A step has the keys of a command, and may
+change `:time` and `:target`:
+
+```elisp
+(:time "2024-02-29 14:05"
+ :target "Walk"
+ :steps ((:command org-todo :arguments ("DONE"))
+         (:command org-todo :arguments ("TODO") :time "2024-03-01 09:00"))
+ :profiles (org-defaults sample-preferences))
+```
+
+A case stops with an error when a prompt asks for more keys than `:input` has or leaves some, when a
+note is asked for without `:note` or the reverse, and when an identifier is missing or left over.
+
+`orgami-oracle-id-get-create-everywhere` is the one command that is not Emacs's own: it calls
+`org-id-get-create` on every entry, as the hook that `ids.ensure = "file"` reproduces.
+
+### Names of the gestures
+
+Org writes different text for the same date depending on how it was given. The texts of the
+`schedule-` and `deadline-` cases start with one of these words:
+
+| Word | Call | Old time of day |
+|---|---|---|
+| Date given | the date is an argument of `org-schedule` or `org-deadline` | lost unless the new date has one |
+| Prompt | keys typed at the prompt, which proposes the old date and time | kept unless another is typed |
+| Removal | prefix argument `(4)` | |
 
 ## Syntax family
 
@@ -297,17 +355,27 @@ any syntax it does not know.
 - **Isolation.** Emacs starts with `-Q --batch` and an empty environment, in a temporary directory
   that is also its home. It works on copies and is never given the path of the repository. It
   refuses to run if `~` or its own directory is elsewhere.
-- **Environment.** Locale `C`, zone UTC, English day names, UTF-8, fixed user and host names.
+- **Environment.** Locale `C`, zone UTC, UTF-8, fixed user and host names.
+- **Day names.** Emacs takes them from the locale of the system: in a session under a French locale it
+  writes `ven.`. The harness fixes them to the English abbreviations of the `C` locale, so the
+  results do not depend on the locales installed. No case covers names in another language as output;
+  some have them in the input.
 - **Clock.** Org reads the time through Emacs primitives, either `current-time` or a nil time
   argument. The harness redefines both. Native-compiled Lisp sees such a redefinition only through
   trampolines that Emacs compiles at run time, which needs a C tool chain; without them it reads
   the real time, silently. So trampolines are off and Org is loaded as byte code. Before each case
   the harness checks that the usual ways of reading the clock give the time of the case.
 - **Log records.** Org writes them from `post-command-hook`, which batch mode never runs; the
-  harness runs it after the command.
+  harness runs it after each command, also after an error, as the command loop does.
+- **Prompts.** Keys are typed as in a keyboard macro. During the command `noninteractive` is nil, so
+  that questions are asked as in a session.
+- **Alignment of tags.** The buffer is fontified before each command, as on screen: Org aligns tags
+  to the displayed column, and the hidden part of a link takes no room.
 - **Output.** The buffer is written as the command left it, without the changes that saving would
-  add, such as a final newline.
+  add. In Org mode a save adds a final newline when there is none; the expectations do not have it.
+- **Parallel runs.** Cases run in up to eight Emacs processes at once, each with its own home.
 
-Known limits: commands that wait for a typed note are refused; identifiers produced by `org-id`
-are random, so a case cannot create one yet; Lisp preloaded in Emacs stays native, so a preloaded
-function that reads the clock itself would see the real time.
+Known limits: Lisp preloaded in Emacs stays native, so a preloaded function that reads the clock
+itself would see the real time; widths of characters are those of a terminal, and a graphical Emacs
+may draw a joined emoji narrower; `case.el` cannot hold a carriage return, so a headline that ends
+with one cannot be a target.
