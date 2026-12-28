@@ -1,0 +1,7 @@
+* TODO Walk
+SCHEDULED: <2024-03-05 Tue>
+:LOGBOOK:
+- Rescheduled from "[2024-03-01 Fri]" on [2024-02-29 Thu 14:05] \\
+  Rain.
+:END:
+Text

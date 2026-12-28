@@ -1,0 +1,6 @@
+* TODO Walk
+SCHEDULED: <2024-03-05 Tue>
+:PROPERTIES:
+:Effort:   1:00
+:END:
+SCHEDULED: <2024-03-01 Fri>

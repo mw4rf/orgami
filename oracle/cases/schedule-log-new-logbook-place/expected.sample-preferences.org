@@ -1,0 +1,11 @@
+* TODO Walk
+SCHEDULED: <2024-03-05 Tue>
+:PROPERTIES:
+:Effort:   1:00
+:END:
+:LOGBOOK:
+- Rescheduled from "[2024-03-01 Fri]" on [2024-02-29 Thu 14:05]
+:END:
+:NOTES:
+Text
+:END:

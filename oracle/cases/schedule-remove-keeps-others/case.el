@@ -1,0 +1,8 @@
+;; F05. Removal: the other item stays.
+(:time "2024-02-29 14:05"
+ :target "Walk"
+ :command org-schedule
+ :arguments ((4))
+ :settings "log.reschedule = \"time\"
+log.redeadline = \"time\""
+ :profiles (org-defaults sample-preferences))

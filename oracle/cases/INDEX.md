@@ -135,6 +135,53 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `tags-width-tab-in-title` | F04 | A tab in the title reaches the next multiple of eight. |
 | `tags-width-typographic` | F04 | Typographic characters: apostrophe, dash, ellipsis, euro, no-break space. |
 | `tags-width-wide` | F04 | A CJK character takes two columns, in the title and in the tags. |
+| `schedule-adapt-indentation` | F05 | Date given: format.adapt_indentation = true: the new line is indented. |
+| `schedule-add` | F05 | Date given: a planning line is created under the headline. |
+| `schedule-add-indented-line` | F05 | Date given: an indented planning line keeps its indentation. |
+| `schedule-add-next-to-others` | F05 | Date given: the new item goes first, before the one that is there. |
+| `schedule-add-range` | F05 | Date given: a time range is written when given. |
+| `schedule-add-time` | F05 | Date given: a time of day is written when given. |
+| `schedule-add-timestamp` | F05 | Date given: a full timestamp with repeater: both are written. |
+| `schedule-add-to-closed` | F05 | Date given: CLOSED is removed when a date is set, even on a done entry. |
+| `schedule-add-to-closed-only` | F05 | Date given: CLOSED alone on the line is replaced. |
+| `schedule-add-wrong-day-name` | F05 | Date given: the day name is computed, not copied. |
+| `schedule-change-date-only` | F05 | Date given: the old time of day goes when the new date has none; so does a range. |
+| `schedule-change-double-spaces` | F05 | Date given: spaces and text around the item that changes. |
+| `schedule-change-first-delay` | F05 | Date given: a delay of the form --2d after a repeater is lost. |
+| `schedule-change-french-day` | F05 | Date given: a day name in another language is replaced by the English one; the record copies the old text. |
+| `schedule-change-habit-repeater` | F05 | Date given: a repeater of the form .+2d/4d is kept. |
+| `schedule-change-keeps-repeater` | F05 | Date given: a repeater of the old timestamp is kept when the new one has none. |
+| `schedule-change-moves-first` | F05 | Date given: the item that changes is taken out and written first: the order of the line changes. |
+| `schedule-change-repeater` | F05 | Date given: a repeater in the new timestamp replaces the old cookies. |
+| `schedule-change-text-between` | F05 | Date given: text between the item that changes and the next one goes with it. |
+| `schedule-hostile-body-planning` | F05 | Date given: a planning-shaped line in the body does not count as the old date, and stays. |
+| `schedule-hostile-crlf` | F05 | Date given: a CRLF file. |
+| `schedule-hostile-no-final-newline` | F05 | Date given: the planning line has no final newline. |
+| `schedule-hostile-planning-under-drawer` | F05 | Date given: a planning line under the property drawer is body text. |
+| `schedule-hostile-property-drawer-first` | F05 | Date given: a property drawer directly after the headline: the planning line goes above it. |
+| `schedule-hostile-two-items` | F05 | Date given: two SCHEDULED items on the line: the first is replaced, but the record gives the date of the last. |
+| `schedule-log-existing-logbook` | F05 | Date given: the record goes to the top of the logbook, after the property drawer; the old time is in the record. |
+| `schedule-log-new-logbook-place` | F05 | Date given: a new logbook goes after the property drawer, before a drawer of the body. |
+| `schedule-log-none` | F05 | Date given: without logging. |
+| `schedule-log-note` | F05 | Date given: log = note: a record with its text. |
+| `schedule-remove` | F05 | Removal: the planning line goes when it becomes empty; with its record. |
+| `schedule-remove-absent` | F05 | Removal: nothing to remove: nothing is written. |
+| `schedule-remove-body` | F05 | Removal: items of the same kind in the body are removed too, even in a block, with their line when nothing is left on it; in the middle of a line both spaces go and two words are joined. |
+| `schedule-remove-keeps-others` | F05 | Removal: the other item stays. |
+| `schedule-remove-log-none` | F05 | Removal: without logging. |
+| `schedule-remove-log-note` | F05 | Removal: with a note. |
+| `schedule-remove-spaces` | F05 | Removal: spaces around the item that is removed. |
+| `schedule-same-date` | F05 | Date given: the date it already has: no record. |
+| `schedule-same-date-log` | F05 | Date given: the date it already has, but with a time that goes: a record. |
+| `schedule-same-date-repeater` | F05 | Date given: the date it already has, with a repeater: Emacs writes a record although nothing changed. |
+| `schedule-startup-logreschedule` | F05 | Date given: #+STARTUP: logreschedule. |
+| `schedule-twice` | F05 | Date given twice: the second record goes above the first. |
+| `schedule-typed-duration` | F05 | Prompt: a range typed as 23:00+2, which passes midnight, gives 25:00. |
+| `schedule-typed-keeps-range` | F05 | Prompt: the same with a time range. |
+| `schedule-typed-keeps-time` | F05 | Prompt: the prompt proposes the old time, and a day chosen in the calendar keeps it. |
+| `schedule-typed-range` | F05 | Prompt: a range typed as 9:00-10:30. |
+| `schedule-typed-time-only` | F05 | Prompt: a time alone keeps the old day. |
+| `schedule-typed-unchanged` | F05 | Prompt: the proposed value accepted as it is. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |

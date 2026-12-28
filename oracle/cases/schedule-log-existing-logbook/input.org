@@ -1,0 +1,10 @@
+* TODO Walk
+SCHEDULED: <2024-03-01 Fri 10:00-12:00 +1w>
+:PROPERTIES:
+:Effort:   1:00
+:END:
+:LOGBOOK:
+- Note taken on [2024-01-02 Tue 08:00] \\
+  Text
+:END:
+Text
