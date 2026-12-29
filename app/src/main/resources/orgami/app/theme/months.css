@@ -89,3 +89,72 @@
     -fx-background-color: -og-focus, -og-selected;
     -fx-background-insets: -1px, 1px;
 }
+
+/* ---- Year -------------------------------------------------------------------------------- */
+
+.year-view {
+    -fx-background-color: -og-surface;
+}
+
+.year-month-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-padding: 0 0 0 4px;
+}
+
+.year-day-name, .year-day-number {
+    -fx-alignment: center;
+    -fx-font-size: 0.846em;
+}
+
+.year-day-name {
+    -fx-text-fill: -og-text-faint;
+}
+
+.year-day-number {
+    -fx-text-fill: -og-text;
+}
+
+.year-day {
+    -fx-background-radius: 6px;
+}
+
+.year-day:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
+/* Pale enough for the number, in both appearances */
+.year-day-background {
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 5px;
+}
+
+.year-day:density-1 > .year-day-background { -fx-opacity: 0.14; }
+.year-day:density-2 > .year-day-background { -fx-opacity: 0.28; }
+.year-day:density-3 > .year-day-background { -fx-opacity: 0.42; }
+.year-day:density-4 > .year-day-background { -fx-opacity: 0.56; }
+
+/* A frame: the surface says how busy the day is */
+.year-day:today {
+    -fx-background-color: -og-red, -og-surface;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.year-day:today > .year-day-number {
+    -fx-font-weight: bold;
+}
+
+.year-day:cursor {
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.year-view:focused .year-day:cursor {
+    -fx-background-color: -og-focus, -og-surface;
+}
+
+.year-view:focus-visible .year-day:cursor {
+    -fx-background-color: -og-text, -og-surface;
+}

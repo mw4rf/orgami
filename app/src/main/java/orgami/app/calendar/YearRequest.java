@@ -1,0 +1,65 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.time.Year;
+import java.util.Arrays;
+import java.util.List;
+import orgami.app.model.Filter;
+import orgami.app.session.SessionState;
+import orgami.app.work.Background;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.view.AgendaItem;
+import orgami.engine.view.AgendaSource;
+
+/**
+ * Asks for the number of entries of each day of a year: that of the lines that a {@link
+ * MonthGridRequest} puts on the day. The agenda of the engine is asked once, for the whole year.
+ *
+ * @param files those that contribute to calendars, in the order of the workspace
+ */
+public record YearRequest(
+    Year year,
+    Filter filter,
+    Preferences preferences,
+    List<FileOutline> files,
+    AgendaSource agenda,
+    LocalDate today) {
+  public YearRequest {
+    files = List.copyOf(files);
+  }
+
+  /** Asks for a year of what a session has open. */
+  public static YearRequest of(Year year, Filter filter, SessionState state) {
+    return new YearRequest(
+        year,
+        filter,
+        state.preferences(),
+        state.content().listedFiles(),
+        state.content().agenda(),
+        state.today());
+  }
+
+  /** Counts the lines. Not on the JavaFX Application Thread. */
+  public YearModel evaluate() {
+    Background.requireBackground();
+    LocalDate first = year.atDay(1);
+    LocalDate last = year.atDay(year.length());
+    Integer[] counts = new Integer[year.length()];
+    Arrays.fill(counts, 0);
+    for (AgendaItem line :
+        CalendarItems.reasons(
+            CalendarItems.ask(first, last, filter, preferences, files, agenda, today))) {
+      if (CalendarItems.isOnItsDay(line)) {
+        counts[line.day().orElseThrow().getDayOfYear() - 1]++;
+      }
+    }
+    return new YearModel(year, List.of(counts), preferences.agenda().weekStart(), today);
+  }
+
+  /** Describes the period only. */
+  @Override
+  public String toString() {
+    return "YearRequest[year=" + year + "]";
+  }
+}
