@@ -284,6 +284,31 @@ Properties, and with them the commands, take it for what it says."
     (orgami-oracle--call 'org-deadline '(nil "2024-03-01"))
     (should (equal (buffer-string) "* A\nDEADLINE: <2024-03-01 Fri>\n"))))
 
+(ert-deftest orgami-oracle-letter-case-of-planning-words-in-the-agenda ()
+  "The agenda sees the items in capitals, of a line whose first word is in capitals."
+  (pcase-dolist
+      (`(,line . ,expected)
+       '(("DEADLINE: <2024-02-29 Thu>" "2024-02-29")
+         ("deadline: <2024-02-29 Thu>")
+         ("DEADLINE: <2024-02-29 Thu> deadline: <2024-03-01 Fri>" "2024-02-29")
+         ("deadline: <2024-02-29 Thu> DEADLINE: <2024-03-01 Fri>")
+         ("closed: [2024-02-29 Thu] DEADLINE: <2024-03-01 Fri>")
+         ("DEADLINE: <2024-02-29 Thu> DEADLINE: <2024-03-01 Fri>" "2024-03-01")))
+    (let ((file (make-temp-file "orgami-oracle-" nil ".org" (concat "* A\n" line "\n"))))
+      (unwind-protect
+          (should
+           (equal (cons line
+                        (seq-filter
+                         (lambda (day)
+                           (pcase-let ((`(,year ,month ,date)
+                                        (mapcar #'string-to-number (split-string day "-"))))
+                             (org-agenda-get-day-entries
+                              file (list month date year) :deadline :scheduled :timestamp)))
+                         '("2024-02-29" "2024-03-01")))
+                  (cons line expected)))
+        (when-let* ((buffer (find-buffer-visiting file))) (kill-buffer buffer))
+        (delete-file file)))))
+
 (ert-deftest orgami-oracle-syntax-characters-of-tags ()
   "A tag character is a letter, a mark, a letter number, a decimal digit, or one of _ @ # %.
 Compared for every character, by its Unicode general category; plan/ORG-FORMAT.md relies on it."

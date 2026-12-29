@@ -45,11 +45,14 @@ public record StructureDigest(Body zerothSection, List<EntryDigest> entries) {
     }
   }
 
-  /** A planning pair, with its timestamp as written. */
-  public record Planning(PlanningKeyword keyword, String timestamp) {
+  /**
+   * A planning pair, with its timestamp as written. A change of the letter case of its word is a
+   * change of structure, as the agenda then sees it or no longer does.
+   */
+  public record Planning(PlanningKeyword keyword, boolean inCapitals, String timestamp) {
     @Override
     public String toString() {
-      return "Planning[keyword=" + keyword + "]";
+      return "Planning[keyword=" + keyword + ", inCapitals=" + inCapitals + "]";
     }
   }
 
@@ -118,6 +121,7 @@ public record StructureDigest(Body zerothSection, List<EntryDigest> entries) {
         .map(pair ->
             new Planning(
                 pair.keyword(),
+                pair.inCapitals(),
                 pair.timestamp().map(stamp -> source.text(stamp.span())).orElse("")))
         .toList();
   }

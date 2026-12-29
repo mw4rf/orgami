@@ -58,22 +58,29 @@ final class PlanningParser {
   }
 
   private PlanningPair pair(PlanningKeyword keyword, int start, int contentEnd) {
-    int colon = source.text().indexOf(':', start);
+    int colon = start + keyword.name().length();
+    boolean inCapitals = source.text().startsWith(keyword.name(), start);
     List<Node> children = new ArrayList<>(4);
     addToken(children, TokenKind.PLANNING_KEYWORD, start, colon);
     addToken(children, TokenKind.DELIMITER, colon, colon + 1);
     int stampStart = Blanks.skip(source, colon + 1, contentEnd);
     var found = TimestampParser.parseAt(source.text(), stampStart, contentEnd);
     if (found.isEmpty()) {
-      return new PlanningPair(new Span(start, colon + 1), keyword, children);
+      return new PlanningPair(new Span(start, colon + 1), keyword, inCapitals, children);
     }
     int end = found.get().end();
     addToken(children, TokenKind.WHITESPACE, colon + 1, stampStart);
     children.add(new TimestampNode(new Span(stampStart, end), found.get().timestamp()));
-    return new PlanningPair(new Span(start, end), keyword, children);
+    return new PlanningPair(new Span(start, end), keyword, inCapitals, children);
   }
 
-  /** Returns the item that the word at an offset makes, if it is a planning word with its colon. */
+  /**
+   * Returns the planning word with its colon that is at an offset, in any letter case.
+   *
+   * <p>V-07: {@code deadline:} is a deadline, as for {@code org-entry-get} and the commands. Org's
+   * parser makes an item {@code CLOSED} of every word that is not in capitals, which nothing else
+   * in Org follows ({@code oracle/README.md}, "Letter case").
+   */
   private Optional<PlanningKeyword> keywordAt(int start, int contentEnd) {
     for (PlanningKeyword keyword : KEYWORDS) {
       String name = keyword.name();
@@ -81,24 +88,10 @@ final class PlanningParser {
       if (colon < contentEnd
           && source.charAt(colon) == ':'
           && OrgCharacters.startsWithIgnoringCase(source.text(), start, name)) {
-        return Optional.of(item(keyword, source.text().startsWith(name, start)));
+        return Optional.of(keyword);
       }
     }
     return Optional.empty();
-  }
-
-  /**
-   * V-07: the item that Org's parser makes of a planning word. It finds the word in any letter
-   * case, then compares it with the capitals of {@code SCHEDULED:} and {@code DEADLINE:}, and takes
-   * whatever is left for {@code CLOSED:}. So the line {@code deadline: <2024-02-29 Thu>} of {@code
-   * oracle/cases/syntax/letter-case.org} gives {@code CLOSED: <2024-02-29 Thu>} in its dump.
-   *
-   * <p>The other readers of Org do not agree: for {@code org-entry-get} and the commands this is a
-   * deadline, and the agenda shows nothing (harness test {@code letter-case-of-planning-words}). To
-   * follow the commands instead, return {@code word} here.
-   */
-  private static PlanningKeyword item(PlanningKeyword word, boolean inCapitals) {
-    return inCapitals ? word : PlanningKeyword.CLOSED;
   }
 
   private void addText(List<Node> children, int start, int end) {

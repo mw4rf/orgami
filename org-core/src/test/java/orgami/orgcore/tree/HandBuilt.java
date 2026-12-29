@@ -68,6 +68,7 @@ final class HandBuilt {
                         new PlanningPair(
                             span(2, 0, 24),
                             PlanningKeyword.CLOSED,
+                            true,
                             List.of(
                                 token(2, 0, 6, TokenKind.PLANNING_KEYWORD),
                                 token(2, 6, 7, TokenKind.DELIMITER),

@@ -14,6 +14,7 @@ import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.HeadlineLine;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.orgcore.tree.PlanningPair;
 
 /**
  * Compares the headlines and their planning items with what Emacs reads in the same files, the
@@ -102,13 +103,25 @@ class OracleHeadlineTest {
         .planning()
         .ifPresent(planning -> {
           for (PlanningKeyword item : ITEMS) {
-            planning
-                .pair(item)
+            planning.pairs().stream()
+                .filter(pair -> itemOfOrgParser(pair) == item)
+                .reduce((first, second) -> second)
                 .flatMap(pair -> pair.timestamp())
                 .ifPresent(stamp -> fields.add(item + "=" + source.text(stamp.span())));
           }
         });
     return String.join(" ", fields);
+  }
+
+  /**
+   * V-07: the item that the dump has for a pair. Org's parser finds a planning word in any letter
+   * case, then compares it with the capitals of {@code SCHEDULED:} and {@code DEADLINE:}, and takes
+   * whatever is left for {@code CLOSED:}. So {@code deadline: <2024-02-29 Thu>} in {@code
+   * oracle/cases/syntax/letter-case.org} is {@code CLOSED: <2024-02-29 Thu>} in its dump. orgami
+   * keeps the kind of the word, as the commands of Org do, and marks its spelling.
+   */
+  private static PlanningKeyword itemOfOrgParser(PlanningPair pair) {
+    return pair.inCapitals() ? pair.keyword() : PlanningKeyword.CLOSED;
   }
 
   /** Returns the part of the title that Org's parser keeps. */

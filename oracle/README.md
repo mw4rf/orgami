@@ -262,7 +262,12 @@ The readers of Org disagree on `deadline: <2024-02-29 Thu>` below a headline:
 | `org-entry-get`, `org-get-deadline-time`, `org-deadline` | a deadline, which the command replaces |
 | agenda | nothing, not even a plain timestamp |
 
-The dumps give the first one. The agenda binds nil, so `[#a]` counts there as the default priority,
+The agenda also ignores every other item of a line whose first word is not in capitals. When the
+first word is in capitals, it ignores only the items that are not.
+
+The dumps give the first one, which orgami does not follow: it keeps the kind of the word, as the
+commands do, and marks it as not written in capitals, so that its agenda can leave it out. The
+comparison in `OracleHeadlineTest` maps one reading to the other. The agenda binds nil, so `[#a]` counts there as the default priority,
 while `org-get-priority` called from elsewhere, as in `priorities.org.entries`, gives -30000.
 
 ## Agenda family

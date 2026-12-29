@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.StructureDigest.EntryDigest;
 import orgami.orgcore.tree.StructureDigest.Planning;
@@ -32,7 +34,8 @@ class StructureDigestTest {
     assertEquals(Optional.of("[#A]"), one.priority());
     assertEquals("One", one.title());
     assertEquals(List.of("x", "y"), one.tags());
-    assertEquals(List.of(new Planning(PlanningKeyword.CLOSED, "[2026-12-02 Wed]")), one.planning());
+    assertEquals(
+        List.of(new Planning(PlanningKeyword.CLOSED, true, "[2026-12-02 Wed]")), one.planning());
     assertEquals(List.of(new Property("ID", "1")), one.body().properties());
     assertEquals(List.of("LOG"), one.body().drawers());
   }
@@ -52,6 +55,23 @@ class StructureDigestTest {
     assertNotEquals(StructureDigest.of(textOnly("a\n")), StructureDigest.of(textOnly("a\r\n")));
     // Both become "?" when they are encoded without care.
     assertNotEquals(StructureDigest.of(textOnly("\uD800")), StructureDigest.of(textOnly("\uD801")));
+  }
+
+  @Test
+  void letterCaseOfAPlanningWordIsStructure() {
+    List<Planning> capitals = planning("DEADLINE: <2026-12-02 Wed>");
+    List<Planning> lowerCase = planning("deadline: <2026-12-02 Wed>");
+
+    assertEquals(
+        List.of(new Planning(PlanningKeyword.DEADLINE, true, "<2026-12-02 Wed>")), capitals);
+    assertEquals(
+        List.of(new Planning(PlanningKeyword.DEADLINE, false, "<2026-12-02 Wed>")), lowerCase);
+  }
+
+  private static List<Planning> planning(String line) {
+    Document document =
+        OrgParser.parse(SourceText.of("* a\n" + line + "\n"), SyntaxSettings.DEFAULTS);
+    return StructureDigest.of(document).entries().getFirst().planning();
   }
 
   @Test

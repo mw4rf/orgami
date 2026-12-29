@@ -8,10 +8,12 @@ import orgami.orgcore.text.Span;
  * A keyword of a planning line and its timestamp. A keyword without a timestamp makes a pair too,
  * because it counts as Org reads the line: see {@link PlanningLine#pair}.
  *
- * @param keyword the item that Org's parser makes of the pair. The word in the text says something
- *     else when it is not in capitals: {@code deadline:} makes an item {@code CLOSED} (V-07)
+ * @param keyword what the word says, in any letter case: {@code deadline:} is a deadline
+ * @param inCapitals whether the word is written as Org writes it. The commands of Org act on any
+ *     other spelling too, but its agenda does not see it (V-07)
  */
-public record PlanningPair(Span span, PlanningKeyword keyword, List<Node> children)
+public record PlanningPair(
+    Span span, PlanningKeyword keyword, boolean inCapitals, List<Node> children)
     implements Container {
   public PlanningPair {
     children = List.copyOf(children);

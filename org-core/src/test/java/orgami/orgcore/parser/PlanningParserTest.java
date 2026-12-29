@@ -44,10 +44,15 @@ class PlanningParserTest {
         "SCHEDULED: later DEADLINE: <2026-12-03 Thu>|SCHEDULED -, DEADLINE <2026-12-03 Thu>",
         "SCHEDULED: later|SCHEDULED -",
         "SCHEDULED:|SCHEDULED -",
-        // V-07: what Org's parser makes of a word that is not in capitals.
-        "scheduled: <2026-12-02 Wed>|CLOSED <2026-12-02 Wed>",
-        "CLOSED: [2026-12-02 Wed] Deadline: <2026-12-03 Thu>|CLOSED [2026-12-02 Wed],"
-            + " CLOSED <2026-12-03 Thu>",
+        // V-07: a word that is not in capitals keeps its kind; the star is for its spelling.
+        "deadline: <2026-12-02 Wed>|DEADLINE* <2026-12-02 Wed>",
+        "Scheduled: <2026-12-02 Wed>|SCHEDULED* <2026-12-02 Wed>",
+        "closed: [2026-12-02 Wed]|CLOSED* [2026-12-02 Wed]",
+        "deadline: later|DEADLINE* -",
+        "scheduled: <2026-12-02 Wed> deadline: <2026-12-03 Thu>|SCHEDULED* <2026-12-02 Wed>,"
+            + " DEADLINE* <2026-12-03 Thu>",
+        "CLOSED: [2026-12-02 Wed] Deadline: <2026-12-03 Thu> SCHEDULED: <2026-12-01 Tue>|CLOSED"
+            + " [2026-12-02 Wed], DEADLINE* <2026-12-03 Thu>, SCHEDULED <2026-12-01 Tue>",
       })
   void planningLines(String line, String expected) {
     for (String lineEnd : List.of("", "\n", "\r\n")) {
@@ -59,7 +64,10 @@ class PlanningParserTest {
       assertEquals(
           expected,
           planning.pairs().stream()
-              .map(p -> p.keyword() + " " + p.timestamp().map(document::text).orElse("-"))
+              .map(p ->
+                  p.keyword()
+                      + (p.inCapitals() ? " " : "* ")
+                      + p.timestamp().map(document::text).orElse("-"))
               .collect(Collectors.joining(", ")));
       assertEquals(
           lineEnd, planning.token(TokenKind.LINE_END).map(document.source()::text).orElse(""));
@@ -114,6 +122,41 @@ class PlanningParserTest {
             .pair(PlanningKeyword.SCHEDULED)
             .orElseThrow()
             .timestamp());
+  }
+
+  @Test
+  void agendaSeesTheWordsInCapitals() {
+    PlanningLine line =
+        parse(
+                "* a\nDEADLINE: <2026-12-02 Wed> deadline: <2026-12-03 Thu> scheduled: <2026-12-01"
+                    + " Tue>")
+            .entries()
+            .getFirst()
+            .planning()
+            .orElseThrow();
+    List<PlanningPair> pairs = line.pairs();
+
+    assertEquals(3, pairs.size());
+    assertEquals(Optional.of(pairs.get(1)), line.pair(PlanningKeyword.DEADLINE));
+    assertEquals(Optional.of(pairs.get(2)), line.pair(PlanningKeyword.SCHEDULED));
+    assertEquals(List.of(pairs.get(0)), line.agendaPairs());
+    assertEquals(Optional.of(pairs.get(0)), line.agendaPair(PlanningKeyword.DEADLINE));
+    assertEquals(Optional.empty(), line.agendaPair(PlanningKeyword.SCHEDULED));
+  }
+
+  /** Harness test {@code orgami-oracle-letter-case-of-planning-words-in-the-agenda}. */
+  @Test
+  void agendaSeesNothingOnALineThatStartsInLowerCase() {
+    PlanningLine line =
+        parse("* a\n  deadline: <2026-12-02 Wed> DEADLINE: <2026-12-03 Thu>")
+            .entries()
+            .getFirst()
+            .planning()
+            .orElseThrow();
+
+    assertEquals(List.of(), line.agendaPairs());
+    assertEquals(Optional.empty(), line.agendaPair(PlanningKeyword.DEADLINE));
+    assertEquals(Optional.of(line.pairs().getLast()), line.pair(PlanningKeyword.DEADLINE));
   }
 
   @Test
