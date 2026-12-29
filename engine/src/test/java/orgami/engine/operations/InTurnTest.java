@@ -183,6 +183,143 @@ class InTurnTest {
     assertTrue(compared > 100 && twins > 20, compared + " " + twins);
   }
 
+  /**
+   * In any order, each change is about the entry that was named, or nothing is written. One that is
+   * made alone names its entry by its title, which no other has.
+   */
+  @ParameterizedTest
+  @EnumSource
+  void inAnyOrderTheEntriesAreThoseThatWereNamed(Kind kind) {
+    int compared = 0;
+    int twins = 0;
+    int refused = 0;
+    for (int seed = 0; seed < 600; seed++) {
+      Random random = new Random(seed);
+      String text = text(random);
+      OrgFile file = file(text);
+      List<Integer> chosen = choice(file, random);
+      if (random.nextInt(4) == 0) {
+        // One that may contain another one, be in it, or be there twice.
+        chosen.add(random.nextInt(file.document().allEntries().size()));
+      }
+      Collections.shuffle(chosen, random);
+      int heading = random.nextInt(file.document().allEntries().size());
+      if (chosen.size() < 2) {
+        continue;
+      }
+      if (!(inTurn(kind, file, chosen, heading).plan(situation(file)) instanceof Outcome.Refused)) {
+        String expected = text;
+        for (int entry : chosen) {
+          OrgFile now = file(expected);
+          int place = place(now, title(file, entry));
+          Operation alone =
+              kind == Kind.REFILE
+                  ? under(now, place(now, title(file, heading)))
+                  : kind.maker.apply(now, place);
+          expected = written(alone, now, place);
+        }
+        assertEquals(expected, together(kind, file, chosen, heading), "seed " + seed);
+        compared++;
+
+        OrgFile alike = file(text.replaceAll("n1[0-9]{2}", "same"));
+        Operation operation = inTurn(kind, alike, chosen, heading);
+        if (!(operation.plan(situation(alike)) instanceof Outcome.Refused)) {
+          assertEquals(
+              expected.replaceAll("n1[0-9]{2}", "same"), written(operation, alike, -1), "" + seed);
+          twins++;
+        }
+      } else {
+        refused++;
+      }
+    }
+    assertTrue(
+        compared > 100 && twins > 20 && refused > 20, compared + " " + twins + " " + refused);
+  }
+
+  @Test
+  void deletionsFromTheTopAreThoseOfTheEntriesNamed() {
+    OrgFile file = file("* A\n** Child\n* B\n* C\n* D\n");
+    assertEquals("* B\n* D\n", written(each(file, new DeleteSubtree(), 0, 3), file, -1));
+    assertEquals("* D\n", written(each(file, new DeleteSubtree(), 2, 0, 3), file, -1));
+
+    // The text at the place of the second one, once the first is gone, is that of the third.
+    OrgFile twins = file("* Same\n* Same\n* Same\n** Child\n");
+    assertEquals("* Same\n** Child\n", written(each(twins, new DeleteSubtree(), 0, 1), twins, -1));
+    assertEquals("* Same\n", written(each(twins, new DeleteSubtree(), 0, 2), twins, -1));
+    assertEquals("* Same\n", written(each(twins, new DeleteSubtree(), 2, 0), twins, -1));
+  }
+
+  @Test
+  void anEntryHasOneTurn() {
+    OrgFile file = file("* A\n* B\n** Child\n*** Deep\n* C\n");
+    for (Operation operation : List.of(new DeleteSubtree(), new ToggleArchiveTag())) {
+      for (int[] entries : new int[][] {{1, 1}, {0, 4, 0}, {1, 2}, {2, 1}, {3, 1}, {1, 4, 3}}) {
+        int again = file.document().allEntries().get(entries[entries.length - 1]).span().start();
+        assertEquals(
+            new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, again),
+            each(file, operation, entries).plan(situation(file)));
+      }
+    }
+  }
+
+  @Test
+  void severalEntriesAreAddedToOneHeading() {
+    OrgFile file = file("* A [0/0]\n* B\n");
+    Operation one = adding("* TODO One\n");
+    Operation two = adding("* DONE Two\n");
+    OrgFile first = file(written(one, file, 0));
+    String expected = written(two, first, 0);
+    assertEquals(
+        expected,
+        written(
+            new InTurn(
+                List.of(
+                    new InTurn.Step(Optional.of(ref(file, 0)), one),
+                    new InTurn.Step(Optional.of(ref(file, 0)), two))),
+            file,
+            -1));
+  }
+
+  private static Operation adding(String text) {
+    return new RefileAdd(
+        MovedSubtree.of(file(text), 0),
+        true,
+        RefilePlace.LAST,
+        LogMode.NONE,
+        new NoteInput.Unasked());
+  }
+
+  /** An operation that breaks its word: it changes another entry than its own. */
+  private record OnTheNext(Operation operation) implements Operation {
+    @Override
+    public String name() {
+      return operation.name();
+    }
+
+    @Override
+    public Outcome plan(Situation now) {
+      return operation.plan(
+          new Situation(
+              now.file(), OptionalInt.of(now.target() + 1), now.preferences(), now.now()));
+    }
+  }
+
+  @Test
+  void anEntryThatAnEarlierStepRewritesOrTakesAwayIsRefused() {
+    OrgFile file = file("* A\n* B\n* C\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, 4),
+        each(file, new OnTheNext(new ToggleArchiveTag()), 0, 1).plan(situation(file)));
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_NOT_FOUND, 4),
+        each(file, new OnTheNext(new DeleteSubtree()), 0, 1).plan(situation(file)));
+    // Two entries with the same text: the one that is left is not taken for the other.
+    OrgFile twins = file("* A\n* Same\n* Same\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_NOT_FOUND, 4),
+        each(twins, new OnTheNext(new DeleteSubtree()), 0, 1).plan(situation(twins)));
+  }
+
   private static String ambiguity(Refusal reason) {
     return reason == Refusal.DESTINATION_NOT_FOUND
         ? Refusal.ENTRY_AMBIGUOUS_PATH.name()

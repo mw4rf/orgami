@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.tree.Document;
@@ -35,13 +34,6 @@ public record ArchiveInFile(Path home, ArchiveRules rules) implements Operation 
 
   @Override
   public Outcome plan(Situation situation) {
-    return plan(situation, _ -> {});
-  }
-
-  /**
-   * @param shifted receives where the entries that do not move then are
-   */
-  Outcome plan(Situation situation, Consumer<EntryShift> shifted) {
     OrgFile file = situation.file();
     Document document = file.document();
     int target = situation.target();
@@ -97,8 +89,6 @@ public record ArchiveInFile(Path home, ArchiveRules rules) implements Operation 
       return new Outcome.Refused(Refusal.ARCHIVE_INSIDE_ENTRY, offset);
     }
     RemoveArchived.remove(steps, moved);
-    shifted.accept(
-        new EntryShift(target, target + size, place.position(), place.added(written.get())));
     return steps.build();
   }
 
