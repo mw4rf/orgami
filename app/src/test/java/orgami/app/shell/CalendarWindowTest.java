@@ -649,7 +649,7 @@ class CalendarWindowTest {
 
   private String notice() {
     return fx(() -> {
-      Labeled notice = (Labeled) calendar().grid().lookup(".grid-notice");
+      Labeled notice = (Labeled) calendar().node().lookup(".grid-notice");
       return notice.isVisible() ? notice.getText() : "";
     });
   }
@@ -675,6 +675,35 @@ class CalendarWindowTest {
     run(CommandId.UNDO);
     HeadlessFx.waitUntil("undone", () -> files.read(file).equals(input));
     assertTrue(fx(() -> window.commands().get(CommandId.UNDO).disabled().get()));
+  }
+
+  /** The month goes the same way, with the same words. */
+  @Test
+  void anEntryDraggedInTheMonthIsWritten() {
+    String input = oracle("move-day-body", "input.org");
+    open(input, "");
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar("February 2024");
+    Node chip = chip("Walk");
+    double width = fx(() -> chip.getParent().getLayoutBounds().getWidth());
+    HeadlessFx.drag(chip, 3 * width, 0);
+    awaitOracle("move-day-body");
+    HeadlessFx.waitUntil("the day of the entry", () -> current().equals("2"));
+    assertEquals(List.of("Walk"), selected());
+    assertEquals("", notice());
+
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(file).equals(input));
+    HeadlessFx.waitUntil("back", () -> current().equals("28"));
+
+    // Another program has changed the file, and the session does not know it yet.
+    String other = "* Run\n<2024-02-28 Wed 10:00-12:00>\n";
+    files.write("a.org", other);
+    HeadlessFx.drag(chip("Walk"), -width, 0);
+    HeadlessFx.waitUntil("notice", () -> !notice().isEmpty());
+    HeadlessFx.waitUntil("banner", () -> !banners().isEmpty());
+    assertEquals(List.of("a.org was not changed"), banners());
+    assertEquals(other, files.read(file));
   }
 
   /** What the gate refuses is said where the user looks, and in the banner of every change. */

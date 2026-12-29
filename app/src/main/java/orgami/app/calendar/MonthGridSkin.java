@@ -11,9 +11,11 @@ import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.SkinBase;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.i18n.Messages;
 import orgami.app.model.RowIntent;
 
@@ -25,11 +27,29 @@ import orgami.app.model.RowIntent;
  * Only another size changes the number of lines during the layout.
  */
 final class MonthGridSkin extends SkinBase<MonthGridView> {
+  /** How far the pointer goes with an entry before it is a drag, in pixels. */
+  private static final double DRAG_START = 4;
+
+  /** An entry under the pressed pointer, which is not dragged yet. */
+  private record Press(GridItem item, LocalDate day, double x, double y) {}
+
   private final Messages messages;
+  private final DateGestures gestures;
   private final List<Label> dayNames = new ArrayList<>();
   private final List<Label> weekNumbers = new ArrayList<>();
   private final List<MonthCell> cells = new ArrayList<>();
   private final ContextMenu menu = new ContextMenu();
+
+  /** What is moved, where it goes. */
+  private final List<EntryChip> ghosts = new ArrayList<>();
+
+  /** Says why an entry stays, or where a key has taken it. */
+  private final Label notice = label("grid-notice");
+
+  private Press press;
+
+  /** The chip that has the help of the notice. */
+  private EntryChip explained;
 
   private MonthGridModel model = MonthGridModel.EMPTY;
   private MonthGeometry geometry = new MonthGeometry(0, 0, 1, 1);
@@ -43,6 +63,9 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   MonthGridSkin(MonthGridView view) {
     super(view);
     messages = view.messages();
+    gestures = view.gestures();
+    notice.setWrapText(true);
+    notice.setVisible(false);
     for (int i = 0; i < 7; i++) {
       dayNames.add(label("month-day-name"));
     }
@@ -55,13 +78,28 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     getChildren().setAll(cells);
     getChildren().addAll(dayNames);
     getChildren().addAll(weekNumbers);
+    getChildren().add(notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
+    registerChangeListener(view.focusedProperty(), _ -> focusChanged());
+    registerChangeListener(gestures.noticeProperty(), _ -> gestureChanged());
+    gestures.setOnChanged(this::gestureChanged);
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
+    view.addEventHandler(MouseEvent.MOUSE_RELEASED, this::released);
     view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
+    view.addEventHandler(KeyEvent.KEY_RELEASED, this::keyReleased);
     modelChanged();
+  }
+
+  @Override
+  public void dispose() {
+    press = null;
+    gestures.cancel();
+    gestures.setOnChanged(() -> {});
+    super.dispose();
   }
 
   private static Label label(String styleClass) {
@@ -152,6 +190,80 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
           .get(i)
           .resizeRelocate(left, top, geometry.x(i % 7 + 1) - left, geometry.y(i / 7 + 1) - top);
     }
+    placeGhosts();
+    placeNotice(x, y, width, height);
+  }
+
+  // --- What is moved ---------------------------------------------------------
+
+  private void gestureChanged() {
+    explain();
+    getSkinnable().requestLayout();
+  }
+
+  /** What is moved stays on its line, over what is there on the other day. */
+  private void placeGhosts() {
+    cells.forEach(cell -> cell.markAway(gestures::isAway));
+    int used = 0;
+    for (DateGestures.Ghost ghost : gestures.ghosts()) {
+      int index = model.indexOf(ghost.slot().start().toLocalDate());
+      if (index < 0) {
+        continue;
+      }
+      if (used == ghosts.size()) {
+        EntryChip chip = new EntryChip(messages, true);
+        chip.getStyleClass().add("chip-ghost");
+        chip.setMouseTransparent(true);
+        ghosts.add(chip);
+        // The notice is over it.
+        getChildren().add(getChildren().size() - 1, chip);
+      }
+      EntryChip chip = ghosts.get(used++);
+      chip.show(ghost.shown(), ghost.place(), false, false);
+      chip.markWriting(ghost.writing());
+      chip.mark(cursor().item().filter(item -> item == ghost.origin()).isPresent(), -1);
+      int line =
+          cells.stream()
+              .mapToInt(
+                  cell -> cell.chipOf(ghost.origin()).isEmpty() ? 0 : cell.lineOf(ghost.origin()))
+              .max()
+              .orElse(0);
+      cells.get(index).placeOver(chip, line);
+      chip.setVisible(true);
+      chip.applyCss();
+    }
+    ghosts.subList(used, ghosts.size()).forEach(chip -> chip.setVisible(false));
+  }
+
+  /** At the bottom, over the days: it takes no room from them, and nothing moves. */
+  private void placeNotice(double x, double y, double width, double height) {
+    String told = gestures.noticeProperty().get().text();
+    notice.setText(told);
+    notice.setVisible(!told.isEmpty());
+    if (notice.isVisible()) {
+      notice.applyCss();
+      double most = Math.max(1, Math.min(width - 4, 40 * notice.getFont().getSize()));
+      double noticeWidth = Math.min(most, Math.ceil(notice.prefWidth(-1)));
+      double noticeHeight = Math.ceil(notice.prefHeight(noticeWidth));
+      notice.resizeRelocate(
+          x + Math.round((width - noticeWidth) / 2),
+          y + Math.max(0, height - noticeHeight - 12),
+          noticeWidth,
+          noticeHeight);
+    }
+  }
+
+  /** Has the chip of the cursor say what the notice says, or why it cannot be moved. */
+  private void explain() {
+    EntryChip chip = node().orElse(null) instanceof EntryChip shown ? shown : null;
+    if (explained != null && explained != chip) {
+      explained.setAccessibleHelp(null);
+    }
+    explained = chip;
+    if (chip != null) {
+      String told = gestures.noticeProperty().get().text();
+      chip.setAccessibleHelp(told.isEmpty() ? gestures.obstacle(chip.item()).orElse(null) : told);
+    }
   }
 
   /** The same form for all the days: the longest that fits everywhere. */
@@ -193,6 +305,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private void markCursor() {
     GridCursor cursor = cursor();
     cells.forEach(cell -> cell.mark(cursor));
+    explain();
   }
 
   /** There may be room now for what the "+N" of the cursor stood for. */
@@ -225,11 +338,80 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   // --- Keyboard --------------------------------------------------------------
 
   private void keyPressed(KeyEvent event) {
-    if (model.days().isEmpty() || event.isAltDown()) {
+    if (event.getCode() == KeyCode.ESCAPE) {
+      boolean held = press != null || gestures.isHolding();
+      press = null;
+      gestures.cancel();
+      if (gestures.clearNotice() || held) {
+        event.consume();
+        return;
+      }
+    }
+    if (model.days().isEmpty()) {
       return;
+    }
+    if (event.isAltDown()) {
+      moveByKey(event);
+      return;
+    }
+    if (gestures.isHolding()) {
+      // The pointer holds an entry, which stays selected.
+      event.consume();
+      return;
+    }
+    if (!event.getCode().isModifierKey()) {
+      gestures.clearNotice();
     }
     if (goes(event)) {
       event.consume();
+    }
+  }
+
+  /** Several steps are one change, which is made when Alt is released. */
+  private void moveByKey(KeyEvent event) {
+    int step =
+        switch (event.getCode()) {
+          case LEFT -> -1;
+          case RIGHT -> 1;
+          case UP -> -7;
+          case DOWN -> 7;
+          default -> 0;
+        };
+    GridCursor cursor = cursor();
+    if (step == 0
+        || event.isShiftDown()
+        || event.isShortcutDown()
+        || event.isControlDown()
+        || event.isMetaDown()
+        || !gestures.isEnabled()
+        || cursor.more()
+        || cursor.item().isEmpty()) {
+      return;
+    }
+    event.consume();
+    if (!gestures.isHoldingWithKeys()
+        && (gestures.isHolding() || !take(cursor.item().get(), cursor.day().orElseThrow(), true))) {
+      return;
+    }
+    gestures.stepDays(step);
+  }
+
+  private boolean take(GridItem item, LocalDate day, boolean keys) {
+    Place place = item.isDeadline() ? Place.DEADLINES : Place.ALL_DAY;
+    return gestures.take(item, place, day, DateGestures.Part.WHOLE, keys);
+  }
+
+  private void keyReleased(KeyEvent event) {
+    if (event.getCode() == KeyCode.ALT && gestures.isHoldingWithKeys()) {
+      gestures.drop();
+    }
+  }
+
+  /** The release of Alt goes elsewhere now: what the keyboard holds would stay held. */
+  private void focusChanged() {
+    if (!getSkinnable().isFocused() && gestures.isHoldingWithKeys()) {
+      gestures.cancel();
+      gestures.clearNotice();
     }
   }
 
@@ -315,6 +497,13 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private void pressed(MouseEvent event) {
     getSkinnable().requestFocus();
     menu.hide();
+    if (gestures.isHolding() && !gestures.isHoldingWithKeys()) {
+      // Another button, while an entry is dragged.
+      return;
+    }
+    gestures.cancel();
+    gestures.clearNotice();
+    press = null;
     MonthCell cell = ancestor(event, MonthCell.class);
     // The names of the days and the numbers of the weeks belong to no day.
     if (event.getButton() != MouseButton.PRIMARY || cell == null) {
@@ -329,6 +518,31 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
                 : mark != null
                     ? cell.cursorAt(cell.stops() - 1)
                     : GridCursor.on(cell.day().date()));
+    if (chip != null) {
+      press = new Press(chip.item(), cell.day().date(), event.getX(), event.getY());
+    }
+  }
+
+  private void dragged(MouseEvent event) {
+    if (press != null
+        && Math.hypot(event.getX() - press.x(), event.getY() - press.y()) >= DRAG_START) {
+      Press from = press;
+      press = null;
+      take(from.item(), from.day(), false);
+    }
+    if (gestures.isHolding() && !gestures.isHoldingWithKeys()) {
+      dayAt(event.getX(), event.getY())
+          .ifPresentOrElse(day -> gestures.drag(day, 0, false), gestures::dragHome);
+    }
+  }
+
+  private void released(MouseEvent event) {
+    if (event.getButton() == MouseButton.PRIMARY) {
+      press = null;
+      if (!gestures.isHoldingWithKeys()) {
+        gestures.drop();
+      }
+    }
   }
 
   private void clicked(MouseEvent event) {

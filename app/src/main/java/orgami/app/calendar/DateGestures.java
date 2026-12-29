@@ -298,13 +298,13 @@ final class DateGestures {
     }
   }
 
-  /** Moves what the keyboard holds by one day, not out of the days shown. */
-  void stepDay(int direction) {
+  /** Moves what the keyboard holds by some days, not out of the days shown. */
+  void stepDays(int step) {
     Move move = hold.move;
     long days = ChronoUnit.DAYS.between(move.from.start().toLocalDate(), move.to.start());
-    LocalDate day = move.day.plusDays(days + direction);
+    LocalDate day = move.day.plusDays(days + step);
     if (model.days().stream().anyMatch(shown -> shown.date().equals(day))) {
-      place(move.to.plusDays(direction));
+      place(move.to.plusDays(step));
     }
     sayPlace();
   }
@@ -405,6 +405,28 @@ final class DateGestures {
   }
 
   // --- Another model -------------------------------------------------------------
+
+  /**
+   * The same for a month, whose entries are all in lanes: only their day changes.
+   *
+   * @see #show(TimeGridModel, EntryMatches, Optional)
+   */
+  Optional<GridCursor> show(
+      MonthGridModel value, EntryMatches matches, Optional<GridItem> selected) {
+    List<GridDay> days =
+        value.days().stream()
+            .map(day ->
+                new GridDay(
+                    day.date(),
+                    List.of(),
+                    day.items().stream().filter(item -> !item.isDeadline()).toList(),
+                    day.items().stream().filter(GridItem::isDeadline).toList()))
+            .toList();
+    return show(
+        new TimeGridModel(days, value.rows(), TimeGridModel.EMPTY.hours(), value.today()),
+        matches,
+        selected);
+  }
 
   /**
    * Finds in another model what is held and what was dropped.

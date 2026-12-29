@@ -1182,7 +1182,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     int direction = event.getCode() == KeyCode.DOWN || event.getCode() == KeyCode.RIGHT ? 1 : -1;
     if (horizontal) {
-      gestures.stepDay(direction);
+      gestures.stepDays(direction);
     } else {
       gestures.stepTime(direction, event.isShiftDown());
       GridItem held = stop.get().first();

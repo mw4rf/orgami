@@ -28,12 +28,16 @@ import orgami.orgcore.timestamp.OrgDate;
 /**
  * A month as six weeks (plan/UI.md §5). It shows a {@link MonthGridModel}, remembers where the user
  * is, and hands what the user asks for to a {@link RowIntent.Handler}, as {@link TimeGridView}
- * does; it changes nothing by itself.
+ * does; what is dragged goes to {@link CalendarChanges}.
  *
  * <p>Keys: the arrows go by day and by week, Home and End to the ends of the week, with Command to
  * those of the month, Page Up and Down to the same day of the month before or after. Enter goes
  * from a day to its first entry; there Up and Down go through the entries, Enter opens one, or the
- * list of the day on a "+N", and Escape goes back to the day.
+ * list of the day on a "+N", and Escape goes back to the day. Alt with the arrows moves the
+ * selected entry by a day or a week, and its release writes.
+ *
+ * <p>An entry dragged to another day keeps its time. Escape, or a release outside the days, leaves
+ * it where it is.
  *
  * <p>With {@link #setOnCreate}, a double click on an empty place of a day asks for a new entry.
  *
@@ -51,6 +55,7 @@ public final class MonthGridView extends Control {
   private final StyleableProperty<Number> laneHeight =
       FACTORY.createStyleableNumberProperty(
           this, "laneHeight", "-og-lane-height", view -> view.laneHeight, 22);
+  private final DateGestures gestures;
   private RowIntent.Handler handler = intent -> {};
   private Consumer<LocalDate> onOtherMonth = day -> {};
   private Consumer<When> onCreate = date -> {};
@@ -60,6 +65,7 @@ public final class MonthGridView extends Control {
 
   public MonthGridView(Messages messages) {
     this.messages = messages;
+    this.gestures = new DateGestures(messages);
     getStyleClass().add("month-grid");
     setAccessibleRole(AccessibleRole.LIST_VIEW);
     setAccessibleHelp(messages.text("months.grid.help"));
@@ -82,8 +88,12 @@ public final class MonthGridView extends Control {
    */
   public void show(MonthGridModel value, EntryMatches matches) {
     Optional<LocalDate> arrived = awaited.filter(value::isInMonth);
+    Optional<GridCursor> dropped = gestures.show(value, matches, cursor.get().item());
     GridCursor moved =
-        arrived.map(GridCursor::on).orElseGet(() -> moved(cursor.get(), value, matches));
+        arrived
+            .map(GridCursor::on)
+            .or(() -> dropped)
+            .orElseGet(() -> moved(cursor.get(), value, matches));
     if (arrived.isPresent()) {
       awaited = Optional.empty();
     }
@@ -178,13 +188,22 @@ public final class MonthGridView extends Control {
     }
   }
 
-  /** Returns the day at a place of the view, if there is one: where a drag would drop an entry. */
+  /** Returns the day at a place of the view, if there is one: where a drag drops an entry. */
   Optional<LocalDate> dayAt(double x, double y) {
     return getSkin() instanceof MonthGridSkin skin ? skin.dayAt(x, y) : Optional.empty();
   }
 
   public void setHandler(RowIntent.Handler handler) {
     this.handler = handler;
+  }
+
+  /** Lets the user move entries to other days; before that, nothing can be dragged. */
+  public void setDateChanges(CalendarChanges changes) {
+    gestures.setChanges(changes);
+  }
+
+  DateGestures gestures() {
+    return gestures;
   }
 
   /**

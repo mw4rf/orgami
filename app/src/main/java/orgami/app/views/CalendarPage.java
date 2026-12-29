@@ -114,6 +114,7 @@ public final class CalendarPage {
     this.timeline = new TimelineView(messages);
     pane.getStyleClass().add("calendar-page");
     grid.setDateChanges(changes);
+    month.setDateChanges(changes);
     grid.setHandler(handler);
     month.setHandler(handler);
     timeline.setHandler(handler);

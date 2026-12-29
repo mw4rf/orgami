@@ -3,6 +3,7 @@ package orgami.app.calendar;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import javafx.css.PseudoClass;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -178,6 +179,28 @@ final class MonthCell extends Region {
   /** Returns the chip or the "+N" of a line; the day itself for -1. */
   Node nodeAt(int line) {
     return line < 0 ? this : isMore(line) ? more : chips.get(line);
+  }
+
+  /** Returns the chip of an entry, if there is room for one. */
+  Optional<EntryChip> chipOf(GridItem item) {
+    int line = lane.shown().indexOf(item);
+    return line < 0 ? Optional.empty() : Optional.of(chips.get(line));
+  }
+
+  /** Makes the chips pale whose entries are drawn elsewhere. */
+  void markAway(Predicate<GridItem> away) {
+    for (int i = 0; i < lane.shown().size(); i++) {
+      chips.get(i).markAway(away.test(lane.shown().get(i)));
+    }
+  }
+
+  /** Puts a chip of the grid itself over a line of this day. */
+  void placeOver(EntryChip chip, int line) {
+    chip.place(
+        getLayoutX() + 1 + GAP,
+        getLayoutY() + numberHeight() + line * lineHeight,
+        Math.max(0, getWidth() - 2 * GAP - 1),
+        lineHeight - 2);
   }
 
   /** Marks what the cursor is on, if it is on this day. */
