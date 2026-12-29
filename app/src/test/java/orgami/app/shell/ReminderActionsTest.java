@@ -311,6 +311,67 @@ class ReminderActionsTest {
     assertEquals("2 reminders", status());
   }
 
+  private void showBanner(Banner.Tone tone, String title) {
+    HeadlessFx.run(
+        () -> window.banners().show(new Banner(tone, title, "", Optional.empty(), List.of())));
+  }
+
+  private List<String> banners() {
+    return HeadlessFx.call(() -> window.banners().banners().stream().map(Banner::title).toList());
+  }
+
+  @Test
+  void aReminderTakesThePlaceOfNoOtherBanner() {
+    open(RULES);
+    showBanner(Banner.Tone.REFUSAL, "refused");
+    showBanner(Banner.Tone.WARNING, "not confirmed");
+    showBanner(Banner.Tone.WARNING, "warning");
+    at("2026-12-02T10:00");
+    assertEquals(List.of("warning", "not confirmed", "refused"), banners());
+    assertEquals("1 reminder", status());
+    openList();
+    assertEquals(1, lines().size());
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    // It does not come up when there is room again; the next reminder does, for both.
+    HeadlessFx.click(scene.lookup(".banner > .icon-button"));
+    write("Something else", "Something new");
+    assertEquals(List.of("not confirmed", "refused"), banners());
+    at("2026-12-02T11:00");
+    assertEquals(List.of("Reminders", "not confirmed", "refused"), banners());
+    assertTrue(banner().orElseThrow().endsWith("and 1 other"));
+  }
+
+  @Test
+  void theBannerOfTheRemindersIsTheFirstToGiveWay() {
+    open(RULES);
+    showBanner(Banner.Tone.REFUSAL, "first");
+    at("2026-12-02T10:00");
+    showBanner(Banner.Tone.WARNING, "second");
+    assertEquals(List.of("second", "Reminders", "first"), banners());
+    // Another one of the reminders has the place of the one before.
+    at("2026-12-02T11:00");
+    assertEquals(List.of("Reminders", "second", "first"), banners());
+
+    showBanner(Banner.Tone.REFUSAL, "third");
+    assertEquals(List.of("third", "second", "first"), banners());
+    assertEquals("2 reminders", status());
+    // Among the others it is the oldest, as before.
+    showBanner(Banner.Tone.WARNING, "fourth");
+    assertEquals(List.of("fourth", "third", "second"), banners());
+  }
+
+  @Test
+  void theBannerOfTheRemindersAloneGivesWayToThreeOthers() {
+    open(RULES);
+    at("2026-12-02T10:00");
+    showBanner(Banner.Tone.REFUSAL, "first");
+    showBanner(Banner.Tone.REFUSAL, "second");
+    assertEquals(List.of("second", "first", "Reminders"), banners());
+    showBanner(Banner.Tone.REFUSAL, "third");
+    assertEquals(List.of("third", "second", "first"), banners());
+  }
+
   @Test
   void theListSaysTheDateAndTheRuleAndWhatWasMissed() {
     outside.seen = Optional.of(Instant.parse("2026-12-02T08:00:00Z"));

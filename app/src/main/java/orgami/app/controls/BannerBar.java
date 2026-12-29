@@ -81,9 +81,21 @@ public final class BannerBar extends VBox {
     setMinHeight(USE_PREF_SIZE);
   }
 
-  /** Shows a banner in place of the one with the same title, if there is one. */
+  /**
+   * Shows a banner in place of the one with the same title, if there is one. If there are too many,
+   * that of the reminders goes, else the oldest. One of the reminders is not shown at all if there
+   * is no room, nor later: it would come up when another one is closed, long after its time. The
+   * status bar has their number.
+   */
   public void show(Banner banner) {
     getChildren().removeIf(node -> ((Line) node).banner.title().equals(banner.title()));
+    boolean full = getChildren().size() == MAX_SHOWN;
+    if (full && banner.tone() == Banner.Tone.REMINDER) {
+      return;
+    }
+    if (full) {
+      clearReminder();
+    }
     Line line = new Line(banner);
     getChildren().addFirst(line);
     if (getChildren().size() > MAX_SHOWN) {
@@ -106,7 +118,7 @@ public final class BannerBar extends VBox {
         });
   }
 
-  /** Removes the reminder that is there no longer. */
+  /** Removes the banner of the reminders. */
   public void clearReminder() {
     getChildren().removeIf(node -> ((Line) node).banner.tone() == Banner.Tone.REMINDER);
   }
