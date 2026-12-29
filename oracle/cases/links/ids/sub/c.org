@@ -1,0 +1,9 @@
+* Deep
+:PROPERTIES:
+:ID: deep
+:END:
+Back: [[id:here]] [[id:Deep]]
+* Twice in two others
+:PROPERTIES:
+:ID: twice-in-b-c
+:END:

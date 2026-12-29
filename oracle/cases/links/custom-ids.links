@@ -1,0 +1,61 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: custom-ids
+profile: org-defaults
+file: custom-ids.org
+
+link: custom-ids.org 5:17 bracket custom-id alpha
+opens: custom-ids.org 22:1 headline First
+
+link: custom-ids.org 5:28 bracket custom-id nowhere
+fails: No match for custom ID: nowhere
+
+link: custom-ids.org 6:8 bracket custom-id twice
+opens: custom-ids.org 26:1 headline Second
+
+link: custom-ids.org 7:66 bracket custom-id ALPHA
+opens: custom-ids.org 22:1 headline First
+
+link: custom-ids.org 7:77 bracket custom-id lower
+opens: custom-ids.org 34:1 headline Fourth
+
+link: custom-ids.org 8:28 bracket custom-id whole-file
+opens: custom-ids.org 1:1 start
+
+link: custom-ids.org 9:15 bracket custom-id two words
+opens: custom-ids.org 38:1 headline Fifth
+
+link: custom-ids.org 9:30 bracket custom-id two  words
+fails: No match for custom ID: two  words
+
+link: custom-ids.org 10:11 bracket custom-id base
+opens: custom-ids.org 42:1 headline Sixth
+
+link: custom-ids.org 10:21 bracket custom-id base more
+fails: No match for custom ID: base more
+
+link: custom-ids.org 10:36 bracket custom-id added
+fails: No match for custom ID: added
+
+link: custom-ids.org 11:26 bracket custom-id line-one
+opens: custom-ids.org 51:1 headline Eighth
+
+link: custom-ids.org 11:40 bracket custom-id line-two
+opens: custom-ids.org 51:1 headline Eighth
+
+link: custom-ids.org 12:14 bracket custom-id body
+fails: No match for custom ID: body
+
+link: custom-ids.org 13:25 bracket custom-id spaces
+opens: custom-ids.org 56:1 headline Ninth
+
+link: custom-ids.org 14:28 bracket custom-id Walk
+fails: No match for custom ID: Walk
+
+link: custom-ids.org 14:38 bracket custom-id gate
+fails: No match for custom ID: gate
+
+link: custom-ids.org 15:18 bracket custom-id 
+fails: No match for custom ID: 
+
+link: custom-ids.org 16:7 bracket custom-id alph
+fails: No match for custom ID: alph

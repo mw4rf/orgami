@@ -1,0 +1,38 @@
+:PROPERTIES:
+:ID: file-a
+:END:
+* Links
+Here, elsewhere: [[id:here]] [[id:there]] [[id:there][There]]
+A file, this one and another: [[id:file-a]] [[id:file-b]]
+Missing: [[id:nowhere]]
+Other letter case, here and elsewhere: [[id:HERE]] [[id:THERE]]
+Twice in another file, in two files, in two others: [[id:twice-in-b]] [[id:twice-in-a-b]] [[id:twice-in-b-c]]
+Twice here but for letter case: [[id:cased]] [[id:CASED]]
+Search below an entry: [[id:there::*Child]] [[id:there::*Sibling]] [[id:there::#child]] [[id:there::target]] [[id:there::*There]] [[id:there::nowhere]]
+Search in a file: [[id:file-b::*Sibling]] [[id:file-b::#child]] [[id:file-b::*Nowhere]]
+Not a line, a regular expression: [[id:file-b::3]] [[id:file-b::/Sib/]]
+Two colons in the identifier: [[id:odd::one]]
+In a directory: [[id:deep]]
+Two lines in one drawer: [[id:line-one]] [[id:line-two]]
+Added to: [[id:base]] [[id:base more]]
+In the body: [[id:body]]
+Property in lower case: [[id:lower]]
+Angle brackets, no brackets: <id:there> id:there
+Capitals: [[ID:there]]
+Empty: [[id:]]
+* Here
+:PROPERTIES:
+:ID: here
+:END:
+* Capitals
+:PROPERTIES:
+:ID: CASED
+:END:
+* Small
+:PROPERTIES:
+:ID: cased
+:END:
+* Twice
+:PROPERTIES:
+:ID: twice-in-a-b
+:END:

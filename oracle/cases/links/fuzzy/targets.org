@@ -1,0 +1,39 @@
+<<zeroth>>
+* Links
+Twice: [[twice]]
+Other letter case: [[LOWER]] [[upper]]
+Several spaces: [[two   words]]
+Over two lines: [[two
+words]]
+Spaces around: [[ lower ]]
+Part of a target: [[two]]
+In a title: [[title]]
+In an item, a term, a cell, a verse block, a drawer: [[item]] [[term]] [[cell]] [[verse]] [[drawer]]
+In bold: [[bold]]
+In a description, so not a target: [[description]]
+In a source block, a comment, verbatim: [[source]] [[comment]] [[verbatim]]
+Radio target: [[radio]]
+Accents: [[ÉTÉ]]
+In a caption: [[caption]]
+Before the first headline: [[zeroth]]
+* Places
+<<twice>> <<twice>> <<lower>> <<UPPER>> <<two words>>
+* A <<title>> with a target
+- <<item>>
+- a <<term>> :: b
+| a | <<cell>> |
+#+begin_verse
+  <<verse>>
+#+end_verse
+:NOTES:
+<<drawer>>
+:END:
+*bold <<bold>>* and [[https://a.example][<<description>>]]
+#+begin_src text
+<<source>>
+#+end_src
+# <<comment>>
+=<<verbatim>>= <<<radio>>> <<été>>
+
+#+CAPTION: <<caption>>
+| a |

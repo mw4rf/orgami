@@ -1,0 +1,63 @@
+:PROPERTIES:
+:CUSTOM_ID: whole-file
+:END:
+* Links
+Found, missing: [[#alpha]] [[#nowhere]]
+Twice: [[#twice]]
+Other letter case, of the value and of the name of the property: [[#ALPHA]] [[#lower]]
+Before the first headline: [[#whole-file]]
+With a space: [[#two words]] [[#two  words]]
+Added to: [[#base]] [[#base more]] [[#added]]
+Two lines in one drawer: [[#line-one]] [[#line-two]]
+In the body: [[#body]]
+Spaces after the value: [[#spaces]]
+Same as a target, a title: [[#Walk]] [[#gate]]
+Without a value: [[#]]
+Part: [[#alph]]
+* Walk
+<<gate>>
+:PROPERTIES:
+:CUSTOM_ID: body
+:END:
+* First
+:PROPERTIES:
+:CUSTOM_ID: alpha
+:END:
+** Second
+:PROPERTIES:
+:CUSTOM_ID: twice
+:END:
+* Third
+:PROPERTIES:
+:CUSTOM_ID: twice
+:END:
+* Fourth
+:PROPERTIES:
+:custom_id: lower
+:END:
+* Fifth
+:PROPERTIES:
+:CUSTOM_ID: two words
+:END:
+* Sixth
+:PROPERTIES:
+:CUSTOM_ID: base
+:CUSTOM_ID+: more
+:END:
+* Seventh
+:PROPERTIES:
+:CUSTOM_ID+: added
+:END:
+* Eighth
+:PROPERTIES:
+:CUSTOM_ID: line-one
+:CUSTOM_ID: line-two
+:END:
+* Ninth
+:PROPERTIES:
+:CUSTOM_ID:   spaces  
+:END:
+* Tenth
+:PROPERTIES:
+:CUSTOM_ID:
+:END:

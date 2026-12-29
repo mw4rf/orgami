@@ -73,7 +73,7 @@ for directory in "$here"/cases/*/; do
   name=$(basename "$directory")
   # The other families have a layout of their own.
   case $name in
-    syntax | agenda) continue ;;
+    syntax | agenda | links) continue ;;
     *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
   esac
   mkdir "$work/cases/$name"
@@ -100,6 +100,10 @@ agenda=$here/cases/agenda
 copy_sources "$agenda" "$work/agenda"
 copy_sources "$here/../fixtures" "$work/agenda/fixtures"
 cp "$agenda/runs.el" "$work/agenda/"
+
+links=$here/cases/links
+copy_sources "$links" "$work/links"
+copy_sources "$here/../fixtures/demo" "$work/links/demo"
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
 home=$work/home
@@ -176,6 +180,7 @@ while read -r profile; do
   run_emacs syntax "$profile"
 done <"$work/out/syntax-profiles.txt"
 run_emacs agenda
+run_emacs links
 
 # Compares a produced file with the committed one, both possibly absent, and reports or replaces.
 differences=0
@@ -240,7 +245,18 @@ while IFS= read -r file; do
   agenda_dumps=$((agenda_dumps + 1))
   compare "$work/out/agenda/$file" "$agenda/$file"
 done <"$work/dumps.txt"
-checked="$runs case(s), $dumps syntax dump(s) and $agenda_dumps agenda dump(s)"
+
+# The links family: where each link leads.
+for directory in "$work/out/links" "$links"; do
+  (cd "$directory" && find . -type f -name '*.links')
+done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
+links_dumps=0
+while IFS= read -r file; do
+  links_dumps=$((links_dumps + 1))
+  compare "$work/out/links/$file" "$links/$file"
+done <"$work/dumps.txt"
+checked="$runs case(s), $dumps syntax dump(s), $agenda_dumps agenda dump(s)"
+checked="$checked and $links_dumps links dump(s)"
 
 if $update; then
   compare "$work/out/versions.txt" "$here/cases/versions.txt"

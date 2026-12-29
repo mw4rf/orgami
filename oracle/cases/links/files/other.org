@@ -1,0 +1,17 @@
+Text before the first headline, with plain words.
+* Alpha
+:PROPERTIES:
+:CUSTOM_ID: custom
+:END:
+Text <<target>> text.
+
+#+NAME: name
+| a |
+
+#+begin_src text
+one (ref:here)
+#+end_src
+* Box [a]
+* Two words
+* 5a
+Last line.

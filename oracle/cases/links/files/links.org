@@ -1,0 +1,28 @@
+#+LINK: short file:other.org::*
+* Links
+A file: [[file:other.org]] [[./other.org]] [[file:./other.org]] [[file:sub/../other.org]] [[file:other.org][Other]]
+In a directory: [[file:sub/deep.org]] [[./sub/deep.org::*Deep]]
+From the home directory: [[file:~/links/files/other.org]] [[~/links/files/other.org::*Alpha]]
+A headline: [[file:other.org::*Alpha]] [[file:other.org::*Nowhere]] [[file:other.org::alpha]]
+An identifier: [[file:other.org::#custom]] [[file:other.org::#nowhere]]
+A target, a name: [[file:other.org::target]] [[file:other.org::name]] [[file:other.org::nowhere]]
+Only text: [[file:other.org::plain words]]
+A line: [[file:other.org::5]] [[file:other.org::1]] [[file:other.org::0]] [[file:other.org::999]] [[file:other.org::05]]
+Not a line: [[file:other.org::+5]] [[file:other.org::5a]]
+A regular expression: [[file:other.org::/Al.ha/]]
+A reference to code: [[file:other.org::(here)]] [[(nowhere)]]
+An empty search, two searches: [[file:other.org::]] [[file:other.org::*Alpha::*Beta]]
+This file: [[file:links.org]] [[file:links.org::*Walk]] [[file:::*Walk]] [[file:]]
+Programs: [[file+emacs:other.org::*Alpha]] [[file+sys:other.org]] [[file+sys:other.org::*Alpha]]
+Capitals: [[FILE:other.org]]
+Missing: [[file:missing.org]] [[file:missing.org::*Alpha]] [[file:nowhere/missing.org]] [[file:missing.pdf]]
+Outside: [[file:outside/beyond.org]] [[file:outside/beyond.org::*Beyond]] [[../files/other.org]]
+A directory: [[file:sub]] [[file:sub/]]
+Without a type: [[other.org]] [[sub/deep.org]]
+Angle brackets, no brackets: <file:other.org::*Alpha> <file:other.org::two words> file:other.org::*Alpha file:other.org
+Protected brackets: [[file:other.org::*Box \[a\]]]
+Over two lines: [[file:other.org::*Two
+words]]
+An abbreviation: [[short:Alpha]]
+Elsewhere: [[https://a.example/other.org]] [[mailto:a@b.example]] [[news:a]]
+* Walk

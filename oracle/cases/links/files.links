@@ -1,0 +1,210 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: files
+profile: org-defaults
+file: links.org
+file: other.org
+file: sub/deep.org
+
+link: links.org 3:9 bracket file other.org
+opens: other.org 1:1 start
+
+link: links.org 3:28 bracket file ./other.org
+opens: other.org 1:1 start
+
+link: links.org 3:44 bracket file ./other.org
+opens: other.org 1:1 start
+
+link: links.org 3:65 bracket file sub/../other.org
+opens: other.org 1:1 start
+
+link: links.org 3:91 bracket file other.org
+opens: other.org 1:1 start
+
+link: links.org 4:17 bracket file sub/deep.org
+opens: sub/deep.org 1:1 headline Deep
+
+link: links.org 4:39 bracket file ./sub/deep.org::*Deep
+opens: sub/deep.org 1:1 headline Deep
+
+link: links.org 5:26 bracket file ~/links/files/other.org
+opens: other.org 1:1 start
+
+link: links.org 5:59 bracket file ~/links/files/other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 6:13 bracket file other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 6:40 bracket file other.org::*Nowhere
+asks: create
+fails: No match for fuzzy expression: *Nowhere
+
+link: links.org 6:69 bracket file other.org::alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 7:16 bracket file other.org::#custom
+opens: other.org 2:1 headline Alpha
+
+link: links.org 7:44 bracket file other.org::#nowhere
+fails: No match for custom ID: nowhere
+
+link: links.org 8:19 bracket file other.org::target
+opens: other.org 6:6 target target
+
+link: links.org 8:46 bracket file other.org::name
+opens: other.org 8:1 name name
+
+link: links.org 8:71 bracket file other.org::nowhere
+asks: create
+fails: No match for fuzzy expression: nowhere
+
+link: links.org 9:12 bracket file other.org::plain words
+asks: create
+fails: No match for fuzzy expression: plain words
+
+link: links.org 10:9 bracket file other.org::5
+opens: other.org 5:1 text
+
+link: links.org 10:31 bracket file other.org::1
+opens: other.org 1:1 start
+
+link: links.org 10:53 bracket file other.org::0
+opens: other.org 1:1 start
+
+link: links.org 10:75 bracket file other.org::999
+opens: other.org 18:1 text
+
+link: links.org 10:99 bracket file other.org::05
+opens: other.org 5:1 text
+
+link: links.org 11:13 bracket file other.org::+5
+asks: create
+fails: No match for fuzzy expression: +5
+
+link: links.org 11:36 bracket file other.org::5a
+opens: other.org 16:1 headline 5a
+
+link: links.org 12:23 bracket file other.org::/Al.ha/
+opens: other.org occur 1
+
+link: links.org 13:22 bracket file other.org::(here)
+opens: other.org 12:5 text
+
+link: links.org 13:49 bracket coderef nowhere
+fails: No match for coderef: nowhere
+
+link: links.org 14:32 bracket file other.org::
+fails: Invalid search string ""
+
+link: links.org 14:53 bracket file other.org::*Alpha::*Beta
+asks: create
+fails: No match for fuzzy expression: *Alpha::*Beta
+
+link: links.org 15:12 bracket file links.org
+opens: links.org unmoved
+
+link: links.org 15:31 bracket file links.org::*Walk
+opens: links.org 28:1 headline Walk
+
+link: links.org 15:57 bracket file ::*Walk
+opens: links.org 28:1 headline Walk
+
+link: links.org 15:74 bracket file 
+opens: links.org unmoved
+
+link: links.org 16:11 bracket file+emacs other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 16:44 bracket file+sys other.org
+system: yes
+
+link: links.org 16:67 bracket file+sys other.org::*Alpha
+system: yes
+
+link: links.org 17:11 bracket file other.org
+opens: other.org 1:1 start
+
+link: links.org 18:10 bracket file missing.org
+opens: missing.org new-file
+
+link: links.org 18:31 bracket file missing.org::*Alpha
+asks: create
+fails: No match for fuzzy expression: *Alpha
+
+link: links.org 18:60 bracket file nowhere/missing.org
+opens: nowhere/missing.org new-file
+
+link: links.org 18:89 bracket file missing.pdf
+fails: No such file: missing.pdf
+
+link: links.org 19:10 bracket file outside/beyond.org
+opens: outside/beyond.org 1:1 headline Beyond
+
+link: links.org 19:38 bracket file outside/beyond.org::*Beyond
+opens: outside/beyond.org 1:1 headline Beyond
+
+link: links.org 19:75 bracket file ../files/other.org
+opens: other.org 1:1 start
+
+link: links.org 20:14 bracket file sub
+opens: sub/ directory
+
+link: links.org 20:27 bracket file sub/
+opens: sub/ directory
+
+link: links.org 21:17 bracket fuzzy other.org
+asks: create
+fails: No match for fuzzy expression: other.org
+
+link: links.org 21:31 bracket fuzzy sub/deep.org
+asks: create
+fails: No match for fuzzy expression: sub/deep.org
+
+link: links.org 22:30 angle file other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 22:55 angle file other.org::two words
+opens: other.org 15:1 headline Two words
+
+link: links.org 22:83 plain file other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 22:106 plain file other.org
+opens: other.org 1:1 start
+
+link: links.org 23:21 bracket file other.org::*Box [a]
+opens: other.org 14:1 headline Box [a]
+
+link: links.org 24:17 bracket file other.org::*Two words
+opens: other.org 15:1 headline Two words
+
+link: links.org 26:18 bracket file other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: links.org 27:12 bracket https //a.example/other.org
+external: yes
+
+link: links.org 27:44 bracket mailto a@b.example
+external: yes
+
+link: links.org 27:67 bracket news a
+external: yes
+
+link: sub/deep.org 2:24 bracket file ../other.org::*Alpha
+opens: other.org 2:1 headline Alpha
+
+link: sub/deep.org 2:54 bracket file ../links.org
+opens: links.org 1:1 start
+
+link: sub/deep.org 2:71 bracket file deep.org::*Deep
+opens: sub/deep.org 1:1 headline Deep
+
+link: sub/deep.org 2:96 bracket fuzzy *Deep
+opens: sub/deep.org 1:1 headline Deep
+
+link: sub/deep.org 2:106 bracket fuzzy *Alpha
+asks: create
+fails: No match for fuzzy expression: *Alpha
+
+link: sub/deep.org 3:22 bracket file ../../../missing.org
+opens: ../../missing.org new-file

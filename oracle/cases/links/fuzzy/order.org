@@ -1,0 +1,27 @@
+* Links
+All three, in the order headline, name, target: [[alpha]]
+Target and name: [[beta]]
+Target and headline: [[gamma]]
+Name and headline: [[delta]]
+Star before the name of all three: [[*alpha]]
+Headline alone: [[epsilon]]
+With a description: [[alpha][All three]]
+Only text, in the default settings: [[plain words]]
+Nothing at all: [[nowhere]]
+* Alpha
+#+NAME: alpha
+| one |
+
+Text <<alpha>> text.
+* Names first
+#+NAME: beta
+| two |
+
+Text <<beta>> text.
+* Gamma
+Text <<gamma>> text.
+* Delta
+#+NAME: delta
+| three |
+* Epsilon
+Some plain words here.

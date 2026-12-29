@@ -1,0 +1,48 @@
+#+TODO: TODO WAIT | DONE
+* Links
+Exact: [[*Walk]]
+Other letter case: [[*wALK]]
+Without a star: [[Walk]]
+Several spaces: [[*Water   the    plants]] [[* Walk ]]
+Over two lines: [[*Water the
+  plants]]
+Everything at once: [[*Paint the wall]]
+With the keyword: [[*TODO Paint the wall]]
+With the tags: [[*Paint the wall :home:]]
+Priority that is not first: [[*Sand the \[#B\] floor]] [[*Sand the floor]] [[*floor]]
+Cookie in the title: [[*Pack the boxes]] [[*Pack the \[1/2\] boxes]]
+Percent cookie next to a word: [[*Sort books]]
+Commented: [[*Hidden]] [[*COMMENT Hidden]]
+Keyword that the file does not have: [[*Swim]] [[*NEXT Swim]]
+Twice, the deeper one first: [[*Run]]
+Part of a title: [[*Water]] [[*the plants]]
+Not there: [[*Fly]]
+Title with a link: [[*See \[\[https://a.example\]\[the site\]\]]] [[*See the site]]
+Title with emphasis: [[*Read *slowly*]] [[*Read slowly]]
+Accents: [[*ÉTÉ À LA MER]] [[*Straße]] [[*STRASSE]]
+Title with a target: [[*Gate <<gate>>]] [[*Gate]]
+Punctuation: [[*Walk!]] [[*What? (yes)]]
+In an archived tree: [[*Old]]
+Empty: [[*]]
+* Garden
+** Water the plants
+** Run
+* Walk
+* TODO [#A] Paint the [2/3] wall :home:
+* TODO Sand the [#B] floor
+* Pack the [1/2] boxes [50%]
+* Sort[33%]books
+* COMMENT Hidden
+* NEXT Swim
+* Run
+* See [[https://a.example][the site]]
+* Read *slowly*
+* Été à la mer
+* Straße
+* Gate <<gate>>
+* Walk!
+* What? (yes)
+* Shed :ARCHIVE:
+** Old
+*
+* 

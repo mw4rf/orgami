@@ -13,6 +13,7 @@ expected result (`plan/TESTING.md` §4, DEC-014).
 | `cases/<name>/` | one case of the operations family, see "Adding a case" |
 | `cases/syntax/` | the syntax family: the headlines Emacs sees, see "Syntax family" |
 | `cases/agenda/` | the agenda family: what entries mean and what the agenda lists, see "Agenda family" |
+| `cases/links/` | the links family: where links lead, see "Links family" |
 | `cases/versions.txt` | the build that produced the expectations |
 | `org-defaults.txt` | Org's default value of each variable of `plan/CONFIG.md` §12 |
 | `profiles/` | preferences under which cases run |
@@ -60,8 +61,8 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 `cases/INDEX.md` lists every case with the operation of `plan/FIDELITY.md` it belongs to and what it
 settles. `./og check` fails when the list and the directories differ.
 
-1. Create `cases/<operation>-<what>/`; the name uses `a-z`, `0-9` and hyphens. `syntax` and
-   `agenda` are taken.
+1. Create `cases/<operation>-<what>/`; the name uses `a-z`, `0-9` and hyphens. `syntax`,
+   `agenda` and `links` are taken.
 2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017). Write
    unusual bytes with `printf`.
 3. Write `case.el`, one property list, read as data and never evaluated:
@@ -440,6 +441,68 @@ Not dumped: titles, the text of the line, its category, tags and priority (join 
 
 All runs share one Emacs process. Each starts from Org's initial settings, sets its own clock and
 zone, and gives the same dump as when it runs alone.
+
+## Links family
+
+Each directory of `cases/links/` is a small workspace. Its dump, `<name>.links`, says where
+`org-open-at-point` goes from each link of its files. The dump `demo.links` is that of
+`fixtures/demo/`, read under `sample-preferences`; the others are read under `org-defaults`.
+
+| Workspace | What it settles |
+|---|---|
+| `fuzzy` | `[[text]]`: the order of target, name and title (`order.org`), which targets count (`targets.org`), which names count (`names.org`) |
+| `headings` | `[[*Title]]`: what is ignored in a title, letter case, blanks, duplicates |
+| `custom-ids` | `[[#name]]`: letter case, duplicates, several lines in one drawer |
+| `files` | `file:` paths, each form of search after `::`, line numbers, missing files |
+| `ids` | `id:` of an entry and of a file, duplicates, letter case, search after `::` |
+
+To add a case, write links in a file of a workspace, or a new directory with Org files; then run
+`./og oracle --update` and read the dump. What is below the directory `outside/` of a workspace is
+given to Emacs but is not in the workspace. In Java, `LinksDump` reads a dump, and `LinksDumpTest`
+compares every link of every dump.
+
+### Format
+
+Same syntax and escapes as the syntax family; one block per link, in the order of the files.
+
+```
+workspace: example
+profile: org-defaults
+file: example.org
+file: other.org
+
+link: example.org 3:7 bracket file other.org::*Walk
+opens: other.org 12:1 headline Walk
+
+link: example.org 4:1 bracket fuzzy nowhere
+asks: create
+fails: No match for fuzzy expression: nowhere
+```
+
+| Field | Value |
+|---|---|
+| `file` | a file of the workspace, in the order in which identifiers are read |
+| `link` | file, place, then form, type and path, as in an `object: link` line |
+| `asks` | `create`: Emacs proposes to create a heading, and the harness declines |
+| `opens` | file and place of the cursor, then what is there: `headline`, `target` or `name` with its text, `start` of the file, or `text`. Instead of a place: `new-file`, an empty buffer for a file that does not exist; `directory`; `unmoved`, the cursor stays on the link; `occur` and the number of matches of a regular expression, shown as a sparse tree |
+| `fails` | the message of the error |
+| `system` | `yes`: Emacs would start a program of the system |
+| `external` | `yes`: a link of another type, which the harness does not open |
+
+`demo.links` has no text of the file: no path, no title, no message beyond its first words, and
+`another` for any other file.
+
+### How links are opened
+
+- `org-link-search-must-match-exact-headline` has its default value, `query-to-create`: a search that
+  fails proposes to create a heading, and never falls back on the text of the body.
+- Each link is opened as the first one of a session: no buffer is open, and `org-id-locations` has just
+  been made from the files of the workspace, in the order of their paths. Of two files with the same
+  identifier Emacs takes the one it read first, so in a session the answer depends on the agenda files
+  and on what was open (harness test `links-of-two-files-with-one-identifier`).
+- Files open in the same window (`org-link-frame-setup`), not in another one.
+- The functions that would start a program are replaced, a file outside the throwaway home is refused,
+  and the run fails if a link changed or created a file.
 
 ## Beside an edited file
 

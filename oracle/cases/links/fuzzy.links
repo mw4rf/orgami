@@ -1,0 +1,192 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: fuzzy
+profile: org-defaults
+file: names.org
+file: order.org
+file: targets.org
+
+link: names.org 2:53 bracket fuzzy table
+opens: names.org 15:1 name table
+
+link: names.org 2:63 bracket fuzzy paragraph
+opens: names.org 18:1 name paragraph
+
+link: names.org 2:77 bracket fuzzy block
+opens: names.org 21:1 name block
+
+link: names.org 2:87 bracket fuzzy list
+opens: names.org 27:1 name list
+
+link: names.org 2:96 bracket fuzzy drawer
+opens: names.org 30:1 name drawer
+
+link: names.org 3:52 bracket fuzzy LOWER
+opens: names.org 34:1 name lower
+
+link: names.org 4:12 bracket fuzzy two   words
+opens: names.org 37:1 name Two  words
+
+link: names.org 5:20 bracket fuzzy twice
+opens: names.org 40:1 name twice
+
+link: names.org 6:23 bracket fuzzy indented
+opens: names.org 47:1 name indented
+
+link: names.org 7:27 bracket fuzzy first
+asks: create
+fails: No match for fuzzy expression: first
+
+link: names.org 7:37 bracket fuzzy last
+opens: names.org 51:1 name last
+
+link: names.org 8:25 bracket fuzzy captioned
+opens: names.org 54:1 name captioned
+
+link: names.org 9:74 bracket fuzzy blank
+asks: create
+fails: No match for fuzzy expression: blank
+
+link: names.org 9:84 bracket fuzzy headline
+asks: create
+fails: No match for fuzzy expression: headline
+
+link: names.org 9:97 bracket fuzzy remark
+asks: create
+fails: No match for fuzzy expression: remark
+
+link: names.org 9:108 bracket fuzzy clock
+asks: create
+fails: No match for fuzzy expression: clock
+
+link: names.org 9:118 bracket fuzzy inside
+asks: create
+fails: No match for fuzzy expression: inside
+
+link: names.org 10:30 bracket fuzzy title
+opens: names.org 75:1 name title
+
+link: names.org 11:47 bracket fuzzy tight
+asks: create
+fails: No match for fuzzy expression: tight
+
+link: names.org 11:57 bracket fuzzy tabbed
+asks: create
+fails: No match for fuzzy expression: tabbed
+
+link: names.org 11:68 bracket fuzzy spaced
+opens: names.org 84:1 name spaced
+
+link: names.org 12:18 bracket fuzzy label
+asks: create
+fails: No match for fuzzy expression: label
+
+link: names.org 13:20 bracket fuzzy source
+asks: create
+fails: No match for fuzzy expression: source
+
+link: order.org 2:49 bracket fuzzy alpha
+opens: order.org 15:6 target alpha
+
+link: order.org 3:18 bracket fuzzy beta
+opens: order.org 20:6 target beta
+
+link: order.org 4:22 bracket fuzzy gamma
+opens: order.org 22:6 target gamma
+
+link: order.org 5:20 bracket fuzzy delta
+opens: order.org 24:1 name delta
+
+link: order.org 6:36 bracket fuzzy *alpha
+opens: order.org 11:1 headline Alpha
+
+link: order.org 7:17 bracket fuzzy epsilon
+opens: order.org 26:1 headline Epsilon
+
+link: order.org 8:21 bracket fuzzy alpha
+opens: order.org 15:6 target alpha
+
+link: order.org 9:37 bracket fuzzy plain words
+asks: create
+fails: No match for fuzzy expression: plain words
+
+link: order.org 10:17 bracket fuzzy nowhere
+asks: create
+fails: No match for fuzzy expression: nowhere
+
+link: targets.org 3:8 bracket fuzzy twice
+opens: targets.org 20:1 target twice
+
+link: targets.org 4:20 bracket fuzzy LOWER
+opens: targets.org 20:21 target lower
+
+link: targets.org 4:30 bracket fuzzy upper
+opens: targets.org 20:31 target UPPER
+
+link: targets.org 5:17 bracket fuzzy two   words
+opens: targets.org 20:41 target two words
+
+link: targets.org 6:17 bracket fuzzy two words
+opens: targets.org 20:41 target two words
+
+link: targets.org 8:16 bracket fuzzy  lower 
+opens: targets.org 20:21 target lower
+
+link: targets.org 9:19 bracket fuzzy two
+asks: create
+fails: No match for fuzzy expression: two
+
+link: targets.org 10:13 bracket fuzzy title
+opens: targets.org 21:5 target title
+
+link: targets.org 11:54 bracket fuzzy item
+opens: targets.org 22:3 target item
+
+link: targets.org 11:63 bracket fuzzy term
+opens: targets.org 23:5 target term
+
+link: targets.org 11:72 bracket fuzzy cell
+opens: targets.org 24:7 target cell
+
+link: targets.org 11:81 bracket fuzzy verse
+opens: targets.org 26:3 target verse
+
+link: targets.org 11:91 bracket fuzzy drawer
+opens: targets.org 29:1 target drawer
+
+link: targets.org 12:10 bracket fuzzy bold
+opens: targets.org 31:7 target bold
+
+link: targets.org 13:36 bracket fuzzy description
+asks: create
+fails: No match for fuzzy expression: description
+
+link: targets.org 14:41 bracket fuzzy source
+asks: create
+fails: No match for fuzzy expression: source
+
+link: targets.org 14:52 bracket fuzzy comment
+asks: create
+fails: No match for fuzzy expression: comment
+
+link: targets.org 14:64 bracket fuzzy verbatim
+asks: create
+fails: No match for fuzzy expression: verbatim
+
+link: targets.org 15:1 plain radio Radio
+opens: targets.org 36:16 text
+
+link: targets.org 15:15 bracket fuzzy radio
+asks: create
+fails: No match for fuzzy expression: radio
+
+link: targets.org 16:10 bracket fuzzy ÉTÉ
+opens: targets.org 36:28 target été
+
+link: targets.org 17:15 bracket fuzzy caption
+opens: targets.org 38:12 target caption
+
+link: targets.org 18:28 bracket fuzzy zeroth
+opens: targets.org 1:1 target zeroth
+
+link: targets.org 31:21 bracket https //a.example
+external: yes

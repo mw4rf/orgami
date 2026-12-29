@@ -1,0 +1,27 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: demo
+profile: sample-preferences
+file: demo.org
+
+link: demo.org 407:4 bracket fuzzy
+asks: create
+fails: No match for fuzzy expression
+
+link: demo.org 650:1 bracket file
+asks: create
+fails: No match for fuzzy expression
+
+link: demo.org 772:1 bracket id
+fails: Cannot find entry with ID
+
+link: demo.org 936:1 bracket file
+opens: another new-file
+
+link: demo.org 979:1 bracket file
+opens: another new-file
+
+link: demo.org 1287:3 plain http
+external: yes
+
+link: demo.org 1424:14 bracket https
+external: yes

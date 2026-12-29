@@ -1,0 +1,3 @@
+* Deep
+Above, beside, inside: [[file:../other.org::*Alpha]] [[../links.org]] [[file:deep.org::*Deep]] [[*Deep]] [[*Alpha]]
+Above the workspace: [[file:../../../missing.org]]

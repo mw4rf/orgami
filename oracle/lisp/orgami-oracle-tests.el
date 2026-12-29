@@ -432,6 +432,132 @@ position = \"last-child\"")
     (should-error (orgami-oracle--call 'org-add-note nil)))
   (when (get-buffer "*Org Note*") (kill-buffer "*Org Note*")))
 
+;; Links
+
+(defmacro orgami-oracle-tests--linked (texts &rest body)
+  "Run BODY with `directory' bound to a workspace below the home directory.
+TEXTS is the alist of its files."
+  (declare (indent 1) (debug t))
+  `(let ((directory (file-name-as-directory (make-temp-file (expand-file-name "~/linked-") t))))
+     (unwind-protect
+         (progn
+           (pcase-dolist (`(,name . ,text) ,texts)
+             (make-directory (file-name-directory (expand-file-name name directory)) t)
+             (write-region text nil (expand-file-name name directory) nil 'silent))
+           ,@body)
+       (delete-directory directory t))))
+
+(ert-deftest orgami-oracle-links-dump-of-every-outcome ()
+  (orgami-oracle-tests--linked
+      '(("a.org" . "[[*Walk]] [[id:x]] [[*Fly]] [[file:c.org]] [[file:d.pdf]] [[file:a.org]] [[.]]
+[[file:outside/b.org::/a/]] [[file+sys:a.org]] [[https://a.example]] [[t]] [[n]] [[file:a.org::3]]
+* TODO [#A] Walk :a:
+:PROPERTIES:
+:ID: x
+:END:
+- b <<t>>
+#+NAME: n
+b\n")
+        ("outside/b.org" . "[[t]] a a\n"))
+    (let ((before (orgami-oracle-links--files directory))
+          (header "# Written by ./og oracle --update. Do not edit.\nworkspace: w\nprofile: p\nfile: a.org\n"))
+      (should (equal (orgami-oracle-links-dump "w" directory 'p)
+                     (concat header "
+link: a.org 1:1 bracket fuzzy *Walk
+opens: a.org 3:1 headline Walk
+
+link: a.org 1:11 bracket id x
+opens: a.org 3:1 headline Walk
+
+link: a.org 1:20 bracket fuzzy *Fly
+asks: create
+fails: No match for fuzzy expression: *Fly
+
+link: a.org 1:29 bracket file c.org
+opens: c.org new-file
+
+link: a.org 1:44 bracket file d.pdf
+fails: No such file: d.pdf
+
+link: a.org 1:59 bracket file a.org
+opens: a.org unmoved
+
+link: a.org 1:74 bracket fuzzy .
+asks: create
+fails: No match for fuzzy expression: .
+
+link: a.org 2:1 bracket file outside/b.org::/a/
+opens: outside/b.org occur 2
+
+link: a.org 2:29 bracket file+sys a.org
+system: yes
+
+link: a.org 2:48 bracket https //a.example
+external: yes
+
+link: a.org 2:70 bracket fuzzy t
+opens: a.org 7:5 target t
+
+link: a.org 2:76 bracket fuzzy n
+opens: a.org 8:1 name n
+
+link: a.org 2:82 bracket file a.org::3
+opens: a.org 3:1 headline Walk
+")))
+      (should (equal (replace-regexp-in-string
+                      "^link: .*\n" "" (orgami-oracle-links-dump "w" directory 'p t))
+                     (concat header "
+opens: a.org 3:1 headline
+
+opens: a.org 3:1 headline
+
+asks: create
+fails: No match for fuzzy expression
+
+opens: another new-file
+
+fails: No such file
+
+opens: a.org unmoved
+
+asks: create
+fails: No match for fuzzy expression
+
+opens: another occur 2
+
+system: yes
+
+external: yes
+
+opens: a.org 7:5 target
+
+opens: a.org 8:1 name
+
+opens: a.org 3:1 headline
+")))
+      (should-not (string-match-p "Walk\\|example" (orgami-oracle-links-dump "w" directory 'p t)))
+      ;; Declining to create a heading, and visiting a file that is not there, write nothing.
+      (should (equal (orgami-oracle-links--files directory) before)))))
+
+(ert-deftest orgami-oracle-links-of-two-files-with-one-identifier ()
+  "The file read first has the identifier; a letter case that is unknown is looked for here only."
+  (orgami-oracle-tests--linked
+      '(("a.org" . "[[id:x]] [[id:Y]]\n* A\n:PROPERTIES:\n:ID: y\n:END:\n")
+        ("b.org" . "* B\n:PROPERTIES:\n:ID: x\n:END:\n")
+        ("c.org" . "[[id:Y]]\n* C\n:PROPERTIES:\n:ID: x\n:END:\n"))
+    (let (found)
+      (dolist (line (split-string (orgami-oracle-links-dump "w" directory 'p) "\n"))
+        (when (string-match-p "\\`\\(?:opens\\|fails\\)" line) (push line found)))
+      (should (equal (nreverse found)
+                     '("opens: b.org 1:1 headline B" "opens: a.org 2:1 headline A"
+                       "fails: Cannot find entry with ID \"Y\""))))
+    (let* ((inhibit-message t)
+           (files (mapcar (lambda (name) (expand-file-name name directory)) '("c.org" "b.org"))))
+      (orgami-oracle-links--read-ids files)
+      (should (equal (file-name-nondirectory (org-id-find-id-file "x")) "c.org"))
+      (orgami-oracle-links--read-ids (reverse files))
+      (should (equal (file-name-nondirectory (org-id-find-id-file "x")) "b.org")))))
+
 ;; What Emacs leaves next to a file it edits (README.md, "Beside an edited file"). The harness turns
 ;; these files off for the cases; the tests below give them back the defaults of Emacs.
 

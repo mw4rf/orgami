@@ -1,0 +1,124 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: ids
+profile: org-defaults
+file: a.org
+file: b.org
+file: sub/c.org
+
+link: a.org 5:18 bracket id here
+opens: a.org 23:1 headline Here
+
+link: a.org 5:30 bracket id there
+opens: b.org 4:1 headline There
+
+link: a.org 5:43 bracket id there
+opens: b.org 4:1 headline There
+
+link: a.org 6:31 bracket id file-a
+opens: a.org 1:1 start
+
+link: a.org 6:45 bracket id file-b
+opens: b.org 1:1 start
+
+link: a.org 7:10 bracket id nowhere
+fails: Cannot find entry with ID "nowhere"
+
+link: a.org 8:40 bracket id HERE
+opens: a.org 23:1 headline Here
+
+link: a.org 8:52 bracket id THERE
+fails: Cannot find entry with ID "THERE"
+
+link: a.org 9:53 bracket id twice-in-b
+opens: b.org 14:1 headline Twice
+
+link: a.org 9:71 bracket id twice-in-a-b
+opens: a.org 35:1 headline Twice
+
+link: a.org 9:91 bracket id twice-in-b-c
+opens: b.org 26:1 headline Twice in two others
+
+link: a.org 10:33 bracket id cased
+opens: a.org 27:1 headline Capitals
+
+link: a.org 10:46 bracket id CASED
+opens: a.org 27:1 headline Capitals
+
+link: a.org 11:24 bracket id there::*Child
+opens: b.org 8:1 headline Child
+
+link: a.org 11:45 bracket id there::*Sibling
+asks: create
+fails: No match for fuzzy expression: *Sibling
+
+link: a.org 11:68 bracket id there::#child
+opens: b.org 8:1 headline Child
+
+link: a.org 11:89 bracket id there::target
+opens: b.org 12:6 target target
+
+link: a.org 11:110 bracket id there::*There
+opens: b.org 4:1 headline There
+
+link: a.org 11:131 bracket id there::nowhere
+asks: create
+fails: No match for fuzzy expression: nowhere
+
+link: a.org 12:19 bracket id file-b::*Sibling
+opens: b.org 13:1 headline Sibling
+
+link: a.org 12:43 bracket id file-b::#child
+opens: b.org 8:1 headline Child
+
+link: a.org 12:65 bracket id file-b::*Nowhere
+asks: create
+fails: No match for fuzzy expression: *Nowhere
+
+link: a.org 13:35 bracket id file-b::3
+asks: create
+fails: No match for fuzzy expression: 3
+
+link: a.org 13:52 bracket id file-b::/Sib/
+opens: b.org occur 1
+
+link: a.org 14:31 bracket id odd::one
+opens: b.org 30:1 headline Odd
+
+link: a.org 15:17 bracket id deep
+opens: sub/c.org 1:1 headline Deep
+
+link: a.org 16:26 bracket id line-one
+opens: b.org 34:1 headline Two lines
+
+link: a.org 16:42 bracket id line-two
+opens: b.org 34:1 headline Two lines
+
+link: a.org 17:11 bracket id base
+opens: b.org 39:1 headline Base
+
+link: a.org 17:23 bracket id base more
+fails: Cannot find entry with ID "base more"
+
+link: a.org 18:14 bracket id body
+fails: Cannot find entry with ID "body"
+
+link: a.org 19:25 bracket id lower
+opens: b.org 49:1 headline Lower
+
+link: a.org 20:30 angle id there
+opens: b.org 4:1 headline There
+
+link: a.org 20:41 plain id there
+opens: b.org 4:1 headline There
+
+link: a.org 21:11 bracket ID there
+opens: a.org unmoved
+
+link: a.org 22:8 bracket id 
+fails: Cannot find entry with ID ""
+
+link: sub/c.org 5:7 bracket id here
+opens: a.org 23:1 headline Here
+
+link: sub/c.org 5:19 bracket id Deep
+opens: sub/c.org 1:1 headline Deep

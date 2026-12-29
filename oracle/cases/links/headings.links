@@ -1,0 +1,129 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: headings
+profile: org-defaults
+file: headings.org
+
+link: headings.org 3:8 bracket fuzzy *Walk
+opens: headings.org 30:1 headline Walk
+
+link: headings.org 4:20 bracket fuzzy *wALK
+opens: headings.org 30:1 headline Walk
+
+link: headings.org 5:17 bracket fuzzy Walk
+opens: headings.org 30:1 headline Walk
+
+link: headings.org 6:17 bracket fuzzy *Water   the    plants
+opens: headings.org 28:1 headline Water the plants
+
+link: headings.org 6:44 bracket fuzzy * Walk 
+opens: headings.org 30:1 headline Walk
+
+link: headings.org 7:17 bracket fuzzy *Water the plants
+opens: headings.org 28:1 headline Water the plants
+
+link: headings.org 9:21 bracket fuzzy *Paint the wall
+opens: headings.org 31:1 headline Paint the [2/3] wall
+
+link: headings.org 10:19 bracket fuzzy *TODO Paint the wall
+asks: create
+fails: No match for fuzzy expression: *TODO Paint the wall
+
+link: headings.org 11:16 bracket fuzzy *Paint the wall :home:
+asks: create
+fails: No match for fuzzy expression: *Paint the wall :home:
+
+link: headings.org 12:29 bracket fuzzy *Sand the [#B] floor
+opens: headings.org 32:1 headline Sand the [#B] floor
+
+link: headings.org 12:56 bracket fuzzy *Sand the floor
+asks: create
+fails: No match for fuzzy expression: *Sand the floor
+
+link: headings.org 12:76 bracket fuzzy *floor
+asks: create
+fails: No match for fuzzy expression: *floor
+
+link: headings.org 13:22 bracket fuzzy *Pack the boxes
+opens: headings.org 33:1 headline Pack the [1/2] boxes [50%]
+
+link: headings.org 13:42 bracket fuzzy *Pack the [1/2] boxes
+asks: create
+fails: No match for fuzzy expression: *Pack the [1/2] boxes
+
+link: headings.org 14:32 bracket fuzzy *Sort books
+opens: headings.org 34:1 headline Sort[33%]books
+
+link: headings.org 15:12 bracket fuzzy *Hidden
+opens: headings.org 35:1 headline Hidden
+
+link: headings.org 15:24 bracket fuzzy *COMMENT Hidden
+asks: create
+fails: No match for fuzzy expression: *COMMENT Hidden
+
+link: headings.org 16:38 bracket fuzzy *Swim
+asks: create
+fails: No match for fuzzy expression: *Swim
+
+link: headings.org 16:48 bracket fuzzy *NEXT Swim
+opens: headings.org 36:1 headline NEXT Swim
+
+link: headings.org 17:30 bracket fuzzy *Run
+opens: headings.org 29:1 headline Run
+
+link: headings.org 18:18 bracket fuzzy *Water
+asks: create
+fails: No match for fuzzy expression: *Water
+
+link: headings.org 18:29 bracket fuzzy *the plants
+asks: create
+fails: No match for fuzzy expression: *the plants
+
+link: headings.org 19:12 bracket fuzzy *Fly
+asks: create
+fails: No match for fuzzy expression: *Fly
+
+link: headings.org 20:20 bracket fuzzy *See [[https://a.example][the site]]
+opens: headings.org 38:1 headline See [[https://a.example][the site]]
+
+link: headings.org 20:67 bracket fuzzy *See the site
+asks: create
+fails: No match for fuzzy expression: *See the site
+
+link: headings.org 21:22 bracket fuzzy *Read *slowly*
+opens: headings.org 39:1 headline Read *slowly*
+
+link: headings.org 21:41 bracket fuzzy *Read slowly
+asks: create
+fails: No match for fuzzy expression: *Read slowly
+
+link: headings.org 22:10 bracket fuzzy *ÉTÉ À LA MER
+opens: headings.org 40:1 headline Été à la mer
+
+link: headings.org 22:28 bracket fuzzy *Straße
+opens: headings.org 41:1 headline Straße
+
+link: headings.org 22:40 bracket fuzzy *STRASSE
+asks: create
+fails: No match for fuzzy expression: *STRASSE
+
+link: headings.org 23:22 bracket fuzzy *Gate <<gate>>
+opens: headings.org 42:1 headline Gate <<gate>>
+
+link: headings.org 23:41 bracket fuzzy *Gate
+asks: create
+fails: No match for fuzzy expression: *Gate
+
+link: headings.org 24:14 bracket fuzzy *Walk!
+opens: headings.org 43:1 headline Walk!
+
+link: headings.org 24:25 bracket fuzzy *What? (yes)
+opens: headings.org 44:1 headline What? (yes)
+
+link: headings.org 25:22 bracket fuzzy *Old
+opens: headings.org 46:1 headline Old
+
+link: headings.org 26:8 bracket fuzzy *
+opens: headings.org 48:1 headline 
+
+link: headings.org 38:7 bracket https //a.example
+external: yes

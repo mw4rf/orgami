@@ -1,0 +1,88 @@
+* Links
+On a table, a paragraph, a block, a list, a drawer: [[table]] [[paragraph]] [[block]] [[list]] [[drawer]]
+Other letter case, of the keyword and of the name: [[LOWER]]
+Two words: [[two   words]]
+Twice in the file: [[twice]]
+Indented, in an item: [[indented]]
+Two lines on one element: [[first]] [[last]]
+With a caption between: [[captioned]]
+Before a blank line, a headline, a comment, a clock, the end of a block: [[blank]] [[headline]] [[remark]] [[clock]] [[inside]]
+Before another keyword line: [[title]]
+Without a space, with a tab, with two spaces: [[tight]] [[tabbed]] [[spaced]]
+Under a synonym: [[label]]
+In a source block: [[source]]
+* Elements
+#+NAME: table
+| a |
+
+#+NAME: paragraph
+Text.
+
+#+NAME: block
+#+begin_src text
+#+NAME: source
+text
+#+end_src
+
+#+NAME: list
+- a
+
+#+NAME: drawer
+:NOTES:
+:END:
+
+#+name: lower
+Text.
+
+#+NAME: Two  words
+Text.
+
+#+NAME: twice
+Text.
+
+#+NAME: twice
+Text.
+
+- item
+  #+NAME: indented
+  text
+
+#+NAME: first
+#+NAME: last
+Text.
+
+#+NAME: captioned
+#+CAPTION: a
+| a |
+
+#+NAME: blank
+
+Text.
+
+#+NAME: headline
+* Orphans
+#+NAME: remark
+# Comment
+
+#+NAME: clock
+CLOCK: [2024-02-29 Thu 10:00]
+
+#+begin_quote
+Text.
+#+NAME: inside
+#+end_quote
+
+#+NAME: title
+#+UNKNOWN: a
+
+#+NAME:tight
+Text.
+
+#+NAME:	tabbed
+Text.
+
+#+NAME:   spaced
+Text.
+
+#+LABEL: label
+Text.

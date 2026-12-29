@@ -16,6 +16,9 @@ final class OracleFiles {
   /** Directory of the agenda family, which holds no {@link OracleCase} either. */
   static final String AGENDA = "cases/agenda";
 
+  /** Directory of the links family, which holds no {@link OracleCase} either. */
+  static final String LINKS = "cases/links";
+
   private OracleFiles() {}
 
   static Path directory() {
@@ -27,7 +30,7 @@ final class OracleFiles {
   }
 
   static List<OracleCase> cases() throws IOException {
-    List<Path> families = List.of(directory().resolve(SYNTAX), directory().resolve(AGENDA));
+    List<Path> families = Stream.of(SYNTAX, AGENDA, LINKS).map(directory()::resolve).toList();
     try (Stream<Path> entries = Files.list(directory().resolve("cases"))) {
       return entries
           .filter(Files::isDirectory)

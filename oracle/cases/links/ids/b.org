@@ -1,0 +1,52 @@
+:PROPERTIES:
+:ID: file-b
+:END:
+* There
+:PROPERTIES:
+:ID: there
+:END:
+** Child
+:PROPERTIES:
+:CUSTOM_ID: child
+:END:
+Text <<target>> text.
+* Sibling
+* Twice
+:PROPERTIES:
+:ID: twice-in-b
+:END:
+* Twice again
+:PROPERTIES:
+:ID: twice-in-b
+:END:
+* Twice in two files
+:PROPERTIES:
+:ID: twice-in-a-b
+:END:
+* Twice in two others
+:PROPERTIES:
+:ID: twice-in-b-c
+:END:
+* Odd
+:PROPERTIES:
+:ID: odd::one
+:END:
+* Two lines
+:PROPERTIES:
+:ID: line-one
+:ID: line-two
+:END:
+* Base
+:PROPERTIES:
+:ID: base
+:ID+: more
+:END:
+* Body
+Text.
+:PROPERTIES:
+:ID: body
+:END:
+* Lower
+:PROPERTIES:
+:id: lower
+:END:
