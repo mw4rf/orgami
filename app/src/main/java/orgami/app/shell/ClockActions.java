@@ -1,7 +1,5 @@
 package orgami.app.shell;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +41,8 @@ import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.write.OperationRequests;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * Starts and stops clocks, and shows the one that runs. Never two run: before one starts, the files
@@ -50,7 +50,7 @@ import orgami.engine.write.OperationRequests;
  * clock that runs, be it in another file, is stopped first. Used on the JavaFX Application Thread.
  */
 final class ClockActions {
-  private static final Logger LOG = System.getLogger(ClockActions.class.getName());
+  private static final Log LOG = Log.of(ClockActions.class);
 
   /** What the files say when a clock is to start. */
   private record Found(SelectedEntry entry, List<RunningClock> running) {}
@@ -133,12 +133,8 @@ final class ClockActions {
     watching.submit(
         () -> RunningClocks.of(index),
         indicator::show,
-        failure -> logFailure("The clock that runs could not be found", failure));
-  }
-
-  /** The message of an exception may contain a text of a file. */
-  private static void logFailure(String what, Throwable failure) {
-    LOG.log(Level.ERROR, "{0}: {1}", what, failure.getClass().getName());
+        failure ->
+            LOG.error("The clock that runs could not be found: {0}", LogValue.type(failure)));
   }
 
   private BooleanBinding whenSelected(Predicate<EntryInfo> condition) {
@@ -222,7 +218,7 @@ final class ClockActions {
         work,
         next,
         failure -> {
-          logFailure("A clock could not be started", failure);
+          LOG.error("A clock could not be started: {0}", LogValue.type(failure));
           over.run();
         });
   }

@@ -4,7 +4,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -15,6 +14,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * Runs one git command at a time in a directory, for a limited time, and keeps what it answers.
@@ -25,7 +26,7 @@ import java.util.stream.Stream;
  * it is. For the rest, the user's environment, configuration and credential helpers apply.
  */
 final class GitProcess {
-  private static final System.Logger LOG = System.getLogger(GitProcess.class.getName());
+  private static final Log LOG = Log.of(GitProcess.class);
 
   /** Enough for the names of a hundred thousand files. */
   private static final int MAX_OUTPUT = 16 * 1024 * 1024;
@@ -113,7 +114,7 @@ final class GitProcess {
     try {
       process = starter.start(builder);
     } catch (IOException e) {
-      LOG.log(Level.WARNING, "git cannot be started");
+      LOG.warning("git cannot be started");
       throw new GitFailure(SyncFailure.GIT_NOT_FOUND);
     }
     Collector output = new Collector(process.getInputStream(), MAX_OUTPUT);
@@ -122,7 +123,9 @@ final class GitProcess {
     try {
       if (!process.waitFor(limit.toNanos(), TimeUnit.NANOSECONDS)) {
         stop(process);
-        LOG.log(Level.WARNING, "git " + arguments.getFirst() + ": ended after " + limit);
+        LOG.warning(
+            "git {0}: ended after {1}",
+            LogValue.key(arguments.getFirst()), LogValue.duration(limit));
         throw new GitFailure(SyncFailure.TIMEOUT);
       }
       long end = System.nanoTime() + LAST_OUTPUT.toNanos();
@@ -135,10 +138,11 @@ final class GitProcess {
       throw new GitFailure(SyncFailure.INTERRUPTED);
     }
     int exitCode = process.exitValue();
-    long milliseconds = (System.nanoTime() - start) / 1_000_000;
-    LOG.log(
-        Level.DEBUG,
-        "git " + arguments.getFirst() + ": exit code " + exitCode + ", " + milliseconds + " ms");
+    LOG.debug(
+        "git {0}: exit code {1}, {2}",
+        LogValue.key(arguments.getFirst()),
+        LogValue.number(exitCode),
+        LogValue.duration(Duration.ofNanos(System.nanoTime() - start)));
     if (output.isCut()) {
       throw new GitFailure(SyncFailure.UNREADABLE_ANSWER);
     }

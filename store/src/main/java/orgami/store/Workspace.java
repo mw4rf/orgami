@@ -41,7 +41,7 @@ import orgami.store.WorkspaceScanner.Scan;
  * directory in {@link WorkspaceSnapshot#problems}.
  */
 public final class Workspace {
-  private static final System.Logger LOG = System.getLogger(Workspace.class.getName());
+  private static final Log LOG = Log.of(Workspace.class);
 
   /** What the next pass must do beyond comparing files with what is known. */
   private static final class Request {
@@ -384,7 +384,7 @@ public final class Workspace {
       listener.accept(news);
     } catch (RuntimeException e) {
       // Its message is not ours and may hold content.
-      LOG.log(System.Logger.Level.ERROR, "a listener failed: " + e.getClass().getName());
+      LOG.error("a listener failed: {0}", LogValue.type(e));
     }
   }
 }

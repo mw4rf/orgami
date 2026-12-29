@@ -165,7 +165,7 @@ class LogTest {
             "defect: refused, file untouched: java.lang.IllegalStateException",
             "not.here",
             "nothing: no change",
-            "policy, emacs.locked",
+            "ByPolicy emacs.locked",
             "replaced, not confirmed at FLUSH",
             "an earlier write has no conclusion",
             "a listener failed")) {

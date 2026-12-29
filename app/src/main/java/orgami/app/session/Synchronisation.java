@@ -1,7 +1,5 @@
 package orgami.app.session;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -19,6 +17,8 @@ import orgami.engine.sync.GitSync;
 import orgami.engine.sync.SyncListener;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.sync.SyncStep;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * Runs the synchronisations that the user asks for, one at a time and each on a thread of its own.
@@ -28,7 +28,7 @@ import orgami.engine.sync.SyncStep;
  * <p>For the thread of the session, except {@link #stateProperty}.
  */
 final class Synchronisation {
-  private static final Logger LOG = System.getLogger(Synchronisation.class.getName());
+  private static final Log LOG = Log.of(Synchronisation.class);
 
   /** How long git may go on once the application ends, before it is told to stop. */
   private static final Duration LAST_CHANCE = Duration.ofSeconds(4);
@@ -121,7 +121,7 @@ final class Synchronisation {
       end = new SyncRecord.Ran(git.run(request, steps));
     } catch (RuntimeException | Error e) {
       // Its message may have names of files.
-      LOG.log(Level.ERROR, "The synchronisation failed: {0}", e.getClass().getName());
+      LOG.error("The synchronisation failed: {0}", LogValue.type(e));
     } finally {
       // Whatever happened: until then no write is let through.
       steps.end();

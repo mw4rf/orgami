@@ -1,7 +1,5 @@
 package orgami.app.views;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -38,6 +36,8 @@ import orgami.engine.query.ParsedQuery;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryParser;
 import orgami.engine.view.Views;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * What a query finds (plan/UI.md §4): a list as those of the views, under a line that tells how
@@ -45,7 +45,7 @@ import orgami.engine.view.Views;
  * valid, the results of the last valid one stay, faded. Used on the JavaFX Application Thread.
  */
 public final class SearchPage {
-  private static final Logger LOG = System.getLogger(SearchPage.class.getName());
+  private static final Log LOG = Log.of(SearchPage.class);
   private static final PseudoClass STALE = PseudoClass.getPseudoClass("stale");
 
   private final Messages messages;
@@ -222,8 +222,7 @@ public final class SearchPage {
             case ParsedQuery.Invalid(QueryError error) -> refused(now, error);
           }
         },
-        failure ->
-            LOG.log(Level.ERROR, "A query could not be read: {0}", failure.getClass().getName()));
+        failure -> LOG.error("A query could not be read: {0}", LogValue.type(failure)));
   }
 
   private void found(Asked now) {

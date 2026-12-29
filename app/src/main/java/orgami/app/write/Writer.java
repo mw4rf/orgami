@@ -1,7 +1,5 @@
 package orgami.app.write;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -38,6 +36,8 @@ import orgami.engine.write.OperationRequests;
 import orgami.engine.write.OperationRequests.Pair;
 import orgami.orgcore.text.Span;
 import orgami.store.FileSnapshot;
+import orgami.store.Log;
+import orgami.store.LogValue;
 import orgami.store.OrgText;
 import orgami.store.PairResult;
 import orgami.store.Preview;
@@ -58,7 +58,7 @@ import orgami.store.WriteResult.Written;
  * thread of the session. There the changes are prepared, in the order in which they were asked for.
  */
 public final class Writer {
-  private static final Logger LOG = System.getLogger(Writer.class.getName());
+  private static final Log LOG = Log.of(Writer.class);
 
   /** Older writes can still be undone from their backups. */
   private static final int MAX_UNDO = 200;
@@ -774,7 +774,7 @@ public final class Writer {
 
   /** The message of an exception may hold a text of a file. */
   private static Outcome defect(Path file, RuntimeException e) {
-    LOG.log(Level.ERROR, "A change could not be prepared: {0}", e.getClass().getName());
+    LOG.error("A change could not be prepared: {0}", LogValue.type(e));
     return new Finished(
         "",
         file,

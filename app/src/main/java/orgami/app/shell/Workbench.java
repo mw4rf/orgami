@@ -1,7 +1,5 @@
 package orgami.app.shell;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -60,6 +58,8 @@ import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
 import orgami.orgcore.tree.PlanningKeyword;
 import orgami.store.FileSnapshot;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * Puts what a {@link Session} has open in a {@link MainWindow}: the sidebar, the page that the user
@@ -67,7 +67,14 @@ import orgami.store.FileSnapshot;
  * page shows and not which page it is. Used on the JavaFX Application Thread.
  */
 public final class Workbench {
-  private static final Logger LOG = System.getLogger(Workbench.class.getName());
+  private static final Log LOG = Log.of(Workbench.class);
+
+  /** What is made in the background, for the log. */
+  private enum Part {
+    SIDEBAR,
+    MONTH,
+    FIRST_LOOK
+  }
 
   /** Where the user is. */
   private sealed interface Place {}
@@ -666,7 +673,7 @@ public final class Workbench {
           sidebarReady = true;
           forgetLostFilters(model);
         },
-        failure -> logFailure("The sidebar", failure));
+        failure -> logFailure(Part.SIDEBAR, failure));
   }
 
   /** A category or a tag that no entry has any more could not be taken off the filter. */
@@ -694,13 +701,13 @@ public final class Workbench {
     monthSlot.submit(
         () -> DayView.daysWithEntries(marked, range.getFirst(), range.getLast()),
         month::setMarked,
-        failure -> logFailure("The month", failure));
+        failure -> logFailure(Part.MONTH, failure));
   }
 
   /** The message of an exception may contain a text of a file. */
-  private void logFailure(String what, Throwable failure) {
+  private void logFailure(Part part, Throwable failure) {
     failures++;
-    LOG.log(Level.ERROR, "{0} could not be made: {1}", what, failure.getClass().getName());
+    LOG.error("{0} could not be made: {1}", LogValue.code(part), LogValue.type(failure));
   }
 
   // --- What the user asks for ------------------------------------------------
@@ -944,7 +951,7 @@ public final class Workbench {
         pageSlot.submit(
             () -> FirstLook.of(looked),
             look -> show("", null, pages.firstLook(look, looked, () -> go(new Start()))),
-            failure -> logFailure("The first look", failure));
+            failure -> logFailure(Part.FIRST_LOOK, failure));
       }
       case Problems _ ->
           show("", null, pages.problems(state, session::retry, () -> go(afterProblems())));

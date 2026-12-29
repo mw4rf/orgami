@@ -1,7 +1,5 @@
 package orgami.app.views;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +18,8 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.ViewEvaluator;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * A view of the preferences shown as a list. It evaluates the view in the background and gives the
@@ -27,7 +27,7 @@ import orgami.engine.view.ViewEvaluator;
  * the JavaFX Application Thread.
  */
 public final class ListPage {
-  private static final Logger LOG = System.getLogger(ListPage.class.getName());
+  private static final Log LOG = Log.of(ListPage.class);
 
   /**
    * What to show.
@@ -169,7 +169,7 @@ public final class ListPage {
         shown -> list.show(shown.list(), shown.matches()),
         failure -> {
           // The message of an exception may contain a text of a file.
-          LOG.log(Level.ERROR, "A view could not be evaluated: {0}", failure.getClass().getName());
+          LOG.error("A view could not be evaluated: {0}", LogValue.type(failure));
           list.statusProperty().set(AgendaListView.Status.FAILED);
         });
   }

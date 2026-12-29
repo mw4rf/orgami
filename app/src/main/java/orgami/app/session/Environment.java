@@ -85,6 +85,11 @@ public record Environment(
     return path.normalize();
   }
 
+  /** Where the log of the application is, which never holds a text of a file. */
+  public Path logDirectory() {
+    return dataDirectory.resolve("logs");
+  }
+
   /** Returns the environment of the application. */
   public static Environment of(Path dataDirectory, Path home, Optional<Path> workspace) {
     return new Environment(

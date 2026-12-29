@@ -1,6 +1,5 @@
 package orgami.store;
 
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
@@ -80,7 +79,7 @@ public final class ExportFile {
           ".*\\.org(_archive.*)?(~|\\.~[0-9]+~|#)?\\s*",
           Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.DOTALL);
 
-  private static final System.Logger LOG = System.getLogger(ExportFile.class.getName());
+  private static final Log LOG = Log.of(ExportFile.class);
 
   private final FileOps ops;
   private final Path path;
@@ -260,13 +259,13 @@ public final class ExportFile {
   private void log(Outcome outcome, byte[] content) {
     switch (outcome) {
       case Outcome.Written _ ->
-          LOG.log(Level.DEBUG, () -> "export: wrote " + path + ", " + Fingerprint.of(content));
+          LOG.debug(
+              "export: wrote {0}, {1} bytes", LogValue.hash(path), LogValue.number(content.length));
       case Outcome.Refused(Reason reason) ->
-          LOG.log(Level.WARNING, () -> "export: refused, " + path + " untouched: " + reason);
-      case Outcome.NotWritten(String message, _) ->
-          LOG.log(Level.WARNING, () -> "export: not written: " + message);
-      case Outcome.NotConfirmed(String message) ->
-          LOG.log(Level.WARNING, () -> "export: not confirmed: " + message);
+          LOG.warning(
+              "export: refused, {0} untouched: {1}", LogValue.hash(path), LogValue.code(reason));
+      case Outcome.NotWritten _ -> LOG.warning("export: {0} not written", LogValue.hash(path));
+      case Outcome.NotConfirmed _ -> LOG.warning("export: {0} not confirmed", LogValue.hash(path));
     }
   }
 }

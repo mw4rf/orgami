@@ -1,8 +1,6 @@
 package orgami.app.shell;
 
 import java.io.IOException;
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -24,6 +22,8 @@ import orgami.app.shell.WindowState.ShownView;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.StateDocument;
 import orgami.store.ApplicationFile;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * The file {@code state.toml} of the application directory, where the window is found again at the
@@ -34,7 +34,7 @@ import orgami.store.ApplicationFile;
  * latest by {@link #close}.
  */
 final class StateFile implements AutoCloseable {
-  private static final Logger LOG = System.getLogger(StateFile.class.getName());
+  private static final Log LOG = Log.of(StateFile.class);
   private static final Duration CALM = Duration.ofSeconds(1);
 
   private static final PreferencePath WIDTH = PreferencePath.of("window", "width");
@@ -79,7 +79,7 @@ final class StateFile implements AutoCloseable {
     try {
       document = document(file.read());
     } catch (IOException e) {
-      LOG.log(Level.WARNING, "The state of the window was not read: {0}", e.getMessage());
+      LOG.warning("The state of the window was not read: {0}", LogValue.type(e));
       return WindowState.DEFAULT;
     }
     WindowState defaults = WindowState.DEFAULT;
@@ -200,7 +200,7 @@ final class StateFile implements AutoCloseable {
       }
       written = wanted;
     } catch (IOException e) {
-      LOG.log(Level.WARNING, "The state of the window was not written: {0}", e.getMessage());
+      LOG.warning("The state of the window was not written: {0}", LogValue.type(e));
     }
   }
 

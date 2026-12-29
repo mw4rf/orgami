@@ -53,7 +53,7 @@ public final class ApplicationFile {
       if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
         return Optional.empty();
       }
-      throw failure(e.getMessage());
+      throw failure(e);
     }
   }
 
@@ -82,7 +82,7 @@ public final class ApplicationFile {
           same = Arrays.equals(ops.read(path), expected);
         } catch (FileOpsException e) {
           prepared.discard();
-          throw failure(e.getMessage());
+          throw failure(e);
         }
         if (!same) {
           prepared.discard();
@@ -99,7 +99,7 @@ public final class ApplicationFile {
 
   private void create(byte[] content) throws IOException {
     try {
-      createDirectories();
+      createDirectories(ops, path.getParent());
       Path temp = TempFileName.nextTo(path);
       ops.create(temp);
       try {
@@ -116,7 +116,7 @@ public final class ApplicationFile {
       }
       ops.forceDirectory(path.getParent());
     } catch (FileOpsException e) {
-      throw failure(e.getMessage());
+      throw failure(e);
     }
   }
 
@@ -128,18 +128,19 @@ public final class ApplicationFile {
     }
   }
 
-  private void createDirectories() throws FileOpsException {
+  /** Makes a directory of the application and those above it, as far as they are missing. */
+  static void createDirectories(FileOps ops, Path directory) throws FileOpsException {
     Deque<Path> missing = new ArrayDeque<>();
-    for (Path at = path.getParent(); at != null && !exists(at); at = at.getParent()) {
+    for (Path at = directory; at != null && !exists(ops, at); at = at.getParent()) {
       missing.push(at);
     }
-    for (Path directory : missing) {
-      ops.createDirectory(directory);
-      ops.forceDirectory(directory.getParent());
+    for (Path one : missing) {
+      ops.createDirectory(one);
+      ops.forceDirectory(one.getParent());
     }
   }
 
-  private boolean exists(Path directory) throws FileOpsException {
+  private static boolean exists(FileOps ops, Path directory) throws FileOpsException {
     try {
       ops.realPath(directory);
       return true;
@@ -153,5 +154,9 @@ public final class ApplicationFile {
 
   private static IOException failure(String reason) {
     return new IOException(reason);
+  }
+
+  private static IOException failure(FileOpsException cause) {
+    return new IOException(cause.getMessage(), cause);
   }
 }

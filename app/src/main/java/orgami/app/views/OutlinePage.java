@@ -1,7 +1,5 @@
 package orgami.app.views;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.BitSet;
@@ -28,6 +26,8 @@ import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.store.FileSnapshot;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * The page of a file: its outline, and above it why the file cannot be written if it cannot. It
@@ -35,7 +35,7 @@ import orgami.store.FileSnapshot;
  * Application Thread.
  */
 public final class OutlinePage {
-  private static final Logger LOG = System.getLogger(OutlinePage.class.getName());
+  private static final Log LOG = Log.of(OutlinePage.class);
 
   /** What an outline is made from; the same ones make the same outline. */
   private record Request(
@@ -216,11 +216,9 @@ public final class OutlinePage {
         },
         failure -> {
           // Its message may hold content.
-          LOG.log(
-              Level.ERROR,
+          LOG.error(
               "The outline of {0} could not be made: {1}",
-              request.path(),
-              failure.getClass().getName());
+              LogValue.hash(request.path()), LogValue.type(failure));
           wanted = null;
           list.statusProperty().set(AgendaListView.Status.FAILED);
         });

@@ -1,6 +1,5 @@
 package orgami.store;
 
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -8,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import orgami.orgcore.text.Utf8;
 import orgami.store.AtomicReplace.Prepared;
 import orgami.store.Evaluator.Base;
@@ -37,7 +35,7 @@ final class Transactions {
   /** The key of the warning that an earlier write was followed by a foreign change. */
   static final String CHANGED_ELSEWHERE = "recovery.changed-elsewhere";
 
-  private static final System.Logger LOG = System.getLogger(WriteCoordinator.class.getName());
+  private static final Log LOG = Log.of(WriteCoordinator.class);
 
   private final FileOps ops;
   private final Workspace workspace;
@@ -334,7 +332,7 @@ final class Transactions {
           ops.delete(real);
         }
       } catch (FileOpsException e) {
-        LOG.log(Level.WARNING, "an empty file may be left by a creation");
+        LOG.warning("an empty file may be left by a creation");
       }
     }
 
@@ -397,49 +395,24 @@ final class Transactions {
 
   /** Names, kinds, numbers and offsets only (SAFETY §4, S12). */
   private static void log(WriteRequest request, WriteResult result) {
-    String name = request.name();
+    LogValue name = LogValue.key(request.name());
     switch (result) {
-      case Written written ->
-          LOG.log(
-              written.warnings().isEmpty() ? Level.DEBUG : Level.INFO,
-              () -> name + ": written" + keys(written.warnings()));
-      case NoChange none -> LOG.log(Level.DEBUG, () -> name + ": no change");
+      case Written(_, _, List<WritePolicy.Reason> warnings) when warnings.isEmpty() ->
+          LOG.debug("{0}: written", name);
+      case Written(_, _, List<WritePolicy.Reason> warnings) ->
+          LOG.info("{0}: written, {1}", name, RefusalCodes.keys(warnings));
+      case NoChange _ -> LOG.debug("{0}: no change", name);
       case Refused(List<Refusal> reasons) ->
-          LOG.log(Level.WARNING, () -> name + ": refused, file untouched: " + describe(reasons));
-      case ChangedOnDisk changed ->
-          LOG.log(Level.WARNING, () -> name + ": given up, another program changed the file");
+          LOG.warning(
+              "{0}: refused, file untouched: {1}",
+              name, LogValue.list(reasons.stream().map(RefusalCodes::of).toList()));
+      case ChangedOnDisk _ -> LOG.warning("{0}: given up, another program changed the file", name);
       case ReplacedNotConfirmed unconfirmed ->
-          LOG.log(
-              Level.WARNING,
-              () ->
-                  name
-                      + ": replaced, not confirmed at "
-                      + unconfirmed.step()
-                      + ", the file holds "
-                      + unconfirmed.holds());
-      case RecoveryPending pending ->
-          LOG.log(Level.WARNING, () -> name + ": refused, an earlier write has no conclusion");
+          LOG.warning(
+              "{0}: replaced, not confirmed at {1}, the file holds {2}",
+              name, LogValue.code(unconfirmed.step()), LogValue.code(unconfirmed.holds()));
+      case RecoveryPending _ ->
+          LOG.warning("{0}: refused, an earlier write has no conclusion", name);
     }
-  }
-
-  /** Not the details, which may name the person who holds a file. */
-  private static String keys(List<WritePolicy.Reason> reasons) {
-    return reasons.stream().map(reason -> ", " + reason.key()).collect(Collectors.joining());
-  }
-
-  private static String describe(List<Refusal> reasons) {
-    return reasons.stream()
-        .map(reason ->
-            switch (reason) {
-              case Refusal.ByGate(GateFailure failure) ->
-                  failure.check() + " " + failure.reason() + " at " + failure.offset();
-              case Refusal.ByOperation(String key) -> key;
-              case Refusal.ByPolicy(List<WritePolicy.Reason> why) -> "policy" + keys(why);
-              case Refusal.Defect(String exception) -> exception;
-              case Refusal.PlanDoesNotFit(var defect) -> defect.toString();
-              case Refusal.Plain plain -> plain.toString();
-              case Refusal other -> other.getClass().getSimpleName();
-            })
-        .collect(Collectors.joining(", "));
   }
 }

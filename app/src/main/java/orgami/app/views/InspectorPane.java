@@ -1,7 +1,5 @@
 package orgami.app.views;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -56,6 +54,8 @@ import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /**
  * The form of the selected entries (plan/UI.md §3). It shows what the state of the session says of
@@ -63,7 +63,7 @@ import orgami.orgcore.tree.PlanningKeyword;
  * the state that comes after it. Used on the JavaFX Application Thread.
  */
 public final class InspectorPane extends StackPane {
-  private static final Logger LOG = System.getLogger(InspectorPane.class.getName());
+  private static final Log LOG = Log.of(InspectorPane.class);
   private static final PseudoClass WAITING = PseudoClass.getPseudoClass("waiting");
 
   /** What separates the tags that are typed at once, as at the prompt of Org. */
@@ -199,7 +199,7 @@ public final class InspectorPane extends StackPane {
         },
         failure -> {
           // The message of an exception may contain a text of a file.
-          LOG.log(Level.ERROR, "An entry could not be shown: {0}", failure.getClass().getName());
+          LOG.error("An entry could not be shown: {0}", LogValue.type(failure));
           settling = false;
           showNothing();
         });

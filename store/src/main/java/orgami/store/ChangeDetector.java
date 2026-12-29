@@ -43,7 +43,7 @@ public final class ChangeDetector implements AutoCloseable {
     }
   }
 
-  private static final System.Logger LOG = System.getLogger(ChangeDetector.class.getName());
+  private static final Log LOG = Log.of(ChangeDetector.class);
   private static final Runnable NOTHING = () -> {};
 
   private final Workspace workspace;
@@ -153,7 +153,7 @@ public final class ChangeDetector implements AutoCloseable {
     pass.get()
         .whenComplete((snapshot, failure) -> {
           if (failure != null) {
-            LOG.log(System.Logger.Level.WARNING, "a scan failed: " + failure.getClass().getName());
+            LOG.warning("a scan failed: {0}", LogValue.type(failure));
           }
           next.run();
         });

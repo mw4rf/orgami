@@ -1,7 +1,5 @@
 package orgami.app.shell;
 
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -26,6 +24,9 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.preferences.Preferences;
+import orgami.store.Log;
+import orgami.store.LogFile;
+import orgami.store.LogValue;
 
 /**
  * Application entry point.
@@ -35,7 +36,7 @@ import orgami.engine.preferences.Preferences;
  * window closes.
  */
 public final class Main {
-  private static final Logger LOG = System.getLogger(Main.class.getName());
+  private static final Log LOG = Log.of(Main.class);
   private static final Duration LONGEST_END = Duration.ofSeconds(10);
 
   private Main() {}
@@ -107,6 +108,8 @@ public final class Main {
   }
 
   private static Opening open(Environment environment) {
+    LogFile log = new LogFile(environment.logDirectory());
+    Log.sendTo(Optional.of(log));
     StateFile stateFile = new StateFile(environment.dataDirectory());
     // However the application ends: its last window, its menu, or the end of the user's session.
     Runtime.getRuntime()
@@ -114,7 +117,13 @@ public final class Main {
     Session session = new Session(environment);
     Runtime.getRuntime()
         .addShutdownHook(
-            Thread.ofPlatform().name("orgami-session-end").unstarted(() -> finish(session)));
+            Thread.ofPlatform()
+                .name("orgami-session-end")
+                .unstarted(() -> {
+                  finish(session);
+                  // The last one to have something to say.
+                  log.close();
+                }));
     return new Opening(session, stateFile, stateFile.read());
   }
 
@@ -125,7 +134,7 @@ public final class Main {
       session.closed().toCompletableFuture().get(LONGEST_END.toMillis(), TimeUnit.MILLISECONDS);
     } catch (InterruptedException | ExecutionException | TimeoutException e) {
       // The next start finds in the journal what was cut short.
-      LOG.log(Level.WARNING, "The session did not end: {0}", e.getClass().getName());
+      LOG.warning("The session did not end: {0}", LogValue.type(e));
     }
   }
 
@@ -235,7 +244,7 @@ public final class Main {
 
   /** The toolkit keeps the JVM alive, so a failed start has to end it explicitly. */
   private static void fail(Throwable cause) {
-    LOG.log(Level.ERROR, "Application start failed", cause);
+    LOG.error("Application start failed: {0}", LogValue.trace(cause));
     System.exit(1);
   }
 }

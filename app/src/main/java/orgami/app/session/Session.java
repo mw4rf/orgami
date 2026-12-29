@@ -1,8 +1,6 @@
 package orgami.app.session;
 
 import java.io.IOException;
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -62,6 +60,8 @@ import orgami.store.ChangeDetector;
 import orgami.store.ExportFile;
 import orgami.store.FileContent;
 import orgami.store.FileSnapshot;
+import orgami.store.Log;
+import orgami.store.LogValue;
 import orgami.store.OrgText;
 import orgami.store.Refusal;
 import orgami.store.Retention;
@@ -85,7 +85,7 @@ import orgami.store.WriteCoordinator;
  * else.
  */
 public final class Session implements AutoCloseable {
-  private static final Logger LOG = System.getLogger(Session.class.getName());
+  private static final Log LOG = Log.of(Session.class);
   private static final Duration DAY_CHECK = Duration.ofMinutes(1);
 
   /** How long a change of the preferences must last: an editor may write a file in two steps. */
@@ -345,7 +345,7 @@ public final class Session implements AutoCloseable {
           try {
             outcome = edit(seen, all);
           } catch (IOException e) {
-            LOG.log(Level.WARNING, "The preferences were not written: {0}", e.getMessage());
+            LOG.warning("The preferences were not written: {0}", LogValue.type(e));
             outcome = new EditOutcome.Failed(e.getMessage());
           } finally {
             EditOutcome told = outcome;
@@ -550,7 +550,7 @@ public final class Session implements AutoCloseable {
         known = with(preferencesFile.saveRoots(roots).result(), List.of(), first);
         publishDocument();
       } catch (IOException e) {
-        LOG.log(Level.WARNING, "The preferences were not written: {0}", e.getMessage());
+        LOG.warning("The preferences were not written: {0}", LogValue.type(e));
         known = latest.with(List.of(new SessionProblem(Kind.NOT_SAVED, e.getMessage())));
       }
     }
@@ -958,7 +958,7 @@ public final class Session implements AutoCloseable {
   /** The message of an exception may hold content. */
   private static CalendarOutcome defect(Throwable failure) {
     Throwable cause = failure.getCause() == null ? failure : failure.getCause();
-    LOG.log(Level.ERROR, "The calendar was not exported: {0}", cause.getClass().getName());
+    LOG.error("The calendar was not exported: {0}", LogValue.type(cause));
     return new CalendarOutcome.NotStarted(CalendarOutcome.Reason.DEFECT);
   }
 
@@ -1012,7 +1012,7 @@ public final class Session implements AutoCloseable {
                       .toList()));
     } catch (RuntimeException e) {
       // Its message may hold content.
-      LOG.log(Level.ERROR, "The files could not be indexed: {0}", e.getClass().getName());
+      LOG.error("The files could not be indexed: {0}", LogValue.type(e));
       publish(
           latest
               .with(new Ready())
@@ -1112,7 +1112,7 @@ public final class Session implements AutoCloseable {
    */
   private void fail(Throwable cause) {
     // Its message may hold content.
-    LOG.log(Level.ERROR, "The session failed: {0}", cause.getClass().getName());
+    LOG.error("The session failed: {0}", LogValue.type(cause));
     if (!(latest.phase() instanceof Ready)) {
       publish(
           latest

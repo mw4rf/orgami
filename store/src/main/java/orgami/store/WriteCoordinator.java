@@ -1,6 +1,5 @@
 package orgami.store;
 
-import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -71,7 +70,7 @@ public final class WriteCoordinator {
   /** The key of the refusal to create a file whose text does not end with a newline. */
   public static final String NO_FINAL_NEWLINE = "create.no-final-newline";
 
-  private static final System.Logger LOG = System.getLogger(WriteCoordinator.class.getName());
+  private static final Log LOG = Log.of(WriteCoordinator.class);
   private static final String UNDO = "undo";
   private static final Duration MAINTENANCE = Duration.ofDays(1);
 
@@ -252,7 +251,7 @@ public final class WriteCoordinator {
               } catch (RuntimeException e) {
                 // Every result of a transaction is typed further down: this is about the rest.
                 String name = e.getClass().getName();
-                LOG.log(Level.ERROR, () -> "a defect of the coordinator: " + name);
+                LOG.error("a defect of the coordinator: {0}", LogValue.type(e));
                 value = refusal.apply(new Refusal.Defect(name));
               } catch (Error e) {
                 result.completeExceptionally(e);
@@ -322,7 +321,7 @@ public final class WriteCoordinator {
     } catch (RuntimeException e) {
       // What is submitted next must find the same obstacle as is reported here.
       String name = e.getClass().getName();
-      LOG.log(Level.ERROR, () -> "the start failed: " + name);
+      LOG.error("the start failed: {0}", LogValue.type(e));
       obstacle = Optional.of(new Refusal.Defect(name));
       return StartUp.blocked(obstacle.get());
     }
@@ -335,7 +334,7 @@ public final class WriteCoordinator {
       switch (InstanceLock.acquire(ops, application, clock, processes)) {
         case InstanceLock.Acquired.Held(var process) -> {
           obstacle = Optional.of(new Refusal.OtherInstance(process));
-          LOG.log(Level.WARNING, "another instance is running: nothing will be written");
+          LOG.warning("another instance is running: nothing will be written");
           return StartUp.blocked(obstacle.get());
         }
         case InstanceLock.Acquired.Taken(InstanceLock taken) -> instance = Optional.of(taken);
@@ -404,9 +403,9 @@ public final class WriteCoordinator {
     maintained = clock.instant();
     BackupVault.Pruned backups = vault.prune(retention);
     Journal.Pruned segments = pruneJournal();
-    LOG.log(
-        Level.DEBUG,
-        () -> "removed " + backups.removed() + " backups, " + segments.removed() + " segments");
+    LOG.debug(
+        "removed {0} backups, {1} segments",
+        LogValue.number(backups.removed()), LogValue.number(segments.removed()));
     List<String> failures = new ArrayList<>(backups.failures());
     failures.addAll(segments.failures());
     return failures;
@@ -433,7 +432,7 @@ public final class WriteCoordinator {
           chore(() -> vault.prune(List.of(directory), retention));
         }
       } catch (FileOpsException e) {
-        LOG.log(Level.WARNING, "the backups cannot be listed");
+        LOG.warning("the backups cannot be listed");
       }
       chore(this::pruneJournal);
     });
@@ -446,8 +445,7 @@ public final class WriteCoordinator {
         try {
           part.run();
         } catch (RuntimeException e) {
-          String name = e.getClass().getName();
-          LOG.log(Level.ERROR, () -> "a defect of the maintenance: " + name);
+          LOG.error("a defect of the maintenance: {0}", LogValue.type(e));
         }
       });
     }

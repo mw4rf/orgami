@@ -1,7 +1,6 @@
 package orgami.engine.sync;
 
 import java.io.IOException;
-import java.lang.System.Logger.Level;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -13,10 +12,12 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import orgami.store.Log;
+import orgami.store.LogValue;
 
 /** One synchronisation; see {@link GitSync} for what it promises. */
 final class SyncRun {
-  private static final System.Logger LOG = System.getLogger(GitSync.class.getName());
+  private static final Log LOG = Log.of(GitSync.class);
 
   /** What git leaves in its directory while an operation is not concluded. */
   private static final List<String> UNFINISHED =
@@ -63,7 +64,9 @@ final class SyncRun {
     } catch (GitFailure failure) {
       steps.add(
           new StepResult.Failed(step, failure.reason(), failure.exitCode(), failure.messages()));
-      LOG.log(Level.INFO, "synchronisation stopped at " + step + ": " + failure.reason());
+      LOG.info(
+          "synchronisation stopped at {0}: {1}",
+          LogValue.code(step), LogValue.code(failure.reason()));
       if (failure.reason() == SyncFailure.INTERRUPTED) {
         Thread.currentThread().interrupt();
       }
