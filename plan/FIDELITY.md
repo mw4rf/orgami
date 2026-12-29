@@ -37,6 +37,8 @@ setting changes the written text, both values are covered.
 
 Replace, insert or remove the keyword of the headline.
 
+- Setting the state that the entry already has changes nothing, not even stale cookies of
+  the entries above (the gate requires the target to change).
 - Entering a done state with log done = time: put `CLOSED: [now]` first on the planning line,
   creating the line when absent. An existing `CLOSED` is replaced.
 - The tags of the changed headline are realigned to the tags column; the other headlines are
@@ -359,6 +361,19 @@ and the expected files of every case of the table).
 | `clock-in-existing-lines`, `clock-in-existing-lines-scattered`, `clock-in-existing-logbook-drawer-named`, `clock-cancel-existing-lines` | Moves existing clock lines of the body into the new logbook, reorders them, deletes a blank line; cancelling does not put them back | Leaves existing lines where they are; the new line goes into the logbook; cancelling restores the file |
 | `clock-out-before-start` | Writes a negative duration that is also wrong (`=> -2:55` for 65 minutes) | Refuses |
 | `demote-subtree-empty-headline` | Demotes correctly, then signals an error | Demotes without error |
+| `todo-done-lower-case-planning`, `todo-reopen-lower-case-closed` | `org-todo` does not see a planning line whose words are not in capitals: it writes a second planning line above it, and on reopening leaves the lower-case `closed:` | Refuses the change of state (`UNUSUAL_PLANNING_LINE`): the user puts the line in capitals first (diagnostic `planning-letter-case`) |
+
+orgami's own refusals where no case shows Emacs (M4-T02; each is a refusal, nothing is
+written): a tab before the keyword; a planning line that is irregular (free text it cannot
+keep, an item it reads differently from Emacs); a note whose lines would read as a drawer or
+keyword line; the removal of a planning line when the next line would become one; a
+checkbox look-alike inside a block when cookies are counted; any edit that would move a
+carriage return belonging to its line, or a file ending in a lone carriage return; a date
+when the day names of the preferences cannot be written. Indentation is written as spaces,
+also from 8 columns (Emacs would use tabs by default). New lines in a file with mixed line
+endings get `\n`. `* TODO` without a title becomes `* DONE ` with its trailing space, as Org's
+source has it. To pin by oracle cases: same state with a stale cookie above, indentation of
+8 columns or more, keyword without a title, tab before the keyword.
 
 ## Operations deliberately absent
 

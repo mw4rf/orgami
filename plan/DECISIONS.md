@@ -600,5 +600,17 @@ single list; the documents named hold the detail.
     newer than the file warns and never refuses; orgami takes no lock of its own.
     `SAFETY.md` §7.
 
+23. **The oracle runs Emacs under `en_US.UTF-8`** (times stay in the `C` locale, messages
+    keep plain quotes). Under `C`, Emacs counts one column for a combining mark, which
+    aligned tags too far after a decomposed accent. One expectation changed among 823 cases.
+    `oracle/README.md`.
+24. **State changes**: a planning line not in capitals makes `org-todo`'s replay unsafe
+    (Emacs writes a second planning line): refused. The same state again writes nothing.
+    Indentation is written as spaces. `FIDELITY.md`, F01 and the deviation table.
+25. **Interface**: the theme is orgami's own stylesheet over Modena, without AtlantaFX
+    (DEP-006 stays approved, not in the build). Day names other than `en` need
+    `jdk.localedata` in the runtime image: until M9 settles it, operations refuse to write
+    such a date. Nine shortcuts added to `UI.md` §12.
+
 Later decisions of the run are appended here with the next number.
 
