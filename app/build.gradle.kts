@@ -131,6 +131,10 @@ tasks.test {
     // by a default. HeadlessFx checks it.
     systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.path)
 
+    // What the test of the exact text of the editor reads (orgami.app.editor.text.ExactTextTest).
+    inputs.dir(rootProject.layout.projectDirectory.dir("fixtures")).withPropertyName("fixtures")
+    inputs.dir(rootProject.layout.projectDirectory.dir("oracle/cases")).withPropertyName("oracleCases")
+
     // Images of the interface for whoever reviews it (orgami.app.testing.Snapshots). Declared, so
     // that the tests run again when the images are missing.
     outputs.dir(layout.buildDirectory.dir("snapshots")).withPropertyName("snapshots")
