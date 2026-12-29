@@ -153,7 +153,7 @@ public final class Session implements AutoCloseable {
         }
       });
       workspace.addProgressListener(read -> {
-        if (count.add(read)) {
+        if (count.offer(read)) {
           post(() -> showProgress(this));
         }
       });

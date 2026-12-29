@@ -19,7 +19,7 @@ class LoadingCountTest {
     List<Integer> all = new ArrayList<>();
     Loading shown = new Loading(0, 0);
     for (int read : numbers) {
-      assertTrue(count.add(new Progress(read, total)));
+      assertTrue(count.offer(new Progress(read, total)));
       Loading before = shown;
       shown = count.next(before).orElse(before);
       if (shown != before) {
@@ -36,24 +36,24 @@ class LoadingCountTest {
 
   @Test
   void ofThoseThatWaitTheFurthestIsShown() {
-    assertTrue(count.add(new Progress(1, 5)));
-    assertFalse(count.add(new Progress(3, 5)));
-    assertFalse(count.add(new Progress(2, 5)));
+    assertTrue(count.offer(new Progress(1, 5)));
+    assertFalse(count.offer(new Progress(3, 5)));
+    assertFalse(count.offer(new Progress(2, 5)));
     assertEquals(new Loading(3, 5), count.next(new Loading(0, 5)).orElseThrow());
     // The next one asks again.
-    assertTrue(count.add(new Progress(4, 5)));
+    assertTrue(count.offer(new Progress(4, 5)));
   }
 
   @Test
   void nothingIsShownOverTheContentAndNothingWaitsAfterIt() {
-    assertTrue(count.add(new Progress(1, 5)));
+    assertTrue(count.offer(new Progress(1, 5)));
     assertEquals(Optional.empty(), count.next(new SessionState.Ready()));
-    assertTrue(count.add(new Progress(2, 5)));
+    assertTrue(count.offer(new Progress(2, 5)));
   }
 
   @Test
   void anotherReadingStartsAgain() {
-    assertTrue(count.add(new Progress(0, 7)));
+    assertTrue(count.offer(new Progress(0, 7)));
     assertEquals(new Loading(0, 7), count.next(new Loading(4, 5)).orElseThrow());
   }
 }

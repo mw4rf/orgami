@@ -17,13 +17,13 @@ final class LoadingCount {
    *
    * @return whether {@link #next} must be called for it; otherwise a call is on its way already
    */
-  boolean add(Workspace.Progress progress) {
+  boolean offer(Workspace.Progress progress) {
     return waiting.getAndAccumulate(progress, LoadingCount::further) == null;
   }
 
   /**
    * Returns what to show now, if it is further than what is shown. Called once for each {@link
-   * #add} that asked for it, whatever is shown by then.
+   * #offer} that asked for it, whatever is shown by then.
    */
   Optional<Loading> next(SessionState.Phase shown) {
     Workspace.Progress progress = waiting.getAndSet(null);
