@@ -89,6 +89,7 @@ public final class KeyLayer {
     editor.document().addListener(change -> profile.changed(change));
     editor.setOnHidden((removed, lines) ->
         tell(messages.count(removed ? "editor.hidden.removed" : "editor.hidden.copied", lines)));
+    editor.setOnRefused(() -> tell(messages.text("editor.return.refused")));
     run(profile::start);
   }
 
@@ -286,8 +287,13 @@ public final class KeyLayer {
   // Events
 
   private void pressed(KeyEvent event) {
-    if (editor.isComposing() && event.getCode() == KeyCode.ESCAPE) {
-      // It ends what is composed, not the mode or a command.
+    if (editor.isComposing() && !event.isShortcutDown() && !event.getCode().isModifierKey()) {
+      // The key is for what is composed: the start of a command of several keys would end that.
+      swallowTyped = false;
+      bound = false;
+      if (event.getCode() != KeyCode.ESCAPE) {
+        event.consume();
+      }
       return;
     }
     if (event.getCode().isModifierKey()) {

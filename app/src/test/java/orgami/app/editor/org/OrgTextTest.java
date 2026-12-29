@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -178,6 +179,27 @@ class OrgTextTest {
 
   private int column(Random random, int line) {
     return random.nextInt(document.line(line).length() + 1);
+  }
+
+  /** The mark is no part of the first line: a headline there is one, with its lines below it. */
+  @Test
+  void aByteOrderMarkHidesNoHeadline() {
+    for (String first : List.of("* A", "#+TITLE: t", "- a", "| a | b |")) {
+      load(first + "\nmore\n** B\nmore\n* C\n");
+      List<String> classes = styles().stream().map(LineStyle::classes).map(List::toString).toList();
+      List<OptionalInt> folds = folds();
+      load("\uFEFF" + first + "\nmore\n** B\nmore\n* C\n");
+      assertEquals(classes, styles().stream().map(LineStyle::classes).map(List::toString).toList());
+      assertEquals(folds, folds(), "folds below " + first);
+      assertEquals(
+          first.startsWith("*") ? OptionalInt.of(3) : OptionalInt.empty(), folds.getFirst());
+      replace(1, 0, 1, 0, "x");
+      compare("after a mark");
+    }
+  }
+
+  private List<OptionalInt> folds() {
+    return IntStream.range(0, document.lineCount()).mapToObj(text::lastOfFold).toList();
   }
 
   @Test

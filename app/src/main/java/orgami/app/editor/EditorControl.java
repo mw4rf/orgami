@@ -24,7 +24,6 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.InputMethodEvent;
 import javafx.scene.input.InputMethodHighlight;
@@ -99,6 +98,9 @@ public final class EditorControl extends Region {
 
   /** Told of hidden lines that went with those that were selected: see {@link #tellHidden}. */
   private ObjIntConsumer<Boolean> onHidden = (_, _) -> {};
+
+  /** Runs when an edit was not made: see {@link #refuses}. */
+  private Runnable onRefused = () -> {};
 
   /** Runs after an undo or a redo over a text that came from the file. */
   private Runnable onReloadCrossed = () -> {};
@@ -216,9 +218,19 @@ public final class EditorControl extends Region {
     announcer.accept(AccessibleAttribute.TEXT);
   }
 
-  /** Replaces a range as one step of the undo history; the selection follows the text. */
-  public void replace(TextPoint start, TextPoint end, String replacement) {
-    document.replace(document.clamp(start), document.clamp(end), replacement, selection.get());
+  /**
+   * Replaces a range as one step of the undo history; the selection follows the text.
+   *
+   * @return false if nothing was done, because of a carriage return beside it
+   */
+  public boolean replace(TextPoint start, TextPoint end, String replacement) {
+    TextPoint from = document.clamp(start);
+    TextPoint to = document.clamp(end);
+    if (refuses(from, to, replacement)) {
+      return false;
+    }
+    document.replace(from, to, replacement, selection.get());
+    return true;
   }
 
   /** Hides the lines after {@code header} up to {@code last}. */
@@ -339,6 +351,23 @@ public final class EditorControl extends Region {
     if (hidden > 0) {
       onHidden.accept(removed, hidden);
     }
+  }
+
+  /** Sets what runs when an edit is not made because of a carriage return in the text. */
+  public void setOnRefused(Runnable action) {
+    onRefused = action;
+  }
+
+  /**
+   * A carriage return that is a character of its line goes when the user deletes it, and never
+   * unseen: no edit makes it a part of a line break.
+   */
+  private boolean refuses(TextPoint start, TextPoint end, String text) {
+    boolean refused = document.endsLineWithReturn(start, end, text);
+    if (refused) {
+      onRefused.run();
+    }
+    return refused;
   }
 
   /**
@@ -599,6 +628,9 @@ public final class EditorControl extends Region {
       return false;
     }
     Selection old = selection.get();
+    if (refuses(old.start(), old.end(), text)) {
+      return true;
+    }
     if (!old.isEmpty()) {
       document.seal();
       tellHidden(old.start(), old.end(), true);
@@ -636,7 +668,7 @@ public final class EditorControl extends Region {
           case CHARACTER_FORWARD -> EditKind.ERASING_FORWARD;
           default -> EditKind.OTHER;
         };
-    if (!range.isEmpty()) {
+    if (!range.isEmpty() && !refuses(range.start(), range.end(), "")) {
       place(document.replace(range.start(), range.end(), "", old, kind));
     }
     return true;
@@ -656,10 +688,8 @@ public final class EditorControl extends Region {
     if (selected.isEmpty()) {
       return false;
     }
-    ClipboardContent content = new ClipboardContent();
-    content.putString(document.text(selected.start(), selected.end()).replace("\r\n", "\n"));
     tellHidden(selected.start(), selected.end(), false);
-    return Clipboard.getSystemClipboard().setContent(content);
+    return TextClipboard.put(document.text(selected.start(), selected.end()));
   }
 
   /** Does nothing if the text could not be copied. */
@@ -669,8 +699,9 @@ public final class EditorControl extends Region {
 
   /** Inserts the text of the clipboard; its lines end as the one that they go in. */
   public boolean paste() {
-    String text = isEditable() ? Clipboard.getSystemClipboard().getString() : null;
-    return text != null && !text.isEmpty() && edit(withOwnLineBreaks(text), EditKind.OTHER);
+    Optional<String> text = isEditable() ? TextClipboard.text() : Optional.empty();
+    return text.isPresent()
+        && edit(withOwnLineBreaks(TextClipboard.lines(text.get())), EditKind.OTHER);
   }
 
   private String withOwnLineBreaks(String text) {
@@ -782,7 +813,7 @@ public final class EditorControl extends Region {
         if (several && !clauseCommitted) {
           document.seal();
         }
-        type(withOwnLineBreaks(event.getCommitted()));
+        type(withOwnLineBreaks(event.getCommitted().replace("\r\n", "\n").replace('\r', '\n')));
         clauseCommitted = true;
       }
       composition = next;

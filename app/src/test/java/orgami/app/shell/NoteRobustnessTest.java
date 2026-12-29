@@ -3,11 +3,13 @@ package orgami.app.shell;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -17,6 +19,7 @@ import java.util.stream.Stream;
 import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.InputMethodEvent;
@@ -436,30 +439,377 @@ class NoteRobustnessTest {
     note.assertFile("* a\r\none\r\n\r\nt\nwo\nt\r\nhree\r\nf\nour\nend\n");
   }
 
-  @Test
-  void aCarriageReturnAloneStaysAndItsLineIsNotEdited() {
-    open("* a\nx\ry\nz\n", "", Extent.WHOLE_FILE);
-    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(2, 0)));
-    keys("b");
-    save();
-    note.assertFile("* a\nx\ry\nbz\n");
-    // Beside it, the line is another one than in the file: refused, and nothing is lost.
-    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
-    for (String key : List.of("RET", "b")) {
-      keys(key);
-      HeadlessFx.run(note.workbench.notes()::save);
-      note.awaitSaid("operation.invalid-character");
-      HeadlessFx.waitUntil("not busy", () -> !note.workbench.notes().isBusy());
-      assertTrue(isModified());
-      note.assertFile("* a\nx\ry\nbz\n");
+  private static String style(String text, String kind) {
+    return switch (kind) {
+      case "windows" -> text.replace("\n", "\r\n");
+      case "mixed" -> text.replaceFirst("\n", "\r\n");
+      default -> text;
+    };
+  }
+
+  private String file() {
+    return new String(note.bytes(), StandardCharsets.UTF_8);
+  }
+
+  /** Asks for a save; whether the file has the text now. */
+  private boolean saves() {
+    HeadlessFx.run(note.workbench.notes()::save);
+    HeadlessFx.awaitLayout(note.scene);
+    HeadlessFx.waitUntil("not busy", () -> !note.workbench.notes().isBusy());
+    HeadlessFx.awaitLayout(note.scene);
+    return !isModified();
+  }
+
+  /**
+   * What can be done beside a carriage return that is alone, after "x" and before "y": the keys and
+   * what the text is after them. The file has the text to the byte, or is as it was.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"unix", "windows", "mixed"})
+  void aCarriageReturnAloneGoesOnlyWhenItIsDeleted(String kind) {
+    record Edit(int column, Runnable action, String line, boolean saved) {}
+    String file = style("* a\nx\ry\n- z\n- w\n", kind);
+    open(file, "", Extent.WHOLE_FILE);
+    Runnable paste = () -> HeadlessFx.run(() -> note.control().paste());
+    // After it, a line feed is not put in a file that has them alone.
+    String after = kind.equals("windows") ? "x\r\ny" : "x\ry";
+    List<Edit> edits =
+        List.of(
+            new Edit(0, () -> keys("RET"), "\nx\ry", true),
+            new Edit(1, () -> keys("RET"), "x\n\ry", false),
+            new Edit(2, () -> keys("RET"), after, false),
+            new Edit(3, () -> keys("RET"), "x\ry\n", true),
+            new Edit(1, () -> keys("b"), "xb\ry", false),
+            new Edit(2, () -> keys("b"), "x\rby", false),
+            new Edit(2, paste, kind.equals("windows") ? "x\r\npy" : "x\ry", false),
+            new Edit(1, paste, "x\np\ry", false),
+            new Edit(2, () -> press(KeyCode.DELETE, ""), "x\r", false),
+            new Edit(1, () -> press(KeyCode.DELETE, ""), "xy", true),
+            new Edit(2, () -> press(KeyCode.BACK_SPACE, ""), "xy", true));
+    clipboard("\np");
+    for (int i = 0; i < edits.size(); i++) {
+      Edit edit = edits.get(i);
+      String name = kind + " " + i;
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, edit.column())));
+      edit.action().run();
+      String line = edit.line();
+      boolean refused = kind.equals("windows") ? false : line.equals("x\r") || line.equals("x\ry");
+      if (refused) {
+        assertEquals(file, note.text(), name);
+        assertEquals(note.messages.text("editor.return.refused"), told(), name);
+        assertFalse(isModified(), name);
+        continue;
+      }
+      String typed = note.text();
+      if (kind.equals("windows")) {
+        String own = line.startsWith("x\r\n") ? "x\r\r\n" + line.substring(3) : line;
+        own = own.startsWith("x\r\r\n") ? own : own.replace("\n", "\r\n");
+        assertEquals(file.replace("x\ry", own), typed, name);
+      } else {
+        assertEquals(file.replace("x\ry", line), typed, name);
+      }
+      // The engine refuses any change of a text with one if the file has \r\n.
+      boolean saved = edit.saved() && (!kind.equals("windows") || line.equals("xy"));
+      assertEquals(saved, saves(), name);
+      assertEquals(saved ? typed : file, file(), name);
       undo();
-      assertFalse(isModified());
+      assertEquals(file, note.text(), name + ", undone");
+      if (isModified()) {
+        // It was saved: the line comes back in the file only if it is one that it has.
+        assertEquals(!line.equals("xy"), saves(), name);
+        if (line.equals("xy")) {
+          assertEquals(typed, file(), name);
+          redo();
+          assertFalse(isModified(), name);
+          writeOutside(file);
+          HeadlessFx.waitUntil("text", () -> note.text().equals(file));
+        }
+      }
+      assertEquals(file, file(), name);
     }
-    // Right after it, the two characters are one line break, written as the others of the file.
-    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 2)));
-    keys("RET");
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aCarriageReturnAloneIsCutAndPutBackAsItIs(Keymap keymap) {
+    open("* a\nx\ry\nz\n", keymap(keymap), Extent.WHOLE_FILE);
+    switch (keymap) {
+      case MACOS -> {
+        HeadlessFx.run(() -> note.control().select(new TextPoint(1, 0), new TextPoint(2, 0)));
+        HeadlessFx.run(() -> note.control().cut());
+        HeadlessFx.run(() -> note.control().moveTo(note.control().document().end()));
+        HeadlessFx.run(() -> note.control().paste());
+      }
+      case EMACS -> {
+        HeadlessFx.run(() -> note.control().select(new TextPoint(1, 0), new TextPoint(2, 0)));
+        keys("C-w");
+        HeadlessFx.run(() -> note.control().moveTo(note.control().document().end()));
+        keys("C-y");
+      }
+      case VIM -> {
+        HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 0)));
+        keys("d d p");
+      }
+    }
+    assertEquals("* a\nz\nx\ry\n", note.text());
     save();
-    note.assertFile("* a\nx\ny\nbz\n");
+    note.assertFile("* a\nz\nx\ry\n");
+  }
+
+  private static String visible(String text) {
+    return text.replace("\r", "[CR]").replace("\n", "[LF]");
+  }
+
+  @Test
+  void aYankThatIsRefusedIsNotReplacedByAnOlderOne() {
+    open("* a\nx\ry\nzz\nq\n", keymap(Keymap.EMACS), Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().select(new TextPoint(2, 0), new TextPoint(2, 1)));
+    keys("M-w");
+    HeadlessFx.run(() -> note.control().select(new TextPoint(2, 2), new TextPoint(3, 1)));
+    keys("M-w");
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 2)));
+    keys("C-y");
+    assertEquals(note.messages.text("editor.return.refused"), told());
+    keys("M-y");
+    assertEquals("* a\nx\ry\nzz\nq\n", note.text());
+  }
+
+  /** At random: a save writes what is typed, to the byte, or nothing. */
+  @ParameterizedTest
+  @ValueSource(strings = {"unix", "windows", "mixed"})
+  void aSaveWritesWhatIsTypedOrNothing(String kind) {
+    String file = style("* a\nx\ry\n- z\r!\n- w\n\r\r|\n| c | d\re |\n** b\r t\nq\n", kind);
+    open(file, "", Extent.WHOLE_FILE);
+    List<String> all =
+        List.of(
+            "RET",
+            "RET",
+            "x",
+            "BACK",
+            "DELETE",
+            "M-Up",
+            "M-Down",
+            "C-M-Right",
+            "C-M-Left",
+            "TAB",
+            "M-RET",
+            "D-S-u",
+            "D-S-h",
+            "D-S-k",
+            "CUT",
+            "PASTE",
+            "UNDO",
+            "REDO",
+            "S-Right",
+            "S-Down");
+    Random random = new Random(7);
+    int written = 0;
+    int refused = 0;
+    for (int round = 0; round < 60; round++) {
+      String before = file();
+      StringBuilder pressed = new StringBuilder(kind);
+      for (int i = 0; i < 4; i++) {
+        String key = all.get(random.nextInt(all.size()));
+        HeadlessFx.run(() -> {
+          TextDocument document = note.control().document();
+          if (random.nextInt(4) > 0) {
+            note.control().moveTo(document.pointAt(random.nextInt(document.length() + 1)));
+          }
+        });
+        pressed.append(' ').append(key);
+        String text = note.text();
+        long returns = text.chars().filter(c -> c == '\r').count();
+        switch (key) {
+          case "BACK" -> press(KeyCode.BACK_SPACE, "");
+          case "DELETE" -> press(KeyCode.DELETE, "");
+          case "CUT" -> HeadlessFx.run(() -> note.control().cut());
+          case "PASTE" -> HeadlessFx.run(() -> note.control().paste());
+          case "UNDO" -> undo();
+          case "REDO" -> redo();
+          default -> keys(key);
+        }
+        if (Set.of("RET", "x", "M-Up", "M-Down", "TAB").contains(key)
+            && NoteWindow.fx(() -> note.control().selection().isEmpty())
+            && !kind.equals("mixed")) {
+          assertTrue(
+              note.text().chars().filter(c -> c == '\r').count() >= returns
+                  || note.text().length() < text.length(),
+              "a carriage return less:" + pressed);
+        }
+      }
+      String typed = note.text();
+      if (kind.equals("unix")) {
+        assertFalse(typed.contains("\r\n"), "a line break of two:" + pressed);
+      }
+      if (typed.equals(before)) {
+        continue;
+      }
+      if (saves()) {
+        written++;
+        assertEquals(
+            visible(typed + (typed.endsWith("\n") ? "" : "\n")),
+            visible(file()),
+            "saved:" + pressed);
+      } else {
+        refused++;
+        assertEquals(before, file(), "refused:" + pressed);
+        while (isModified() && NoteWindow.fx(() -> note.control().undo())) {}
+        if (isModified()) {
+          // What was saved in an earlier round was undone: the file is taken again.
+          HeadlessFx.run(() ->
+              note.control().replace(TextPoint.START, note.control().document().end(), before));
+        }
+      }
+    }
+    assertTrue(
+        (written > 5 || kind.equals("windows")) && refused > 5,
+        written + " written, " + refused + " refused");
+  }
+
+  /** Lines that end differently, and what a command does with them. */
+  @Test
+  void aCommandChangesNoEndingInAFileWithBoth() {
+    open("* a\r\nx\n", "", Extent.WHOLE_FILE);
+    List<String> refused = new ArrayList<>();
+    for (int first = 0; first < 2; first++) {
+      for (List<String> command : COMMANDS) {
+        String[] lines = command.getFirst().split("(?<=\n)");
+        StringBuilder mixed = new StringBuilder("#+TITLE: t\r\n#+DATE: d\n");
+        for (int i = 0; i < lines.length; i++) {
+          mixed.append((i + first) % 2 == 0 ? lines[i].replace("\n", "\r\n") : lines[i]);
+        }
+        String name = first + " " + command;
+        String before = mixed.toString().replace(CARET, "");
+        if (isModified()) {
+          HeadlessFx.run(() ->
+              note.control().replace(TextPoint.START, note.control().document().end(), file()));
+        }
+        assertFalse(isModified());
+        writeOutside(before);
+        HeadlessFx.waitUntil("text", () -> note.text().equals(before) && !isModified());
+        HeadlessFx.run(() ->
+            note.control().moveTo(note.control().document().pointAt(caret(mixed.toString()))));
+        run(command.getLast());
+        String after = note.text();
+        assertEndings(before, after, name);
+        if (saves()) {
+          assertEquals(visible(after.endsWith("\n") ? after : after + "\n"), visible(file()), name);
+        } else {
+          refused.add(name + visible(before) + " => " + visible(after));
+        }
+      }
+    }
+    assertEquals(List.of(), refused);
+  }
+
+  /** The lines above and below a change end as before, and the breaks between stay in order. */
+  private static void assertEndings(String before, String after, String name) {
+    List<String> old = List.of(before.split("(?<=\n)"));
+    List<String> now = List.of(after.split("(?<=\n)"));
+    int limit = Math.min(old.size(), now.size());
+    for (int i = 0; i < limit && isSame(old.get(i), now.get(i)); i++) {
+      assertEquals(old.get(i), now.get(i), "line " + i + " of " + name);
+    }
+    for (int i = 1; i <= limit; i++) {
+      String line = old.get(old.size() - i);
+      if (!isSame(line, now.get(now.size() - i))) {
+        break;
+      }
+      assertEquals(line, now.get(now.size() - i), "line " + i + " from the end of " + name);
+    }
+    if (old.size() == now.size() && before.endsWith("\n") == after.endsWith("\n")) {
+      assertEquals(
+          before.replaceAll("[^\r\n]", ""), after.replaceAll("[^\r\n]", ""), "breaks of " + name);
+    }
+  }
+
+  /** But for how they end; a last line without a break is one that may get it. */
+  private static boolean isSame(String old, String now) {
+    return old.endsWith("\n") == now.endsWith("\n")
+        && old.stripTrailing().equals(now.stripTrailing());
+  }
+
+  // --- What is asked first ---------------------------------------------------------
+
+  private Node find(String style) {
+    HeadlessFx.awaitLayout(note.scene);
+    return NoteWindow.fx(() -> note.scene.lookup(style));
+  }
+
+  @Test
+  void whatIsAskedForIsWrittenWithTheEndingsOfTheFile() {
+    for (String newLine : List.of("\n", "\r\n")) {
+      if (note != null) {
+        note.close();
+      }
+      open("* a\none\ntwo\n".replace("\n", newLine), keymap(Keymap.EMACS), Extent.WHOLE_FILE);
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 3)));
+      keys("C-c .");
+      find(".date-popover");
+      note.press("popover.date.set");
+      keys("RET");
+      keys("C-c !");
+      find(".date-popover");
+      note.press("popover.date.set");
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(3, 0)));
+      nameDrawer("NOTES");
+      HeadlessFx.run(
+          () -> note.control().select(new TextPoint(6, 0), note.control().document().end()));
+      nameDrawer("MORE");
+      save();
+      String saved = file().replaceAll("\\d{4}-\\d\\d-\\d\\d \\w+", "DAY");
+      assertEquals(
+          "* a\none<DAY>\n[DAY]\n:NOTES:\n\n:END:\n:MORE:\ntwo\n:END:\n".replace("\n", newLine),
+          saved);
+      // One line without a line break tells nothing of the kind of the file.
+      put("two");
+      nameDrawer("ALL");
+      save();
+      assertEquals(file().replace("\r\n", "\n").replace("\n", newLine), file());
+      assertTrue(file().contains(":ALL:" + newLine));
+    }
+  }
+
+  private void nameDrawer(String name) {
+    note.run(CommandId.INSERT_DRAWER);
+    TextField field = (TextField) find(".sheet .text-field");
+    HeadlessFx.run(() -> field.setText(name));
+    note.press("editor.drawer.insert");
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void whatIsComposedWhileACommandAsksStaysInTheText(boolean committedBefore) {
+    open("* a\nx\n", keymap(Keymap.EMACS), Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
+    // While something is composed, nothing is asked.
+    compose("に", "");
+    keys("C-c");
+    HeadlessFx.run(() -> note.editor().insertTimestamp(true));
+    HeadlessFx.run(() -> note.editor().insertDrawer());
+    assertNull(find(".sheet .text-field"));
+    assertTrue(NoteWindow.fx(() -> note.control().isComposing()));
+    assertNull(find(".date-popover"));
+    compose("", "");
+    note.run(CommandId.INSERT_DRAWER);
+    TextField field = (TextField) find(".sheet .text-field");
+    HeadlessFx.run(() -> field.setText("NOTES"));
+    compose("に", "");
+    if (committedBefore) {
+      compose("", "日");
+    }
+    note.press("editor.drawer.insert");
+    HeadlessFx.awaitLayout(note.scene);
+    assertEquals(note.messages.text("editor.command.changed"), told());
+    assertEquals("NOTES", NoteWindow.fx(field::getText));
+    if (!committedBefore) {
+      assertTrue(NoteWindow.fx(() -> note.control().isComposing()));
+      compose("", "日");
+    }
+    assertEquals("* a\nx日\n", note.text());
+    save();
+    note.assertFile("* a\nx日\n");
   }
 
   @ParameterizedTest
@@ -499,6 +849,91 @@ class NoteRobustnessTest {
     keys("c");
     save();
     note.assertFile("* abc\nx\n");
+  }
+
+  /** Several lines in a line of each kind, of a file that begins with the one or the other. */
+  @ParameterizedTest
+  @EnumSource
+  void whatIsPastedEndsAsTheLineThatItGoesIn(Keymap keymap) {
+    for (boolean returnsFirst : new boolean[] {false, true}) {
+      String one = returnsFirst ? "\r\n" : "\n";
+      String two = returnsFirst ? "\n" : "\r\n";
+      if (note != null) {
+        note.close();
+      }
+      open(
+          "* a" + one + "one" + one + "two" + two + "end" + two, keymap(keymap), Extent.WHOLE_FILE);
+      clipboard("p\nq\r\nr");
+      for (int line : new int[] {2, 1}) {
+        // Vim puts it after the character that the cursor is on.
+        HeadlessFx.run(
+            () -> note.control().moveTo(new TextPoint(line, keymap == Keymap.VIM ? 0 : 1)));
+        switch (keymap) {
+          case MACOS -> HeadlessFx.run(() -> note.control().paste());
+          case EMACS -> keys("C-y");
+          case VIM -> keys("p");
+        }
+      }
+      save();
+      assertEquals(
+          visible(
+              "* a" + one + "op" + one + "q" + one + "rne" + one + "tp" + two + "q" + two + "rwo"
+                  + two + "end" + two),
+          visible(file()));
+    }
+  }
+
+  /** How each line is shown: its styles, and its text with those of its parts. */
+  private List<String> shown() {
+    HeadlessFx.awaitLayout(note.scene);
+    return NoteWindow.fx(() ->
+        NoteWindow.all(note.control())
+            .filter(node -> node.getStyleClass().contains("line") && node.isVisible())
+            .sorted(Comparator.comparingDouble(node -> node.getBoundsInParent().getMinY()))
+            .map(node ->
+                node.getStyleClass()
+                    + NoteWindow.all(node)
+                        .filter(Text.class::isInstance)
+                        .map(Text.class::cast)
+                        .map(text -> text.getStyleClass() + text.getText())
+                        .toList()
+                        .toString())
+            .toList());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "* TODO a|>\nx\n* b\n/TAB/D-S-k",
+        "#+TODO: NEXT | OK\n* NEXT a|>\nx\n/TAB/D-S-k",
+        "- a|>\n  - in\n- b\n* c\n/TAB/M-Down",
+        "| a|> | b |\n| ccc | d |\n* c\n/TAB/M-Down"
+      })
+  void aFirstLineAfterAByteOrderMarkIsAsAnyOther(String sample) {
+    String[] parts = sample.split("/");
+    List<List<String>> seen = new ArrayList<>();
+    for (String mark : List.of("", "\uFEFF")) {
+      if (note != null) {
+        note.close();
+      }
+      open(mark + parts[0].replace(CARET, ""), "", Extent.WHOLE_FILE);
+      List<String> states = new ArrayList<>(shown());
+      for (int i = 1; i < parts.length; i++) {
+        HeadlessFx.run(
+            () -> note.control().moveTo(note.control().document().pointAt(caret(parts[0]))));
+        keys(parts[i]);
+        states.add(state());
+        states.addAll(shownLines());
+        states.addAll(shown());
+      }
+      if (isModified()) {
+        save();
+      }
+      assertEquals(mark + note.text(), file());
+      seen.add(states);
+    }
+    assertEquals(seen.getFirst(), seen.getLast());
+    assertFalse(seen.getFirst().isEmpty());
   }
 
   // --- Long lines ------------------------------------------------------------------

@@ -66,9 +66,9 @@ class TextDocumentTest {
     document.load("a", "\r\n");
     assertEquals("\r\n", document.newLineAt(document.lineCount() - 1));
 
-    assertEquals("x\r\ny\r\nz\r\n", document.withOwnLineBreaks("x\ny\r\nz\r", 0));
+    assertEquals("x\r\ny\r\nz\r", document.withOwnLineBreaks("x\ny\r\nz\r", 0));
     document.load("a\nb");
-    assertEquals("x\ny\nz\n", document.withOwnLineBreaks("x\ny\r\nz\r", 0));
+    assertEquals("x\ny\nz\r", document.withOwnLineBreaks("x\ny\r\nz\r", 0));
   }
 
   private String newLineOf(String text) {

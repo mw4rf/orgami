@@ -35,6 +35,7 @@ import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.TableRow;
 import orgami.orgcore.tree.TimestampNode;
 import orgami.orgcore.tree.Token;
+import orgami.orgcore.tree.TokenKind;
 
 /**
  * Gives the style of the lines of a parsed text. What each character is, {@code org-core} has
@@ -76,11 +77,16 @@ final class LinePainter {
     Ranges ranges = new Ranges();
     List<String> classes = List.of();
     int at = start;
+    int first = start;
     do {
       Deque<Container> path = new ArrayDeque<>();
       Leaf leaf = leafAt(at, path);
-      if (at == start) {
+      if (at == first) {
         classes = lineClasses(path);
+        if (leaf instanceof Token mark && mark.kind() == TokenKind.BYTE_ORDER_MARK) {
+          // The line begins after it.
+          first = leaf.span().end();
+        }
       }
       paint(leaf, path.peek(), line, new Span(at, Math.min(end, leaf.span().end())), ranges);
       at = leaf.span().end();

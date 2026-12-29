@@ -42,6 +42,7 @@ import orgami.app.views.OutlinePage;
 import orgami.app.views.ReadOnlyTexts;
 import orgami.app.write.DateDraft;
 import orgami.engine.editing.lists.ListCommands;
+import orgami.engine.editing.structure.EditResult;
 import orgami.engine.editing.structure.StructureCommands;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
@@ -484,7 +485,8 @@ public final class OrgEditor {
         return;
       }
       control.requestFocus();
-      if (control.document().revision() == revision) {
+      // What an input method composes meanwhile is a change too, and is never interrupted.
+      if (control.document().revision() == revision && !isComposing()) {
         command.run();
       } else {
         layer.tell(messages.text("editor.command.changed"));
@@ -556,39 +558,59 @@ public final class OrgEditor {
   private void take(Answer answer) {
     switch (answer) {
       case Answer.Edits(List<TextEdit> edits, var after) -> {
-        if (!edits.isEmpty()) {
-          replace(edits);
+        if (edits.isEmpty()) {
+          select(control.text(), after);
+        } else {
+          String result = new EditResult.Edits(edits, after).apply(control.text());
+          if (replace(edits, result)) {
+            select(result, after);
+          }
         }
-        TextDocument document = control.document();
-        control.select(document.pointAt(after.anchor()), document.pointAt(after.caret()));
       }
       case Answer.Refused(String message) -> layer.tell(messages.text(message));
       case Answer.NothingToDo _, Answer.Asks _ -> {}
     }
   }
 
+  /** Selects what a command answers; the lines may end otherwise than in its result. */
+  private void select(String result, orgami.engine.editing.structure.Selection after) {
+    control.select(pointAt(result, after.anchor()), pointAt(result, after.caret()));
+  }
+
+  private static TextPoint pointAt(String text, int offset) {
+    int line = (int) text.chars().limit(offset).filter(c -> c == '\n').count();
+    return new TextPoint(line, offset - text.lastIndexOf('\n', offset - 1) - 1);
+  }
+
   /**
    * Makes the edits of a command as one step, and as one change: a list of thousands of items may
    * have an edit in each, and every change has the styles computed again. What was folded stays so,
    * unless the command has changed something in it.
+   *
+   * @param result the text after the edits
+   * @return false if the editor does not make them
    */
-  private void replace(List<TextEdit> edits) {
+  private boolean replace(List<TextEdit> edits, String result) {
     TextDocument document = control.document();
     KeptFolds folds = new KeptFolds(document, edits);
     String text = document.text();
     int start = edits.getFirst().start();
     int end = edits.getLast().end();
-    StringBuilder changed = new StringBuilder();
-    int covered = start;
-    for (TextEdit edit : edits) {
-      changed.append(text, covered, edit.start()).append(edit.replacement());
-      covered = edit.end();
+    String wanted = result;
+    if (MixedEndings.isMixed(text)) {
+      wanted = MixedEndings.restore(text, result);
+      // With the break of the last line, which may be another one.
+      int lineFeed = text.indexOf('\n', end);
+      end = lineFeed < 0 ? text.length() : lineFeed + 1;
     }
-    changed.append(text, covered, end);
+    String changed = wanted.substring(start, wanted.length() - (text.length() - end));
     TextPoint from = document.pointAt(start);
     TextPoint to = document.pointAt(end);
-    document.asOneStep(() -> control.replace(from, to, changed.toString()));
-    mode.foldUnchanged(folds.hidden(document, from.after(changed.toString())));
+    if (!control.replace(from, to, changed)) {
+      return false;
+    }
+    mode.foldUnchanged(folds.hidden(document, from.after(changed)));
+    return true;
   }
 
   // --- The text in the file is another one -----------------------------------
@@ -690,7 +712,8 @@ public final class OrgEditor {
       // A last line without a line break has no next one that it could end at.
       TextPoint end =
           now + removed < document.lineCount() ? new TextPoint(now + removed, 0) : document.end();
-      control.replace(new TextPoint(now, 0), end, text.toString());
+      // Not by the editor, which does not make every edit of a user: this is what the file has.
+      document.replace(new TextPoint(now, 0), end, text.toString(), control.selection());
       old += removed;
       now += added;
     }

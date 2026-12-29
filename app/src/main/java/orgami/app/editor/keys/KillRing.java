@@ -3,8 +3,7 @@ package orgami.app.editor.keys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
+import orgami.app.editor.TextClipboard;
 
 /**
  * The texts that were killed or copied by keys, the last one first; the first of them is the
@@ -76,10 +75,10 @@ final class KillRing {
   /** The text to yank. */
   Optional<Clip> current() {
     if (onClipboard) {
-      String there = Clipboard.getSystemClipboard().getString();
-      if (there != null && !there.isEmpty() && !there.equals(seen)) {
+      String there = TextClipboard.text().orElse(seen);
+      if (there != null && !there.equals(seen)) {
         seen = there;
-        String text = there.replace("\r\n", "\n").replace('\r', '\n');
+        String text = TextClipboard.lines(there);
         push(new Clip(text, text.endsWith("\n")));
       }
     }
@@ -97,11 +96,9 @@ final class KillRing {
 
   private void put(String text) {
     if (onClipboard) {
-      ClipboardContent content = new ClipboardContent();
-      content.putString(text);
-      Clipboard.getSystemClipboard().setContent(content);
+      TextClipboard.put(text);
       // Whatever is there now is older than the text, also when it was refused.
-      seen = Clipboard.getSystemClipboard().getString();
+      seen = TextClipboard.text().orElse(null);
     }
   }
 }

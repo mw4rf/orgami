@@ -86,8 +86,9 @@ final class Kills {
       ring.add(new Clip(text, false));
     }
     editor.tellHidden(start, end, true);
-    editor.replace(start, end, "");
-    editor.moveTo(start);
+    if (editor.replace(start, end, "")) {
+      editor.moveTo(start);
+    }
     last = Last.KILL;
   }
 
@@ -124,7 +125,9 @@ final class Kills {
 
   private void insertYanked(TextPoint end, Clip clip) {
     String text = Lines.own(document, clip.text(), yankStart.line());
-    editor.replace(yankStart, end, text);
+    if (!editor.replace(yankStart, end, text)) {
+      return;
+    }
     yankEnd = yankStart.after(text);
     editor.moveTo(yankEnd);
     last = Last.YANK;

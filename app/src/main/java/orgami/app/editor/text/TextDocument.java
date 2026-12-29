@@ -169,9 +169,19 @@ public final class TextDocument {
 
   /** A text from elsewhere, with the line breaks that go in a line of this document. */
   public String withOwnLineBreaks(String other, int line) {
-    String plain = other.replace("\r\n", "\n").replace('\r', '\n');
-    String own = newLineAt(line);
-    return own.equals("\n") ? plain : plain.replace("\n", own);
+    return other.replace("\r\n", "\n").replace("\n", newLineAt(line));
+  }
+
+  /**
+   * Whether a replacement would put a {@code \n} right after a carriage return that is a character
+   * of its line. The two would be one line break in the file, and the character gone.
+   */
+  public boolean endsLineWithReturn(TextPoint start, TextPoint end, String replacement) {
+    String after = lines.get(end.line()).whole().substring(end.column());
+    boolean returnBefore =
+        start.column() > 0 && lines.get(start.line()).whole().charAt(start.column() - 1) == '\r';
+    return returnBefore && (replacement.isEmpty() ? after : replacement).startsWith("\n")
+        || replacement.endsWith("\r") && after.startsWith("\n");
   }
 
   /** A number that changes with the text. */
