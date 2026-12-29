@@ -157,6 +157,38 @@ class LogFileTest {
     }
   }
 
+  @Test
+  void aLongLineIsCutAndTheNextOneIsWhole() throws IOException {
+    String start = START + "INFO orgami.x.Y: ";
+    try (LogFile log = log(LogFile.MAX_SIZE)) {
+      log.accept(Level.INFO, "orgami.x.Y", "x".repeat(8_000 - start.length()));
+      log.accept(Level.INFO, "orgami.x.Y", "x".repeat(20_000));
+      write(log, 0, 1);
+      String cut = start + "x".repeat(8_000 - start.length());
+      assertEquals(List.of(cut, cut, line(0)), log.tail(5).join());
+      assertEquals(
+          cut + "\n" + cut + "\n" + line(0) + "\n", Files.readString(logs().resolve("orgami.log")));
+    }
+  }
+
+  /** It has a file of its own, and takes no more names than another line. */
+  @Test
+  void aLineLargerThanAFileIsWrittenOnce() throws IOException {
+    int size = line(0).length() + 1;
+    try (LogFile log = log(2 * size)) {
+      write(log, 0, 2);
+      log.accept(Level.INFO, "orgami.x.Y", "x".repeat(3 * size));
+      write(log, 2, 4);
+
+      assertEquals(List.of("orgami.1.log", "orgami.2.log", "orgami.log"), logFiles(log));
+      assertLines("orgami.2.log", 0, 2);
+      assertEquals(
+          List.of(START + "INFO orgami.x.Y: " + "x".repeat(3 * size)),
+          Files.readAllLines(logs().resolve("orgami.1.log")));
+      assertLines("orgami.log", 2, 4);
+    }
+  }
+
   /** A disk that is full, or a directory that takes no file: one word on the console, no more. */
   @Test
   void aLogThatCannotBeWrittenIsSaidOnceAndStopsNothing() throws IOException {

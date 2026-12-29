@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +17,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
@@ -226,6 +230,30 @@ class DiagnosticActionsTest {
     });
     String text = copied("Diagnostic copié dans le presse-papiers");
     assertHas(text, "language: french", "todo: default sequences=1 keywords=2", "files: 0");
+  }
+
+  /** The first of them are in the file that has just got another name. */
+  @Test
+  void theLogIsThatOfTheLastTwoHundredLines() throws IOException {
+    show(files.session(Optional.empty()), Messages.load(Language.ENGLISH));
+    String start = "2026-12-02T09:00:00.000Z INFO orgami.x.Y: line ";
+    String first =
+        IntStream.range(100, 250).mapToObj(i -> start + i + "\n").collect(Collectors.joining());
+    Path logs = Files.createDirectories(files.data().resolve("logs"));
+    // As full as it can be, so that the next line starts another file.
+    Files.writeString(
+        logs.resolve("orgami.log"), "x".repeat(1_000_000 - first.length() - 1) + "\n" + first);
+    IntStream.range(250, 350)
+        .forEach(i -> eventful.log().accept(Level.INFO, "orgami.x.Y", "line " + i));
+
+    String text = copied("Diagnostics copied to the clipboard");
+    assertTrue(Files.exists(logs.resolve("orgami.1.log")));
+    assertEquals(
+        IntStream.range(150, 350).mapToObj(i -> "line " + i).toList(),
+        text.substring(text.indexOf("[log]\n") + 6)
+            .lines()
+            .map(line -> line.substring(line.indexOf(": ") + 2))
+            .toList());
   }
 
   /** Only the last ones are kept, however many there are. */
