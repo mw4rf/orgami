@@ -5,6 +5,7 @@ import static orgami.app.editor.KeyStroke.Modifier.SHIFT;
 import static orgami.app.editor.KeyStroke.Modifier.SHORTCUT;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -387,6 +388,8 @@ final class VimProfile extends Profile {
           change((from, n) -> edits.replaceCharacters(from, times(n), key));
         }
       }
+      case "<", ">" ->
+          layer.bound(List.of(before, key)).ifPresent(action -> action.perform(editor));
       default -> object(key, before.equals("a"));
     }
     return false;
@@ -440,6 +443,10 @@ final class VimProfile extends Profile {
       case "r" -> {
         waiting = "r";
         return true;
+      }
+      case "<", ">" -> {
+        waiting = layer.begins(List.of(key)) ? key : "";
+        return !waiting.isEmpty();
       }
       case "u" -> undo(times(total()));
       case "." -> repeat();

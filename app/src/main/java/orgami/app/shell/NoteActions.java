@@ -1,14 +1,18 @@
 package orgami.app.shell;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.util.Duration;
 import orgami.app.command.CommandId;
@@ -18,6 +22,7 @@ import orgami.app.note.CopyBelow;
 import orgami.app.note.DiscardSheet;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
+import orgami.app.note.TextCommand;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SyncState;
@@ -142,6 +147,7 @@ final class NoteActions {
       Messages messages,
       EntryActions actions,
       SessionState state,
+      Clock clock,
       Runnable close) {
     this.window = window;
     this.writer = writer;
@@ -154,6 +160,8 @@ final class NoteActions {
     editor.setOnSave(this::save);
     editor.setOnClose(close);
     editor.setOnEdit(this::edited);
+    editor.setQuestions(actions.questions(clock));
+    implementTextCommands();
     editor.focusedProperty().addListener((_, _, _) -> showSteps());
     window
         .commands()
@@ -176,6 +184,27 @@ final class NoteActions {
             leaveWindow();
           }
         });
+  }
+
+  /** The commands of the menu that change the text, while it has the keyboard. */
+  private void implementTextCommands() {
+    Map<CommandId, Runnable> commands = new EnumMap<>(CommandId.class);
+    commands.put(CommandId.CYCLE_STATE, editor::cycleState);
+    commands.put(CommandId.INSERT_TIMESTAMP, () -> editor.insertTimestamp(true));
+    commands.put(CommandId.INSERT_DRAWER, editor::insertDrawer);
+    Map.of(
+            CommandId.TOGGLE_CHECKBOX, TextCommand.TOGGLE_CHECKBOX,
+            CommandId.TOGGLE_HEADING, TextCommand.TOGGLE_HEADING,
+            CommandId.INSERT_PROPERTIES, TextCommand.INSERT_PROPERTY_DRAWER,
+            CommandId.INSERT_ROW, TextCommand.INSERT_ROW,
+            CommandId.DELETE_ROW, TextCommand.DELETE_ROW,
+            CommandId.INSERT_COLUMN, TextCommand.INSERT_COLUMN,
+            CommandId.DELETE_COLUMN, TextCommand.DELETE_COLUMN,
+            CommandId.INSERT_RULE, TextCommand.INSERT_RULE)
+        .forEach((id, command) -> commands.put(id, () -> editor.run(command)));
+    ObservableBooleanValue available = editor.takesCommands();
+    String reason = messages.text("palette.reason.no-text");
+    commands.forEach((id, action) -> window.commands().on(id, action, available, reason));
   }
 
   private void edited() {

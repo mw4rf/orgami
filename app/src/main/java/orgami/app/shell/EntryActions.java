@@ -1,6 +1,8 @@
 package orgami.app.shell;
 
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +33,9 @@ import orgami.app.model.InspectorModel;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
+import orgami.app.note.DrawerSheet;
 import orgami.app.note.OrgEditor;
+import orgami.app.note.Questions;
 import orgami.app.session.SessionState;
 import orgami.app.views.BackupSheet;
 import orgami.app.views.InspectorPane;
@@ -39,6 +43,7 @@ import orgami.app.views.WriteBanners;
 import orgami.app.views.WriteTexts;
 import orgami.app.work.Background;
 import orgami.app.write.Change;
+import orgami.app.write.DateDraft;
 import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
@@ -48,6 +53,7 @@ import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
+import orgami.engine.operations.When;
 import orgami.engine.settings.KeywordSequence;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.text.Span;
@@ -590,12 +596,13 @@ final class EntryActions {
 
   private NoteSheet noteSheet(
       Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
+    return noteSheet(question, entry.info().title(), answer);
+  }
+
+  private NoteSheet noteSheet(
+      Question question, String about, Consumer<Optional<NoteInput>> answer) {
     return new NoteSheet(
-        messages,
-        messages.text(key(question)),
-        entry.info().title(),
-        question != Question.NOTE,
-        answer);
+        messages, messages.text(key(question)), about, question != Question.NOTE, answer);
   }
 
   private Node refusedNote(
@@ -619,13 +626,56 @@ final class EntryActions {
   }
 
   private Node confirmSheet(Question question, SelectedEntry entry, Consumer<Boolean> answer) {
+    return confirmSheet(question, entry.info().title(), answer);
+  }
+
+  private Node confirmSheet(Question question, String about, Consumer<Boolean> answer) {
     return new ConfirmSheet(
         messages.text(key(question)),
-        entry.info().title(),
+        about,
         messages.text("repetition.many.text"),
         messages.text("repetition.many.yes"),
         messages.text("note.cancel"),
         answer);
+  }
+
+  /** What the commands ask in a text that is edited. */
+  Questions questions(Clock clock) {
+    return new Questions() {
+      @Override
+      public LocalDateTime now() {
+        return LocalDateTime.now(clock);
+      }
+
+      @Override
+      public void askNote(Question question, String about, Consumer<NoteInput> answer) {
+        EntryActions.this.<Optional<NoteInput>>open(
+            given -> given.ifPresent(answer), given -> noteSheet(question, about, given));
+      }
+
+      @Override
+      public void confirm(Question question, String about, Runnable yes) {
+        EntryActions.this.<Boolean>open(
+            given -> {
+              if (given) {
+                yes.run();
+              }
+            },
+            given -> confirmSheet(question, about, given));
+      }
+
+      @Override
+      public void askDate(
+          String about, Optional<DateDraft> old, Node place, Consumer<When> answer) {
+        popover.pickTimestamp(about, old, place, answer);
+      }
+
+      @Override
+      public void askDrawer(Consumer<String> answer) {
+        EntryActions.this.<Optional<String>>open(
+            given -> given.ifPresent(answer), given -> new DrawerSheet(messages, given));
+      }
+    };
   }
 
   /** Shows a sheet, which closes with its answer. */

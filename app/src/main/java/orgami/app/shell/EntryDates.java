@@ -29,6 +29,7 @@ import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
@@ -91,6 +92,27 @@ final class EntryDates implements DateEditor, DatePicker {
                   case Chosen(DateDraft wish) -> Optional.of(wish.planned());
                   case Removed _ -> Optional.empty();
                 }));
+  }
+
+  /**
+   * Lets the user choose the date of a timestamp in a text that is edited.
+   *
+   * @param old the one that is there, if there is one
+   */
+  void pickTimestamp(String about, Optional<DateDraft> old, Node place, Consumer<When> picked) {
+    if (open.get() || window.sheets().openProperty().get()) {
+      return;
+    }
+    DateDraft draft = old.orElseGet(() -> DateDraft.on(state.get().today()));
+    open(
+        new Request(
+            Kind.TIMESTAMP, about, draft, false, false, false, true, "", _ -> Optional.empty()),
+        place,
+        answer -> {
+          if (answer instanceof Chosen(DateDraft wish)) {
+            picked.accept(wish.when(Optional.empty()));
+          }
+        });
   }
 
   private static Kind kind(PlanningKeyword which) {

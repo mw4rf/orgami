@@ -202,6 +202,7 @@ public final class Workbench {
             messages,
             actions,
             state,
+            session.clock(),
             this::closeNote);
     RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
     this.list = new ListPage(background, messages, handler);

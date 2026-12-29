@@ -38,7 +38,14 @@ class CommandsTest {
           CommandId.COPY_DIAGNOSTICS,
           CommandId.SHOW_DIAGNOSTICS,
           CommandId.SHOW_LAST_CHANGE,
-          CommandId.SHOW_BACKUPS);
+          CommandId.SHOW_BACKUPS,
+          CommandId.INSERT_DRAWER,
+          CommandId.INSERT_PROPERTIES,
+          CommandId.INSERT_ROW,
+          CommandId.DELETE_ROW,
+          CommandId.INSERT_COLUMN,
+          CommandId.DELETE_COLUMN,
+          CommandId.INSERT_RULE);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {

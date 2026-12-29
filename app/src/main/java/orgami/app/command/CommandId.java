@@ -40,6 +40,19 @@ public enum CommandId {
   CLOCK_CANCEL(""),
   TAGS("Cmd-Shift-T"),
 
+  // In the text of the note editor
+  TOGGLE_CHECKBOX("Cmd-Shift-U"),
+  TOGGLE_HEADING("Cmd-Shift-H"),
+  CYCLE_STATE("Cmd-Shift-K"),
+  INSERT_TIMESTAMP("Cmd-;"),
+  INSERT_DRAWER(""),
+  INSERT_PROPERTIES(""),
+  INSERT_ROW(""),
+  DELETE_ROW(""),
+  INSERT_COLUMN(""),
+  DELETE_COLUMN(""),
+  INSERT_RULE(""),
+
   SHOW_DAY("Cmd-1"),
   SHOW_WEEK("Cmd-2"),
   SHOW_MONTH("Cmd-3"),

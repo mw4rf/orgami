@@ -5,7 +5,10 @@ import static orgami.app.editor.KeyStroke.Modifier.CONTROL;
 import static orgami.app.editor.KeyStroke.Modifier.SHIFT;
 import static orgami.app.editor.KeyStroke.Modifier.SHORTCUT;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javafx.scene.input.KeyCode;
 import orgami.app.editor.EditorAction;
@@ -34,6 +37,9 @@ final class EmacsProfile extends Profile {
 
   /** After C-x. */
   private boolean prefix;
+
+  /** The keys of a command added by {@link KeyLayer#bind} that is not complete, C-c first. */
+  private final List<String> sequence = new ArrayList<>();
 
   /** While something is searched, else null. */
   private IncrementalSearch search;
@@ -100,12 +106,12 @@ final class EmacsProfile extends Profile {
 
   @Override
   String pending() {
-    return prefix ? "C-x" : "";
+    return prefix ? "C-x" : String.join(" ", sequence);
   }
 
   @Override
   boolean takesText() {
-    return prefix || search != null;
+    return prefix || search != null || !sequence.isEmpty();
   }
 
   @Override
@@ -120,6 +126,7 @@ final class EmacsProfile extends Profile {
   @Override
   void cancel() {
     prefix = false;
+    sequence.clear();
     marking = false;
     if (search != null) {
       endSearch();
@@ -143,8 +150,11 @@ final class EmacsProfile extends Profile {
   @Override
   boolean pressed(KeyStroke stroke) {
     kills.nextCommand();
-    if (search != null) {
-      return pressedInSearch(stroke);
+    if (search != null && pressedInSearch(stroke)) {
+      return true;
+    }
+    if (!sequence.isEmpty()) {
+      return pressedInSequence(stroke);
     }
     if (prefix) {
       prefix = false;
@@ -164,15 +174,52 @@ final class EmacsProfile extends Profile {
       quit();
       return true;
     }
-    return false;
+    return stroke.modifiers().contains(CONTROL)
+        && layer.begins(List.of(name(stroke)))
+        && goOn(name(stroke));
   }
 
-  /** A dead key after C-x. */
+  private boolean pressedInSequence(KeyStroke stroke) {
+    if (stroke.modifiers().contains(SHORTCUT)) {
+      sequence.clear();
+      return false;
+    }
+    String name = name(stroke);
+    // Any other key is told by the character that it types, wherever the keyboard has it.
+    return !name.isEmpty() && goOn(name);
+  }
+
+  /** The name of a key that writes nothing; empty for the others. */
+  private String name(KeyStroke stroke) {
+    if (stroke.modifiers().contains(CONTROL) && !stroke.modifiers().contains(ALT)) {
+      return "C-" + stroke.key().getName().toLowerCase(Locale.ROOT);
+    }
+    if (stroke.key() == KeyCode.ENTER) {
+      return "RET";
+    }
+    boolean writes = !keys.containsKey(stroke) && stroke.key() != KeyCode.ESCAPE;
+    return writes ? "" : stroke.key().getName();
+  }
+
+  /** Runs the command that a key completes, waits for the next key, or forgets them all. */
+  private boolean goOn(String key) {
+    sequence.add(key);
+    List<String> typed = List.copyOf(sequence);
+    if (!layer.begins(typed)) {
+      sequence.clear();
+      layer.bound(typed).ifPresent(action -> action.perform(editor));
+    }
+    return true;
+  }
+
+  /** A character of a sequence or of a search, or a dead key after C-x. */
   @Override
   void typed(String character) {
     if (search != null) {
       search.type(character);
       showSearch();
+    } else if (!sequence.isEmpty()) {
+      goOn(character);
     } else {
       prefix = false;
     }
@@ -225,6 +272,7 @@ final class EmacsProfile extends Profile {
 
   private void quit() {
     prefix = false;
+    sequence.clear();
     hideRegion();
   }
 
@@ -294,6 +342,7 @@ final class EmacsProfile extends Profile {
     } else {
       boolean command =
           keys.containsKey(stroke)
+              || layer.isBound(stroke)
               || stroke.modifiers().contains(SHORTCUT)
               // With Alt, it writes a character on some keyboards.
               || (stroke.modifiers().contains(CONTROL) && !stroke.modifiers().contains(ALT));

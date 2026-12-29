@@ -6,11 +6,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -35,12 +39,23 @@ import orgami.app.i18n.Messages;
 import orgami.app.session.SessionState;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.ReadOnlyTexts;
+import orgami.app.write.DateDraft;
+import orgami.engine.editing.lists.ListCommands;
+import orgami.engine.editing.structure.StructureCommands;
+import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.Outcome.Question;
+import orgami.engine.operations.Refusal;
+import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody.Extent;
+import orgami.engine.operations.ToggleCheckbox.Change;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.edit.LineDiff;
+import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.timestamp.DateStamp;
+import orgami.orgcore.timestamp.OrgTimestamp;
 import orgami.orgcore.tree.Document;
 import orgami.store.FileSnapshot;
 
@@ -51,6 +66,14 @@ import orgami.store.FileSnapshot;
  */
 public final class OrgEditor {
   private static final String STYLESHEET = "/orgami/app/note/note.css";
+
+  /** A date in the text, whole or not: the engine says what can be done with it. */
+  private static final Pattern DATE = Pattern.compile("[<\\[]\\d{4}-\\d{2}-\\d{2}[^>\\]]*[>\\]]");
+
+  /** An item with a box; the engine says whether it is one. */
+  private static final Pattern BOX =
+      Pattern.compile(
+          "(?:[ \\t]*(?:[-+]|[0-9A-Za-z]+[.)])|[ \\t]+\\*)[ \\t]+(?:\\[@[^\\]]*\\][ \\t]+)?(\\[[ Xx-]\\])");
 
   private final Messages messages;
   private final EditorControl control;
@@ -73,6 +96,13 @@ public final class OrgEditor {
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
+  private Questions questions;
+
+  /** Changes each time that another text is opened: an answer that comes later is not for it. */
+  private int opening;
+
+  /** Where the text and the caret were after the last change of state, or null. */
+  private Cycled cycled;
 
   /** Where a text was refused, or null; it follows the text. */
   private Mark refused;
@@ -83,7 +113,8 @@ public final class OrgEditor {
     layer = new KeyLayer(control, messages);
     mode = OrgMode.install(layer, this::settings);
     layer.setOnSave(() -> onSave.run());
-    bindKeys(layer);
+    CommandKeys.bind(layer, new Keys());
+    control.setClickTaker(this::clicked);
 
     control
         .document()
@@ -143,13 +174,6 @@ public final class OrgEditor {
     }
   }
 
-  /**
-   * Where the commands of the text will be given their keys: those of the structure, of lists, of
-   * tables and of links. It is called once, when the editor is made; what is bound here works in
-   * every key map (see {@link KeyLayer#bind}).
-   */
-  private static void bindKeys(KeyLayer keys) {}
-
   private static String stylesheet() {
     URL url = OrgEditor.class.getResource(STYLESHEET);
     if (url == null) {
@@ -172,6 +196,11 @@ public final class OrgEditor {
     onClose = action;
   }
 
+  /** Sets what answers the questions of the commands. */
+  public void setQuestions(Questions asked) {
+    questions = asked;
+  }
+
   /** Sets what is told of each change of the text. */
   public void setOnEdit(Runnable action) {
     onEdit = action;
@@ -183,6 +212,7 @@ public final class OrgEditor {
   public void open(Passage opened, SessionState state) {
     clearNotice();
     passage = opened;
+    opening++;
     follow(state);
     mode.setSettings(this::settings);
     control.load(opened.text(), opened.newLine());
@@ -195,6 +225,7 @@ public final class OrgEditor {
   public void forget() {
     clearNotice();
     passage = null;
+    opening++;
     control.load("");
     layer.reset();
     compare();
@@ -286,11 +317,244 @@ public final class OrgEditor {
     return writable.get();
   }
 
+  /** Whether the commands of the text may run: it has the keyboard, and can be written. */
+  public ObservableBooleanValue takesCommands() {
+    return control.focusedProperty().and(writable);
+  }
+
   private void compare() {
     modified.set(
         passage != null
             && (control.document().length() != passage.text().length()
                 || !control.text().equals(passage.text())));
+  }
+
+  // --- The commands of the text ----------------------------------------------
+
+  /** The place of the last change of state: another one there goes on from it. */
+  private record Cycled(long revision, Selection selection) {}
+
+  private final class Keys implements CommandKeys.Commands {
+    @Override
+    public boolean run(TextCommand command) {
+      return isComposing() || maySay(command::on);
+    }
+
+    @Override
+    public void runHere(TextCommand command) {
+      OrgEditor.this.run(command);
+    }
+
+    @Override
+    public void cycleState() {
+      OrgEditor.this.cycleState();
+    }
+
+    @Override
+    public void insertTimestamp(boolean active) {
+      OrgEditor.this.insertTimestamp(active);
+    }
+
+    @Override
+    public void insertDrawer() {
+      OrgEditor.this.insertDrawer();
+    }
+  }
+
+  /** Runs a command at the caret or on what is selected, and says so if it cannot. */
+  public void run(TextCommand command) {
+    say(command::on);
+  }
+
+  /** Gives the entry of the caret its next state. */
+  public void cycleState() {
+    boolean again =
+        cycled != null
+            && cycled.equals(new Cycled(control.document().revision(), control.selection()));
+    cycleState(again, new NoteInput.Unasked(), Repetition.CONTINUE);
+  }
+
+  private void cycleState(boolean again, NoteInput note, Repetition repetition) {
+    long before = control.document().revision();
+    Optional<Question> question =
+        say(input ->
+            input.keyword((text, selection) ->
+                StructureCommands.cycleKeyword(
+                    text, selection, again, questions.now(), note, repetition)));
+    if (question.isPresent()) {
+      int asked = opening;
+      if (question.get() == Question.MANY_REPETITIONS) {
+        questions.confirm(
+            question.get(),
+            title(),
+            () -> goOn(asked, () -> cycleState(again, note, Repetition.CONTINUE_FAR)));
+      } else {
+        questions.askNote(
+            question.get(),
+            title(),
+            given -> goOn(asked, () -> cycleState(again, given, repetition)));
+      }
+    } else if (control.document().revision() != before) {
+      cycled = new Cycled(control.document().revision(), control.selection());
+    }
+  }
+
+  /** Asks for a date, and writes it at the caret or in place of the one that is there. */
+  public void insertTimestamp(boolean active) {
+    if (!isReady()) {
+      return;
+    }
+    TextPoint caret = control.selection().caret();
+    int asked = opening;
+    questions.askDate(
+        title(),
+        dateAt(control.document().line(caret.line()), caret.column()),
+        control.caretPlace(),
+        when ->
+            goOn(
+                asked,
+                () ->
+                    say(input ->
+                        input.structure((text, selection) ->
+                            StructureCommands.timestamp(text, selection, active, when)))));
+  }
+
+  /** The date that a place of a line is in or next to, for the question to start from. */
+  private static Optional<DateDraft> dateAt(String line, int column) {
+    Matcher date = DATE.matcher(line);
+    while (date.find()) {
+      if (date.start() <= column && column <= date.end()) {
+        return OrgTimestamp.parse(date.group())
+            .flatMap(stamp -> stamp instanceof DateStamp one ? Optional.of(one) : Optional.empty())
+            .flatMap(stamp -> stamp.date().toLocalDate().map(day -> DateDraft.of(stamp, day)));
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Asks for a name, and writes a drawer at the caret or around the lines that are selected. */
+  public void insertDrawer() {
+    if (!isReady()) {
+      return;
+    }
+    int asked = opening;
+    questions.askDrawer(name ->
+        goOn(
+            asked,
+            () ->
+                say(input -> {
+                  Answer answer =
+                      input.structure((text, selection) ->
+                          StructureCommands.insertDrawer(text, selection, name));
+                  // The words of the operation are about the drawer of the log.
+                  return answer.equals(new Answer.Refused(Refusal.INVALID_DRAWER_NAME.key()))
+                      ? new Answer.Refused("editor.drawer.invalid")
+                      : answer;
+                })));
+  }
+
+  /** Checks or unchecks the box that is clicked; the caret stays where it is in the text. */
+  private boolean clicked(TextPoint point) {
+    Matcher item = BOX.matcher(control.document().line(point.line()));
+    if (!item.lookingAt()
+        || point.column() <= item.start(1)
+        || point.column() >= item.end(1)
+        || !isReady()) {
+      return false;
+    }
+    int offset = control.document().offsetOf(point);
+    return maySay(input ->
+        input.atCaret().list(list -> ListCommands.toggleCheckboxAt(list, offset, Change.TOGGLE)));
+  }
+
+  /** Runs what waited for an answer, unless its text has gone meanwhile. */
+  private void goOn(int asked, Runnable command) {
+    if (asked == opening) {
+      control.requestFocus();
+      command.run();
+    }
+  }
+
+  private boolean isComposing() {
+    return control.isComposing();
+  }
+
+  /** Whether the text can be changed now: what an input method composes is never interrupted. */
+  private boolean isReady() {
+    return passage != null && control.isEditable() && !isComposing();
+  }
+
+  /** Runs a command that the user has asked for by name. Returns what it asks first, if so. */
+  private Optional<Question> say(Function<CommandInput, Answer> command) {
+    if (!isReady()) {
+      return Optional.empty();
+    }
+    Answer answer = command.apply(input());
+    if (answer instanceof Answer.NothingToDo) {
+      layer.tell(messages.text("editor.command.nothing"));
+    }
+    take(answer);
+    return answer instanceof Answer.Asks(Question question)
+        ? Optional.of(question)
+        : Optional.empty();
+  }
+
+  /** Runs a command of a key that may mean something else; false if it does. */
+  private boolean maySay(Function<CommandInput, Answer> command) {
+    if (!isReady()) {
+      return false;
+    }
+    Answer answer = command.apply(input());
+    take(answer);
+    return !(answer instanceof Answer.NothingToDo);
+  }
+
+  private CommandInput input() {
+    TextDocument document = control.document();
+    Selection selection = control.selection();
+    return new CommandInput(
+        passage,
+        document.text(),
+        new orgami.engine.editing.structure.Selection(
+            document.offsetOf(selection.anchor()), document.offsetOf(selection.caret())),
+        preferences);
+  }
+
+  private void take(Answer answer) {
+    switch (answer) {
+      case Answer.Edits(List<TextEdit> edits, var after) -> {
+        if (!edits.isEmpty()) {
+          replace(edits);
+        }
+        TextDocument document = control.document();
+        control.select(document.pointAt(after.anchor()), document.pointAt(after.caret()));
+      }
+      case Answer.Refused(String message) -> layer.tell(messages.text(message));
+      case Answer.NothingToDo _, Answer.Asks _ -> {}
+    }
+  }
+
+  /**
+   * Makes the edits of a command as one step, and as one change: a list of thousands of items may
+   * have an edit in each, and every change has the styles computed again. What was folded stays so.
+   */
+  private void replace(List<TextEdit> edits) {
+    TextDocument document = control.document();
+    KeptFolds folds = new KeptFolds(document, edits);
+    String text = document.text();
+    int start = edits.getFirst().start();
+    int end = edits.getLast().end();
+    StringBuilder changed = new StringBuilder();
+    int covered = start;
+    for (TextEdit edit : edits) {
+      changed.append(text, covered, edit.start()).append(edit.replacement());
+      covered = edit.end();
+    }
+    changed.append(text, covered, end);
+    TextPoint from = document.pointAt(start);
+    TextPoint to = document.pointAt(end);
+    document.asOneStep(() -> control.replace(from, to, changed.toString()));
+    mode.foldAgain(folds.headers(document, from.after(changed.toString())));
   }
 
   // --- The text in the file is another one -----------------------------------

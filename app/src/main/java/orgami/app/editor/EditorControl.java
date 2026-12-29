@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -17,6 +18,7 @@ import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -83,6 +85,9 @@ public final class EditorControl extends Region {
 
   /** What the help of the control says of the line of the caret: see {@link #tellFold}. */
   private String foldAtCaret = "";
+
+  /** Asked where a click of the primary button goes; it may take the click. */
+  private Predicate<TextPoint> clickTaker = _ -> false;
 
   /** After a key that did something: the character that it types must not go in the text. */
   private boolean swallowTyped;
@@ -298,6 +303,25 @@ public final class EditorControl extends Region {
       }
       requestLayout();
     }
+  }
+
+  /**
+   * Sets what gets a click of the primary button without modifiers before the caret does, such as a
+   * box to check. It answers whether it has used it; the caret then stays.
+   */
+  public void setClickTaker(Predicate<TextPoint> taker) {
+    clickTaker = taker;
+  }
+
+  boolean takesClick(TextPoint point) {
+    return clickTaker.test(point);
+  }
+
+  /** Brings the caret in view, and returns what is drawn there, to open something beside it. */
+  public Node caretPlace() {
+    viewport.followCaret();
+    viewport.refresh();
+    return viewport.caretNode();
   }
 
   // Selection
@@ -689,6 +713,11 @@ public final class EditorControl extends Region {
     }
     showOrHideCaret();
     viewport.followCaret();
+  }
+
+  /** Whether an input method has a text that is not committed yet. */
+  public boolean isComposing() {
+    return !composition.isEmpty();
   }
 
   private static Composition compositionOf(InputMethodEvent event) {

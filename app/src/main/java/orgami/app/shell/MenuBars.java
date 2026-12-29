@@ -61,6 +61,19 @@ final class MenuBars {
                     CommandId.OPEN_IN_EDITOR),
                 List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL)),
             menus.menu(
+                "menu.format",
+                List.of(CommandId.TOGGLE_CHECKBOX, CommandId.TOGGLE_HEADING, CommandId.CYCLE_STATE),
+                List.of(
+                    CommandId.INSERT_TIMESTAMP,
+                    CommandId.INSERT_DRAWER,
+                    CommandId.INSERT_PROPERTIES),
+                List.of(
+                    CommandId.INSERT_ROW,
+                    CommandId.DELETE_ROW,
+                    CommandId.INSERT_COLUMN,
+                    CommandId.DELETE_COLUMN,
+                    CommandId.INSERT_RULE)),
+            menus.menu(
                 "menu.view",
                 List.of(
                     CommandId.SHOW_DAY,

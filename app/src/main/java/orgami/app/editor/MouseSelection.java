@@ -73,6 +73,15 @@ final class MouseSelection {
       return;
     }
     Place place = viewport.placeAt(event.getX(), event.getY());
+    boolean plain =
+        !(event.isShiftDown()
+            || event.isAltDown()
+            || event.isControlDown()
+            || event.isShortcutDown());
+    if (plain && editor.takesClick(place.point())) {
+      origin = null;
+      return;
+    }
     unit =
         switch (event.getClickCount()) {
           case 0, 1 -> Unit.CHARACTER;

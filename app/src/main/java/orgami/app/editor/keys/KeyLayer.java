@@ -1,8 +1,11 @@
 package orgami.app.editor.keys;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
@@ -32,6 +35,8 @@ public final class KeyLayer {
   private final PromptBar prompt = new PromptBar();
   private final KillRing ring = new KillRing(true);
   private final Map<KeyStroke, EditorAction> bindings = new LinkedHashMap<>();
+  private final Map<Keymap, Map<List<String>, EditorAction>> sequences =
+      new EnumMap<>(Keymap.class);
   private final ReadOnlyObjectWrapper<KeyMode> mode =
       new ReadOnlyObjectWrapper<>(this, "mode", KeyMode.TEXT);
   private final ReadOnlyStringWrapper pending = new ReadOnlyStringWrapper(this, "pending", "");
@@ -51,6 +56,11 @@ public final class KeyLayer {
   /** After a key that is done with: the character that it types is dropped. */
   private boolean swallowTyped;
 
+  /**
+   * Whether the line under the text is a message of {@link #tell}, which the next key takes away.
+   */
+  private boolean told;
+
   /** After a key of the table, which decides about its character itself. */
   private boolean bound;
 
@@ -65,6 +75,7 @@ public final class KeyLayer {
     editor.addEventFilter(
         MouseEvent.MOUSE_PRESSED,
         event -> {
+          forgetTold();
           run(profile::mousePressed);
         });
     editor
@@ -118,12 +129,39 @@ public final class KeyLayer {
 
   /**
    * Adds a command to the keys of every profile and every mode. If it answers false, the key does
-   * what it does in the profile.
+   * what was bound to it later, and at last what it does in the profile.
    */
   public void bind(KeyStroke stroke, EditorAction action) {
-    bindings.put(stroke, action);
+    bindings.merge(stroke, action, OrElse::new);
     given = null;
     refresh();
+  }
+
+  /**
+   * Adds a command to several keys of one profile, one after the other: in Emacs after {@code C-c},
+   * in the normal mode of Vim after {@code <} or {@code >}. The profile keeps the keys whatever the
+   * command answers.
+   *
+   * @param keys apart by blanks: the character that a key types, {@code C-t} for a letter with
+   *     Control, {@code RET} for Enter
+   */
+  public void bind(Keymap where, String keys, EditorAction action) {
+    sequences.computeIfAbsent(where, _ -> new HashMap<>()).put(List.of(keys.split(" ")), action);
+  }
+
+  /**
+   * Shows a message under the text until the next key or click: why a command was not possible, for
+   * instance.
+   */
+  public void tell(String message) {
+    show(message);
+    told = true;
+  }
+
+  private void forgetTold() {
+    if (told) {
+      show("");
+    }
   }
 
   /** What {@code :w} does in Vim, and C-x C-s in Emacs. */
@@ -164,12 +202,29 @@ public final class KeyLayer {
 
   /** Shows a line under the text: what is being searched, or a message; empty for none. */
   void show(String text) {
+    told = false;
     prompt.setText(text);
     editor.setFooter(text.isEmpty() ? null : prompt);
   }
 
   String shown() {
     return prompt.getText();
+  }
+
+  /** The command bound to a sequence of keys of the profile that is in use. */
+  Optional<EditorAction> bound(List<String> keys) {
+    return Optional.ofNullable(sequences.getOrDefault(keymap, Map.of()).get(keys));
+  }
+
+  /** Whether some longer sequence of the profile in use starts with these keys. */
+  boolean begins(List<String> keys) {
+    return sequences.getOrDefault(keymap, Map.of()).keySet().stream()
+        .anyMatch(all -> all.size() > keys.size() && all.subList(0, keys.size()).equals(keys));
+  }
+
+  /** Whether a command was added to a key. */
+  boolean isBound(KeyStroke stroke) {
+    return bindings.containsKey(stroke);
   }
 
   /** Makes a command that brings the editor up to date with the state of the profile. */
@@ -231,6 +286,7 @@ public final class KeyLayer {
     if (event.getCode().isModifierKey()) {
       return;
     }
+    forgetTold();
     KeyStroke stroke = KeyStroke.of(event);
     run(() -> swallowTyped = profile.pressed(stroke));
     bound = !swallowTyped && editor.keys().action(stroke).isPresent();

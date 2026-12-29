@@ -91,6 +91,41 @@ public final class Passage {
     return source().lineEndings().style() == LineEndings.Style.CRLF ? "\r\n" : "\n";
   }
 
+  /**
+   * What the commands of the structure read besides the text: the file around it, as it was read.
+   *
+   * @param before the file up to {@code head}
+   * @param head the headline of an entry that is edited with its child entries, with its planning
+   *     line and its drawers: a part of the entry that the editor does not show. Empty for another
+   *     extent
+   * @param after the file after the text
+   */
+  record Surroundings(String before, String head, String after) {
+    /** Describes the sizes only: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Surroundings[" + before.length() + ", " + head.length() + ", " + after.length() + "]";
+    }
+  }
+
+  Surroundings surroundings() {
+    String all = source().text();
+    Span place = ReplaceBody.span(file(), entry, extent);
+    String after = all.substring(place.end());
+    return switch (extent) {
+      // Nothing is before them but a byte order mark, which is no line.
+      case WHOLE_FILE, BEFORE_FIRST_HEADLINE -> new Surroundings("", "", after);
+      case SECTION -> new Surroundings(all.substring(0, place.start()), "", after);
+      case SUBTREE -> {
+        int start = entry().orElseThrow().entry().span().start();
+        String head = all.substring(start, place.start());
+        // The last headline of a file may have no line break: the text begins below it.
+        String end = head.endsWith("\n") ? "" : newLine();
+        yield new Surroundings(all.substring(0, start), head + end, after);
+      }
+    };
+  }
+
   /** The change that puts another text in its place. */
   ReplaceBody replacement(String after) {
     return new ReplaceBody(extent, ReplaceBody.body(file(), entry, extent), after);

@@ -20,6 +20,11 @@ public enum KeyMode {
     return message;
   }
 
+  /** Whether a character that is typed goes in the text. */
+  public boolean writes() {
+    return this == TEXT || this == INSERT;
+  }
+
   public boolean isVisual() {
     return this == VISUAL || this == VISUAL_LINE;
   }
