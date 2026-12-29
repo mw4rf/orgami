@@ -227,6 +227,10 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `tags-width-tab-in-title` | F04 | A tab in the title reaches the next multiple of eight. |
 | `tags-width-typographic` | F04 | Typographic characters: apostrophe, dash, ellipsis, euro, no-break space. |
 | `tags-width-wide` | F04 | A CJK character takes two columns, in the title and in the tags. |
+| `tags-width-keycap` | F04 | A key is a digit, a selector and a combining key: one column, unlike other emoji. |
+| `tags-width-keycap-bare` | F04 | The same without the selector. |
+| `tags-width-text-selector` | F04 | A heart with the selector of the text form takes two columns. |
+| `tags-width-skin-tone` | F04 | A skin tone after a sign that has none is an emoji of its own. |
 | `schedule-adapt-indentation` | F05 | Date given: format.adapt_indentation = true: the new line is indented. |
 | `schedule-add` | F05 | Date given: a planning line is created under the headline. |
 | `schedule-add-indented-line` | F05 | Date given: an indented planning line keeps its indentation. |

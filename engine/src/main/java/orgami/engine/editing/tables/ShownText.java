@@ -37,19 +37,6 @@ final class ShownText {
               + "(?:\\[(.+?)\\])?\\]",
           Pattern.DOTALL);
 
-  /**
-   * What takes two columns together: two flag letters, the flag of a region, or a pictograph with a
-   * selector, a skin tone or others joined to it.
-   */
-  private static final Pattern EMOJI =
-      Pattern.compile(
-          "[\\x{1F1E6}-\\x{1F1FF}]{2}"
-              + "|\\x{1F3F4}[\\x{E0020}-\\x{E007E}]+\\x{E007F}"
-              + "|(?![0-9#*])(?:\\p{IsEmoji_Modifier_Base}\\p{IsEmoji_Modifier}"
-              + "|\\p{IsEmoji}[\\uFE0E\\uFE0F]|\\p{IsExtended_Pictographic}(?=\\u200D"
-              + "\\p{IsExtended_Pictographic}))"
-              + "(?:\\u200D\\p{IsExtended_Pictographic}[\\uFE0F\\p{IsEmoji_Modifier}]?)*+");
-
   /** The scripts whose marks were compared with Emacs, which joins them to the letter before. */
   private static final Set<Character.UnicodeScript> MARKED =
       Set.of(
@@ -190,7 +177,7 @@ final class ShownText {
   }
 
   private void show(int from, int to) {
-    Matcher emoji = EMOJI.matcher(text).region(from, to);
+    Matcher emoji = DisplayWidth.EMOJI.matcher(text).region(from, to);
     int at = from;
     while (emoji.find()) {
       characters(at, emoji.start());

@@ -22,12 +22,19 @@ public final class DisplayWidth {
       Pattern.compile(
           "\\[\\[((?:[^\\[\\]\\\\]|\\\\(?:\\\\\\\\)*[\\[\\]]|\\\\+[^\\[\\]])+)\\](?:\\[(.+?)\\])?\\]");
 
-  /** Two flag letters, a key, or a pictograph with a selector, a skin tone or joined ones. */
-  private static final Pattern EMOJI =
+  /**
+   * What takes two columns together: two flag letters, the flag of a region, or a pictograph with a
+   * selector, a skin tone or others joined to it. A key ({@code tags-width-keycap}) is no such
+   * sequence, nor is a skin tone after a sign that takes none ({@code tags-width-skin-tone}).
+   */
+  public static final Pattern EMOJI =
       Pattern.compile(
-          "[\\x{1F1E6}-\\x{1F1FF}]{2}|[0-9#*]\\uFE0F?\\u20E3"
-              + "|\\p{IsExtended_Pictographic}(?:[\\uFE0F\\p{IsEmoji_Modifier}]"
-              + "|\\u200D\\p{IsExtended_Pictographic})+");
+          "[\\x{1F1E6}-\\x{1F1FF}]{2}"
+              + "|\\x{1F3F4}[\\x{E0020}-\\x{E007E}]+\\x{E007F}"
+              + "|(?![0-9#*])(?:\\p{IsEmoji_Modifier_Base}\\p{IsEmoji_Modifier}"
+              + "|\\p{IsEmoji}[\\uFE0E\\uFE0F]|\\p{IsExtended_Pictographic}(?=\\u200D"
+              + "\\p{IsExtended_Pictographic}))"
+              + "(?:\\u200D\\p{IsExtended_Pictographic}[\\uFE0F\\p{IsEmoji_Modifier}]?)*+");
 
   /** First and last characters without width, from {@code char-width-table} of Emacs 32. */
   private static final int[] ZERO = {
