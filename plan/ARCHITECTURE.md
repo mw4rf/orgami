@@ -74,12 +74,14 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   and its editor, which returns new text and never writes a file (M2-T01). `toml` is our
   own positioned tree behind `TomlSyntax`; `toml.tomlj` is the only package that names the
   library (DEP-012).
-- `Settings`: effective Org settings per file = preferences merged with in-file keywords
-  (`CONFIG.md`).
+- `settings`: effective Org settings per file = preferences merged with in-file keywords
+  (`CONFIG.md`); `SettingsReader.syntax(path, text)` is what `store` calls to parse a file.
+- `properties`: typed values of properties (`CONFIG.md` §6).
 - `operations`: one class per operation of `FIDELITY.md`, each a pure function returning an
   `EditPlan`.
 - `EntryRef` and its resolution (`SAFETY.md` §5).
-- `index`: ID index, tag and keyword indices, category resolution, backlinks.
+- `index`: the meaning of each entry (state, priority, own and inherited tags, category,
+  properties), ID index, tag and keyword indices, backlinks; rebuilt file by file.
 - `agenda`: occurrence computation (scheduled, deadline with warning period, plain
   timestamps, repeaters, closed), day and range queries, list definitions.
 - `search`: query language (keyword, tag, category, property, date, text) compiled to

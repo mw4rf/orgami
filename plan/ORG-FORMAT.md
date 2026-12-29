@@ -230,7 +230,8 @@ Unresolved links are shown as such and never rewritten.
   comment blocks, comments, verbatim and links are not occurrences; the `ARCHIVE` tag and
   `COMMENT` hide the subtree.
 - **Archived, commented**: the `ARCHIVE` tag and the `COMMENT` keyword hide an entry from
-  lists by default.
+  lists by default. The file tag `ARCHIVE` hides the whole file from the agenda, but its
+  entries are not archived.
 
 Semantics never loosens syntax: an entry "done" by keyword but without `CLOSED`, and a
 `CLOSED` earlier than `SCHEDULED`, are valid and are displayed as found (both occur in the

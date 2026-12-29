@@ -163,6 +163,11 @@ values = ["draft", "review", "final"]
 Values that do not match the declared type are displayed as text with a notice and are never
 rewritten.
 
+Rules settled at M2-T05: an undeclared property with a `NAME_ALL` list is an enumeration;
+`NAME_ALL` wins over the values of the preferences, and `:ETC` leaves the list open. A
+duration is written `H:MM`, never in days. An unchanged value keeps its text. `Effort` is a
+duration and `LAST_REPEAT` a date without declaration.
+
 ## 7. Agenda, queries and views
 
 ```toml
@@ -350,10 +355,11 @@ told so by the documentation, not surprised by the files.
 
 | Diagnostic | Trigger |
 |---|---|
-| Probable undeclared keyword | First word of a headline in capitals, at least three letters, repeated in the workspace, not a keyword |
-| Unknown tag | Tag absent from the persistent list and from `#+TAGS:` |
+| Probable undeclared keyword | First word of a headline in capitals, at least three letters, repeated in the workspace, not a keyword. An acronym that starts several headings is reported too (three in the demo file): the diagnostic is information only, and M2-T11 decides how a word is dismissed |
+| Unknown tag | Tag absent from the persistent list and from `#+TAGS:`; nothing is reported when no tag list exists at all, and `ARCHIVE` is exempt |
+| Setup file ignored | A `#+SETUPFILE:` line (`ORG-FORMAT.md` §7) |
 | Invalid typed property | Value not matching its declared type |
-| Duplicate ID | Same `:ID:` on two entries |
+| Duplicate ID | Same `:ID:` on two entries, or on an entry and a file |
 | Day name mismatch | Day abbreviation that is not the configured locale's name for that date (information only) |
 | Planning-shaped line in body | `ORG-FORMAT.md` §3 |
 | Unknown preference key | Key not recognised by this version |
