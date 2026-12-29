@@ -1,0 +1,14 @@
+* Plan
+** One
+*** New :a:
+    SCHEDULED: <2024-02-29 Thu>
+    :PROPERTIES:
+    :K:        v
+    :A:
+    :END:
+  Text.
+    - item
+
+          eight
+	six
+*** Two

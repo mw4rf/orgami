@@ -196,7 +196,7 @@ class PreferencesReaderTest {
                         Map.of("Depth", "low"),
                         "Line one\n",
                         Optional.of(Position.LAST_CHILD)),
-                    plainTemplate("Diary", new Target.InDateTree("diary.txt")),
+                    plainTemplate("Diary", new Target.InDateTree("diary.txt", List.of("Log"))),
                     plainTemplate("Here", new Target.UnderSelected()),
                     plainTemplate("Anywhere", new Target.Asked()))),
             new RefilePreferences(

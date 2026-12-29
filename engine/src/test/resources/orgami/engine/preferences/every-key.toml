@@ -131,7 +131,7 @@ position = "last-child"
 
 [[capture.template]]
 name = "Diary"
-target = { datetree = "diary.txt" }
+target = { datetree = "diary.txt", outline = ["Log"] }
 
 [[capture.template]]
 name = "Here"

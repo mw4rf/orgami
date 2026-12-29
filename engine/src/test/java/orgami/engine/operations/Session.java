@@ -114,6 +114,7 @@ final class Session implements AutoCloseable {
           case EnsureId _ -> true;
           case SetProperty set -> set.key().equalsIgnoreCase(Identifiers.KEY);
           case DeleteProperty delete -> delete.key().equalsIgnoreCase(Identifiers.KEY);
+          case InsertHeading heading -> heading.place() instanceof InsertHeading.Place.Below;
           default -> false;
         };
     return identifier

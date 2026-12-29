@@ -126,6 +126,9 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 | `StampText` | a timestamp of the file taken apart, its cookies kept as written: to move it |
 | `DateRecord` | the records of a changed or removed date |
 | `Statistics` | counts for the cookies above; `SetState.updateAbove` writes them |
+| `HeadingPlace` | a new heading at a place, with the blank lines that each command of Emacs writes or deletes around it: `capture`, `createHeading` (date trees), `insertAfter`, `insertAbove`, `insertBelow`, then `write` |
+| `EntryLines` | the lines and the structure of an entry that is not in the file yet, as `org-capture` fills and shifts them |
+| `OutlinePaths`, `DateTree`, `HeadingLevels` | a heading by its titles; a day of a date tree and what is missing of it; the levels of children, with `#+STARTUP: odd` too |
 | `Lines`, `InheritedText` | line ends, indentation; inherited properties |
 
 `HeadlineTest` and `PlanningAndLogTest` try them on named cases of F03, F04, F05, F06, F08 and F15.

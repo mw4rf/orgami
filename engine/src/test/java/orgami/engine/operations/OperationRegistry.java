@@ -30,6 +30,7 @@ final class OperationRegistry {
           new F08Cases(), //
           new F09Cases(), //
           new F10Cases(), //
+          new F11Cases(), //
           new F12Cases(), //
           new F13Cases(), //
           new F14Cases(), //

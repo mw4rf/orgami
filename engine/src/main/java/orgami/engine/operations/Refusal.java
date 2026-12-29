@@ -96,6 +96,16 @@ public enum Refusal {
   UNUSUAL_TIMESTAMP,
   /** The name of the drawer for records is not one that a drawer can have. */
   INVALID_DRAWER_NAME,
+  /** The heading under which the new entry goes is not in the file. */
+  TARGET_NOT_FOUND,
+  /** Several headings have the titles of the target. */
+  SEVERAL_TARGETS,
+  /** The text of the new entry would be read as something else, such as its planning line. */
+  BODY_READ_DIFFERENTLY,
+  /** The heading would cut a block, a drawer or the lines under a headline in two. */
+  HEADING_CUTS_TEXT,
+  /** The command of Org would fail there, or write the heading at the end of a line of text. */
+  NO_LINE_FOR_HEADING,
   /**
    * A statistics cookie to update is in something that this version does not read as Org does: a
    * caption, a formula, a dynamic block.
@@ -167,7 +177,10 @@ public enum Refusal {
   DESTINATION_NOT_FOUND,
   /** The entry, or one that it contains, is no longer the text that was copied elsewhere. */
   ENTRY_CHANGED_SINCE_COPY,
-  /** The text is to be indented again, and a line of it would lose characters. */
+  /**
+   * The text is to be indented again, and a line of it would lose characters, or has a part that
+   * Org indents in a way that this version does not follow.
+   */
   UNUSUAL_INDENTATION;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */

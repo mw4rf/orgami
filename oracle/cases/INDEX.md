@@ -543,6 +543,50 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `capture-datetree-end-of-year` | F11 | The last minute of the year. |
 | `capture-first-child-blank-always-spaced` | F11 | blank_before_new_entry = always and a blank line that is there: Emacs deletes it and adds none. |
 | `capture-last-child-blank-always-spaced` | F11 | The same, last-child. |
+| `heading-start-of-headline-first-of-file` | F11 | At the start of the first headline of the file, a blank line above the next one: auto writes a blank line at the start of the file. |
+| `heading-end-of-parent-top-level` | F11 | Prefix C-u C-u on an entry without parent: after its own subtree. |
+| `heading-end-of-parent-spaced` | F11 | Prefix C-u C-u: auto looks above the parent, not above the entry. |
+| `heading-before-first-headline-close` | F11 | From the text above the first headline without blank line: one is left after the new heading. |
+| `heading-before-first-headline-two-blanks` | F11 | From the text above the first headline, two blank lines there. |
+| `heading-before-first-headline-blank-always` | F11 | blank_before_new_entry = always and no blank line there: Emacs writes the heading at the end of the line above, which is no headline then. |
+| `heading-file-without-headline-blank-always` | F11 | The same in a file without headline. |
+| `heading-file-without-headline-blank-end` | F11 | Blank lines at the end of a file without headline are deleted. |
+| `heading-child-skipped-level` | F11 | org-insert-subheading above a child two levels lower: that child goes under the new heading. |
+| `heading-child-respect-content-spaced` | F11 | org-insert-subheading with C-u and blank lines around the entries. |
+| `heading-child-without-text-spaced` | F11 | org-insert-subheading on an entry without text, blank lines around the entries. |
+| `heading-todo-child` | F11 | org-insert-todo-subheading with org-insert-heading-respect-content: the last child, but the cookies are counted before the heading becomes one. |
+| `capture-top-level-tags` | F11 | At the top level the tags are not aligned: they are one space after the title. |
+| `capture-adapt-indentation` | F11 | adapt_indentation: planning line and drawer are indented under the title, the text moves by one column for each level. |
+| `capture-adapt-indentation-top-level` | F11 | adapt_indentation at the top level: nothing is indented. |
+| `capture-adapt-indentation-deep` | F11 | adapt_indentation, two levels lower. |
+| `capture-adapt-indentation-body-headline` | F11 | adapt_indentation with a headline in the text. |
+| `capture-title-cookie` | F11 | Cookies in the title of the new entry are filled. |
+| `capture-title-cookie-checkboxes` | F11 | Cookies in the title count the checkboxes of the text. |
+| `capture-body-cookie` | F11 | What looks like a cookie in the text is replaced too. |
+| `capture-empty-title-keyword` | F11 | An empty title after a keyword. |
+| `capture-empty-title-tags` | F11 | An empty title between a keyword and tags. |
+| `capture-empty-title-top-level` | F11 | An empty title between a keyword and tags, at the top level. |
+| `capture-path-letter-case` | F11 | A heading is found whatever the letter case of its title. |
+| `capture-path-with-cookie` | F11 | A heading is found without the cookies at both ends of its title. |
+| `capture-first-child-skipped-level` | F11 | The first child is two levels lower than its parent: Emacs puts it under the new entry. |
+| `capture-top-level-first-skipped-level` | F11 | The first headline is not of the first level: Emacs puts it under the new entry. |
+| `capture-top-level-first-blank-start` | F11 | Blank lines at the start of the file: auto leaves one. |
+| `capture-blank-lines-of-spaces` | F11 | Lines that only have spaces are blank lines; spaces at the end of a line stay. |
+| `capture-top-level-last-blank-always-spaced` | F11 | blank_before_new_entry = always at the end of a file that ends in a blank line: it is deleted and none is added. |
+| `capture-body-headline-tags` | F11 | The tags of a headline in the text are aligned when it is shifted. |
+| `capture-body-headline-tags-top-level` | F11 | They stay as they are at the top level. |
+| `capture-priority` | F11 | Keyword, priority, title and tags. |
+| `capture-title-tab` | F11 | A tab in the title becomes spaces, counted from the start of the line before the shift. |
+| `capture-datetree-year-in-title` | F11 | A year, a month or a day is found anywhere in a title. |
+| `capture-datetree-under-heading-odd` | F11 | #+STARTUP: odd, a date tree under a heading. |
+| `capture-datetree-year-before-spaced` | F11 | The year is created at the start of a file with blank lines between the headlines. |
+| `capture-datetree-year-before-preamble-spaced` | F11 | The same below a keyword line. |
+| `capture-datetree-day-before-spaced` | F11 | The day is created directly under its month, before a later one, with blank lines between the headlines. |
+| `capture-datetree-day-before-spaced-last` | F11 | The same, the later day being the last headline. |
+| `capture-datetree-blank-always-following` | F11 | blank_before_new_entry = always: year, month and day are created before another headline. |
+| `capture-datetree-blank-always-under-heading` | F11 | The same under a heading that another one follows. |
+| `capture-datetree-month-exists-elsewhere` | F11 | A month outside its year, and a year without months. |
+| `capture-datetree-blank-start` | F11 | A date tree is created in a file that only has blank lines. |
 | `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
 | `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
 | `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |

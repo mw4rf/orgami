@@ -187,7 +187,7 @@ priorities.default = "D"            | 1:22: priorities.default: D is not between
 [[capture.template]]/name = "T"/target = {} | 3:10: capture.template[0].target: expected one of file, datetree, selected and ask
 [[capture.template]]/name = "T"/target = { ask = true, file = "f" } | 3:10: capture.template[0].target: expected one of file, datetree, selected and ask
 [[capture.template]]/name = "T"/target = { ask = false } | 3:18: capture.template[0].target.ask: expected true; leave the key out otherwise
-[[capture.template]]/name = "T"/target = { datetree = "f", outline = [] } | 3:38: capture.template[0].target.outline: only a file has an outline
+[[capture.template]]/name = "T"/target = { selected = true, outline = [] } | 3:39: capture.template[0].target.outline: only a file and a date tree have an outline
 """)
   void contradiction(String text, String expected) {
     assertErrors(text, expected);
