@@ -259,6 +259,6 @@ subscripts and superscripts, inline code and calls, export snippets.
 | V-04 | Fuzzy link resolution order | M8-T05, oracle |
 | V-05 | Effect of `#+TODO:` lines placed after the first headline | Resolved (M2 oracle): §7 |
 | V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |
-| V-07 | Case folding. Org's parser reads `[#a]` as a priority and `scheduled:` as a planning keyword when the caller folds case, which is Emacs's default in a buffer; orgami reads both case-sensitively, as Org writes them. Decide whether to follow the folded reading | M2-T03, oracle |
+| V-07 | Case folding. Org's parser reads `[#a]` as a priority and `scheduled:` as a planning keyword when the caller folds case, which is Emacs's default in a buffer; orgami reads both case-sensitively, as Org writes them. Lead's decision (2026-12-29): orgami reads what Emacs reads under its defaults, so the dumps are regenerated with case folding on and the parser follows them | M1-T12, in progress |
 | V-09 | Inline objects (links, emphasis, targets, footnote references) are read from Org's source, not compared with Emacs: the oracle dumps no objects yet | M1-T12, oracle |
 | V-08 | A file whose only line ends are lone carriage returns: Emacs reads each as a line end, orgami sees one line. Such a file should be read-only | M3-T02 |
