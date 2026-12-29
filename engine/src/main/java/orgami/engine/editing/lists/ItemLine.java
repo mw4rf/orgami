@@ -29,14 +29,19 @@ record ItemLine(
     int end) {
   static final char NO_BOX = 0;
 
+  private static final String BEFORE_TERM =
+      "[ \\t]*((?:[-+*]|(?:[0-9]+|[A-Za-z])[.)])(?:[ \\t]+|\\z))"
+          + "(?:\\[@(?:start:)?([0-9]+|[A-Za-z])\\][ \\t]*)?"
+          + "(?:(\\[[ Xx-]\\])(?:[ \\t]+|\\z))?";
+
   /** Where letter case does not matter, a small {@code x} is in a box too. */
   private static final Pattern ITEM =
       Pattern.compile(
-          "[ \\t]*((?:[-+*]|(?:[0-9]+|[A-Za-z])[.)])(?:[ \\t]+|\\z))"
-              + "(?:\\[@(?:start:)?([0-9]+|[A-Za-z])\\][ \\t]*)?"
-              + "(?:(\\[[ Xx-]\\])(?:[ \\t]+|\\z))?"
-              + "(?:([^\\n]*)([ \\t]+)::(?:[ \\t]+|\\z))?",
-          Pattern.CASE_INSENSITIVE);
+          BEFORE_TERM + "(?:([^\\n]*)([ \\t]+)::(?:[ \\t]+|\\z))?", Pattern.CASE_INSENSITIVE);
+
+  /** The same for a line without {@code ::}, in which a term is looked for in vain. */
+  private static final Pattern ITEM_WITHOUT_TERM =
+      Pattern.compile(BEFORE_TERM, Pattern.CASE_INSENSITIVE);
 
   private static final Pattern NUMBER_COUNTER =
       Pattern.compile("\\[@(?:start:)?[0-9]+\\][ \\t]*", Pattern.CASE_INSENSITIVE);
@@ -50,7 +55,8 @@ record ItemLine(
    * @throws IllegalArgumentException if the line does not start an item
    */
   static ItemLine of(String line) {
-    Matcher item = ITEM.matcher(line);
+    boolean term = line.contains("::");
+    Matcher item = (term ? ITEM : ITEM_WITHOUT_TERM).matcher(line);
     if (!item.lookingAt()) {
       throw new IllegalArgumentException("not an item");
     }
@@ -62,13 +68,13 @@ record ItemLine(
         item.group(2) == null ? -1 : item.end(2),
         box ? item.start(3) : -1,
         box ? line.charAt(item.start(3) + 1) : NO_BOX,
-        item.start(4),
-        item.end(5),
+        term ? item.start(4) : -1,
+        term ? item.end(5) : -1,
         item.end());
   }
 
   static boolean isItem(String line) {
-    return ITEM.matcher(line).lookingAt();
+    return ITEM_WITHOUT_TERM.matcher(line).lookingAt();
   }
 
   int bulletEnd() {

@@ -38,7 +38,8 @@ public final class ListCommands {
    */
   public static ListResult continueList(ListInput input) {
     WorkingText text = new WorkingText(input.text(), input.caret());
-    OptionalInt start = itemAround(input, text);
+    Document document = parse(input, text.text());
+    OptionalInt start = itemAround(document, text);
     if (start.isEmpty() || text.line(text.caret()).isBlank()) {
       return new ListResult.NothingToDo();
     }
@@ -51,7 +52,7 @@ public final class ListCommands {
     if (empty && text.lineStart(text.caret()) == start.getAsInt()) {
       return new ListResult.NothingToDo();
     }
-    return insertItem(input, item.box() != ItemLine.NO_BOX);
+    return insertItem(input, text, document, start, item.box() != ItemLine.NO_BOX);
   }
 
   /**
@@ -61,11 +62,17 @@ public final class ListCommands {
    */
   public static ListResult insertItem(ListInput input, boolean box) {
     WorkingText text = new WorkingText(input.text(), input.caret());
-    OptionalInt around = itemAround(input, text);
+    Document document = parse(input, text.text());
+    return insertItem(input, text, document, itemAround(document, text), box);
+  }
+
+  private static ListResult insertItem(
+      ListInput input, WorkingText text, Document document, OptionalInt around, boolean box) {
     if (around.isEmpty()) {
       return new ListResult.NothingToDo();
     }
-    return change(input, text, around.getAsInt(), list -> insert(input, text, list, around, box));
+    return change(
+        input, text, document, around.getAsInt(), list -> insert(input, text, list, around, box));
   }
 
   private static Optional<ListRefusal> insert(
@@ -307,16 +314,30 @@ public final class ListCommands {
   private static ListResult atItem(ListInput input, Command command) {
     WorkingText text = new WorkingText(input.text(), input.caret());
     int start = text.lineStart(text.caret());
-    if (!ListReading.startsItem(parse(input, text.text()), start)) {
+    Document document = parse(input, text.text());
+    Optional<ListReading> reading = ListReading.of(document, start);
+    // A list that is read has an item here.
+    if (reading.isEmpty() && !ListReading.startsItem(document, start)) {
       return new ListResult.NothingToDo();
     }
-    return change(input, text, start, command.on(text));
+    return change(input, text, document, reading, start, command.on(text));
   }
 
   private static ListResult change(
-      ListInput input, WorkingText text, int itemStart, Change change) {
-    Document document = parse(input, text.text());
-    Optional<ListReading> reading = ListReading.of(document, itemStart);
+      ListInput input, WorkingText text, Document document, int itemStart, Change change) {
+    return change(input, text, document, ListReading.of(document, itemStart), itemStart, change);
+  }
+
+  /**
+   * @param document the text before the change
+   */
+  private static ListResult change(
+      ListInput input,
+      WorkingText text,
+      Document document,
+      Optional<ListReading> reading,
+      int itemStart,
+      Change change) {
     if (reading.isEmpty() || !isReadAlike(input, text, itemStart, reading.get())) {
       return refused(Refusal.UNUSUAL_LIST);
     }
@@ -329,7 +350,7 @@ public final class ListCommands {
     if (refusal.isPresent()) {
       return new ListResult.Refused(refusal.get());
     }
-    if (parse(input, text.text()).allEntries().size() != document.allEntries().size()) {
+    if (text.headlines() != document.allEntries().size()) {
       return new ListResult.Refused(ByCommand.TEXT_READ_DIFFERENTLY);
     }
     var edits = text.edits();
@@ -357,11 +378,11 @@ public final class ListCommands {
     return reading.items().stream().map(ListReading.Item::column).toList();
   }
 
-  private static OptionalInt itemAround(ListInput input, WorkingText text) {
+  private static OptionalInt itemAround(Document document, WorkingText text) {
     if (text.line(text.caret()).stripLeading().startsWith("|")) {
       return OptionalInt.empty();
     }
-    return ListReading.itemAround(parse(input, text.text()), text.caret());
+    return ListReading.itemAround(document, text.caret());
   }
 
   static Document parse(ListInput input, String text) {

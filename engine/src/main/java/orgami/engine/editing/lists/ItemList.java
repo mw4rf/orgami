@@ -1,9 +1,11 @@
 package orgami.engine.editing.lists;
 
 import java.math.BigInteger;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -113,14 +115,19 @@ final class ItemList {
     return items.stream().anyMatch(item -> item.box() == 'x');
   }
 
-  /** Returns the item that starts at an offset, or -1. */
+  /** Returns the first item that starts at an offset, or -1. The items are in text order. */
   int itemAt(int start) {
-    for (int i = 0; i < items.size(); i++) {
-      if (start(i) == start) {
-        return i;
+    int low = 0;
+    int high = items.size();
+    while (low < high) {
+      int middle = (low + high) >>> 1;
+      if (start(middle) < start) {
+        low = middle + 1;
+      } else {
+        high = middle;
       }
     }
-    return -1;
+    return low < items.size() && start(low) == start ? low : -1;
   }
 
   // What the items are to each other.
@@ -312,21 +319,19 @@ final class ItemList {
   /** {@code org-list-struct-fix-item-end}: ends for the present columns. */
   private void fixEnds() {
     List<Ending> endings = new ArrayList<>();
-    List<Ending> above = new ArrayList<>();
+    // The items above that end after those between them and the present one, the last one on top.
+    Deque<Ending> above = new ArrayDeque<>();
     for (int i = 0; i < items.size(); i++) {
       Item item = items.get(i);
+      while (!above.isEmpty() && above.peek().offset() <= item.end()) {
+        above.pop();
+      }
       if (itemAt(item.end()) < 0) {
-        int column = 0;
-        for (int j = above.size() - 1; j >= 0; j--) {
-          if (above.get(j).offset() > item.end()) {
-            column = above.get(j).column() + 2;
-            break;
-          }
-        }
+        int column = above.isEmpty() ? 0 : above.peek().column() + 2;
         endings.add(new Ending(column, item.end()));
       }
       endings.add(new Ending(item.column(), item.start()));
-      above.add(new Ending(item.column(), item.end()));
+      above.push(new Ending(item.column(), item.end()));
     }
     Collections.reverse(endings);
     endings.sort(Comparator.comparingInt(Ending::offset));
@@ -522,8 +527,12 @@ final class ItemList {
     return count;
   }
 
-  /** A part of the list whose lines move together. */
-  private record Slice(int start, int end, int delta, int least) {}
+  /**
+   * A part of the list whose lines move together.
+   *
+   * @param item the item that starts it, or -1 for the text after the children of one
+   */
+  private record Slice(int item, int start, int end, int delta, int least) {}
 
   /**
    * Changes the text of the items that are not as they were, as {@code
@@ -548,10 +557,10 @@ final class ItemList {
     }
     List<Slice> slices = slices();
     for (Slice slice : slices) {
-      int item = itemAt(slice.start());
+      int item = slice.item();
       boolean changes = item >= 0 && !items.get(item).equals(written.get(item));
-      boolean lost = item >= 0 ? !startsItem(slice.start()) : !isLineStart(slice.start());
-      if (lost && (changes || slice.delta() != 0 && lastLine(slice) >= slice.start())) {
+      if ((changes || slice.delta() != 0 && lastLine(slice) >= slice.start())
+          && !(item >= 0 ? startsItem(slice.start()) : isLineStart(slice.start()))) {
         return false;
       }
     }
@@ -559,7 +568,7 @@ final class ItemList {
       if (slice.delta() != 0) {
         shiftLines(slice);
       }
-      int item = itemAt(slice.start());
+      int item = slice.item();
       if (item >= 0 && !items.get(item).equals(written.get(item))) {
         Item one = items.get(item);
         rewrite(
@@ -603,10 +612,8 @@ final class ItemList {
       places.add(written.get(i).start());
       endingAt.putIfAbsent(written.get(i).end(), i);
     }
-    endingAt.keySet().stream()
-        .filter(place -> !places.contains(place))
-        .toList()
-        .forEach(places::add);
+    // No item has changed its place since it was written.
+    endingAt.keySet().stream().filter(place -> itemAt(place) < 0).forEach(places::add);
     Collections.sort(places);
     List<Slice> slices = new ArrayList<>();
     for (int i = 0; i + 1 < places.size(); i++) {
@@ -617,13 +624,13 @@ final class ItemList {
         Item now = items.get(item);
         Item old = written.get(item);
         int delta = now.column() + now.bullet().length() - old.column() - old.bullet().length();
-        slices.add(new Slice(start, end, delta, now.column() + 1));
+        slices.add(new Slice(item, start, end, delta, now.column() + 1));
       } else {
         // The text after the children of an item goes where they go.
         int least = leastIndentation(start, end);
         int delta =
             least == Integer.MAX_VALUE ? 0 : column(itemAt(start(endingAt.get(start)))) - least;
-        slices.add(new Slice(start, end, delta, 0));
+        slices.add(new Slice(item, start, end, delta, 0));
       }
     }
     return slices;
@@ -666,7 +673,7 @@ final class ItemList {
 
   private void shiftLines(Slice slice) {
     int at = lastLine(slice);
-    boolean item = itemAt(slice.start()) >= 0;
+    boolean item = slice.item() >= 0;
     while (item ? at > slice.start() : at >= slice.start()) {
       if (text.blanksEnd(at) < text.lineEnd(at)) {
         text.indent(at, Math.max(slice.least(), text.indentation(at) + slice.delta()));
@@ -707,9 +714,8 @@ final class ItemList {
       text.insertBeforeCaret(bulletStart, bullet);
       text.insert(bulletStart + bullet.length(), kept);
     }
-    line = ItemLine.of(text.line(start));
     if (line.box() != box) {
-      rewriteBox(text, start, line, box);
+      rewriteBox(text, start, ItemLine.of(text.line(start)), box);
     }
     if (text.indentation(start) != column) {
       text.delete(start, text.blanksEnd(start));

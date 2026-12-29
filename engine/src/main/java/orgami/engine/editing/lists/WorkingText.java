@@ -3,6 +3,7 @@ package orgami.engine.editing.lists;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import orgami.engine.operations.Indentation;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.OrgCharacters;
@@ -12,6 +13,10 @@ import orgami.orgcore.text.OrgCharacters;
  * the line endings are, and the caret moves as a marker does. Each character knows where it comes
  * from, so that in the end only what has changed is replaced and each line keeps its ending. Used
  * by one thread.
+ *
+ * <p>The characters are in one array with a gap where the last change was, so that a change costs
+ * the distance from the one before it: those of a whole list, made from one end to the other, cost
+ * the length of the list once.
  */
 final class WorkingText {
   /** The origin of a character that was not in the text. */
@@ -50,57 +55,81 @@ final class WorkingText {
 
   private final String original;
   private final String newline;
-  private final StringBuilder text = new StringBuilder();
+
+  /** The characters before the gap, the gap, and those after it up to the end of the array. */
+  private char[] characters;
+
+  /** Where each character comes from, at the same place as the character. */
   private int[] origins;
+
+  private int gapStart;
+  private int gapEnd;
   private int caret;
 
   WorkingText(String original, int caret) {
     this.original = original;
-    this.origins = new int[original.length() + 16];
+    this.characters = new char[original.length() + 64];
+    this.origins = new int[characters.length];
+    this.gapEnd = characters.length;
     boolean everyReturn = true;
     boolean anyReturn = false;
     // Between the two characters of a line ending there is no place for a caret.
     int wanted = caret > 0 && original.startsWith("\r\n", caret - 1) ? caret - 1 : caret;
     for (int at = 0; at < original.length(); at++) {
       if (at == wanted) {
-        this.caret = text.length();
+        this.caret = gapStart;
       }
-      if (original.startsWith("\r\n", at)) {
+      char c = original.charAt(at);
+      if (c == '\r' && original.startsWith("\n", at + 1)) {
         at++;
+        c = '\n';
         anyReturn = true;
       } else {
-        everyReturn &= original.charAt(at) != '\n';
+        everyReturn &= c != '\n';
       }
-      if (at > 0 || original.charAt(at) != BYTE_ORDER_MARK) {
-        origins[text.length()] = at;
-        text.append(original.charAt(at));
+      if (at > 0 || c != BYTE_ORDER_MARK) {
+        characters[gapStart] = c;
+        origins[gapStart] = at;
+        gapStart++;
       }
     }
     if (wanted == original.length()) {
-      this.caret = text.length();
+      this.caret = gapStart;
     }
     this.newline = anyReturn && everyReturn ? "\r\n" : "\n";
   }
 
   String text() {
-    return text.toString();
+    return text(0, length());
   }
 
   int length() {
-    return text.length();
+    return characters.length - (gapEnd - gapStart);
   }
 
   char charAt(int offset) {
-    return text.charAt(offset);
+    return characters[place(Objects.checkIndex(offset, length()))];
   }
 
   String text(int start, int end) {
-    return text.substring(start, end);
+    Objects.checkFromToIndex(start, end, length());
+    if (end <= gapStart || start >= gapStart) {
+      return new String(characters, place(start), end - start);
+    }
+    return new StringBuilder(end - start)
+        .append(characters, start, gapStart - start)
+        .append(characters, gapEnd, end - gapStart)
+        .toString();
+  }
+
+  /** Returns the index of a character in the arrays. */
+  private int place(int offset) {
+    return offset < gapStart ? offset : offset + gapEnd - gapStart;
   }
 
   /** Returns where a place of the text was in the first text, before any change. */
   int originalOffset(int offset) {
-    return offset < text.length() ? origins[offset] : original.length();
+    return offset < length() ? origins[place(offset)] : original.length();
   }
 
   int caret() {
@@ -108,32 +137,40 @@ final class WorkingText {
   }
 
   void moveCaret(int offset) {
-    caret = Math.clamp(offset, 0, text.length());
+    caret = Math.clamp(offset, 0, length());
   }
 
   int lineStart(int offset) {
-    return offset == 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
+    int at = offset;
+    while (at > 0 && characters[place(at - 1)] != '\n') {
+      at--;
+    }
+    return at;
   }
 
   /** Returns the end of the line of an offset, before its newline. */
   int lineEnd(int offset) {
-    int end = text.indexOf("\n", offset);
-    return end < 0 ? text.length() : end;
+    int length = length();
+    int at = offset;
+    while (at < length && characters[place(at)] != '\n') {
+      at++;
+    }
+    return at;
   }
 
   String line(int offset) {
-    return text.substring(lineStart(offset), lineEnd(offset));
+    return text(lineStart(offset), lineEnd(offset));
   }
 
   /** Returns the start of the line after that of an offset, or the end of the text. */
   int nextLine(int offset) {
-    return Math.min(text.length(), lineEnd(offset) + 1);
+    return Math.min(length(), lineEnd(offset) + 1);
   }
 
   /** Returns the offset after the last character before another one that is not blank. */
   int skipBlanksBackward(int offset) {
     int at = offset;
-    while (at > 0 && " \r\t\n".indexOf(text.charAt(at - 1)) >= 0) {
+    while (at > 0 && " \r\t\n".indexOf(charAt(at - 1)) >= 0) {
       at--;
     }
     return at;
@@ -142,26 +179,81 @@ final class WorkingText {
   /** Returns the offset after the spaces and tabs that follow another one. */
   int blanksEnd(int offset) {
     int at = offset;
-    while (at < text.length() && OrgCharacters.isBlank(text.charAt(at))) {
+    while (at < length() && OrgCharacters.isBlank(charAt(at))) {
       at++;
     }
     return at;
   }
 
   int indentation(int lineStart) {
-    return Indentation.column(text.substring(lineStart, blanksEnd(lineStart)));
+    int end = blanksEnd(lineStart);
+    for (int at = lineStart; at < end; at++) {
+      if (charAt(at) == '\t') {
+        return Indentation.column(text(lineStart, end));
+      }
+    }
+    return end - lineStart;
+  }
+
+  /** Counts the headlines as the parser sees them: stars and a space at the start of a line. */
+  int headlines() {
+    int count = 0;
+    int length = length();
+    for (int at = length > 0 && charAt(0) == BYTE_ORDER_MARK ? 1 : 0;
+        at < length;
+        at = lineEnd(at) + 1) {
+      if (charAt(at) == '*') {
+        int end = at;
+        while (end < length && charAt(end) == '*') {
+          end++;
+        }
+        count += end < length && charAt(end) == ' ' ? 1 : 0;
+      }
+    }
+    return count;
   }
 
   Piece piece(int start, int end) {
-    return new Piece(text.substring(start, end), Arrays.copyOfRange(origins, start, end));
+    int[] from = new int[end - start];
+    for (int i = 0; i < from.length; i++) {
+      from[i] = origins[place(start + i)];
+    }
+    return new Piece(text(start, end), from);
   }
 
   void delete(int start, int end) {
-    System.arraycopy(origins, end, origins, start, text.length() - end);
-    text.delete(start, end);
+    Objects.checkFromToIndex(start, end, length());
+    if (start > gapStart) {
+      moveGap(start);
+    } else if (end < gapStart) {
+      moveGap(end);
+    }
+    gapEnd += end - gapStart;
+    gapStart = start;
     if (caret > start) {
       caret = Math.max(start, caret - (end - start));
     }
+  }
+
+  private void moveGap(int offset) {
+    int moved = Math.abs(offset - gapStart);
+    int from = offset < gapStart ? offset : gapEnd;
+    int to = offset < gapStart ? gapEnd - moved : gapStart;
+    System.arraycopy(characters, from, characters, to, moved);
+    System.arraycopy(origins, from, origins, to, moved);
+    gapEnd += offset - gapStart;
+    gapStart = offset;
+  }
+
+  /** Makes the gap longer than a text, and much longer, so that this happens seldom. */
+  private void widenGap(int least) {
+    int after = characters.length - gapEnd;
+    int size = 2 * (length() + least);
+    characters = Arrays.copyOf(characters, size);
+    origins = Arrays.copyOf(origins, size);
+    System.arraycopy(characters, gapEnd, characters, size - after, after);
+    System.arraycopy(origins, gapEnd, origins, size - after, after);
+    gapEnd = size - after;
   }
 
   /** Inserts a text; a caret at that place stays before it. */
@@ -170,13 +262,17 @@ final class WorkingText {
   }
 
   void insert(int offset, Piece piece) {
+    Objects.checkIndex(offset, length() + 1);
     int length = piece.length();
-    if (text.length() + length > origins.length) {
-      origins = Arrays.copyOf(origins, 2 * (text.length() + length));
+    if (length > gapEnd - gapStart) {
+      widenGap(length);
     }
-    System.arraycopy(origins, offset, origins, offset + length, text.length() - offset);
-    System.arraycopy(piece.origins, 0, origins, offset, length);
-    text.insert(offset, piece.text);
+    if (offset != gapStart) {
+      moveGap(offset);
+    }
+    piece.text.getChars(0, length, characters, gapStart);
+    System.arraycopy(piece.origins, 0, origins, gapStart, length);
+    gapStart += length;
     if (caret > offset) {
       caret += length;
     }
@@ -194,7 +290,7 @@ final class WorkingText {
   /** Gives a line another indentation, as {@code indent-line-to}. */
   void indent(int lineStart, int column) {
     int end = blanksEnd(lineStart);
-    String old = text.substring(lineStart, end);
+    String old = text(lineStart, end);
     String blanks = Indentation.to(old, column);
     int kept = 0;
     while (kept < Math.min(old.length(), blanks.length())
@@ -209,18 +305,13 @@ final class WorkingText {
   int finalCaret() {
     int offset = original.startsWith("" + BYTE_ORDER_MARK) ? 1 : 0;
     for (int at = 0; at < caret; at++) {
-      offset += text.charAt(at) == '\n' ? written(at).length() : 1;
+      offset += characters[place(at)] == '\n' ? newline(origins[place(at)]).length() : 1;
     }
     return offset;
   }
 
-  /** Returns a character as the file has it: a newline that was in the text keeps its form. */
-  private String written(int at) {
-    char c = text.charAt(at);
-    if (c != '\n') {
-      return String.valueOf(c);
-    }
-    int origin = origins[at];
+  /** Returns a newline as the file has it: one that was in the text keeps its form. */
+  private String newline(int origin) {
     if (origin == NEW) {
       return newline;
     }
@@ -232,16 +323,24 @@ final class WorkingText {
     List<TextEdit> edits = new ArrayList<>();
     StringBuilder added = new StringBuilder();
     int from = original.startsWith("" + BYTE_ORDER_MARK) ? 1 : 0;
-    for (int at = 0; at < text.length(); at++) {
-      int origin = origins[at];
-      String written = written(at);
-      int start = origin - written.length() + 1;
+    int length = length();
+    for (int at = 0; at < length; at++) {
+      char c = characters[place(at)];
+      int origin = origins[place(at)];
+      String ending = c == '\n' ? newline(origin) : "";
+      int start = ending.length() == 2 ? origin - 1 : origin;
       if (origin == NEW || start < from) {
-        added.append(written);
+        if (c == '\n') {
+          added.append(ending);
+        } else {
+          added.append(c);
+        }
         continue;
       }
-      addEdit(edits, from, start, added);
-      added.setLength(0);
+      if (start > from || !added.isEmpty()) {
+        addEdit(edits, from, start, added);
+        added.setLength(0);
+      }
       from = origin + 1;
     }
     addEdit(edits, from, original.length(), added);

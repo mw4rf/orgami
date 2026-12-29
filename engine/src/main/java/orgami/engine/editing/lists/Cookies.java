@@ -27,11 +27,15 @@ final class Cookies {
    * @return why that is not done, if so
    */
   static Optional<ListRefusal> update(ListInput input, WorkingText text) {
-    Document document = ListCommands.parse(input, text.text());
+    String now = text.text();
+    if (!COOKIE.matcher(now).find()) {
+      return Optional.empty();
+    }
+    Document document = ListCommands.parse(input, now);
     Situation situation = situation(input, document, ListReading.entryAt(document, text.caret()));
     return switch (ListReading.updateCookies(situation, text.caret())) {
       case Outcome.Planned planned -> {
-        apply(text, withoutFinalNewline(planned.plan().edits(), text.text()));
+        apply(text, withoutFinalNewline(planned.plan().edits(), now));
         yield Optional.empty();
       }
       case Outcome.NoChange unused -> Optional.empty();
