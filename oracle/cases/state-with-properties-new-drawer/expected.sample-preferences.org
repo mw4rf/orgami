@@ -1,0 +1,7 @@
+* DONE Walk :a:
+CLOSED: [2024-02-29 Thu 14:05]
+:PROPERTIES:
+:Effort:   1:00
+:Label:    two words
+:END:
+Text

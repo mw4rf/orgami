@@ -58,9 +58,19 @@ final class EntryWindow {
 
   static EntryWindow of(
       TestWorkspace files, Messages messages, String text, String settings, String view) {
-    Path file = files.write("a.org", text);
+    files.write("a.org", text);
+    return on(files, messages, settings, view);
+  }
+
+  /** Opens the window on {@code a.org} as it is. */
+  static EntryWindow on(TestWorkspace files, Messages messages, String settings) {
+    return on(files, messages, settings, "All");
+  }
+
+  private static EntryWindow on(
+      TestWorkspace files, Messages messages, String settings, String view) {
     files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
-    return new EntryWindow(files, messages, file, view);
+    return new EntryWindow(files, messages, files.root().resolve("a.org"), view);
   }
 
   /** Opens the window on the demonstration files with the preferences of the sample. */

@@ -4,6 +4,7 @@ import static java.util.Map.entry;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /** F09: {@link SetProperty} and {@link DeleteProperty}. */
 final class F09Cases implements FeatureCases {
@@ -48,13 +49,16 @@ final class F09Cases implements FeatureCases {
   @Override
   public List<Sample> samples() {
     return List.of(
-        (random, _, _) ->
-            new SetProperty(
-                PropertyHolder.ENTRY, F08Cases.any(random, KEYS), F08Cases.any(random, VALUES)),
+        (random, _, _) -> anyOfAnEntry(random),
         (random, _, _) ->
             new SetProperty(
                 PropertyHolder.FILE, F08Cases.any(random, KEYS), F08Cases.any(random, VALUES)),
         (random, _, _) -> new DeleteProperty(PropertyHolder.ENTRY, F08Cases.any(random, KEYS)));
+  }
+
+  static SetProperty anyOfAnEntry(Random random) {
+    return new SetProperty(
+        PropertyHolder.ENTRY, F08Cases.any(random, KEYS), F08Cases.any(random, VALUES));
   }
 
   @Override

@@ -2028,3 +2028,17 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-list-insert-box-parent-end` | M8-T09 | org-insert-todo-heading: M-S-RET at the end of the line of an item with children. |
 | `edit-list-insert-tab-parent-split` | M8-T09 | org-meta-return: M-RET in an item with a child, both indented by tabs. |
 | `edit-list-insert-description-parent-split` | M8-T09 | org-meta-return: M-RET in a term's text, with a child. |
+| `state-with-properties-new-drawer` | F01 | Two properties, then a done state: the drawer goes under the planning line that CLOSED makes. |
+| `state-with-properties-existing-drawer` | F01 | The properties go to the end of the drawer that is there, and the record of the state under it. |
+| `state-with-properties-empty-value` | F01 | A property without a value gets one at its place, then the state changes. |
+| `state-with-properties-note` | F01 | The change of state asks for a note. |
+| `state-with-properties-closing-note` | F01 | The completion asks for a note. |
+| `state-with-properties-logbook` | F01 | The properties go between the planning line and a logbook that is there. |
+| `state-with-properties-repeat` | F01 | The entry repeats: LAST_REPEAT goes after the properties that were set before. |
+| `state-with-properties-repeat-state-first` | F01 | The other order leaves other bytes: the property goes after LAST_REPEAT. |
+| `state-with-properties-repeat-to-state` | F01 | A property set before says which state follows the completion. |
+| `state-with-properties-logging` | F01 | LOGGING set before is heeded by the change of state. |
+| `state-with-properties-logging-state-first` | F01 | LOGGING set after comes too late: the record is there. |
+| `state-with-properties-adapt-indentation` | F01 | Everything that is new is indented under the title. |
+| `state-with-properties-parent-cookie` | F01 | The cookie of the entry above counts the new state. |
+| `state-with-properties-from-none` | F01 | An entry without a state gets a property and its first one. |

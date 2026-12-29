@@ -1,0 +1,6 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* TODO Walk
+:PROPERTIES:
+:Effort:
+:A:        1
+:END:

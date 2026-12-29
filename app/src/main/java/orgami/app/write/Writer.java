@@ -420,6 +420,58 @@ public final class Writer {
     });
   }
 
+  /**
+   * Says what a change of an entry would write, without writing anything: with an empty note if it
+   * asks for one, and as if the user agreed to what it asks otherwise.
+   *
+   * <p>It is no change on its way: it does not wait for {@link #alone}, and neither that nor an
+   * undo waits for it. The lines are those for the file as it is at that moment.
+   *
+   * @param done called once, also with whether the change asks something
+   */
+  public void rehearse(Change change, BiConsumer<Outcome, Boolean> done) {
+    Path file = change.entry().path();
+    host.post(() -> {
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        Platform.runLater(() -> done.accept(new Blocked(file, blocked.get()), false));
+        return;
+      }
+      WriteRequest request;
+      boolean asks;
+      try {
+        OperationRequests requests = target.get().requests();
+        Answers answers = Answers.NONE;
+        Operation operation = change.operation().apply(answers);
+        Optional<Question> question =
+            requests.question(operation, change.entry().file(), change.entry().place());
+        asks = question.isPresent();
+        if (question.filter(Question.MANY_REPETITIONS::equals).isPresent()) {
+          answers = answers.goingFar();
+          operation = change.operation().apply(answers);
+          question = requests.question(operation, change.entry().file(), change.entry().place());
+        }
+        if (question.isPresent()) {
+          operation = change.operation().apply(answers.with(new NoteInput.Text("")));
+        }
+        request =
+            requests.onEntry(
+                operation, file, change.entry().reference(Change.changesIdentifier(operation)));
+      } catch (RuntimeException e) {
+        Outcome defect = defect(file, e);
+        Platform.runLater(() -> done.accept(defect, false));
+        return;
+      }
+      whenOpen(
+          open ->
+              open.dryRun(request)
+                  .thenAccept(preview ->
+                      Platform.runLater(
+                          () -> done.accept(new Rehearsed(request.name(), file, preview), asks))),
+          () -> Platform.runLater(() -> done.accept(new Blocked(file, Obstacle.CLOSED), false)));
+    });
+  }
+
   private static WriteRequest request(OperationRequests requests, Capture capture) {
     CaptureEntry operation = capture.operation();
     return capture

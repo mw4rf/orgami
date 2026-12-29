@@ -126,6 +126,11 @@ public final class PropertyEditor extends HBox {
     return value.filter(text -> !text.isBlank());
   }
 
+  /** Whether what is typed was looked at and does not match the type. */
+  public boolean isWrong() {
+    return field != null && field.problem().isPresent();
+  }
+
   /** Sets what is done after a draft is dropped. */
   public void setOnDropped(Runnable action) {
     if (field != null) {

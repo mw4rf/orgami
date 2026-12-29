@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.stream.IntStream;
 import orgami.engine.settings.OrgFile;
 
 /** F01: {@link SetState}. */
@@ -22,7 +23,14 @@ final class F01Cases implements FeatureCases {
 
   @Override
   public List<Sample> samples() {
-    return List.of((random, file, _) -> new SetState(anyState(random, file), anyNote(random)));
+    return List.of(
+        (random, file, _) -> new SetState(anyState(random, file), anyNote(random)),
+        (random, file, _) ->
+            new SetStateWithProperties(
+                IntStream.range(0, random.nextInt(3))
+                    .mapToObj(_ -> F09Cases.anyOfAnEntry(random))
+                    .toList(),
+                new SetState(anyState(random, file), anyNote(random))));
   }
 
   @Override

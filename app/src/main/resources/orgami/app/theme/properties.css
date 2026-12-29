@@ -20,3 +20,29 @@
 .suggestions > .label {
     -fx-padding: 5px 0 5px 8px;
 }
+
+/* The sheet that asks for the values that a state wants. */
+
+.requirements-sheet {
+    -fx-pref-width: 520px;
+}
+
+.requirements-sheet > .scroll-pane, .requirements-sheet > .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* Room for the rings of the focus, which are drawn around the controls. */
+.requirements-form {
+    -fx-spacing: 12px;
+    -fx-padding: 4px;
+}
+
+.requirements-part {
+    -fx-spacing: 4px;
+}
+
+.requirements-sheet > .field-problem {
+    -fx-text-fill: -og-red;
+}

@@ -165,6 +165,9 @@ class ApplyCommandTest {
             List.of("set-title", "a.org:3", "--title", "x", "--preferences", "Quorvex.toml"),
             List.of("set-state", "a.org:3"),
             List.of("set-state", "a.org:3", "--state", "DONE", "--no-state"),
+            List.of("set-state-with-properties", "a.org:3", "--state", "DONE"),
+            List.of(
+                "set-state-with-properties", "a.org:3", "--state", "DONE", "--property", "Quorvex"),
             List.of("add-note", "a.org:3", "--note", "Quorvex", "--no-note"),
             List.of("set-priority", "a.org:3", "--priority", "Quorvex"),
             List.of("set-priority", "a.org:3", "--up", "--down"),

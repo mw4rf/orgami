@@ -1,0 +1,10 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* WAIT Walk
+:PROPERTIES:
+:Effort:   1:00
+:END:
+:LOGBOOK:
+- State "WAIT"       from "TODO"       [2024-02-29 Thu 14:05] \\
+  Rain is forecast.
+:END:
+Text

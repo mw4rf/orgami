@@ -1,6 +1,7 @@
 package orgami.app.write;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
@@ -16,6 +17,7 @@ import orgami.engine.operations.Repetition;
 import orgami.engine.operations.SetPriority;
 import orgami.engine.operations.SetProperty;
 import orgami.engine.operations.SetState;
+import orgami.engine.operations.SetStateWithProperties;
 import orgami.engine.operations.SetTags;
 import orgami.engine.operations.SetTitle;
 
@@ -77,6 +79,34 @@ public record Change(
                 answers.far() ? Repetition.CONTINUE_FAR : Repetition.CONTINUE));
   }
 
+  /** Returns the state that the entry is to have; nothing if the change gives it none. */
+  public Optional<String> newState() {
+    try {
+      return operation.apply(Answers.NONE) instanceof SetState change
+          ? change.state()
+          : Optional.empty();
+    } catch (RuntimeException e) {
+      // The writer, which makes the operation again, says what is wrong.
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Returns a change of state that gives the entry properties as well, in the same write.
+   *
+   * @param values by the key of each property, in the order in which they are written
+   */
+  public Change with(Map<String, String> values) {
+    List<SetProperty> properties =
+        values.entrySet().stream()
+            .map(one -> new SetProperty(PropertyHolder.ENTRY, one.getKey(), one.getValue()))
+            .toList();
+    return new Change(
+        entry,
+        answers -> new SetStateWithProperties(properties, (SetState) operation.apply(answers)),
+        overriding);
+  }
+
   /** Adds a note, which the user is asked for. */
   public static Change note(SelectedEntry entry) {
     return new Change(entry, answers -> new AddNote(answers.note()));
@@ -135,6 +165,8 @@ public record Change(
       case EnsureId _ -> true;
       case SetProperty set -> isIdentifier(set.key());
       case DeleteProperty delete -> isIdentifier(delete.key());
+      case SetStateWithProperties both ->
+          both.properties().stream().anyMatch(set -> isIdentifier(set.key()));
       // The drawer of the entry may go under the new heading.
       case InsertHeading(InsertHeading.Place.Below _, _, _, _) -> true;
       case CaptureEntry _ -> false;

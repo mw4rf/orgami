@@ -63,6 +63,16 @@ class ApplyOracleTest {
                 "--note",
                 "Rain is forecast."),
             defaults("repeat-ten-steps", "set-state", "@Walk", "--state", "DONE", "--continue-far"),
+            both(
+                "state-with-properties-note",
+                "set-state-with-properties",
+                "@Walk",
+                "--state",
+                "WAIT",
+                "--property",
+                "Effort=1:00",
+                "--note",
+                "Rain is forecast."),
             both("priority-add-comment-tags", "set-priority", "@Walk", "--priority", "A"),
             both("tags-add-keeps-order", "set-tags", "@Walk", "--tags", "b:a"),
             both(

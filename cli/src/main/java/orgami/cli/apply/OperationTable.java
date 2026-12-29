@@ -51,6 +51,7 @@ import orgami.engine.operations.SetDate;
 import orgami.engine.operations.SetPriority;
 import orgami.engine.operations.SetProperty;
 import orgami.engine.operations.SetState;
+import orgami.engine.operations.SetStateWithProperties;
 import orgami.engine.operations.SetTags;
 import orgami.engine.operations.SetTitle;
 import orgami.engine.operations.SetWarning;
@@ -109,6 +110,12 @@ final class OperationTable {
                   + NOTE
                   + " [--continue-far | --end-repetition]",
               OperationTable::setState),
+          one(
+              "set-state-with-properties",
+              "ENTRY (--state KEYWORD | --no-state) --property KEY=TEXT [--property KEY=TEXT]... "
+                  + NOTE
+                  + " [--continue-far | --end-repetition]; the properties are written first",
+              OperationTable::setStateWithProperties),
           one(
               "set-priority",
               "ENTRY (--priority X | --none | --up [--again] | --down [--again])",
@@ -257,6 +264,27 @@ final class OperationTable {
   }
 
   private static List<Change> setState(Arguments a, Context c) {
+    return onEntry(a, c, newState(a));
+  }
+
+  private static List<Change> setStateWithProperties(Arguments a, Context c) {
+    Place place = c.files().entry(reference(a));
+    List<SetProperty> properties =
+        properties(a).stream()
+            .map(one -> new SetProperty(PropertyHolder.ENTRY, one.key(), one.value()))
+            .toList();
+    if (properties.isEmpty()) {
+      throw Stopped.wrong("--property is expected");
+    }
+    List<SetProperty> identifiers =
+        properties.stream().filter(one -> one.key().equalsIgnoreCase(ID)).toList();
+    identifiers.forEach(one -> c.files().requireUnused(one.value().strip(), Optional.of(place)));
+    return List.of(
+        new Change(
+            place, new SetStateWithProperties(properties, newState(a)), !identifiers.isEmpty()));
+  }
+
+  private static SetState newState(Arguments a) {
     Optional<String> state = a.option("--state");
     if (a.flag("--no-state") == state.isPresent()) {
       throw Stopped.wrong("either --state or --no-state is expected");
@@ -267,7 +295,7 @@ final class OperationTable {
           case "--end-repetition" -> Repetition.END;
           default -> Repetition.CONTINUE;
         };
-    return onEntry(a, c, new SetState(state, a.note(), repetition));
+    return new SetState(state, a.note(), repetition);
   }
 
   private static List<Change> setPriority(Arguments a, Context c) {

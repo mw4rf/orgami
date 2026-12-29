@@ -1,0 +1,6 @@
+* Week [1/2]
+** DONE Walk
+:PROPERTIES:
+:Effort:   1:00
+:END:
+** TODO Run

@@ -4,6 +4,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +87,7 @@ final class EntryActions {
   private final WriteBanners banners;
   private final InspectorPane inspector;
   private final EntryDates popover;
+  private final Requirements requirements;
   private DateEditor dates;
   private SessionState state;
   private Consumer<Outcome.Finished> overriding;
@@ -118,6 +121,7 @@ final class EntryActions {
     this.state = state;
     this.popover = new EntryDates(window, messages, () -> this.state, this::submit);
     this.dates = popover;
+    this.requirements = new Requirements(messages, writer, () -> this.state, this::open);
     writer.setPrompt(
         new Prompt() {
           @Override
@@ -416,6 +420,19 @@ final class EntryActions {
   }
 
   void submit(List<Change> changes, Consumer<List<Outcome>> done) {
+    requirements.complete(
+        changes,
+        (complete, givenUp) ->
+            write(
+                complete,
+                outcomes -> {
+                  List<Outcome> all = new ArrayList<>(outcomes);
+                  all.addAll(Collections.nCopies(givenUp, new Outcome.GivenUp(true)));
+                  done.accept(all);
+                }));
+  }
+
+  private void write(List<Change> changes, Consumer<List<Outcome>> done) {
     writer.submit(
         changes,
         outcomes -> {
@@ -478,6 +495,7 @@ final class EntryActions {
 
   /** Says what became of a change, if it is not simply what was asked for. */
   void tell(Outcome outcome) {
+    requirements.told(outcome);
     if (outcome instanceof Outcome.Finished finished
         && finished.result() instanceof WriteResult.Written) {
       window.banners().clearRefusals(finished.file());

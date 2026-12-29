@@ -1,0 +1,9 @@
+#+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+* HOLD Walk
+SCHEDULED: <2024-03-01 Fri>
+:PROPERTIES:
+:A:        1
+:Effort:   1:00
+:END:
+- State "HOLD"       from "TODO"       [2024-02-29 Thu 14:05]
+Text

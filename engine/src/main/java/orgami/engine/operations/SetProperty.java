@@ -31,6 +31,11 @@ public record SetProperty(PropertyHolder holder, String key, String value) imple
     Objects.requireNonNull(value);
   }
 
+  /** Returns whether a name can be that of a property which the user gives a value. */
+  public static boolean isSettable(String key) {
+    return PropertyRules.refusal(key).isEmpty();
+  }
+
   @Override
   public String name() {
     return "set-property";
