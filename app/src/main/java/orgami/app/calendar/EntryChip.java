@@ -213,9 +213,12 @@ final class EntryChip extends Region {
     boolean lane = place != DayArrangement.Place.HOURS;
     double room = width - LEFT - RIGHT;
     if (sign != null) {
-      // Without room for it, the pale bar says it.
+      // Without room for it, the pale bar says it, if there is one. In a month the keyword comes
+      // first.
       double timeRoom = timeFirst ? time.wantedWidth() : 0;
-      sign.setVisible(item.isRepeat() && room - timeRoom > SIGN + 3 * line);
+      boolean keywordStays =
+          !timeFirst || !hasRoomForKeyword(room) || hasRoomForKeyword(room - SIGN - GAP);
+      sign.setVisible(item.isRepeat() && room - timeRoom > SIGN + 3 * line && keywordStays);
       if (sign.isVisible()) {
         double signLine = lane ? height : Math.min(bottom - top, metaLine);
         sign.resizeRelocate(
@@ -230,6 +233,14 @@ final class EntryChip extends Region {
     }
   }
 
+  /** Whether a keyword on the line of the title leaves enough for the title. */
+  private boolean hasRoomForKeyword(double room) {
+    double timeWidth = timeFirst ? time.wantedWidth() : 0;
+    double left = Math.max(0, room) - (timeWidth > 0 ? timeWidth + GAP : 0);
+    double width = keyword.wantedWidth();
+    return width > 0 && left - width - GAP > 4 * title.lineHeight();
+  }
+
   /** Keyword, title, then the time if the title leaves room for it. */
   private void placeLine(double top, double height, double room) {
     double x = LEFT;
@@ -241,7 +252,7 @@ final class EntryChip extends Region {
       x += timeWidth + GAP;
     }
     double keywordWidth = keyword.wantedWidth();
-    boolean withKeyword = keywordWidth > 0 && end - x - keywordWidth - GAP > 4 * line;
+    boolean withKeyword = hasRoomForKeyword(room);
     keyword.setVisible(withKeyword);
     if (withKeyword) {
       keyword.resizeRelocate(x, top, keywordWidth, height);

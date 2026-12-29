@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
+import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -949,6 +950,38 @@ class TimeGridViewTest {
           760,
           640);
       save(name + "-day", SampleGrid.demo(DEMO_WEEK.plusDays(2), 1, language), language, 560, 640);
+    }
+  }
+
+  /** The agenda has only a reminder of it: a repeat of a late date, due today. */
+  @Test
+  void aLateRepeatDueTodayLooksLikeARepeat() {
+    now = SampleGrid.LATE_TODAY.atTime(10, 30);
+    show(model(SampleGrid.LATE, SampleGrid.LATE_TODAY, 1, SampleGrid.LATE_TODAY));
+    List<EntryChip> chips = visible(EntryChip.class);
+
+    assertEquals(5, chips.size());
+    for (EntryChip chip : chips) {
+      boolean late = !List.of("Walk", "Shop").contains(chip.item().row().plainTitle());
+      assertEquals(
+          late,
+          HeadlessFx.call(
+              () -> chip.getPseudoClassStates().contains(PseudoClass.getPseudoClass("repeat"))));
+    }
+    for (Language language : Language.values()) {
+      save(
+          "time-grid-late-repeats-" + language.name().toLowerCase(Locale.ROOT),
+          SampleGrid.model(
+              SampleAgenda.outline(Preferences.DEFAULTS, SampleGrid.LATE),
+              Preferences.DEFAULTS,
+              SampleGrid.LATE_TODAY.minusDays(2),
+              7,
+              SampleGrid.LATE_TODAY,
+              Filter.NONE,
+              language),
+          language,
+          980,
+          700);
     }
   }
 

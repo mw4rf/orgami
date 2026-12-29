@@ -9,8 +9,8 @@ import orgami.app.calendar.layout.TimedOccurrence;
  * What a time grid shows of one day. Immutable.
  *
  * @param timed what touches the day and has a time, also what began the day before
- * @param allDay what has no time, in the order of the agenda
- * @param deadlines with a time or not, in the order of the agenda
+ * @param allDay what has no time, in the order of the agenda, a repeat due today last
+ * @param deadlines with a time or not, in the same order
  */
 public record GridDay(
     LocalDate date,

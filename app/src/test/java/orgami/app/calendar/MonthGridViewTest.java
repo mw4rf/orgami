@@ -768,13 +768,45 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
     assertEquals(List.of("9:00", "Choir"), texts(repeat));
     assertTrue(
         HeadlessFx.call(repeat::getAccessibleText).contains("repeat of Monday 2 March 2026"));
+    // A keyword comes before the sign. A deadline has no bar: the description is what is left.
+    EntryChip rent = chips(MONDAY.plusDays(8)).getLast();
+    assertEquals(List.of("TODO", "Rent"), texts(rent));
+    assertFalse(HeadlessFx.call(() -> rent.lookup(".chip-repeat").isVisible()));
+    assertTrue(states(rent).contains("repeat"));
+    assertTrue(HeadlessFx.call(rent::getAccessibleText).contains("repeat of Tuesday 3 March 2026"));
     Snapshots.save("month-repeats", scene);
+
+    // With room for both there are both.
+    show(model(text, MARCH, DayOfWeek.MONDAY, MONDAY), Language.ENGLISH, 1000, HEIGHT);
+    EntryChip wide = chips(MONDAY.plusDays(8)).getLast();
+    assertEquals(List.of("TODO", "Rent"), texts(wide));
+    assertTrue(HeadlessFx.call(() -> wide.lookup(".chip-repeat").isVisible()));
 
     // The time and the title come before the sign.
     show(model(text, MARCH, DayOfWeek.MONDAY, MONDAY), Language.ENGLISH, 420, 600);
     EntryChip narrow = chips(MONDAY.plusDays(2)).getFirst();
     assertFalse(HeadlessFx.call(() -> narrow.lookup(".chip-repeat").isVisible()));
     Snapshots.save("month-repeats-narrow", scene);
+  }
+
+  /** The agenda has only a reminder of it: a repeat of a late date, due today. */
+  @Test
+  void aLateRepeatDueTodayLooksLikeARepeat() {
+    show(
+        model(SampleGrid.LATE, MARCH, DayOfWeek.MONDAY, SampleGrid.LATE_TODAY),
+        Language.ENGLISH,
+        980,
+        1000);
+    List<EntryChip> today = chips(SampleGrid.LATE_TODAY);
+
+    assertEquals(List.of("Water", "Walk", "Rent", "Shop", "Report"), titles(today));
+    for (EntryChip chip : today) {
+      boolean late = !List.of("Walk", "Shop").contains(chip.item().row().plainTitle());
+      assertEquals(late, states(chip).contains("repeat"));
+    }
+    assertEquals(DayArrangement.Place.DEADLINES, today.get(2).where());
+    assertEquals(DayArrangement.Place.ALL_DAY, today.get(0).where());
+    Snapshots.save("month-late-repeats", scene);
   }
 
   @Test

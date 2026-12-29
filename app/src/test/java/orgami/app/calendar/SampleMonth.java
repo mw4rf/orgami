@@ -6,6 +6,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
 import orgami.app.testing.SampleAgenda;
+import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.Preferences;
@@ -121,18 +123,47 @@ final class SampleMonth {
         .join();
   }
 
-  /** Asks the engine for one day, and leaves out what has its date on another day or none. */
+  /** The rule of the calendar: the reminders stay out, except those of a repeat due today. */
+  static boolean isInCalendar(AgendaItem item) {
+    return switch (item.kind()) {
+      case SCHEDULED, DEADLINE, TIMESTAMP, RANGE -> true;
+      default -> item.due().isPresent();
+    };
+  }
+
+  /**
+   * Asks the engine for one day, and leaves out what is not of this day. The order is that of the
+   * agenda, but a repeat due today goes to its time, or to the end.
+   */
   static List<AgendaItem> agendaOf(
       FileOutline file, AgendaPreferences preferences, LocalDate day, LocalDate today) {
     List<FileOutline> files = List.of(file);
-    return WorkspaceAgenda.of(files, preferences).items(files, day, day, today).stream()
-        .filter(item -> item.day().equals(Optional.of(day)))
-        .filter(item ->
-            switch (item.kind()) {
-              case SCHEDULED, DEADLINE, TIMESTAMP, RANGE -> true;
-              default -> false;
-            })
-        .toList();
+    List<AgendaItem> all =
+        WorkspaceAgenda.of(files, preferences).items(files, day, day, today).stream()
+            .filter(item -> item.day().equals(Optional.of(day)))
+            .filter(SampleMonth::isInCalendar)
+            .toList();
+    List<AgendaItem> found =
+        new ArrayList<>(all.stream().filter(item -> item.due().isEmpty()).toList());
+    for (AgendaItem item : all) {
+      if (item.due().isPresent()) {
+        int start = minutes(item.due().get().time());
+        int at = 0;
+        while (at < found.size() && minutes(found.get(at)) <= start) {
+          at++;
+        }
+        found.add(at, item);
+      }
+    }
+    return found;
+  }
+
+  private static int minutes(AgendaItem item) {
+    return minutes(item.due().isPresent() ? item.due().get().time() : item.time());
+  }
+
+  private static int minutes(Optional<TimeOfDay> time) {
+    return time.map(found -> found.start().toMinutes()).orElse(Integer.MAX_VALUE);
   }
 
   /** Writes entries on the 42 days from a day on, of which one in five has no time. */

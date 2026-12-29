@@ -12,7 +12,6 @@ import javafx.scene.layout.Region;
 import orgami.app.calendar.DayArrangement.Lane;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
-import orgami.engine.view.AgendaItem;
 
 /**
  * A day of a month: its number, and under it a chip for each entry as long as there is room, the
@@ -113,9 +112,7 @@ final class MonthCell extends Region {
     for (int i = 0; i < lane.shown().size(); i++) {
       GridItem item = lane.shown().get(i);
       DayArrangement.Place place =
-          item.reason().kind() == AgendaItem.Kind.DEADLINE
-              ? DayArrangement.Place.DEADLINES
-              : DayArrangement.Place.ALL_DAY;
+          item.isDeadline() ? DayArrangement.Place.DEADLINES : DayArrangement.Place.ALL_DAY;
       boolean added = i == chips.size();
       if (added) {
         EntryChip chip = new EntryChip(messages, true);

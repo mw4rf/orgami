@@ -11,7 +11,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.engine.agenda.TimeOfDay;
-import orgami.engine.view.AgendaItem;
 
 /** The lines of the menu that lists the entries of a day. */
 final class EntryMenu {
@@ -30,8 +29,7 @@ final class EntryMenu {
   /** There is room for the end of a time here. */
   private static String time(GridItem item, Messages messages) {
     Optional<TimeOfDay> range =
-        item.reason()
-            .time()
+        CalendarItems.timeOfDay(item.reason())
             .filter(time -> time.end().isPresent() && item.reason().part().isEmpty());
     return range
         .map(time -> new DateWords(messages, LocalDate.EPOCH).time(time.start(), time.end()))
@@ -44,10 +42,7 @@ final class EntryMenu {
       title = title.substring(0, title.offsetByCodePoints(0, LONGEST_TITLE)).strip() + "…";
     }
     // A menu has no frame around a deadline, so a word says it.
-    String deadline =
-        item.reason().kind() == AgendaItem.Kind.DEADLINE
-            ? messages.text("months.menu.deadline")
-            : "";
+    String deadline = item.isDeadline() ? messages.text("months.menu.deadline") : "";
     MenuItem line =
         new MenuItem(
             Stream.of(

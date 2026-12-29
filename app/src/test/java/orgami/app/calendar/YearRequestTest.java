@@ -83,8 +83,8 @@ class YearRequestTest {
     YearModel model = model(file, preferences, YEAR, today, Filter.NONE);
 
     assertTrue(assertIsTheAgenda(model, file, preferences) > 300);
-    // The night and what is done; neither the late entries nor the diary.
-    assertEquals(2, model.count(today));
+    // The night, what is done and the daily repeat; neither what is only late nor the diary.
+    assertEquals(3, model.count(today));
     // The trip has five days, two of them in April.
     assertEquals(5, model.count(LocalDate.of(2026, 3, 31)));
   }

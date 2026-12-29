@@ -61,7 +61,7 @@ class MonthGridRequestTest {
     assertTrue(seen > 20, seen + " items");
   }
 
-  /** Today is in the month, so that there are reminders to leave out; the log is on. */
+  /** Today is in the month, so that there are reminders, one of them due; the log is on. */
   @Test
   void repeatsAndRangesAreThoseOfTheAgenda() {
     LocalDate today = LocalDate.of(2026, 3, 11);
@@ -75,8 +75,7 @@ class MonthGridRequestTest {
         SampleMonth.model(file, logged, MARCH, today, Filter.NONE, Language.ENGLISH);
 
     assertIsTheAgenda(model, file, logged);
-    assertEquals("6:30 2/2 Night, Over", text(model, today));
-    // As in Emacs, a repeat that is due has a reminder today, and is on its days from tomorrow on.
+    assertEquals("6:30 2/2 Night, 8:30 Daily, Over", text(model, today));
     assertEquals(
         "8:30 Daily, 10:00 Monthly, Every third day, Weekly, 3/5 Trip",
         text(model, MONDAY.plusDays(29)));

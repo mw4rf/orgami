@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -22,9 +23,10 @@ import orgami.engine.view.ViewResult;
 
 /**
  * Asks for the six weeks of a month. Each day has the lines that the agenda of the engine gives for
- * it, in its order: scheduled dates, deadlines, timestamps, and every range on each of its days.
- * The reminders of today, the records of the log and the expressions of the diary are left out, as
- * in the time grid.
+ * it, in its order: scheduled dates, deadlines, timestamps, and every range on each of its days. As
+ * in the time grid, the reminders of today are left out except those of a repeat that is due today,
+ * which are at its time or after the others, and so are the records of the log and the expressions
+ * of the diary.
  *
  * @param files those that contribute to calendars, in the order of the workspace
  */
@@ -74,6 +76,7 @@ public record MonthGridRequest(
     }
     List<MonthDay> days = new ArrayList<>();
     for (int i = 0; i < count; i++) {
+      items.get(i).sort(Comparator.comparing(GridItem::reason, CalendarItems.ORDER));
       days.add(new MonthDay(first.plusDays(i), items.get(i)));
     }
     return new MonthGridModel(month, days, list, today);
@@ -82,9 +85,9 @@ public record MonthGridRequest(
   /** The chip has the time without its end, for which a day of a month has no room. */
   private static GridItem item(
       int rank, EntryRow row, AgendaItem reason, CalendarItems texts, Messages messages) {
-    boolean timed = reason.time().isPresent();
+    boolean timed = CalendarItems.timeOfDay(reason).isPresent();
     Optional<String> lead =
-        reason.kind() == AgendaItem.Kind.DEADLINE
+        CalendarItems.isDeadline(reason)
             ? Optional.of(messages.text("calendar.item.deadline"))
             : timed ? Optional.empty() : Optional.of(messages.text("calendar.item.all-day"));
     return texts.item(

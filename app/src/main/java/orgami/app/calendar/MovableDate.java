@@ -67,13 +67,10 @@ final class MovableDate {
     reason = item.reason();
     String written = info.file().document().source().text(reason.span());
     texts = List.of(RANGE.split(written));
-    obstacle = findObstacle();
+    obstacle = item.isRepeat() ? Optional.of(Obstacle.REPEAT) : findObstacle();
   }
 
   private Optional<Obstacle> findObstacle() {
-    if (reason.repeat()) {
-      return Optional.of(Obstacle.REPEAT);
-    }
     for (String text : texts) {
       if (!(OrgTimestamp.parse(text).orElse(null) instanceof DateStamp stamp)
           || !stamp.rest().isEmpty()

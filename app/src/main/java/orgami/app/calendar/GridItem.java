@@ -14,6 +14,7 @@ public final class GridItem {
   private final int rank;
   private final EntryRow row;
   private final AgendaItem reason;
+  private final boolean repeat;
   private final Tint tint;
   private final String time;
   private final String description;
@@ -23,14 +24,24 @@ public final class GridItem {
    *     the same times
    * @param row the entry as a list shows it, which is also what an intent is about
    * @param reason the line of the agenda; of an entry that goes over midnight, the first one
+   * @param repeat whether the day is a repeat of the date written. The reason does not say it of a
+   *     repeat of a late date that is due today, for which it is a reminder
    * @param tint the colour of the chip
    * @param time as shown, empty for the whole day
    * @param description the whole of it, for a screen reader
    */
-  GridItem(int rank, EntryRow row, AgendaItem reason, Tint tint, String time, String description) {
+  GridItem(
+      int rank,
+      EntryRow row,
+      AgendaItem reason,
+      boolean repeat,
+      Tint tint,
+      String time,
+      String description) {
     this.rank = rank;
     this.row = Objects.requireNonNull(row);
     this.reason = Objects.requireNonNull(reason);
+    this.repeat = repeat;
     this.tint = Objects.requireNonNull(tint);
     this.time = Objects.requireNonNull(time);
     this.description = Objects.requireNonNull(description);
@@ -62,12 +73,16 @@ public final class GridItem {
 
   /** Whether the day is a repeat of the date, which is written for another day. */
   boolean isRepeat() {
-    return reason.repeat();
+    return repeat;
+  }
+
+  boolean isDeadline() {
+    return CalendarItems.isDeadline(reason);
   }
 
   /** Returns the same item as it is drawn while it is moved, with another time. */
   GridItem at(String anotherTime) {
-    return new GridItem(rank, row, reason, tint, anotherTime, description);
+    return new GridItem(rank, row, reason, repeat, tint, anotherTime, description);
   }
 
   /** Whether a chip shows the same for both, although the entry may be another one. */

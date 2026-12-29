@@ -75,11 +75,7 @@ class TimeGridRequestTest {
         week = week.plusDays(7)) {
       List<AgendaItem> expected =
           agenda.items(List.of(file), week, week.plusDays(6), SampleAgenda.TODAY).stream()
-              .filter(item ->
-                  switch (item.kind()) {
-                    case SCHEDULED, DEADLINE, TIMESTAMP, RANGE -> true;
-                    default -> false;
-                  })
+              .filter(SampleMonth::isInCalendar)
               .toList();
       List<AgendaItem> found = new ArrayList<>();
       for (GridDay day :

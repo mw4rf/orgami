@@ -26,6 +26,26 @@ final class SampleGrid {
   /** A Monday far from {@link SampleAgenda#TODAY}, for texts written in a test. */
   static final LocalDate MONDAY = LocalDate.of(2026, 3, 2);
 
+  /** A Wednesday, for {@link #LATE}. */
+  static final LocalDate LATE_TODAY = LocalDate.of(2026, 3, 11);
+
+  /** Three late entries whose repeats are due today, one that is only late, and two of today. */
+  static final String LATE =
+      """
+      * TODO Water
+      SCHEDULED: <2026-03-04 Wed 09:00-10:00 .+1w>
+      * TODO Report
+      SCHEDULED: <2026-03-04 Wed ++1w>
+      * TODO Rent
+      DEADLINE: <2026-03-04 Wed 14:00 +1w>
+      * TODO Book
+      SCHEDULED: <2026-03-03 Tue 11:00 .+1w>
+      * Walk
+      <2026-03-11 Wed 12:00-13:00>
+      * Shop
+      <2026-03-11 Wed>
+      """;
+
   private SampleGrid() {}
 
   /**

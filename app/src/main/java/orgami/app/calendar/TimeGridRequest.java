@@ -3,6 +3,7 @@ package orgami.app.calendar;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -33,8 +34,9 @@ import orgami.engine.view.ViewResult;
  *       in the lane of the whole days;
  *   <li>a range over one midnight, shorter than 24 hours, is on the grid. Any other range of
  *       several days is in the lane of the whole days, on each of them;
- *   <li>the reminders of today are left out, as their dates are on other days, and so are the
- *       records of the log and the expressions of the diary, which have no day.
+ *   <li>the reminders of today are left out, as their dates are on other days, except those of a
+ *       repeat that is due today, which are where the repeat belongs. So are the records of the log
+ *       and the expressions of the diary, which have no day.
  * </ul>
  *
  * @param first the first day shown
@@ -124,7 +126,10 @@ public record TimeGridRequest(
 
     List<GridDay> days() {
       List<GridDay> found = new ArrayList<>();
+      Comparator<GridItem> order = Comparator.comparing(GridItem::reason, CalendarItems.ORDER);
       for (int i = 0; i < days; i++) {
+        allDay.get(i).sort(order);
+        deadlines.get(i).sort(order);
         LocalDate date = first.plusDays(i);
         found.add(
             new GridDay(
@@ -140,23 +145,20 @@ public record TimeGridRequest(
 
     void add(int rank, EntryRow row) {
       AgendaItem reason = reasons.get(rank);
+      if (!CalendarItems.isOnItsDay(reason)) {
+        return;
+      }
       switch (reason.kind()) {
-        case SCHEDULED, TIMESTAMP -> {
-          if (reason.time().isPresent()) {
+        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP -> {
+          if (CalendarItems.timeOfDay(reason).isPresent()) {
             addTimed(rank, row, reason);
           } else {
             addToLane(allDay, rank, row, reason);
           }
         }
         case RANGE -> addRange(rank, row, reason);
-        case DEADLINE -> addToLane(deadlines, rank, row, reason);
-        case SCHEDULED_REMINDER,
-            DEADLINE_WARNING,
-            DEADLINE_OVERDUE,
-            CLOSED,
-            CLOCK,
-            STATE,
-            DIARY -> {}
+        case DEADLINE, DEADLINE_OVERDUE -> addToLane(deadlines, rank, row, reason);
+        case DEADLINE_WARNING, CLOSED, CLOCK, STATE, DIARY -> {}
       }
     }
 
@@ -213,7 +215,7 @@ public record TimeGridRequest(
           new TimedOccurrence<>(
               items.item(rank, row, reason, time, time, Optional.empty()),
               start,
-              reason.time().orElseThrow().minutes().map(start::plusMinutes)));
+              CalendarItems.timeOfDay(reason).orElseThrow().minutes().map(start::plusMinutes)));
     }
 
     /**
@@ -222,7 +224,7 @@ public record TimeGridRequest(
      * agenda/past-midnight.org}).
      */
     private static LocalDateTime start(AgendaItem item) {
-      int minutes = item.time().orElseThrow().start().toMinutes();
+      int minutes = CalendarItems.timeOfDay(item).orElseThrow().start().toMinutes();
       return item.day()
           .orElseThrow()
           .atStartOfDay()
@@ -235,7 +237,9 @@ public record TimeGridRequest(
       if (day < 0 || day >= days) {
         return;
       }
-      String time = items.withPart(reason.time().map(_ -> items.time(reason)).orElse(""), reason);
+      String time =
+          items.withPart(
+              CalendarItems.timeOfDay(reason).map(_ -> items.time(reason)).orElse(""), reason);
       String lead =
           messages.text(lane == deadlines ? "calendar.item.deadline" : "calendar.item.all-day");
       lane.get(day).add(items.item(rank, row, reason, time, time, Optional.of(lead)));

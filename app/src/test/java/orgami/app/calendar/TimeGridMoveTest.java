@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.i18n.Messages;
@@ -715,6 +716,28 @@ class TimeGridMoveTest {
     awaitFile("* Walk\n<2024-02-28 Wed 10:00 +2d>\n");
     awaitSettled();
     assertEquals(3, chips("Walk").size());
+  }
+
+  /** The agenda has only a reminder of the late date on today, which is Thursday. */
+  @ParameterizedTest
+  @CsvSource({
+    "SCHEDULED, ' 10:00 +2d'",
+    "SCHEDULED, ' ++2d'",
+    "DEADLINE, ' 10:00 .+2d'",
+    "DEADLINE, ' +2d'"
+  })
+  void aLateRepeatDueTodayRefusesAsAnyRepeat(String keyword, String cookies) {
+    open("* TODO Walk\n" + keyword + ": <2024-02-27 Tue" + cookies + ">\n");
+    List<EntryChip> chips = chips("Walk");
+    assertEquals(3, chips.size());
+    assertEquals(Optional.of(THURSDAY), chips.get(1).item().reason().day());
+
+    point(chips.get(1), At.BOTTOM);
+    assertNull(HeadlessFx.call(view::getCursor));
+    assertRefused(
+        chips.get(1),
+        "This is a repeat of Tuesday 27 February 2024. Move the entry on that day: its repeats"
+            + " follow.");
   }
 
   /** Emacs would remove CLOSED with the change (oracle {@code schedule-add-to-closed}). */
