@@ -64,9 +64,16 @@ itself work.
   badge, priority, title, tags, category, date information and typed properties chosen per
   list. Rows are virtualised.
 - **Outline view**: the hierarchy of one file, foldable, honouring `#+STARTUP:` folding.
-- **Search** (`Cmd-F`, `Cmd-K` for the palette): text plus the query language
-  (`todo:`, `tag:`, `cat:`, `prop:KEY=value`, `sched:`, `dead:`, `closed:`, `file:`), with
-  date ranges and boolean operators.
+- **Search** (`Cmd-F`, `Cmd-K` for the palette): text plus the query language (as built at
+  M2-T09). Conditions side by side or joined by `and` must all hold; `or` binds less, `not`
+  more; parentheses group. Filters: `todo:` (a keyword, or `any`, `none`, `active`, `done`),
+  `done`, `tag:` (inherited tags included), `cat:`, `prio:` (`prio:>=B`), `prop:KEY` with
+  `=`, `!=`, `<`, `<=`, `>`, `>=` or `~` (contains), `sched:`, `dead:`, `closed:`, `date:`
+  (any active timestamp), `file:`. Dates: a day, month or year, `today`, `+7d`, `this-week`,
+  `last-month`, a range `a..b`, `<`, `>`, `any`, `none`; repeats are not expanded. A value
+  with a space, a parenthesis or a quote, or a text that contains `word:`, goes between
+  double quotes. Any other word is searched in titles and bodies, whatever its letter case.
+  An invalid query gives an error with its position, never an exception.
 
 ## 5. Calendar views (in-house)
 

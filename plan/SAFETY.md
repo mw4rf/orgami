@@ -110,6 +110,34 @@ A gate failure is a bug in an operation. It is logged with operation name, check
 and offsets (no content), surfaced to the user as "change refused, file untouched", and
 counted by telemetry-free local diagnostics.
 
+As implemented (M3-T04; where the table left a choice, the stricter reading was taken):
+
+- G1 uses no difference algorithm: the text between the declared regions must reappear
+  whole and in order in the new text, found without using the edits. A classic diff can
+  place an insertion beside its region when the neighbouring text looks alike.
+- G2: the gate parses both texts itself; the old digest must equal the snapshot's.
+- G3 compares the texts, not their hashes.
+- G4: entries that are kept must also be read the same way, and a declared change must
+  actually happen.
+- G5: a result without a final newline is refused unless the plan declares its removal
+  (undo). An edit may neither split nor create a `\r\n`.
+- G6: the new text equals the old one with the edits applied, and the result stays under
+  the size limit.
+- G7: path and hash are compared in the old text. Besides the target, only its ancestors
+  may be modified (statistics cookies); its descendants only when the operation is on the
+  subtree. Additions are in or next to the target, unless it moves.
+- G8: blocks, keyword lines and unbalanced delimiters are part of the declared outline
+  (`EntryOutline`), so an unbalanced delimiter passes only when the plan declares it. A
+  body edit (F19) must therefore refuse or ask before declaring one that the user typed.
+
+Known limits: a file that ends in a lone carriage return cannot receive its final newline,
+so writes to it are refused; a new drawer inserted below an unclosed one of the same name
+would not be seen (operations insert above, as `FIDELITY.md` says); undo is refused in a
+mixed-ending file whose deletion left a single line-ending style.
+
+The gate is the public interface of `store` (`Gate`, `GateInput`, `GateTarget`,
+`GateVerdict`): the engine's operations are checked against it in their own tests.
+
 ## 5. Locating the target
 
 An operation designates its target with an **entry reference** captured when the user acted:

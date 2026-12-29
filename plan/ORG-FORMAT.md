@@ -56,10 +56,12 @@ STARS SP [KEYWORD SP] [PRIORITY SP] [COMMENT SP] TITLE [SP+ TAGS] [trailing spac
   keyword or the stars, the title starts after it. When words precede it, as in the demo
   file's `DONE FACTURER [#A] Préparer…`, the entry has priority A and the cookie stays in
   the title as written: orgami never drops the words before it, which Org's parser does and
-  `org-get-heading` does not. Lower-case `[#a]`: Emacs reads it as a cookie under its
-  default case folding, and `org-priority` replaces it (`priority-add-lower-case`). orgami
-  follows Emacs's defaults (V-07, DEC-038); until M1-T12 lands, the parser and the dumps
-  still read it as title text.
+  `org-get-heading` does not. Lower-case `[#a]` is a priority too, as for Emacs's parser
+  and commands under its default case folding (`org-priority` replaces it, oracle
+  `priority-add-lower-case`, `syntax/letter-case.org`), and another one than `[#A]`: its
+  value is the character's, 97, so the engine ranks it below every capital. Emacs's agenda
+  alone does not fold case and sorts such an entry as if it had no cookie; orgami reports
+  the cookie as a diagnostic instead of imitating that (V-07, DEC-038).
 - `TITLE`: the rest, parsed for inline objects when displayed.
 - `TAGS`: `:tag1:tag2:` at the end of the line, preceded by at least one space or tab and
   followed only by spaces and tabs. Tag characters are the Unicode categories L, M, Nl and
@@ -85,9 +87,16 @@ Directly after the headline line, a line that starts, after optional indentation
 or more `KEYWORD: TIMESTAMP` pairs; other text on it is preserved, an item may lack its
 timestamp, and the last of a repeated item counts. The order of pairs is free and preserved;
 the demo file contains `CLOSED … DEADLINE … SCHEDULED`, `CLOSED … SCHEDULED … DEADLINE`, and
-single pairs. Under Emacs's default case folding the three words are also read in lower
-case; M1-T12 establishes exactly what Emacs makes of them (an earlier probe saw `deadline:`
-read as `CLOSED`) and the parser follows (V-07, DEC-038).
+single pairs.
+
+Planning words are found in any letter case and keep their own kind; an item records
+whether its word is in capitals (V-07, DEC-038, oracle `syntax/letter-case.org`). The
+readers of Org disagree on `deadline: <…>`, and orgami follows each where it matters:
+operations read all items, as Org's commands do (`org-deadline` replaces it by
+`DEADLINE: …`; the last item of a kind is the one read, the first the one a command
+replaces); what is displayed by date reads only the items in capitals, and none if the first
+word of the line is not in capitals, as Emacs's agenda does; a diagnostic reports the line.
+Org's parser gives `CLOSED` for every word not in capitals; orgami does not follow it.
 
 A line of the same shape elsewhere in the body is **not** a planning line. The demo file has
 one (`CLOSED: … DEADLINE: … SCHEDULED: …` below a paragraph). It is a paragraph. The Emacs
@@ -223,12 +232,38 @@ Unresolved links are shown as such and never rewritten.
   Emacs (31 January `+1m` gives 2 March; oracle `agenda/calendar-edges.org`). In the agenda,
   a scheduled or deadline repeater shows its base date, today's reminder and future
   repeats, not past repeats; a plain timestamp shows every repeat.
-- **Agenda rules** are the oracle's (`oracle/cases/agenda/*.agenda`): reminders appear on
-  today only; done entries are never reminded but stay on their own date unless the skip
-  setting is on; a delay cookie on `SCHEDULED` hides the item until the delay has passed;
-  date ranges are listed on each of their days; timestamps inside source, example and
-  comment blocks, comments, verbatim and links are not occurrences; the `ARCHIVE` tag and
-  `COMMENT` hide the subtree.
+- **Agenda rules** are the oracle's (`oracle/cases/agenda/*.agenda`; the engine reproduces
+  1,624 of their 1,637 item lines, the 13 others being diary expressions, which orgami
+  lists as not evaluated): reminders appear on today only; done entries are never reminded
+  but stay on their own date unless the skip setting is on; a delay cookie on `SCHEDULED`
+  hides the item until the delay has passed; date ranges are listed on each of their days;
+  the `ARCHIVE` tag and `COMMENT` hide the subtree. A timestamp inside a source, example or
+  comment block, a comment, verbatim or a link is not an occurrence; a range
+  `<date>--<date>` is one everywhere except in comment lines and source blocks, and one,
+  two or three dashes make it.
+  - **Order**: time of day, entries without a time last; then urgency, highest first; then
+    the order found: deadlines, log records, scheduled dates, ranges, timestamps. Urgency
+    is the priority value, plus 99 and the days waited for a scheduled date; on today, less
+    the days left for a deadline.
+  - **Time**: the first time in the timestamp, else in the title (`9:30`, `9am`,
+    `12pm-1pm`). Reminders and the middle days of a range have none. Hours of 24 and more
+    are kept; a planned date or a range then belongs to the next day, while a plain
+    timestamp stays on its written day.
+  - **Impossible dates**: planned dates overflow (30 February is 1 March); a plain timestamp
+    is not listed on its base date.
+  - **Warning period**: a setting of 0 or less replaces every cookie, by its absolute value.
+  - **Repeaters**: `+`, `++` and `.+` list the same days. Steps count from the first date
+    (31 January `+1m`: 2 March, 31 March). Hour repeaters ignore minutes and daylight saving
+    and list a day once. A plain timestamp repeats only if nothing follows its repeater, so
+    `.+2d/4d` does not repeat there. Ranges never repeat. A zero repeater (`+0d`) does not
+    repeat.
+  - **Letter case**: planning keywords and priority cookies in lower case do not count in
+    the agenda (oracle `agenda/letter-case.org`).
+  - **Log mode**: `CLOSED: [`, `CLOCK: [` and `- State "KEYWORD"` with a keyword of the
+    file, anywhere in the entry except comment lines and source blocks.
+  - Not compared with Emacs: the order between files (the oracle runs one file at a time;
+    the engine keeps the order it is given), the length of a range whose two ends carry
+    different times, habits (`org-habit` is not loaded).
 - **Archived, commented**: the `ARCHIVE` tag and the `COMMENT` keyword hide an entry from
   lists by default. The file tag `ARCHIVE` hides the whole file from the agenda, but its
   entries are not archived.
@@ -264,6 +299,6 @@ subscripts and superscripts, inline code and calls, export snippets.
 | V-04 | Fuzzy link resolution order | M8-T05, oracle |
 | V-05 | Effect of `#+TODO:` lines placed after the first headline | Resolved (M2 oracle): §7 |
 | V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |
-| V-07 | Case folding. Org's parser reads `[#a]` as a priority and `scheduled:` as a planning keyword when the caller folds case, which is Emacs's default in a buffer; orgami reads both case-sensitively, as Org writes them. Lead's decision (2026-12-29): orgami reads what Emacs reads under its defaults, so the dumps are regenerated with case folding on and the parser follows them | M1-T12, in progress |
-| V-09 | Inline objects (links, emphasis, targets, footnote references) are read from Org's source, not compared with Emacs: the oracle dumps no objects yet | M1-T12, oracle |
+| V-07 | Case folding | Resolved (M1-T12, DEC-038): §2, §3, §9. Org's own readers disagree on lower-case planning words (`oracle/README.md`, Letter case); orgami's tree keeps the kind and marks the spelling |
+| V-09 | Inline objects | Resolved (M1-T12): compared with the `object` lines of the oracle (546 lines); the remaining differences are named in `OracleInlineTest`, which fails if one disappears |
 | V-08 | A file whose only line ends are lone carriage returns: Emacs reads each as a line end, orgami sees one line | Resolved (M3-T02): such a file is read-only |

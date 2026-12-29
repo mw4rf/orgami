@@ -573,5 +573,19 @@ single list; the documents named hold the detail.
 13. **Every commit is pushed** on the owner's order; when the owner's password manager does
     not sign, commits wait locally and one attempt is made at each milestone gate.
 
+14. **A planning word that is not in capitals keeps its own kind** in the tree, with the
+    spelling marked; operations read all items, displays by date only those Emacs's agenda
+    sees. Org's parser, which makes every such word a `CLOSED` item, is not followed.
+    `ORG-FORMAT.md` §3.
+15. **A lower-case priority cookie ranks by its character**, below every capital, and is
+    reported; Emacs's agenda, which ignores it, is not imitated. `ORG-FORMAT.md` §2.
+16. **A capture template's body is literal text in v1**; dates come from the structured
+    fields. `CONFIG.md` §8.
+17. **The gate's stricter readings** of `SAFETY.md` §4, listed there, and the gate as the
+    public interface of `store`.
+18. **Views**: a block key `agenda`, built-in views as replaceable data, sums of own values
+    only. `CONFIG.md` §7. **Probable keywords** are dismissed by `diagnostics.not_keywords`.
+19. **Mutation testing of the gate uses an in-house program**, not PIT. `TESTING.md` §6.
+
 Later decisions of the run are appended here with the next number.
 

@@ -110,13 +110,13 @@ Open questions / proposed plan edits
   | `./og check` | format check, compile all modules with `-Werror`, unit tests |
   | `./og test [:module]` | tests of all modules or one |
   | `./og oracle [--update]` | Emacs oracle suite (needs Emacs, see TESTING.md); `--update` rewrites the expectations |
-  | `./og fuzz [minutes]` | round-trip and edit fuzzing |
+  | `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `all`); prints the seed, never the input |
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
   | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
   | `./og package link` | link the app image without starting it (the only packaging command for agents) |
   | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
-  | `./og corpus <dir>` | read-only integrity report on a directory of Org files |
+  | `./og corpus <dir> [--keywords 'A,B\|C,D']` | read-only integrity report on a directory of Org files; counts only, never content |
   | `./og format` | apply the formatter to all Java sources |
   | `./og hooks install` | install the pre-push hook, once per clone |
 

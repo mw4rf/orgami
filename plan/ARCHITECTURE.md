@@ -43,7 +43,10 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `Timestamp`, `Repeater`, `Link`, `TagSet`, `PropertyLine` value types with parsing and
   formatting. Formatting functions exist only for fragments (a timestamp, a property line,
   a tag group); nothing formats a whole entry or document.
-- `TextEdit(start, end, replacement)` and `EditPlan(edits, regions, expectedDelta)`.
+- `orgami.orgcore.edit`: `TextEdit(start, end, replacement)` and `EditPlan(edits, regions,
+  expectedDelta)` with its inverse and composition. The expected delta is stated with
+  `EntryOutline`: the digest of an entry without its hash, plus blocks, keyword lines and
+  unbalanced delimiters; an operation starts from `DocumentOutline.of(document)`.
 - `StructureDigest`: the comparable summary of a document used by the gate (headlines,
   planning, drawers, properties, per-entry text hashes).
 
@@ -77,6 +80,8 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `settings`: effective Org settings per file = preferences merged with in-file keywords
   (`CONFIG.md`); `SettingsReader.syntax(path, text)` is what `store` calls to parse a file.
 - `properties`: typed values of properties (`CONFIG.md` §6).
+- `query` (language, evaluation, grouping), `report` (totals), `view` (built-in and user
+  views; the agenda comes in through `AgendaSource`).
 - `operations`: one class per operation of `FIDELITY.md`, each a pure function returning an
   `EditPlan`.
 - `EntryRef` and its resolution (`SAFETY.md` §5).
@@ -158,7 +163,7 @@ machine:
 
 | Operation | Budget |
 |---|---|
-| Parse a 2,000-line file | under 10 ms |
+| Parse a 2,000-line file | under 10 ms once the code is compiled (M1-T10: 0.6 to 1.0 ms on a loaded M4 Pro; about 9 ns of CPU and 17 bytes allocated per byte of text, linear from 2,000 to 200,000 lines); the first parse of a process takes 26 to 82 ms |
 | Load a workspace of 200 files, 200,000 lines | under 1.5 s, off the UI thread |
 | Structured write, end to end | under 50 ms excluding durability flush |
 | Frame time while scrolling lists and calendar | 16 ms |

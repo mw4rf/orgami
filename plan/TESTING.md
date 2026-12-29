@@ -119,7 +119,11 @@ Purpose: establish what Emacs writes, instead of guessing.
   between every pair of steps; assert no lost update and a correct typed result.
 - **Gate**: each check G1 to G8 has tests with plans that are wrong in exactly one way.
   Mutation testing on the gate and the coordinator must leave no surviving mutant in the
-  checks.
+  checks. For the gate this is the in-house program `store/src/test/mutation/MutateGate.java`
+  with its table `gate-mutants.txt` (216 mutants of the gate and of the edit code it relies
+  on, none surviving at M3-T04; a full pass takes about 50 minutes and edits sources in
+  place, so nothing else may build in that tree; an equivalent mutant is handled by removing
+  the redundant code). PIT (DEP-011) stays recorded but is not what the gate uses.
 - **Coordinator stress**: concurrent submissions on many files with a deterministic
   scheduler.
 

@@ -175,7 +175,7 @@ duration and `LAST_REPEAT` a date without declaration.
 
 ```toml
 [agenda]
-deadline_warning_days = 14          # org-deadline-warning-days; 0 disables warnings, cookies included
+deadline_warning_days = 14          # org-deadline-warning-days; 0 or less replaces every cookie by its absolute value
 skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
 skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
 skip_timestamp_if_done = false      # org-agenda-skip-timestamp-if-done
@@ -209,6 +209,18 @@ key = "r"
   sum = "Effort"                    # aggregate a numeric or duration property
   group_by = "category"
 ```
+
+`agenda = "week"` in a block shows the agenda instead of a list: `"day"`, `"week"`,
+`"fortnight"`, `"month"`, `"year"` around today, or a number of days from today. `query` is
+then optional and leaves items out. The built-in views are data of this same form (Today:
+`agenda = "day"`; Upcoming: `agenda = 14`, grouped by day; Deadlines: `dead:any and not
+done`), and a user view of the same name replaces one. `sort` takes `priority`,
+`scheduled`, `deadline`, `closed`, `title`, `category`, `keyword` or a declared property;
+`-` in front reverses it, and what has no value comes last. `group_by = "day"` uses the
+dates that the query asks for, then the scheduled date, the deadline and any other active
+timestamp. `sum` adds the values written in the entries themselves, never inherited ones
+(each child would count the value again); values that do not match the type are counted
+apart, and an entry with several tags counts once in the total.
 
 Query language: `UI.md` §4.
 
@@ -358,7 +370,7 @@ told so by the documentation, not surprised by the files.
 
 | Diagnostic | Trigger |
 |---|---|
-| Probable undeclared keyword | First word of a headline in capitals, at least three letters, repeated in the workspace, not a keyword. An acronym that starts several headings is reported too (three in the demo file): the diagnostic is information only, and M2-T11 decides how a word is dismissed |
+| Probable undeclared keyword | First word of a headline in capitals, at least three letters, repeated in the workspace, not a keyword. An acronym that starts several headings is reported too (three in the demo file): the diagnostic is information only, and `not_keywords` dismisses a word |
 | Unknown tag | Tag absent from the persistent list and from `#+TAGS:`; nothing is reported when no tag list exists at all, and `ARCHIVE` is exempt |
 | Setup file ignored | A `#+SETUPFILE:` line (`ORG-FORMAT.md` §7) |
 | Invalid typed property | Value not matching its declared type |
@@ -367,7 +379,14 @@ told so by the documentation, not surprised by the files.
 | Planning-shaped line in body | `ORG-FORMAT.md` §3 |
 | Unknown preference key | Key not recognised by this version |
 
-Diagnostics never modify files.
+```toml
+[diagnostics]
+not_keywords = []                   # words in capitals that are not task keywords, e.g. acronyms
+```
+
+Each diagnostic has a file, a span with line and column, a kind and an explanation key
+(M2-T11). An invalid glob or a relative workspace root is an error of the preferences, placed
+in the TOML, not a diagnostic of a file. Diagnostics never modify files.
 
 ## 14. Value rules settled when the reader was written (M2-T01)
 
