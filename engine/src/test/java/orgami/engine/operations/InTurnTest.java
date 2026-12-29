@@ -320,6 +320,43 @@ class InTurnTest {
         each(twins, new OnTheNext(new DeleteSubtree()), 0, 1).plan(situation(twins)));
   }
 
+  /**
+   * Moves an entry under the last one of the file, then another one under a heading that has gone
+   * with it.
+   */
+  private static Outcome underOneThatLeft(String text, int moved, int heading, int last) {
+    OrgFile file = file(text);
+    int to = file.document().allEntries().size() - 1;
+    return new InTurn(
+            List.of(
+                new InTurn.Step(Optional.of(ref(file, moved)), under(file, to)),
+                new InTurn.Step(Optional.of(ref(file, last)), under(file, heading))))
+        .plan(situation(file));
+  }
+
+  @Test
+  void aHeadingThatAnEarlierStepTakesAwayIsNotFound() {
+    assertEquals(
+        new Outcome.Refused(Refusal.DESTINATION_NOT_FOUND, 4),
+        underOneThatLeft("* H\n* B\n* X\n", 0, 0, 1));
+    assertEquals(
+        new Outcome.Refused(Refusal.DESTINATION_NOT_FOUND, 9),
+        underOneThatLeft("* A\n** H\n* B\n* X\n", 0, 1, 2));
+    // Its identifier would still find the copy, which is another entry than the one named.
+    String identified = "* H\n:PROPERTIES:\n:ID: one\n:END:\n";
+    assertEquals(
+        new Outcome.Refused(Refusal.DESTINATION_NOT_FOUND, identified.length()),
+        underOneThatLeft(identified + "* B\n* X\n", 0, 0, 1));
+  }
+
+  /** Once the first is gone, the second has the path, the rank and the text of the first. */
+  @Test
+  void aNamesakeDoesNotStandInForAHeadingThatIsTakenAway() {
+    assertEquals(
+        new Outcome.Refused(Refusal.DESTINATION_NOT_FOUND, 8),
+        underOneThatLeft("* H\n* H\n* B\n* X\n", 0, 0, 2));
+  }
+
   private static String ambiguity(Refusal reason) {
     return reason == Refusal.DESTINATION_NOT_FOUND
         ? Refusal.ENTRY_AMBIGUOUS_PATH.name()
