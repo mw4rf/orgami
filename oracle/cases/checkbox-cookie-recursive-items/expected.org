@@ -1,0 +1,8 @@
+* Walk [2/3]
+:PROPERTIES:
+:COOKIE_DATA: Recursive
+:END:
+- One [2/3]
+  - [X] Two [1/1]
+    - [X] Three
+  - [ ] Other

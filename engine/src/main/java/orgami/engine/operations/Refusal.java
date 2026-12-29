@@ -74,10 +74,23 @@ public enum Refusal {
   DAY_NAMES_MISSING,
   /** The name of the drawer for records is not one that a drawer can have. */
   INVALID_DRAWER_NAME,
-  /** The text of the entry has statistics cookies too, which this version does not update. */
+  /**
+   * A statistics cookie to update is in something that this version does not read as Org does: a
+   * caption, a formula, a dynamic block.
+   */
   COOKIES_IN_BODY,
   /** A line of a block looks like a checkbox: Org would count checkboxes, and not find it. */
-  CHECKBOX_IN_LITERAL_TEXT;
+  CHECKBOX_IN_LITERAL_TEXT,
+  /** The line is no list item, or there is none under the headline. */
+  NOT_AN_ITEM,
+  /** The line is not the one that was designated: the text has changed since. */
+  LINE_CHANGED,
+  /** This change of a checkbox is made on an item, not on all those under a headline. */
+  NOT_ON_HEADLINE,
+  /** The entry is ordered, and a box before this one is not checked. */
+  EARLIER_BOX_UNCHECKED,
+  /** The commands of Org read this list in another way than its parser. */
+  UNUSUAL_LIST;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {

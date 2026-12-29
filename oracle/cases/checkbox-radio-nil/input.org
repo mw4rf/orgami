@@ -1,0 +1,4 @@
+* Walk
+#+attr_org: :radio nil
+- [ ] One
+- [X] Two

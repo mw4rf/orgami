@@ -21,8 +21,13 @@ import orgami.orgcore.inline.StatisticsCookie;
  * cookie-recursive-*}).
  */
 final class Statistics {
-  private static final String COOKIE_DATA = "COOKIE_DATA";
+  static final String COOKIE_DATA = "COOKIE_DATA";
   private static final Pattern RECURSIVE = Pattern.compile("\\brecursive\\b");
+
+  /** Where checkboxes are counted, Org does not mind the letter case. */
+  private static final Pattern RECURSIVE_FOR_BOXES =
+      Pattern.compile(RECURSIVE.pattern(), Pattern.CASE_INSENSITIVE);
+
   private static final Pattern CHECKBOX =
       Pattern.compile("\\bcheckbox\\b", Pattern.CASE_INSENSITIVE);
   private static final Pattern TODO = Pattern.compile("\\btodo\\b", Pattern.CASE_INSENSITIVE);
@@ -89,9 +94,25 @@ final class Statistics {
     return says(entries.get(entry), TODO);
   }
 
-  /** Returns whether an entry counts what is inside what it contains. */
-  boolean isRecursive(int entry) {
-    return says(entries.get(entry), RECURSIVE);
+  /**
+   * Returns whether {@code COOKIE_DATA} reserves the cookies for the tasks: none of them, in the
+   * text neither, counts checkboxes (oracle {@code checkbox-cookie-todo-items}).
+   */
+  static boolean countsTasksOnly(Optional<String> cookieData) {
+    return cookieData.filter(text -> TODO.matcher(text).find()).isPresent();
+  }
+
+  /**
+   * Returns whether {@code COOKIE_DATA} asks for the checkboxes of every level (oracle {@code
+   * checkbox-cookie-recursive-items}).
+   */
+  static boolean isRecursiveForBoxes(Optional<String> cookieData) {
+    return cookieData.filter(text -> RECURSIVE_FOR_BOXES.matcher(text).find()).isPresent();
+  }
+
+  /** Returns what an entry says of its cookies. */
+  Optional<String> cookieData(int entry) {
+    return entries.get(entry).ownProperty(COOKIE_DATA).map(PropertyValue::text);
   }
 
   private static boolean says(EntryInfo entry, Pattern word) {

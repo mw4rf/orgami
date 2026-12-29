@@ -70,12 +70,12 @@ class SetStateTest {
         NOTHING, outcome(new SetState(Optional.empty(), new NoteInput.Unasked()), "", "* a\n"));
   }
 
-  /** Emacs changes the cookies of the list items too: that is F18. */
+  /** The cookies of the list items are updated too; in a caption no case shows what Emacs does. */
   @Test
   void refusesCookiesThatItDoesNotUpdate() {
-    String text = "* a [/]\n- b [/]\n  - [X] c\n";
-    assertEquals(refused(Refusal.COOKIES_IN_BODY, 0), outcome(new UpdateCookies(false), "", text));
-    assertEquals(refused(Refusal.COOKIES_IN_BODY, 0), outcome(new UpdateCookies(true), "", text));
+    String text = "* a [/]\n#+caption: b [/]\n- [X] c\n";
+    assertEquals(refused(Refusal.COOKIES_IN_BODY, 8), outcome(new UpdateCookies(false), "", text));
+    assertEquals(refused(Refusal.COOKIES_IN_BODY, 8), outcome(new UpdateCookies(true), "", text));
     assertEquals(
         refused(Refusal.CHECKBOX_IN_LITERAL_TEXT, 0),
         outcome(

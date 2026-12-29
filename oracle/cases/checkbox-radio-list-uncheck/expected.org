@@ -1,0 +1,5 @@
+* Walk [0/2]
+#+name: choice
+#+attr_org: :radio t
+- [ ] One
+- [ ] Two

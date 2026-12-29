@@ -1,0 +1,19 @@
+* Walk [3/4]
+- [X] One
+:NOTES:
+[1/2]
+- [X] a
+  - [ ] a1
+- [ ] b
+:END:
+#+begin_quote
+[1/1]
+- [X] c
+#+end_quote
+#+begin_verse
+[0/0]
+- [X] no
+#+end_verse
+#+begin_note
+[0/0]
+#+end_note
