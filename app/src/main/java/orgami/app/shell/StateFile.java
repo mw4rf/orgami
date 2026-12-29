@@ -14,8 +14,9 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import orgami.app.controls.PaneLayout;
+import orgami.app.model.CapturePlace;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
 import orgami.app.shell.WindowState.ShownFile;
@@ -48,6 +49,7 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath INSPECTOR_WIDTH = PreferencePath.of("inspector", "width");
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
+  private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
 
   private final ApplicationFile file;
   private final Duration calm;
@@ -97,8 +99,9 @@ final class StateFile implements AutoCloseable {
             number(document, SIDEBAR_WIDTH).orElse(panes.sidebarWidth()),
             flag(document, INSPECTOR).orElse(panes.inspectorShown()),
             number(document, INSPECTOR_WIDTH).orElse(panes.inspectorWidth())),
-        texts(document, GROUPS),
-        shownFile.or(() -> text(document, VIEW).map(ShownView::new)));
+        Set.copyOf(texts(document, GROUPS)),
+        shownFile.or(() -> text(document, VIEW).map(ShownView::new)),
+        texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList());
   }
 
   private static StateDocument document(Optional<byte[]> content) {
@@ -127,12 +130,25 @@ final class StateFile implements AutoCloseable {
         .filter(text -> !text.isEmpty());
   }
 
-  private static Set<String> texts(StateDocument document, PreferencePath path) {
+  private static List<String> texts(StateDocument document, PreferencePath path) {
     return document.value(path).filter(List.class::isInstance).stream()
         .flatMap(value -> ((List<?>) value).stream())
         .filter(String.class::isInstance)
         .map(String.class::cast)
-        .collect(Collectors.toSet());
+        .distinct()
+        .toList();
+  }
+
+  /** A place is one text, the path and the titles on a line each: none of them has several. */
+  private static Optional<CapturePlace> capturePlace(String text) {
+    List<String> lines = List.of(text.split("\n", -1));
+    return path(lines.getFirst())
+        .map(file -> new CapturePlace(file, lines.subList(1, lines.size())));
+  }
+
+  private static String text(CapturePlace place) {
+    return String.join(
+        "\n", Stream.concat(Stream.of(place.file().toString()), place.titles().stream()).toList());
   }
 
   private static Optional<Path> path(String text) {
@@ -215,6 +231,9 @@ final class StateFile implements AutoCloseable {
       Shown shown = state.shown().get();
       after = set(after, VIEW, shown instanceof ShownView(String name) ? name : "");
       after = set(after, FILE, shown instanceof ShownFile(Path path) ? path.toString() : "");
+    }
+    if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
+      after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
     }
     return after;
   }

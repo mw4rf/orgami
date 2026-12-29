@@ -41,6 +41,7 @@ class ThemeTest {
 
     assertTrue(end > 0);
     assertFalse(COLOR.matcher(css.substring(end)).find(), "a colour after the tokens");
+    assertFalse(COLOR.matcher(stylesheet("capture.css")).find(), "a colour in capture.css");
   }
 
   /** A colour of the light appearance that the dark one forgets would be unreadable there. */
@@ -100,7 +101,7 @@ class ThemeTest {
       Theme.apply(scene, InterfacePreferences.DEFAULTS);
       scene.getRoot().applyCss();
       assertEquals(ColorScheme.LIGHT, scene.getPreferences().getColorScheme());
-      assertEquals(3, scene.getStylesheets().size());
+      assertEquals(4, scene.getStylesheets().size());
       assertFalse(scene.getRoot().getStyleClass().contains("compact"));
     });
   }
@@ -114,7 +115,11 @@ class ThemeTest {
   }
 
   private static String stylesheet() {
-    try (InputStream stream = Theme.class.getResourceAsStream("/orgami/app/theme/orgami.css")) {
+    return stylesheet("orgami.css");
+  }
+
+  private static String stylesheet(String name) {
+    try (InputStream stream = Theme.class.getResourceAsStream("/orgami/app/theme/" + name)) {
       assertNotNull(stream);
       return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
     } catch (IOException e) {

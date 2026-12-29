@@ -818,7 +818,7 @@ class PreferencesWindowTest {
 
     HeadlessFx.run(() -> {
       assertEquals(
-          "The file gives Cmd-J to this command too, but New Entry has it.",
+          "The file gives Cmd-J to this command too, but New Entry… has it.",
           section.message(CommandId.SEARCH));
       assertEquals("The file gives J, which is no shortcut.", section.message(CommandId.REDO));
     });

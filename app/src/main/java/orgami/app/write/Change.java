@@ -5,8 +5,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import orgami.engine.operations.AddNote;
+import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.DeleteProperty;
 import orgami.engine.operations.EnsureId;
+import orgami.engine.operations.InsertHeading;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.PropertyHolder;
@@ -113,12 +115,18 @@ public record Change(SelectedEntry entry, Function<Answers, Operation> operation
   /**
    * Whether an operation gives, replaces or removes the identifier of its entry. It must then find
    * the entry by its content, or the gate refuses it.
+   *
+   * <p>An entry that is captured with an identifier gives none to the one above it, which is found
+   * by its own.
    */
   static boolean changesIdentifier(Operation operation) {
     return switch (operation) {
       case EnsureId _ -> true;
       case SetProperty set -> isIdentifier(set.key());
       case DeleteProperty delete -> isIdentifier(delete.key());
+      // The drawer of the entry may go under the new heading.
+      case InsertHeading(InsertHeading.Place.Below _, _, _, _) -> true;
+      case CaptureEntry _ -> false;
       default -> false;
     };
   }

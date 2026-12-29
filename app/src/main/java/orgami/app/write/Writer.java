@@ -13,6 +13,8 @@ import java.util.function.Consumer;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import orgami.app.write.Capture.Ready;
+import orgami.app.write.Capture.Rehearsal;
 import orgami.app.write.Change.Answers;
 import orgami.app.write.Outcome.Blocked;
 import orgami.app.write.Outcome.Finished;
@@ -21,6 +23,7 @@ import orgami.app.write.Outcome.Obstacle;
 import orgami.app.write.Outcome.Rehearsed;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
@@ -218,6 +221,99 @@ public final class Writer {
     });
   }
 
+  /**
+   * Says what a new entry would write, without writing anything.
+   *
+   * @param done called once
+   */
+  public void rehearse(Capture capture, Consumer<Rehearsal> done) {
+    Path file = capture.file();
+    Consumer<Rehearsal> answer = given -> Platform.runLater(() -> done.accept(given));
+    host.post(() -> {
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        answer.accept(new Rehearsal(new Blocked(file, blocked.get()), Optional.empty()));
+        return;
+      }
+      Target origin = target.get();
+      WriteRequest request;
+      try {
+        request = request(origin.requests(), capture);
+      } catch (RuntimeException e) {
+        answer.accept(new Rehearsal(defect(file, e), Optional.empty()));
+        return;
+      }
+      whenOpen(
+          open ->
+              open.dryRun(request)
+                  .thenAccept(preview ->
+                      answer.accept(
+                          new Rehearsal(
+                              new Rehearsed(request.name(), file, preview),
+                              Optional.of(new Ready(request, origin))))),
+          () -> answer.accept(new Rehearsal(new Blocked(file, Obstacle.CLOSED), Optional.empty())));
+    });
+  }
+
+  private static WriteRequest request(OperationRequests requests, Capture capture) {
+    CaptureEntry operation = capture.operation();
+    return capture
+        .under()
+        .map(entry ->
+            requests.onEntry(
+                operation, capture.file(), entry.reference(Change.changesIdentifier(operation))))
+        .orElseGet(() ->
+            capture.creates()
+                ? requests.creating(operation, capture.file())
+                : requests.onFile(operation, capture.file()));
+  }
+
+  /**
+   * Writes a new entry, as it was rehearsed. The listener of {@link #setOnOutcome} is not told: who
+   * asks still has the text of the user, and is the one to say what became of it.
+   *
+   * @param done called once, after the state of the session that has the entry
+   */
+  public void write(Ready ready, Consumer<Outcome> done) {
+    WriteRequest request = ready.request();
+    Path file = request.file();
+    host.post(() -> {
+      running++;
+      int asked = history;
+      Consumer<Outcome> end =
+          outcome -> {
+            settle(outcome);
+            Platform.runLater(() -> done.accept(outcome));
+            ended();
+          };
+      Optional<Obstacle> blocked =
+          target.filter(ready::isFrom).isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        end.accept(new Blocked(file, blocked.get()));
+        return;
+      }
+      Runnable closed = () -> end.accept(new Blocked(file, Obstacle.CLOSED));
+      if (target.get().preferences().safety().dryRun()) {
+        whenOpen(
+            open ->
+                open.dryRun(request)
+                    .thenAccept(preview ->
+                        host.post(() -> end.accept(new Rehearsed(request.name(), file, preview)))),
+            closed);
+        return;
+      }
+      whenOpen(
+          open ->
+              open.submit(request)
+                  .thenAccept(result ->
+                      host.post(() -> {
+                        record(request.name(), result, asked);
+                        end.accept(Finished.of(request.name(), file, result, request));
+                      })),
+          closed);
+    });
+  }
+
   /** Undoes the last write. */
   public void undo() {
     host.post(() -> whenIdle(() -> back(undo, redo)));
@@ -339,7 +435,7 @@ public final class Writer {
         Platform.runLater(() -> ask(batch, change, answers, question.get()));
       }
     } catch (RuntimeException e) {
-      finish(batch, defect(change, e));
+      finish(batch, defect(change.entry().path(), e));
     }
   }
 
@@ -396,7 +492,7 @@ public final class Writer {
               .onEntry(
                   operation, file, change.entry().reference(Change.changesIdentifier(operation)));
     } catch (RuntimeException e) {
-      finish(batch, defect(change, e));
+      finish(batch, defect(change.entry().path(), e));
       return;
     }
     Runnable closed = () -> finish(batch, new Blocked(file, Obstacle.CLOSED));
@@ -425,11 +521,11 @@ public final class Writer {
   }
 
   /** The message of an exception may hold a text of a file. */
-  private static Outcome defect(Change change, RuntimeException e) {
+  private static Outcome defect(Path file, RuntimeException e) {
     LOG.log(Level.ERROR, "A change could not be prepared: {0}", e.getClass().getName());
     return new Finished(
         "",
-        change.entry().path(),
+        file,
         new WriteResult.Refused(List.of(new Refusal.Defect(e.getClass().getName()))),
         Optional.empty());
   }
@@ -444,13 +540,18 @@ public final class Writer {
   }
 
   private void tell(Outcome outcome) {
+    settle(outcome);
+    Platform.runLater(() -> listener.accept(outcome));
+  }
+
+  /** Has the session look at what a change has left. */
+  private void settle(Outcome outcome) {
     if (outcome instanceof Finished finished) {
       host.catchUp();
       if (!finished.goesOn()) {
         host.rescan();
       }
     }
-    Platform.runLater(() -> listener.accept(outcome));
   }
 
   /**

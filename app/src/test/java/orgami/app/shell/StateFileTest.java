@@ -15,6 +15,7 @@ import javafx.geometry.Rectangle2D;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.app.controls.PaneLayout;
+import orgami.app.model.CapturePlace;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.ShownFile;
 import orgami.app.shell.WindowState.ShownView;
@@ -29,7 +30,10 @@ class StateFileTest {
           true,
           new PaneLayout(false, 250, true, 300),
           Set.of("tags", "files"),
-          Optional.of(new ShownView("To \"bill\"")));
+          Optional.of(new ShownView("To \"bill\"")),
+          List.of(
+              new CapturePlace(Path.of("/x/a.org"), List.of("To \"bill\"", "Été\\2")),
+              new CapturePlace(Path.of("/x/b.org"), List.of())));
 
   @TempDir private Path directory;
 
@@ -68,7 +72,8 @@ class StateFileTest {
             false,
             STATE.panes(),
             Set.of(),
-            Optional.of(new ShownFile(Path.of("/x/a.org"))));
+            Optional.of(new ShownFile(Path.of("/x/a.org"))),
+            List.of());
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
   }

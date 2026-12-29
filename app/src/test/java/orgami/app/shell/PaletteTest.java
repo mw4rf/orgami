@@ -132,7 +132,7 @@ class PaletteTest {
     show();
     open();
     // The first one that can be run, not the first one.
-    assertEquals("New Entry", titles().getFirst());
+    assertEquals("New Entry…", titles().getFirst());
     assertEquals("Close Window", selected());
     Snapshots.save("palette", scene);
 

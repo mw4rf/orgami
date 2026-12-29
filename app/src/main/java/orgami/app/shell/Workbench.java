@@ -48,7 +48,9 @@ import orgami.app.views.Pages;
 import orgami.app.views.SearchPage;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
+import orgami.app.write.CaptureForm;
 import orgami.app.write.DateEditor;
+import orgami.app.write.DatePicker;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
@@ -114,6 +116,7 @@ public final class Workbench {
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
   private final EntryActions actions;
+  private final CaptureActions captures;
 
   private SessionState state;
   private Place place = new Start();
@@ -158,6 +161,8 @@ public final class Workbench {
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
     this.actions = new EntryActions(window, session.writer(), background, messages);
+    this.captures =
+        new CaptureActions(window, session.writer(), background, messages, surroundings());
     RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
@@ -242,6 +247,16 @@ public final class Workbench {
             .available()
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
+    commands.on(
+        CommandId.CAPTURE, () -> captures.start(false), actions.available().and(ready), noFolder);
+    commands.on(
+        CommandId.CAPTURE_HERE,
+        () -> captures.start(true),
+        actions
+            .available()
+            .and(ready)
+            .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
+        messages.text("palette.reason.no-entry"));
 
     session.stateProperty().addListener((_, before, after) -> follow(before, after));
     follow(null, state);
@@ -322,6 +337,43 @@ public final class Workbench {
     actions.setDateEditor(editor);
   }
 
+  /** Sets what opens when the user wants to pick a date for a new entry; dates are typed before. */
+  public void setDatePicker(DatePicker picker) {
+    captures.setDatePicker(picker);
+  }
+
+  /** The capture of new entries. */
+  CaptureActions captures() {
+    return captures;
+  }
+
+  private CaptureActions.Surroundings surroundings() {
+    return new CaptureActions.Surroundings() {
+      @Override
+      public SessionState state() {
+        return state;
+      }
+
+      @Override
+      public Optional<SelectedEntry> selected() {
+        // What the pane shows may be older than the state.
+        return selected.get().size() == 1
+            ? CaptureForm.follow(new SelectedEntry(selected.get().getFirst()), state.content())
+            : Optional.empty();
+      }
+
+      @Override
+      public Optional<Path> shownFile() {
+        return place instanceof File(Path path) ? Optional.of(path) : Optional.empty();
+      }
+
+      @Override
+      public void show(Path file) {
+        go(new File(file));
+      }
+    };
+  }
+
   // --- The state of the session ----------------------------------------------
 
   /**
@@ -373,6 +425,7 @@ public final class Workbench {
     }
     showPage();
     actions.inspect(selectedEntries(), after);
+    captures.follow(after);
     if (another) {
       focusContent();
     }

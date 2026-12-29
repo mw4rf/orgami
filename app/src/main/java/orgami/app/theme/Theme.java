@@ -14,18 +14,19 @@ import orgami.engine.preferences.InterfacePreferences.Density;
  * The appearance of a scene. The stylesheet {@code orgami.css} holds the tokens of both appearances
  * and chooses with {@code @media (prefers-color-scheme: dark)}, which JavaFX answers with the
  * preference of the scene. So a change of the system, or of the preference, restyles a scene
- * without any code here.
+ * without any code here. The other stylesheets use its tokens.
  */
 public final class Theme {
   /** Size of the text in pixels when the scale is 1. Every other size is relative to it. */
   static final double FONT_SIZE = 13;
 
-  /** The stylesheet that has the tokens, then those of the calendar, which use them. */
+  /** The stylesheet that has the tokens, then those that use them. */
   private static final List<String> PATHS =
       List.of(
           "/orgami/app/theme/orgami.css",
           "/orgami/app/theme/calendar.css",
-          "/orgami/app/theme/months.css");
+          "/orgami/app/theme/months.css",
+          "/orgami/app/theme/capture.css");
 
   private Theme() {}
 

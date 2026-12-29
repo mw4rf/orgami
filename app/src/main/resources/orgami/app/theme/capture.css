@@ -1,0 +1,109 @@
+/* The sheet of a new entry. The tokens are those of orgami.css, which is loaded before. */
+
+.capture-sheet {
+    -fx-pref-width: 640px;
+    -fx-padding: 20px 14px 20px 24px;
+}
+
+.capture-sheet > .scroll-pane, .capture-sheet > .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* Room for the rings of the focus, which are drawn around the controls. */
+.capture-form {
+    -fx-spacing: 12px;
+    -fx-padding: 4px 10px 4px 2px;
+}
+
+.capture-field {
+    -fx-spacing: 4px;
+}
+
+.capture-title {
+    -fx-font-size: 1.077em;
+}
+
+.capture-title:invalid, .capture-date > .text-field:invalid {
+    -fx-background-color: -og-red, -og-control;
+}
+
+.capture-read {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.capture-read:invalid {
+    -fx-text-fill: -og-red;
+}
+
+.capture-sheet > .field-problem {
+    -fx-text-fill: -og-red;
+}
+
+.capture-row {
+    -fx-alignment: top-left;
+    -fx-spacing: 8px;
+}
+
+/* On the line of the text of the field beside it. */
+.capture-row > .field-name, .capture-row .field-value {
+    -fx-padding: 6px 0 0 0;
+}
+
+.capture-row > .field-name {
+    -fx-min-width: 6em;
+    -fx-pref-width: 6em;
+}
+
+.capture-date {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+}
+
+.place-chooser, .place-panel {
+    -fx-spacing: 4px;
+}
+
+.place-button {
+    -fx-alignment: center-left;
+    -fx-padding: 5px 8px 5px 8px;
+}
+
+.place-list, .template-list {
+    -fx-background-color: -og-line, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-padding: 1px;
+}
+
+.template-list:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.template-key {
+    -fx-min-width: 2em;
+}
+
+.inserted-lines {
+    -fx-background-color: -og-line, -og-window;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-padding: 8px;
+}
+
+.inserted-kept, .inserted-removed {
+    -fx-text-fill: -og-text-faint;
+}
+
+.inserted-added {
+    -fx-text-fill: -og-green;
+}
+
+.inserted-more {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}

@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import javafx.geometry.Rectangle2D;
 import orgami.app.controls.PaneLayout;
+import orgami.app.model.CapturePlace;
 
 /**
  * What a window remembers. A value; {@link StateFile} keeps it between two starts.
@@ -13,6 +14,7 @@ import orgami.app.controls.PaneLayout;
  * @param position nothing to let the system choose it
  * @param sidebarGroups the groups of the sidebar that the user has closed, or opened
  * @param shown what the middle pane showed last
+ * @param captured where the last new entries went, the latest first
  */
 public record WindowState(
     double width,
@@ -21,14 +23,22 @@ public record WindowState(
     boolean fullScreen,
     PaneLayout panes,
     Set<String> sidebarGroups,
-    Optional<Shown> shown) {
+    Optional<Shown> shown,
+    List<CapturePlace> captured) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
 
   public static final WindowState DEFAULT =
       new WindowState(
-          1200, 760, Optional.empty(), false, PaneLayout.DEFAULT, Set.of(), Optional.empty());
+          1200,
+          760,
+          Optional.empty(),
+          false,
+          PaneLayout.DEFAULT,
+          Set.of(),
+          Optional.empty(),
+          List.of());
 
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
@@ -56,7 +66,8 @@ public record WindowState(
         fullScreen,
         panes,
         sidebarGroups,
-        shown);
+        shown,
+        captured);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */
@@ -73,5 +84,6 @@ public record WindowState(
     width = Math.max(width, MIN_WIDTH);
     height = Math.max(height, MIN_HEIGHT);
     sidebarGroups = Set.copyOf(sidebarGroups);
+    captured = captured.stream().distinct().limit(CapturePlace.REMEMBERED).toList();
   }
 }

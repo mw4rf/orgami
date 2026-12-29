@@ -31,6 +31,7 @@ import orgami.app.controls.MessagePane;
 import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
+import orgami.app.model.CapturePlace;
 import orgami.app.platform.SystemMenu;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
@@ -58,6 +59,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "sidebarGroups");
   private final ObjectProperty<Optional<WindowState.Shown>> shown =
       new SimpleObjectProperty<>(this, "shown");
+  private final ObjectProperty<List<CapturePlace>> captured =
+      new SimpleObjectProperty<>(this, "captured", List.of());
 
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
@@ -86,6 +89,7 @@ public final class MainWindow {
     panes.layoutProperty().set(state.panes());
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
+    captured.set(state.captured());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -145,7 +149,8 @@ public final class MainWindow {
             stage.isFullScreen(),
             panes.layoutProperty().get(),
             sidebarGroups.get(),
-            shown.get());
+            shown.get(),
+            captured.get());
     return normal;
   }
 
@@ -160,7 +165,8 @@ public final class MainWindow {
             stage.fullScreenProperty(),
             panes.layoutProperty(),
             sidebarGroups,
-            shown)) {
+            shown,
+            captured)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -177,6 +183,11 @@ public final class MainWindow {
   /** What the next window should show first; the middle pane keeps it up to date. */
   public ObjectProperty<Optional<WindowState.Shown>> shownProperty() {
     return shown;
+  }
+
+  /** Where the last new entries went, the latest first; the capture keeps it up to date. */
+  ObjectProperty<List<CapturePlace>> capturedProperty() {
+    return captured;
   }
 
   /** What a click on the notice about the preferences does. */

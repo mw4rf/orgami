@@ -53,7 +53,11 @@ final class MenuBars {
                     CommandId.MARK_DONE_STOP_REPEATING,
                     CommandId.SCHEDULE,
                     CommandId.DEADLINE),
-                List.of(CommandId.TAGS, CommandId.ADD_NOTE, CommandId.OPEN_IN_EDITOR)),
+                List.of(
+                    CommandId.TAGS,
+                    CommandId.ADD_NOTE,
+                    CommandId.CAPTURE_HERE,
+                    CommandId.OPEN_IN_EDITOR)),
             menus.menu(
                 "menu.view",
                 List.of(
