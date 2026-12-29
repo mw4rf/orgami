@@ -1,0 +1,3 @@
+#+STARTUP: logrefile
+* Walk
+Text.

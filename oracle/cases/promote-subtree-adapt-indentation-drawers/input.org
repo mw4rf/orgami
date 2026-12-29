@@ -1,0 +1,15 @@
+** Walk
+   SCHEDULED: <2024-02-29 Thu>
+   :PROPERTIES:
+   :ID:   x
+ :Effort:
+   :A_LONG_PROPERTY: a  b 
+   :END:
+   :LOGBOOK:
+   - Note taken on [2024-02-28 Wed 10:00] \\
+     Note.
+   :END:
+
+   Text.
+   - item
+     - inner

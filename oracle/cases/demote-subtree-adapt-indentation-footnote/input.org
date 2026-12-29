@@ -1,0 +1,5 @@
+* Walk
+  Text [fn:1].
+
+[fn:1] Definition.
+  More.

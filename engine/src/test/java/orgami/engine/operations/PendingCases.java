@@ -17,8 +17,6 @@ final class PendingCases {
           // F02
           entry("repeat-hour-without-time", Deviation.later()),
           entry("repeat-many-steps-refused", Deviation.later()),
-          // F13
-          entry("demote-subtree-empty-headline", Deviation.later()),
           // F15
           entry("note-drawer-like-line", Deviation.later()));
 }

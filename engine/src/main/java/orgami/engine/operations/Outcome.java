@@ -56,6 +56,8 @@ public sealed interface Outcome {
     /** The note of a new or removed scheduled date, as {@code log.reschedule = "note"} wants it. */
     SCHEDULE_NOTE,
     /** The note of a new or removed deadline, as {@code log.redeadline = "note"} wants it. */
-    DEADLINE_NOTE
+    DEADLINE_NOTE,
+    /** The note of a refiled entry, as {@code #+STARTUP: lognoterefile} wants it. */
+    REFILE_NOTE
   }
 }

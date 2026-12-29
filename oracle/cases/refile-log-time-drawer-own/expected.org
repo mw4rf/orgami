@@ -1,0 +1,12 @@
+* Plan
+:PROPERTIES:
+:LOG_INTO_DRAWER: NEW
+:END:
+** Walk
+:PROPERTIES:
+:LOG_INTO_DRAWER: OWN
+:END:
+:OWN:
+- Refiled on [2024-02-29 Thu 14:05]
+:END:
+Text.

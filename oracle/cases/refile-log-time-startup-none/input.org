@@ -1,0 +1,4 @@
+#+STARTUP: nologrefile
+* Walk
+Text.
+* Plan

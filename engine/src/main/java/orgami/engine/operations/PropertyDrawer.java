@@ -390,7 +390,7 @@ final class PropertyDrawer {
    * the blanks at its ends (oracle {@code property-empty-value}, {@code
    * property-format-aligned-right}). Nothing if it is not read as this property.
    */
-  private static Optional<String> line(Property property, FormatPreferences format) {
+  static Optional<String> line(Property property, FormatPreferences format) {
     return formatted(property, format.propertyFormat())
         .map(PropertyDrawer::trimmed)
         .filter(text -> isReadAs(text, property));

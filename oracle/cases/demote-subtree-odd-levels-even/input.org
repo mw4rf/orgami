@@ -1,0 +1,4 @@
+#+STARTUP: odd
+* Plan
+** Walk
+*** Child

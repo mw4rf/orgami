@@ -1,0 +1,2 @@
+#+STARTUP: logrefile logdrawer
+* Plan
