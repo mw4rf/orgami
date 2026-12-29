@@ -1,0 +1,8 @@
+* A
+See [[id:x]].
+** Walk
+:PROPERTIES:
+:ID: x
+:CUSTOM_ID: w
+:END:
+Back [[*A]].

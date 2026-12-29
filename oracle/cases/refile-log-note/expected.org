@@ -1,0 +1,14 @@
+* A
+* Plan
+Text of plan.
+** One
+** Walk                                                                   :a:
+:PROPERTIES:
+:ID: x
+:END:
+- Refiled on [2024-02-29 Thu 14:05] \\
+  Belongs there.
+Text.
+   Indented.
+*** Child
+* End

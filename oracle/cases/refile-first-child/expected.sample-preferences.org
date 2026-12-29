@@ -1,0 +1,12 @@
+* A
+* Plan
+Text of plan.
+** Walk :a:
+:PROPERTIES:
+:ID: x
+:END:
+Text.
+   Indented.
+*** Child
+** One
+* End

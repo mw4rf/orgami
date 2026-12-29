@@ -1,0 +1,4 @@
+#+STARTUP: logrefile
+* Walk
+Text.
+* Plan

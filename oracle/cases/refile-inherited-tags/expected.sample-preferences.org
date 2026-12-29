@@ -1,0 +1,4 @@
+#+FILETAGS: :file:
+* A :a:
+* Plan :p:
+** Walk :own:

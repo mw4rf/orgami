@@ -343,6 +343,88 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `id-force` | F10 | With a prefix argument, a new ID replaces the old one in place. |
 | `id-not-inherited` | F10 | The ID of the parent does not count. |
 | `id-upper-case` | F10 | The identifier is written as the generator gives it: on macOS uuidgen gives capitals and Org keeps them. |
+| `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
+| `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
+| `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |
+| `move-subtree-up-blank-after` | F12 | The blank line after each entry travels with it. |
+| `move-subtree-down-two-blanks` | F12 | Two blank lines after the entry travel with it. |
+| `move-subtree-down-over-two-blanks` | F12 | Two blank lines after the sibling stay with the sibling. |
+| `move-subtree-down-to-end` | F12 | Moved to the end of the file, the entry keeps its blank line, which is then the last line. |
+| `move-subtree-down-to-end-no-final-newline` | F12 | The sibling had no final newline: one is added, no line is merged. |
+| `move-subtree-down-to-end-blank-no-final-newline` | F12 | The same when a blank line follows the entry. |
+| `move-subtree-up-last-no-final-newline` | F12 | The entry had no final newline: one is added, no line is merged. |
+| `move-subtree-up-last` | F12 | The blank line of the sibling ends up at the end of the file; none comes between the two. |
+| `move-subtree-up-first-after-preamble` | F12 | The blank line after the text of the file stays there. |
+| `move-subtree-up-last-blank-lines-at-end` | F12 | Blank lines at the end of the file belong to the last entry and move with it. |
+| `move-subtree-down-refused-last` | F12 | Refused when there is no next sibling. |
+| `move-subtree-up-refused-first` | F12 | Refused when there is no previous sibling. |
+| `move-subtree-down-refused-parent` | F12 | Refused at the end of the parent: an entry never changes parent. |
+| `move-subtree-up-refused-parent` | F12 | Refused at the start of the parent, whose text comes first. |
+| `move-subtree-down-prefix-two` | F12 | A prefix argument of 2 passes two siblings. |
+| `move-subtree-down-children` | F12 | Properties and children follow; the cookie of the parent is left alone. |
+| `move-subtree-down-over-deeper` | F12 | Refused when the next headline of the parent is of a higher level, although it has the same parent. |
+| `move-subtree-down-tags` | F12 | Tags are not realigned and trailing white space stays. |
+| `move-subtree-down-crlf` | F12 | CRLF line endings. |
+| `move-subtree-up-byte-order-mark` | F12 | The byte order mark stays first. |
+| `move-subtree-down-hostile-block` | F12 | An unescaped star in a block is a headline: it is the next sibling, and the block is cut in two. |
+| `move-subtree-down-white-space-lines` | F12 | Lines of white space travel like blank lines. |
+| `move-subtree-down-blank-only-between` | F12 | A blank line between two children follows the first one, and separates the parent from the next entry. |
+| `move-subtree-up-blank-only-between` | F12 | The blank line of the first child stays with it, at the end of the parent. |
+| `refile-last-child` | F12 | Default: last child of the target. Stars adjusted and tags realigned in the whole subtree; properties, text and its indentation untouched. |
+| `refile-first-child` | F12 | org-reverse-note-order: first child, after the text of the target. |
+| `refile-same-level` | F12 | No level to adjust: a headline without tags is moved as it is. |
+| `refile-deeper` | F12 | Three levels down: every headline gets the same number of stars. |
+| `refile-shallower` | F12 | Every headline of the subtree loses the same number of stars. |
+| `refile-skipped-level` | F12 | Children that skip a level keep the difference. |
+| `refile-top-level-last` | F12 | To the top level of the file, at the end. |
+| `refile-top-level-first` | F12 | To the top level of the file, before the first headline and after the text of the file. |
+| `refile-target-without-children` | F12 | A target with text only: the entry goes after the text. |
+| `refile-target-empty` | F12 | A target without text. |
+| `refile-target-with-drawers` | F12 | First child: after the planning line, the drawers and the text of the target. |
+| `refile-target-blank-lines` | F12 | Blank lines: those at the end of the last child stay before the entry, which brings its own; nothing is added or removed. |
+| `refile-target-blank-lines-first` | F12 | As first child: the blank line that follows the text of the target stays above the entry. |
+| `refile-without-blank-into-spaced` | F12 | format.blank_before_new_entry does not matter: an entry without blank line at its end is followed directly by the next headline. |
+| `refile-blank-inside-kept` | F12 | Blank lines inside the subtree are kept. |
+| `refile-two-blanks-after` | F12 | Both blank lines after the entry move with it. |
+| `refile-target-last-no-final-newline` | F12 | The target ends the file without final newline: one is added before the entry. |
+| `refile-source-last-no-final-newline` | F12 | The entry ends the file without final newline: one is added. |
+| `refile-cookies` | F12 | Neither the cookie of the old parent nor that of the new one is updated. |
+| `refile-inherited-tags` | F12 | Tags inherited from the old parent and from the file are not written. |
+| `refile-into-itself` | F12 | Refused inside the entry itself. |
+| `refile-to-own-parent` | F12 | To the parent it already has: the entry becomes the last child. |
+| `refile-to-own-parent-already-last` | F12 | To the parent it already has, being its last child already: nothing changes. |
+| `refile-crlf` | F12 | CRLF line endings. |
+| `refile-log-time` | F12 | org-log-refile = time: a record Refiled on, in the logbook drawer or after the property drawer. |
+| `refile-log-time-startup` | F12 | #+STARTUP: logrefile does the same. |
+| `refile-log-note` | F12 | org-log-refile = note: the record carries the note. |
+| `refile-log-time-logbook` | F12 | The record goes to the existing logbook when log.into_drawer names it; otherwise above the drawer. |
+| `refile-adapt-indentation` | F12 | format.adapt_indentation = true: planning line and text are indented by the difference of level. |
+| `refile-odd-levels` | F12 | #+STARTUP: odd: child means two stars more. |
+| `refile-blank-always` | F12 | format.blank_before_new_entry = always adds no blank line. |
+| `refile-hostile-target-look-alike` | F12 | First child: a look-alike headline in a block of the target is passed over. |
+| `refile-prompt` | F12 | Through the prompt, without refile.targets: the top-level headings of the file are offered. |
+| `refile-file-last-child` | F12 | To another file, last child: same text as inside a file. |
+| `refile-file-first-child` | F12 | To another file, first child. |
+| `refile-file-top-level-last` | F12 | To the end of another file. |
+| `refile-file-top-level-first` | F12 | To the start of another file: before the first headline and after the text of the file. |
+| `refile-file-no-final-newline` | F12 | Neither file has a final newline: the target gets one before and one after the entry. |
+| `refile-file-no-final-newline-top-level` | F12 | The top level of a file without final newline. |
+| `refile-file-blank-lines` | F12 | The blank line at the end of the target stays before the entry, which brings its own. |
+| `refile-file-only-entry` | F12 | The source file becomes empty. |
+| `refile-file-crlf-to-lf` | F12 | From a CRLF file to a LF file: the text takes the line endings of the target. |
+| `refile-file-lf-to-crlf` | F12 | From a LF file to a CRLF file: the text takes the line endings of the target. |
+| `refile-file-byte-order-mark` | F12 | First entry of the top level of a file that starts with a byte order mark and a headline: org-refile inserts before the second headline, or at the end when there is none, not before the first. |
+| `refile-file-cookies` | F12 | The cookies of both parents are left alone. |
+| `refile-file-other-keywords` | F12 | A keyword that the target file does not know stays as text. |
+| `refile-file-preamble-only` | F12 | A target file without headline: at the end. |
+| `refile-file-preamble-only-first` | F12 | A target file without headline, first position: at the end too. |
+| `refile-file-empty` | F12 | An empty target file. |
+| `refile-file-new` | F12 | A target file that does not exist is created with the entry alone. |
+| `refile-file-id-links` | F12 | The ID and the links are moved as they are. |
+| `refile-top-level-first-headline-first` | F12 | The file starts with a headline: org-refile inserts before the second headline of the file, here the entry itself. |
+| `refile-log-time-in-children` | F12 | The record goes to the refiled entry, after the blank line that follows its drawer; with a logbook drawer, before it. |
+| `refile-top-level-first-steals-children` | F12 | The file starts with a headline that has children: the entry is inserted between that headline and its children, which become children of the entry. |
+| `refile-file-top-level-first-steals-children` | F12 | The same in another file. |
 | `promote-subtree` | F13 | Every headline of the subtree gets one star less, the tags of each are realigned, text and properties are untouched. |
 | `demote-subtree` | F13 | Every headline of the subtree gets one star more, the tags of each are realigned, text and properties are untouched. |
 | `promote-entry-only` | F13 | The headline alone gets one star less; its children keep their level. |

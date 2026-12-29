@@ -1,0 +1,12 @@
+#+title: Other
+
+* Plan :p:
+Text of plan.
+** One
+** Walk
+:PROPERTIES:
+:ID: x
+:CUSTOM_ID: w
+:END:
+Back [[*A]].
+* End
