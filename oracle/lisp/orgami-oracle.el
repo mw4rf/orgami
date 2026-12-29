@@ -55,6 +55,7 @@
 (require 'orgami-oracle-settings)
 (require 'orgami-oracle-syntax)
 (require 'orgami-oracle-agenda)
+(require 'orgami-oracle-capture)
 
 ;;; Clock
 
@@ -127,13 +128,15 @@
     (write-region text nil file nil 'silent)))
 
 (defconst orgami-oracle--step-keys
-  `((:target . string-or-null-p)
+  `((:file . string-or-null-p)
+    (:target . string-or-null-p)
     (:at . string-or-null-p)
     (:command . commandp)
     (:arguments . listp)
     (:prefix . ,(lambda (prefix) (or (null prefix) (integerp prefix) (consp prefix))))
     (:input . string-or-null-p)
     (:note . ,(lambda (note) (or (stringp note) (memq note '(nil cancel)))))
+    (:type . string-or-null-p)
     (:fails . string-or-null-p)
     (:time . string-or-null-p))
   "Keys of a step, with the test of their value.")
@@ -141,6 +144,11 @@
 (defconst orgami-oracle--case-keys
   `((:time . stringp)
     (:settings . string-or-null-p)
+    (:variables . ,(lambda (pairs)
+                     (and (listp pairs)
+                          (seq-every-p (lambda (pair)
+                                         (and (= (length pair) 2) (custom-variable-p (car pair))))
+                                       pairs))))
     (:profiles . ,(lambda (profiles) (and (consp profiles) (seq-every-p #'symbolp profiles))))
     (:ids . ,(lambda (ids) (and (listp ids) (seq-every-p #'stringp ids))))
     (:unchanged . booleanp)
@@ -227,11 +235,18 @@ AT is text of that entry, children excluded, found once, in which a bar marks th
              (call-interactively (key-binding (kbd (if (eq note 'cancel) "C-c C-k" "C-c C-c")))))
            (when (get-buffer "*Org Note*") (error "The note is still open"))))))
 
+;; A question read key by key, such as the one about an open clock, takes the final C-g for a wrong
+;; answer and asks again, for ever.
+(advice-add 'read-char-exclusive :filter-return
+            (lambda (character)
+              (if (memq character '(nil ?\C-g)) (signal 'quit nil) character))
+            '((name . orgami-oracle)))
+
 (cl-defun orgami-oracle--call (command arguments &key interactive prefix input note)
   "Call COMMAND as the command loop would, then store the pending log record.
 It receives ARGUMENTS, or finds them itself when INTERACTIVE, under the prefix argument PREFIX.
 INPUT, in the notation of `kbd', is typed at its prompts, and NOTE in the note buffer.
-Return the message of the `user-error' that ended the command, or nil."
+Return the message of the error that ended the command, or nil."
   (let (failure)
     (setq this-command command)
     ;; A prompt reads `unread-command-events', and in batch mode does so only during a macro.  When
@@ -249,7 +264,7 @@ Return the message of the `user-error' that ended the command, or nil."
           (current-prefix-arg prefix))
       (condition-case signal
           (if interactive (call-interactively command) (apply command arguments))
-        (user-error (setq failure (error-message-string signal)))
+        (error (setq failure (error-message-string signal)))
         (quit (error "The command asks for more than the :input %S" input)))
       (unless (equal unread-command-events (list ?\C-g))
         (error "The command did not read all of the :input %S" input)))
@@ -264,6 +279,8 @@ Return the message of the `user-error' that ended the command, or nil."
 (defun orgami-oracle--run-step (step target)
   "Run one STEP of a case on TARGET, or on the target it names itself."
   (when (plist-get step :time) (orgami-oracle-freeze (plist-get step :time)))
+  (switch-to-buffer
+   (find-file-noselect (expand-file-name (or (plist-get step :file) "input.org") org-directory)))
   (orgami-oracle--go-to-target (if (plist-member step :target) (plist-get step :target) target)
                                (plist-get step :at))
   ;; As in a buffer on screen: Org aligns tags to the column displayed, in which the hidden part of
@@ -276,7 +293,8 @@ Return the message of the `user-error' that ended the command, or nil."
                                       :note (plist-get step :note))))
     ;; Compared in full, so that a case shows the message of Org.
     (unless (equal failure (plist-get step :fails))
-      (error "The command should end with %S, not %S" (plist-get step :fails) failure))))
+      (error "The command should end with %S, not %S" (plist-get step :fails) failure))
+    (when (plist-get step :type) (insert (plist-get step :type)))))
 
 (defun orgami-oracle--supply-ids (ids)
   "Make `org-id-new' use each of IDS in turn, and fail when none is left.
@@ -307,34 +325,84 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
     (insert-file-contents-literally file)
     (buffer-string)))
 
+;; The files of a case are the main one, input.org, and those of its directory files/.  Commands may
+;; create more.
+
+(defconst orgami-oracle--home "/home/oracle"
+  "What stands in the results for the path of the throwaway home, which is never the same.")
+
+(defun orgami-oracle--install-files (name)
+  "Copy the files of the case NAME to `org-directory', which must not exist."
+  (let ((directory (expand-file-name (format "cases/%s/" name) orgami-oracle-root)))
+    (if (file-directory-p (expand-file-name "files" directory))
+        (copy-directory (expand-file-name "files" directory) org-directory nil t t)
+      (make-directory org-directory t))
+    (copy-file (expand-file-name "input.org" directory) org-directory)))
+
+(defun orgami-oracle--files ()
+  "Return the names of the files in `org-directory', relative to it."
+  (mapcar (lambda (file) (file-relative-name file org-directory))
+          (directory-files-recursively org-directory "")))
+
+(defun orgami-oracle--contents ()
+  "Return the alist (NAME . BYTES) of the files in `org-directory'."
+  (mapcar (lambda (file)
+            (cons file (orgami-oracle--file-bytes (expand-file-name file org-directory))))
+          (orgami-oracle--files)))
+
+(defun orgami-oracle--save-buffers ()
+  "Save each modified buffer that visits a file of the case, as the user does in the end."
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (and buffer-file-name (buffer-modified-p))
+        (unless (file-in-directory-p buffer-file-name org-directory)
+          (error "A command changed a file outside the case"))
+        (save-buffer)
+        (when (buffer-modified-p) (error "The buffer was not saved"))))))
+
 (defun orgami-oracle-run-case (name profile)
-  "Run the case NAME under PROFILE and write the resulting text."
+  "Run the case NAME under PROFILE and write the resulting files."
   (let* ((case (orgami-oracle--read-case name))
-         (source (expand-file-name (format "cases/%s/input.org" name) orgami-oracle-root))
-         (input (expand-file-name "~/oracle/input.org"))
-         (ids-left (orgami-oracle--supply-ids (plist-get case :ids))))
+         (orgami-oracle-settings
+          (mapcar (lambda (row) (or (assq (car row) orgami-oracle-operation-settings) row))
+                  orgami-oracle-settings))
+         (ids-left (orgami-oracle--supply-ids (plist-get case :ids)))
+         (make-backup-files nil)
+         before after)
     ;; Under the throwaway home, so that a path written by Org is the same on every machine.
-    (make-directory (file-name-directory input) t)
-    (copy-file source input)
+    (setq org-directory (expand-file-name "~/oracle/"))
+    (orgami-oracle--install-files name)
+    (setq before (orgami-oracle--contents))
     (orgami-oracle--apply-settings profile (plist-get case :settings))
+    (pcase-dolist (`(,variable ,value) (plist-get case :variables))
+      (set-default-toplevel-value variable value))
     (orgami-oracle-freeze (plist-get case :time))
-    (switch-to-buffer (find-file-noselect input))
     (dolist (step (plist-get case :steps))
       (orgami-oracle--run-step step (plist-get case :target)))
     (when (funcall ids-left) (error "Not used: %S" (funcall ids-left)))
     ;; The result is the file that a user gets.  In Org mode, saving adds a final newline when there
     ;; is none (`require-final-newline'); a buffer that the commands left unmodified is not written.
-    (let ((output (expand-file-name (format "out/raw/%s/%s.org" name profile) orgami-oracle-root))
-          (make-backup-files nil))
-      (make-directory (file-name-directory output) t)
-      (save-buffer)
-      (when (buffer-modified-p) (error "The buffer was not saved"))
-      (copy-file input output)
-      ;; A command that does nothing is more often a mistake in the case than a finding.  The key does
-      ;; not require it, since a command may do nothing under one profile only.
-      (when (and (not (plist-get case :unchanged))
-                 (equal (orgami-oracle--file-bytes source) (orgami-oracle--file-bytes output)))
-        (error "The text is unchanged; say :unchanged t if that is the finding")))))
+    (orgami-oracle--save-buffers)
+    (setq after (orgami-oracle--contents))
+    (pcase-dolist (`(,file . ,_) before)
+      (unless (assoc file after) (error "Deleted: %s" file)))
+    (pcase-dolist (`(,file . ,bytes) after)
+      (let ((coding-system-for-write 'no-conversion)
+            (output (expand-file-name
+                     (if (equal file "input.org")
+                         (format "out/raw/%s/%s.org" name profile)
+                       (format "out/raw/%s/%s/%s" name profile file))
+                     orgami-oracle-root)))
+        (make-directory (file-name-directory output) t)
+        (write-region (string-replace (encode-coding-string (directory-file-name
+                                                             (expand-file-name "~"))
+                                                            'utf-8)
+                                      orgami-oracle--home bytes)
+                      nil output nil 'silent)))
+    ;; A command that does nothing is more often a mistake in the case than a finding.  The key does
+    ;; not require it, since a command may do nothing under one profile only.
+    (when (and (not (plist-get case :unchanged)) (equal before after))
+      (error "The text is unchanged; say :unchanged t if that is the finding"))))
 
 (defun orgami-oracle-describe ()
   "Write the version record, Org's defaults, the list of runs and the profiles of the dumps."

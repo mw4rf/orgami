@@ -60,8 +60,7 @@
       (should (equal (assq variable settings) (cons variable value))))))
 
 (ert-deftest orgami-oracle-documented-defaults-are-the-defaults-of-org ()
-  "The default values of plan/CONFIG.md, translated, are those of Org.
-`log.clock_into_drawer' is left out: its documented default \"LOGBOOK\" is not Org's t."
+  "The default values of plan/CONFIG.md, translated, are those of Org."
   (let ((settings
          (orgami-oracle-translate
           (orgami-oracle-toml-parse
@@ -84,6 +83,7 @@ reschedule = \"none\"
 redeadline = \"none\"
 repeat = \"time\"
 states_order_reversed = true
+clock_into_drawer = true
 [format]
 property_format = \"%-10s %s\"
 blank_before_new_entry = \"auto\"
@@ -94,8 +94,7 @@ link_with_id = false
 [archive]
 location = \"%s_archive::\"
 "))))
-    (should (= (length settings)
-               (1- (seq-count #'cadr orgami-oracle-settings))))
+    (should (= (length settings) (seq-count #'cadr orgami-oracle-settings)))
     (pcase-dolist (`(,variable . ,value) settings)
       (let ((default (eval (car (get variable 'standard-value)) t)))
         ;; "|" may be omitted when the last keyword is the only done state.
@@ -323,6 +322,52 @@ Compared for every character, by its Unicode general category; plan/ORG-FORMAT.m
           (push character wrong))))
     (should-not (mapcar (lambda (character) (format "U+%04X" character)) (nreverse wrong)))))
 
+;; Capture templates
+
+(defun orgami-oracle-tests--templates (text)
+  "Return the value of `org-capture-templates' that the preferences TEXT stand for."
+  (let ((orgami-oracle-settings orgami-oracle-operation-settings))
+    (cdr (assq 'org-capture-templates
+               (orgami-oracle-translate (orgami-oracle-toml-parse text))))))
+
+(ert-deftest orgami-oracle-capture-translates-a-template ()
+  (should (equal (orgami-oracle-tests--templates
+                  "[[capture.template]]
+name = \"Meeting\"
+key = \"m\"
+target = { file = \"work.org\", outline = [\"A\", \"B\"] }
+keyword = \"TODO\"
+tags = [\"x\", \"y\"]
+scheduled = \"ask\"
+deadline = \"today\"
+properties = { Key = \"v\" }
+body = \"Text\"
+position = \"last-child\"")
+                 '(("m" "Meeting" entry (file+olp "work.org" "A" "B")
+                    "* TODO %^{Title} :x:y:\nDEADLINE: %t SCHEDULED: %^{SCHEDULED}t
+:PROPERTIES:\n:Key:      v\n:END:\nText"
+                    :immediate-finish t
+                    :before-finalize orgami-oracle-capture--restore-percents)))))
+
+(ert-deftest orgami-oracle-capture-targets ()
+  (pcase-dolist (`(,target ,expected)
+                 '(("{ file = \"a.org\" }" (file "a.org"))
+                   ("{ datetree = \"a.org\" }" (file+olp+datetree "a.org"))
+                   ("{ selected = true }" (function org-back-to-heading))))
+    (should (equal (nth 3 (car (orgami-oracle-tests--templates
+                                (concat "[[capture.template]]\nname = \"A\"\nkey = \"a\"\ntarget = "
+                                        target))))
+                   expected))))
+
+(ert-deftest orgami-oracle-capture-leaves-out-what-org-cannot-do ()
+  (dolist (rest '("target = { selected = true }\nposition = \"by-date-desc\""
+                  "target = { ask = true }"))
+    (should-not (orgami-oracle-tests--templates
+                 (concat "[[capture.template]]\nname = \"A\"\nkey = \"a\"\n" rest))))
+  (dolist (rest '("target = { fil = \"a.org\" }" "target = { selected = true }\nkeywrd = \"TODO\""))
+    (should-error (orgami-oracle-tests--templates
+                   (concat "[[capture.template]]\nname = \"A\"\nkey = \"a\"\n" rest)))))
+
 ;; Calls of commands
 
 (defmacro orgami-oracle-tests--in-org (text &rest body)
@@ -352,6 +397,16 @@ Compared for every character, by its Unicode general category; plan/ORG-FORMAT.m
     (should (bobp))
     (dolist (wrong '(("Swim") ("Fly") ("Walk" "one two") ("Walk" "th|ree") ("Walk" "o|")))
       (should-error (apply #'orgami-oracle--go-to-target wrong)))))
+
+(ert-deftest orgami-oracle-variables-of-a-case ()
+  (let ((keys (list (assq :variables orgami-oracle--case-keys))))
+    (orgami-oracle--check-keys "x" '(:variables ((org-log-refile time))) keys)
+    (dolist (variables '(((org-no-such-variable t)) ((org-log-refile . time)) org-log-refile))
+      (should-error (orgami-oracle--check-keys "x" (list :variables variables) keys)))))
+
+(ert-deftest orgami-oracle-question-read-key-by-key-does-not-wait-for-ever ()
+  (orgami-oracle-tests--in-org "* Walk\n"
+    (should-error (orgami-oracle--call (lambda () (while t (read-char-exclusive))) nil))))
 
 (ert-deftest orgami-oracle-input-must-match-the-prompts ()
   (orgami-oracle-tests--in-org "* Walk\n"

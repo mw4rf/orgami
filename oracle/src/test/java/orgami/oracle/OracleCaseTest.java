@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,7 +25,7 @@ class OracleCaseTest {
         read(
             """
             (:time "2024-02-29 14:05" :target "Walk" :at "o|ne" :command org-x
-             :arguments (nil 65 "b") :prefix (4) :input "a RET" :note "Fine.\\nTwo" :fails "No"
+             :arguments (nil 65 "b") :prefix (4) :input "a RET" :note "Fine.\\nTwo" :file "other.org" :type "New" :fails "No"
              :ids ("i" "j") :settings "a = 1" :unchanged t :profiles (org-defaults))
             """);
 
@@ -32,6 +33,7 @@ class OracleCaseTest {
         List.of(
             new OracleCase.Step(
                 TIME,
+                "other.org",
                 Optional.of("Walk"),
                 Optional.of("o|ne"),
                 "org-x",
@@ -39,6 +41,7 @@ class OracleCaseTest {
                 Optional.of(List.of(4L)),
                 Optional.of("a RET"),
                 Optional.of(new OracleCase.Note(Optional.of("Fine.\nTwo"))),
+                Optional.of("New"),
                 Optional.of("No"))),
         oracleCase.steps());
     assertEquals(List.of("i", "j"), oracleCase.ids());
@@ -80,6 +83,42 @@ class OracleCaseTest {
     assertFalse(oracleCase.unchanged());
   }
 
+  @Test
+  void variablesKeepTheirLispValue() throws IOException {
+    OracleCase oracleCase = read("(:variables ((org-a t) (org-b \"x\")))");
+
+    assertEquals(Map.of("org-a", new LispReader.Symbol("t"), "org-b", "x"), oracleCase.variables());
+  }
+
+  @Test
+  void otherFilesAreReadPerProfile() throws IOException {
+    write("files/target.org", "* T\n");
+    write("expected/target.org", "* T\n** Walk\n");
+    write("expected/sub/new.org", "* New\n");
+    write("expected.other/sub/new.org", "* Other\n");
+    OracleCase oracleCase = new OracleCase(directory);
+
+    assertEquals(Map.of("target.org", "* T\n"), oracleCase.files());
+    assertEquals(
+        Map.of("target.org", "* T\n** Walk\n", "sub/new.org", "* New\n"),
+        oracleCase.expectedFiles("first"));
+    assertEquals(
+        Map.of("target.org", "* T\n** Walk\n", "sub/new.org", "* Other\n"),
+        oracleCase.expectedFiles("other"));
+  }
+
+  @Test
+  void caseWithOneFileHasNoOtherFiles() throws IOException {
+    assertEquals(Map.of(), new OracleCase(directory).files());
+    assertEquals(Map.of(), new OracleCase(directory).expectedFiles("any"));
+  }
+
+  private void write(String name, String text) throws IOException {
+    Path file = directory.resolve(name);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text);
+  }
+
   private static OracleCase.Step step(
       LocalDateTime time,
       Optional<String> target,
@@ -89,6 +128,7 @@ class OracleCaseTest {
       boolean cancelled) {
     return new OracleCase.Step(
         time,
+        "input.org",
         target,
         Optional.empty(),
         command,
@@ -96,6 +136,7 @@ class OracleCaseTest {
         prefix,
         Optional.empty(),
         cancelled ? Optional.of(new OracleCase.Note(Optional.empty())) : Optional.empty(),
+        Optional.empty(),
         Optional.empty());
   }
 

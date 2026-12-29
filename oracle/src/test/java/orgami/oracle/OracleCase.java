@@ -1,14 +1,20 @@
 package orgami.oracle;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 import orgami.oracle.LispReader.Symbol;
 
 /** One case directory, as described in {@code oracle/README.md}. */
@@ -25,6 +31,34 @@ record OracleCase(Path directory) {
   /** The text given to Emacs. */
   String input() throws IOException {
     return Files.readString(directory.resolve("input.org"));
+  }
+
+  /** The files given to Emacs beside {@code input.org}: name relative to its directory, text. */
+  SortedMap<String, String> files() throws IOException {
+    return read(directory.resolve("files"));
+  }
+
+  /**
+   * Every file but {@code input.org} as Emacs left it under {@code profile}. One that is not in
+   * {@link #files()} was created by the commands.
+   */
+  SortedMap<String, String> expectedFiles(String profile) throws IOException {
+    SortedMap<String, String> expected = read(directory.resolve("expected"));
+    expected.putAll(read(directory.resolve("expected." + profile)));
+    return expected;
+  }
+
+  private static SortedMap<String, String> read(Path directory) throws IOException {
+    SortedMap<String, String> texts = new TreeMap<>();
+    if (Files.isDirectory(directory)) {
+      try (Stream<Path> paths = Files.walk(directory)) {
+        for (Path path : paths.filter(Files::isRegularFile).toList()) {
+          String name = directory.relativize(path).toString().replace(File.separatorChar, '/');
+          texts.put(name, Files.readString(path));
+        }
+      }
+    }
+    return texts;
   }
 
   /** The text Emacs produced under {@code profile}. */
@@ -68,6 +102,17 @@ record OracleCase(Path directory) {
         .toList();
   }
 
+  /** Org variables that no preference sets, with their values. */
+  Map<String, Object> variables() throws IOException {
+    Map<String, Object> variables = new LinkedHashMap<>();
+    for (Object element :
+        value(form(), ":variables").<List<?>>map(List.class::cast).orElse(List.of())) {
+      List<?> pair = (List<?>) element;
+      variables.put(((Symbol) pair.get(0)).name(), pair.get(1));
+    }
+    return variables;
+  }
+
   /** Whether the finding is that the commands write nothing. */
   boolean unchanged() throws IOException {
     return value(form(), ":unchanged").isPresent();
@@ -89,6 +134,7 @@ record OracleCase(Path directory) {
       result.add(
           new Step(
               time,
+              value(step, ":file").map(String.class::cast).orElse("input.org"),
               step.contains(new Symbol(":target"))
                   ? value(step, ":target").map(String.class::cast)
                   : target(),
@@ -98,6 +144,7 @@ record OracleCase(Path directory) {
               value(step, ":prefix"),
               value(step, ":input").map(String.class::cast),
               value(step, ":note").map(Note::of),
+              value(step, ":type").map(String.class::cast),
               value(step, ":fails").map(String.class::cast)));
     }
     return List.copyOf(result);
@@ -107,16 +154,19 @@ record OracleCase(Path directory) {
    * One call of a command.
    *
    * @param time the frozen time
+   * @param file name of the file in which the command is called
    * @param target title of the headline; empty for the start of the file
    * @param at text of the entry in which one bar marks the cursor; empty for the headline itself
    * @param arguments empty when the command asks for them itself
    * @param prefix prefix argument as Emacs gets it: a {@link Long}, or a list of one for C-u
    * @param input keys typed at the prompts, in the notation of {@code kbd}
    * @param note what is done with the note the command asks for
+   * @param type text inserted where the command leaves the cursor
    * @param fails message of the error that ends the command; what it wrote before remains
    */
   record Step(
       LocalDateTime time,
+      String file,
       Optional<String> target,
       Optional<String> at,
       String command,
@@ -124,6 +174,7 @@ record OracleCase(Path directory) {
       Optional<Object> prefix,
       Optional<String> input,
       Optional<Note> note,
+      Optional<String> type,
       Optional<String> fails) {}
 
   /**

@@ -28,7 +28,7 @@
     (org-log-redeadline orgami-oracle--logging "log.redeadline")
     (org-log-repeat orgami-oracle--logging "log.repeat")
     (org-log-states-order-reversed orgami-oracle--boolean "log.states_order_reversed")
-    (org-clock-into-drawer orgami-oracle--drawer "log.clock_into_drawer")
+    (org-clock-into-drawer orgami-oracle--clock-drawer "log.clock_into_drawer")
     (org-property-format orgami-oracle--string "format.property_format")
     (org-adapt-indentation orgami-oracle--boolean "format.adapt_indentation")
     (org-blank-before-new-entry orgami-oracle--blank-before "format.blank_before_new_entry")
@@ -121,6 +121,10 @@ PREFIX is the path of TABLE.  Used for the settings a case asks for by name."
 (defun orgami-oracle--drawer (value)
   "Convert the drawer name VALUE; empty means no drawer."
   (if (equal value "") nil (orgami-oracle--string value)))
+
+(defun orgami-oracle--clock-drawer (value)
+  "Convert VALUE, a drawer name or a boolean; true means the drawer of the log."
+  (if (stringp value) (orgami-oracle--drawer value) (orgami-oracle--boolean value)))
 
 (defun orgami-oracle--priority (value)
   "Convert the priority VALUE, a capital letter or a number written as a string."

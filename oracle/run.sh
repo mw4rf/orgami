@@ -21,6 +21,8 @@ Usage: ./og oracle [--update]
   ORGAMI_EMACS     Emacs to run, a name or a path (default: emacs on PATH)
   ORGAMI_ORG_LISP  directory of another Org to load, the one that holds org.el
                    (default: the Org shipped with that Emacs)
+  ORGAMI_ORACLE_JOBS
+                   number of Emacs processes at once (default: one per processor, 8 at most)
 EOF
 }
 
@@ -76,6 +78,7 @@ for directory in "$here"/cases/*/; do
   esac
   mkdir "$work/cases/$name"
   cp "$directory/input.org" "$directory/case.el" "$work/cases/$name/" || die "incomplete case: $name"
+  [ ! -d "$directory/files" ] || cp -R "$directory/files" "$work/cases/$name/files"
 done
 
 # Copies the Org files below a directory, keeping their relative paths.
@@ -124,6 +127,7 @@ run_emacs describe
 # with a home of its own. A shell stops at its first failure.
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || jobs=1
 [ "$jobs" -le 8 ] || jobs=8
+jobs=${ORGAMI_ORACLE_JOBS:-$jobs}
 job=0
 pids=
 while [ "$job" -lt "$jobs" ]; do
@@ -151,6 +155,22 @@ while read -r name profile; do
   elif ! cmp -s "$raw/$profile.org" "$work/cases/$name/expected.org"; then
     cp "$raw/$profile.org" "$work/cases/$name/expected.$profile.org"
   fi
+  # The files other than input.org, in the same way: expected/ and expected.<profile>/.
+  [ -d "$raw/$profile" ] || continue
+  if [ ! -d "$work/cases/$name/expected" ]; then
+    cp -R "$raw/$profile" "$work/cases/$name/expected"
+    continue
+  fi
+  for side in "$raw/$profile" "$work/cases/$name/expected"; do
+    (cd "$side" && find . -type f | sort) >"$work/$(basename "$side").list"
+  done
+  cmp -s "$work/$profile.list" "$work/expected.list" ||
+    die "the files of $name are not the same under each profile"
+  while IFS= read -r file; do
+    cmp -s "$raw/$profile/$file" "$work/cases/$name/expected/$file" && continue
+    mkdir -p "$(dirname "$work/cases/$name/expected.$profile/$file")"
+    cp "$raw/$profile/$file" "$work/cases/$name/expected.$profile/$file"
+  done <"$work/expected.list"
 done <"$work/out/runs.txt"
 while read -r profile; do
   run_emacs syntax "$profile"
@@ -191,15 +211,14 @@ runs=0
 for directory in "$work"/cases/*/; do
   name=$(basename "$directory")
   runs=$((runs + 1))
-  for file in "$directory"expected*.org "$here/cases/$name"/expected*.org; do
-    base=$(basename "$file")
-    # An unmatched pattern stays as it is; a file present on both sides is compared once.
-    [ -f "$file" ] || continue
-    case $file in
-      "$here"/*) [ ! -f "$directory$base" ] || continue ;;
-    esac
-    compare "$directory$base" "$here/cases/$name/$base"
-  done
+  # expected.org, expected.<profile>.org and the files below expected/ and expected.<profile>/,
+  # produced or committed, once.
+  for side in "$directory" "$here/cases/$name"; do
+    (cd "$side" && find . -type f -path './expected*')
+  done | sed 's|^\./||' | sort -u >"$work/expected.list"
+  while IFS= read -r file; do
+    compare "$directory$file" "$here/cases/$name/$file"
+  done <"$work/expected.list"
 done
 
 # Every dump produced or committed, once.

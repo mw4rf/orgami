@@ -49,10 +49,12 @@ class OracleCasesTest {
   @MethodSource("orgami.oracle.OracleFiles#cases")
   void unchangedSaysThatNothingIsWritten(OracleCase oracleCase) throws IOException {
     for (String profile : oracleCase.profiles()) {
+      List<?> before = List.of(oracleCase.input(), oracleCase.files());
+      List<?> after = List.of(oracleCase.expected(profile), oracleCase.expectedFiles(profile));
       if (oracleCase.unchanged()) {
-        assertEquals(oracleCase.input(), oracleCase.expected(profile));
+        assertEquals(before, after);
       } else {
-        assertNotEquals(oracleCase.input(), oracleCase.expected(profile));
+        assertNotEquals(before, after);
       }
     }
   }
@@ -74,11 +76,18 @@ class OracleCasesTest {
   @MethodSource("orgami.oracle.OracleFiles#cases")
   void caseIsComplete(OracleCase oracleCase) throws IOException {
     assertAll(
-        () -> assertFalse(oracleCase.input().isEmpty()),
+        oracleCase::input,
+        () ->
+            assertTrue(
+                oracleCase
+                    .expectedFiles(oracleCase.profiles().getFirst())
+                    .keySet()
+                    .containsAll(oracleCase.files().keySet())),
         () -> assertFalse(oracleCase.profiles().isEmpty()),
         () -> assertTrue(Files.exists(oracleCase.directory().resolve("expected.org"))),
         oracleCase::settings,
         oracleCase::ids,
+        oracleCase::variables,
         () -> assertFalse(oracleCase.steps().isEmpty()));
   }
 

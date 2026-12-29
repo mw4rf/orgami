@@ -28,6 +28,7 @@ you get. It needs Emacs 29 or later (`--init-directory`); only the build recorde
 | Variable | Effect |
 |---|---|
 | `ORGAMI_EMACS` | another Emacs, a name or a path |
+| `ORGAMI_ORACLE_JOBS` | number of Emacs processes at once, instead of one per processor, 8 at most |
 | `ORGAMI_ORG_LISP` | the `lisp` directory of another Org, the one that holds `org.el`. In a source checkout, run Org's own `make autoloads` first. |
 
 On macOS an application bundle that is not on `PATH` is reached through its executable:
@@ -80,6 +81,8 @@ settles. `./og check` fails when the list and the directories differ.
 `expected.org` is the result under the first profile. Another profile gets
 `expected.<profile>.org` only when its result differs.
 
+A case may have other files, see "Cases with several files".
+
 Profiles are the files of `profiles/`, plus `sample-preferences`, which is
 `fixtures/demo/preferences.toml`.
 
@@ -90,21 +93,24 @@ Profiles are the files of `profiles/`, plus `sample-preferences`, which is
 | `:time` | frozen time |
 | `:target` | title of the headline on which the command is called, without keyword, priority, `COMMENT` or tags; `nil` for the start of the file |
 | `:settings` | TOML on top of each profile |
+| `:variables` | list of `(variable value)`: Org variables that no preference sets, read as data. A variable with a preference goes in `:settings`. |
 | `:profiles` | profiles to run |
 | `:ids` | identifiers that `org-id` creates, in turn; all must be used |
-| `:unchanged` | `t` when the finding is that the command writes nothing; without it, a result equal to the input under any profile is an error |
+| `:unchanged` | `t` when the finding is that the command writes nothing, in any file; without it, a result equal to the input under any profile is an error |
 | `:steps` | several commands in a row, see below |
 
 Keys of a command, beside those above or in a step:
 
 | Key | Value |
 |---|---|
+| `:file` | file in which the command is called; `input.org` by default |
 | `:command` | an Emacs command |
 | `:arguments` | its arguments. Without this key the command is called interactively, as from its key, and asks its questions. |
 | `:prefix` | prefix argument: a number, or `(4)` for `C-u` |
 | `:at` | place of the cursor: text of the entry, found once, with one bar where the cursor is, such as `"<2024-02-2\|9 Thu"` |
 | `:input` | keys typed at the prompts, in the notation of `kbd`: `"S-<right> RET"` |
 | `:note` | text typed in the note buffer, stored with `C-c C-c`; the symbol `cancel` cancels it |
+| `:type` | text inserted where the command leaves the cursor, such as the title of a new heading |
 | `:fails` | the message, in full, of the error by which the command refuses; what it wrote before is the result |
 
 `:steps` holds one list per command, run in the same buffer. A step has the keys of a command, and may
@@ -121,8 +127,49 @@ change `:time` and `:target`:
 A case stops with an error when a prompt asks for more keys than `:input` has or leaves some, when a
 note is asked for without `:note` or the reverse, and when an identifier is missing or left over.
 
-`orgami-oracle-id-get-create-everywhere` is the one command that is not Emacs's own: it calls
-`org-id-get-create` on every entry, as the hook that `ids.ensure = "file"` reproduces.
+Two commands are not Emacs's own:
+
+| Command | What it does |
+|---|---|
+| `orgami-oracle-id-get-create-everywhere` | calls `org-id-get-create` on every entry, as the hook that `ids.ensure = "file"` reproduces |
+| `orgami-oracle-refile` | calls `org-refile` with a target given by name: a file, then the titles that lead to the heading, or none for the top level of the file. `org-refile` takes a position in a buffer. |
+
+### Cases with several files
+
+`input.org` is always there. The other files of a case are in directories of the case:
+
+| Path | Content |
+|---|---|
+| `files/` | the other files given to Emacs, such as `files/target.org` |
+| `expected/` | every file but `input.org` after the commands, under the first profile, those that the commands created and those that did not change included |
+| `expected.<profile>/` | the files whose text differs under another profile |
+
+Emacs sees them side by side in `~/oracle/`, which is also `org-directory`. A file of `expected/` that
+is not in `files/` was created by the commands. All modified files are saved at the end.
+
+Org writes the path of a file in some texts. `~` stays as Org writes it; the absolute path of the
+throwaway home is replaced by `/home/oracle`, so `input.org` reads `/home/oracle/oracle/input.org`
+(`archive-new-file`).
+
+### Capture templates
+
+A `[[capture.template]]` of the settings (`plan/CONFIG.md` §8) becomes an entry of
+`org-capture-templates`, called with `:command org-capture :arguments (nil "<key>")`:
+
+| Preference | Template of Org |
+|---|---|
+| `target = { file }` | `(file "…")` |
+| `target = { file, outline }` | `(file+olp "…" "…")` |
+| `target = { datetree }`, with an optional `outline` | `(file+olp+datetree "…" "…")`; `plan/CONFIG.md` has no `outline` there |
+| `target = { selected = true }` | the entry at the cursor: `(function org-back-to-heading)` |
+| `position` | `first-child`: `:prepend t`; `last-child`: nothing |
+| title | asked for: `%^{Title}` |
+| `scheduled`, `deadline` | `today`: `%t`; `ask`: a prompt for a date. `DEADLINE` first when both are there |
+| `keyword`, `tags`, `properties`, `body` | the text itself; a percent sign has no special meaning |
+
+The entry is stored at once (`:immediate-finish`), as when the user changes nothing in the capture
+buffer. Org has no equivalent of `by-date-desc`, `ask` and `{ ask = true }`: such a template is left
+out, and `org-capture` does not know its key. `[refile] targets` becomes `org-refile-targets`.
 
 ### Names of the gestures
 
