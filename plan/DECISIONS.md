@@ -621,5 +621,26 @@ single list; the documents named hold the detail.
 28. **Undo, as built**: the whole file must be unchanged, so several changes to one file are
     undone latest first. `M4.md`, M4-T12.
 
+29. **The reference Emacs was rebuilt on the second machine.** The work moved to a machine
+    whose Emacs is 30.2 with Org 9.7.11: two tests of the oracle's harness fail there (the
+    letter case read by Org's parser, the locks of another process), so `./og oracle` cannot
+    run with it. The lead built GNU Emacs from its sources at the date of the recorded build
+    (revision `5d0939c7`, 2026-09-04, version 32.0.50, Org 9.8.7), without graphical
+    interface and without native compilation, in `~/.cache/orgami/emacs-src`; it is not
+    installed, not on `PATH`, and used only through `ORGAMI_EMACS`. With it the 927 cases,
+    48 syntax dumps and 128 agenda dumps come out without difference. This reads DEC-014's
+    "nothing is installed beside it" as: nothing is installed. The owner may prefer to
+    upgrade the Emacs of that machine; the oracle then needs no variable.
+30. **Three choices of M4-T03 and M4-T11**: the note editor refuses an edit of `#+TODO:`
+    that would change how a headline of the file reads; "none" on an entry without priority
+    cookie is a refusal, as in Emacs; there is no operation that adds or removes one tag,
+    the interface sends the whole list and splits typed text itself. `FIDELITY.md` F03, F04,
+    F19.
+31. **`HANDOFF.md`**, the file that carried the run from one machine to the other, was
+    acted on and deleted; the owner's standing orders it listed are in DEC-037 and here.
+32. **Emacs is followed where it loses parts of the timestamp that a command replaces**
+    (cookies written apart, the second part of a habit's repeater): the timestamp is the
+    target of the command. `FIDELITY.md` F05.
+
 Later decisions of the run are appended here with the next number.
 
