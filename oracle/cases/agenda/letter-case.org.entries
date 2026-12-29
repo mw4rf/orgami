@@ -9,7 +9,7 @@ entry: 1
 keyword: TODO
 state: active
 category: letter-case
-priority: 1000
+priority: -32000
 
 entry: 3
 keyword: TODO
@@ -27,7 +27,7 @@ entry: 7
 keyword: TODO
 state: active
 category: letter-case
-priority: 1000
+priority: -30000
 
 entry: 9
 keyword: TODO
