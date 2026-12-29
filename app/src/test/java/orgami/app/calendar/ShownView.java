@@ -70,6 +70,13 @@ abstract class ShownView<V extends Control> {
     return names;
   }
 
+  static boolean hasDashedFrame(EntryChip chip) {
+    return HeadlessFx.call(() ->
+        chip.getBorder() != null
+            && chip.getBorder().getStrokes().stream()
+                .anyMatch(stroke -> !stroke.getTopStyle().getDashArray().isEmpty()));
+  }
+
   /** The nodes that the view has, seen or not. */
   long nodes() {
     return HeadlessFx.call(() -> all(view).count());

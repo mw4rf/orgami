@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
@@ -983,6 +984,74 @@ class TimeGridViewTest {
           980,
           700);
     }
+  }
+
+  private static boolean isVisible(EntryChip chip, String part) {
+    return HeadlessFx.call(() -> chip.lookup(part).isVisible());
+  }
+
+  /** In the lanes, in an hour of one line and in one of two; a wide day has room for both. */
+  @Test
+  void theKeywordComesBeforeTheSignOfARepeat() {
+    String text =
+        "#+TODO: TODO UNCONFIRMED | DONE\n* TODO Lane\n<2026-03-01 Sun +1d>\n"
+            + "* TODO Rent\nDEADLINE: <2026-03-01 Sun +1d>\n"
+            + "* TODO Line\n<2026-03-01 Sun 10:00-10:20 +1d>\n"
+            + "* UNCONFIRMED Lines\n<2026-03-01 Sun 12:00-14:00 +1d>\n";
+    List<String> titles = List.of("Lane", "Rent", "Line", "Lines");
+    now = MONDAY.atTime(9, 0);
+
+    LocalDate today = MONDAY.minusDays(1);
+    show(model(text, MONDAY, 1, today), Language.ENGLISH, 500, 700);
+    for (String title : titles) {
+      assertTrue(isVisible(chip(title), ".chip-keyword"), title);
+      assertTrue(isVisible(chip(title), ".chip-repeat"), title);
+    }
+
+    // At any width, a repeat has its keyword if the same entry without a sign has it.
+    String once = text.replace("2026-03-01 Sun", "2026-03-02 Mon").replace(" +1d", "");
+    Set<String> keywordAlone = new TreeSet<>();
+    for (int width = 1000; width >= 300; width -= 50) {
+      show(model(once, MONDAY, 7, today), Language.ENGLISH, width, 700);
+      List<Boolean> expected =
+          titles.stream().map(title -> isVisible(chip(title), ".chip-keyword")).toList();
+      show(model(text, MONDAY, 7, today), Language.ENGLISH, width, 700);
+      for (int i = 0; i < titles.size(); i++) {
+        EntryChip repeat = chips(titles.get(i)).getFirst();
+        boolean keyword = isVisible(repeat, ".chip-keyword");
+        assertEquals(expected.get(i), keyword, titles.get(i) + " at " + width);
+        if (keyword && !isVisible(repeat, ".chip-repeat")) {
+          keywordAlone.add(titles.get(i));
+        }
+      }
+    }
+    assertEquals(new TreeSet<>(titles), keywordAlone);
+  }
+
+  /** A deadline has no bar that could be paler. */
+  @Test
+  void aRepeatedDeadlineHasADashedFrame() {
+    String text = "* TODO Rent\nDEADLINE: <2026-03-02 Mon +1d>\n* Walk\n<2026-03-02 Mon +1d>\n";
+    show(model(text, MONDAY, 2, MONDAY));
+
+    assertFalse(ShownView.hasDashedFrame(chips("Rent").getFirst()));
+    assertTrue(ShownView.hasDashedFrame(chips("Rent").getLast()));
+    assertFalse(ShownView.hasDashedFrame(chips("Walk").getLast()));
+    // Also while it is selected.
+    click(chips("Rent").getLast());
+    assertTrue(ShownView.hasDashedFrame(chips("Rent").getLast()));
+    Snapshots.save("time-grid-repeated-deadline-selected", scene);
+    // With the ring, for who comes with the keyboard: here from a field.
+    HeadlessFx.run(() -> {
+      TextField field = new TextField();
+      field.setManaged(false);
+      ((StackPane) scene.getRoot()).getChildren().addFirst(field);
+      field.requestFocus();
+    });
+    type(KeyCode.TAB);
+    assertTrue(HeadlessFx.call(view::isFocusVisible));
+    assertTrue(ShownView.hasDashedFrame(chips("Rent").getLast()));
+    Snapshots.save("time-grid-repeated-deadline-focus", scene);
   }
 
   @Test

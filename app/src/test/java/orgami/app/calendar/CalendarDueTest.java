@@ -18,6 +18,7 @@ import javafx.scene.control.MenuItem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
@@ -184,6 +185,34 @@ class CalendarDueTest {
             .stream()
             .map(MenuItem::getText)
             .toList());
+  }
+
+  /** With another time, as while it is moved, an item stays what it is. */
+  @ParameterizedTest
+  @CsvSource({
+    "SCHEDULED: <2026-03-04 Wed 09:30 +1w>, true",
+    "DEADLINE: <2026-03-04 Wed 09:30 .+1w>, true",
+    "<2026-03-04 Wed 09:30 +1w>, true",
+    "SCHEDULED: <2026-03-11 Wed 09:30 +1w>, false"
+  })
+  void anotherTimeDoesNotMakeARepeatADate(String date, boolean repeat) {
+    GridItem item =
+        SampleGrid.model("* TODO Late\n" + date + "\n", TODAY, 1, TODAY)
+            .days()
+            .getFirst()
+            .items()
+            .findFirst()
+            .orElseThrow();
+    GridItem moved = item.at("10:00");
+
+    assertEquals("10:00", moved.time());
+    assertEquals(item.description(), moved.description());
+    assertEquals(repeat, moved.description().contains("repeat of Wednesday 4 March 2026"));
+    assertEquals(repeat, item.isRepeat());
+    assertEquals(repeat, moved.isRepeat());
+    assertEquals(
+        repeat ? Optional.of(MovableDate.Obstacle.REPEAT) : Optional.empty(),
+        new MovableDate(moved).obstacle());
   }
 
   @Test

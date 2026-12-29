@@ -768,11 +768,14 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
     assertEquals(List.of("9:00", "Choir"), texts(repeat));
     assertTrue(
         HeadlessFx.call(repeat::getAccessibleText).contains("repeat of Monday 2 March 2026"));
-    // A keyword comes before the sign. A deadline has no bar: the description is what is left.
+    // A keyword comes before the sign. A deadline has no bar: its frame says it.
     EntryChip rent = chips(MONDAY.plusDays(8)).getLast();
     assertEquals(List.of("TODO", "Rent"), texts(rent));
     assertFalse(HeadlessFx.call(() -> rent.lookup(".chip-repeat").isVisible()));
     assertTrue(states(rent).contains("repeat"));
+    assertTrue(ShownView.hasDashedFrame(rent));
+    assertFalse(ShownView.hasDashedFrame(chips(MONDAY.plusDays(1)).getFirst()));
+    assertFalse(ShownView.hasDashedFrame(repeat));
     assertTrue(HeadlessFx.call(rent::getAccessibleText).contains("repeat of Tuesday 3 March 2026"));
     Snapshots.save("month-repeats", scene);
 

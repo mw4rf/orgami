@@ -106,8 +106,11 @@ final class CalendarItems {
     };
   }
 
-  /** Whether a line {@link #isOnItsDay on its day} is a repeat, and not the date written. */
-  private static boolean isRepeat(AgendaItem reason) {
+  /**
+   * Whether a line {@link #isOnItsDay on its day} is a repeat, and not the date written. The agenda
+   * calls a repeat of a late date that is due today a reminder.
+   */
+  static boolean isRepeat(AgendaItem reason) {
     return reason.repeat() || reason.due().isPresent();
   }
 
@@ -166,7 +169,6 @@ final class CalendarItems {
             .flatMap(texts -> texts)
             .filter(text -> !text.isEmpty())
             .collect(Collectors.joining(", "));
-    return new GridItem(
-        rank, row, reason, isRepeat(reason), colors.of(row.entry()), shown, description);
+    return new GridItem(rank, row, reason, colors.of(row.entry()), shown, description);
   }
 }

@@ -81,6 +81,17 @@
     -fx-background-insets: -1px, 1px;
 }
 
+.month-grid:focused .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-surface;
+    -fx-background-insets: 0;
+}
+
+.month-grid:focus-visible .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+    -fx-border-insets: 1px;
+}
+
 .month-grid:focused .more-mark:selected {
     -fx-background-color: -og-selected;
 }

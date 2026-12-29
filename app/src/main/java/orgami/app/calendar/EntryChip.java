@@ -211,13 +211,13 @@ final class EntryChip extends Region {
     double line = title.lineHeight();
     double metaLine = Math.max(keyword.lineHeight(), time.lineHeight());
     boolean lane = place != DayArrangement.Place.HOURS;
+    boolean oneLine = lane || bottom - top < metaLine + line;
     double room = width - LEFT - RIGHT;
     if (sign != null) {
-      // Without room for it, the pale bar says it, if there is one. In a month the keyword comes
-      // first.
+      // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.
       double timeRoom = timeFirst ? time.wantedWidth() : 0;
       boolean keywordStays =
-          !timeFirst || !hasRoomForKeyword(room) || hasRoomForKeyword(room - SIGN - GAP);
+          !hasRoomForKeyword(room, oneLine) || hasRoomForKeyword(room - SIGN - GAP, oneLine);
       sign.setVisible(item.isRepeat() && room - timeRoom > SIGN + 3 * line && keywordStays);
       if (sign.isVisible()) {
         double signLine = lane ? height : Math.min(bottom - top, metaLine);
@@ -226,18 +226,21 @@ final class EntryChip extends Region {
         room -= SIGN + GAP;
       }
     }
-    if (lane || bottom - top < metaLine + line) {
+    if (oneLine) {
       placeLine(lane ? 0 : top, lane ? height : Math.min(bottom - top, line), room);
     } else {
       placeLines(top, bottom, room, metaLine);
     }
   }
 
-  /** Whether a keyword on the line of the title leaves enough for the title. */
-  private boolean hasRoomForKeyword(double room) {
+  /** Whether a keyword fits: on the line of the title, it must leave enough for the title. */
+  private boolean hasRoomForKeyword(double room, boolean oneLine) {
+    double width = keyword.wantedWidth();
+    if (!oneLine) {
+      return width > 0 && width <= room;
+    }
     double timeWidth = timeFirst ? time.wantedWidth() : 0;
     double left = Math.max(0, room) - (timeWidth > 0 ? timeWidth + GAP : 0);
-    double width = keyword.wantedWidth();
     return width > 0 && left - width - GAP > 4 * title.lineHeight();
   }
 
@@ -252,7 +255,7 @@ final class EntryChip extends Region {
       x += timeWidth + GAP;
     }
     double keywordWidth = keyword.wantedWidth();
-    boolean withKeyword = hasRoomForKeyword(room);
+    boolean withKeyword = hasRoomForKeyword(room, true);
     keyword.setVisible(withKeyword);
     if (withKeyword) {
       keyword.resizeRelocate(x, top, keywordWidth, height);
@@ -280,7 +283,7 @@ final class EntryChip extends Region {
   private void placeLines(double top, double bottom, double room, double metaLine) {
     double keywordWidth = keyword.wantedWidth();
     double timeWidth = time.wantedWidth();
-    boolean withKeyword = keywordWidth > 0 && keywordWidth <= room;
+    boolean withKeyword = hasRoomForKeyword(room, false);
     double used = withKeyword ? keywordWidth + GAP : 0;
     boolean withTime = timeWidth > 0 && used + timeWidth <= room;
     keyword.setVisible(withKeyword);

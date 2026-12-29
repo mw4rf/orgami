@@ -813,8 +813,8 @@ class TimeGridMoveTest {
     release();
 
     // The days shown again from the files as they were.
-    showLatest();
     TimeGridModel old = HeadlessFx.call(() -> view.modelProperty().get());
+    showLatest();
     HeadlessFx.waitUntil("again", () -> view.modelProperty().get() != old);
     assertTrue(has(ghost(), WRITING));
 

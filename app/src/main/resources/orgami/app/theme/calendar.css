@@ -162,6 +162,19 @@
     -fx-opacity: 0.4;
 }
 
+/* A deadline has no bar: its frame says it */
+.entry-chip:deadline:repeat {
+    -fx-background-color: -og-surface;
+    -fx-background-insets: 0;
+    -fx-border-color: -og-tint;
+    -fx-border-style: segments(4px, 3px) inside line-cap butt;
+    -fx-border-radius: 5px;
+}
+
+.entry-chip:deadline:repeat:narrow {
+    -fx-border-radius: 0;
+}
+
 /* An entry that is moved: what is left in its place, then where it goes */
 .entry-chip:away {
     -fx-opacity: 0.35;
@@ -198,6 +211,18 @@
 .time-grid:focus-visible .entry-chip:selected {
     -fx-background-color: -og-focus, -og-surface;
     -fx-background-insets: -1px, 1px;
+}
+
+/* The frame of a repeated deadline stays dashed, inside the ring if there is one */
+.time-grid:focused .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-surface;
+    -fx-background-insets: 0;
+}
+
+.time-grid:focus-visible .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+    -fx-border-insets: 1px;
 }
 
 .more-mark {
