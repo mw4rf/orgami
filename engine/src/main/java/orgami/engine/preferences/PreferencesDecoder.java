@@ -544,7 +544,10 @@ final class PreferencesDecoder {
                     in.required("file", TextRule.NOT_BLANK),
                     in.texts("outline", List.of(), TextRule.NOT_BLANK));
         case "datetree" ->
-            target = new Target.InDateTree(in.required("datetree", TextRule.NOT_BLANK));
+            target =
+                new Target.InDateTree(
+                    in.required("datetree", TextRule.NOT_BLANK),
+                    in.texts("outline", List.of(), TextRule.NOT_BLANK));
         default -> {
           if (!in.flag(kind, true)) {
             in.error(kind, "expected true; leave the key out otherwise");
@@ -552,8 +555,8 @@ final class PreferencesDecoder {
           target = kind.equals("selected") ? new Target.UnderSelected() : new Target.Asked();
         }
       }
-      if (outline && !kind.equals("file")) {
-        in.error("outline", "only a file has an outline");
+      if (outline && !List.of("file", "datetree").contains(kind)) {
+        in.error("outline", "only a file and a date tree have an outline");
       }
     }
     in.reportUnknownKeys();

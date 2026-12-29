@@ -74,6 +74,20 @@ public enum Refusal {
   DAY_NAMES_MISSING,
   /** The name of the drawer for records is not one that a drawer can have. */
   INVALID_DRAWER_NAME,
+  /** The heading under which the new entry goes is not in the file. */
+  TARGET_NOT_FOUND,
+  /** Several headings have the titles of the target. */
+  SEVERAL_TARGETS,
+  /** The text of the new entry would be read as something else, such as its planning line. */
+  BODY_READ_DIFFERENTLY,
+  /** The text of the new entry declares task keywords: the whole file would be read differently. */
+  BODY_CHANGES_KEYWORDS,
+  /** The text has parts that Org indents in a way that this version does not follow. */
+  UNUSUAL_INDENTATION,
+  /** The heading would cut a block, a drawer or the lines under a headline in two. */
+  HEADING_CUTS_TEXT,
+  /** The command of Org would fail there, or write the heading at the end of a line of text. */
+  NO_LINE_FOR_HEADING,
   /** The text of the entry has statistics cookies too, which this version does not update. */
   COOKIES_IN_BODY,
   /** A line of a block looks like a checkbox: Org would count checkboxes, and not find it. */

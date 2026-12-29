@@ -69,8 +69,18 @@ public record CapturePreferences(Position position, List<Template> templates) {
       }
     }
 
-    /** The day of an Org date tree in a file. */
-    record InDateTree(String path) implements Target {}
+    /**
+     * The day of an Org date tree in a file.
+     *
+     * @param path relative to a workspace root
+     * @param outline titles from the top level down to the heading that has the tree; empty if it
+     *     is at the top level
+     */
+    record InDateTree(String path, List<String> outline) implements Target {
+      public InDateTree {
+        outline = List.copyOf(outline);
+      }
+    }
 
     /** Under the selected entry. */
     record UnderSelected() implements Target {}

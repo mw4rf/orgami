@@ -1,0 +1,168 @@
+package orgami.engine.operations;
+
+import java.time.LocalDate;
+import java.time.format.TextStyle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import orgami.orgcore.edit.BodyOutline;
+import orgami.orgcore.edit.EntryOutline;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.Entry;
+
+/**
+ * The heading of a day in the date tree of a file, as {@code org-datetree-find-date-create} finds
+ * it. What is missing is created by {@link #create}.
+ *
+ * <p>The years are at the top level of the file, under a heading that is given, or under the one
+ * that has the property {@code DATE_TREE}.
+ *
+ * @param entry the day, or the last heading above it that exists; -1 for none
+ * @param missing the headlines to create, from the outermost, without final newline
+ * @param before the entry in front of which the first one goes; -1 for the end of the part that
+ *     {@code entry} contains, or of the file
+ * @param level the number of stars of the day
+ */
+record DateTree(int entry, List<Heading> missing, int before, int level) {
+  private static final String PROPERTY = "DATE_TREE";
+  private static final BodyOutline EMPTY =
+      new BodyOutline(List.of(), List.of(), List.of(), List.of(), List.of());
+
+  /** A heading to create. */
+  record Heading(int stars, String title) {
+    String text() {
+      return "*".repeat(stars) + " " + title;
+    }
+
+    EntryOutline outline() {
+      return new EntryOutline(
+          stars, Optional.empty(), Optional.empty(), false, title, List.of(), List.of(), EMPTY);
+    }
+
+    /** Describes nothing of the content. */
+    @Override
+    public String toString() {
+      return "Heading[stars=" + stars + "]";
+    }
+  }
+
+  /**
+   * A level of the tree.
+   *
+   * @param pattern finds the heading by the number at its start, whatever the names after it
+   */
+  private record Step(String number, String title, Pattern pattern) {}
+
+  DateTree {
+    missing = List.copyOf(missing);
+  }
+
+  /**
+   * Finds the day, or the place of what is missing: headings are compared by their numbers, in the
+   * order of the text (oracle {@code capture-datetree-*}).
+   *
+   * @param base the heading that the tree is under; empty for the property or the top level
+   */
+  static DateTree find(
+      Document document,
+      HeadingLevels levels,
+      Optional<Integer> base,
+      LocalDate day,
+      Locale language) {
+    SourceText source = document.source();
+    List<Entry> entries = document.allEntries();
+    int above = base.orElseGet(() -> holder(document));
+    int start = above < 0 ? 0 : above + 1;
+    int end = above < 0 ? entries.size() : OutlinePaths.subtreeEnd(entries, above);
+    int level = above < 0 ? 1 : levels.below(entries.get(above).level());
+    List<Step> steps = steps(day, language);
+    for (int i = 0; i < steps.size(); i++) {
+      Step step = steps.get(i);
+      int stars = levels.stars(level + i);
+      int found = -1;
+      boolean same = false;
+      for (int at = start; at < end && found < 0; at++) {
+        if (entries.get(at).level() == stars) {
+          Matcher number = step.pattern().matcher(OutlinePaths.title(source, entries.get(at)));
+          if (number.find() && number.group(1).compareTo(step.number()) >= 0) {
+            found = at;
+            same = number.group(1).equals(step.number());
+          }
+        }
+      }
+      if (!same) {
+        List<Heading> missing = new ArrayList<>();
+        for (int j = i; j < steps.size(); j++) {
+          missing.add(new Heading(levels.stars(level + j), steps.get(j).title()));
+        }
+        return new DateTree(above, missing, found, levels.stars(level + steps.size() - 1));
+      }
+      above = found;
+      start = found + 1;
+      end = OutlinePaths.subtreeEnd(entries, found);
+    }
+    return new DateTree(above, List.of(), -1, entries.get(above).level());
+  }
+
+  private static List<Step> steps(LocalDate day, Locale language) {
+    String year = String.format(Locale.ROOT, "%04d", day.getYear());
+    String month = String.format(Locale.ROOT, "%s-%02d", year, day.getMonthValue());
+    String date = String.format(Locale.ROOT, "%s-%02d", month, day.getDayOfMonth());
+    return List.of(
+        new Step(year, year, Pattern.compile("([12][0-9]{3})")),
+        new Step(
+            month,
+            month + " " + day.getMonth().getDisplayName(TextStyle.FULL, language),
+            Pattern.compile("([12][0-9]{3}-[01][0-9]) [\\p{L}\\p{M}\\p{N}]")),
+        new Step(
+            date,
+            date + " " + day.getDayOfWeek().getDisplayName(TextStyle.FULL, language),
+            Pattern.compile("([12][0-9]{3}-[01][0-9]-[0123][0-9]) [\\p{L}\\p{M}\\p{N}]")));
+  }
+
+  /** Returns the first heading that has the property, whatever its value; -1 for none. */
+  private static int holder(Document document) {
+    SourceText source = document.source();
+    List<Entry> entries = document.allEntries();
+    for (int i = 0; i < entries.size(); i++) {
+      if (entries.get(i).propertyDrawer().stream()
+          .flatMap(drawer -> drawer.properties().stream())
+          .flatMap(line -> line.name(source).stream())
+          .anyMatch(name -> PropertyDrawer.isSameKey(source.text(name), PROPERTY))) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** Creates what is missing at a place that {@link #place} gave. */
+  void create(HeadingPlace place, Document document) {
+    if (entry >= 0) {
+      Entry above = document.allEntries().get(entry);
+      place.narrow(Headline.place(document.source(), above).start(), above.span().end());
+    }
+    boolean atEnd = before < 0;
+    for (Heading heading : missing) {
+      place.createHeading(heading.text(), atEnd);
+      atEnd = true;
+    }
+  }
+
+  /** Returns where the first missing heading goes: the start of a line, or the end of the file. */
+  int place(Document document) {
+    if (before >= 0) {
+      return Headline.place(document.source(), document.allEntries().get(before)).start();
+    }
+    return entry >= 0 ? document.allEntries().get(entry).span().end() : document.source().length();
+  }
+
+  /** Describes nothing of the content. */
+  @Override
+  public String toString() {
+    return "DateTree[entry=" + entry + ", missing=" + missing.size() + "]";
+  }
+}
