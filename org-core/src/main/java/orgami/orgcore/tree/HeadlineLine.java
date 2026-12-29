@@ -40,7 +40,11 @@ public record HeadlineLine(
     return token(TokenKind.TODO_KEYWORD);
   }
 
-  /** Returns the priority cookie, brackets included, wherever it is on the line. */
+  /**
+   * Returns the priority cookie, brackets included, wherever it is on the line. Its letter may be
+   * in lower case, and is then another priority: for Emacs {@code [#a]} has the value 97 and {@code
+   * [#A]} the value 65, so that it comes after every capital.
+   */
   public Optional<Span> priority() {
     return token(TokenKind.PRIORITY).or(() -> cookieInTitle);
   }

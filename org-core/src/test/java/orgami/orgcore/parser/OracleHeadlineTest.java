@@ -9,57 +9,116 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import orgami.orgcore.SyntaxDump;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.HeadlineLine;
+import orgami.orgcore.tree.PlanningKeyword;
 
-/** Compares the parts of the headlines with what Emacs reads in the same files. */
+/**
+ * Compares the headlines and their planning items with what Emacs reads in the same files, the
+ * demonstration file included.
+ */
 class OracleHeadlineTest {
+  private static final List<PlanningKeyword> ITEMS =
+      List.of(PlanningKeyword.CLOSED, PlanningKeyword.DEADLINE, PlanningKeyword.SCHEDULED);
+
   @ParameterizedTest
   @MethodSource("orgami.orgcore.SyntaxDump#all")
-  void sameKeywordPriorityCommentAndTags(SyntaxDump dump) {
+  void sameHeadlinesAndPlanningItems(SyntaxDump dump) {
     SourceText source = dump.source();
     Document document = ParserChecks.parseChecked(source, dump.settings(), dump.name());
 
-    List<String> expected = new ArrayList<>();
-    for (SyntaxDump.Headline headline : dump.headlines()) {
-      expected.add(
-          describe(
-              headline.line(),
-              headline.field("keyword"),
-              headline.field("priority"),
-              headline.field("comment").isPresent(),
-              headline.field("tags")));
-    }
-    List<String> found = new ArrayList<>();
-    for (Entry entry : document.allEntries()) {
-      HeadlineLine line = entry.headline();
-      List<String> tags = line.tagNamesWithEmpty(source);
-      found.add(
-          describe(
-              source.positionAt(entry.span().start()).line() + 1,
-              line.keyword().map(source::text),
-              line.priority().map(source::text).map(text -> text.substring(2, text.length() - 1)),
-              line.commented(),
-              tags.isEmpty() ? Optional.empty() : Optional.of(":" + String.join(":", tags) + ":")));
-    }
-    assertEquals(String.join("\n", expected), String.join("\n", found));
+    assertEquals(
+        String.join("\n", dump.headlines().stream().map(OracleHeadlineTest::describe).toList()),
+        String.join(
+            "\n", document.allEntries().stream().map(entry -> describe(source, entry)).toList()));
   }
 
-  private static String describe(
-      int line,
-      Optional<String> keyword,
-      Optional<String> priority,
-      boolean comment,
-      Optional<String> tags) {
-    return line
-        + " keyword="
-        + keyword.orElse("")
-        + " priority="
-        + priority.orElse("")
-        + " comment="
-        + comment
-        + " tags="
-        + tags.orElse("");
+  /**
+   * The parser of Org drops the words before a priority cookie; orgami keeps them, as {@code
+   * org-get-heading} does, whose title the dump has too.
+   */
+  @ParameterizedTest
+  @MethodSource("orgami.orgcore.SyntaxDump#all")
+  void wordsBeforeACookieStayInTheTitle(SyntaxDump dump) {
+    SourceText source = dump.source();
+    Document document = ParserChecks.parseChecked(source, dump.settings(), dump.name());
+
+    for (int i = 0; i < dump.headlines().size(); i++) {
+      HeadlineLine line = document.allEntries().get(i).headline();
+      if (line.cookieInTitle().isPresent()) {
+        assertEquals(
+            dump.headlines().get(i).field("components-title"),
+            line.title().map(source::text),
+            dump.name() + ":" + dump.headlines().get(i).line());
+      }
+    }
+  }
+
+  private static String describe(SyntaxDump.Headline headline) {
+    List<String> fields = new ArrayList<>();
+    fields.add("line=" + headline.line());
+    for (String name :
+        List.of(
+            "headline",
+            "keyword",
+            "priority",
+            "comment",
+            "title",
+            "tags",
+            "CLOSED",
+            "DEADLINE",
+            "SCHEDULED")) {
+      headline.field(name).ifPresent(value -> fields.add(name + "=" + value));
+    }
+    return String.join(" ", fields);
+  }
+
+  private static String describe(SourceText source, Entry entry) {
+    HeadlineLine line = entry.headline();
+    List<String> fields = new ArrayList<>();
+    fields.add("line=" + (source.positionAt(entry.span().start()).line() + 1));
+    fields.add("headline=" + line.level());
+    line.keyword().ifPresent(span -> fields.add("keyword=" + source.text(span)));
+    line.priority()
+        .map(source::text)
+        .ifPresent(cookie -> fields.add("priority=" + cookie.substring(2, cookie.length() - 1)));
+    if (line.commented()) {
+      fields.add("comment=yes");
+    }
+    // Org trims the title, also of a carriage return in a file with mixed line endings.
+    fields.add(
+        "title="
+            + titleAfterCookie(source, line)
+                .map(source::text)
+                .map(title -> title.replaceFirst("[ \t\r]+$", ""))
+                .orElse(""));
+    List<String> tags = line.tagNamesWithEmpty(source);
+    if (!tags.isEmpty()) {
+      fields.add("tags=:" + String.join(":", tags) + ":");
+    }
+    entry
+        .planning()
+        .ifPresent(planning -> {
+          for (PlanningKeyword item : ITEMS) {
+            planning
+                .pair(item)
+                .flatMap(pair -> pair.timestamp())
+                .ifPresent(stamp -> fields.add(item + "=" + source.text(stamp.span())));
+          }
+        });
+    return String.join(" ", fields);
+  }
+
+  /** Returns the part of the title that Org's parser keeps. */
+  static Optional<Span> titleAfterCookie(SourceText source, HeadlineLine line) {
+    if (line.cookieInTitle().isEmpty()) {
+      return line.title();
+    }
+    int end = line.title().orElseThrow().end();
+    int start = line.commentInTitle().or(line::cookieInTitle).orElseThrow().end();
+    start = Blanks.skip(source, start, end);
+    return start < end ? Optional.of(new Span(start, end)) : Optional.empty();
   }
 }

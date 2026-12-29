@@ -143,26 +143,128 @@ location = \"%s_archive::\"
 (ert-deftest orgami-oracle-syntax-dump-without-headline ()
   (should (equal (orgami-oracle-tests--dump "Text\n") "")))
 
-(ert-deftest orgami-oracle-syntax-lower-case-depends-on-the-caller ()
-  "The parser accepts lower case in two places when `case-fold-search' is t, its default.
-It then takes any planning keyword in lower case for CLOSED.  Dumps are made with nil."
-  (let ((text "* [#a] Title\ndeadline: <2024-02-29 Thu>\n")
-        (read (lambda (fold)
-                (let* ((case-fold-search fold)
-                       (headline (org-element-map (org-element-parse-buffer 'element)
-                                     'headline #'identity nil t)))
-                  (list (org-element-property :priority headline)
-                        (org-element-property :raw-value headline)
-                        (org-element-property :deadline headline)
-                        (org-element-property
-                         :raw-value (org-element-property :closed headline)))))))
-    (with-temp-buffer
-      (org-mode)
-      (insert text)
-      (should (equal (funcall read t) '(?a "Title" nil "<2024-02-29 Thu>")))
-      (should (equal (funcall read nil) '(nil "[#a] Title" nil nil))))
-    (should (equal (orgami-oracle-tests--dump text)
-                   "\n\nheadline: 1\nline: 1\ntitle: [#a] Title\n"))))
+;; Letter case (oracle/README.md, "Letter case"; plan/ORG-FORMAT.md V-07)
+
+(defconst orgami-oracle-tests--lower-case
+  "#+title: keyword line
+:properties:
+:key: value
+:end:
+* todo Keyword
+* TODO comment Word
+* [#a] Priority
+* Tag :archive:
+* Planning
+deadline: <2024-02-29 Thu>
+* Property drawer
+:properties:
+:key: value
+:end:
+* Drawer
+:name:
+Text.
+:end:
+* Clock
+clock: [2024-02-29 Thu 14:05]
+* Blocks
+#+begin_src
+#+END_SRC
+#+Begin_Quote
+#+end_quote
+* Table
+| a |
+#+tblfm: @1$1=1
+* Footnote
+[FN:a] Text.
+"
+  "Every word that Org knows, in a letter case other than its own.")
+
+(defun orgami-oracle-tests--dump-under (fold)
+  "Return the lines of the dump of the lower-case text under the value FOLD of `case-fold-search'."
+  (with-temp-buffer
+    (org-mode)
+    (insert orgami-oracle-tests--lower-case)
+    (let ((case-fold-search fold))
+      (split-string (orgami-oracle-syntax-dump "x.org" 'org-defaults t) "\n"))))
+
+(ert-deftest orgami-oracle-letter-case-of-the-parser ()
+  "What Org's parser recognises in lower case, and which of it depends on its caller.
+Two things do: the priority and the planning items of a headline.  For the rest the parser binds
+`case-fold-search' itself, to nil for the TODO keyword and `COMMENT', to t for the elements."
+  (with-temp-buffer (org-mode) (should (eq case-fold-search t)))
+  (let ((folded (orgami-oracle-tests--dump-under t))
+        (strict (orgami-oracle-tests--dump-under nil)))
+    (should (equal (seq-difference folded strict)
+                   '("priority: a" "title: Priority" "components-priority:"
+                     "components-title: [#a] Priority" "CLOSED: <2024-02-29 Thu>")))
+    (should (equal (seq-difference strict folded) '("title: [#a] Priority")))
+    ;; Under both values.  No keyword, no COMMENT; the tag is not `org-element-archive-tag'.
+    (dolist (line '("title: todo Keyword" "title: comment Word" "tags: :archive:" "properties: key"
+                    "element: keyword 1-1" "element: planning 10-10" "element: property-drawer 12-14"
+                    "element: drawer 16-18" "element: clock 20-20" "element: src-block 22-23"
+                    "element: quote-block 24-25" "element: table 27-28"
+                    "element: footnote-definition 30-30"))
+      (should (member line folded))
+      (should (member line strict)))
+    (should-not (seq-some (lambda (line) (string-match-p "\\`\\(?:keyword\\|comment\\):" line))
+                          (remove "keyword: TODO" folded))))
+  (orgami-oracle-tests--in-org "* Tag :archive:\n* Tag :ARCHIVE:\n"
+    (should-not (org-in-archived-heading-p))
+    (forward-line)
+    (should (org-in-archived-heading-p))))
+
+(ert-deftest orgami-oracle-letter-case-of-other-characters ()
+  "Folding never makes a character beyond ASCII equal to an ASCII letter.
+The long s and the Kelvin sign, which Java folds to s and k, are not letters of a word of Org."
+  (let ((case-fold-search t) found)
+    (cl-loop for character from 128 below #x110000
+             unless (<= #xd800 character #xdfff)
+             when (string-match-p "[A-Z]" (string character))
+             do (push character found))
+    (should-not found)
+    (should (string-match-p "[A-Z]" "a"))))
+
+(defun orgami-oracle-tests--planning (word)
+  "Return what each reader of Org finds in a planning line that holds WORD.
+The list is: the item of the headline for the parser, the item of the planning element, and the names
+under which `org-entry-get' finds it."
+  (with-temp-buffer
+    (org-mode)
+    (insert "* A\n" word ": <2024-02-29 Thu>\n")
+    (goto-char (point-min))
+    (let* ((tree (org-element-parse-buffer 'element))
+           (items (lambda (type)
+                    (org-element-map tree type
+                      (lambda (node)
+                        (seq-filter (lambda (item) (org-element-property item node))
+                                    '(:closed :deadline :scheduled)))
+                      nil t))))
+      (list (funcall items 'headline)
+            (funcall items 'planning)
+            (seq-filter (lambda (name) (org-entry-get nil name))
+                        '("CLOSED" "DEADLINE" "SCHEDULED"))))))
+
+(ert-deftest orgami-oracle-letter-case-of-planning-words ()
+  "The readers of Org disagree on a planning word that is not in capitals.
+Its parser takes it for CLOSED, whatever the word: `org-element--get-time-properties' finds the word
+under the folding of the caller, then compares it with `equal'.  The planning element holds nothing.
+Properties, and with them the commands, take it for what it says."
+  (pcase-dolist
+      (`(,word . ,expected)
+       '(("CLOSED" (:closed) (:closed) ("CLOSED"))
+         ("DEADLINE" (:deadline) (:deadline) ("DEADLINE"))
+         ("SCHEDULED" (:scheduled) (:scheduled) ("SCHEDULED"))
+         ("closed" (:closed) nil ("CLOSED"))
+         ("deadline" (:closed) nil ("DEADLINE"))
+         ("scheduled" (:closed) nil ("SCHEDULED"))
+         ("Deadline" (:closed) nil ("DEADLINE"))))
+    (should (equal (orgami-oracle-tests--planning word) expected)))
+  (orgami-oracle-tests--in-org "* A\ndeadline: <2024-02-29 Thu>\n"
+    (should (equal (format-time-string "%F" (org-get-deadline-time (point))) "2024-02-29"))
+    (should-not (org-get-scheduled-time (point)))
+    ;; The command replaces the item it reads.
+    (orgami-oracle--call 'org-deadline '(nil "2024-03-01"))
+    (should (equal (buffer-string) "* A\nDEADLINE: <2024-03-01 Fri>\n"))))
 
 (ert-deftest orgami-oracle-syntax-characters-of-tags ()
   "A tag character is a letter, a mark, a letter number, a decimal digit, or one of _ @ # %.
@@ -231,6 +333,24 @@ Compared for every character, by its Unicode general category; plan/ORG-FORMAT.m
   (orgami-oracle-tests--in-org "* Walk\n"
     (should-error (orgami-oracle--call 'org-add-note nil)))
   (when (get-buffer "*Org Note*") (kill-buffer "*Org Note*")))
+
+;; Frozen last too.
+(ert-deftest orgami-oracle-zz-letter-case-in-the-agenda ()
+  "The agenda binds `case-fold-search' to nil: an item in lower case is on no day.
+Neither the deadline nor a plain timestamp is listed, as the line is still a planning line."
+  (orgami-oracle-freeze "2024-02-29 10:00")
+  (orgami-oracle--write-file
+   "letter-case.org"
+   (concat "* DEADLINE\nDEADLINE: <2024-02-29 Thu>\n* deadline\ndeadline: <2024-02-29 Thu>\n"
+           "* scheduled\nscheduled: <2024-02-29 Thu>\n* closed\nclosed: [2024-02-29 Thu 09:00]\n"
+           "* Body\n\ndeadline: <2024-02-29 Thu>\n"))
+  (let ((file (expand-file-name "out/letter-case.org" orgami-oracle-root)))
+    (should (equal (orgami-oracle-agenda-days file "2024-02-29" 1 '(closed))
+                   (concat "\nday: 2024-02-29\n"
+                           "item: deadline entry=1 line=2 date=2024-02-29\n"
+                           "item: timestamp entry=9 line=11 date=2024-02-29\n")))
+    (kill-buffer (find-buffer-visiting file))
+    (delete-file file)))
 
 ;; Frozen last: the clock of this process does not start again.
 (ert-deftest orgami-oracle-zz-log-record-at-frozen-time ()

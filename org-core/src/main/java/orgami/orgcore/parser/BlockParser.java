@@ -1,7 +1,6 @@
 package orgami.orgcore.parser;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
@@ -25,12 +24,15 @@ final class BlockParser {
     this.source = lines.source();
   }
 
-  /** Returns the name after {@code #+begin_} in lower case, as names are compared without case. */
+  /**
+   * Returns the name after {@code #+begin_} with its letter case folded, as names are compared
+   * without it.
+   */
   Optional<String> beginName(int line) {
     return name(line, BEGIN);
   }
 
-  /** Returns the name after {@code #+end_} in lower case, if nothing follows it on the line. */
+  /** Returns the name after {@code #+end_} folded alike, if nothing follows it on the line. */
   Optional<String> endName(int line) {
     return name(line, END)
         .filter(_ -> {
@@ -42,13 +44,13 @@ final class BlockParser {
 
   private Optional<String> name(int line, String mark) {
     int start = lines.indentEnd(line);
-    if (!source.text().regionMatches(true, start, mark, 0, mark.length())) {
+    if (!OrgCharacters.startsWithIgnoringCase(source.text(), start, mark)) {
       return Optional.empty();
     }
     int nameStart = start + mark.length();
     int nameEnd = wordEnd(nameStart, lines.contentEnd(line));
     return nameStart < nameEnd
-        ? Optional.of(source.text(new Span(nameStart, nameEnd)).toLowerCase(Locale.ROOT))
+        ? Optional.of(OrgCharacters.foldCase(source.text(new Span(nameStart, nameEnd))))
         : Optional.empty();
   }
 
@@ -74,7 +76,7 @@ final class BlockParser {
   boolean isTableFormula(int line) {
     int start = lines.indentEnd(line);
     return start + TABLE_FORMULA.length() <= lines.contentEnd(line)
-        && source.text().regionMatches(true, start, TABLE_FORMULA, 0, TABLE_FORMULA.length());
+        && OrgCharacters.startsWithIgnoringCase(source.text(), start, TABLE_FORMULA);
   }
 
   KeywordLine keywordLine(int line) {

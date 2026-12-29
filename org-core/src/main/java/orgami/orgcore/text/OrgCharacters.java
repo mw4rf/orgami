@@ -64,6 +64,48 @@ public final class OrgCharacters {
   }
 
   /**
+   * Returns whether a word that Org knows, in ASCII, is at an offset, whatever its letter case.
+   * Only the letters of ASCII are alike: for Emacs the long s is no {@code s}, nor the Kelvin sign
+   * a {@code k}, unlike {@link String#regionMatches(boolean, int, String, int, int)} (harness test
+   * {@code letter-case-of-other-characters}).
+   */
+  public static boolean startsWithIgnoringCase(String text, int offset, String word) {
+    if (offset < 0 || offset + word.length() > text.length()) {
+      return false;
+    }
+    for (int i = 0; i < word.length(); i++) {
+      if (foldAscii(text.charAt(offset + i)) != foldAscii(word.charAt(i))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static int foldAscii(int c) {
+    return c >= 'A' && c <= 'Z' ? c + 'a' - 'A' : c;
+  }
+
+  /**
+   * Returns a name in a form that is equal for two names that differ in letter case only, for
+   * Emacs. ASCII letters are in lower case; no other character becomes one of them.
+   */
+  public static String foldCase(String name) {
+    return name.codePoints()
+        .map(OrgCharacters::foldCase)
+        .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+        .toString();
+  }
+
+  private static int foldCase(int c) {
+    if (c < 0x80) {
+      return foldAscii(c);
+    }
+    // By way of the capital, so that the two forms of the small sigma are alike.
+    int folded = Character.toLowerCase(Character.toUpperCase(c));
+    return folded < 0x80 ? c : folded;
+  }
+
+  /**
    * Returns the end of the name that starts at an offset: a run of word characters, {@code -} and
    * {@code _}. It is the offset itself when there is none.
    */

@@ -1,0 +1,84 @@
+#+title: Letter case
+#+Todo: TODO WAIT | DONE
+* todo Keyword in lower case
+* Wait Keyword in mixed case
+* TODO comment Word in lower case
+* Tag in lower case :archive:
+* TODO [#a] Priority in lower case
+* [#z] Priority in lower case without keyword
+* DONE Words [#b] before a priority in lower case
+* [#a] COMMENT Commented after a priority in lower case
+* TODO [#a] [#A] Lower case first
+* TODO [#A] [#a] Upper case first
+* TODO [#é] Accented letter in lower case
+* TODO [#ſ] Long s
+* TODO [#K] Kelvin sign
+* TODO [#ａ] Full-width letter
+* Scheduled in lower case
+scheduled: <2024-02-29 Thu>
+* Deadline in lower case
+deadline: <2024-02-29 Thu>
+* Closed in lower case
+closed: [2024-02-29 Thu 14:05]
+* Deadline in mixed case
+Deadline: <2024-02-29 Thu>
+* Deadline in lower case after closed
+CLOSED: [2024-02-28 Wed 14:05] deadline: <2024-02-29 Thu>
+* Closed after deadline in lower case
+deadline: <2024-02-29 Thu> CLOSED: [2024-02-28 Wed 14:05]
+* Two words in lower case
+scheduled: <2024-02-28 Wed> deadline: <2024-02-29 Thu>
+* Upper case then lower case
+DEADLINE: <2024-02-29 Thu> deadline: <2024-03-01 Fri>
+* Lower case without timestamp
+deadline: soon
+* Long s in the word
+ſcheduled: <2024-02-29 Thu>
+* Clock in lower case
+clock: [2024-02-29 Thu 14:05]
+* Clock in mixed case
+Clock: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:05] =>  1:00
+* Clock with a Kelvin sign
+CLOCK: [2024-02-29 Thu 14:05]
+* Property drawer in mixed case
+:Properties:
+:key: value
+:End:
+* Property drawer with a long s
+:PROPERTIEſ:
+:key: value
+:END:
+* Drawer in lower case
+:name:
+Text.
+:end:
+* Source block in mixed case
+#+Begin_Src
+Text.
+#+END_src
+* Quote block in upper case
+#+BEGIN_QUOTE
+Text.
+#+END_QUOTE
+* Source block with a long s
+#+begin_ſrc
+- item
+#+end_ſrc
+* Block closed by a look-alike
+#+begin_src
+#+end_ſrc
+* Block with a Kelvin sign
+#+begin_mark
+#+end_marK
+* Block name beyond ASCII
+#+begin_été
+Text.
+#+end_ÉTÉ
+* Table formula in lower case
+| a |
+#+tblfm: @1$1=1
+* Table formula in upper case
+| a |
+#+TBLFM: @1$1=1
+* Footnote in upper case
+[FN:a] Text.

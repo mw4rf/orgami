@@ -261,7 +261,7 @@ public final class InlineParser {
 
   private Optional<FootnoteReference> footnote(int at) {
     int labelStart = at + FOOTNOTE.length();
-    if (labelStart >= end || !text.regionMatches(true, at, FOOTNOTE, 0, FOOTNOTE.length())) {
+    if (labelStart >= end || !OrgCharacters.startsWithIgnoringCase(text, at, FOOTNOTE)) {
       return Optional.empty();
     }
     int labelEnd = OrgCharacters.nameEnd(text, labelStart, end);

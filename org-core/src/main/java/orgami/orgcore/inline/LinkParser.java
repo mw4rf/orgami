@@ -1,6 +1,5 @@
 package orgami.orgcore.inline;
 
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import orgami.orgcore.inline.Link.Form;
@@ -64,7 +63,7 @@ final class LinkParser {
     boolean type =
         at < limit
             && source.charAt(at) == ':'
-            && TYPES.contains(source.text().substring(start, at).toLowerCase(Locale.ROOT));
+            && TYPES.contains(OrgCharacters.foldCase(source.text().substring(start, at)));
     return type ? at : -1;
   }
 
@@ -76,7 +75,7 @@ final class LinkParser {
   Link typed(Span span, Form form, Span target, int typeEnd, Optional<Span> description) {
     Span type = new Span(target.start(), typeEnd);
     Span path = new Span(typeEnd + 1, target.end());
-    String name = source.text(type).toLowerCase(Locale.ROOT);
+    String name = OrgCharacters.foldCase(source.text(type));
     if (name.equals("id")) {
       return new Link(
           span, form, Kind.ID, target, Optional.of(type), path, Optional.empty(), description);

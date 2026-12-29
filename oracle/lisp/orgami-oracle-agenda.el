@@ -125,7 +125,7 @@ PROPERTIES lists the properties to dump, with their values if VALUES."
   "Return the dump of the entries of the current buffer, after the common header.
 PROPERTIES and VALUES are those of `orgami-oracle-agenda--entry'."
   (org-with-wide-buffer
-   (let (case-fold-search blocks)
+   (let (blocks)
      (goto-char (point-min))
      (while (re-search-forward org-outline-regexp-bol nil t)
        (forward-line 0)

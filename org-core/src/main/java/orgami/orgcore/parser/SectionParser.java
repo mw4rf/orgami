@@ -288,7 +288,7 @@ final class SectionParser {
     int contentEnd = lines.contentEnd(line);
     int nameStart = start + FOOTNOTE.length();
     if (nameStart >= contentEnd
-        || !source.text().regionMatches(true, start, FOOTNOTE, 0, FOOTNOTE.length())) {
+        || !OrgCharacters.startsWithIgnoringCase(source.text(), start, FOOTNOTE)) {
       return -1;
     }
     int nameEnd = OrgCharacters.nameEnd(source.text(), nameStart, contentEnd);

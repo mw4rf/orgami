@@ -1,7 +1,7 @@
 package orgami.orgcore.tree;
 
-import java.util.Locale;
 import java.util.Optional;
+import orgami.orgcore.text.OrgCharacters;
 
 /** The keywords that set something for a whole file (plan/ORG-FORMAT.md §7). */
 public enum FileKeyword {
@@ -20,9 +20,9 @@ public enum FileKeyword {
 
   /** Returns the keyword with a name, whatever its letter case. */
   public static Optional<FileKeyword> of(String key) {
-    String name = key.toUpperCase(Locale.ROOT);
     for (FileKeyword keyword : values()) {
-      if (keyword.name().equals(name)) {
+      if (key.length() == keyword.name().length()
+          && OrgCharacters.startsWithIgnoringCase(key, 0, keyword.name())) {
         return Optional.of(keyword);
       }
     }

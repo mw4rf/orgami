@@ -130,7 +130,7 @@ final class DrawerParser {
     return end <= contentEnd
         && source.charAt(start) == ':'
         && source.charAt(end - 1) == ':'
-        && source.text().regionMatches(true, start + 1, name, 0, name.length())
+        && OrgCharacters.startsWithIgnoringCase(source.text(), start + 1, name)
         && Blanks.skip(source, end, contentEnd) == contentEnd;
   }
 

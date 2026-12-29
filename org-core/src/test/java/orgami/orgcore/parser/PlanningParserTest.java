@@ -44,6 +44,10 @@ class PlanningParserTest {
         "SCHEDULED: later DEADLINE: <2026-12-03 Thu>|SCHEDULED -, DEADLINE <2026-12-03 Thu>",
         "SCHEDULED: later|SCHEDULED -",
         "SCHEDULED:|SCHEDULED -",
+        // V-07: what Org's parser makes of a word that is not in capitals.
+        "scheduled: <2026-12-02 Wed>|CLOSED <2026-12-02 Wed>",
+        "CLOSED: [2026-12-02 Wed] Deadline: <2026-12-03 Thu>|CLOSED [2026-12-02 Wed],"
+            + " CLOSED <2026-12-03 Thu>",
       })
   void planningLines(String line, String expected) {
     for (String lineEnd : List.of("", "\n", "\r\n")) {
@@ -71,7 +75,7 @@ class PlanningParserTest {
         "* a\ntext SCHEDULED: <2026-12-02 Wed>",
         "* a\nSCHEDULEDX: <2026-12-02 Wed>",
         "* a\nSCHEDULED <2026-12-02 Wed>",
-        "* a\nscheduled: <2026-12-02 Wed>",
+        "* a\n\u017Fcheduled: <2026-12-02 Wed>",
         "* a\n\u00A0SCHEDULED: <2026-12-02 Wed>",
       })
   void sameShapeElsewhereIsAParagraph(String text) {

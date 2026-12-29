@@ -98,7 +98,10 @@ title: TODO Keyword after the cookie
 headline: 1
 line: 14
 keyword: TODO
-title: [#a] Lower case
+priority: a
+title: Lower case
+components-priority:
+components-title: [#a] Lower case
 
 headline: 1
 line: 15

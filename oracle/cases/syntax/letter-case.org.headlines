@@ -1,0 +1,235 @@
+# Written by ./og oracle --update. Do not edit.
+source: letter-case.org
+profile: org-defaults
+active: TODO WAIT
+done: DONE
+element: keyword 1-1
+element: keyword 2-2
+
+headline: 1
+line: 3
+title: todo Keyword in lower case
+
+headline: 1
+line: 4
+title: Wait Keyword in mixed case
+
+headline: 1
+line: 5
+keyword: TODO
+title: comment Word in lower case
+
+headline: 1
+line: 6
+title: Tag in lower case
+tags: :archive:
+
+headline: 1
+line: 7
+keyword: TODO
+priority: a
+title: Priority in lower case
+components-priority:
+components-title: [#a] Priority in lower case
+
+headline: 1
+line: 8
+priority: z
+title: Priority in lower case without keyword
+components-priority:
+components-title: [#z] Priority in lower case without keyword
+
+headline: 1
+line: 9
+keyword: DONE
+priority: b
+title: before a priority in lower case
+components-priority:
+components-title: Words [#b] before a priority in lower case
+
+headline: 1
+line: 10
+priority: a
+comment: yes
+title: Commented after a priority in lower case
+components-priority:
+components-title: [#a] COMMENT Commented after a priority in lower case
+
+headline: 1
+line: 11
+keyword: TODO
+priority: a
+title: [#A] Lower case first
+components-priority:
+components-title: [#a] [#A] Lower case first
+
+headline: 1
+line: 12
+keyword: TODO
+priority: A
+title: [#a] Upper case first
+
+headline: 1
+line: 13
+keyword: TODO
+title: [#é] Accented letter in lower case
+
+headline: 1
+line: 14
+keyword: TODO
+title: [#ſ] Long s
+
+headline: 1
+line: 15
+keyword: TODO
+title: [#K] Kelvin sign
+
+headline: 1
+line: 16
+keyword: TODO
+title: [#ａ] Full-width letter
+
+headline: 1
+line: 17
+title: Scheduled in lower case
+CLOSED: <2024-02-29 Thu>
+element: planning 18-18
+
+headline: 1
+line: 19
+title: Deadline in lower case
+CLOSED: <2024-02-29 Thu>
+element: planning 20-20
+
+headline: 1
+line: 21
+title: Closed in lower case
+CLOSED: [2024-02-29 Thu 14:05]
+element: planning 22-22
+
+headline: 1
+line: 23
+title: Deadline in mixed case
+CLOSED: <2024-02-29 Thu>
+element: planning 24-24
+
+headline: 1
+line: 25
+title: Deadline in lower case after closed
+CLOSED: <2024-02-29 Thu>
+element: planning 26-26
+
+headline: 1
+line: 27
+title: Closed after deadline in lower case
+CLOSED: [2024-02-28 Wed 14:05]
+element: planning 28-28
+
+headline: 1
+line: 29
+title: Two words in lower case
+CLOSED: <2024-02-29 Thu>
+element: planning 30-30
+
+headline: 1
+line: 31
+title: Upper case then lower case
+CLOSED: <2024-03-01 Fri>
+DEADLINE: <2024-02-29 Thu>
+element: planning 32-32
+
+headline: 1
+line: 33
+title: Lower case without timestamp
+element: planning 34-34
+
+headline: 1
+line: 35
+title: Long s in the word
+element: paragraph 36-36
+
+headline: 1
+line: 37
+title: Clock in lower case
+element: clock 38-38
+
+headline: 1
+line: 39
+title: Clock in mixed case
+element: clock 40-40
+
+headline: 1
+line: 41
+title: Clock with a Kelvin sign
+element: paragraph 42-42
+
+headline: 1
+line: 43
+title: Property drawer in mixed case
+properties: key
+element: property-drawer 44-46
+
+headline: 1
+line: 47
+title: Property drawer with a long s
+element: drawer 48-50
+element: paragraph 49-49
+
+headline: 1
+line: 51
+title: Drawer in lower case
+element: drawer 52-54
+element: paragraph 53-53
+
+headline: 1
+line: 55
+title: Source block in mixed case
+element: src-block 56-58
+
+headline: 1
+line: 59
+title: Quote block in upper case
+element: quote-block 60-62
+element: paragraph 61-61
+
+headline: 1
+line: 63
+title: Source block with a long s
+element: special-block 64-66
+element: plain-list 65-65
+element: item 65-65
+element: paragraph 65-65
+
+headline: 1
+line: 67
+title: Block closed by a look-alike
+element: paragraph 68-69
+
+headline: 1
+line: 70
+title: Block with a Kelvin sign
+element: paragraph 71-72
+
+headline: 1
+line: 73
+title: Block name beyond ASCII
+element: special-block 74-76
+element: paragraph 75-75
+
+headline: 1
+line: 77
+title: Table formula in lower case
+element: table 78-79
+element: table-row 78-78
+
+headline: 1
+line: 80
+title: Table formula in upper case
+element: table 81-82
+element: table-row 81-81
+
+headline: 1
+line: 83
+title: Footnote in upper case
+element: footnote-definition 84-84
+element: paragraph 84-84

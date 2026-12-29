@@ -105,23 +105,22 @@ FIELDS is the list of level, keyword, priority, title and tags given by the pars
   "Return the dump of the current buffer, which holds SOURCE read under PROFILE.
 With ELEMENTS, add the types and lines of the elements."
   (org-with-wide-buffer
-   ;; The parser reads priorities and planning lines under the value of the caller, which is t by
-   ;; default.  They are defined with capitals and its other readers bind nil, so nil is used here.
-   (let (case-fold-search)
-     (concat
-      "# Written by ./og oracle --update. Do not edit.\n"
-      (orgami-oracle-syntax--line "source" source)
-      (orgami-oracle-syntax--line "profile" (symbol-name profile))
-      (orgami-oracle-syntax--line "active" (string-join org-not-done-keywords " "))
-      (orgami-oracle-syntax--line "done" (string-join org-done-keywords " "))
-      (apply #'concat
-             (org-element-map (org-element-parse-buffer 'element) org-element-all-elements
-               (lambda (element)
-                 (cond ((org-element-type-p element 'headline)
-                        (orgami-oracle-syntax--headline element))
-                       ((or (not elements) (org-element-type-p element '(section node-property)))
-                        nil)
-                       (t (orgami-oracle-syntax--element element))))))))))
+   ;; `case-fold-search' is left alone: its default in a buffer is t, and the parser reads priorities
+   ;; and planning lines under the value of its caller (oracle/README.md, "Letter case").
+   (concat
+    "# Written by ./og oracle --update. Do not edit.\n"
+    (orgami-oracle-syntax--line "source" source)
+    (orgami-oracle-syntax--line "profile" (symbol-name profile))
+    (orgami-oracle-syntax--line "active" (string-join org-not-done-keywords " "))
+    (orgami-oracle-syntax--line "done" (string-join org-done-keywords " "))
+    (apply #'concat
+           (org-element-map (org-element-parse-buffer 'element) org-element-all-elements
+             (lambda (element)
+               (cond ((org-element-type-p element 'headline)
+                      (orgami-oracle-syntax--headline element))
+                     ((or (not elements) (org-element-type-p element '(section node-property)))
+                      nil)
+                     (t (orgami-oracle-syntax--element element)))))))))
 
 (defun orgami-oracle-syntax-sources ()
   "Return the alist (SOURCE . PROFILE) of the files to dump, in alphabetical order."

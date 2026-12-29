@@ -1,14 +1,9 @@
 package orgami.orgcore.parser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import orgami.orgcore.SyntaxDump;
@@ -18,15 +13,6 @@ import orgami.orgcore.tree.Entry;
 
 /** Compares where elements start and end with what Emacs reads in the same files. */
 class OracleElementTest {
-  /** The elements read so far; the others are paragraphs until M1-T07. */
-  private static final Set<String> TYPES = Set.of("planning", "property-drawer", "drawer", "clock");
-
-  /** Headlines, by source and line, below which orgami does not read what Emacs reads. */
-  private static final Set<String> KNOWN_DIFFERENCES =
-      Set.of(
-          // V-07: "deadline:" in lower case is no planning line for orgami.
-          "planning.org:19");
-
   @ParameterizedTest
   @MethodSource("orgami.orgcore.SyntaxDump#withElements")
   void sameElementsOnTheSameLines(SyntaxDump dump) {
@@ -40,11 +26,7 @@ class OracleElementTest {
       String place = dump.name() + ":" + headline.line();
       List<String> expected = headline.elements();
       List<String> found = ElementLines.of(document, entries.get(i));
-      if (KNOWN_DIFFERENCES.contains(place)) {
-        assertFalse(expected.equals(found), place + " does not differ any more");
-      } else {
-        assertEquals(expected, found, place);
-      }
+      assertEquals(expected, found, place);
     }
   }
 
@@ -73,15 +55,5 @@ class OracleElementTest {
           found,
           dump.name() + ":" + dump.headlines().get(i).line());
     }
-  }
-
-  @Test
-  void knownDifferencesNameHeadlines() {
-    Set<String> headlines = new HashSet<>();
-    for (SyntaxDump dump : SyntaxDump.withElements()) {
-      dump.headlines().forEach(headline -> headlines.add(dump.name() + ":" + headline.line()));
-    }
-
-    assertTrue(headlines.containsAll(KNOWN_DIFFERENCES));
   }
 }

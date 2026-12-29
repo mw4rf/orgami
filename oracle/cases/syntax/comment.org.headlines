@@ -167,4 +167,8 @@ components-title: Words [#A] [#B] COMMENT After a second cookie
 
 headline: 1
 line: 24
-title: Words [#a] COMMENT After what is not a cookie
+priority: a
+comment: yes
+title: After a cookie in lower case
+components-priority:
+components-title: Words [#a] COMMENT After a cookie in lower case

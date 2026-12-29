@@ -3,6 +3,7 @@ package orgami.orgcore.parser;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.TimestampParser;
@@ -57,7 +58,7 @@ final class PlanningParser {
   }
 
   private PlanningPair pair(PlanningKeyword keyword, int start, int contentEnd) {
-    int colon = start + keyword.name().length();
+    int colon = source.text().indexOf(':', start);
     List<Node> children = new ArrayList<>(4);
     addToken(children, TokenKind.PLANNING_KEYWORD, start, colon);
     addToken(children, TokenKind.DELIMITER, colon, colon + 1);
@@ -72,18 +73,32 @@ final class PlanningParser {
     return new PlanningPair(new Span(start, end), keyword, children);
   }
 
-  /** Returns the keyword that is at an offset, with its colon. */
+  /** Returns the item that the word at an offset makes, if it is a planning word with its colon. */
   private Optional<PlanningKeyword> keywordAt(int start, int contentEnd) {
     for (PlanningKeyword keyword : KEYWORDS) {
       String name = keyword.name();
       int colon = start + name.length();
       if (colon < contentEnd
           && source.charAt(colon) == ':'
-          && source.text().startsWith(name, start)) {
-        return Optional.of(keyword);
+          && OrgCharacters.startsWithIgnoringCase(source.text(), start, name)) {
+        return Optional.of(item(keyword, source.text().startsWith(name, start)));
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * V-07: the item that Org's parser makes of a planning word. It finds the word in any letter
+   * case, then compares it with the capitals of {@code SCHEDULED:} and {@code DEADLINE:}, and takes
+   * whatever is left for {@code CLOSED:}. So the line {@code deadline: <2024-02-29 Thu>} of {@code
+   * oracle/cases/syntax/letter-case.org} gives {@code CLOSED: <2024-02-29 Thu>} in its dump.
+   *
+   * <p>The other readers of Org do not agree: for {@code org-entry-get} and the commands this is a
+   * deadline, and the agenda shows nothing (harness test {@code letter-case-of-planning-words}). To
+   * follow the commands instead, return {@code word} here.
+   */
+  private static PlanningKeyword item(PlanningKeyword word, boolean inCapitals) {
+    return inCapitals ? word : PlanningKeyword.CLOSED;
   }
 
   private void addText(List<Node> children, int start, int end) {

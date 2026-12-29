@@ -43,7 +43,7 @@ priority: 0
 
 entry: 9
 category: priorities
-priority: 1000
+priority: -30000
 
 entry: 10
 category: priorities

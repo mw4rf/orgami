@@ -209,9 +209,34 @@ records it, empty when it finds nothing. In this Org the two differ on:
 - a carriage return left at the end of a line in a file with mixed line endings
   (`mixed-line-endings.org`).
 
-The parser reads priorities and planning keywords under the `case-fold-search` of its caller. With
-Emacs's default, t, it accepts `[#a]`, and takes `deadline: <…>` for a `CLOSED` item. Dumps are made
-with nil, as the other readers do; a test of the harness records the difference.
+### Letter case
+
+Dumps are made with `case-fold-search` at t, its default in a buffer: orgami reads what Emacs reads
+without configuration (`plan/ORG-FORMAT.md` V-07). `letter-case.org` holds each word in another case
+than its own. Only two readings of the parser depend on the value of the caller; for the others it
+binds the variable itself. The tests of the harness called `letter-case` establish this table.
+
+| Text | Under t | Under nil |
+|---|---|---|
+| `[#a]` | priority `a`, of value 97 | title text |
+| `scheduled:`, `deadline:`, `closed:` as items of the headline | `CLOSED`, whatever the word | nothing |
+| the planning line itself | a planning line | the same |
+| TODO keyword, `COMMENT`, tag `ARCHIVE` | capitals only | the same |
+| `clock:`, `:properties:`, `:end:`, `#+begin_`, `#+end_`, names of blocks, keyword lines, `#+tblfm:`, `[FN:` at the start of a line | any case | the same |
+
+Folding makes no other character equal to an ASCII letter: neither the long s nor the Kelvin sign.
+
+The readers of Org disagree on `deadline: <2024-02-29 Thu>` below a headline:
+
+| Reader | Reads |
+|---|---|
+| parser, headline (`:closed`, `:deadline`, `:scheduled`) | `CLOSED` |
+| parser, planning element | no item |
+| `org-entry-get`, `org-get-deadline-time`, `org-deadline` | a deadline, which the command replaces |
+| agenda | nothing, not even a plain timestamp |
+
+The dumps give the first one. The agenda binds nil, so `[#a]` counts there as the default priority,
+while `org-get-priority` called from elsewhere, as in `priorities.org.entries`, gives -30000.
 
 ## Agenda family
 

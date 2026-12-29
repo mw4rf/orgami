@@ -156,8 +156,8 @@ final class HeadlineParser {
 
   /**
    * Returns the end of the priority cookie at an offset, or the offset itself if there is none:
-   * {@code [#X]} where X is a capital letter from A to Z or a number from 0 to 64 without leading
-   * zero. No space is needed after it.
+   * {@code [#X]} where X is a letter from A to Z or a number from 0 to 64 without leading zero. No
+   * space is needed after it.
    */
   private int cookieEnd(int start, int textEnd) {
     if (textEnd - start < 4 || source.charAt(start) != '[' || source.charAt(start + 1) != '#') {
@@ -166,7 +166,7 @@ final class HeadlineParser {
     char first = source.charAt(start + 2);
     char second = source.charAt(start + 3);
     if (second == ']') {
-      return first >= 'A' && first <= 'Z' || isAsciiDigit(first) ? start + 4 : start;
+      return isPriorityLetter(first) || isAsciiDigit(first) ? start + 4 : start;
     }
     boolean twoDigits =
         first != '0'
@@ -174,6 +174,15 @@ final class HeadlineParser {
             && isAsciiDigit(second)
             && (first - '0') * 10 + second - '0' <= 64;
     return twoDigits && start + 4 < textEnd && source.charAt(start + 4) == ']' ? start + 5 : start;
+  }
+
+  /**
+   * V-07: Org defines priorities with capitals, but its parser looks for them with the folding of
+   * its caller, on by default in a buffer, and reads {@code [#a]} too. No letter beyond ASCII does
+   * (oracle {@code syntax/letter-case.org}, {@code priority: a}).
+   */
+  private static boolean isPriorityLetter(char c) {
+    return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
   }
 
   /**

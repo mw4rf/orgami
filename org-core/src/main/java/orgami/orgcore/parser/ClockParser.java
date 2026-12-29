@@ -1,6 +1,7 @@
 package orgami.orgcore.parser;
 
 import java.util.Optional;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.DateRange;
@@ -37,7 +38,7 @@ final class ClockParser {
     int colon = lines.indentEnd(line) + CLOCK.length();
     if (colon >= contentEnd
         || source.charAt(colon) != ':'
-        || !source.text().regionMatches(true, colon - CLOCK.length(), CLOCK, 0, CLOCK.length())) {
+        || !OrgCharacters.startsWithIgnoringCase(source.text(), colon - CLOCK.length(), CLOCK)) {
       return Optional.empty();
     }
     LineTokens tokens =

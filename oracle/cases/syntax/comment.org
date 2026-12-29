@@ -21,4 +21,4 @@
 * Words [#A] words COMMENT Not directly after the cookie
 * COMMENT Words [#A] COMMENT On both sides of the cookie
 * Words [#A] [#B] COMMENT After a second cookie
-* Words [#a] COMMENT After what is not a cookie
+* Words [#a] COMMENT After a cookie in lower case
