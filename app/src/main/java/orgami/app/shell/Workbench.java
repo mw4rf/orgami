@@ -509,6 +509,7 @@ public final class Workbench {
   private void updateSelected() {
     if (shown == notes.node()) {
       selected.set(notes.entry().stream().toList());
+      file.set(notes.file());
       return;
     }
     List<EntryRow> rows =

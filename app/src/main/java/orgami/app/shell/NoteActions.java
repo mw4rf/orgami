@@ -80,7 +80,10 @@ final class NoteActions {
   private SessionState state;
   private Disk disk = new Known();
 
-  /** The last text that was given to the writer; if the file has it, nobody else's is lost. */
+  /**
+   * The last text that was given to the writer, until the file has it or another one: if the file
+   * has it then, nobody else's is lost. Later it may come back from a backup.
+   */
   private Optional<String> submitted = Optional.empty();
 
   /** The last text that was refused when nobody had asked for a save: once is enough. */
@@ -286,6 +289,9 @@ final class NoteActions {
       }
       return;
     }
+    if (!found.text().equals(open.text())) {
+      submitted = Optional.empty();
+    }
     disk = new Known();
     if (!wasKnown) {
       editor.clearNotice();
@@ -304,9 +310,17 @@ final class NoteActions {
       return;
     }
     if (isBusy()) {
-      afterwards.add(this::save);
+      afterwards.add(this::saveAgain);
     } else {
       save(Asked.USER, () -> {});
+    }
+  }
+
+  /** Saves after another save, unless that one had the same text and was not written. */
+  private void saveAgain() {
+    Optional<String> text = Optional.of(editor.text());
+    if (!text.equals(submitted) || !text.equals(refused)) {
+      save();
     }
   }
 
@@ -419,6 +433,7 @@ final class NoteActions {
         .inWritten(FileOutline.of(file))
         .ifPresent(now -> {
           disk = new Known();
+          submitted = Optional.empty();
           if (editor.text().equals(text)) {
             editor.take(now);
           } else {

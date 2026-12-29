@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,10 +11,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.Clipboard;
@@ -30,13 +34,20 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
+import orgami.app.controls.ChangeSheet;
+import orgami.app.controls.DiffView;
+import orgami.app.controls.NoteSheet;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.DiffRows.TextRow;
 import orgami.app.note.DiscardSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.views.BackupSheet;
+import orgami.orgcore.edit.LineDiff;
+import orgami.store.WritePolicy;
 
 /**
  * Saving in the note editor, by the user and by itself, and what another program does meanwhile.
@@ -710,6 +721,243 @@ class NoteSavingTest {
     note.awaitFile(FILE);
     note.awaitSaid("note-editor.conflict.title");
     assertTrue(note.text().contains("wide"));
+  }
+
+  // --- With the safety states ------------------------------------------------
+
+  private <T extends Node> T awaitSheet(Class<T> type) {
+    HeadlessFx.waitUntil(type.getSimpleName(), () -> sheet(type).isPresent());
+    HeadlessFx.awaitLayout(note.scene);
+    return NoteWindow.fx(() -> sheet(type)).orElseThrow();
+  }
+
+  private <T extends Node> Optional<T> sheet(Class<T> type) {
+    return NoteWindow.all(note.scene.getRoot())
+        .filter(type::isInstance)
+        .map(type::cast)
+        .findFirst();
+  }
+
+  private void awaitNoSheet() {
+    HeadlessFx.waitUntil("no sheet", () -> !note.window.sheets().openProperty().get());
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  private static List<String> changed(DiffView view) {
+    return NoteWindow.fx(() ->
+        view.rows().rows().stream()
+            .filter(TextRow.class::isInstance)
+            .map(TextRow.class::cast)
+            .filter(line -> line.kind() != LineDiff.Kind.KEPT)
+            .map(line -> (line.kind() == LineDiff.Kind.ADDED ? "+" : "-") + line.text())
+            .toList());
+  }
+
+  private boolean isModified() {
+    return NoteWindow.fx(() -> note.editor().isModified());
+  }
+
+  @Test
+  void aRehearsedSaveIsShownAsAnyOtherChangeAndTheTextStays() {
+    edit("Walk", "[safety]\ndry_run = true");
+    HeadlessFx.run(note.editor()::requestFocus);
+    note.replace("long", "short");
+    Map<Path, String> before = files.disk();
+    for (int time = 0; time < 2; time++) {
+      HeadlessFx.typeShortcut(KeyCode.S);
+      ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+      assertEquals(List.of("-Take the long way.", "+Take the short way."), changed(sheet.diff()));
+      assertEquals(1, NoteWindow.fx(() -> sheet.pages().size()));
+      assertEquals(List.of(), note.banners());
+      HeadlessFx.type(KeyCode.ESCAPE);
+      awaitNoSheet();
+      assertTrue(note.isEditing());
+      assertTrue(isModified());
+      assertTrue(NoteWindow.fx(() -> note.control().isFocused()));
+    }
+    settle();
+    assertEquals(before, files.disk());
+  }
+
+  /** A key that is held down asks for the same save again before the first one has ended. */
+  @Test
+  void aSaveAskedForTwiceIsRehearsedOnce() {
+    edit("Walk", "[safety]\ndry_run = true");
+    note.replace("long", "short");
+    HeadlessFx.run(() -> {
+      note.workbench.notes().save();
+      note.workbench.notes().save();
+    });
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    settle();
+    assertEquals(1, NoteWindow.fx(() -> sheet.pages().size()));
+    // Another text is another save.
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    HeadlessFx.run(() -> {
+      note.workbench.notes().save();
+      note.control().moveTo(TextPoint.START);
+      note.control().type("Now. ");
+      note.workbench.notes().save();
+    });
+    ChangeSheet both = awaitSheet(ChangeSheet.class);
+    HeadlessFx.waitUntil("two pages", () -> both.pages().size() == 2);
+    note.assertFile(FILE);
+  }
+
+  @Test
+  void aDryRunShowsBothTextsAndWritesNeither() {
+    edit("Walk", "[safety]\ndry_run = true");
+    note.replace("long", "short");
+    writeOutside(THEIRS);
+    note.press("note-editor.conflict.both");
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    assertTrue(changed(sheet.diff()).contains("+Take the short way."));
+    assertTrue(changed(sheet.diff()).stream().noneMatch(line -> line.startsWith("-")));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    assertTrue(isModified());
+    assertTrue(note.text().contains("Bring tea.") && note.text().contains("Bring water."));
+    note.assertFile(THEIRS);
+  }
+
+  @Test
+  void theLastChangeShowsWhatTheEditorHasSaved() {
+    edit("Walk");
+    note.replace("long", "short");
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    note.run(CommandId.SHOW_LAST_CHANGE);
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    assertEquals(List.of("-Take the long way.", "+Take the short way."), changed(sheet.diff()));
+    assertTrue(note.says(note.messages.text("operation.name.edit-body")));
+  }
+
+  /** Restores the newest backup, from the editor; it changes these lines. */
+  private void restore(String... lines) {
+    note.run(CommandId.SHOW_BACKUPS);
+    BackupSheet sheet = awaitSheet(BackupSheet.class);
+    HeadlessFx.waitUntil("compared", () -> changed(sheet.diff()).equals(List.of(lines)));
+    note.press("backups.restore");
+    awaitNoSheet();
+    settle();
+  }
+
+  /** Saves the first change, so that there is a backup of the file as it was. */
+  private void editTwice() {
+    edit("Walk");
+    note.replace("long", "short");
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+  }
+
+  @Test
+  void aRestorationIsAConflictWithWhatIsTyped() {
+    editTwice();
+    note.replace("Bring water.", "Bring much water.");
+    restore("-Take the short way.", "+Take the long way.");
+    note.assertFile(FILE);
+    note.awaitSaid("note-editor.conflict.title");
+    assertTrue(isModified());
+    assertTrue(note.text().contains("short") && note.text().contains("much"));
+    // Neither the user nor the window writes over it.
+    note.run(CommandId.SAVE);
+    leaveWindow();
+    settle();
+    note.assertFile(FILE);
+    note.press("note-editor.conflict.discard");
+    assertTrue(note.text().startsWith("Take the long way.\n\nBring water."));
+    note.assertFile(FILE);
+  }
+
+  /** The file has a text again that the editor has saved once; it is still not what it shows. */
+  @Test
+  void aRestorationOfAnEarlierSaveIsAConflictToo() {
+    editTwice();
+    restore("-Take the short way.", "+Take the long way.");
+    note.assertFile(FILE);
+    HeadlessFx.waitUntil("taken", () -> note.editor().text().startsWith("Take the long"));
+    note.replace("Bring water.", "Bring much water.");
+    restore("-Take the long way.", "+Take the short way.");
+    note.assertFile(TYPED);
+    note.awaitSaid("note-editor.conflict.title");
+    leaveWindow();
+    settle();
+    note.assertFile(TYPED);
+    assertTrue(isModified());
+  }
+
+  @Test
+  void aRestorationElsewhereInTheFileLeavesTheTextAlone() {
+    edit("Read");
+    note.replace("A page.", "Two pages.");
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    note.press("note-editor.close");
+    HeadlessFx.waitUntil("closed", () -> !note.isEditing());
+    note.edit("Walk");
+    note.replace("long", "short");
+    restore("-Two pages.", "+A page.");
+    note.assertFile(FILE);
+    assertFalse(note.says(note.messages.text("note-editor.conflict.title")));
+    assertTrue(isModified());
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    note.assertFile(TYPED);
+  }
+
+  /** What was selected before the editor may be of another file. */
+  @Test
+  void theBackupsAreThoseOfTheFileThatIsEdited() {
+    files.write(files.root().resolve("b.org"), "* Swim\n".getBytes(UTF_8));
+    note = new NoteWindow(files, FILE, "");
+    note.select("Swim");
+    HeadlessFx.run(() ->
+        note.workbench.edit(
+            Passage.wholeFile(
+                note.session.stateProperty().get().content().outline(note.file).orElseThrow())));
+    HeadlessFx.waitUntil("whole file", () -> note.text().startsWith("* TODO Walk"));
+    note.run(CommandId.SHOW_BACKUPS);
+    awaitSheet(BackupSheet.class);
+    assertTrue(note.says(note.messages.text("backups.title", "a.org")));
+  }
+
+  /**
+   * A refused text stays in the editor, a refused note in its sheet: each is in one place, and
+   * asked about once.
+   */
+  @Test
+  void aRefusedTextAndARefusedNoteAreKeptApart() {
+    files.policy =
+        _ ->
+            (_, _) ->
+                new WritePolicy.Answer.Refuse(new WritePolicy.Reason("emacs.locked", "/x/.#a.org"));
+    edit("Walk");
+    note.replace("long", "short");
+    note.run(CommandId.SAVE);
+    HeadlessFx.waitUntil("refused", () -> note.window.banners().banners().size() == 1);
+    assertFalse(NoteWindow.fx(() -> note.window.sheets().openProperty().get()));
+    assertTrue(isModified());
+
+    note.run(CommandId.ADD_NOTE);
+    NoteSheet first = awaitSheet(NoteSheet.class);
+    HeadlessFx.run(() -> first.text().setText("On foot."));
+    HeadlessFx.typeShortcut(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "asked again", () -> sheet(NoteSheet.class).filter(now -> now != first).isPresent());
+    NoteSheet again = awaitSheet(NoteSheet.class);
+    assertEquals("On foot.", NoteWindow.fx(() -> again.text().getText()));
+    assertTrue(note.text().contains("short") && !note.text().contains("On foot."));
+    note.assertFile(FILE);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    assertTrue(isModified());
+
+    // The banner still writes the text, and the editor has it as saved.
+    note.press("write.anyway");
+    note.awaitSaved();
+    note.assertFile(TYPED);
+    assertFalse(note.says(note.messages.text("note-editor.conflict.title")));
   }
 
   // --- Appearance ------------------------------------------------------------
