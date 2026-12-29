@@ -9,7 +9,7 @@ import orgami.engine.preferences.Preferences;
  * Everything that the interface shows, at one moment. Immutable; a change makes another one, which
  * shares with it whatever did not change.
  *
- * @param preferences the defaults if the file is absent or invalid
+ * @param preferences those of the last valid file; the defaults if there was none
  * @param preferenceProblems errors and warnings of the file
  * @param problems what else went wrong, outside the workspace
  * @param content empty until the files are read
@@ -59,7 +59,7 @@ public record SessionState(
         false);
   }
 
-  /** Whether the preferences file has an error, so that the defaults apply. */
+  /** Whether the preferences file has an error, so that it does not apply. */
   public boolean hasInvalidPreferences() {
     return preferenceProblems.stream()
         .anyMatch(problem -> problem.severity() == PreferenceProblem.Severity.ERROR);
@@ -76,6 +76,11 @@ public record SessionState(
   }
 
   SessionState with(List<SessionProblem> problems) {
+    return new SessionState(
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
+  }
+
+  SessionState with(Preferences preferences, List<PreferenceProblem> preferenceProblems) {
     return new SessionState(
         phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
   }

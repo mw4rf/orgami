@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,6 +69,117 @@ class SessionTest {
   }
 
   // --- Preferences -----------------------------------------------------------
+
+  /** Keeps every state that is published, in order. */
+  private static List<SessionState> recorded(Session session) {
+    List<SessionState> states = Collections.synchronizedList(new ArrayList<>());
+    HeadlessFx.run(() -> session.stateProperty().addListener((_, _, state) -> states.add(state)));
+    return states;
+  }
+
+  @Test
+  void preferencesThatChangeApplyWithoutLosingSightOfTheFiles() {
+    files.withDemo();
+    files.write("a.org", "* BLOCKED A\n");
+    Session session = files.open();
+    SessionState before = HeadlessFx.call(() -> session.stateProperty().get());
+    int entries = before.content().entryCount();
+    List<SessionState> published = recorded(session);
+
+    String text = files.read(files.preferencesFile());
+    files.preferences(text + "\n[[todo.sequence]]\nactive = [\"BLOCKED\"]\ndone = [\"DROPPED\"]\n");
+    session.refresh();
+    SessionState after =
+        TestWorkspace.await(session, state -> !state.preferences().equals(before.preferences()));
+
+    assertEquals(
+        Optional.of("BLOCKED"),
+        after
+            .content()
+            .outline(files.root().resolve("a.org"))
+            .orElseThrow()
+            .entries()
+            .getFirst()
+            .keyword());
+    assertEquals(entries, after.content().entryCount());
+    assertTrue(published.stream().allMatch(state -> state.phase() instanceof Ready));
+    assertTrue(published.stream().allMatch(state -> state.content().entryCount() == entries));
+
+    // The files are followed as before.
+    files.write("b.org", "* B\n");
+    assertEquals(entries + 1, TestWorkspace.refresh(session).content().entryCount());
+  }
+
+  @Test
+  void aMistakeInThePreferencesLeavesTheFormerOnesInForce() {
+    files.withDemo();
+    Session session = files.open();
+    String text = files.read(files.preferencesFile());
+    SessionState before = HeadlessFx.call(() -> session.stateProperty().get());
+
+    files.preferences(text + "\n[agenda\n");
+    session.refresh();
+    SessionState wrong = TestWorkspace.await(session, SessionState::hasInvalidPreferences);
+    assertEquals(before.preferences(), wrong.preferences());
+    assertSame(before.content(), wrong.content());
+
+    files.preferences(text);
+    session.refresh();
+    SessionState again = TestWorkspace.await(session, state -> !state.hasInvalidPreferences());
+    assertSame(before.content(), again.content());
+
+    // A warning is told and changes nothing.
+    files.preferences(text + "\n[unknown]\nkey = 1\n");
+    session.refresh();
+    SessionState warned =
+        TestWorkspace.await(session, state -> !state.preferenceProblems().isEmpty());
+    assertFalse(warned.hasInvalidPreferences());
+    assertSame(before.content(), warned.content());
+
+    // The file is taken away: the folder stays open, with the default settings.
+    try {
+      Files.delete(files.preferencesFile());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    session.refresh();
+    SessionState without =
+        TestWorkspace.await(session, state -> state.preferences().equals(Preferences.DEFAULTS));
+    assertEquals(before.content().roots(), without.content().roots());
+  }
+
+  @Test
+  void otherFoldersInThePreferencesAreOpened() {
+    files.withDemo();
+    files.write(files.home().resolve("other/o.org"), "* O\n".getBytes(StandardCharsets.UTF_8));
+    files.timing =
+        new ChangeDetector.Timing(Duration.ofMillis(50), Duration.ofMillis(1), Duration.ofHours(1));
+    Session session = files.open();
+
+    files.preferences("[workspace]\nroots = [\"~/other\"]\n");
+
+    // Nobody asks for it.
+    SessionState state =
+        TestWorkspace.await(
+            session, now -> now.content().roots().equals(List.of(files.home().resolve("other"))));
+    assertEquals(1, state.content().entryCount());
+  }
+
+  /** What the session writes itself is no change of another program. */
+  @Test
+  void theFolderThatIsWrittenIsNotReadAsAChange() {
+    files.write("a.org", "* A\n");
+    Session session = files.session(Optional.empty());
+    session.start();
+    session.open(List.of(files.root()));
+    SessionState opened = TestWorkspace.await(session, now -> now.phase() instanceof Ready);
+    session.refresh();
+    session.refresh();
+    files.write("b.org", "* B\n");
+    SessionState next = TestWorkspace.refresh(session);
+    assertTrue(next.firstLaunch());
+    assertEquals(opened.content().entryCount() + 1, next.content().entryCount());
+  }
 
   /** The engine's default folder is the user's: it is opened only if a file names it. */
   @Test

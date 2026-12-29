@@ -186,6 +186,13 @@
     -fx-text-fill: -og-notice;
 }
 
+.status-bar .hyperlink {
+    -fx-padding: 0;
+    -fx-border-width: 0;
+    -fx-font-size: 0.846em;
+    -fx-underline: true;
+}
+
 .message-pane {
     -fx-alignment: center;
     -fx-spacing: 8px;

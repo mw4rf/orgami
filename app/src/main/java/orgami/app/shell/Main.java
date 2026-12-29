@@ -10,6 +10,7 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
+import javafx.stage.Screen;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.DataDirectory;
@@ -45,16 +46,23 @@ public final class Main {
       System.exit(2);
       return;
     }
+    boolean checkSession = options.smoke() && path("orgami.data").isPresent();
+    if (checkSession && !SmokeCheck.isHeadless(System.getProperty("glass.platform"))) {
+      // This check opens files and would take the screen of whoever runs the build.
+      System.err.println("smoke: with orgami.data, -Dglass.platform=headless is required");
+      System.exit(1);
+      return;
+    }
     if (options.smoke()) {
-      SmokeCheck.startWatchdog();
+      SmokeCheck.startWatchdog(checkSession);
     }
     try {
       // The preferences are read while JavaFX starts.
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
-      Optional<Session> session = session(options);
-      session.ifPresent(opened -> opened.start(toolkit));
+      Optional<Opening> opening = opening(options);
+      opening.ifPresent(opened -> opened.session().start(toolkit));
       Platform.startup(() -> {
-        start(options, session);
+        start(options, opening);
         toolkit.complete(null);
       });
     } catch (RuntimeException | Error e) {
@@ -62,22 +70,29 @@ public final class Main {
     }
   }
 
+  /** What a window with a session starts from. */
+  private record Opening(Session session, StateFile stateFile, WindowState window) {}
+
   /**
    * Makes the session of the application. {@code -Dorgami.data} replaces its directory, {@code
    * -Dorgami.workspace} the folders of the preferences. The check of the first frame reads nothing
    * of the user: it has a session only on a directory that it is given.
    */
-  private static Optional<Session> session(LaunchOptions options) {
+  private static Optional<Opening> opening(LaunchOptions options) {
     Optional<Path> data = path("orgami.data");
     if (options.smoke() && data.isEmpty()) {
       return Optional.empty();
     }
+    Path directory = data.orElseGet(DataDirectory::current);
+    StateFile stateFile = new StateFile(directory);
+    // However the application ends: its last window, its menu, or the end of the user's session.
+    Runtime.getRuntime()
+        .addShutdownHook(Thread.ofPlatform().name("orgami-state-end").unstarted(stateFile::close));
     return Optional.of(
-        new Session(
-            Environment.of(
-                data.orElseGet(DataDirectory::current),
-                DataDirectory.home(),
-                path("orgami.workspace"))));
+        new Opening(
+            new Session(Environment.of(directory, DataDirectory.home(), path("orgami.workspace"))),
+            stateFile,
+            stateFile.read()));
   }
 
   private static Optional<Path> path(String property) {
@@ -86,17 +101,18 @@ public final class Main {
         .map(text -> Path.of(text).toAbsolutePath().normalize());
   }
 
-  private static void start(LaunchOptions options, Optional<Session> session) {
+  private static void start(LaunchOptions options, Optional<Opening> opening) {
     try {
       if (options.smoke()) {
-        Thread.currentThread().setUncaughtExceptionHandler((thread, e) -> fail(e));
+        Thread.currentThread().setUncaughtExceptionHandler((_, e) -> fail(e));
+        Thread.setDefaultUncaughtExceptionHandler((_, e) -> fail(e));
       }
-      if (session.isEmpty()) {
-        show(options, Preferences.DEFAULTS, session);
+      if (opening.isEmpty()) {
+        show(options, Preferences.DEFAULTS, opening);
         return;
       }
       // The language and the shortcuts of the window are those of the preferences.
-      ReadOnlyObjectProperty<SessionState> state = session.get().stateProperty();
+      ReadOnlyObjectProperty<SessionState> state = opening.get().session().stateProperty();
       state.addListener(
           new ChangeListener<>() {
             @Override
@@ -105,7 +121,7 @@ public final class Main {
                 SessionState before,
                 SessionState after) {
               state.removeListener(this);
-              show(options, after.preferences(), session);
+              show(options, after.preferences(), opening);
             }
           });
     } catch (RuntimeException | Error e) {
@@ -114,7 +130,7 @@ public final class Main {
   }
 
   private static void show(
-      LaunchOptions options, Preferences preferences, Optional<Session> session) {
+      LaunchOptions options, Preferences preferences, Optional<Opening> opening) {
     try {
       Messages messages =
           Messages.load(Messages.Language.of(preferences.ui().language(), SystemLocale.current()));
@@ -125,18 +141,31 @@ public final class Main {
               preferences.ui(),
               messages,
               new Commands(messages, preferences.shortcuts()),
-              WindowState.DEFAULT);
-      session.ifPresent(opened ->
-          new Workbench(
-              window,
-              opened,
-              Background.standard(),
-              messages,
-              FolderChooser.SYSTEM,
-              // What concerns one entry comes with the inspector.
-              intent -> {}));
+              opening
+                  .map(Opening::window)
+                  .orElse(WindowState.DEFAULT)
+                  .on(Screen.getScreens().stream().map(Screen::getVisualBounds).toList()));
+      Optional<Workbench> workbench =
+          opening.map(opened ->
+              new Workbench(
+                  window,
+                  opened.session(),
+                  Background.standard(),
+                  messages,
+                  FolderChooser.SYSTEM,
+                  // What concerns one entry comes with the inspector.
+                  intent -> {}));
+      opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {
-        SmokeCheck.reportFirstFrame(window.stage());
+        if (workbench.isPresent()) {
+          SmokeCheck.reportFirstPage(
+              window.stage(),
+              opening.get().session(),
+              workbench.get(),
+              path("orgami.workspace").isPresent());
+        } else {
+          SmokeCheck.reportFirstFrame(window.stage());
+        }
       }
       window.stage().show();
     } catch (RuntimeException | Error e) {

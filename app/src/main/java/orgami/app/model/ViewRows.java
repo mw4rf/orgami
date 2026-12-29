@@ -208,16 +208,10 @@ public final class ViewRows {
           case TIMESTAMP -> "date.timestamp";
           case RANGE -> "date.range";
           case CLOSED -> "date.closed";
-          // The planned dates are shown from the entry; a clocked time and a change of
-          // state have no date of their own to show yet.
-          case SCHEDULED,
-              SCHEDULED_REMINDER,
-              DEADLINE,
-              DEADLINE_WARNING,
-              DEADLINE_OVERDUE,
-              CLOCK,
-              STATE,
-              DIARY ->
+          case CLOCK -> "date.clock";
+          case STATE -> "date.state";
+          // The planned dates are shown from the entry.
+          case SCHEDULED, SCHEDULED_REMINDER, DEADLINE, DEADLINE_WARNING, DEADLINE_OVERDUE, DIARY ->
               null;
         };
     if (key == null || item.day().isEmpty()) {
@@ -229,7 +223,7 @@ public final class ViewRows {
             item.kind() == AgendaItem.Kind.CLOSED ? DateMark.Kind.CLOSED : DateMark.Kind.OTHER,
             key,
             item.day().get(),
-            time,
+            item.time().map(when -> words.time(when.start(), Optional.empty())),
             time,
             DateMark.Tone.NORMAL,
             shown));

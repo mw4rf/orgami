@@ -6,6 +6,7 @@ import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -32,6 +33,7 @@ import orgami.engine.diagnostics.WorkspaceDiagnostics;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesResult;
 import orgami.engine.preferences.WorkspacePreferences;
@@ -63,6 +65,9 @@ public final class Session implements AutoCloseable {
   private static final Logger LOG = System.getLogger(Session.class.getName());
   private static final Duration DAY_CHECK = Duration.ofMinutes(1);
 
+  /** How long a change of the preferences must last: an editor may write a file in two steps. */
+  private static final Duration SETTLED = Duration.ofMillis(300);
+
   /** A workspace that is open, with what was made of its files. For the thread of the session. */
   private final class Opened {
     private final Workspace workspace;
@@ -81,7 +86,13 @@ public final class Session implements AutoCloseable {
     private Optional<WorkspaceDiagnostics> diagnostics = Optional.empty();
     private Optional<WorkspaceAgenda> agenda = Optional.empty();
 
-    Opened(List<Path> roots, Preferences preferences) {
+    /** What is wrong in the file of the preferences, which may have changed since. */
+    private List<PreferenceProblem> preferenceProblems;
+
+    private boolean shown;
+
+    Opened(List<Path> roots, Preferences preferences, List<PreferenceProblem> problems) {
+      this.preferenceProblems = problems;
       WorkspacePreferences wanted = preferences.workspace();
       this.roots = roots;
       this.preferences = preferences;
@@ -133,6 +144,9 @@ public final class Session implements AutoCloseable {
   private SessionState latest;
   private Opened opened;
 
+  /** Whether a change of the preferences is waited for to be complete. */
+  private boolean settling;
+
   /** Makes a session that has read nothing yet. */
   public Session(Environment environment) {
     this.environment = environment;
@@ -166,6 +180,9 @@ public final class Session implements AutoCloseable {
         DAY_CHECK.toMillis(),
         DAY_CHECK.toMillis(),
         TimeUnit.MILLISECONDS);
+    long poll = environment.timing().poll().toMillis();
+    thread.scheduleWithFixedDelay(
+        () -> guarded(this::checkPreferences), poll, poll, TimeUnit.MILLISECONDS);
   }
 
   /**
@@ -182,27 +199,25 @@ public final class Session implements AutoCloseable {
   public void refresh() {
     post(() -> {
       checkDay();
+      checkPreferences();
       if (opened != null) {
         opened.detector.rescan();
       }
     });
   }
 
-  /**
-   * Looks for changes after a problem. Preferences that could not be used are read again, which
-   * {@link #refresh} does not do.
-   */
+  /** Looks for changes after a problem, whether or not something seems to have changed. */
   public void retry() {
     post(() -> {
-      boolean unusable =
-          latest.hasInvalidPreferences()
-              || latest.problems().stream()
-                  .anyMatch(problem -> problem.kind() == Kind.PREFERENCES_UNREADABLE);
-      if (opened == null || unusable) {
+      boolean unusable = latest.hasInvalidPreferences() || has(Kind.PREFERENCES_UNREADABLE);
+      if (opened == null) {
         begin();
-      } else {
-        opened.detector.rescan();
+        return;
       }
+      if (unusable) {
+        readPreferences();
+      }
+      opened.detector.rescan();
     });
   }
 
@@ -288,8 +303,12 @@ public final class Session implements AutoCloseable {
     if (opened != null) {
       opened.detector.close();
     }
-    opened = new Opened(roots, known.preferences());
+    opened = new Opened(roots, known.preferences(), known.preferenceProblems());
     publish(known.with(new Loading(0, 0), WorkspaceContent.EMPTY));
+    startReading();
+  }
+
+  private void startReading() {
     opened.detector.start();
     // The detector keeps trying and tells nobody.
     Opened current = opened;
@@ -307,6 +326,98 @@ public final class Session implements AutoCloseable {
         });
   }
 
+  // --- Preferences that change while the application runs ---------------------
+
+  private void checkPreferences() {
+    if (settling || latest.phase() instanceof SessionState.Starting) {
+      return;
+    }
+    try {
+      Optional<byte[]> content = preferencesFile.peek();
+      if (!preferencesFile.isKnown(content)) {
+        settling = true;
+        applyWhenSettled(content);
+      } else if (has(Kind.PREFERENCES_UNREADABLE)) {
+        readPreferences();
+      }
+    } catch (IOException e) {
+      unreadable(e);
+    }
+  }
+
+  private void applyWhenSettled(Optional<byte[]> seen) {
+    thread.schedule(
+        () ->
+            guarded(() -> {
+              settling = false;
+              try {
+                Optional<byte[]> now = preferencesFile.peek();
+                if (!PreferencesFile.same(seen, now)) {
+                  settling = true;
+                  applyWhenSettled(now);
+                } else if (!preferencesFile.isKnown(now)) {
+                  readPreferences();
+                }
+              } catch (IOException e) {
+                unreadable(e);
+              }
+            }),
+        SETTLED.toMillis(),
+        TimeUnit.MILLISECONDS);
+  }
+
+  private void readPreferences() {
+    if (opened == null) {
+      begin();
+      return;
+    }
+    try {
+      apply(preferencesFile.read());
+    } catch (IOException e) {
+      unreadable(e);
+    }
+  }
+
+  /**
+   * Goes on with other preferences. What is shown stays in sight until the files are read with
+   * them; a file with errors changes nothing but the list of its problems.
+   */
+  private void apply(PreferencesFile.Loaded loaded) {
+    latest =
+        latest.with(
+            latest.problems().stream().filter(problem -> problem.kind() == Kind.DEFECT).toList());
+    PreferencesResult result = loaded.result();
+    List<Path> roots =
+        environment
+            .workspace()
+            .map(List::of)
+            .or(() -> loaded.roots().map(named -> named.stream().map(this::expanded).toList()))
+            .orElse(opened.roots);
+    if (result.hasErrors()
+        || roots.equals(opened.roots) && result.preferences().equals(opened.preferences)) {
+      opened.preferenceProblems = result.problems();
+      publish(latest.with(latest.preferences(), result.problems()));
+      return;
+    }
+    opened.detector.close();
+    opened = new Opened(roots, result.preferences(), result.problems());
+    startReading();
+  }
+
+  private boolean has(Kind kind) {
+    return latest.problems().stream().anyMatch(problem -> problem.kind() == kind);
+  }
+
+  private void unreadable(IOException e) {
+    if (!has(Kind.PREFERENCES_UNREADABLE)) {
+      List<SessionProblem> problems = new ArrayList<>(latest.problems());
+      problems.add(new SessionProblem(Kind.PREFERENCES_UNREADABLE, e.getMessage()));
+      publish(latest.with(problems));
+    }
+  }
+
+  // --- The files -------------------------------------------------------------
+
   private void showProgress(Opened from) {
     Workspace.Progress progress = from.progress.getAndSet(null);
     // Later passes read what other programs have changed: the content stays in sight.
@@ -322,8 +433,10 @@ public final class Session implements AutoCloseable {
     }
     try {
       WorkspaceContent content = content(from, snapshot);
+      from.shown = true;
       publish(
           latest
+              .with(from.preferences, from.preferenceProblems)
               .with(new Ready(), content)
               .with(
                   latest.problems().stream()
@@ -446,6 +559,10 @@ public final class Session implements AutoCloseable {
           latest
               .with(new NoWorkspace())
               .with(List.of(new SessionProblem(Kind.DEFECT, cause.getClass().getSimpleName()))));
+    } else if (opened != null && !opened.shown && !has(Kind.DEFECT)) {
+      // Other preferences could not be applied: what is shown is that of the former ones.
+      publish(
+          latest.with(List.of(new SessionProblem(Kind.DEFECT, cause.getClass().getSimpleName()))));
     }
   }
 }

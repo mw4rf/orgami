@@ -525,6 +525,84 @@ class WorkbenchTest {
     awaitTitle("Today");
   }
 
+  private Node notice(String text) {
+    return HeadlessFx.call(() ->
+        all(scene.lookup(".status-bar"))
+            .filter(node -> hasText(node, text) && node.isVisible())
+            .findFirst()
+            .orElse(null));
+  }
+
+  private void awaitNotice(String text) {
+    HeadlessFx.waitUntil(
+        text,
+        () ->
+            all(scene.lookup(".status-bar"))
+                .anyMatch(node -> hasText(node, text) && node.isVisible()));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  @Test
+  void preferencesThatChangeReachTheWindowWhichStaysWhereItIs() {
+    showDemo();
+    choose("Waiting");
+    awaitTitle("Waiting");
+    awaitList();
+    String text = files.read(files.preferencesFile());
+
+    files.preferences(text + "\n[strange]\nkey = 1\n");
+    session.refresh();
+    awaitNotice("1 warning in the preferences");
+    assertEquals("Waiting", title());
+    Snapshots.save("preferences-warning-notice", scene);
+    HeadlessFx.click(notice("1 warning in the preferences"));
+    awaitText("The preferences have warnings");
+    assertTrue(contentTexts().stream().anyMatch(line -> line.startsWith("Line ")));
+    Snapshots.save("preferences-warning", scene);
+    clickButton("Continue");
+    awaitTitle("Waiting");
+
+    files.preferences(text + "\n[strange\n");
+    session.refresh();
+    awaitNotice("1 error in the preferences");
+    assertEquals("Waiting", title());
+
+    files.preferences(
+        text.replaceFirst("(?m)^language = .*$", "language = \"fr\"")
+            .replaceFirst("(?m)^density = .*$", "density = \"compact\"")
+            .replace("name = \"Waiting\"", "name = \"Stalled\""));
+    session.refresh();
+    awaitNotice("Language and shortcuts change at the next start");
+    // The view that was shown has gone.
+    awaitTitle("Today");
+    assertTrue(HeadlessFx.call(() -> scene.getRoot().getStyleClass().contains("compact")));
+    awaitSidebar();
+    HeadlessFx.waitUntil(
+        "views",
+        () -> workbench.sidebar().rows().stream().anyMatch(row -> row.label().equals("Stalled")));
+  }
+
+  @Test
+  void theNextWindowShowsWhatTheLastOneDid() {
+    showDemo();
+    choose("Waiting");
+    awaitTitle("Waiting");
+    WindowState state = HeadlessFx.call(window::state);
+    assertEquals(Optional.of(new WindowState.ShownView("Waiting")), state.shown());
+    HeadlessFx.run(window.stage()::hide);
+
+    show(Messages.load(Language.ENGLISH), state, 1000, 760);
+    awaitReady();
+    assertEquals("Waiting", title());
+    choose("demo.org");
+    awaitTitle("ALBA");
+    state = HeadlessFx.call(window::state);
+    HeadlessFx.run(window.stage()::hide);
+
+    show(Messages.load(Language.ENGLISH), state, 1000, 760);
+    awaitTitle("ALBA");
+  }
+
   @Test
   void aFolderWithoutOrgFileSaysSo() {
     files.write("a.txt", "text");

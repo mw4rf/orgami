@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -14,6 +15,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.AgendaListView;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
 import orgami.app.controls.SidebarView;
@@ -37,6 +39,7 @@ import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
 import orgami.app.views.Pages;
 import orgami.app.work.Background;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
 import orgami.store.FileSnapshot;
@@ -89,6 +92,14 @@ public final class Workbench {
   private Filter filter = Filter.NONE;
   private Node shown;
 
+  /** The preferences that the window was built with; null as long as none are read. */
+  private Preferences built;
+
+  /** What could not be made, for the check of the start. */
+  private int failures;
+
+  private boolean sidebarReady;
+
   /**
    * @param handler receives what the user asks for an entry
    */
@@ -114,6 +125,7 @@ public final class Workbench {
     this.pageSlot = background.slot();
 
     window.sidebarGroupsProperty().bind(sidebar.toggledProperty());
+    window.setOnSettingsNotice(() -> go(new Problems()));
     sidebar.setOnChoose(this::choose);
     month.setOnDay(day -> go(new Day(day)));
     month.monthProperty().addListener((_, _, _) -> markMonth());
@@ -150,6 +162,19 @@ public final class Workbench {
     return sidebar;
   }
 
+  /** Whether the sidebar and the list that was asked for are shown. */
+  boolean isComplete() {
+    return state.phase() instanceof Ready
+        && sidebarReady
+        && shown == list.node()
+        && list.list().statusProperty().get() == AgendaListView.Status.READY;
+  }
+
+  /** Whether something of the window could not be made; the log says what. */
+  boolean hasFailed() {
+    return failures > 0 || list.list().statusProperty().get() == AgendaListView.Status.FAILED;
+  }
+
   // --- The state of the session ----------------------------------------------
 
   /**
@@ -165,7 +190,14 @@ public final class Workbench {
             && before.content() == after.content()
             && before.preferences().equals(after.preferences())
             && before.today().equals(after.today())
+            && before.preferenceProblems().equals(after.preferenceProblems())
             && before.problems().equals(after.problems());
+    if (built == null && !(after.phase() instanceof Starting)) {
+      built = after.preferences();
+    }
+    if (before != null && !before.preferences().ui().equals(after.preferences().ui())) {
+      window.follow(after.preferences().ui());
+    }
     showStatus();
     if (after.phase() instanceof Ready) {
       if (same) {
@@ -173,7 +205,7 @@ public final class Workbench {
       }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
       if (opening) {
-        place = after.firstLaunch() ? new Found() : new Start();
+        place = after.firstLaunch() ? new Found() : remembered();
         lastList = new Start();
         filter = Filter.NONE;
         if (hasNews()) {
@@ -187,6 +219,16 @@ public final class Workbench {
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
     showPage();
+  }
+
+  /** Returns where the user was when the application stopped. Another folder starts afresh. */
+  private Place remembered() {
+    Optional<WindowState.Shown> last = window.shownProperty().get();
+    return switch (last.orElse(null)) {
+      case WindowState.ShownView(String name) -> new View(name);
+      case WindowState.ShownFile(Path path) -> new File(path);
+      case null -> new Start();
+    };
   }
 
   /** Whether something must be explained before anything else is shown. */
@@ -213,7 +255,15 @@ public final class Workbench {
             : state.preferences().safety().dryRun()
                 ? WindowStatus.Safety.DRY_RUN
                 : WindowStatus.Safety.NORMAL;
-    window.showStatus(new WindowStatus(workspace, safety));
+    int problems = state.preferenceProblems().size();
+    WindowStatus.Settings settings =
+        new WindowStatus.Settings(
+            state.hasInvalidPreferences() ? problems : 0,
+            state.hasInvalidPreferences() ? 0 : problems,
+            built != null
+                && !(built.ui().language().equals(state.preferences().ui().language())
+                    && built.shortcuts().equals(state.preferences().shortcuts())));
+    window.showStatus(new WindowStatus(workspace, safety, settings));
   }
 
   private void countSidebar() {
@@ -223,6 +273,7 @@ public final class Workbench {
         model -> {
           sidebar.show(model);
           window.showSidebar(sidebar);
+          sidebarReady = true;
           forgetLostFilters(model);
         },
         failure -> logFailure("The sidebar", failure));
@@ -257,7 +308,8 @@ public final class Workbench {
   }
 
   /** The message of an exception may contain a text of a file. */
-  private static void logFailure(String what, Throwable failure) {
+  private void logFailure(String what, Throwable failure) {
+    failures++;
     LOG.log(Level.ERROR, "{0} could not be made: {1}", what, failure.getClass().getName());
   }
 
@@ -323,7 +375,7 @@ public final class Workbench {
       show("", null, hasNews() ? pages.problems(state, session::retry, null) : pages.noFile(state));
       return;
     }
-    if (place instanceof Problems && !hasNews()) {
+    if (place instanceof Problems && !hasNews() && state.preferenceProblems().isEmpty()) {
       place = afterProblems();
     }
     switch (place) {
@@ -363,6 +415,7 @@ public final class Workbench {
   private void showView(ViewPreferences view) {
     place = new View(view.name());
     lastList = place;
+    window.shownProperty().set(Optional.of(new WindowState.ShownView(view.name())));
     list.show(ListPage.Request.of(view, filter, state));
     show(filtered(ViewNames.of(view, state.preferences(), messages)), list.node());
   }
@@ -378,6 +431,7 @@ public final class Workbench {
       go(lastList);
       return;
     }
+    window.shownProperty().set(Optional.of(new WindowState.ShownFile(path)));
     SessionState read = state;
     pageSlot.submit(
         () -> Pages.FileSummary.of(read, file),

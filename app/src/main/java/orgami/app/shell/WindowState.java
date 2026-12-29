@@ -1,20 +1,73 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import javafx.geometry.Rectangle2D;
 import orgami.app.controls.PaneLayout;
 
 /**
- * What a window remembers. A value; nothing stores it yet ({@code state.toml}, plan/ARCHITECTURE.md
- * §9).
+ * What a window remembers. A value; {@link StateFile} keeps it between two starts.
  *
+ * @param position nothing to let the system choose it
  * @param sidebarGroups the groups of the sidebar that the user has closed, or opened
+ * @param shown what the middle pane showed last
  */
 public record WindowState(
-    double width, double height, boolean fullScreen, PaneLayout panes, Set<String> sidebarGroups) {
+    double width,
+    double height,
+    Optional<Position> position,
+    boolean fullScreen,
+    PaneLayout panes,
+    Set<String> sidebarGroups,
+    Optional<Shown> shown) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
+  private static final double GRIP = 80;
+
   public static final WindowState DEFAULT =
-      new WindowState(1200, 760, false, PaneLayout.DEFAULT, Set.of());
+      new WindowState(
+          1200, 760, Optional.empty(), false, PaneLayout.DEFAULT, Set.of(), Optional.empty());
+
+  /** The top left corner of the window, on the whole of the screens. */
+  public record Position(double x, double y) {}
+
+  /** A page that can be shown again. */
+  public sealed interface Shown {}
+
+  /** The list of a view, by its name in the preferences. */
+  public record ShownView(String name) implements Shown {}
+
+  /** The outline of a file. */
+  public record ShownFile(Path path) implements Shown {}
+
+  /**
+   * Returns the state for screens that may have changed: a window out of sight is lost, and one
+   * larger than any screen cannot be handled.
+   */
+  WindowState on(List<Rectangle2D> screens) {
+    double widest = screens.stream().mapToDouble(Rectangle2D::getWidth).max().orElse(width);
+    double highest = screens.stream().mapToDouble(Rectangle2D::getHeight).max().orElse(height);
+    return new WindowState(
+        Math.min(width, widest),
+        Math.min(height, highest),
+        position.filter(place -> isVisible(place, screens)),
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown);
+  }
+
+  /** Whether enough of the header is on a screen to move the window with it. */
+  private boolean isVisible(Position place, List<Rectangle2D> screens) {
+    return screens.stream()
+        .anyMatch(screen ->
+            place.y() >= screen.getMinY()
+                && place.y() + GRIP <= screen.getMaxY()
+                && place.x() + width - GRIP >= screen.getMinX()
+                && place.x() + GRIP <= screen.getMaxX());
+  }
 
   public WindowState {
     width = Math.max(width, MIN_WIDTH);

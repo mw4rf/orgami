@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -28,12 +29,17 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.theme.Tint;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 import orgami.engine.query.GroupKey;
 import orgami.engine.query.QueryError;
+import orgami.engine.view.ViewEvaluator;
 import orgami.engine.view.ViewResult;
+import orgami.engine.view.WorkspaceAgenda;
 
 /** The lists show what the engine found, on the demonstration file and on small texts. */
 @ExtendWith(HeadlessFx.class)
@@ -292,6 +298,49 @@ class ViewRowsTest {
         list.items().stream()
             .filter(EntryRow.class::isInstance)
             .allMatch(item -> ((EntryRow) item).dates().getFirst().tone() == Tone.NORMAL));
+  }
+
+  @Test
+  void clockedTimesAndChangesOfStateHaveADate() {
+    AgendaPreferences logged =
+        preferences.agenda().withLogMode(EnumSet.of(LogRecordKind.CLOCK, LogRecordKind.STATE));
+    List<FileOutline> files =
+        List.of(
+            SampleAgenda.outline(
+                preferences,
+                """
+                * TODO a
+                CLOCK: [2026-12-02 Wed 09:00]--[2026-12-02 Wed 10:30] =>  1:30
+                * TODO b
+                - State "TODO"       from "DONE"       [2026-12-02 Wed 11:15]
+                """));
+    WorkspaceAgenda agenda = WorkspaceAgenda.of(files, logged);
+    ViewResult result =
+        new ViewEvaluator(preferences, agenda::items)
+            .evaluate(
+                new ViewPreferences(
+                    "Log",
+                    Optional.empty(),
+                    List.of(
+                        new ViewPreferences.Block(
+                            "",
+                            "",
+                            Optional.of(NamedSpan.DAY),
+                            NamedGroup.NONE,
+                            List.of(),
+                            List.of(),
+                            Optional.empty()))),
+                files,
+                SampleAgenda.TODAY);
+
+    assertEquals(
+        List.of(
+            "Today 9:00, Clocked Wednesday 2 December 2026 9:00–10:30",
+            "Today 11:15, State changed Wednesday 2 December 2026 11:15"),
+        rows.of(result).items().stream()
+            .map(item -> ((EntryRow) item).date(Kind.OTHER).orElseThrow())
+            .map(date -> date.text() + ", " + date.description())
+            .toList());
   }
 
   // --- Problems --------------------------------------------------------------

@@ -3,6 +3,7 @@ package orgami.app.session;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import orgami.engine.preferences.PreferencePath;
@@ -20,6 +21,9 @@ final class PreferencesFile {
   private final ApplicationFile file;
   private final PreferencesReader reader = new PreferencesReader();
 
+  /** The content that was last read or written here, by which a change of others is known. */
+  private Optional<byte[]> known = Optional.empty();
+
   PreferencesFile(Path dataDirectory) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
   }
@@ -32,8 +36,23 @@ final class PreferencesFile {
    */
   record Loaded(PreferencesResult result, Optional<List<String>> roots) {}
 
+  /** Returns the content as it is now, without taking note of it. */
+  Optional<byte[]> peek() throws IOException {
+    return file.read();
+  }
+
+  /** Whether a content is the one that was last read or written here. */
+  boolean isKnown(Optional<byte[]> content) {
+    return same(content, known);
+  }
+
+  static boolean same(Optional<byte[]> a, Optional<byte[]> b) {
+    return Arrays.equals(a.orElse(null), b.orElse(null));
+  }
+
   Loaded read() throws IOException {
     Optional<byte[]> content = file.read();
+    known = content;
     if (content.isEmpty()) {
       return new Loaded(new PreferencesResult(Preferences.DEFAULTS, List.of()), Optional.empty());
     }
@@ -61,7 +80,9 @@ final class PreferencesFile {
     List<String> written = roots.stream().map(Path::toString).toList();
     return switch (new PreferencesEditor().set(before.map(this::text).orElse(""), ROOTS, written)) {
       case PreferencesEdit.Done(String text, PreferencesResult result) -> {
-        file.write(text.getBytes(StandardCharsets.UTF_8), before);
+        byte[] after = text.getBytes(StandardCharsets.UTF_8);
+        file.write(after, before);
+        known = Optional.of(after);
         yield loaded(result, text);
       }
       case PreferencesEdit.Refused(String reason, _) -> throw new IOException(reason);
