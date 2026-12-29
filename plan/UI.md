@@ -196,6 +196,22 @@ testable without a workspace.
   uses the configured template (F21). In the day view, the day's note can be shown beside
   the agenda.
 - Save is explicit and automatic on focus loss; conflict handling per `SAFETY.md` §7.
+- As built (M8-T01), the control itself:
+  - A new or pasted line break is `\r\n` only if every line break of the text is, `\n`
+    otherwise (the rule of the operations, `FIDELITY.md`). `\r\n` is one line break; a lone
+    `\r` is a visible sign in its line. The clipboard gets `\n`.
+  - Undo: a run of typing is cut at the next word after 20 characters, a run of deletions
+    at 1,000; Enter, paste and cut are steps of their own; undo restores the selection. The
+    history keeps 16 million characters, and always the last step.
+  - Backspace or Delete that would reach hidden lines only opens the fold; a selection
+    across a fold deletes them. Enter inside a folded headline opens the fold. Undo does not
+    close a fold again.
+  - Left and Right follow the order of the text, in right-to-left text too. Home, End and
+    the Page keys move the caret; Alt-Page only scrolls. Tab writes a tab until a later task
+    binds it; Ctrl-Tab leaves the editor.
+  - Composed text is shown after the selection, which is replaced on commit only.
+  - To a screen reader, lines are the lines of the document, folded text included.
+  - The caret blinks by a timer, and is steady under reduced motion.
 
 ### Key maps (DEC-032)
 
@@ -221,6 +237,8 @@ A mode indicator shows the Vim mode. The limits of each profile are documented.
 - As built (M5-T01): the theme is orgami's own stylesheet over Modena (`theme/orgami.css`);
   no base library is in the build (DEP-006). Colours are `-og-*` tokens defined for both
   appearances at the top of the stylesheet; no colour is written elsewhere (tested).
+- The calendar and the editor have stylesheets of their own (`theme/calendar.css`,
+  `editor/editor.css`), which use the tokens only (tested).
 
 ## 10. States to design explicitly
 
