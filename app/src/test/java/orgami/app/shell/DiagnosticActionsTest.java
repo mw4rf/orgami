@@ -4,12 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
@@ -157,6 +163,54 @@ class DiagnosticActionsTest {
         "files: " + state.content().files().size(),
         "entries: " + state.content().entryCount(),
         "files.read-only.Archive: 1");
+  }
+
+  @Test
+  void anExceptionThatNobodyCatchesIsThereWithoutItsMessage() throws Exception {
+    show(files.session(Optional.empty()), Messages.load(Language.ENGLISH));
+    ByteArrayOutputStream console = new ByteArrayOutputStream();
+    UncaughtExceptions handler =
+        new UncaughtExceptions(new PrintStream(console, true, StandardCharsets.UTF_8));
+
+    Thread other =
+        Thread.ofPlatform()
+            .name("other")
+            .uncaughtExceptionHandler(handler)
+            .start(() -> {
+              throw new IllegalStateException("zqx one", new IOException("zqx cause"));
+            });
+    other.join();
+    AtomicReference<Thread.UncaughtExceptionHandler> before = new AtomicReference<>();
+    HeadlessFx.run(() -> {
+      before.set(Thread.currentThread().getUncaughtExceptionHandler());
+      Thread.currentThread().setUncaughtExceptionHandler(handler);
+    });
+    try {
+      Platform.runLater(() -> {
+        throw new IllegalArgumentException("zqx two");
+      });
+      HeadlessFx.waitUntil(
+          "thrown", () -> console.toString(StandardCharsets.UTF_8).contains("two"));
+    } finally {
+      HeadlessFx.run(() -> Thread.currentThread().setUncaughtExceptionHandler(before.get()));
+    }
+
+    String text = copied("Diagnostics copied to the clipboard");
+    for (String has : List.of(text, eventful.logged())) {
+      assertTrue(
+          has.contains("An exception was not caught: java.lang.IllegalStateException at "), has);
+      assertTrue(has.contains(" < java.io.IOException at "), has);
+      assertTrue(
+          has.contains("An exception was not caught: java.lang.IllegalArgumentException at "), has);
+      assertFalse(has.contains(EventfulSession.MARKER), has);
+    }
+    String printed = console.toString(StandardCharsets.UTF_8);
+    assertTrue(
+        printed.startsWith(
+            "Exception in thread \"other\" java.lang.IllegalStateException: zqx one"),
+        printed);
+    assertTrue(printed.contains("Caused by: java.io.IOException: zqx cause"), printed);
+    assertTrue(printed.contains("java.lang.IllegalArgumentException: zqx two"), printed);
   }
 
   @Test
