@@ -216,6 +216,13 @@ key = "r"
   query = "not done"
   sum = "Effort"                    # aggregate a numeric or duration property
   group_by = "category"
+
+  [[view.block]]
+  title = "Time by category"
+  query = "todo:any or todo:none"
+  period = "clocked:this-month"     # only these days: closed: | sched: | dead: | date: | clocked:
+  sum = "CLOCKSUM"                  # the time of the clock lines, not a property
+  group_by = "category"
 ```
 
 `agenda = "week"` in a block shows the agenda instead of a list: `"day"`, `"week"`,
@@ -228,7 +235,14 @@ done`), and a user view of the same name replaces one. `sort` takes `priority`,
 dates that the query asks for, then the scheduled date, the deadline and any other active
 timestamp. `sum` adds the values written in the entries themselves, never inherited ones
 (each child would count the value again); values that do not match the type are counted
-apart, and an entry with several tags counts once in the total.
+apart, and an entry with several tags counts once in the total. `sum = "CLOCKSUM"`, in any
+letter case, adds the time of the entry's own clock lines instead of a property (Org
+reserves the name). `period` takes a date of the query language (`closed:`, `sched:`,
+`dead:`, `date:`) or `clocked:`, with its days, except `any` and `none`; it holds together
+with `query`. With `clocked:` only the entries with time in the period are listed and only
+that time counts; otherwise the period chooses the entries and all their time counts. A
+period that cannot be read lists nothing and says why. In the window another period can be
+chosen for the session; the preferences are not changed.
 
 Saving a search adds a `[[view]]` at the end of the file and changes nothing else. It is
 refused if the file has errors or if `view` is written as an inline array.

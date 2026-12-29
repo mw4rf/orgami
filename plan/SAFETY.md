@@ -330,6 +330,16 @@ can be made again. A change made by another program between the last look and th
 is overwritten, as for Org files (§3), here without a backup. A name that the workspace
 would load but has not loaded yet is not refused the first time; once loaded it is.
 
+A report exported as CSV has no mark, as its format has no place for one (M7-T02b).
+`ExportFile.chosen` creates it at the path the user has just picked, and replaces an
+existing file, by the same steps, only if the system asked about that very path. A file
+that appeared since is kept. The names of Org files, the loaded files, any name that the
+workspace would take, by the path given or the real one, under its roots as configured or
+where they really are, symbolic links and orgami's data directory are refused. A hard
+link to an Org file is refused by identity when that file is loaded; otherwise only the
+chosen name is replaced and the Org file keeps its bytes. Nothing is exported under a dry
+run, during a synchronisation or with preferences that are not valid.
+
 ## 11. Proof obligations (tests that guard the invariants)
 
 | Invariant | Guard (see TESTING.md) |

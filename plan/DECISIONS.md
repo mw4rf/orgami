@@ -723,6 +723,18 @@ single list; the documents named hold the detail.
     arithmetic decides (steps from the written date, for `.+` too). Rejected: showing
     nothing (a weekly entry left undone vanished from the calendar on its own day), and
     showing every late reminder (the calendar would repeat the Today list).
+51. **A block of a view has a period, and `CLOCKSUM` names the clocked time** (M7-T02b):
+    `period = "clocked:this-month"` and `sum = "CLOCKSUM"`. Rejected: guessing the period
+    from the query, a new query filter `clocked:`, a key `clocked = true`, and Org's column
+    view that adds the children (the time would count twice in a total).
+52. **In the macOS key map Option-Left and Option-Right stay the word keys** in the note
+    editor (M8-T08b), as in every text field of a Mac; Org's commands of Meta-Left and
+    Meta-Right are on Ctrl-Option there. Option-Up and Option-Down follow Org in the three
+    maps. The Emacs and Vim maps keep Org's keys. The owner may change this.
+53. **Reminders are listed in the window before notifications exist** (M7-T08b): a banner,
+    a count and a list, behind `ReminderNotifier`, whose native implementation waits for
+    the owner's checklist (DEC-033). A reminder not dismissed is not listed again at the
+    next start, and going to its entry does not dismiss it.
 
 Later decisions of the run are appended here with the next number.
 

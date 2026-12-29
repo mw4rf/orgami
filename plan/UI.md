@@ -346,6 +346,21 @@ testable without a workspace.
   which opens it on a click and is a button to a screen reader. A fold whose element
   changes extent opens. Link targets stay visible, in a faint colour. Headlines are all of
   one size, so that tags stay aligned; open keywords share one colour, done ones another.
+- As built (M8-T08b), commands on the text: in the three key maps Enter, Tab, Shift-Tab,
+  Alt-Enter, Alt-Up and Alt-Down, with and without Shift, do what they do in Org on tables,
+  lists, headlines and paragraphs, and keep their other meaning elsewhere. Alt-Left and
+  Alt-Right do so in Emacs and Vim; in the macOS map they go by words everywhere, and the
+  commands are on Ctrl-Alt-Left and Ctrl-Alt-Right. In Vim, Enter and Alt-Enter do so in
+  insert mode only, and Tab goes only from cell to cell in normal mode. Shift-Enter is
+  always a plain new line. Emacs has `C-c` followed by `C-t`, `C-c`, `*`, `.`, `!`, `-`,
+  `RET`, `C-x C-b`, `C-x d`; Vim has `<<` and `>>`, without count or repeat. With text
+  selected, the keys of tables and lists leave it alone, but for Tab in a table, which goes
+  to the next cell; the table and checkbox commands of the Format menu act at the caret. A
+  refusal is said under the text until the next key. While the user is asked which text
+  stays, also while both are compared, no command changes it; typing does. An answer is
+  not used for a text that has changed meanwhile. What an input method composes is never
+  interrupted. A keyword line counts once it is saved. Enter never ends a list: Shift-Enter
+  is the way out (Pending).
 
 ### Key maps (DEC-032)
 
@@ -388,7 +403,8 @@ As built (M8-T11). The behaviour tables are `MacTableTest`, `EmacsTableTest` and
   Backspace) it no longer types its character; with any other it does. `C-x C-s` saves,
   `C-x C-x` exchanges point and mark, `C-x u` undoes; no other `C-x` command, no numeric
   arguments, no mark ring. Typing or yanking replaces a shown region. Words are those of
-  the macOS profile. Undo is linear; redo is Shift-Cmd-Z.
+  the macOS profile. Undo is linear; redo is Shift-Cmd-Z. `C-c` begins the commands of Org
+  listed above.
 - **Limits, Vim.** Beyond the table: `i a I A`, `v V`, `gg`; arrows, Home and End as
   motions; C-[ and C-g as Escape; Cmd-C and Cmd-X as `y` and `d` in the visual modes. In
   insert mode the keys are those of macOS. `/ ? n N` are not motions for an operator. `j`
@@ -447,6 +463,12 @@ for again; a failure says what to do); no results.
 | `Cmd-Z`, `Cmd-Shift-Z` | Undo, redo |
 | `Cmd-E` | Open in editor |
 | `Cmd-S` | Save (note editor) |
+| `Cmd-Shift-U` | Check or uncheck an item (note editor) |
+| `Cmd-Shift-H` | Turn into a heading or text (note editor) |
+| `Cmd-Shift-K` | Next state of the heading (note editor) |
+| `Cmd-;` | Insert a date (note editor) |
+| `Ctrl-Alt-Left`, `Ctrl-Alt-Right` | Column, level or item to the left, right (note editor, macOS map) |
+| `Ctrl-Alt-Shift-Left`, `Ctrl-Alt-Shift-Right` | Delete, insert a column; level of the subtree; item with its children (note editor, macOS map) |
 | `Cmd-,` | Preferences |
 | `Cmd-O` | Choose the folder |
 | `Cmd-W`, `Cmd-Q`, `Cmd-M` | Close the window, quit, minimise |
@@ -464,9 +486,11 @@ A move by keys in the time grid is written when Alt is released; Escape cancels 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
 `show-week`). A shortcut needs a modifier unless it is a function key. `add-note`,
 `mark-done-stop-repeating`, `clock-in`, `clock-out`, `clock-cancel`,
-`remove-scheduled`, `remove-deadline` and `copy-diagnostics` have no default shortcut;
-neither have `sync`, `show-sync-log` and `export-calendar`, which exist only while their
-preference is on.
+`remove-scheduled`, `remove-deadline`, `copy-diagnostics`, `insert-drawer`,
+`insert-properties`, `insert-row`, `delete-row`, `insert-column`, `delete-column`,
+`insert-rule`, `copy-report` and `export-report` have no default shortcut;
+neither have `sync`, `show-sync-log`, `export-calendar` and `show-reminders`, which exist
+only while their preference is on.
 
 Help > Copy Diagnostics puts plain English text on the clipboard and says so in the status
 bar: versions, language and theme, which sections of the preferences differ from the
@@ -485,6 +509,19 @@ Closing the main window quits orgami. While it runs:
   rescheduling moves it, editing the body does not. Due times are local; on a day of clock
   change, a time that does not exist is taken later and one that exists twice is taken the
   first time.
+  As built (M7-T08b): until notifications exist, and beside them afterwards, a reminder
+  shows in the window: one banner for all, which does not take the focus, and their number
+  in the status bar until each is dismissed. The banner of the reminders never takes the
+  place of another one, and is the first to go when three others need the room; it does not
+  come back afterwards. `show-reminders` lists them, the latest first, with title, date,
+  rule and whether they were missed (told more than two minutes late). Enter or a click goes
+  to the entry and does not dismiss; Delete or the cross dismisses one, a button all.
+  Dismissing writes nothing in Org files. Those not dismissed are not listed again at the
+  next start. Another date of an entry is another reminder, even if the former one was
+  dismissed; one that a change puts more than two minutes in the past is not announced.
+  Another `all_day_at` that is still to come makes a reminder fall due again. A rule whose
+  query is not valid is named in the list, and in the status bar when nothing is due.
+  Without a rule there is no list, no timer and no command.
 - **Menu-bar item**: today's agenda at a glance and an entry point to quick capture; an
   optional global shortcut opens quick capture from any application.
 
