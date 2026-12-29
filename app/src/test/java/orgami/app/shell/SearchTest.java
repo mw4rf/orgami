@@ -413,12 +413,32 @@ class SearchTest {
             [[view]]
             name = "Shopping"
 
-              [[view.block]]
-              query = "tag:shop not done"
-              group_by = "category"
+            [[view.block]]
+            query = "tag:shop not done"
+            group_by = "category"
             """,
         files.read(files.preferencesFile()));
     assertEquals(org, files.read(garden));
+  }
+
+  /** The session has not seen the change of the other program when the search is saved. */
+  @Test
+  void aSearchIsAddedToTheFileThatAnotherProgramHasJustChanged() {
+    show(Language.ENGLISH);
+    write("tag:shop");
+    awaitResults("Order the seeds", "Buy a spade", "Paint the door");
+    String other =
+        files.read(files.preferencesFile())
+            + "\n[[view]]\nname = \"Theirs\" # kept\n[[view.block]]\nquery = \"done\"\n";
+    files.preferences(other);
+    HeadlessFx.run(() -> window.commands().get(CommandId.SAVE_SEARCH).run());
+    HeadlessFx.run(() -> ((TextField) scene.getFocusOwner()).setText("Shopping"));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitTitle("Shopping");
+
+    assertEquals(
+        other + "\n[[view]]\nname = \"Shopping\"\n\n[[view.block]]\nquery = \"tag:shop\"\n",
+        files.read(files.preferencesFile()));
   }
 
   @Test

@@ -2,6 +2,7 @@ package orgami.app.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.engine.preferences.PreferencesDocument;
+import orgami.engine.preferences.PreferencesEdit;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
@@ -29,12 +32,25 @@ class SavedViewTest {
                 "", query, Optional.empty(), group, List.of(sort), List.of(), Optional.empty())));
   }
 
+  /** Does what a session does, on the thread of the test. */
+  private static PreferencesEdit add(PreferencesFile preferences, ViewPreferences view)
+      throws IOException {
+    preferences.read();
+    return preferences.edit(List.of(SavedView.added(preferences.document(), view)));
+  }
+
+  private String refusal(ViewPreferences view) throws IOException {
+    PreferencesEdit edit = add(new PreferencesFile(directory), view);
+    return assertInstanceOf(PreferencesEdit.Refused.class, edit).reason();
+  }
+
   private String saved(String before, ViewPreferences view) throws IOException {
     Path file = directory.resolve("preferences.toml");
     Files.writeString(file, before);
     PreferencesFile preferences = new PreferencesFile(directory);
-    PreferencesFile.Loaded loaded = preferences.addView(view);
-    assertEquals(view, loaded.result().preferences().views().getLast());
+    PreferencesEdit edit = add(preferences, view);
+    PreferencesEdit.Done done = assertInstanceOf(PreferencesEdit.Done.class, edit);
+    assertEquals(view, done.result().preferences().views().getLast());
     byte[] written = Files.readAllBytes(file);
     assertTrue(preferences.isKnown(Optional.of(written)));
     return new String(written, StandardCharsets.UTF_8);
@@ -61,10 +77,10 @@ class SavedViewTest {
             [[view]]
             name = "Two"
 
-              [[view.block]]
-              query = "tag:a not done"
-              group_by = "category"
-              sort = ["-title"]
+            [[view.block]]
+            query = "tag:a not done"
+            group_by = "category"
+            sort = ["-title"]
             """,
         after);
   }
@@ -90,34 +106,47 @@ class SavedViewTest {
     // The check that reads the result back refuses it.
     Path file = directory.resolve("preferences.toml");
     Files.writeString(file, "[strange]\nkey = 1\n");
-    IOException refused =
-        assertThrows(
-            IOException.class,
-            () ->
-                new PreferencesFile(directory)
-                    .addView(view("Private\ud83d", "b", NamedGroup.NONE)));
-    assertFalse(refused.getMessage().contains("Private"));
+    assertFalse(refusal(view("Private\ud83d", "b", NamedGroup.NONE)).contains("Private"));
     assertEquals("[strange]\nkey = 1\n", Files.readString(file));
   }
 
   @Test
   void aMissingFileIsMade() throws IOException {
-    new PreferencesFile(directory.resolve("new")).addView(view("A", "b", NamedGroup.NONE));
+    add(new PreferencesFile(directory.resolve("new")), view("A", "b", NamedGroup.NONE));
     assertTrue(Files.readString(directory.resolve("new/preferences.toml")).contains("\"A\""));
   }
 
   @Test
-  void aFileWithErrorsOrWrittenOtherwiseIsLeftAlone() throws IOException {
+  void aFileWithErrorsIsLeftAlone() throws IOException {
     Path file = directory.resolve("preferences.toml");
-    for (String text :
-        List.of("[strange\n", "view = [{name = \"A\", block = [{query = \"b\"}]}]\n")) {
-      Files.writeString(file, text);
-      IOException refused =
-          assertThrows(
-              IOException.class,
-              () -> new PreferencesFile(directory).addView(view("Private", "x", NamedGroup.NONE)));
-      assertFalse(refused.getMessage().contains("Private"));
-      assertEquals(text, Files.readString(file));
-    }
+    Files.writeString(file, "[strange\n");
+    assertFalse(refusal(view("Private", "x", NamedGroup.NONE)).contains("Private"));
+    assertEquals("[strange\n", Files.readString(file));
+  }
+
+  @Test
+  void aListOnOneLineTakesTheViewToo() throws IOException {
+    String before = "# mine\nview = [{name = \"A\", block = [{query = \"b\"}]}] # own\n";
+    String after = saved(before, view("B", "x", NamedGroup.NONE));
+    assertTrue(
+        after.startsWith("# mine\nview = [{name = \"A\", block = [{query = \"b\"}]}"), after);
+    assertTrue(after.endsWith("] # own\n"), after);
+  }
+
+  /** What a saved search does not have would be lost without a word. */
+  @Test
+  void aViewWithMoreThanASearchIsNoSavedSearch() {
+    ViewPreferences.Block block =
+        new ViewPreferences.Block(
+            "Title",
+            "a",
+            Optional.empty(),
+            NamedGroup.NONE,
+            List.of(),
+            List.of(),
+            Optional.empty());
+    ViewPreferences view = new ViewPreferences("A", Optional.empty(), List.of(block));
+    assertThrows(
+        IllegalArgumentException.class, () -> SavedView.added(PreferencesDocument.EMPTY, view));
   }
 }

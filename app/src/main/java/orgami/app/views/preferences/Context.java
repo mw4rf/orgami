@@ -1,0 +1,18 @@
+package orgami.app.views.preferences;
+
+import java.util.function.Consumer;
+import orgami.app.i18n.Messages;
+import orgami.app.platform.FolderChooser;
+
+/**
+ * What every part of the window needs.
+ *
+ * @param notice shows a sentence at the top of the window, for what has no field to stand at
+ * @param reload builds the pane again from the file
+ */
+record Context(
+    PreferenceStore store,
+    Messages messages,
+    FolderChooser chooser,
+    Consumer<String> notice,
+    Runnable reload) {}

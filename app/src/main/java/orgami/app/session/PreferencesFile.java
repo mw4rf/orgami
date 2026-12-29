@@ -3,17 +3,17 @@ package orgami.app.session;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
 import orgami.engine.preferences.PreferencesEdit;
 import orgami.engine.preferences.PreferencesEditor;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
-import orgami.engine.preferences.ViewPreferences;
 import orgami.store.ApplicationFile;
 
 /** The file {@code preferences.toml} of the application directory. For one thread. */
@@ -37,6 +37,34 @@ final class PreferencesFile {
    *     that the user has chosen, so it is never opened.
    */
   record Loaded(PreferencesResult result, Optional<List<String>> roots) {}
+
+  /** What was last read or written here; empty if there is no file. */
+  PreferencesDocument document() {
+    return PreferencesDocument.of(known.orElse(new byte[0]));
+  }
+
+  /**
+   * Makes changes to the file that was last read, which must still be the one on the disk.
+   *
+   * @return what the file says after them, or why nothing was written
+   * @throws IOException if nothing was written; the message says why and holds no content
+   */
+  PreferencesEdit edit(List<PreferencesChange> changes) throws IOException {
+    PreferencesEdit edit = document().apply(changes);
+    if (edit instanceof PreferencesEdit.Done(String text, _)) {
+      byte[] after = text.getBytes(StandardCharsets.UTF_8);
+      if (!same(Optional.of(after), known)) {
+        file.write(after, known);
+        known = Optional.of(after);
+      }
+    }
+    return edit;
+  }
+
+  /** Returns what the preferences just written say. */
+  Loaded loaded(PreferencesEdit.Done written) {
+    return loaded(written.result(), written.text());
+  }
 
   /** Returns the content as it is now, without taking note of it. */
   Optional<byte[]> peek() throws IOException {
@@ -89,33 +117,6 @@ final class PreferencesFile {
       }
       case PreferencesEdit.Refused(String reason, _) -> throw new IOException(reason);
     };
-  }
-
-  /**
-   * Adds a view at the end of the file as it is now, and changes nothing else.
-   *
-   * @throws IOException if nothing was written; the message says why and holds no content
-   */
-  Loaded addView(ViewPreferences view) throws IOException {
-    Optional<byte[]> before = file.read();
-    PreferencesResult former =
-        before
-            .map(reader::read)
-            .orElseGet(() -> new PreferencesResult(Preferences.DEFAULTS, List.of()));
-    if (former.hasErrors()) {
-      throw new IOException(file.path() + " has errors");
-    }
-    List<ViewPreferences> wanted = new ArrayList<>(former.preferences().views());
-    wanted.add(view);
-    String text = ViewText.appended(before.map(this::text).orElse(""), view);
-    PreferencesResult result = reader.read(text);
-    if (result.hasErrors() || !result.preferences().views().equals(wanted)) {
-      throw new IOException("the views of " + file.path() + " are written in another way");
-    }
-    byte[] after = text.getBytes(StandardCharsets.UTF_8);
-    file.write(after, before);
-    known = Optional.of(after);
-    return loaded(result, text);
   }
 
   private String text(byte[] content) {

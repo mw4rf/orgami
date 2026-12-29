@@ -43,6 +43,9 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
+import orgami.engine.preferences.PreferencesEdit;
 import orgami.engine.preferences.PreferencesResult;
 import orgami.engine.preferences.SafetyPreferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -69,7 +72,7 @@ import orgami.store.WriteCoordinator;
  * The preferences and the workspace that the application has open. It reads them, follows what
  * other programs change in the files, and publishes each {@link SessionState} to the interface. Org
  * files are written by its {@link #writer} alone; the only other file it writes is {@code
- * preferences.toml}, when the user chooses a folder or saves a search.
+ * preferences.toml}, when the user chooses a folder, saves a search or changes a preference.
  *
  * <p>Its methods return at once and may be called on any thread. The work is done by one thread of
  * the session, which hands the reading and the parsing of files to the executor of the {@link
@@ -88,7 +91,6 @@ public final class Session implements AutoCloseable {
     private final Workspace workspace;
     private final ChangeDetector detector;
     private final List<Path> roots;
-    private final Preferences preferences;
     private final SettingsReader reader;
     private final Places places;
 
@@ -106,6 +108,8 @@ public final class Session implements AutoCloseable {
 
     /** What is wrong in the file of the preferences, which may have changed since. */
     private List<PreferenceProblem> preferenceProblems;
+
+    private Preferences preferences;
 
     /** Whether the preferences it was opened with can be relied on to write. */
     private final boolean writes;
@@ -162,6 +166,8 @@ public final class Session implements AutoCloseable {
   private final Environment environment;
   private final PreferencesFile preferencesFile;
   private final ReadOnlyObjectWrapper<SessionState> state;
+  private final ReadOnlyObjectWrapper<Optional<PreferencesDocument>> document =
+      new ReadOnlyObjectWrapper<>(this, "document", Optional.empty());
   private final ScheduledExecutorService thread =
       Executors.newSingleThreadScheduledExecutor(
           work -> Thread.ofPlatform().daemon().name("orgami-session").unstarted(work));
@@ -230,6 +236,45 @@ public final class Session implements AutoCloseable {
     return writer;
   }
 
+  /**
+   * The file of the preferences as it was last read or written, valid or not; nothing as long as it
+   * could not be read. To be read and listened to on the JavaFX Application Thread.
+   */
+  public ReadOnlyObjectProperty<Optional<PreferencesDocument>> documentProperty() {
+    return document.getReadOnlyProperty();
+  }
+
+  /**
+   * Changes the file of the preferences and nothing else in it than what is asked for; what it then
+   * says applies as after a change by hand.
+   *
+   * @param seen the document that the changes refer to. If the file is another one by now, nothing
+   *     is written.
+   * @param done is told the outcome on the JavaFX Application Thread, after {@link
+   *     #documentProperty} has changed
+   */
+  public void edit(
+      PreferencesDocument seen, List<PreferencesChange> changes, Consumer<EditOutcome> done) {
+    List<PreferencesChange> all = List.copyOf(changes);
+    boolean taken =
+        post(() -> {
+          // Told whatever happens: the window of the preferences waits for it to close.
+          EditOutcome outcome = new EditOutcome.Failed("a defect of the application");
+          try {
+            outcome = edit(seen, all);
+          } catch (IOException e) {
+            LOG.log(Level.WARNING, "The preferences were not written: {0}", e.getMessage());
+            outcome = new EditOutcome.Failed(e.getMessage());
+          } finally {
+            EditOutcome told = outcome;
+            Platform.runLater(() -> done.accept(told));
+          }
+        });
+    if (!taken) {
+      Platform.runLater(() -> done.accept(new EditOutcome.Failed("the session is closed")));
+    }
+  }
+
   /** Reads the preferences, then the files of the folders that they name. To be called once. */
   public void start() {
     start(CompletableFuture.completedStage(null));
@@ -266,23 +311,38 @@ public final class Session implements AutoCloseable {
   }
 
   /**
-   * Adds a view to the preferences. A state that has it follows, once the files are read with it.
+   * Adds a view to the preferences, after those that the file has now. A state that has it follows,
+   * once the files are read with it. To be called on the JavaFX Application Thread.
    *
-   * @param done receives, on the JavaFX Application Thread, why nothing was written, or nothing
+   * @param done receives, on the same thread, why nothing was written, or nothing
    */
   public void saveView(ViewPreferences view, Consumer<Optional<String>> done) {
-    post(() -> {
-      try {
-        PreferencesFile.Loaded loaded = preferencesFile.addView(view);
-        Platform.runLater(() -> done.accept(Optional.empty()));
-        if (opened != null) {
-          apply(loaded);
-        }
-      } catch (IOException e) {
-        LOG.log(Level.WARNING, "A view was not saved: {0}", e.getMessage());
-        Platform.runLater(() -> done.accept(Optional.of(e.getMessage())));
-      }
-    });
+    saveView(view, document.get().orElse(PreferencesDocument.EMPTY), true, done);
+  }
+
+  /**
+   * @param again whether to add it to the other document if the file has changed: the end of the
+   *     list is a place in any
+   */
+  private void saveView(
+      ViewPreferences view,
+      PreferencesDocument seen,
+      boolean again,
+      Consumer<Optional<String>> done) {
+    edit(
+        seen,
+        List.of(SavedView.added(seen, view)),
+        outcome -> {
+          switch (outcome) {
+            case EditOutcome.Written _ -> done.accept(Optional.empty());
+            case EditOutcome.Outdated(PreferencesDocument now) when again ->
+                saveView(view, now, false, done);
+            case EditOutcome.Outdated _ ->
+                done.accept(Optional.of("the file is being changed by another program"));
+            case EditOutcome.Refused(String reason, _) -> done.accept(Optional.of(reason));
+            case EditOutcome.Failed(String reason) -> done.accept(Optional.of(reason));
+          }
+        });
   }
 
   /** Looks for changes now, for instance because the window received the focus. */
@@ -334,6 +394,36 @@ public final class Session implements AutoCloseable {
 
   // --- On the thread of the session ------------------------------------------
 
+  private EditOutcome edit(PreferencesDocument seen, List<PreferencesChange> changes)
+      throws IOException {
+    if (!preferencesFile.isKnown(preferencesFile.peek())) {
+      readPreferences();
+      return new EditOutcome.Outdated(preferencesFile.document());
+    }
+    if (!preferencesFile.document().equals(seen)) {
+      return new EditOutcome.Outdated(preferencesFile.document());
+    }
+    return switch (preferencesFile.edit(changes)) {
+      case PreferencesEdit.Refused(String reason, List<PreferenceProblem> problems) ->
+          new EditOutcome.Refused(reason, problems);
+      case PreferencesEdit.Done done -> {
+        publishDocument();
+        if (opened == null) {
+          begin();
+        } else {
+          apply(preferencesFile.loaded(done));
+        }
+        yield new EditOutcome.Written(preferencesFile.document());
+      }
+    };
+  }
+
+  private void publishDocument() {
+    Optional<PreferencesDocument> known = Optional.of(preferencesFile.document());
+    toolkit.toCompletableFuture().join();
+    Platform.runLater(() -> document.set(known));
+  }
+
   private void begin() {
     // Folders chosen while the preferences could not be used stay open.
     Optional<List<Path>> named =
@@ -344,6 +434,7 @@ public final class Session implements AutoCloseable {
     PreferencesFile.Loaded loaded;
     try {
       loaded = preferencesFile.read();
+      publishDocument();
     } catch (IOException e) {
       SessionState failed =
           latest.with(List.of(new SessionProblem(Kind.PREFERENCES_UNREADABLE, e.getMessage())));
@@ -369,6 +460,7 @@ public final class Session implements AutoCloseable {
     if (environment.workspace().isEmpty()) {
       try {
         known = with(preferencesFile.saveRoots(roots).result(), List.of(), first);
+        publishDocument();
       } catch (IOException e) {
         LOG.log(Level.WARNING, "The preferences were not written: {0}", e.getMessage());
         known = latest.with(List.of(new SessionProblem(Kind.NOT_SAVED, e.getMessage())));
@@ -489,7 +581,9 @@ public final class Session implements AutoCloseable {
       return;
     }
     try {
-      apply(preferencesFile.read());
+      PreferencesFile.Loaded loaded = preferencesFile.read();
+      publishDocument();
+      apply(loaded);
     } catch (IOException e) {
       unreadable(e);
     }
@@ -527,6 +621,17 @@ public final class Session implements AutoCloseable {
       publish(latest.with(latest.preferences(), result.problems()));
       return;
     }
+    if (opened.writes
+        && opened.shown != null
+        && roots.equals(opened.roots)
+        && forFiles(result.preferences()).equals(forFiles(opened.preferences))) {
+      // What was made of the files stands, and so does what writes them.
+      opened.preferences = result.preferences();
+      opened.preferenceProblems = result.problems();
+      writer.obstruct(Optional.empty());
+      publish(latest.with(result.preferences(), result.problems()));
+      return;
+    }
     boolean elsewhere = !roots.equals(opened.roots);
     leave();
     if (elsewhere) {
@@ -535,6 +640,36 @@ public final class Session implements AutoCloseable {
     opened = new Opened(roots, result.preferences(), result.problems(), true);
     prepareWrites(opened);
     startReading();
+  }
+
+  /** Returns the preferences without those of the interface, which change nothing in a file. */
+  private static Preferences forFiles(Preferences preferences) {
+    Preferences none = Preferences.DEFAULTS;
+    return new Preferences(
+        preferences.workspace(),
+        preferences.todo(),
+        preferences.tags(),
+        preferences.priorities(),
+        preferences.log(),
+        preferences.format(),
+        preferences.ids(),
+        preferences.startup(),
+        preferences.properties(),
+        preferences.agenda(),
+        preferences.views(),
+        preferences.capture(),
+        preferences.refile(),
+        preferences.archive(),
+        preferences.notes(),
+        preferences.reminders(),
+        preferences.git(),
+        preferences.ical(),
+        preferences.safety(),
+        preferences.emacs(),
+        none.ui(),
+        none.editor(),
+        preferences.diagnostics(),
+        none.shortcuts());
   }
 
   private boolean has(Kind kind) {
@@ -763,11 +898,13 @@ public final class Session implements AutoCloseable {
     Platform.runLater(() -> state.set(next));
   }
 
-  private void post(Runnable work) {
+  /** Returns whether the work will be done: not once the session is closed. */
+  private boolean post(Runnable work) {
     try {
       thread.execute(() -> guarded(work));
+      return true;
     } catch (RejectedExecutionException e) {
-      // The session is closed.
+      return false;
     }
   }
 

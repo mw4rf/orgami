@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -45,6 +46,7 @@ import orgami.app.views.LoadingPage;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
 import orgami.app.views.SearchPage;
+import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
 import orgami.app.write.DateEditor;
 import orgami.app.write.SelectedEntry;
@@ -131,6 +133,11 @@ public final class Workbench {
   /** The preferences that the window was built with; null as long as none are read. */
   private Preferences built;
 
+  /** Made when it is first asked for. */
+  private PreferencesWindow preferences;
+
+  private boolean quitting;
+
   /** What could not be made, for the check of the start. */
   private int failures;
 
@@ -170,6 +177,12 @@ public final class Workbench {
 
     Commands commands = window.commands();
     commands.on(CommandId.CHOOSE_WORKSPACE, this::chooseFolder);
+    commands.on(
+        CommandId.PREFERENCES,
+        this::showPreferences,
+        window.sheets().openProperty().not(),
+        messages.text("palette.reason.sheet"));
+    commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
     commands.on(CommandId.SHOW_LIST, () -> go(lastList), ready, noFolder);
     commands.on(
@@ -465,6 +478,35 @@ public final class Workbench {
         messages.text("empty.workspace.title"),
         state.content().roots().stream().findFirst(),
         folder -> session.open(List.of(folder)));
+  }
+
+  /**
+   * Ends the application when the window of the preferences has written what is typed in it. Asked
+   * for twice, it waits no longer.
+   */
+  void quit(Runnable exit) {
+    if (quitting || preferences == null) {
+      exit.run();
+    } else {
+      quitting = true;
+      preferences.close(exit);
+    }
+  }
+
+  private void showPreferences() {
+    if (preferences == null) {
+      preferences = new PreferencesWindow(session, messages, window.commands(), chooser);
+      // The application ends with its main window.
+      window
+          .stage()
+          .showingProperty()
+          .addListener((_, _, showing) -> {
+            if (!showing) {
+              preferences.close();
+            }
+          });
+    }
+    preferences.show();
   }
 
   private void choose(SidebarItem.Key key) {

@@ -139,6 +139,11 @@ tasks.test {
     // that the tests run again when the images are missing.
     outputs.dir(layout.buildDirectory.dir("snapshots")).withPropertyName("snapshots")
 
+    // Every key of the preferences, which the window must be able to write (PreferencesWindowTest).
+    inputs.file("../engine/src/test/resources/orgami/engine/preferences/every-key.toml")
+        .withPropertyName("everyKey")
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+
     // Last resort: the waits of the tests have their own, shorter limits.
     timeout = Duration.ofMinutes(5)
 

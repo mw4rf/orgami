@@ -9,6 +9,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyCombination.Modifier;
+import javafx.scene.input.KeyEvent;
 
 /**
  * Reads the shortcuts of the preferences: modifiers and one key, joined by hyphens, such as {@code
@@ -68,6 +69,46 @@ public final class Shortcuts {
       return Optional.empty();
     }
     return key.map(code -> new KeyCodeCombination(code, modifiers.toArray(Modifier[]::new)));
+  }
+
+  /**
+   * Returns the text for the keys that a user presses, in the form that {@link #parse} reads;
+   * nothing if they are no shortcut, for want of a modifier or because the key has no name.
+   */
+  public static Optional<String> of(KeyEvent event) {
+    // Control is the key that Cmd stands for where there is no other.
+    boolean controlIsCommand = event.isShortcutDown() && !event.isMetaDown();
+    StringBuilder text = new StringBuilder();
+    if (event.isControlDown() && !controlIsCommand) {
+      text.append("Ctrl-");
+    }
+    if (event.isShortcutDown()) {
+      text.append("Cmd-");
+    }
+    if (event.isAltDown()) {
+      text.append("Alt-");
+    }
+    if (event.isShiftDown()) {
+      text.append("Shift-");
+    }
+    return name(event.getCode())
+        .map(text::append)
+        .map(StringBuilder::toString)
+        .filter(written -> parse(written).filter(keys -> keys.match(event)).isPresent());
+  }
+
+  private static Optional<String> name(KeyCode code) {
+    if (code.isKeypadKey()) {
+      return Optional.empty();
+    }
+    if (code.isLetterKey() || code.isDigitKey() || code.isFunctionKey()) {
+      return Optional.of(code.getName());
+    }
+    return KEYS.entrySet().stream()
+        .filter(key -> key.getValue() == code)
+        .map(key ->
+            key.getKey().substring(0, 1).toUpperCase(Locale.ROOT) + key.getKey().substring(1))
+        .findFirst();
   }
 
   private static Optional<Modifier> modifier(String name) {

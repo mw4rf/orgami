@@ -1,0 +1,899 @@
+package orgami.app.views.preferences;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.application.ColorScheme;
+import javafx.event.ActionEvent;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.text.Text;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.command.Shortcuts;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState;
+import orgami.app.session.SessionState.NoWorkspace;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.PreferencePath;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
+import orgami.engine.preferences.PreferencesEdit;
+import orgami.engine.preferences.PreferencesReader;
+
+@ExtendWith(HeadlessFx.class)
+class PreferencesWindowTest {
+  private static final PreferencePath SEQUENCES = PreferencePath.of("todo", "sequence");
+  private static final PreferencePath VIEWS = PreferencePath.of("view");
+
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private Session session;
+  private PreferencesWindow window;
+  private Scene scene;
+  private Path folderToChoose;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+  }
+
+  @AfterEach
+  void close() {
+    files.close();
+  }
+
+  private void show(Language language) {
+    session = files.session(Optional.empty());
+    session.start();
+    TestWorkspace.await(
+        session, state -> state.phase() instanceof Ready || state.phase() instanceof NoWorkspace);
+    Messages messages = Messages.load(language);
+    window =
+        HeadlessFx.call(() ->
+            new PreferencesWindow(
+                session,
+                messages,
+                new Commands(messages, Map.of()),
+                (_, _, _, chosen) -> chosen.accept(folderToChoose)));
+    HeadlessFx.run(window::show);
+    HeadlessFx.show(window.stage(), 860, 700);
+    scene = HeadlessFx.call(window.stage()::getScene);
+  }
+
+  private void show() {
+    show(Language.ENGLISH);
+  }
+
+  private void pane(Panes pane) {
+    HeadlessFx.run(() -> window.select(pane));
+  }
+
+  /** Waits until the changes asked for are in the file, or refused. */
+  private void settle() {
+    HeadlessFx.waitUntil("written", window::isIdle);
+  }
+
+  private String text() {
+    return Files.exists(files.preferencesFile()) ? files.read(files.preferencesFile()) : "";
+  }
+
+  private Preferences written() {
+    var result = new PreferencesReader().read(text());
+    assertEquals(List.of(), result.errors());
+    return result.preferences();
+  }
+
+  private static PreferencePath path(String keys) {
+    return PreferencePath.of(keys.split("\\."));
+  }
+
+  // --- Acting as a user ------------------------------------------------------
+
+  /** Writes a text in a field and leaves the field. */
+  private void write(TextEditor editor, String text) {
+    HeadlessFx.run(() -> {
+      editor.input().requestFocus();
+      editor.input().setText(text);
+      window.page().requestFocus();
+    });
+    settle();
+  }
+
+  private void choose(ChoiceEditor editor, Object value) {
+    boolean offered =
+        HeadlessFx.call(() ->
+            editor.options().stream()
+                .anyMatch(option -> option.value().filter(value::equals).isPresent()));
+    if (offered) {
+      HeadlessFx.run(() -> editor.choose(value));
+      settle();
+    } else {
+      HeadlessFx.run(editor::chooseOther);
+      write(editor.other().orElseThrow(), value.toString().replaceFirst("^property:", ""));
+    }
+  }
+
+  private void click(Button button) {
+    HeadlessFx.waitUntil("enabled", () -> !button.isDisabled());
+    HeadlessFx.run(button::fire);
+    settle();
+  }
+
+  /** Gives a value to the field of a path with its own control. */
+  private void enter(PreferencePath path, Object value) {
+    FieldEditor editor =
+        HeadlessFx.call(() -> window.editor(path))
+            .orElseThrow(() -> new AssertionError("no field for " + path));
+    switch (editor) {
+      case TextEditor field -> write(field, asText(value));
+      case FoldersEditor folders -> write(folders.text(), asText(value));
+      case ChoiceEditor choice -> choose(choice, value);
+      case ChecksEditor checks -> {
+        for (CheckBox box : checks.boxes()) {
+          boolean wanted =
+              value instanceof Boolean flag
+                  ? flag
+                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, word.toString()));
+          HeadlessFx.run(() -> {
+            if (box.isSelected() != wanted) {
+              box.fire();
+            }
+          });
+          settle();
+        }
+      }
+      case TargetEditor target -> {
+        Map<?, ?> table = (Map<?, ?>) value;
+        Object kind =
+            Stream.of("file", "datetree", "selected", "ask")
+                .filter(table::containsKey)
+                .findFirst()
+                .orElseThrow();
+        choose(target.kind(), kind);
+        if (table.get(kind) instanceof String file) {
+          write(target.file(), file);
+        }
+        if (table.get("outline") instanceof List<?> outline) {
+          write(target.outline(), asText(outline));
+        }
+      }
+      default -> throw new AssertionError(editor.getClass());
+    }
+    if (!path.toString().startsWith("priorities.")) { // These are valid together only.
+      assertEquals("", message(path), path.toString());
+    }
+  }
+
+  private static boolean isBoxOf(CheckBox box, String word) {
+    return box.getText()
+        .equals(Messages.load(Language.ENGLISH).text("preferences.choice.log-mode." + word));
+  }
+
+  private static String asText(Object value) {
+    return switch (value) {
+      case List<?> list -> list.stream().map(Object::toString).collect(Collectors.joining("\n"));
+      case Map<?, ?> map ->
+          map.entrySet().stream()
+              .map(entry -> entry.getKey() + " " + entry.getValue())
+              .collect(Collectors.joining("\n"));
+      default -> value.toString();
+    };
+  }
+
+  private String message(PreferencePath path) {
+    return HeadlessFx.call(() ->
+        window
+            .sections()
+            .filter(Form.class::isInstance)
+            .flatMap(form -> ((Form) form).message(path).stream())
+            .findFirst()
+            .orElseThrow());
+  }
+
+  private void press(Node target, KeyCode code, boolean shift, boolean command) {
+    HeadlessFx.run(() -> {
+      // The key that Cmd stands for on the machine that runs the test.
+      boolean mac =
+          new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, true)
+              .isShortcutDown();
+      target.fireEvent(
+          new KeyEvent(
+              KeyEvent.KEY_PRESSED, "", "", code, shift, command && !mac, false, command && mac));
+    });
+    settle();
+  }
+
+  // --- The window and the file say the same ----------------------------------
+
+  /** Every key of the configuration, as a hand would write it. */
+  private static String everyKey() throws IOException {
+    return Files.readString(
+            Path.of("../engine/src/test/resources/orgami/engine/preferences/every-key.toml"))
+        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"');
+  }
+
+  /**
+   * Enters every value of a file through the controls, in an empty file, and compares what the two
+   * files say. No key of the file is left out: a missing field would show in the comparison.
+   */
+  @Test
+  void whatIsEnteredHereSaysTheSameAsWhatIsWrittenByHand() throws IOException {
+    PreferencesDocument byHand =
+        PreferencesDocument.of(everyKey().getBytes(StandardCharsets.UTF_8));
+    assertEquals(List.of(), byHand.result().problems());
+    show();
+    Map<?, ?> all = (Map<?, ?>) byHand.value(new PreferencePath(List.of())).orElseThrow();
+
+    for (Panes pane : Panes.values()) {
+      if (pane == Panes.SHORTCUTS) {
+        continue;
+      }
+      pane(pane);
+      fill(new PreferencePath(List.of()), all);
+    }
+    pane(Panes.TAGS);
+    for (String table : List.of("key", "color")) {
+      ((Map<?, ?>) byHand.value(PreferencePath.of("tags", table)).orElseThrow())
+          .forEach((tag, value) -> {
+            NameList names = HeadlessFx.call(() -> window.section(NameList.class));
+            HeadlessFx.run(() -> {
+              names.newName().setText((String) tag);
+              names.newName().fireEvent(new ActionEvent());
+            });
+            enter(PreferencePath.of("tags", table, (String) tag), value);
+          });
+    }
+    pane(Panes.SHORTCUTS);
+    ShortcutsSection shortcuts = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
+    Map.of(CommandId.CAPTURE, KeyCode.J, CommandId.GO_TODAY, KeyCode.DIGIT0)
+        .forEach((id, key) -> {
+          ShortcutButton button = HeadlessFx.call(() -> shortcuts.button(id));
+          HeadlessFx.run(button::fire);
+          press(button, key, false, true);
+        });
+
+    assertEquals(byHand.result().preferences(), written());
+    assertEquals(List.of(), new PreferencesReader().read(text()).problems());
+  }
+
+  /** Enters what the pane that is shown has a field or a list for. */
+  private void fill(PreferencePath path, Object value) {
+    if (value instanceof Map<?, ?> table && !isEdited(path)) {
+      table.forEach((key, part) -> {
+        if (path.toString().equals("todo.keyword")) {
+          NameList names =
+              HeadlessFx.call(() ->
+                  window
+                      .sections()
+                      .filter(NameList.class::isInstance)
+                      .map(NameList.class::cast)
+                      .findFirst()
+                      .orElse(null));
+          if (names == null) {
+            return;
+          }
+          HeadlessFx.run(() -> names.select((String) key));
+        }
+        fill(path.key((String) key), part);
+      });
+    } else if (isEdited(path)) {
+      enter(path, value);
+    } else if (value instanceof List<?> items
+        && !items.isEmpty()
+        && items.getFirst() instanceof Map<?, ?>
+        && isListed(path)) {
+      ItemList list = HeadlessFx.call(() -> window.list(path));
+      for (int i = 0; i < items.size(); i++) {
+        int index = i;
+        if (HeadlessFx.call(list::lines).size() <= i) {
+          click(list.addButton());
+        }
+        HeadlessFx.run(() -> list.select(index));
+        fill(path.item(i), items.get(i));
+        // What a new item starts with and this one has not.
+        for (String key : List.of("active", "query")) {
+          PreferencePath start = path.item(i).key(key);
+          if (isEdited(start) && !((Map<?, ?>) items.get(i)).containsKey(key)) {
+            enter(start, "");
+          }
+        }
+      }
+    }
+  }
+
+  private boolean isEdited(PreferencePath path) {
+    return HeadlessFx.call(() -> window.editor(path).isPresent());
+  }
+
+  private boolean isListed(PreferencePath path) {
+    return HeadlessFx.call(() ->
+        window
+            .sections()
+            .anyMatch(section -> section instanceof ItemList list && list.path().equals(path)));
+  }
+
+  /** What a field shows without the file is what applies without the file. */
+  @Test
+  void theFieldsShowTheDefaultsOfOrg() {
+    show();
+    List<PreferencePath> shown = new ArrayList<>();
+    for (Panes pane : Panes.values()) {
+      pane(pane);
+      HeadlessFx.run(() ->
+          window
+              .sections()
+              .filter(Form.class::isInstance)
+              .map(Form.class::cast)
+              .flatMap(form -> form.places().stream())
+              .forEach(place -> {
+                PreferencePath path = place.path();
+                Object fallback = place.field().fallback();
+                // Those of an item cannot be without it.
+                if (path.steps().getFirst().equals("todo")
+                    || place.field().isAbsent(fallback)
+                    || place.field().required()) {
+                  return;
+                }
+                var edit =
+                    PreferencesDocument.EMPTY.apply(
+                        List.of(new PreferencesChange.Set(path, fallback)));
+                assertTrue(
+                    edit instanceof PreferencesEdit.Done done
+                        && done.result().preferences().equals(Preferences.DEFAULTS),
+                    path.toString());
+                shown.add(path);
+              }));
+    }
+    assertTrue(shown.size() > 50, "only " + shown.size());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aChangeLeavesTheRestOfTheFileAsItIs(Panes pane) {
+    files.withDemo();
+    files.preferences("# mine\n" + text() + "\n[unknown]\nkey = 1 # kept\n");
+    String before = text();
+    show();
+    pane(pane);
+    assertEquals(before, text(), "nothing is written by looking");
+  }
+
+  @Test
+  void oneChangeWritesItsOwnValueOnly() {
+    files.withDemo();
+    String before = text();
+    show();
+
+    pane(Panes.LOGGING);
+    enter(path("log.done"), "note");
+    assertEquals(before.replace("\ndone = \"time\"", "\ndone = \"note\""), text());
+
+    enter(path("log.done"), "time");
+    assertEquals(before, text());
+  }
+
+  @Test
+  void aValueReturnsToItsDefaultByLeavingTheFile() {
+    files.preferences("# mine\n[log]\ndone = \"time\"\nrepeat = \"none\" # own\n");
+    show();
+    pane(Panes.LOGGING);
+    Form form = HeadlessFx.call(() -> window.form(path("log.done")));
+    Button reset = form.resetButton(path("log.done")).orElseThrow();
+
+    assertTrue(HeadlessFx.call(reset::isVisible));
+    assertFalse(HeadlessFx.call(form.resetButton(path("log.reschedule")).orElseThrow()::isVisible));
+    click(reset);
+    assertEquals("# mine\n[log]\nrepeat = \"none\" # own\n", text());
+    assertFalse(HeadlessFx.call(reset::isVisible));
+    assertEquals(
+        Optional.of("none"),
+        HeadlessFx.call(
+            () -> ((ChoiceEditor) form.editor(path("log.done")).orElseThrow()).chosen()));
+  }
+
+  // --- Lists -----------------------------------------------------------------
+
+  @Test
+  void theItemsOfAListAreAddedMovedAndRemoved() {
+    files.withDemo();
+    show();
+    pane(Panes.VIEWS);
+    ItemList list = HeadlessFx.call(() -> window.list(VIEWS));
+    List<String> names = HeadlessFx.call(list::lines);
+    assertEquals(List.of("Hearings", "Deadlines", "Waiting", "To bill"), names);
+    assertTrue(HeadlessFx.call(list.upButton()::isDisabled));
+
+    click(list.downButton());
+    assertEquals(
+        List.of("Deadlines", "Hearings", "Waiting", "To bill"), HeadlessFx.call(list::lines));
+    // The form follows the item.
+    assertEquals("Hearings", fieldText(VIEWS.item(1).key("name")));
+    click(list.upButton());
+    assertEquals(names, HeadlessFx.call(list::lines));
+
+    click(list.addButton());
+    assertEquals("New view", fieldText(VIEWS.item(4).key("name")));
+    enter(VIEWS.item(4).key("name"), "Mine");
+    assertEquals("Mine", HeadlessFx.call(list::lines).getLast());
+    assertEquals("Mine", written().views().getLast().name());
+
+    click(list.removeButton());
+    assertEquals(names, written().views().stream().map(view -> view.name()).toList());
+  }
+
+  @Test
+  void whatTheFileNeedsCannotBeRemoved() {
+    files.withDemo();
+    String before = text();
+    show();
+    pane(Panes.VIEWS);
+
+    ItemList blocks = HeadlessFx.call(() -> window.list(VIEWS.item(0).key("block")));
+    click(blocks.removeButton());
+
+    assertEquals("Not saved: missing, expected at least one block", blocksMessage(blocks));
+    assertEquals(before, text());
+  }
+
+  private String blocksMessage(ItemList list) {
+    return HeadlessFx.call(list::message);
+  }
+
+  /** The states of Org are there without being written; a change beside them must not lose them. */
+  @Test
+  void theKeywordsOfOrgStayWhenOthersAreAdded() {
+    files.write("a.org", "* TODO A\n");
+    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    show();
+    pane(Panes.KEYWORDS);
+    ItemList list = HeadlessFx.call(() -> window.list(SEQUENCES));
+    assertEquals(List.of("TODO | DONE"), HeadlessFx.call(list::lines));
+
+    click(list.addButton());
+
+    assertEquals(
+        List.of(List.of("TODO"), List.of("NEW_STATE")),
+        written().todo().sequences().stream().map(sequence -> sequence.active()).toList());
+
+    HeadlessFx.run(() -> list.select(0));
+    enter(SEQUENCES.item(0).key("active"), List.of("TODO", "NEXT"));
+    assertEquals(List.of("TODO", "NEXT"), written().todo().sequences().getFirst().active());
+  }
+
+  @Test
+  void theFolderIsChosenWithTheDialogOfTheSystem() {
+    files.withDemo();
+    show();
+    folderToChoose = files.root().resolve("agenda");
+    FoldersEditor editor =
+        (FoldersEditor) HeadlessFx.call(() -> window.editor(path("workspace.roots"))).orElseThrow();
+    click(editor.addButton());
+
+    assertEquals(
+        List.of(files.root().toString(), folderToChoose.toString()), written().workspace().roots());
+  }
+
+  private String fieldText(PreferencePath path) {
+    return HeadlessFx.call(
+        () -> ((TextInputControl) window.editor(path).orElseThrow().control()).getText());
+  }
+
+  // --- What is refused -------------------------------------------------------
+
+  @Test
+  void anInvalidValueIsExplainedAtItsFieldAndNotWritten() {
+    files.withDemo();
+    String before = text();
+    show();
+    pane(Panes.VIEWS);
+
+    write((TextEditor) editor("agenda.day_end_hour"), "evening");
+    assertEquals(
+        "Not saved: expected a whole number from 1 to 24, found the text \"evening\"",
+        message(path("agenda.day_end_hour")));
+    assertEquals("evening", fieldText(path("agenda.day_end_hour")));
+    assertEquals(before, text());
+
+    // Another field can be written all the same, and the error stays in sight.
+    enter(path("agenda.default_event_minutes"), 45);
+    assertEquals(45, written().agenda().defaultEventMinutes());
+    assertTrue(message(path("agenda.day_end_hour")).startsWith("Not saved"));
+
+    write((TextEditor) editor("agenda.day_end_hour"), "20");
+    assertEquals("", message(path("agenda.day_end_hour")));
+  }
+
+  private FieldEditor editor(String path) {
+    return HeadlessFx.call(() -> window.editor(path(path))).orElseThrow();
+  }
+
+  /** None of the three is valid without the others: they are written together. */
+  @Test
+  void valuesThatNeedEachOtherAreWrittenTogether() {
+    show();
+    pane(Panes.PRIORITIES);
+
+    write((TextEditor) editor("priorities.highest"), "1");
+    assertTrue(message(path("priorities.highest")).startsWith("Not saved"));
+    write((TextEditor) editor("priorities.lowest"), "5");
+    assertEquals("", text());
+    write((TextEditor) editor("priorities.default"), "3");
+
+    var priorities = written().priorities();
+    assertEquals(
+        "1 5 3", priorities.highest() + " " + priorities.lowest() + " " + priorities.standard());
+    for (String key : List.of("highest", "lowest", "default")) {
+      assertEquals("", message(PreferencePath.of("priorities", key)));
+    }
+  }
+
+  @Test
+  void aTypeTakesItsValuesAlong() {
+    files.preferences(
+        "[[property]]\nkey = \"P\"\ntype = \"enum\"\nvalues = [\"a\", \"b\"] # two\n");
+    show();
+    pane(Panes.PROPERTIES);
+    PreferencePath property = PreferencePath.of("property").item(0);
+
+    enter(property.key("type"), "integer");
+    assertEquals("[[property]]\nkey = \"P\"\ntype = \"integer\"\n", text());
+
+    HeadlessFx.run(
+        () -> ((ChoiceEditor) window.editor(property.key("type")).orElseThrow()).choose("enum"));
+    settle();
+    assertEquals(
+        "Not saved: missing, expected a list, each item a text that is not empty",
+        message(property.key("values")));
+    enter(property.key("values"), List.of("one word", "b"));
+    assertEquals(List.of("one word", "b"), written().properties().getFirst().values());
+  }
+
+  @Test
+  void aTargetChangesItsKind() {
+    files.preferences(
+        "[[capture.template]]\nname = \"N\"\n"
+            + "target = { file = \"a.org\", outline = [\"X\"] } # there\n");
+    show();
+    pane(Panes.CAPTURE);
+    PreferencePath target = PreferencePath.of("capture", "template").item(0).key("target");
+
+    enter(target, Map.of("selected", true));
+    assertEquals(
+        "[[capture.template]]\nname = \"N\"\ntarget = { selected = true } # there\n", text());
+    enter(target, Map.of("datetree", "j.org"));
+    assertEquals(
+        "[[capture.template]]\nname = \"N\"\ntarget = { datetree = \"j.org\" } # there\n", text());
+    enter(target, Map.of("datetree", "j.org", "outline", List.of("Log")));
+    assertEquals(
+        "[[capture.template]]\nname = \"N\"\n"
+            + "target = { datetree = \"j.org\", outline = [\"Log\"] } # there\n",
+        text());
+  }
+
+  // --- Other programs --------------------------------------------------------
+
+  @Test
+  void aFileThatChangedMeanwhileIsReadAgainAndNotOverwritten() {
+    files.preferences("[log]\ndone = \"none\"\n");
+    show();
+    pane(Panes.LOGGING);
+    String other = "# edited elsewhere\n[log]\ndone = \"none\"\nrepeat = \"none\"\n";
+    files.preferences(other); // The session has not looked yet.
+
+    HeadlessFx.run(
+        () -> ((ChoiceEditor) window.editor(path("log.done")).orElseThrow()).choose("note"));
+    settle();
+
+    assertEquals(other, text());
+    assertTrue(HeadlessFx.call(window::notice).startsWith("The file preferences.toml was changed"));
+    HeadlessFx.run(() -> {
+      assertEquals(
+          Optional.of("none"),
+          ((ChoiceEditor) window.editor(path("log.repeat")).orElseThrow()).chosen());
+      assertEquals(
+          Optional.of("none"),
+          ((ChoiceEditor) window.editor(path("log.done")).orElseThrow()).chosen());
+    });
+
+    enter(path("log.done"), "note");
+    assertEquals(other.replaceFirst("\"none\"", "\"note\""), text());
+  }
+
+  @Test
+  void theWindowFollowsAChangeByHand() {
+    files.preferences("[log]\ndone = \"none\"\n");
+    show();
+    pane(Panes.LOGGING);
+
+    files.preferences("[log]\ndone = \"time\"\n");
+    session.refresh();
+    HeadlessFx.waitUntil("notice", () -> !window.notice().isEmpty());
+
+    assertEquals(
+        Optional.of("time"),
+        HeadlessFx.call(() -> ((ChoiceEditor) editorNow("log.done")).chosen()));
+  }
+
+  private FieldEditor editorNow(String path) {
+    return window.editor(path(path)).orElseThrow();
+  }
+
+  @Test
+  void aFileWithErrorsIsNotTouched() {
+    files.preferences("[log]\ndone = \"later\"\n");
+    show();
+
+    List<String> texts = texts(HeadlessFx.call(window::page));
+    assertTrue(texts.contains("The preferences have errors"), texts.toString());
+    assertTrue(texts.stream().anyMatch(text -> text.contains("log.done")), texts.toString());
+    assertEquals(0, HeadlessFx.call(() -> window.sections().count()));
+    Snapshots.save("preferences-file-errors", scene);
+
+    files.preferences("[log]\ndone = \"note\"\n");
+    session.refresh();
+    HeadlessFx.waitUntil("valid", () -> window.sections().findAny().isPresent());
+  }
+
+  // --- What the application does with it -------------------------------------
+
+  @Test
+  void aWordDeclaredHereIsAKeywordInTheOpenFiles() {
+    files.withDemo();
+    files.write("a.org", "* BLOCKED The delivery\n");
+    show();
+    assertEquals(Optional.empty(), keyword("a.org"));
+    pane(Panes.KEYWORDS);
+
+    List<Object> active = new ArrayList<>(written().todo().sequences().getFirst().active());
+    active.add("BLOCKED");
+    enter(SEQUENCES.item(0).key("active"), active);
+
+    SessionState state =
+        TestWorkspace.await(session, now -> now.preferences().todo().equals(written().todo()));
+    assertEquals(new Ready(), state.phase());
+    assertEquals(Optional.of("BLOCKED"), keyword("a.org"));
+    // Its settings are offered at once.
+    assertTrue(HeadlessFx.call(() -> window.section(NameList.class).lines()).contains("BLOCKED"));
+  }
+
+  private Optional<String> keyword(String file) {
+    return HeadlessFx.call(() ->
+        session
+            .stateProperty()
+            .get()
+            .content()
+            .outline(files.root().resolve(file))
+            .orElseThrow()
+            .entries()
+            .getFirst()
+            .keyword());
+  }
+
+  @Test
+  void theAppearanceAppliesAtOnceWithoutReadingTheFilesAgain() {
+    files.withDemo();
+    show();
+    var content = HeadlessFx.call(() -> session.stateProperty().get().content());
+    pane(Panes.INTERFACE);
+
+    enter(path("ui.theme"), "dark");
+
+    HeadlessFx.waitUntil("dark", () -> scene.getPreferences().getColorScheme() == ColorScheme.DARK);
+    assertTrue(content == HeadlessFx.call(() -> session.stateProperty().get().content()));
+  }
+
+  // --- Shortcuts -------------------------------------------------------------
+
+  @Test
+  void everyShortcutCanBeReplaced() {
+    show();
+    pane(Panes.SHORTCUTS);
+    ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
+
+    KeyCode[] keys = KeyCode.values();
+    List<KeyCode> letters = Stream.of(keys).filter(KeyCode::isLetterKey).toList();
+    List<KeyCode> digits =
+        Stream.of(keys).filter(key -> key.isDigitKey() && !key.isKeypadKey()).toList();
+    List<KeyCode> pool = new ArrayList<>(letters);
+    pool.addAll(digits);
+    int next = 0;
+    Set<String> chosen = new TreeSet<>();
+    for (CommandId id : CommandId.values()) {
+      ShortcutButton button = HeadlessFx.call(() -> section.button(id));
+      HeadlessFx.run(button::fire);
+      assertTrue(HeadlessFx.call(button::isWaiting));
+      KeyCode key = pool.get(next++);
+      HeadlessFx.run(() ->
+          button.fireEvent(
+              new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, true, false, true, false)));
+      settle();
+      assertEquals("", HeadlessFx.call(() -> section.message(id)), id.action());
+      assertEquals("Alt-Shift-" + key.getName(), written().shortcuts().get(id.action()));
+      chosen.add(written().shortcuts().get(id.action()));
+    }
+    assertEquals(CommandId.values().length, chosen.size());
+
+    Commands commands = new Commands(Messages.load(Language.ENGLISH), written().shortcuts());
+    assertEquals(List.of(), commands.problems());
+    assertEquals(
+        chosen.size(),
+        commands.all().stream()
+            .map(command -> command.shortcut().orElseThrow())
+            .distinct()
+            .count());
+
+    click(HeadlessFx.call(() -> section.resetButton(CommandId.UNDO)));
+    assertFalse(written().shortcuts().containsKey("undo"));
+  }
+
+  @Test
+  void keysThatAnotherCommandHasAreReportedThenTakenIfTheUserInsists() {
+    show();
+    pane(Panes.SHORTCUTS);
+    ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
+    ShortcutButton capture = HeadlessFx.call(() -> section.button(CommandId.CAPTURE));
+
+    HeadlessFx.run(capture::fire);
+    press(capture, KeyCode.Z, false, true);
+    assertEquals(
+        "Not saved: Undo has " + Shortcuts.parse("Cmd-Z").orElseThrow().getDisplayText() + ".",
+        HeadlessFx.call(() -> section.message(CommandId.CAPTURE)));
+    assertEquals("", text());
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("preferences-shortcut-conflict", scene);
+
+    click(HeadlessFx.call(() -> section.takeButton(CommandId.CAPTURE)));
+    assertEquals(Map.of("undo", "", "capture", "Cmd-Z"), written().shortcuts());
+    assertEquals("None", HeadlessFx.call(section.button(CommandId.UNDO)::getText));
+  }
+
+  @Test
+  void aKeyWithoutModifierIsNoShortcut() {
+    show();
+    pane(Panes.SHORTCUTS);
+    ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
+    ShortcutButton search = HeadlessFx.call(() -> section.button(CommandId.SEARCH));
+
+    HeadlessFx.run(search::fire);
+    press(search, KeyCode.J, false, false);
+    assertTrue(
+        HeadlessFx.call(() -> section.message(CommandId.SEARCH))
+            .startsWith("Not saved: a shortcut needs"));
+    assertEquals("", text());
+
+    HeadlessFx.run(search::fire);
+    press(search, KeyCode.ESCAPE, false, false);
+    assertEquals("", text());
+    HeadlessFx.run(search::fire);
+    press(search, KeyCode.F7, false, false);
+    assertEquals(Map.of("search", "F7"), written().shortcuts());
+    HeadlessFx.run(search::fire);
+    press(search, KeyCode.BACK_SPACE, false, false);
+    assertEquals(Map.of("search", ""), written().shortcuts());
+  }
+
+  @Test
+  void mistakesOfTheFileAreShownWithTheirCommands() {
+    files.preferences(
+        "[shortcuts]\ncapture = \"Cmd-J\"\nsearch = \"Cmd-J\"\nredo = \"J\"\ndance = \"Cmd-D\"\n");
+    show();
+    pane(Panes.SHORTCUTS);
+    ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
+
+    HeadlessFx.run(() -> {
+      assertEquals(
+          "The file gives Cmd-J to this command too, but New Entry has it.",
+          section.message(CommandId.SEARCH));
+      assertEquals("The file gives J, which is no shortcut.", section.message(CommandId.REDO));
+    });
+    assertTrue(
+        texts(HeadlessFx.call(section::unknown))
+            .contains("The file gives a shortcut to dance, which is no command."));
+    click((Button) HeadlessFx.call(() -> section.unknown().lookup(".button")));
+    assertFalse(written().shortcuts().containsKey("dance"));
+  }
+
+  // --- Images ----------------------------------------------------------------
+
+  @ParameterizedTest
+  @EnumSource
+  void images(Language language) {
+    files.withDemo();
+    show(language);
+    String suffix = language == Language.FRENCH ? "-fr" : "-en";
+    for (Panes pane : Panes.values()) {
+      pane(pane);
+      HeadlessFx.awaitLayout(scene);
+      HeadlessFx.awaitLayout(scene);
+      String name = "preferences-" + pane.name().toLowerCase(Locale.ROOT) + suffix;
+      assertNoTextIsCut(pane);
+      Snapshots.save(name, scene);
+      if (Set.of(Panes.VIEWS, Panes.CAPTURE, Panes.KEYWORDS).contains(pane)) {
+        HeadlessFx.run(() -> ((ScrollPane) scene.lookup(".page-scroll")).setVvalue(1));
+        HeadlessFx.awaitLayout(scene);
+        Snapshots.save(name + "-end", scene);
+      }
+    }
+    pane(Panes.VIEWS);
+    HeadlessFx.run(() -> {
+      TextEditor editor = (TextEditor) editorNow("agenda.day_end_hour");
+      editor.input().requestFocus();
+      editor.input().setText("29");
+      window.page().requestFocus();
+    });
+    settle();
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("preferences-error" + suffix, scene);
+  }
+
+  /** A label or a button whose text does not fit ends with dots. */
+  private void assertNoTextIsCut(Panes pane) {
+    HeadlessFx.run(() ->
+        all(scene.getRoot())
+            .filter(node -> node instanceof Labeled && node.isVisible() && node.getScene() != null)
+            .map(Labeled.class::cast)
+            .filter(label -> label.getText() != null && !label.getText().isEmpty())
+            .filter(label -> label.getStyleClass().stream().noneMatch("list-cell"::equals))
+            .forEach(label ->
+                label.lookupAll(".text").stream()
+                    .filter(Text.class::isInstance)
+                    .map(text -> ((Text) text).getText())
+                    .filter(text -> !label.getText().equals(text))
+                    .findFirst()
+                    .ifPresent(text -> {
+                      throw new AssertionError(pane + ": " + label.getText() + " / " + text);
+                    })));
+  }
+
+  private static Stream<Node> all(Node node) {
+    return node instanceof Parent parent
+        ? Stream.concat(
+            Stream.of(node),
+            parent.getChildrenUnmodifiable().stream().flatMap(PreferencesWindowTest::all))
+        : Stream.of(node);
+  }
+
+  private static List<String> texts(Node node) {
+    return HeadlessFx.call(() ->
+        all(node)
+            .filter(Labeled.class::isInstance)
+            .map(child -> ((Labeled) child).getText())
+            .toList());
+  }
+}

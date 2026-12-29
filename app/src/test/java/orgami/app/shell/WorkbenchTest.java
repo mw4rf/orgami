@@ -24,8 +24,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +56,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.views.DayView;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.InterfacePreferences;
 
 @ExtendWith(HeadlessFx.class)
 class WorkbenchTest {
@@ -81,7 +87,7 @@ class WorkbenchTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              orgami.engine.preferences.InterfacePreferences.DEFAULTS,
+              InterfacePreferences.DEFAULTS,
               messages,
               new Commands(messages, java.util.Map.of()),
               state);
@@ -744,5 +750,203 @@ class WorkbenchTest {
                 .anyMatch(BodyLine.class::isInstance));
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("demo-outline-narrow-fr", scene);
+  }
+
+  // --- Preferences -----------------------------------------------------------
+
+  /** The keywords that the rows of the list show. */
+  private Set<String> keywords() {
+    return workbench.list().list().listProperty().get().items().stream()
+        .filter(EntryRow.class::isInstance)
+        .flatMap(row -> ((EntryRow) row).keyword().stream())
+        .map(keyword -> keyword.word())
+        .collect(Collectors.toSet());
+  }
+
+  private static Optional<Stage> preferencesStage() {
+    return Window.getWindows().stream()
+        .filter(Stage.class::isInstance)
+        .map(Stage.class::cast)
+        .filter(stage -> "Preferences".equals(stage.getTitle()))
+        .findFirst();
+  }
+
+  @Test
+  void thePreferencesOpenFromThePalette() {
+    files.withDemo();
+    show(Language.ENGLISH, 700, 700);
+    awaitReady();
+    HeadlessFx.typeShortcut(KeyCode.K);
+    HeadlessFx.run(() -> ((TextField) scene.lookup(".palette-field")).setText("preferences"));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.type(KeyCode.ENTER);
+    assertTrue(HeadlessFx.call(() -> preferencesStage().orElseThrow().isShowing()));
+  }
+
+  @Test
+  void aWordDeclaredInThePreferencesBecomesAKeywordOfTheList() {
+    withPlans();
+    files.write("agenda/more.org", "* BLOCKED The delivery\nSCHEDULED: <2026-12-02 Wed>\n");
+    show(Language.ENGLISH, 700, 700);
+    awaitReady();
+    assertFalse(HeadlessFx.call(this::keywords).contains("BLOCKED"));
+
+    HeadlessFx.typeShortcut(KeyCode.COMMA);
+    Stage preferences = HeadlessFx.call(() -> preferencesStage().orElseThrow());
+    HeadlessFx.awaitLayout(HeadlessFx.call(preferences::getScene));
+    HeadlessFx.run(() -> {
+      Scene shown = preferences.getScene();
+      ((ListView<?>) shown.lookup(".preference-navigation")).getSelectionModel().select(1);
+      TextArea active = (TextArea) shown.lookup(".preference-page .text-area");
+      active.setText(active.getText() + " BLOCKED");
+      active.requestFocus();
+      shown.lookup(".preference-navigation").requestFocus();
+    });
+
+    HeadlessFx.waitUntil("keyword", () -> keywords().contains("BLOCKED"));
+    HeadlessFx.run(() -> window.stage().hide());
+    HeadlessFx.waitUntil("closed", () -> !preferences.isShowing());
+  }
+
+  /** Opens the window of the preferences on the pane of the agenda and returns its fields. */
+  private List<TextField> agendaFields() {
+    files.withDemo();
+    show(Language.ENGLISH, 700, 700);
+    awaitReady();
+    HeadlessFx.typeShortcut(KeyCode.COMMA);
+    Stage preferences = HeadlessFx.call(() -> preferencesStage().orElseThrow());
+    HeadlessFx.awaitLayout(HeadlessFx.call(preferences::getScene));
+    HeadlessFx.waitUntil("focused", preferences::isFocused);
+    return HeadlessFx.call(() -> {
+      Scene shown = preferences.getScene();
+      ListView<?> panes = (ListView<?>) shown.lookup(".preference-navigation");
+      panes.getSelectionModel().select(8);
+      // The other fields are hidden until a value of their own is chosen.
+      return all(shown.lookup(".preference-page"))
+          .filter(node -> node instanceof TextField && node.isVisible())
+          .map(TextField.class::cast)
+          .toList();
+    });
+  }
+
+  private static void type(TextField field, String text) {
+    HeadlessFx.run(() -> {
+      field.requestFocus();
+      assertTrue(field.isFocused());
+      field.setText(text);
+    });
+  }
+
+  /** Quits as the command does, up to the end of JavaFX, which the other tests still need. */
+  private void quit() {
+    CountDownLatch end = new CountDownLatch(1);
+    HeadlessFx.run(() ->
+        workbench.quit(() -> {
+          // As the end of the JVM does. What came later would not be written.
+          session.close();
+          end.countDown();
+        }));
+    HeadlessFx.waitUntil("end", () -> end.getCount() == 0);
+    session.closed().toCompletableFuture().join();
+  }
+
+  @Test
+  void whatIsTypedInThePreferencesIsWrittenBeforeTheEnd() {
+    List<TextField> fields = agendaFields();
+    String before = files.read(files.preferencesFile());
+    assertEquals("20", HeadlessFx.call(fields.get(1)::getText));
+    type(fields.get(1), "21");
+    assertEquals(before, files.read(files.preferencesFile()));
+
+    quit();
+    assertEquals(
+        before.replace("day_end_hour = 20", "day_end_hour = 21"),
+        files.read(files.preferencesFile()));
+  }
+
+  @Test
+  void whatTheFileRefusesIsDroppedAtTheEndAndNothingElse() {
+    List<TextField> fields = agendaFields();
+    String before = files.read(files.preferencesFile());
+    type(fields.get(1), "29");
+    // It waits for a value that makes it valid; the second attempt writes the other one alone.
+    type(fields.get(2), "45");
+
+    quit();
+    assertEquals(
+        before.replace("default_event_minutes = 60", "default_event_minutes = 45"),
+        files.read(files.preferencesFile()));
+  }
+
+  @Test
+  void aTextThatTheFileRefusesLeavesItAsItWas() {
+    List<TextField> fields = agendaFields();
+    String before = files.read(files.preferencesFile());
+    type(fields.get(1), "evening");
+    quit();
+    assertEquals(before, files.read(files.preferencesFile()));
+  }
+
+  /** Whichever of the two windows is closed, the one of the preferences stays until it is done. */
+  @Test
+  void whatIsTypedIsWrittenWhenAWindowIsClosed() {
+    List<TextField> fields = agendaFields();
+    String before = files.read(files.preferencesFile());
+    Stage preferences = HeadlessFx.call(() -> preferencesStage().orElseThrow());
+    type(fields.get(1), "21");
+    HeadlessFx.run(() -> {
+      preferences.fireEvent(new WindowEvent(preferences, WindowEvent.WINDOW_CLOSE_REQUEST));
+      assertTrue(preferences.isShowing());
+    });
+    HeadlessFx.waitUntil("closed", () -> !preferences.isShowing());
+    String after = before.replace("day_end_hour = 20", "day_end_hour = 21");
+    assertEquals(after, files.read(files.preferencesFile()));
+
+    HeadlessFx.typeShortcut(KeyCode.COMMA);
+    HeadlessFx.waitUntil("focused", preferences::isFocused);
+    TextField again =
+        HeadlessFx.call(() ->
+            all(preferences.getScene().lookup(".preference-page"))
+                .filter(node -> node instanceof TextField field && field.getText().equals("21"))
+                .map(TextField.class::cast)
+                .findFirst()
+                .orElseThrow());
+    type(again, "22");
+    HeadlessFx.run(() -> {
+      window.stage().hide();
+      assertTrue(preferences.isShowing());
+    });
+    HeadlessFx.waitUntil("closed", () -> !preferences.isShowing());
+    assertEquals(
+        after.replace("day_end_hour = 21", "day_end_hour = 22"),
+        files.read(files.preferencesFile()));
+  }
+
+  /** What writes the Org files goes on, also when the file had an error before the change. */
+  @Test
+  void anEntryIsChangedAfterAChangeOfTheInterface() {
+    files.withDemo();
+    files.write("a.org", "* TODO A\n");
+    show(Language.ENGLISH, 700, 700);
+    awaitReady();
+    String text = files.read(files.preferencesFile());
+    files.preferences("[ui");
+    session.refresh();
+    TestWorkspace.await(session, state -> state.hasInvalidPreferences());
+    // The error stopped the writing, and goes with the same reading as the change.
+    files.preferences(text.replace("theme = \"system\"", "theme = \"dark\""));
+    session.refresh();
+    TestWorkspace.await(
+        session, state -> state.preferences().ui().theme() != InterfacePreferences.Theme.SYSTEM);
+    choose("a.org");
+    awaitTitle("a.org");
+    HeadlessFx.waitUntil(
+        "rows", () -> workbench.outline().outline().list().listProperty().get().rows() == 1);
+    HeadlessFx.run(() -> workbench.outline().outline().list().select(_ -> true));
+    HeadlessFx.waitUntil(
+        "available", () -> !window.commands().get(CommandId.MARK_DONE).disabled().get());
+    HeadlessFx.run(window.commands().get(CommandId.MARK_DONE)::run);
+    HeadlessFx.waitUntil(
+        "written", () -> files.read(files.root().resolve("a.org")).startsWith("* DONE A"));
   }
 }
