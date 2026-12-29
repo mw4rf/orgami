@@ -3,6 +3,7 @@ package orgami.engine.agenda;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.OptionalInt;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.orgcore.text.Span;
 
 /** Something in a file that puts its entry on days of the agenda. Days count from 1970-01-01. */

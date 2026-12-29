@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,7 +28,7 @@ import orgami.engine.preferences.TodoPreferences.Keyword;
 import orgami.engine.preferences.TodoPreferences.Sequence;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.preferences.ViewPreferences.Block;
-import orgami.engine.preferences.ViewPreferences.GroupBy;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
 class PreferencesReaderTest {
   private final PreferencesReader reader = new PreferencesReader();
@@ -148,7 +149,16 @@ class PreferencesReaderTest {
                     false,
                     false)),
             new AgendaPreferences(
-                -3, true, true, true, DayOfWeek.SUNDAY, new AgendaPreferences.Days(10), 0, 24, 5),
+                -3,
+                true,
+                true,
+                true,
+                DayOfWeek.SUNDAY,
+                new AgendaPreferences.Days(10),
+                0,
+                24,
+                5,
+                EnumSet.of(LogRecordKind.CLOSED, LogRecordKind.STATE)),
             List.of(
                 new ViewPreferences(
                     "Plants",
@@ -158,7 +168,7 @@ class PreferencesReaderTest {
                             "By area",
                             "todo:GROW",
                             Optional.empty(),
-                            GroupBy.PARENT,
+                            new ViewPreferences.PropertyGroup("Depth"),
                             List.of("scheduled"),
                             List.of("Depth"),
                             Optional.of("Area")),
@@ -166,7 +176,7 @@ class PreferencesReaderTest {
                             "",
                             "",
                             Optional.of(new AgendaPreferences.Days(3)),
-                            GroupBy.NONE,
+                            NamedGroup.MONTH,
                             List.of(),
                             List.of(),
                             Optional.empty())))),

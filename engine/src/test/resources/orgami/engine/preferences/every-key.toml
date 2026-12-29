@@ -94,6 +94,7 @@ default_span = 10
 day_start_hour = 0
 day_end_hour = 24
 default_event_minutes = 5
+log_mode = ["closed", "state"]
 
 [[view]]
 name = "Plants"
@@ -102,13 +103,14 @@ key = "gp"
   [[view.block]]
   title = "By area"
   query = "todo:GROW"
-  group_by = "parent"
+  group_by = "property:Depth"
   sort = ["scheduled"]
   columns = ["Depth"]
   sum = "Area"
 
   [[view.block]]
   agenda = 3
+  group_by = "month"
 
 [capture]
 position = "ask"

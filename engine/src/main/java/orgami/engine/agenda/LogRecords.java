@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import orgami.engine.preferences.LogRecordKind;
 
 /**
  * Finds the records of a line that log mode shows (oracle {@code agenda/log-records.org}). They are

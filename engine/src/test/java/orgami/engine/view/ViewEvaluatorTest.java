@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -251,15 +252,30 @@ class ViewEvaluatorTest {
         "parent | 6 [12, 14], missing [1, 6]",
         "file | tasks.org [1, 6, 12, 14]",
         "day | 2026-12-01 [12], 2026-12-04 [1, 6, 14]",
+        "month | 2026-12 [1, 6, 12, 14]",
+        "property:effort | 1:30 [6], 2:00 [1], soon [14], missing [12]",
       })
   void rowsAreGrouped(String groupBy, String expected) {
     ViewResult.Block block =
         evaluate(
-            view("query = \"todo:any or todo:none\"\ngroup_by = \"" + groupBy + "\""),
+            EFFORT + view("query = \"todo:any or todo:none\"\ngroup_by = \"" + groupBy + "\""),
             NO_AGENDA,
             TASKS);
 
     assertEquals(expected, lines(block));
+  }
+
+  /** The days are those of the query, as for the grouping by day. */
+  @Test
+  void monthsAreInOrder() {
+    assertEquals(
+        "2026-11 [3], 2027-01 [1], missing [5]",
+        lines(
+            evaluate(
+                view("query = \"dead:any or c\"\ngroup_by = \"month\""),
+                NO_AGENDA,
+                "* a\nSCHEDULED: <2026-12-04 Fri> DEADLINE: <2027-01-04 Mon>\n"
+                    + "* b\nDEADLINE: <2026-11-04 Wed>\n* c\n")));
   }
 
   /** What the query asks for decides, but not what it leaves out. */
@@ -370,7 +386,7 @@ class ViewEvaluatorTest {
                     "",
                     "",
                     Optional.empty(),
-                    ViewPreferences.GroupBy.NONE,
+                    ViewPreferences.NamedGroup.NONE,
                     List.of(),
                     List.of(),
                     Optional.empty())));
@@ -391,8 +407,7 @@ class ViewEvaluatorTest {
   void aValueThatDoesNotMatchItsTypeIsShownAsText() {
     ViewResult.Block block =
         evaluate(
-            "[[property]]\nkey = \"Effort\"\ntype = \"duration\"\n"
-                + view("query = \"todo:TODO or delta\"\ncolumns = [\"Effort\"]"),
+            EFFORT + view("query = \"todo:TODO or delta\"\ncolumns = [\"Effort\"]"),
             NO_AGENDA,
             TASKS);
 
@@ -403,6 +418,8 @@ class ViewEvaluatorTest {
     assertEquals(
         List.of(false, false, true), cells.stream().map(ViewResult.Cell::isInvalid).toList());
   }
+
+  private static final String EFFORT = "[[property]]\nkey = \"Effort\"\ntype = \"duration\"\n";
 
   // --- Helpers ---------------------------------------------------------------
 
@@ -442,7 +459,8 @@ class ViewEvaluatorTest {
       case GroupKey.InFile(java.nio.file.Path path) -> path.toString();
       case GroupKey.Under(EntryInfo parent) -> Integer.toString(parent.line() + 1);
       case GroupKey.Missing _ -> "missing";
-      case GroupKey.Month _, GroupKey.Value _ -> throw new AssertionError(key);
+      case GroupKey.Month(YearMonth month) -> month.toString();
+      case GroupKey.Value(TypedValue value) -> value.format();
     };
   }
 }

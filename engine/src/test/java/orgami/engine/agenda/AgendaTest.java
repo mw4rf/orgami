@@ -11,7 +11,6 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -19,6 +18,7 @@ import orgami.engine.Files;
 import orgami.engine.index.FileOutline;
 import orgami.engine.oracle.AgendaDump;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.orgcore.timestamp.ClockTime;
 
 /** What the dumps of Emacs do not show: several files, periods, the form of the result. */
@@ -85,16 +85,16 @@ class AgendaTest {
   @MethodSource("orgami.engine.oracle.AgendaDump#all")
   void aPeriodIsTheSumOfItsDays(AgendaDump dump) {
     List<AgendaFile> files = List.of(AgendaFile.of(FileOutline.of(dump.file())));
-    AgendaPreferences preferences = dump.preferences().agenda();
-    Set<LogRecordKind> log = EnumSet.allOf(LogRecordKind.class);
+    AgendaPreferences preferences =
+        dump.agendaPreferences().withLogMode(EnumSet.allOf(LogRecordKind.class));
     AgendaPeriod period = new AgendaPeriod(dump.first(), dump.length());
     List<AgendaDay> days = new ArrayList<>();
     for (int i = 0; i < period.days(); i++) {
       AgendaPeriod day = new AgendaPeriod(period.first().plusDays(i), 1);
-      days.addAll(Agenda.of(files, day, dump.today(), preferences, log).days());
+      days.addAll(Agenda.of(files, day, dump.today(), preferences).days());
     }
 
-    assertEquals(Agenda.of(files, period, dump.today(), preferences, log).days(), days);
+    assertEquals(Agenda.of(files, period, dump.today(), preferences).days(), days);
   }
 
   /**
@@ -130,8 +130,7 @@ class AgendaTest {
               files,
               new AgendaPeriod(dump.first(), dump.length()),
               dump.today(),
-              AgendaPreferences.DEFAULTS,
-              EnumSet.allOf(LogRecordKind.class));
+              AgendaPreferences.DEFAULTS.withLogMode(EnumSet.allOf(LogRecordKind.class)));
       assertEquals(dump.length(), agenda.days().size());
     }
   }
@@ -174,6 +173,6 @@ class AgendaTest {
     for (String text : texts) {
       files.add(AgendaFile.of(FileOutline.of(Files.file(files.size() + ".org", "", text))));
     }
-    return Agenda.of(files, period, TODAY, AgendaPreferences.DEFAULTS, Set.of());
+    return Agenda.of(files, period, TODAY, AgendaPreferences.DEFAULTS);
   }
 }

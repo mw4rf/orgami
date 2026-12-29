@@ -194,7 +194,7 @@ class ReportTest {
             "",
             "done",
             java.util.Optional.empty(),
-            ViewPreferences.GroupBy.NONE,
+            ViewPreferences.NamedGroup.NONE,
             List.of(),
             List.of(),
             java.util.Optional.of("Format"));

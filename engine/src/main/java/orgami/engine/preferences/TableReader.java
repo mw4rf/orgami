@@ -168,6 +168,16 @@ final class TableReader {
         .orElse(fallback);
   }
 
+  /** Reads a list of words, empty if the key is absent. */
+  <W extends PreferenceWord> List<W> words(String key, W[] words) {
+    return items(key)
+        .map(items ->
+            items.entrySet().stream()
+                .flatMap(item -> word(item.getKey(), item.getValue(), words, Map.of()).stream())
+                .toList())
+        .orElse(List.of());
+  }
+
   private <W extends PreferenceWord> Optional<W> word(
       PreferencePath at, TomlNode node, W[] words, Map<String, W> synonyms) {
     return Stream.of(words)

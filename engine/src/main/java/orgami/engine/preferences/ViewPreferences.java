@@ -42,8 +42,13 @@ public record ViewPreferences(String name, Optional<String> key, List<Block> blo
   }
 
   /** What the rows of a block are grouped by. */
-  public enum GroupBy implements PreferenceWord {
+  public sealed interface GroupBy {}
+
+  /** A grouping that every workspace has. */
+  public enum NamedGroup implements GroupBy, PreferenceWord {
     DAY("day"),
+    /** The month of what would be the day. */
+    MONTH("month"),
     CATEGORY("category"),
     KEYWORD("keyword"),
     TAG("tag"),
@@ -53,7 +58,7 @@ public record ViewPreferences(String name, Optional<String> key, List<Block> blo
 
     private final String word;
 
-    GroupBy(String word) {
+    NamedGroup(String word) {
       this.word = word;
     }
 
@@ -61,5 +66,14 @@ public record ViewPreferences(String name, Optional<String> key, List<Block> blo
     public String word() {
       return word;
     }
+  }
+
+  /**
+   * The value of a property, written {@code property:KEY}.
+   *
+   * @param key letter case does not matter
+   */
+  public record PropertyGroup(String key) implements GroupBy {
+    static final String PREFIX = "property:";
   }
 }

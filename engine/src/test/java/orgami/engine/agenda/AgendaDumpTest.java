@@ -81,10 +81,7 @@ class AgendaDumpTest {
         List.of(AgendaFile.of(FileOutline.of(dump.file()))),
         new AgendaPeriod(dump.first(), dump.length()),
         dump.today(),
-        dump.preferences().agenda(),
-        dump.logMode().stream()
-            .map(kind -> LogRecordKind.valueOf(kind.toUpperCase(Locale.ROOT)))
-            .collect(Collectors.toSet()));
+        dump.agendaPreferences());
   }
 
   private static boolean diary(String line) {

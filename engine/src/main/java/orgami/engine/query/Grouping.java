@@ -52,7 +52,13 @@ public interface Grouping {
 
   /** Groups by the month of the first day of a date. */
   static Grouping month(DateField field) {
-    return entry -> keyOf(field.days(entry).map(Days::first).map(Grouping::monthOf));
+    return month(List.of(field));
+  }
+
+  /** Groups by the month of the day of {@link #day}. */
+  static Grouping month(List<DateField> fields) {
+    Grouping day = day(fields);
+    return entry -> day.keys(entry).stream().map(GroupKey::byMonth).toList();
   }
 
   /**

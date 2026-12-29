@@ -51,6 +51,11 @@ public sealed interface GroupKey {
   /** No day, no keyword, no tag, no parent. */
   record Missing() implements GroupKey {}
 
+  /** Returns the month of a day; any other key as it is. */
+  default GroupKey byMonth() {
+    return this instanceof Day(LocalDate date) ? new Month(YearMonth.from(date)) : this;
+  }
+
   private int rank() {
     return switch (this) {
       case Everything _ -> 0;

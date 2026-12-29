@@ -1,5 +1,7 @@
 package orgami.engine.agenda;
 
+import orgami.engine.preferences.LogRecordKind;
+
 /** Why an entry is listed on a day. */
 public enum OccurrenceKind {
   /** The date of {@code SCHEDULED}, or a repeat of it after today. */

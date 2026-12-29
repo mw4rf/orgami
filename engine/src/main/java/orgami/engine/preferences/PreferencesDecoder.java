@@ -380,7 +380,8 @@ final class PreferencesDecoder {
             span(in, "default_span").orElse(defaults.defaultSpan()),
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),
             in.whole("day_end_hour", defaults.dayEndHour(), 1, 24),
-            in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440));
+            in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440),
+            Set.copyOf(in.words("log_mode", LogRecordKind.values())));
     if (read.dayStartHour() >= read.dayEndHour()) {
       in.error(
           in.has("day_end_hour") ? "day_end_hour" : "day_start_hour",
@@ -436,7 +437,7 @@ final class PreferencesDecoder {
                 ? in.text("query", "", TextRule.NOT_BLANK)
                 : in.required("query", TextRule.NOT_BLANK),
             span(in, "agenda"),
-            in.word("group_by", ViewPreferences.GroupBy.NONE, ViewPreferences.GroupBy.values()),
+            groupBy(in, properties),
             in.texts("sort", List.of(), TextRule.NOT_BLANK),
             in.texts("columns", List.of(), TextRule.PROPERTY),
             in.text("sum", TextRule.PROPERTY));
@@ -452,6 +453,38 @@ final class PreferencesDecoder {
         .ifPresent(
             sum -> in.warning("sum", "no integer, decimal or duration property has this key"));
     return block;
+  }
+
+  private static ViewPreferences.GroupBy groupBy(TableReader in, List<TypedProperty> properties) {
+    String key = "group_by";
+    List<String> words =
+        Stream.of(ViewPreferences.NamedGroup.values()).map(PreferenceWord::word).toList();
+    List<String> forms = new ArrayList<>(words);
+    forms.add(ViewPreferences.PropertyGroup.PREFIX + "KEY");
+    TextRule rule =
+        new TextRule(
+            TableReader.oneOf(forms),
+            text -> words.contains(text) || groupProperty(text).isPresent());
+    Optional<String> text = in.text(key, rule);
+    Optional<String> property = text.flatMap(PreferencesDecoder::groupProperty);
+    if (property.isPresent()) {
+      if (find(properties, property.get()).isEmpty()) {
+        in.warning(key, "no such property is declared");
+      }
+      return new ViewPreferences.PropertyGroup(property.get());
+    }
+    return text.<ViewPreferences.GroupBy>map(
+            word -> ViewPreferences.NamedGroup.values()[words.indexOf(word)])
+        .orElse(ViewPreferences.NamedGroup.NONE);
+  }
+
+  /** Returns the key in {@code property:KEY}. */
+  private static Optional<String> groupProperty(String text) {
+    String prefix = ViewPreferences.PropertyGroup.PREFIX;
+    return Optional.of(text)
+        .filter(found -> found.startsWith(prefix))
+        .map(found -> found.substring(prefix.length()))
+        .filter(TextRule.PROPERTY.accepts());
   }
 
   private static Optional<TypedProperty> find(List<TypedProperty> properties, String key) {

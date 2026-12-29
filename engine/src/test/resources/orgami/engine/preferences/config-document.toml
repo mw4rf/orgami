@@ -88,7 +88,8 @@ type = "enum"
 values = ["draft", "review", "final"]
 
 [agenda]
-deadline_warning_days = 14          # org-deadline-warning-days; 0 disables warnings, cookies included
+deadline_warning_days = 14          # org-deadline-warning-days; 0 disables warnings, cookies included;
+                                    # -5 means 5 days for every deadline, whatever its cookie
 skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
 skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
 skip_timestamp_if_done = false      # org-agenda-skip-timestamp-if-done
@@ -97,6 +98,7 @@ default_span = "week"               # org-agenda-span
 day_start_hour = 7
 day_end_hour = 20
 default_event_minutes = 60          # displayed length of a time without range
+log_mode = []                       # org-agenda-log-mode-items: "closed", "clock", "state"; [] = off
 
 [[view]]
 name = "Review"
@@ -105,7 +107,8 @@ key = "r"
   [[view.block]]
   title = "Waiting"
   query = "todo:WAIT"
-  group_by = "category"             # day | category | keyword | tag | parent | file | none
+  group_by = "category"             # day | month | category | keyword | tag | parent | file | none
+                                    # | property:KEY
   sort = ["priority", "scheduled"]
   columns = ["Effort"]              # typed properties shown as columns
 

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.LongConsumer;
 import java.util.stream.IntStream;
 import orgami.engine.agenda.DateSource.Log;
@@ -13,6 +12,7 @@ import orgami.engine.agenda.DateSource.Plain;
 import orgami.engine.agenda.DateSource.Planned;
 import orgami.engine.agenda.DateSource.Range;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.LogRecordKind;
 
 /**
  * What the agenda of Emacs lists for a period (plan/ORG-FORMAT.md §9). Every rule here is one that
@@ -42,15 +42,10 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
    *
    * @param files in the order in which occurrences that are equal otherwise are listed
    * @param today the only day with reminders and warnings; repeats of planned dates come after it
-   * @param log the records to list, none unless log mode is on
    */
   public static Agenda of(
-      List<AgendaFile> files,
-      AgendaPeriod period,
-      LocalDate today,
-      AgendaPreferences preferences,
-      Set<LogRecordKind> log) {
-    Builder builder = new Builder(period, today, preferences, log);
+      List<AgendaFile> files, AgendaPeriod period, LocalDate today, AgendaPreferences preferences) {
+    Builder builder = new Builder(period, today, preferences);
     for (AgendaFile file : files) {
       file.sources().forEach(builder::add);
     }
@@ -69,20 +64,14 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     private final long end;
     private final long today;
     private final AgendaPreferences preferences;
-    private final Set<LogRecordKind> log;
     private final List<List<Occurrence>> days;
 
-    private Builder(
-        AgendaPeriod period,
-        LocalDate today,
-        AgendaPreferences preferences,
-        Set<LogRecordKind> log) {
+    private Builder(AgendaPeriod period, LocalDate today, AgendaPreferences preferences) {
       this.first = period.first();
       this.start = first.toEpochDay();
       this.end = start + period.days();
       this.today = today.toEpochDay();
       this.preferences = preferences;
-      this.log = Set.copyOf(log);
       this.days =
           IntStream.range(0, period.days())
               .<List<Occurrence>>mapToObj(_ -> new ArrayList<>())
@@ -105,7 +94,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         case Plain plain -> addPlain(plain);
         case Range range -> addRange(range);
         case Log record -> {
-          if (log.contains(record.kind()) && isInPeriod(record.day())) {
+          if (preferences.logMode().contains(record.kind()) && isInPeriod(record.day())) {
             put(
                 record,
                 record.day(),

@@ -61,7 +61,10 @@ startup.folded = "x"                | 1:18: startup.folded: expected "overview",
 property = [{ key = "K", type = "x" }] | 1:33: property[0].type: expected "text", "integer", "decimal", "duration", "enum", "date", "url" or "uuid", found the text "x"
 agenda.week_start = "Monday"        | 1:21: agenda.week_start: expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday", found the text "Monday"
 agenda.default_span = "x"           | 1:23: agenda.default_span: expected "day", "week", "fortnight", "month" or "year", found the text "x"
-view = [{ name = "V", block = [{ query = "q", group_by = "x" }] }] | 1:58: view[0].block[0].group_by: expected "day", "category", "keyword", "tag", "parent", "file" or "none", found the text "x"
+view = [{ name = "V", block = [{ query = "q", group_by = "x" }] }] | 1:58: view[0].block[0].group_by: expected "day", "month", "category", "keyword", "tag", "parent", "file", "none" or "property:KEY", found the text "x"
+view = [{ name = "V", block = [{ query = "q", group_by = "property:" }] }] | 1:58: view[0].block[0].group_by: expected "day", "month", "category", "keyword", "tag", "parent", "file", "none" or "property:KEY", found the text "property:"
+view = [{ name = "V", block = [{ agenda = "x" }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found the text "x"
+agenda.log_mode = ["clock", "x"]    | 1:29: agenda.log_mode[1]: expected "closed", "clock" or "state", found the text "x"
 capture.position = "x"              | 1:20: capture.position: expected "first-child", "last-child", "by-date-desc" or "ask", found the text "x"
 notes.daily.mode = "x"              | 1:20: notes.daily.mode: expected "file-per-day", "datetree" or "off", found the text "x"
 refile.targets = [{ scope = "x", max_level = 1 }] | 1:29: refile.targets[0].scope: expected "workspace", found the text "x"
@@ -110,6 +113,9 @@ workspace.archives = ["[a"]         | 1:23: workspace.archives[0]: not a glob pa
 diagnostics.not_keywords = ["a b"]  | 1:29: diagnostics.not_keywords[0]: expected a word without space, parenthesis or bar, found the text "a b"
 workspace.roots = [" "]             | 1:20: workspace.roots[0]: expected a text that is not empty, found the text " "
 agenda.default_span = 0             | 1:23: agenda.default_span: expected a whole number, at least 1, found 0
+view = [{ name = "V", block = [{ agenda = 0 }] }] | 1:43: view[0].block[0].agenda: expected a whole number, at least 1, found 0
+view = [{ name = "V", block = [{ agenda = true }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found true
+agenda.log_mode = "closed"          | 1:19: agenda.log_mode: expected an array, found the text "closed"
 agenda.day_start_hour = 24          | 1:25: agenda.day_start_hour: expected a whole number from 0 to 23, found 24
 agenda.day_end_hour = 25            | 1:23: agenda.day_end_hour: expected a whole number from 1 to 24, found 25
 agenda.default_event_minutes = 0    | 1:32: agenda.default_event_minutes: expected a whole number from 1 to 1440, found 0
@@ -208,6 +214,7 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
 [todo.keyword]/TODO.key = "t"/DONE.key = "t" | 3:12: todo.keyword.DONE.key: already the selection key of "TODO"
 [tags.key]/a = "x"/b = "x"          | 3:5: tags.key.b: already the selection key of "a"
 [[view]]/name = "V"/[[view.block]]/query = "q"/columns = ["K"] | 5:12: view[0].block[0].columns[0]: no such property is declared
+[[view]]/name = "V"/[[view.block]]/query = "q"/group_by = "property:K" | 5:12: view[0].block[0].group_by: no such property is declared
 [[view]]/name = "V"/[[view.block]]/query = "q"/sum = "K" | 5:7: view[0].block[0].sum: no integer, decimal or duration property has this key
 [[capture.template]]/name = "T"/target = { ask = true }/keyword = "X" | 4:11: capture.template[0].keyword: no sequence has this keyword
 """)

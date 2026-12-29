@@ -194,18 +194,31 @@ public final class ViewEvaluator {
       ViewPreferences.GroupBy groupBy, Optional<Query> query) {
     Grouping grouping =
         switch (groupBy) {
-          case DAY -> Grouping.day(dates(query));
-          case CATEGORY -> Grouping.CATEGORY;
-          case KEYWORD -> Grouping.KEYWORD;
-          case TAG -> Grouping.TAG;
-          case PARENT -> Grouping.PARENT;
-          case FILE -> Grouping.FILE;
-          case NONE -> Grouping.NONE;
+          case ViewPreferences.PropertyGroup(String key) -> Grouping.value(key);
+          case ViewPreferences.NamedGroup named ->
+              switch (named) {
+                case DAY -> Grouping.day(dates(query));
+                case MONTH -> Grouping.month(dates(query));
+                case CATEGORY -> Grouping.CATEGORY;
+                case KEYWORD -> Grouping.KEYWORD;
+                case TAG -> Grouping.TAG;
+                case PARENT -> Grouping.PARENT;
+                case FILE -> Grouping.FILE;
+                case NONE -> Grouping.NONE;
+              };
         };
-    return row ->
-        groupBy == ViewPreferences.GroupBy.DAY && row.item().isPresent()
-            ? List.of(new GroupKey.Day(row.item().get().day()))
-            : grouping.keys(row.entry());
+    return row -> {
+      if (row.item().isPresent()) {
+        GroupKey day = new GroupKey.Day(row.item().get().day());
+        if (groupBy == ViewPreferences.NamedGroup.DAY) {
+          return List.of(day);
+        }
+        if (groupBy == ViewPreferences.NamedGroup.MONTH) {
+          return List.of(day.byMonth());
+        }
+      }
+      return grouping.keys(row.entry());
+    };
   }
 
   /**

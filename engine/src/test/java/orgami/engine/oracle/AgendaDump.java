@@ -8,11 +8,15 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 
@@ -67,6 +71,16 @@ public record AgendaDump(EntriesDump reading, List<String> days) {
 
   public Preferences preferences() {
     return reading.preferences();
+  }
+
+  /** Returns the agenda settings of the run, with its log mode, which is no setting there. */
+  public AgendaPreferences agendaPreferences() {
+    return preferences()
+        .agenda()
+        .withLogMode(
+            logMode().stream()
+                .map(kind -> LogRecordKind.valueOf(kind.toUpperCase(Locale.ROOT)))
+                .collect(Collectors.toSet()));
   }
 
   public LocalDate today() {
