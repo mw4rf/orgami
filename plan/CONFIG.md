@@ -192,6 +192,7 @@ deadline_warning_days = 14          # org-deadline-warning-days; 0 disables warn
 skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
 skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
 skip_timestamp_if_done = false      # org-agenda-skip-timestamp-if-done
+color_by = "category"               # colour in the calendar: "category", "keyword" or "tag"
 week_start = "monday"               # org-agenda-start-on-weekday
 default_span = "week"               # org-agenda-span
 day_start_hour = 7

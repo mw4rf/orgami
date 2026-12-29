@@ -186,6 +186,36 @@ Rules:
 - Colour comes from category by default, from keyword or tag by preference.
 - "Today" and "now" indicators; week numbers; first day of week from settings.
 
+As built (M6-T08 to M6-T10), the calendar in the window:
+
+- All calendar views share one date. The mini month and Go to Today move the calendar when
+  it is shown, and otherwise open the list of the day. A week is named by its ISO number and
+  the month of its Thursday. The next start shows the last view, at its date if it was last
+  seen the same day, else at today. A calendar on today follows midnight.
+- A refused move is explained in the grid and by a refusal banner that names the entry; the
+  banner goes once the entry is changed after all. Under a dry run the entry goes back and
+  the sheet shows the change, without a banner. A move that the file already has says
+  nothing.
+- A drawn range snaps to 15 minutes (5 with Alt), stays in its day and may end at 24:00;
+  Escape cancels it. A double click on the hours gives a time without an end; above the
+  hours, or in the month, it gives the day. The date applies whatever the template.
+- Colour follows `agenda.color_by`. For tags: the entry's own first, then those of the
+  nearest headline above; a tag without a colour is passed over.
+- Month: an entry dragged to another day keeps its time; Alt with the arrows moves it by a
+  day or a week.
+- Timeline: the List position of the header; Back and Forward go by a week.
+- Closed entries: View menu, "Closed Entries in the Calendar"; one setting for all calendar
+  views, off by default, remembered.
+- Enter or a double click on an entry, in a list, the outline or a calendar view, opens it
+  with its child entries in the editor, as `Cmd-E` does. Closing the editor comes back to
+  the same view, day and selection. A calendar command leaves the editor as any other place
+  does, and changes no date if the user keeps the text.
+- The commands that refile, archive, move and delete entries also act on the entry selected
+  in a calendar view. The secondary button on an entry of a calendar view selects it and
+  shows the menu of the rows; the menu key does so for the selected entry.
+- Shortcuts: `Cmd-5` is the list by day. `show-three-days`, `show-last-list` (the view, day
+  or search shown last) and `toggle-closed-entries` have no default shortcut.
+
 ## 6. Editing
 
 - **Inspector**: the selected entry as a form. Each field change is one operation. Keyword

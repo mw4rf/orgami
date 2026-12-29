@@ -751,6 +751,11 @@ single list; the documents named hold the detail.
     new line ends as the line it is made from. A command that changes hidden text opens the
     fold. Provisional, both: Emacs carries the ending with the line, and the owner may
     prefer a fold to stay closed.
+57. **The calendar's colour is one preference, `agenda.color_by`** (M6-T09): category by
+    default (a hue from the name), keyword or tag. A second change of an entry asked while
+    the first is being written is refused, not asked again. The calendar comes back at its
+    last date only on the day it was seen. Provisional: the owner may want a key for the
+    category colours, and a snapping other than 15 and 5 minutes.
 
 Later decisions of the run are appended here with the next number.
 
