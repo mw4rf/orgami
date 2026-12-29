@@ -22,6 +22,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.DiffView;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.keys.ModeIndicator;
@@ -62,7 +63,8 @@ public final class OrgEditor {
   private final Button save = new Button();
   private final Button close = new Button();
   private final NoteNotice notice = new NoteNotice();
-  private final Comparison comparison;
+  private final DiffView differences;
+  private final VBox comparison;
   private final VBox page = new VBox();
   private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
   private final BooleanProperty writable = new SimpleBooleanProperty(this, "writable");
@@ -90,7 +92,8 @@ public final class OrgEditor {
           nameRefusal();
           onEdit.run();
         });
-    comparison = new Comparison(messages);
+    differences = new DiffView(messages);
+    comparison = comparison();
     VBox.setVgrow(comparison, Priority.ALWAYS);
     // The label of a text area is its text, so its name goes in the help.
     title.setLabelFor(control);
@@ -130,14 +133,14 @@ public final class OrgEditor {
     page.getStylesheets().add(stylesheet());
     page.getChildren().addAll(header, readOnly, notice, control);
     // Only when the key map had no use for it: in Vim it always has one.
-    page.addEventHandler(
-        KeyEvent.KEY_PRESSED,
-        event -> {
-          if (event.getCode() == KeyCode.ESCAPE) {
-            event.consume();
-            onClose.run();
-          }
-        });
+    page.addEventHandler(KeyEvent.KEY_PRESSED, this::closeOnEscape);
+  }
+
+  private void closeOnEscape(KeyEvent event) {
+    if (event.getCode() == KeyCode.ESCAPE) {
+      event.consume();
+      onClose.run();
+    }
   }
 
   /**
@@ -438,7 +441,7 @@ public final class OrgEditor {
                 : "note-editor.conflict.text.file"),
         actions);
     if (compares) {
-      comparison.show(inFile.text(), text());
+      differences.show(LineDiff.between(SourceText.of(inFile.text()), SourceText.of(text())));
     }
   }
 
@@ -520,6 +523,23 @@ public final class OrgEditor {
     // With the plain line breaks that other applications expect, as for a selection.
     content.putString(text().replace("\r\n", "\n"));
     Clipboard.getSystemClipboard().setContent(content);
+  }
+
+  /** What differs between the text in the file and the one that is typed, and which is which. */
+  private VBox comparison() {
+    String inFile = messages.text("note-editor.compare.file");
+    String mine = messages.text("note-editor.compare.mine");
+    differences.setSides(messages.text("note-editor.compare"), inFile, mine);
+    VBox.setVgrow(differences, Priority.ALWAYS);
+    Label removed = new Label("\u2212 " + inFile);
+    removed.getStyleClass().add("note-side-file");
+    Label added = new Label("+ " + mine);
+    added.getStyleClass().add("note-side-mine");
+    VBox both = new VBox(new HBox(removed, added), differences);
+    both.getStyleClass().add("note-comparison");
+    // The list of the lines would keep it for itself.
+    both.addEventFilter(KeyEvent.KEY_PRESSED, this::closeOnEscape);
+    return both;
   }
 
   private boolean isComparing() {

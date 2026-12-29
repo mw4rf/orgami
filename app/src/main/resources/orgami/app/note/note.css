@@ -27,22 +27,19 @@
     -fx-spacing: 4px;
 }
 
-.note-comparison, .note-comparison > .viewport {
-    -fx-background-color: -og-window;
+.note-comparison {
+    -fx-spacing: 6px;
+    -fx-padding: 8px 16px 12px 16px;
 }
 
-.note-comparison-lines {
-    -fx-padding: 8px 16px 8px 16px;
+.note-comparison > HBox {
+    -fx-spacing: 16px;
 }
 
-.note-line-kept, .note-line-more {
-    -fx-text-fill: -og-text-secondary;
-}
-
-.note-line-file {
+.note-side-file {
     -fx-text-fill: -og-red;
 }
 
-.note-line-mine {
+.note-side-mine {
     -fx-text-fill: -og-green;
 }

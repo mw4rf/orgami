@@ -584,17 +584,57 @@ class NoteSavingTest {
   void comparingShowsBothAndLeavesTheChoice() {
     conflict();
     note.press("note-editor.conflict.compare");
-    assertTrue(note.says("- Take the long way."));
-    assertTrue(note.says("+ Take the short way."));
-    assertTrue(note.says("- Bring tea."));
-    assertTrue(note.says("+ Bring water."));
+    List<String> lines =
+        List.of(
+            "-Take the long way.",
+            "+Take the short way.",
+            "-Bring tea.",
+            "+Bring water.",
+            "-The new ones.",
+            "+The old ones.");
+    assertEquals(lines, changed(compared().orElseThrow()));
+    assertTrue(note.says("\u2212 " + note.messages.text("note-editor.compare.file")));
+    assertTrue(note.says("+ " + note.messages.text("note-editor.compare.mine")));
+    assertEquals(
+        Set.of("In the file, line 1, Take the long way.", "Your text, line 1, Take the short way."),
+        NoteWindow.fx(() ->
+            NoteWindow.all(note.scene.getRoot())
+                .map(Node::getAccessibleText)
+                .filter(text -> text != null && text.contains(", line 1, "))
+                .collect(Collectors.toSet())));
     note.press("note-editor.conflict.edit");
-    assertFalse(note.says("+ Bring water."));
+    assertTrue(compared().isEmpty());
     note.press("note-editor.conflict.compare");
     note.press("note-editor.conflict.discard");
-    assertFalse(note.says("+ Bring water."));
+    assertTrue(compared().isEmpty());
     assertTrue(NoteWindow.fx(() -> note.control().isFocused()));
     note.assertFile(THEIRS);
+  }
+
+  private Optional<DiffView> compared() {
+    return NoteWindow.fx(() -> sheet(DiffView.class));
+  }
+
+  /** The lines take the keyboard, and Escape is no less than in the text. */
+  @Test
+  void escapeLeavesTheComparisonAsItLeavesTheText() {
+    conflict();
+    note.press("note-editor.conflict.compare");
+    HeadlessFx.run(compared().orElseThrow()::requestFocus);
+    HeadlessFx.type(KeyCode.DOWN, KeyCode.ESCAPE);
+    awaitQuestion();
+    assertTrue(note.says(note.messages.text("note-editor.leave.changed")));
+  }
+
+  /** Another program may write again while the texts are compared. */
+  @Test
+  void theComparisonFollowsTheFile() {
+    conflict();
+    note.press("note-editor.conflict.compare");
+    writeOutside(FILE.replace("Bring water.", "Bring milk."));
+    assertEquals(
+        List.of("-Take the long way.", "+Take the short way.", "-Bring milk.", "+Bring water."),
+        changed(compared().orElseThrow()));
   }
 
   @Test

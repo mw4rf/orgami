@@ -2,6 +2,7 @@ package orgami.app.controls;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javafx.css.PseudoClass;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.control.Label;
@@ -31,7 +32,11 @@ public final class DiffView extends StackPane {
   private final Messages messages;
   private final ListView<Row> list = new ListView<>();
   private final Label instead = new Label();
+  private Optional<Sides> sides = Optional.empty();
   private DiffRows rows = DiffRows.EMPTY;
+
+  /** What the texts are, for a screen reader. */
+  private record Sides(String before, String after) {}
 
   public DiffView(Messages messages) {
     this.messages = messages;
@@ -44,6 +49,17 @@ public final class DiffView extends StackPane {
     instead.setWrapText(true);
     getChildren().addAll(list, instead);
     showText("");
+  }
+
+  /**
+   * Names the two texts, when neither comes after the other: a screen reader says whose a line is
+   * and not that it was added or removed.
+   *
+   * @param name of the whole
+   */
+  public void setSides(String name, String before, String after) {
+    list.setAccessibleText(name);
+    sides = Optional.of(new Sides(before, after));
   }
 
   /** Shows a difference from its first change. */
@@ -152,14 +168,19 @@ public final class DiffView extends StackPane {
 
     private String spoken(TextRow line, String text) {
       List<String> parts = new ArrayList<>();
+      String number = messages.whole(line.number());
       parts.add(
-          messages.text(
-              switch (line.kind()) {
-                case ADDED -> "diff.spoken.added";
-                case REMOVED -> "diff.spoken.removed";
-                case KEPT -> "diff.spoken.kept";
-              },
-              messages.whole(line.number())));
+          switch (line.kind()) {
+            case ADDED ->
+                sides
+                    .map(names -> messages.text("diff.spoken.side", names.after(), number))
+                    .orElseGet(() -> messages.text("diff.spoken.added", number));
+            case REMOVED ->
+                sides
+                    .map(names -> messages.text("diff.spoken.side", names.before(), number))
+                    .orElseGet(() -> messages.text("diff.spoken.removed", number));
+            case KEPT -> messages.text("diff.spoken.kept", number);
+          });
       parts.add(text.isBlank() ? messages.text("diff.spoken.empty") : text);
       if (line.ending() != Ending.LF) {
         parts.add(
