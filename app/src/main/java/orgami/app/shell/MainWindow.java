@@ -239,9 +239,9 @@ public final class MainWindow {
     status.setClock(clock);
   }
 
-  /** Puts the state of the synchronisation in the line under the panes. */
-  void showSync(Node sync) {
-    status.setSync(sync);
+  /** Adds the state of something else than the files to the line under the panes. */
+  void addStatus(Node state) {
+    status.add(state);
   }
 
   public void showStatus(WindowStatus value) {

@@ -53,7 +53,7 @@ final class SyncActions {
         new SyncIndicator(
             messages.text(CommandId.SHOW_SYNC_LOG.messageKey()),
             commands.get(CommandId.SHOW_SYNC_LOG)::run);
-    window.showSync(indicator);
+    window.addStatus(indicator);
 
     commands.presentWhile(CommandId.SYNC, enabled);
     commands.presentWhile(CommandId.SHOW_SYNC_LOG, enabled);

@@ -54,9 +54,9 @@ final class StatusBar extends HBox {
     getChildren().add(getChildren().indexOf(safety), clock);
   }
 
-  /** Shows the state of the synchronisation, beside the state of the files. */
-  void setSync(Node sync) {
-    getChildren().add(getChildren().indexOf(safety), sync);
+  /** Shows the state of something else, beside the state of the files. */
+  void add(Node state) {
+    getChildren().add(getChildren().indexOf(safety), state);
   }
 
   void show(WindowStatus status) {

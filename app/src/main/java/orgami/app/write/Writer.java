@@ -556,6 +556,17 @@ public final class Writer {
     held = false;
   }
 
+  /**
+   * Lets a write of another file than an Org file through, unless writes are held: it may be among
+   * the files that the other program works on.
+   *
+   * @param write starts it, and completes when it has ended
+   * @param held runs in its place
+   */
+  public void besides(Supplier<CompletionStage<?>> write, Runnable held) {
+    letThrough(write, _ -> held.run());
+  }
+
   /** Forgets what can be undone: other folders are opened. */
   public void forgetSteps() {
     history++;

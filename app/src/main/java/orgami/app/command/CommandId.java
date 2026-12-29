@@ -14,6 +14,7 @@ public enum CommandId {
   CHOOSE_WORKSPACE("Cmd-O"),
   SYNC(""),
   SHOW_SYNC_LOG(""),
+  EXPORT_CALENDAR(""),
   PREFERENCES("Cmd-,"),
   CLOSE_WINDOW("Cmd-W"),
   QUIT("Cmd-Q"),
@@ -79,7 +80,7 @@ public enum CommandId {
   /** Returns whether the command exists only while a preference asks for it. */
   public boolean isOptional() {
     return switch (this) {
-      case SYNC, SHOW_SYNC_LOG -> true;
+      case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR -> true;
       default -> false;
     };
   }

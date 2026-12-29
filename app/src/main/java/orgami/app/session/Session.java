@@ -39,6 +39,8 @@ import orgami.app.session.WorkspaceContent.Places;
 import orgami.app.write.Outcome;
 import orgami.app.write.Writer;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
+import orgami.engine.ical.CalendarExport;
+import orgami.engine.ical.CalendarFile;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
@@ -57,6 +59,7 @@ import orgami.engine.sync.SyncRequest;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.engine.write.OperationRequests;
 import orgami.store.ChangeDetector;
+import orgami.store.ExportFile;
 import orgami.store.FileContent;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
@@ -290,6 +293,18 @@ public final class Session implements AutoCloseable {
                 repository, opened.preferences.git().commitMessage(), opened.workspace.settings()));
       }
     });
+  }
+
+  /**
+   * Writes the calendar of the preferences, if they turn that on. Only the user asks for it.
+   *
+   * @param done called on the JavaFX Application Thread with the end, whatever it is
+   */
+  public void exportCalendar(Consumer<CalendarOutcome> done) {
+    Consumer<CalendarOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
+    if (!post(() -> export(end))) {
+      end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.CLOSED));
+    }
   }
 
   /**
@@ -845,6 +860,94 @@ public final class Session implements AutoCloseable {
     if (!problems.equals(latest.problems())) {
       publish(latest.with(problems));
     }
+  }
+
+  // --- The calendar -----------------------------------------------------------
+
+  private void export(Consumer<CalendarOutcome> end) {
+    if (opened == null || opened.shown == null || !opened.preferences.ical().enabled()) {
+      end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.CLOSED));
+      return;
+    }
+    if (!opened.writes || latest.hasInvalidPreferences()) {
+      end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.INVALID_PREFERENCES));
+      return;
+    }
+    Preferences preferences = opened.preferences;
+    if (preferences.safety().dryRun()) {
+      end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.DRY_RUN));
+      return;
+    }
+    Path file = expanded(preferences.ical().output());
+    if (!file.isAbsolute() || file.getFileName() == null) {
+      end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.INCOMPLETE_PATH));
+      return;
+    }
+    List<FileOutline> files = latest.content().listedFiles();
+    List<Path> roots = opened.roots;
+    Workspace workspace = opened.workspace;
+    CompletableFuture.supplyAsync(
+            () -> CalendarExport.of(files, roots, preferences, environment.writing().clock()),
+            environment.loader())
+        .whenComplete((export, failure) -> {
+          if (failure != null) {
+            end.accept(defect(failure));
+            return;
+          }
+          switch (export) {
+            case CalendarExport.Disabled _ ->
+                end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.CLOSED));
+            case CalendarExport.InvalidQuery(var error) ->
+                end.accept(new CalendarOutcome.InvalidQuery(error));
+            case CalendarExport.Calendar calendar -> {
+              if (!post(() -> write(calendar, file, workspace, end))) {
+                end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.CLOSED));
+              }
+            }
+          }
+        });
+  }
+
+  private void write(
+      CalendarExport.Calendar calendar,
+      Path file,
+      Workspace workspace,
+      Consumer<CalendarOutcome> end) {
+    writer.besides(
+        () -> {
+          CompletableFuture<ExportFile.Outcome> written;
+          try {
+            written =
+                CompletableFuture.supplyAsync(
+                    () -> new CalendarFile(file).write(calendar, workspace.current()), writes);
+          } catch (RejectedExecutionException e) {
+            end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.CLOSED));
+            return CompletableFuture.completedFuture(null);
+          }
+          return written.handle((outcome, failure) -> {
+            end.accept(failure != null ? defect(failure) : ended(calendar, file, outcome));
+            return null;
+          });
+        },
+        () -> end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.SYNCHRONISING)));
+  }
+
+  private static CalendarOutcome ended(
+      CalendarExport.Calendar calendar, Path file, ExportFile.Outcome outcome) {
+    return switch (outcome) {
+      case ExportFile.Outcome.Written _ ->
+          new CalendarOutcome.Exported(file, calendar.events(), calendar.unevaluated());
+      case ExportFile.Outcome.Refused(var reason) -> new CalendarOutcome.Refused(file, reason);
+      case ExportFile.Outcome.NotWritten _ -> new CalendarOutcome.Failed(file, true);
+      case ExportFile.Outcome.NotConfirmed _ -> new CalendarOutcome.Failed(file, false);
+    };
+  }
+
+  /** The message of an exception may hold content. */
+  private static CalendarOutcome defect(Throwable failure) {
+    Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+    LOG.log(Level.ERROR, "The calendar was not exported: {0}", cause.getClass().getName());
+    return new CalendarOutcome.NotStarted(CalendarOutcome.Reason.DEFECT);
   }
 
   // --- After a synchronisation ------------------------------------------------

@@ -32,7 +32,7 @@ final class MenuBars {
         menus.menu(
             "menu.file",
             List.of(CommandId.CAPTURE, CommandId.CHOOSE_WORKSPACE),
-            List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG),
+            List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG, CommandId.EXPORT_CALENDAR),
             List.of(CommandId.PREFERENCES),
             systemMenu.providesQuit()
                 ? List.of(CommandId.CLOSE_WINDOW)
