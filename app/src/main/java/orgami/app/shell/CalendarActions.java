@@ -1,8 +1,6 @@
 package orgami.app.shell;
 
-import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -20,9 +18,6 @@ import orgami.app.views.CalendarTexts;
  * set, and its result. Used on the JavaFX Application Thread.
  */
 final class CalendarActions {
-  /** What the banners of failures are about, so that the next export takes them away. */
-  private static final Path ABOUT = Path.of("calendar");
-
   private final MainWindow window;
   private final Session session;
   private final CalendarTexts texts;
@@ -58,7 +53,7 @@ final class CalendarActions {
   private void export() {
     running.set(true);
     status.setText("");
-    window.banners().clearRefusals(ABOUT);
+    window.banners().clear(Banner.Subject.Kind.CALENDAR);
     session.exportCalendar(this::show);
   }
 
@@ -71,9 +66,9 @@ final class CalendarActions {
           .show(
               new Banner(
                   Banner.Tone.REFUSAL,
+                  Banner.Subject.of(Banner.Subject.Kind.CALENDAR),
                   texts.outcome(outcome),
                   texts.help(outcome),
-                  Optional.of(ABOUT),
                   List.of()));
     }
   }

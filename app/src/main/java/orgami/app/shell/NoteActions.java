@@ -18,6 +18,7 @@ import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
+import orgami.app.model.FileNames;
 import orgami.app.note.CopyBelow;
 import orgami.app.note.DiscardSheet;
 import orgami.app.note.OrgEditor;
@@ -26,7 +27,9 @@ import orgami.app.note.TextCommand;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SyncState;
+import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
+import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
@@ -46,6 +49,9 @@ import orgami.store.WriteResult;
  * the file, or in a place that is not certain. Used on the JavaFX Application Thread.
  */
 final class NoteActions {
+  /** The name of the operation that saves. */
+  private static final String EDIT = "edit-body";
+
   /** How long to wait for the state of a file that a save has found changed. */
   private static final Duration FOR_THE_FILE = Duration.seconds(5);
 
@@ -83,6 +89,10 @@ final class NoteActions {
   private final OrgEditor editor;
   private final Runnable close;
   private SessionState state;
+
+  /** What the last save was for. */
+  private Concern concern = Concern.ofFile(EDIT);
+
   private Disk disk = new Known();
 
   /**
@@ -417,6 +427,8 @@ final class NoteActions {
   private void send(Passage passage, String text, Consumer<Outcome> done) {
     saving = true;
     submitted = Optional.of(text);
+    // It comes before the end of the save.
+    writer.concerning(EDIT, entries(passage), now -> concern = now);
     writer.save(
         passage.path(),
         requests -> passage.request(requests, text),
@@ -528,7 +540,7 @@ final class NoteActions {
     if (outcome instanceof Outcome.Blocked blocked
         && blocked.obstacle() == Outcome.Obstacle.SYNCHRONISING) {
       if (asked == Asked.USER) {
-        actions.tell(outcome);
+        actions.tell(outcome, concern);
       } else {
         waitsForSync = true;
       }
@@ -541,7 +553,7 @@ final class NoteActions {
     if (problem.isPresent() && editor.text().equals(text)) {
       editor.tellRefusal(reason, problem.get().offset(), asked == Asked.USER);
     } else {
-      actions.tell(outcome);
+      actions.tell(outcome, concern);
     }
   }
 
@@ -557,19 +569,30 @@ final class NoteActions {
 
   // --- Two texts -------------------------------------------------------------
 
+  private static List<SelectedEntry> entries(Passage passage) {
+    return passage.entry().map(SelectedEntry::new).stream().toList();
+  }
+
   /** Puts what is typed below what the file has, and saves that. */
   private void keepBoth(Passage inFile) {
     switch (CopyBelow.of(inFile, editor.text())) {
       case CopyBelow.Result.SameIdentifier _ ->
-          window
-              .banners()
-              .show(
-                  new Banner(
-                      Banner.Tone.REFUSAL,
-                      messages.text("note-editor.conflict.refused"),
-                      messages.text("note-editor.conflict.identifier"),
-                      Optional.of(inFile.path()),
-                      List.of()));
+          writer.concerning(
+              EDIT,
+              entries(inFile),
+              about ->
+                  window
+                      .banners()
+                      .show(
+                          new Banner(
+                              Banner.Tone.REFUSAL,
+                              new Banner.Subject(
+                                  Banner.Subject.Kind.NOTE, Optional.of(inFile.path()), "", about),
+                              messages.text(
+                                  "note-editor.conflict.refused",
+                                  FileNames.of(state.content().roots(), inFile.path())),
+                              messages.text("note-editor.conflict.identifier"),
+                              List.of())));
       case CopyBelow.Result.Text(String both) -> {
         disk = new Known();
         editor.clearNotice();

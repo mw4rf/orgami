@@ -56,8 +56,10 @@ import orgami.app.views.SearchPage;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
 import orgami.app.write.CaptureForm;
+import orgami.app.write.Concern;
 import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
+import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
@@ -221,6 +223,16 @@ public final class Workbench {
 
     window.sidebarGroupsProperty().bind(sidebar.toggledProperty());
     window.setOnDiagnostics(this::showDiagnostics);
+    window.banners().setOnMore(this::showDiagnostics);
+    window
+        .banners()
+        .keptProperty()
+        .addListener((_, _, _) -> {
+          showStatus();
+          if (place instanceof Diagnostics) {
+            diagnostics.show(state, window.banners().keptProperty().get());
+          }
+        });
     window.setOnSettingsNotice(() -> go(new Problems()));
     sidebar.setOnChoose(this::choose);
     month.setOnDay(day -> go(new Day(day)));
@@ -622,6 +634,11 @@ public final class Workbench {
       public void show(Path file) {
         go(new File(file));
       }
+
+      @Override
+      public void wrote(Outcome.Finished finished) {
+        actions.wrote(finished, Concern.ofFile(finished.operation()));
+      }
     };
   }
 
@@ -632,6 +649,7 @@ public final class Workbench {
    */
   private void follow(SessionState before, SessionState after) {
     state = after;
+    actions.follow(after);
     ready.set(after.phase() instanceof Ready);
     boolean opening = before == null || !(before.phase() instanceof Ready);
     boolean same =
@@ -713,7 +731,7 @@ public final class Workbench {
               new WindowStatus.Loaded(
                   state.content().files().size(),
                   state.content().entryCount(),
-                  Findings.count(state));
+                  Findings.count(state, window.banners().keptProperty().get()));
         };
     WindowStatus.Safety safety =
         state.hasInvalidPreferences() || state.content().hasReadOnlyFiles()
@@ -867,6 +885,7 @@ public final class Workbench {
         focusContent();
       }
       case Findings.InFolder _ -> go(new Problems());
+      case Findings.Nowhere _ -> {}
       case Findings.InPreferences _ -> {
         // The page of the problems explains them too, when the window cannot be opened.
         Command preferences = window.commands().get(CommandId.PREFERENCES);
@@ -1051,7 +1070,7 @@ public final class Workbench {
             failure -> logFailure(Part.FIRST_LOOK, failure));
       }
       case Diagnostics _ -> {
-        diagnostics.show(state);
+        diagnostics.show(state, window.banners().keptProperty().get());
         show(messages.text("diagnostics.title"), null, diagnostics.node());
       }
       case Problems _ ->

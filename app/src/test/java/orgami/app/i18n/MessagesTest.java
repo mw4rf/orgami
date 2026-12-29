@@ -33,6 +33,15 @@ class MessagesTest {
     }
   }
 
+  /** A mark of a merge would be read as a key like any other. */
+  @ParameterizedTest
+  @EnumSource
+  void noKeyIsAMarkOfAMerge(Language language) {
+    for (String key : Messages.keys(language)) {
+      assertTrue(key.matches("[^<=>|].*"), key);
+    }
+  }
+
   @ParameterizedTest
   @EnumSource
   void everyCommandHasAName(Language language) {

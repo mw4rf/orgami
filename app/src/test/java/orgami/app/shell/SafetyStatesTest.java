@@ -204,7 +204,7 @@ class SafetyStatesTest {
                 .findFirst()
                 .orElseThrow()));
     assertEquals(47, awaitFindings().count());
-    assertEquals(47, Findings.count(state()));
+    assertEquals(47, Findings.count(state(), List.of()));
     Snapshots.save("notices-demo" + suffix(language), scene);
   }
 
@@ -253,9 +253,9 @@ class SafetyStatesTest {
     run(CommandId.SHOW_DIAGNOSTICS);
     Findings findings = awaitFindings();
     assertEquals(
-        EnumSet.allOf(Findings.Kind.class),
+        EnumSet.complementOf(EnumSet.of(Findings.Kind.NOT_MADE)),
         findings.groups().stream().map(Findings.Group::kind).collect(Collectors.toSet()));
-    assertEquals(Findings.count(state()), findings.count());
+    assertEquals(Findings.count(state(), List.of()), findings.count());
     Snapshots.save("notices" + suffix(language), scene);
 
     for (Findings.Group group : findings.groups()) {
@@ -279,6 +279,7 @@ class SafetyStatesTest {
             }
           }
           case Findings.InFolder _ -> awaitText(messages.text("problems.title"));
+          case Findings.Nowhere _ -> throw new AssertionError("leads nowhere");
           case Findings.InPreferences _ -> {
             HeadlessFx.waitUntil("preferences", () -> preferencesWindow().isPresent());
             HeadlessFx.run(() -> preferencesWindow().orElseThrow().hide());

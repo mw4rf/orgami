@@ -131,9 +131,9 @@ final class ReminderActions {
           .show(
               new Banner(
                   Banner.Tone.REMINDER,
+                  Banner.Subject.of(Banner.Subject.Kind.REMINDERS),
                   messages.text("reminders.title"),
                   text,
-                  Optional.empty(),
                   List.of(
                       new Banner.Action(
                           messages.text(CommandId.SHOW_REMINDERS.messageKey()), this::run),

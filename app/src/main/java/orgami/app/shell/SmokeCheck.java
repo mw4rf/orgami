@@ -171,7 +171,7 @@ final class SmokeCheck {
         state.content().files().size(),
         state.content().entryCount(),
         workbench.list().list().listProperty().get().rows(),
-        Findings.count(state));
+        Findings.count(state, List.of()));
     System.exit(0);
   }
 

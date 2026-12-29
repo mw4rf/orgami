@@ -78,7 +78,8 @@ final class OrgFileGuard {
     return offences.stream().sorted().toList();
   }
 
-  private static boolean isPruned(Path root, Path directory) {
+  /** Whether a directory holds no source of this repository. */
+  static boolean isPruned(Path root, Path directory) {
     if (directory.equals(root)) {
       return false;
     }
@@ -91,7 +92,7 @@ final class OrgFileGuard {
     return ORG_FILE.matcher(fileName).matches() || AUTO_SAVE_FILE.matcher(fileName).matches();
   }
 
-  private static String portablePath(Path relative) {
+  static String portablePath(Path relative) {
     return StreamSupport.stream(relative.spliterator(), false)
         .map(Path::toString)
         .collect(Collectors.joining("/"));

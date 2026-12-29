@@ -19,6 +19,7 @@ import orgami.app.model.InspectorModel.Property;
 import orgami.app.model.PropertyInput;
 import orgami.app.session.SessionState;
 import orgami.app.write.Change;
+import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
@@ -53,8 +54,29 @@ final class Requirements {
   /** The values of changes that were not made, by the key of their property: they are kept. */
   private final Map<String, String> kept = new HashMap<>();
 
-  /** The entry and the state that they are for. */
-  private Optional<Object> keptFor = Optional.empty();
+  /** What they are for. */
+  private record Subject(Object entry, String word) {
+    static Subject of(EntryInfo entry, String word) {
+      return new Subject(known(entry), word);
+    }
+
+    /** What an entry is known by, once its file was read again. */
+    static Object known(EntryInfo entry) {
+      return List.of(entry.file().path(), entry.outlinePath(), entry.title());
+    }
+
+    boolean isIn(Concern concern) {
+      return concern.entries().stream().anyMatch(one -> entry.equals(known(one.entry().info())));
+    }
+
+    /** Describes nothing of the content. */
+    @Override
+    public String toString() {
+      return "Subject[]";
+    }
+  }
+
+  private Optional<Subject> keptFor = Optional.empty();
 
   Requirements(Messages messages, Writer writer, Supplier<SessionState> state, Sheets sheets) {
     this.messages = messages;
@@ -97,11 +119,17 @@ final class Requirements {
     next.accept(ready, all - ready.size());
   }
 
-  /** Forgets the values that were given once a change has written its own. */
-  void told(Outcome outcome) {
+  /**
+   * Forgets the values that were given once they are written. Those of another entry stay: they are
+   * also those that its refusal, still in sight, would write.
+   *
+   * @param concern what the change was for
+   */
+  void told(Outcome outcome, Concern concern) {
     if (outcome instanceof Outcome.Finished finished
         && finished.result() instanceof WriteResult.Written
-        && finished.operation().equals(SetStateWithProperties.NAME)) {
+        && finished.operation().equals(SetStateWithProperties.NAME)
+        && keptFor.filter(subject -> subject.isIn(concern)).isPresent()) {
       kept.clear();
       keptFor = Optional.empty();
     }
@@ -137,7 +165,7 @@ final class Requirements {
       List<Property> missing,
       Consumer<Optional<Map<String, String>>> answer) {
     EntryInfo entry = change.entry().info();
-    Object subject = List.of(entry.file().path(), entry.outlinePath(), entry.title(), word);
+    Subject subject = Subject.of(entry, word);
     PropertyInput input = new PropertyInput(messages, state.get().today());
     List<Property> asked =
         missing.stream()

@@ -70,7 +70,7 @@ class PartsTest {
     session = files.open();
     writer = session.writer();
     HeadlessFx.run(() -> {
-      writer.setOnOutcome(told::add);
+      writer.setOnOutcome((outcome, _) -> told.add(outcome));
       writer.setOnPartlyUndone(partlyUndone::add);
     });
   }

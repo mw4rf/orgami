@@ -28,6 +28,7 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.work.Background;
+import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
 import orgami.engine.preferences.InterfacePreferences;
@@ -162,6 +163,9 @@ class CaptureActionsTest {
 
       @Override
       public void show(Path shown) {}
+
+      @Override
+      public void wrote(Outcome.Finished finished) {}
     };
   }
 

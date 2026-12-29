@@ -620,7 +620,7 @@ class ClockActionsTest {
     run(CommandId.CLOCK_IN);
     awaitSheet(RunningClockSheet.class);
     HeadlessFx.run(button("Stop It Now")::fire);
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("The new clock was not started", banner.title());
     assertEquals(
         "The clock of “A” was stopped, and no clock runs now. Undo starts it again. Why the other"
@@ -723,7 +723,7 @@ class ClockActionsTest {
     held.set("a.org");
     // While b.org has a clock line, the policy has nothing to say.
     run(CommandId.UNDO);
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("Only half of it was undone", banner.title());
     assertTrue(banner.text().contains("b.org"), banner.text());
     assertEquals("* D\n", files.read(other));
@@ -762,6 +762,33 @@ class ClockActionsTest {
     HeadlessFx.run(banner.actions().getFirst().run());
     awaitClock("C");
     assertEquals(1, running());
+  }
+
+  /** The two files are written together, and the refusal is about the entry of the second. */
+  @Test
+  void theRefusalOfASwitchGoesOnceItIsMade() {
+    AtomicReference<Boolean> locked = new AtomicReference<>(true);
+    files.policy =
+        _ ->
+            (path, _) ->
+                locked.get() && path.endsWith("b.org")
+                    ? new WritePolicy.Answer.Refuse(
+                        new WritePolicy.Reason("emacs.locked", "/x/.#b.org"))
+                    : new WritePolicy.Answer.Allow();
+    files.write("b.org", "* C\n");
+    open("* A\nCLOCK: [2024-02-29 Thu 13:00]\n");
+    awaitClock("A");
+    select("C");
+    run(CommandId.CLOCK_IN);
+    awaitSheet(RunningClockSheet.class);
+    HeadlessFx.run(button("Stop It Now")::fire);
+    assertEquals("“C”: start of a clock", awaitBanner(Banner.Tone.REFUSAL).about());
+    locked.set(false);
+    run(CommandId.CLOCK_IN);
+    awaitSheet(RunningClockSheet.class);
+    HeadlessFx.run(button("Stop It Now")::fire);
+    awaitClock("C");
+    HeadlessFx.waitUntil("settled", () -> window.banners().banners().isEmpty());
   }
 
   /** What the banner of a refusal offers may come too late. */

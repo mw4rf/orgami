@@ -312,8 +312,16 @@ class ReminderActionsTest {
   }
 
   private void showBanner(Banner.Tone tone, String title) {
-    HeadlessFx.run(
-        () -> window.banners().show(new Banner(tone, title, "", Optional.empty(), List.of())));
+    HeadlessFx.run(() ->
+        window
+            .banners()
+            .show(
+                new Banner(
+                    tone,
+                    new Banner.Subject(Banner.Subject.Kind.WRITE, Optional.empty(), title),
+                    title,
+                    "",
+                    List.of())));
   }
 
   private List<String> banners() {
@@ -356,9 +364,9 @@ class ReminderActionsTest {
     showBanner(Banner.Tone.REFUSAL, "third");
     assertEquals(List.of("third", "second", "first"), banners());
     assertEquals("2 reminders", status());
-    // Among the others it is the oldest, as before.
+    // Then it is the turn of the warnings, never of a refusal.
     showBanner(Banner.Tone.WARNING, "fourth");
-    assertEquals(List.of("fourth", "third", "second"), banners());
+    assertEquals(List.of("fourth", "third", "first"), banners());
   }
 
   @Test
@@ -719,7 +727,12 @@ class ReminderActionsTest {
         window
             .banners()
             .show(
-                new Banner(Banner.Tone.REFUSAL, "Refused", "A text", Optional.empty(), List.of())));
+                new Banner(
+                    Banner.Tone.REFUSAL,
+                    Banner.Subject.of(Banner.Subject.Kind.SYNC),
+                    "Refused",
+                    "A text",
+                    List.of())));
     at("2026-12-02T11:00");
     assertEquals(2, HeadlessFx.call(() -> window.banners().banners().size()));
     for (double width : List.of(1000.0, WindowState.MIN_WIDTH)) {

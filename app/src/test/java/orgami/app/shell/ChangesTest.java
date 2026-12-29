@@ -913,10 +913,10 @@ class ChangesTest {
             Optional.empty(),
             new UndoToken(new UUID(0, 1), file));
     HeadlessFx.run(() ->
-        new WriteBanners(messages, _ -> {})
+        new WriteBanners(messages, path -> path.getFileName().toString(), (_, _) -> {})
             .of(new Outcome.Finished("set-state", file, result, Optional.empty()))
             .ifPresent(window.banners()::show));
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("a.org: the change is not confirmed", banner.title());
     assertTrue(banner.text().contains("/x: Input/output error"));
     assertTrue(banner.text().endsWith(messages.text("write.unconfirmed.holds.new-content")));
@@ -1207,7 +1207,7 @@ class ChangesTest {
     files.edit(file, "Text\n", "Other\n");
     choose("State", "DONE");
     awaitBanner(Banner.Tone.REFUSAL);
-    awaitBanner(Banner.Tone.WARNING);
+    awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("* DONE A\n* TODO B\nOther\n* TODO C\n", files.read(file));
     assertTrue(
         window.banners().banners().stream()

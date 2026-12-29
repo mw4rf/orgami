@@ -544,7 +544,7 @@ class TimeGridMoveTest {
     String text = "* TODO Walk\nSCHEDULED: <2024-02-29 Thu 10:00-11:00 +1w>\n";
     open(text, LOG);
     AtomicInteger outcomes = new AtomicInteger();
-    HeadlessFx.run(() -> session.writer().setOnOutcome(_ -> outcomes.incrementAndGet()));
+    HeadlessFx.run(() -> session.writer().setOnOutcome((_, _) -> outcomes.incrementAndGet()));
 
     press(chip("Walk"), At.MIDDLE);
     move(1, 1);
@@ -865,7 +865,7 @@ class TimeGridMoveTest {
 
     showing = false;
     CountDownLatch told = new CountDownLatch(1);
-    HeadlessFx.run(() -> session.writer().setOnOutcome(_ -> told.countDown()));
+    HeadlessFx.run(() -> session.writer().setOnOutcome((_, _) -> told.countDown()));
     answer.countDown();
     awaitFile("* Walk\n<2024-03-01 Fri 11:00>\n* Run\n<2024-02-29 Thu 15:00>\n");
     HeadlessFx.waitUntil("told", () -> told.getCount() == 0);
@@ -905,7 +905,7 @@ class TimeGridMoveTest {
     String text = "* TODO Walk\nSCHEDULED: <2024-02-29 Thu 10:00>\n";
     open(text, "log.reschedule = \"note\"");
     AtomicInteger outcomes = new AtomicInteger();
-    HeadlessFx.run(() -> session.writer().setOnOutcome(_ -> outcomes.incrementAndGet()));
+    HeadlessFx.run(() -> session.writer().setOnOutcome((_, _) -> outcomes.incrementAndGet()));
 
     drag(chip("Walk"), At.MIDDLE, 1, 1);
 

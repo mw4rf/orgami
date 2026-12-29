@@ -22,12 +22,14 @@ import orgami.app.controls.RunningClockSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.ClockState;
+import orgami.app.model.FileNames;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.views.WriteBanners;
 import orgami.app.work.Background;
 import orgami.app.write.Change;
 import orgami.app.write.ClockChanges;
+import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.PairOutcome;
 import orgami.app.write.SelectedEntry;
@@ -54,6 +56,9 @@ final class ClockActions {
 
   /** What the files say when a clock is to start. */
   private record Found(SelectedEntry entry, List<RunningClock> running) {}
+
+  /** The name of the operation that starts a clock. */
+  private static final String START = "clock-in";
 
   private final MainWindow window;
   private final Session session;
@@ -229,7 +234,7 @@ final class ClockActions {
       return;
     }
     if (found.running().size() > 1) {
-      refuse(found.entry().path(), messages.text("operation.several-running-clocks"));
+      actions.refuse(START, found.entry(), messages.text("operation.several-running-clocks"));
       over.run();
       return;
     }
@@ -316,7 +321,7 @@ final class ClockActions {
                     over.run();
                   } else {
                     // The sheet says it, with the note.
-                    window.banners().clearRefusals(file);
+                    writer.concerning(START, List.of(found.entry()), window.banners()::withdraw);
                   }
                 });
             return;
@@ -340,7 +345,10 @@ final class ClockActions {
               outcome -> {
                 if (!(outcome instanceof PairOutcome.NotMade(Outcome cause, _))
                     || !keepNote(found.entry(), running, answer, cause, over)) {
-                  tell(outcome, running, answer);
+                  writer.concerning(
+                      START,
+                      List.of(found.entry()),
+                      concern -> tell(outcome, running, answer, concern));
                   over.run();
                 }
               });
@@ -409,23 +417,27 @@ final class ClockActions {
   // --- Against the advice of the policy --------------------------------------
 
   /** Another clock may have been started since the refusal. */
-  private void override(Outcome.Finished refused) {
-    if (!refused.operation().equals("clock-in")) {
-      writer.submitOverriding(refused);
+  private void override(Outcome.Finished refused, Concern concern) {
+    if (!refused.operation().equals(START)) {
+      writer.submitOverriding(refused, concern);
       return;
     }
     // One that runs in the same file is seen by the operation itself.
     afterAnotherLook(
         refused.file(),
+        concern,
         running -> running.stream().allMatch(clock -> clock.file().equals(refused.file())),
         over -> {
-          writer.submitOverriding(refused);
+          writer.submitOverriding(refused, concern);
           over.run();
         });
   }
 
   private void afterAnotherLook(
-      Path file, Predicate<List<RunningClock>> condition, Consumer<Runnable> work) {
+      Path file,
+      Concern concern,
+      Predicate<List<RunningClock>> condition,
+      Consumer<Runnable> work) {
     if (busy.get()) {
       return;
     }
@@ -444,7 +456,7 @@ final class ClockActions {
             if (condition.test(running)) {
               work.accept(over);
             } else {
-              refuse(file, messages.text("clock.changed"));
+              refuse(file, messages.text("clock.changed"), concern);
               over.run();
             }
           });
@@ -453,38 +465,35 @@ final class ClockActions {
 
   // --- What the window says --------------------------------------------------
 
-  private void refuse(Path file, String reason) {
+  private void refuse(Path file, String reason, Concern concern) {
     window
         .banners()
-        .show(
-            new Banner(
-                Banner.Tone.REFUSAL,
-                messages.text("write.refused.title", file.getFileName()),
-                reason,
-                Optional.of(file),
-                List.of()));
+        .show(new WriteBanners(messages, this::name, (_, _) -> {}).refused(file, reason, concern));
   }
 
-  private void tell(PairOutcome outcome, RunningClock running, ClockIn.Answer answer) {
+  private void tell(
+      PairOutcome outcome, RunningClock running, ClockIn.Answer answer, Concern concern) {
     switch (outcome) {
-      case PairOutcome.Made _ -> {}
+      case PairOutcome.Made _ -> actions.settled(concern);
       case PairOutcome.NotMade(Outcome cause, Optional<OperationRequests.Pair> overriding) ->
           new WriteBanners(
                   messages,
-                  refused ->
+                  this::name,
+                  (refused, _) ->
                       overriding.ifPresent(pair ->
                           afterAnotherLook(
                               refused.file(),
+                              concern,
                               now -> isStill(now, running),
                               over ->
                                   writer.submitPair(
                                       refused.file(),
                                       _ -> pair,
                                       again -> {
-                                        tell(again, running, answer);
+                                        tell(again, running, answer, concern);
                                         over.run();
                                       }))))
-              .of(cause)
+              .of(cause, concern)
               .ifPresent(window.banners()::show);
       case PairOutcome.HalfMade half ->
           warn(
@@ -502,18 +511,28 @@ final class ClockActions {
 
   private void tellHalfUndone(String operation, PairOutcome.HalfMade half) {
     if (!operation.startsWith("clock-")) {
-      StructureActions.tellHalfUndone(window, messages, half);
+      StructureActions.tellHalfUndone(window, messages, this::name, half);
       return;
     }
     warn(
         messages.text("clock.half-undone.title"),
-        messages.text("clock.half-undone.text", half.first().file().getFileName(), reason(half)));
+        messages.text("clock.half-undone.text", name(half.first().file()), reason(half)));
+  }
+
+  private String name(Path file) {
+    return FileNames.of(session.stateProperty().get().content().roots(), file);
   }
 
   private void warn(String title, String text) {
     window
         .banners()
-        .show(new Banner(Banner.Tone.WARNING, title, text, Optional.empty(), List.of()));
+        .show(
+            new Banner(
+                Banner.Tone.UNCONFIRMED,
+                new Banner.Subject(Banner.Subject.Kind.CLOCK, Optional.empty(), text),
+                title,
+                text,
+                List.of()));
   }
 
   private String title(RunningClock clock) {
@@ -523,7 +542,7 @@ final class ClockActions {
 
   /** Says why the second change was not made, or what is not certain of the first. */
   private String reason(PairOutcome.HalfMade half) {
-    return new WriteBanners(messages, _ -> {})
+    return new WriteBanners(messages, this::name, (_, _) -> {})
         .of(half.second().orElse(half.first()))
         .map(Banner::text)
         .orElse("");

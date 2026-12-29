@@ -1,5 +1,6 @@
 package orgami.app.calendar;
 
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -27,7 +28,7 @@ final class WriterChanges implements DateChanges {
     this.writer = writer;
     this.state = state;
     this.messages = messages;
-    this.banners = new WriteBanners(messages, writer::submitOverriding);
+    this.banners = new WriteBanners(messages, Path::toString, writer::submitOverriding);
   }
 
   @Override

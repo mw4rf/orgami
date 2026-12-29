@@ -1,8 +1,6 @@
 package orgami.app.shell;
 
-import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import javafx.animation.PauseTransition;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -31,9 +29,6 @@ import orgami.engine.view.Views;
  * Application Thread.
  */
 final class ReportActions {
-  /** What the banners of failures are about, so that the next export takes them away. */
-  private static final Path ABOUT = Path.of("report");
-
   private final MainWindow window;
   private final Session session;
   private final Messages messages;
@@ -114,7 +109,7 @@ final class ReportActions {
   }
 
   private void export() {
-    window.banners().clearRefusals(ABOUT);
+    window.banners().clear(Banner.Subject.Kind.REPORT);
     if (session.stateProperty().get().preferences().safety().dryRun()) {
       // Before the user looks for a place in vain. The session asks again.
       show(new ReportOutcome.NotStarted(ReportOutcome.Reason.DRY_RUN));
@@ -148,9 +143,9 @@ final class ReportActions {
           .show(
               new Banner(
                   Banner.Tone.REFUSAL,
+                  Banner.Subject.of(Banner.Subject.Kind.REPORT),
                   texts.outcome(outcome),
                   texts.help(outcome),
-                  Optional.of(ABOUT),
                   List.of()));
     }
   }

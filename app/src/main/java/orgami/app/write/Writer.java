@@ -80,6 +80,8 @@ public final class Writer {
 
   private static final int MAX_INCIDENTS = 50;
 
+  private static final Concern UNDO = Concern.ofFile("undo");
+
   /** The part of the session that writes needs. */
   public interface Host {
     /** Runs something on the thread of the session. */
@@ -196,7 +198,7 @@ public final class Writer {
           answer.accept(false);
         }
       };
-  private Consumer<Outcome> listener = _ -> {};
+  private BiConsumer<Outcome, Concern> listener = (_, _) -> {};
   private BiConsumer<String, PairOutcome.HalfMade> onHalfUndone = (_, _) -> {};
   private Consumer<PartsOutcome.PartlyMade> onPartlyUndone = _ -> {};
 
@@ -244,8 +246,11 @@ public final class Writer {
     this.prompt = prompt;
   }
 
-  /** Sets what tells the user what became of each change, undo and redo. */
-  public void setOnOutcome(Consumer<Outcome> listener) {
+  /**
+   * Sets what tells the user what became of each change, undo and redo, and what it was for. Those
+   * of a command on several entries, and two that go together, are told as changes of their files.
+   */
+  public void setOnOutcome(BiConsumer<Outcome, Concern> listener) {
     this.listener = listener;
   }
 
@@ -313,7 +318,7 @@ public final class Writer {
     host.post(() -> {
       if (target.isEmpty()) {
         Outcome closed = new Blocked(changes.getFirst().entry().path(), Obstacle.CLOSED);
-        tell(closed);
+        tell(closed, concern(changes.getFirst()));
         Platform.runLater(() -> done.accept(List.of(closed)));
         return;
       }
@@ -322,13 +327,21 @@ public final class Writer {
     });
   }
 
+  /** Says what a change of some entries is for, on the JavaFX Application Thread. */
+  public void concerning(String operation, List<SelectedEntry> entries, Consumer<Concern> then) {
+    host.post(() -> {
+      Concern concern = Concern.of(operation, entries);
+      Platform.runLater(() -> then.accept(concern));
+    });
+  }
+
   /** Writes what the policy has refused, once the user has decided so. */
-  public void submitOverriding(Finished refused) {
+  public void submitOverriding(Finished refused, Concern concern) {
     write(
         refused.operation(),
         refused.file(),
         refused.overriding().orElseThrow(),
-        outcome -> Platform.runLater(() -> listener.accept(outcome)));
+        outcome -> Platform.runLater(() -> listener.accept(outcome, concern)));
   }
 
   /**
@@ -1070,7 +1083,7 @@ public final class Writer {
     }
     host.catchUp();
     if (stopped.isEmpty()) {
-      parts.writes.forEach(write -> Platform.runLater(() -> listener.accept(write)));
+      parts.writes.forEach(write -> tellAlone(write));
       return new PartsOutcome.Made(List.copyOf(parts.writes));
     }
     host.rescan();
@@ -1133,7 +1146,7 @@ public final class Writer {
         why -> {
           push(from, step);
           showSteps();
-          tell(new Blocked(left.getFirst().token().file(), why));
+          tell(new Blocked(left.getFirst().token().file(), why), UNDO);
           ended();
         });
   }
@@ -1430,7 +1443,7 @@ public final class Writer {
 
   /** Asks what the operation wants to know, one question after the other, then submits it. */
   private void prepare(Batch batch, Change change, Answers answers) {
-    if (isBlocked(batch, change.entry().path())) {
+    if (isBlocked(batch, change)) {
       return;
     }
     try {
@@ -1439,6 +1452,7 @@ public final class Writer {
       if (clock.isPresent()) {
         finish(
             batch,
+            change,
             new Finished(operation.name(), change.entry().path(), clock.get(), Optional.empty()));
         return;
       }
@@ -1453,7 +1467,7 @@ public final class Writer {
         Platform.runLater(() -> ask(batch, change, answers, question.get()));
       }
     } catch (RuntimeException e) {
-      finish(batch, defect(change.entry().path(), e));
+      finish(batch, change, defect(change.entry().path(), e));
     }
   }
 
@@ -1468,7 +1482,7 @@ public final class Writer {
                     if (yes) {
                       prepare(batch, change, answers.goingFar());
                     } else {
-                      finish(batch, new GivenUp(true));
+                      finish(batch, change, new GivenUp(true));
                     }
                   }));
       case NOTE, STATE_NOTE, CLOSING_NOTE, SCHEDULE_NOTE, DEADLINE_NOTE, REFILE_NOTE, CLOCK_NOTE ->
@@ -1480,7 +1494,7 @@ public final class Writer {
                     if (note.isPresent()) {
                       sendNote(batch, change, answers.with(note.get()), question, false);
                     } else {
-                      finish(batch, new GivenUp(false));
+                      finish(batch, change, new GivenUp(false));
                     }
                   }));
       // Whoever starts a clock says what becomes of the other: this one has started since.
@@ -1517,7 +1531,7 @@ public final class Writer {
   /** Ends a change; one that is refused with a note goes back to the user, note included. */
   private void end(Batch batch, Change change, Optional<Typed> typed, Outcome outcome) {
     if (typed.isEmpty() || !outcome.isRefusal()) {
-      finish(batch, outcome);
+      finish(batch, change, outcome);
       return;
     }
     settle(outcome);
@@ -1531,7 +1545,7 @@ public final class Writer {
             again ->
                 host.post(() -> {
                   if (again.isEmpty()) {
-                    finish(batch, new GivenUp(false));
+                    finish(batch, change, new GivenUp(false));
                     return;
                   }
                   if (batch.history == history) {
@@ -1562,9 +1576,9 @@ public final class Writer {
   }
 
   /** Ends a batch that cannot go on. */
-  private boolean isBlocked(Batch batch, Path file) {
+  private boolean isBlocked(Batch batch, Change change) {
     Optional<Obstacle> blocked = blocking(batch);
-    blocked.ifPresent(reason -> finish(batch, new Blocked(file, reason)));
+    blocked.ifPresent(reason -> finish(batch, change, new Blocked(change.entry().path(), reason)));
     return blocked.isPresent();
   }
 
@@ -1638,18 +1652,43 @@ public final class Writer {
         Optional.empty());
   }
 
-  private void finish(Batch batch, Outcome outcome) {
+  private void finish(Batch batch, Change change, Outcome outcome) {
     batch.outcomes.add(outcome);
     if (!outcome.goesOn()) {
       batch.changes.clear();
     }
-    tell(outcome);
+    if (outcome instanceof GivenUp) {
+      tell(outcome);
+    } else {
+      tell(outcome, concern(change));
+    }
     next(batch);
   }
 
   private void tell(Outcome outcome) {
     settle(outcome);
-    Platform.runLater(() -> listener.accept(outcome));
+    tellAlone(outcome);
+  }
+
+  private void tellAlone(Outcome outcome) {
+    String operation = outcome instanceof Finished finished ? finished.operation() : "";
+    Platform.runLater(() -> listener.accept(outcome, Concern.ofFile(operation)));
+  }
+
+  private void tell(Outcome outcome, Concern concern) {
+    settle(outcome);
+    Platform.runLater(() -> listener.accept(outcome, concern));
+  }
+
+  /** An operation that cannot even be made has no name. */
+  private static Concern concern(Change change) {
+    String operation;
+    try {
+      operation = change.operation().apply(Answers.NONE).name();
+    } catch (RuntimeException e) {
+      operation = "";
+    }
+    return Concern.of(operation, List.of(change.entry()));
   }
 
   /**
@@ -1745,7 +1784,7 @@ public final class Writer {
     Optional<Obstacle> blocked =
         target.get().preferences().safety().dryRun() ? Optional.of(Obstacle.DRY_RUN) : obstacle;
     if (blocked.isPresent()) {
-      tell(new Blocked(file, blocked.get()));
+      tell(new Blocked(file, blocked.get()), UNDO);
       return;
     }
     if (step.units().size() > 1) {
@@ -1782,7 +1821,7 @@ public final class Writer {
         why -> {
           push(from, step);
           showSteps();
-          tell(new Blocked(file, why));
+          tell(new Blocked(file, why), UNDO);
           ended();
         });
   }
@@ -1852,7 +1891,7 @@ public final class Writer {
         why -> {
           push(from, step);
           showSteps();
-          tell(new Blocked(first.file(), why));
+          tell(new Blocked(first.file(), why), UNDO);
           ended();
         });
   }

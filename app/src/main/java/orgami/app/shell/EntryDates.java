@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -16,7 +17,6 @@ import orgami.app.controls.DateTimePopover.Kind;
 import orgami.app.controls.DateTimePopover.Removed;
 import orgami.app.controls.DateTimePopover.Request;
 import orgami.app.i18n.Messages;
-import orgami.app.model.Banner;
 import orgami.app.model.DateWords;
 import orgami.app.session.SessionState;
 import orgami.app.views.ReadOnlyTexts;
@@ -44,17 +44,23 @@ final class EntryDates implements DateEditor, DatePicker {
   private final Messages messages;
   private final Supplier<SessionState> state;
   private final Consumer<List<Change>> submitter;
+  private final BiConsumer<SelectedEntry, String> refuser;
   private final ReadOnlyBooleanWrapper open = new ReadOnlyBooleanWrapper(this, "open");
 
+  /**
+   * @param refuser says why an entry cannot be changed
+   */
   EntryDates(
       MainWindow window,
       Messages messages,
       Supplier<SessionState> state,
-      Consumer<List<Change>> submitter) {
+      Consumer<List<Change>> submitter,
+      BiConsumer<SelectedEntry, String> refuser) {
     this.window = window;
     this.messages = messages;
     this.state = state;
     this.submitter = submitter;
+    this.refuser = refuser;
   }
 
   /** Whether the user is changing a date. */
@@ -146,23 +152,11 @@ final class EntryDates implements DateEditor, DatePicker {
                           + ReadOnlyTexts.text(one, messages))
                   .findFirst();
       if (reason.isPresent()) {
-        refuse(entry, reason.get());
+        refuser.accept(entry, reason.get());
         return true;
       }
     }
     return false;
-  }
-
-  private void refuse(SelectedEntry entry, String reason) {
-    window
-        .banners()
-        .show(
-            new Banner(
-                Banner.Tone.REFUSAL,
-                messages.text("write.refused.title", entry.path().getFileName()),
-                reason,
-                Optional.of(entry.path()),
-                List.of()));
   }
 
   private void editPlanned(List<SelectedEntry> entries, PlanningKeyword which, Node place) {
@@ -206,7 +200,7 @@ final class EntryDates implements DateEditor, DatePicker {
     Optional<OrgTimestamp> old = OrgTimestamp.parse(target.written());
     Optional<DateStamp> stamp = old.flatMap(DateChanges::stamp);
     if (stamp.isEmpty()) {
-      refuse(entry, messages.text("operation.unusual-timestamp"));
+      refuser.accept(entry, messages.text("operation.unusual-timestamp"));
       return;
     }
     String remark =

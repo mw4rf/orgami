@@ -593,6 +593,124 @@ class RequirementsTest {
     giveUp();
   }
 
+  /** Has every write refused for a reason, or none if it is empty. */
+  private void refuseFor(AtomicReference<String> reason) {
+    files.policy =
+        _ ->
+            (_, _) ->
+                reason.get().isEmpty()
+                    ? new WritePolicy.Answer.Allow()
+                    : new WritePolicy.Answer.Refuse(
+                        new WritePolicy.Reason("emacs.locked", reason.get()));
+  }
+
+  /** Asks for a state, with an effort. */
+  private void ask(String title, String state, String effort) {
+    effortAskedFor(title, state);
+    window.write("Effort", effort);
+    accept();
+    awaitNoSheet();
+  }
+
+  private List<Banner> refusals() {
+    return fx(() ->
+        window.window.banners().keptProperty().get().stream()
+            .filter(banner -> banner.tone() == Banner.Tone.REFUSAL)
+            .toList());
+  }
+
+  private void awaitRefusals(String... abouts) {
+    HeadlessFx.waitUntil(
+        "refusals of " + List.of(abouts),
+        () -> refusals().stream().map(Banner::about).toList().equals(List.of(abouts)));
+    HeadlessFx.awaitLayout(window.scene);
+  }
+
+  private void writeAnyway(Banner banner) {
+    HeadlessFx.run(banner.actions().getFirst().run());
+  }
+
+  private static final String WITH_PROPERTIES = "”: change of state with its properties";
+
+  @ParameterizedTest
+  @ValueSource(strings = {"x", "y"})
+  void aChangeThatIsRefusedAgainIsOfferedOnceWithTheLastValues(String second) {
+    AtomicReference<String> reason = new AtomicReference<>("x");
+    refuseFor(reason);
+    open(TASK, wanted("DONE", "Effort") + EFFORT);
+    ask("A", "DONE", "2h");
+    awaitRefusals("“A" + WITH_PROPERTIES);
+    Banner first = refusals().getFirst();
+    reason.set(second);
+    assertEquals("2:00", effortAskedFor("A", "DONE"));
+    window.write("Effort", "1h");
+    accept();
+    HeadlessFx.waitUntil("again", () -> !refusals().isEmpty() && refusals().getFirst() != first);
+    awaitRefusals("“A" + WITH_PROPERTIES);
+    writeAnyway(refusals().getFirst());
+    window.awaitFile(TASK_DONE);
+    awaitRefusals();
+  }
+
+  /** A state that wants nothing is refused under another name of its operation. */
+  @Test
+  void ofTwoStatesThatWereRefusedTheLastOneIsOffered() {
+    String input = "#+TODO: TODO HOLD | DONE\n* TODO A\n";
+    refuseFor(new AtomicReference<>("x"));
+    open(input, wanted("DONE", "Effort") + EFFORT);
+    window.select("A");
+    window.choose("State", "HOLD");
+    awaitRefusals("“A”: change of state");
+    ask("A", "DONE", "1h");
+    awaitRefusals("“A" + WITH_PROPERTIES);
+    window.choose("State", "HOLD");
+    awaitRefusals("“A”: change of state");
+    writeAnyway(refusals().getFirst());
+    window.awaitFile(input.replace("TODO A", "HOLD A"));
+    awaitRefusals();
+  }
+
+  @Test
+  void aRefusedStateIsSettledByAnyLaterChangeOfItsEntry() {
+    AtomicReference<String> reason = new AtomicReference<>("x");
+    refuseFor(reason);
+    open(TASK, wanted("DONE", "Effort") + EFFORT);
+    ask("A", "DONE", "1h");
+    ask("B", "DONE", "2h");
+    awaitRefusals("“B" + WITH_PROPERTIES, "“A" + WITH_PROPERTIES);
+    reason.set("");
+    ask("A", "DONE", "1h");
+    window.awaitFile(TASK_DONE);
+    awaitRefusals("“B" + WITH_PROPERTIES);
+    HeadlessFx.waitUntil("shown", () -> window.keyword("A").equals("DONE"));
+    window.select("B");
+    window.run(CommandId.TOGGLE_ARCHIVE_TAG);
+    awaitRefusals();
+    assertTrue(files.read(window.file).startsWith(TASK_DONE.replace("* TODO B\n", "")));
+  }
+
+  @Test
+  void theValuesOfARefusalStayWhenThoseOfAnotherEntryAreWritten() {
+    refuseFor(new AtomicReference<>("x"));
+    open(TASK, wanted("DONE", "Effort") + EFFORT);
+    ask("A", "DONE", "1h");
+    awaitRefusals("“A" + WITH_PROPERTIES);
+    ask("B", "DONE", "2h");
+    awaitRefusals("“B" + WITH_PROPERTIES, "“A" + WITH_PROPERTIES);
+    writeAnyway(refusals().getLast());
+    window.awaitFile(TASK_DONE);
+    awaitRefusals("“B" + WITH_PROPERTIES);
+    HeadlessFx.waitUntil("shown", () -> window.keyword("A").equals("DONE"));
+    // What the sheet offers is what the banner would write.
+    assertEquals("2:00", effortAskedFor("B", "DONE"));
+    giveUp();
+    awaitRefusals("“B" + WITH_PROPERTIES);
+    writeAnyway(refusals().getFirst());
+    window.awaitFile(
+        TASK_DONE.replace("* TODO B\n", "* DONE B\n:PROPERTIES:\n:Effort:   2:00\n:END:\n"));
+    awaitRefusals();
+  }
+
   // --- Several entries ---------------------------------------------------------------
 
   /** As before: one write and one step for each entry; a no concerns one entry. */

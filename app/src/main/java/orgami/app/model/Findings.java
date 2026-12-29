@@ -31,10 +31,11 @@ public record Findings(List<Group> groups) {
   public static final Findings EMPTY = new Findings(List.of());
 
   /**
-   * What is found: first what keeps files from being read or changed, then what the engine says
-   * ({@link Diagnostic.Kind}, in its order).
+   * What is found: first the changes that the user asked for in vain, then what keeps files from
+   * being read or changed, then what the engine says ({@link Diagnostic.Kind}, in its order).
    */
   public enum Kind {
+    NOT_MADE,
     FOLDER,
     UNREADABLE,
     READ_ONLY,
@@ -84,11 +85,14 @@ public record Findings(List<Group> groups) {
 
   public record InPreferences(int line) implements Target {}
 
+  /** Nothing in a file: the text says all. */
+  public record Nowhere() implements Target {}
+
   /**
    * One finding.
    *
    * @param text the title of the entry, or what is wrong
-   * @param place the file and the line
+   * @param place the file and the line, or why something was not done
    */
   public record Finding(Kind kind, String text, String place, Target target) {
     /** Describes the place only. */
@@ -119,13 +123,18 @@ public record Findings(List<Group> groups) {
     return groups.stream().mapToInt(group -> group.findings().size()).sum();
   }
 
-  /** Returns how many findings a state has, without making them. */
-  public static int count(SessionState state) {
+  /**
+   * Returns how many findings a state has, without making them.
+   *
+   * @param kept as in {@link #of}
+   */
+  public static int count(SessionState state, List<Banner> kept) {
     int readOnly =
         state.content().files().values().stream()
             .mapToInt(file -> (int) unexpected(file).count())
             .sum();
-    return state.content().problems().size()
+    return kept.size()
+        + state.content().problems().size()
         + readOnly
         + state.preferenceProblems().size()
         + state.content().diagnostics().size();
@@ -140,12 +149,30 @@ public record Findings(List<Group> groups) {
   /**
    * Makes the findings of a state. Not on the JavaFX Application Thread: titles are parsed here.
    *
+   * @param kept what was refused or is not certain, and that the user has not closed
    * @param words says why a file cannot be written
    */
   public static Findings of(
-      SessionState state, Messages messages, Function<ReadOnlyReason, String> words) {
+      SessionState state,
+      List<Banner> kept,
+      Messages messages,
+      Function<ReadOnlyReason, String> words) {
     Background.requireBackground();
     Map<Kind, List<Finding>> found = new EnumMap<>(Kind.class);
+    for (Banner banner : kept) {
+      add(
+          found,
+          new Finding(
+              Kind.NOT_MADE,
+              banner.title(),
+              banner.about().isEmpty() ? banner.text() : banner.about() + "\n" + banner.text(),
+              banner
+                  .subject()
+                  .file()
+                  .filter(state.content().files()::containsKey)
+                  .<Target>map(file -> new InFile(file, OptionalInt.empty()))
+                  .orElseGet(Nowhere::new)));
+    }
     for (ScanProblem problem : state.content().problems()) {
       String key =
           switch (problem.kind()) {

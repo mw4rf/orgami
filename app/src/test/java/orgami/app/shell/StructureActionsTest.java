@@ -1021,7 +1021,7 @@ class StructureActionsTest {
     at.run(CommandId.DELETE_ENTRY);
     awaitSheet(ConfirmSheet.class);
     at.press("delete.yes");
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("1 of 2 entries were changed", banner.title());
     assertEquals(
         "Done: a.org. Not done, or not entirely: b.org.\n"
@@ -1035,6 +1035,47 @@ class StructureActionsTest {
     awaitOver();
     at.run(CommandId.UNDO);
     at.awaitFile(THREE);
+  }
+
+  /** What was stopped is never pushed out, and two files of one name are told apart. */
+  @Test
+  void whatIsStoppedOnTheWayStaysAndNamesTheFolders() {
+    Path other = files.write("other/a.org", "* C\n* D\n");
+    Path own = files.root().resolve("a.org");
+    files.policy =
+        _ ->
+            (path, _) ->
+                path.equals(other) && files.read(own).equals("* A\n* B\n")
+                    ? new WritePolicy.Answer.Refuse(
+                        new WritePolicy.Reason("emacs.locked", "/x/.#a.org"))
+                    : new WritePolicy.Answer.Allow();
+    open(THREE, "[workspace]\nroots = [\"" + files.root() + "\", \"" + other.getParent() + "\"]\n");
+    selectAll("Walk", "C");
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    at.press("delete.yes");
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
+    String folder = files.root().getFileName().toString();
+    assertTrue(
+        banner
+            .text()
+            .startsWith("Done: " + folder + "/a.org. Not done, or not entirely: other/a.org.\n"),
+        banner.text());
+    assertEquals("“Walk and 1 other”: deletion of an entry", banner.about());
+    HeadlessFx.run(() -> {
+      for (String title : List.of("one", "two", "three")) {
+        at.window
+            .banners()
+            .show(
+                new Banner(
+                    Banner.Tone.WARNING,
+                    new Banner.Subject(Banner.Subject.Kind.WRITE, Optional.empty(), title),
+                    title,
+                    "",
+                    List.of()));
+      }
+    });
+    assertTrue(at.banners().contains(banner));
   }
 
   /** One of the incidents of the diagnostics, in codes only. */
@@ -1305,7 +1346,7 @@ class StructureActionsTest {
                 Optional.empty()));
     assertEquals(
         messages.text("move.half.uncertain.title"), StructureActions.partlyTitle(messages, partly));
-    String reason = new WriteBanners(messages, _ -> {}).reason(partly.cause());
+    String reason = new WriteBanners(messages, Path::toString, (_, _) -> {}).reason(partly.cause());
     assertEquals(
         messages.text("write.unconfirmed.step.flush", "/x/b.org")
             + " "
@@ -1314,7 +1355,8 @@ class StructureActionsTest {
     // Nothing is said of an undo, which may have nothing to take back.
     assertEquals(
         messages.text("move.half.uncertain", "b.org", "a.org", reason),
-        StructureActions.partlyText(messages, partly, reason));
+        StructureActions.partlyText(
+            messages, file -> file.getFileName().toString(), partly, reason));
   }
 
   @ParameterizedTest
@@ -1488,7 +1530,7 @@ class StructureActionsTest {
     at.select("Walk");
     at.run(CommandId.REFILE);
     refileTo("b.org plan");
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("The entry is in two files", banner.title());
     assertEquals(
         "It was added to b.org, and could not be removed from a.org. Undo removes the copy. Why:"
@@ -1512,7 +1554,7 @@ class StructureActionsTest {
     at.run(CommandId.ARCHIVE);
     awaitSheet(ConfirmSheet.class);
     at.press("archive.new.yes");
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertTrue(banner.text().contains("Undo cannot remove the copy"), banner.text());
     at.assertFile(THREE);
     assertTrue(files.read(files.root().resolve("a.org_archive")).contains("* Walk\n"));
@@ -1539,7 +1581,7 @@ class StructureActionsTest {
     awaitOver();
     armed.set(true);
     at.run(CommandId.UNDO);
-    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    Banner banner = awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("The entry is in two files", banner.title());
     assertEquals(
         "a.org was changed and b.org was not. Why: Emacs has unsaved changes to this file:"
@@ -1672,7 +1714,7 @@ class StructureActionsTest {
     awaitSheet(ConfirmSheet.class);
     Snapshots.save("delete-several" + suffix, at.scene);
     at.press("delete.yes");
-    awaitBanner(Banner.Tone.WARNING);
+    awaitBanner(Banner.Tone.UNCONFIRMED);
     HeadlessFx.awaitLayout(at.scene);
     Snapshots.save("structure-partly" + suffix, at.scene);
   }

@@ -88,7 +88,7 @@ public final class RefileTargets {
     for (EntryInfo heading : headings) {
       if (!StructureChanges.isWithin(Optional.of(heading), moved)) {
         List<String> steps = new ArrayList<>();
-        steps.add(CapturePlaces.name(content.roots(), heading.file().path()));
+        steps.add(FileNames.of(content.roots(), heading.file().path()));
         steps.addAll(heading.outlinePath());
         steps.add(heading.title());
         String name = String.join(CapturePlaces.STEP, steps);

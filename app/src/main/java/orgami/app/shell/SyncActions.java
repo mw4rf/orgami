@@ -1,10 +1,8 @@
 package orgami.app.shell;
 
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -27,9 +25,6 @@ import orgami.app.views.SyncTexts;
  * Application Thread.
  */
 final class SyncActions {
-  /** What the banners of failures are about, so that the next synchronisation takes them away. */
-  private static final Path ABOUT = Path.of("git");
-
   private final MainWindow window;
   private final Session session;
   private final Messages messages;
@@ -80,7 +75,7 @@ final class SyncActions {
 
   private void follow(SyncState before, SyncState after) {
     if (before.running().isEmpty() && after.running().isPresent()) {
-      window.banners().clearRefusals(ABOUT);
+      window.banners().clear(Banner.Subject.Kind.SYNC);
     }
     if (!before.records().equals(after.records())) {
       SyncRecord last = after.records().getFirst();
@@ -90,9 +85,9 @@ final class SyncActions {
             .show(
                 new Banner(
                     Banner.Tone.REFUSAL,
+                    Banner.Subject.of(Banner.Subject.Kind.SYNC),
                     texts.outcome(last),
                     texts.help(last),
-                    Optional.of(ABOUT),
                     List.of(
                         new Banner.Action(
                             messages.text(CommandId.SHOW_SYNC_LOG.messageKey()),

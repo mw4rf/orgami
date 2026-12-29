@@ -4,7 +4,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -59,7 +58,7 @@ public final class CapturePlaces {
       if (!file.readOnlyReasons().isEmpty() || outline.isEmpty()) {
         continue;
       }
-      String name = name(content.roots(), file.path());
+      String name = FileNames.of(content.roots(), file.path());
       known.add(new Known(new CapturePlace(file.path(), List.of()), name));
       addHeadings(outline.get(), name, known);
     }
@@ -107,27 +106,12 @@ public final class CapturePlaces {
     return titles.stream().map(title -> title.toLowerCase(Locale.ROOT)).toList();
   }
 
-  /**
-   * Returns the path of a file in its folder, after the name of the folder if there are several.
-   */
-  static String name(List<Path> roots, Path file) {
-    return roots.stream()
-        .filter(file::startsWith)
-        .max(Comparator.comparingInt(Path::getNameCount))
-        .map(root -> {
-          String path = root.relativize(file).toString();
-          return roots.size() > 1 && root.getFileName() != null
-              ? root.getFileName().resolve(path).toString()
-              : path;
-        })
-        .orElseGet(file::toString);
-  }
-
   /** Returns what to show for a place, known or not. */
   public String name(CapturePlace place) {
     return String.join(
         STEP,
-        Stream.concat(Stream.of(name(roots, place.file())), place.titles().stream()).toList());
+        Stream.concat(Stream.of(FileNames.of(roots, place.file())), place.titles().stream())
+            .toList());
   }
 
   /** Whether an entry can go there. */

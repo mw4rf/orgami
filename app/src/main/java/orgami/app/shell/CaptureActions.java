@@ -11,6 +11,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.CapturePlaces;
+import orgami.app.model.FileNames;
 import orgami.app.model.TypedDates;
 import orgami.app.session.SessionState;
 import orgami.app.views.CaptureSheet;
@@ -49,6 +50,9 @@ final class CaptureActions {
     Optional<Path> shownFile();
 
     void show(Path file);
+
+    /** Something was written that nobody else is told of. */
+    void wrote(Outcome.Finished finished);
   }
 
   private final MainWindow window;
@@ -105,7 +109,11 @@ final class CaptureActions {
     this.messages = messages;
     this.surroundings = surroundings;
     // The sheet has a button of its own to write anyway.
-    this.banners = new WriteBanners(messages, _ -> {});
+    this.banners =
+        new WriteBanners(
+            messages,
+            file -> FileNames.of(surroundings.state().content().roots(), file),
+            (_, _) -> {});
     this.slot = background.slot();
   }
 
@@ -394,7 +402,7 @@ final class CaptureActions {
   }
 
   private void tell(Outcome.Finished finished) {
-    window.banners().clearRefusals(finished.file());
+    surroundings.wrote(finished);
     window
         .banners()
         .show(
@@ -403,11 +411,11 @@ final class CaptureActions {
                 .orElseGet(() ->
                     new Banner(
                         Banner.Tone.INFORMATION,
+                        Banner.Subject.of(Banner.Subject.Kind.CAPTURE, finished.file()),
                         messages.text(
                             "capture.done",
                             places.name(new CapturePlace(finished.file(), List.of()))),
                         "",
-                        Optional.of(finished.file()),
                         List.of(
                             new Banner.Action(
                                 messages.text("capture.show"),

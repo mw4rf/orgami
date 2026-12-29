@@ -12,6 +12,7 @@ import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -30,6 +31,7 @@ import orgami.app.controls.RefileSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
+import orgami.app.model.FileNames;
 import orgami.app.model.RefileTargets;
 import orgami.app.model.RefileTargets.Target;
 import orgami.app.session.Session;
@@ -38,6 +40,7 @@ import orgami.app.views.InspectorPane;
 import orgami.app.views.WriteBanners;
 import orgami.app.work.Background;
 import orgami.app.write.ClockChanges;
+import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.PairOutcome;
 import orgami.app.write.Part;
@@ -280,10 +283,15 @@ final class StructureActions {
       Optional<Run> run = Run.of(entries.stream().map(SelectedEntry::info).toList());
       if (run.isEmpty()) {
         // They were neighbours when the command was enabled.
-        say(
-            Banner.Tone.REFUSAL,
-            messages.text("structure.apart.title"),
-            messages.text("structure.apart.text"));
+        writer.concerning(
+            operation.name(),
+            entries,
+            concern ->
+                say(
+                    Banner.Tone.REFUSAL,
+                    messages.text("structure.apart.title"),
+                    messages.text("structure.apart.text"),
+                    concern));
         over.run();
         return;
       }
@@ -296,7 +304,12 @@ final class StructureActions {
     inBackground(
         () -> StructureChanges.each(entries, _ -> operation, order),
         over,
-        parts -> submit(parts, false, writes -> reveal(entries, step, writes), over));
+        parts ->
+            writer.concerning(
+                operation.name(),
+                entries,
+                concern ->
+                    submit(parts, concern, false, writes -> reveal(entries, step, writes), over)));
   }
 
   private void reveal(List<SelectedEntry> entries, int step, List<Outcome.Finished> writes) {
@@ -320,7 +333,11 @@ final class StructureActions {
    * @param made receives the writes if all of them were made
    */
   private void submit(
-      List<Part> parts, boolean overriding, Consumer<List<Outcome.Finished>> made, Runnable over) {
+      List<Part> parts,
+      Concern concern,
+      boolean overriding,
+      Consumer<List<Outcome.Finished>> made,
+      Runnable over) {
     writer.submitParts(
         parts,
         overriding,
@@ -330,8 +347,9 @@ final class StructureActions {
           }
           tell(
               outcome,
+              concern,
               // Something else may be under way by then.
-              () -> writer.alone(release -> submit(parts, true, made, release)));
+              () -> writer.alone(release -> submit(parts, concern, true, made, release)));
           over.run();
         });
   }
@@ -340,8 +358,9 @@ final class StructureActions {
 
   /** What is in the files after all stays selected. */
   private void leave(
-      List<SelectedEntry> entries, List<Part> parts, boolean overriding, Runnable over) {
-    leave(entries, parts, overriding, _ -> false, over);
+      String operation, List<SelectedEntry> entries, List<Part> parts, Runnable over) {
+    writer.concerning(
+        operation, entries, concern -> leave(concern, entries, parts, false, _ -> false, over));
   }
 
   /**
@@ -349,6 +368,7 @@ final class StructureActions {
    *     to {@code over}
    */
   private void leave(
+      Concern concern,
       List<SelectedEntry> entries,
       List<Part> parts,
       boolean overriding,
@@ -367,7 +387,12 @@ final class StructureActions {
             list.keepSelected();
           }
           if (!instead.test(outcome)) {
-            tell(outcome, () -> writer.alone(release -> leave(entries, parts, true, release)));
+            tell(
+                outcome,
+                concern,
+                () ->
+                    writer.alone(
+                        release -> leave(concern, entries, parts, true, _ -> false, release)));
             over.run();
           }
         });
@@ -405,7 +430,7 @@ final class StructureActions {
                   inBackground(
                       () -> StructureChanges.delete(now),
                       over,
-                      parts -> leave(now, parts, false, over));
+                      parts -> leave("delete-subtree", now, parts, over));
                 } else {
                   delete(now, over);
                 }
@@ -444,7 +469,7 @@ final class StructureActions {
           boolean obstructed =
               filing.parts().stream().anyMatch(part -> part.obstacle().isPresent());
           if (obstructed || agreed.containsAll(filing.creates())) {
-            leave(entries, filing.parts(), false, over);
+            leave("archive-in-file", entries, filing.parts(), over);
           } else {
             confirmNewArchives(entries, filing.creates(), over);
           }
@@ -551,12 +576,17 @@ final class StructureActions {
         () -> StructureChanges.refile(entries, heading, note),
         over,
         parts ->
-            leave(
+            writer.concerning(
+                "refile-entry",
                 entries,
-                parts,
-                overriding,
-                outcome -> keepNote(entries, heading, note, outcome, over),
-                over));
+                concern ->
+                    leave(
+                        concern,
+                        entries,
+                        parts,
+                        overriding,
+                        outcome -> keepNote(entries, heading, note, outcome, over),
+                        over)));
   }
 
   /**
@@ -644,29 +674,39 @@ final class StructureActions {
     return String.join("\n", lines);
   }
 
-  private static String names(Collection<Path> files) {
-    return files.stream()
-        .map(file -> file.getFileName().toString())
-        .distinct()
-        .collect(Collectors.joining(", "));
+  private String name(Path file) {
+    return FileNames.of(state().content().roots(), file);
+  }
+
+  private String names(Collection<Path> files) {
+    return names(files, this::name);
+  }
+
+  private static String names(Collection<Path> files, Function<Path, String> name) {
+    return files.stream().map(name).distinct().collect(Collectors.joining(", "));
   }
 
   /**
+   * @param concern what was asked for
    * @param overriding does it against the advice of the policy
    */
-  private void tell(PartsOutcome outcome, Runnable overriding) {
-    WriteBanners banners = new WriteBanners(messages, _ -> overriding.run());
+  private void tell(PartsOutcome outcome, Concern concern, Runnable overriding) {
+    WriteBanners banners = new WriteBanners(messages, this::name, (_, _) -> overriding.run());
     switch (outcome) {
-      case PartsOutcome.Made _ -> {}
+      case PartsOutcome.Made _ -> actions.settled(concern);
       case PartsOutcome.Rehearsed(List<Outcome.Rehearsed> previews) ->
           previews.forEach(actions::tell);
       case PartsOutcome.NotMade(List<Outcome> causes, boolean overridable) ->
-          banners.notMade(causes, overridable).ifPresent(window.banners()::show);
-      case PartsOutcome.PartlyMade partly ->
-          say(
-              Banner.Tone.WARNING,
-              partlyTitle(messages, partly),
-              partlyText(messages, partly, banners.reason(partly.cause())));
+          banners.notMade(causes, concern, overridable).ifPresent(window.banners()::show);
+      case PartsOutcome.PartlyMade partly -> {
+        // The writer has told nobody of them.
+        partly.writes().forEach(write -> actions.wrote(write, Concern.ofFile(write.operation())));
+        say(
+            Banner.Tone.UNCONFIRMED,
+            partlyTitle(messages, partly),
+            partlyText(messages, this::name, partly, banners.reason(partly.cause())),
+            concern);
+      }
     }
   }
 
@@ -684,20 +724,26 @@ final class StructureActions {
   }
 
   /** Says what was done and what was not, and whether Undo takes it back. */
-  static String partlyText(Messages messages, PartsOutcome.PartlyMade partly, String reason) {
+  static String partlyText(
+      Messages messages,
+      Function<Path, String> name,
+      PartsOutcome.PartlyMade partly,
+      String reason) {
     List<String> lines = new ArrayList<>();
     if (!partly.writes().isEmpty()) {
       lines.add(
           partly.done().isEmpty()
-              ? messages.text("structure.partly.left", names(partly.left()))
+              ? messages.text("structure.partly.left", names(partly.left(), name))
               : messages.text(
-                  "structure.partly.files", names(partly.done()), names(partly.left())));
+                  "structure.partly.files",
+                  names(partly.done(), name),
+                  names(partly.left(), name)));
     }
     String undo =
         messages.text(partly.undoable() ? "structure.partly.undo" : "structure.partly.no-undo");
     if (partly.stopped() instanceof PairOutcome.HalfMade(var first, var second)) {
-      String to = first.file().getFileName().toString();
-      String from = partly.left().getFirst().getFileName().toString();
+      String to = name.apply(first.file());
+      String from = name.apply(partly.left().getFirst());
       if (second.isEmpty()) {
         lines.add(messages.text("move.half.uncertain", to, from, reason));
         if (partly.writes().isEmpty()) {
@@ -716,40 +762,56 @@ final class StructureActions {
   }
 
   private void tellPartlyUndone(PartsOutcome.PartlyMade partly) {
-    String reason = new WriteBanners(messages, _ -> {}).reason(partly.cause());
+    String reason = new WriteBanners(messages, this::name, (_, _) -> {}).reason(partly.cause());
     say(
-        Banner.Tone.WARNING,
+        Banner.Tone.UNCONFIRMED,
         messages.text("structure.half-undone.title"),
         partly.done().isEmpty()
             ? messages.text("structure.half-undone.none", names(partly.left()), reason)
             : messages.text(
-                "structure.half-undone.text", names(partly.done()), names(partly.left()), reason));
+                "structure.half-undone.text", names(partly.done()), names(partly.left()), reason),
+        Concern.ofFile("undo"));
   }
 
   /** Says that an entry that went to another file is in both after an undo, or a redo. */
-  static void tellHalfUndone(MainWindow window, Messages messages, PairOutcome.HalfMade half) {
-    Path changed = half.first().file().getFileName();
-    WriteBanners banners = new WriteBanners(messages, _ -> {});
+  static void tellHalfUndone(
+      MainWindow window,
+      Messages messages,
+      Function<Path, String> name,
+      PairOutcome.HalfMade half) {
+    String changed = name.apply(half.first().file());
+    WriteBanners banners = new WriteBanners(messages, name, (_, _) -> {});
     String reason = banners.reason(half.second().orElse(half.first()));
+    String text =
+        half.second()
+            .map(second ->
+                messages.text("move.half-undone.text", changed, name.apply(second.file()), reason))
+            .orElseGet(() -> messages.text("move.half-undone.uncertain", changed, reason));
     window
         .banners()
         .show(
             new Banner(
-                Banner.Tone.WARNING,
+                Banner.Tone.UNCONFIRMED,
+                new Banner.Subject(Banner.Subject.Kind.MOVE, Optional.empty(), text),
                 messages.text(
                     half.second().isEmpty()
                         ? "move.half.uncertain.title"
                         : "move.half-undone.title"),
-                half.second()
-                    .map(second ->
-                        messages.text(
-                            "move.half-undone.text", changed, second.file().getFileName(), reason))
-                    .orElseGet(() -> messages.text("move.half-undone.uncertain", changed, reason)),
-                Optional.empty(),
+                text,
                 List.of()));
   }
 
-  private void say(Banner.Tone tone, String title, String text) {
-    window.banners().show(new Banner(tone, title, text, Optional.empty(), List.of()));
+  private void say(Banner.Tone tone, String title, String text, Concern concern) {
+    WriteBanners banners = new WriteBanners(messages, this::name, (_, _) -> {});
+    window
+        .banners()
+        .show(
+            new Banner(
+                tone,
+                new Banner.Subject(Banner.Subject.Kind.MOVE, Optional.empty(), text, concern),
+                title,
+                banners.about(concern),
+                text,
+                List.of()));
   }
 }

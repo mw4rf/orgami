@@ -1063,8 +1063,30 @@
     -fx-text-fill: -og-text;
 }
 
+.banner-about {
+    -fx-text-fill: -og-text;
+}
+
 .banner-text {
     -fx-text-fill: -og-text-secondary;
+}
+
+.banner-more {
+    -fx-padding: 4px 12px 5px 14px;
+    -fx-background-color: -og-line, -og-control;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.banner-more > .hyperlink {
+    -fx-padding: 1px 2px 1px 2px;
+    -fx-border-color: transparent;
+    -fx-border-style: solid;
+    -fx-border-radius: 3px;
+    -fx-text-fill: -og-accent-text;
+}
+
+.banner-more > .hyperlink:focus-visible {
+    -fx-border-color: -og-focus;
 }
 
 .banner-actions, .sheet-actions {

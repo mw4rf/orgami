@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -35,6 +36,7 @@ import orgami.app.controls.NoteSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.DateMark;
+import orgami.app.model.FileNames;
 import orgami.app.model.InspectorModel;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
@@ -49,6 +51,7 @@ import orgami.app.views.WriteBanners;
 import orgami.app.views.WriteTexts;
 import orgami.app.work.Background;
 import orgami.app.write.Change;
+import orgami.app.write.Concern;
 import orgami.app.write.DateDraft;
 import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
@@ -73,7 +76,6 @@ import orgami.store.Preview;
 import orgami.store.StoredBackup;
 import orgami.store.WriteDetails;
 import orgami.store.WriteRequest;
-import orgami.store.WriteResult;
 
 /**
  * What the user does to entries, from a list, the inspector or the menus, and what the window says
@@ -90,7 +92,7 @@ final class EntryActions {
   private final Requirements requirements;
   private DateEditor dates;
   private SessionState state;
-  private Consumer<Outcome.Finished> overriding;
+  private BiConsumer<Outcome.Finished, Concern> overriding;
 
   /** The text that has the keyboard, if it has its own steps to undo. */
   private Optional<OrgEditor> text = Optional.empty();
@@ -100,6 +102,8 @@ final class EntryActions {
 
   /** What a dry run has shown and the user has not closed yet, or null. */
   private ChangeSheet rehearsals;
+
+  private final RefusalFollower refusals;
 
   EntryActions(
       MainWindow window,
@@ -111,7 +115,11 @@ final class EntryActions {
     this.writer = writer;
     this.messages = messages;
     this.overriding = writer::submitOverriding;
-    this.banners = new WriteBanners(messages, refused -> overriding.accept(refused));
+    this.banners =
+        new WriteBanners(
+            messages,
+            file -> FileNames.of(this.state.content().roots(), file),
+            (refused, concern) -> overriding.accept(refused, concern));
     this.inspector =
         new InspectorPane(
             background,
@@ -119,7 +127,14 @@ final class EntryActions {
             this::submit,
             (entries, target, place) -> dates.edit(entries, target, place));
     this.state = state;
-    this.popover = new EntryDates(window, messages, () -> this.state, this::submit);
+    this.popover =
+        new EntryDates(
+            window,
+            messages,
+            () -> this.state,
+            this::submit,
+            (entry, reason) -> refuse("set-planning-date", entry, reason));
+    this.refusals = new RefusalFollower(window.banners(), background, state);
     this.dates = popover;
     this.requirements = new Requirements(messages, writer, () -> this.state, this::open);
     writer.setPrompt(
@@ -178,7 +193,7 @@ final class EntryActions {
   }
 
   /** Sets what writes a change that the policy has refused, when the user decides so. */
-  void setOverriding(Consumer<Outcome.Finished> action) {
+  void setOverriding(BiConsumer<Outcome.Finished, Concern> action) {
     overriding = action;
   }
 
@@ -200,10 +215,10 @@ final class EntryActions {
           .show(
               new Banner(
                   Banner.Tone.WARNING,
+                  Banner.Subject.of(Banner.Subject.Kind.PROBLEMS),
                   messages.text("banner.problems.title"),
                   messages.text(
                       "session.problem." + state.problems().getLast().kind().key() + ".title"),
-                  Optional.empty(),
                   List.of(new Banner.Action(messages.text("banner.problems.show"), show))));
     }
   }
@@ -438,17 +453,18 @@ final class EntryActions {
         outcomes -> {
           long made = outcomes.stream().filter(Outcome::goesOn).count();
           if (changes.size() > 1 && made < changes.size()) {
+            String title =
+                messages.text(
+                    "write.stopped.title", messages.whole(made), messages.whole(changes.size()));
             window
                 .banners()
                 .show(
                     new Banner(
-                        Banner.Tone.WARNING,
-                        messages.text(
-                            "write.stopped.title",
-                            messages.whole(made),
-                            messages.whole(changes.size())),
+                        Banner.Tone.UNCONFIRMED,
+                        new Banner.Subject(
+                            Banner.Subject.Kind.SEVERAL_ENTRIES, Optional.empty(), title),
+                        title,
                         messages.text("write.stopped.text"),
-                        Optional.empty(),
                         List.of()));
           }
           done.accept(outcomes);
@@ -493,17 +509,50 @@ final class EntryActions {
 
   // --- What the window says --------------------------------------------------
 
-  /** Says what became of a change, if it is not simply what was asked for. */
+  /** Has the refusals in sight follow their entries. */
+  void follow(SessionState now) {
+    refusals.follow(now);
+  }
+
+  /** Takes away the refusals that a write has settled. */
+  void wrote(Outcome.Finished finished, Concern concern) {
+    refusals.wrote(finished, concern);
+  }
+
+  /** Does the same for all that a command has written. */
+  void settled(Concern concern) {
+    refusals.settled(concern, Optional.empty());
+  }
+
+  /** Says why a change of an entry was not even asked for. */
+  void refuse(String operation, SelectedEntry entry, String reason) {
+    writer.concerning(
+        operation,
+        List.of(entry),
+        concern -> window.banners().show(banners.refused(entry.path(), reason, concern)));
+  }
+
+  /** Says what became of a change of a file that was for no entry of it. */
   void tell(Outcome outcome) {
-    requirements.told(outcome);
-    if (outcome instanceof Outcome.Finished finished
-        && finished.result() instanceof WriteResult.Written) {
-      window.banners().clearRefusals(finished.file());
+    tell(
+        outcome,
+        Concern.ofFile(outcome instanceof Outcome.Finished finished ? finished.operation() : ""));
+  }
+
+  /**
+   * Says what became of a change, if it is not simply what was asked for.
+   *
+   * @param concern what it was for
+   */
+  void tell(Outcome outcome, Concern concern) {
+    requirements.told(outcome, concern);
+    if (outcome instanceof Outcome.Finished finished) {
+      wrote(finished, concern);
     }
     if (outcome instanceof Outcome.Rehearsed(String name, Path file, Preview.Change change)) {
       showRehearsal(name, file, change);
     }
-    banners.of(outcome).ifPresent(window.banners()::show);
+    banners.of(outcome, concern).ifPresent(window.banners()::show);
   }
 
   /** Returns why something was not done, in words. */

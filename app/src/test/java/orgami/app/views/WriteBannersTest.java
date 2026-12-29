@@ -32,7 +32,8 @@ class WriteBannersTest {
   private static final Path FILE = Path.of("/x/a.org");
 
   private static WriteBanners banners(Language language) {
-    return new WriteBanners(Messages.load(language), _ -> {});
+    return new WriteBanners(
+        Messages.load(language), file -> file.getFileName().toString(), (_, _) -> {});
   }
 
   @ParameterizedTest
@@ -106,7 +107,7 @@ class WriteBannersTest {
 
   @ParameterizedTest
   @EnumSource
-  void whatIsNotConfirmedIsAWarningThatSaysWhatTheFileHolds(Language language) {
+  void whatIsNotConfirmedSaysWhatTheFileHolds(Language language) {
     Messages messages = Messages.load(language);
     for (var step : WriteResult.Step.values()) {
       for (var holds : WriteResult.Holds.values()) {
@@ -117,7 +118,7 @@ class WriteBannersTest {
             banners(language)
                 .of(new Outcome.Finished("set-state", FILE, result, Optional.empty()))
                 .orElseThrow();
-        assertEquals(Banner.Tone.WARNING, banner.tone());
+        assertEquals(Banner.Tone.UNCONFIRMED, banner.tone());
         assertEquals(messages.text("write.unconfirmed.title", "a.org"), banner.title());
         assertTrue(banner.text().contains("/x: failed"));
       }
