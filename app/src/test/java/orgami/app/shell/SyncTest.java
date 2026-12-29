@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -49,6 +50,8 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ChangeSheet;
+import orgami.app.controls.NoteSheet;
 import orgami.app.controls.SyncIndicator;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
@@ -64,6 +67,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.views.BackupSheet;
 import orgami.app.views.SyncLogSheet;
 import orgami.app.work.Background;
 import orgami.app.write.Capture;
@@ -630,6 +634,192 @@ class SyncTest {
             window.banners().banners().stream()
                 .anyMatch(banner -> banner.text().startsWith("A synchronisation is running")));
     assertFalse(files.read(file).contains("Other"));
+  }
+
+  // --- The safety states while it runs -----------------------------------------
+
+  private static final String RUNNING =
+      "A synchronisation is running, and git may be changing the files. Nothing was written. Try"
+          + " again when it has ended.";
+
+  /** For what waits, on the JavaFX Application Thread. */
+  private <T extends Node> Optional<T> shown(Class<T> type) {
+    return all(scene.getRoot()).filter(type::isInstance).map(type::cast).findFirst();
+  }
+
+  private <T extends Node> T awaitNode(Class<T> type) {
+    HeadlessFx.waitUntil(type.getSimpleName(), () -> shown(type).isPresent());
+    HeadlessFx.awaitLayout(scene);
+    return node(type).orElseThrow();
+  }
+
+  private Button button(Node sheet, String key) {
+    return HeadlessFx.call(() ->
+        all(sheet)
+            .filter(Button.class::isInstance)
+            .map(Button.class::cast)
+            .filter(button -> messages.text(key).equals(button.getText()))
+            .findFirst()
+            .orElseThrow());
+  }
+
+  private static boolean says(Node sheet, String text) {
+    return all(sheet)
+        .anyMatch(node ->
+            node instanceof Label label && label.isVisible() && text.equals(label.getText()));
+  }
+
+  /** Has a first change written and git wait, with the writes held. */
+  private String changeAndHold() {
+    select("First");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).startsWith("* DONE First"));
+    holdAt("pre-commit");
+    run(CommandId.SYNC);
+    awaitHeld();
+    awaitStep(SyncStep.COMMIT);
+    return files.read(file);
+  }
+
+  /** The comparison reads only; the reason stays in sight until the user asks again. */
+  @Test
+  void aRestorationDuringARunIsRefusedAndSucceedsAfterIt() {
+    open(GIT);
+    String before = changeAndHold();
+    run(CommandId.SHOW_BACKUPS);
+    BackupSheet sheet = awaitNode(BackupSheet.class);
+    Button restore = button(sheet, "backups.restore");
+    HeadlessFx.waitUntil("compared", () -> !restore.isDisabled());
+    assertFalse(HeadlessFx.call(() -> sheet.diff().rows().rows()).isEmpty());
+
+    HeadlessFx.run(restore::fire);
+    HeadlessFx.waitUntil("refused", () -> says(sheet, RUNNING));
+    assertFalse(button(sheet, "backups.anyway").isVisible());
+    assertEquals(before, files.read(file));
+    assertEquals(List.of(), HeadlessFx.call(() -> window.banners().banners()));
+
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    assertEquals(before.strip(), repositories.pushed("a.org"));
+    assertEquals(before, files.read(file));
+    HeadlessFx.waitUntil("compared again", () -> !restore.isDisabled());
+    HeadlessFx.run(restore::fire);
+    HeadlessFx.waitUntil("restored", () -> files.read(file).equals(TEXT));
+    HeadlessFx.waitUntil("closed", () -> shown(BackupSheet.class).isEmpty());
+  }
+
+  /** The preferences may ask for a dry run while git works: it writes nothing, and is shown. */
+  @Test
+  void aDryRunIsShownDuringARun() {
+    open(GIT);
+    String before = changeAndHold();
+    preferences(GIT + "[safety]\ndry_run = true\n");
+    session.refresh();
+    TestWorkspace.await(
+        session, state -> state.phase() instanceof Ready && state.preferences().safety().dryRun());
+    awaitRow("Second");
+    select("Second");
+    run(CommandId.MARK_DONE);
+    ChangeSheet sheet = awaitNode(ChangeSheet.class);
+    assertTrue(HeadlessFx.call(() -> says(sheet, messages.text("write.dry-run.title"))));
+    assertEquals(List.of(), HeadlessFx.call(() -> window.banners().banners()));
+    assertTrue(sync().running().isPresent());
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    // A restoration is a dry run then too, and nobody says that git is in the way.
+    run(CommandId.SHOW_BACKUPS);
+    BackupSheet backups = awaitNode(BackupSheet.class);
+    Button restore = button(backups, "backups.restore");
+    HeadlessFx.waitUntil("compared", () -> !restore.isDisabled());
+    HeadlessFx.run(restore::fire);
+    HeadlessFx.waitUntil("told", () -> says(backups, messages.text("write.dry-run.title")));
+    assertFalse(HeadlessFx.call(() -> says(backups, RUNNING)));
+    assertEquals(before, files.read(file));
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    assertEquals(before, files.read(file));
+  }
+
+  @Test
+  void theChangesOfSeveralEntriesAreRefusedDuringARun() {
+    open(GIT);
+    String before = changeAndHold();
+    HeadlessFx.run(list()::requestFocus);
+    HeadlessFx.typeShortcut(KeyCode.A);
+    HeadlessFx.waitUntil("all", () -> workbench.selectedEntriesProperty().get().size() == 3);
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("refused", () -> !window.banners().banners().isEmpty());
+    assertEquals(RUNNING, refusal().orElseThrow().text());
+    assertEquals(before, files.read(file));
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    run(CommandId.MARK_DONE);
+    // The rows follow once both writes are told.
+    HeadlessFx.waitUntil(
+        "written",
+        () ->
+            list().listProperty().get().items().stream()
+                .filter(EntryRow.class::isInstance)
+                .map(EntryRow.class::cast)
+                .allMatch(row -> row.entry().keyword().equals(Optional.of("DONE"))));
+    // The last change is that of both entries.
+    run(CommandId.SHOW_LAST_CHANGE);
+    HeadlessFx.waitUntil(
+        "both",
+        () -> shown(ChangeSheet.class).filter(sheet -> sheet.pages().size() == 2).isPresent());
+  }
+
+  @Test
+  void aNoteOutlivesARun() {
+    open(GIT);
+    String before = changeAndHold();
+    select("Second");
+    run(CommandId.ADD_NOTE);
+    NoteSheet first = awaitNode(NoteSheet.class);
+    HeadlessFx.run(() -> first.text().setText("Typed"));
+    HeadlessFx.typeShortcut(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "again", () -> shown(NoteSheet.class).filter(sheet -> sheet != first).isPresent());
+    NoteSheet again = awaitNode(NoteSheet.class);
+    assertTrue(HeadlessFx.call(() -> says(again, RUNNING)));
+    assertEquals("Typed", HeadlessFx.call(() -> again.text().getText()));
+    assertEquals(before, files.read(file));
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    HeadlessFx.run(again.text()::requestFocus);
+    HeadlessFx.typeShortcut(KeyCode.ENTER);
+    HeadlessFx.waitUntil("written", () -> files.read(file).contains("Typed"));
+  }
+
+  /**
+   * A change is shown in its sheet; what cannot be rehearsed has a banner, each with one reason.
+   */
+  @Test
+  void aDryRunSpeaksWithOneVoice() {
+    Path calendar = directory.resolve("calendar.ics");
+    open(GIT + "[ical]\nenabled = true\noutput = \"" + calendar + "\"\n[safety]\ndry_run = true\n");
+    select("First");
+    run(CommandId.MARK_DONE);
+    awaitNode(ChangeSheet.class);
+    assertEquals(List.of(), HeadlessFx.call(() -> window.banners().banners()));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("closed", () -> shown(ChangeSheet.class).isEmpty());
+
+    synchronise();
+    assertEquals(List.of("Not synchronised: this is a dry run"), titles());
+    run(CommandId.EXPORT_CALENDAR);
+    HeadlessFx.waitUntil("both", () -> window.banners().banners().size() == 2);
+    assertEquals(
+        Set.of("Not synchronised: this is a dry run", "Calendar not exported: this is a dry run"),
+        Set.copyOf(titles()));
+    assertTrue(node(ChangeSheet.class).isEmpty());
+    assertFalse(Files.exists(calendar));
+    assertEquals(List.of(), repositories.commands);
+    assertEquals(TEXT, files.read(file));
+  }
+
+  private List<String> titles() {
+    return HeadlessFx.call(() -> window.banners().banners().stream().map(Banner::title).toList());
   }
 
   /** Git waits for the end of a write that is on its way, and for those that follow it. */
