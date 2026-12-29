@@ -22,6 +22,8 @@ final class OperationRegistry {
   static final List<FeatureCases> FEATURES =
       List.of(
           new F01Cases(), //
+          new F12Cases(), //
+          new F13Cases(), //
           new F17Cases());
 
   /** The operations of plan/FIDELITY.md of which every case is replayed. */

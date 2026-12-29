@@ -552,6 +552,23 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `refile-log-time-in-children` | F12 | The record goes to the refiled entry, after the blank line that follows its drawer; with a logbook drawer, before it. |
 | `refile-top-level-first-steals-children` | F12 | The file starts with a headline that has children: the entry is inserted between that headline and its children, which become children of the entry. |
 | `refile-file-top-level-first-steals-children` | F12 | The same in another file. |
+| `move-subtree-down-prefix-too-far` | F12 | Refused when there are fewer siblings than the prefix argument says; the entry does not go part of the way. |
+| `refile-same-level-tags` | F12 | No level to adjust: the tags of the entry are realigned, those of its children are not. |
+| `refile-to-own-parent-already-last-tags` | F12 | To the place it already has: the tags of the entry are realigned, those of its children are not. |
+| `refile-to-own-parent-skipped-level` | F12 | To the parent it already has, two levels below it: the entry stays there and comes to the level of a child. |
+| `refile-adapt-indentation-deeper` | F12 | format.adapt_indentation = true, three levels down: planning line, drawers and text move by three. |
+| `refile-adapt-indentation-shallower` | F12 | format.adapt_indentation = true, three levels up: the text goes up one level at a time, and stops where a line has no more space to lose. |
+| `refile-adapt-indentation-log-time` | F12 | format.adapt_indentation = true: the record goes under the title at its new level. |
+| `refile-log-note-cancelled` | F12 | org-log-refile = note: a cancelled note leaves no record; the entry is refiled. |
+| `refile-log-time-startup-none` | F12 | #+STARTUP: nologrefile wins over org-log-refile. |
+| `refile-log-time-drawer-inherited` | F12 | The drawer of the record is that of the LOG_INTO_DRAWER property of the new parent, not of the old one. |
+| `refile-log-time-drawer-own` | F12 | A LOG_INTO_DRAWER property of the entry wins over that of the new parent. |
+| `refile-file-log-startup` | F12 | #+STARTUP: logrefile counts in the file that the entry goes to. |
+| `refile-file-log-startup-source` | F12 | #+STARTUP: logrefile does not count in the file that the entry comes from. |
+| `refile-file-odd-levels` | F12 | #+STARTUP: odd counts in the file that the entry goes to. |
+| `refile-odd-levels-even` | F12 | #+STARTUP: odd and a target of an even level: the entry goes to the next odd one. |
+| `refile-top-level-first-is-first` | F12 | To the first place of the top level, which the entry has: nothing changes. |
+| `refile-top-level-first-is-first-with-children` | F12 | The same for an entry that has children: Emacs pastes it before its first child, then deletes the wrong text, and the child is there twice. |
 | `promote-subtree` | F13 | Every headline of the subtree gets one star less, the tags of each are realigned, text and properties are untouched. |
 | `demote-subtree` | F13 | Every headline of the subtree gets one star more, the tags of each are realigned, text and properties are untouched. |
 | `promote-entry-only` | F13 | The headline alone gets one star less; its children keep their level. |
@@ -581,6 +598,23 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `demote-subtree-empty-headline` | F13 | A headline without title at the end: Emacs reports an error, but after having changed every headline. |
 | `demote-subtree-one-empty-child` | F13 | A child without title in the middle is demoted like the others. |
 | `demote-empty-headline-only` | F13 | An entry without title keeps the space after its stars. |
+| `demote-subtree-odd-levels-even` | F13 | #+STARTUP: odd and an even level: the next odd one, so one star more. |
+| `promote-subtree-odd-levels-even` | F13 | #+STARTUP: odd and an even level: the odd one before, so one star less. |
+| `demote-subtree-adapt-indentation-drawers` | F13 | format.adapt_indentation = true: every line of the property drawer goes under the title in the property format, the logbook and the text gain one space, a blank line none. |
+| `promote-subtree-adapt-indentation-drawers` | F13 | format.adapt_indentation = true: every line of the property drawer goes under the title in the property format, the logbook and the text lose one space. |
+| `promote-subtree-adapt-indentation-short-line` | F13 | format.adapt_indentation = true: one line of the text has no space to lose, so that the text stays; the drawers above it move. |
+| `promote-subtree-adapt-indentation-logbook-unindented` | F13 | format.adapt_indentation = true: a logbook without indentation has nothing to lose, and the text below it stays too. |
+| `demote-subtree-adapt-indentation-logbook-unindented` | F13 | format.adapt_indentation = true: drawers and text without indentation: the property drawer goes under the title, the rest gains one space. |
+| `demote-subtree-adapt-indentation-preserved-block` | F13 | format.adapt_indentation = true: the lines of a block with the switch -i stay, its delimiters move. |
+| `promote-subtree-adapt-indentation-preserved-block` | F13 | format.adapt_indentation = true: the lines of a block with the switch -i do not count, and stay; its delimiters move. |
+| `demote-subtree-adapt-indentation-footnote` | F13 | format.adapt_indentation = true: a footnote definition stays. |
+| `promote-subtree-adapt-indentation-footnote` | F13 | format.adapt_indentation = true: a footnote definition does not count, and stays. |
+| `demote-subtree-adapt-indentation-tabs` | F13 | format.adapt_indentation = true: from column 8 on, new indentation has tabs; a logbook gets a space before each line, blank ones too. |
+| `promote-subtree-adapt-indentation-tabs` | F13 | format.adapt_indentation = true: a tab that loses a column becomes spaces. |
+| `demote-subtree-adapt-indentation-deep` | F13 | format.adapt_indentation = true: under a headline of level 8 the planning line and the drawer have a tab. |
+| `promote-subtree-adapt-indentation-structure` | F13 | format.adapt_indentation = true: a line that would become a headline keeps the whole text where it is. |
+| `promote-subtree-adapt-indentation-footnote-structure` | F13 | format.adapt_indentation = true: so does one that would become a footnote definition. |
+| `demote-subtree-adapt-indentation-block-switches` | F13 | format.adapt_indentation = true: -i counts after the language of a source block or after another switch, and anywhere on the line of an example. |
 | `archive-new-file` | F14 | New archive file with Org's default location: a mode line, the header with the absolute path of the source, then the entry at level 1 with the properties; the path of ARCHIVE_FILE starts with ~. |
 | `archive-existing-file` | F14 | Existing archive file: no header, one blank line, then the entry. |
 | `archive-existing-file-blank-end` | F14 | The blank line is added even if the archive file ends with one. |

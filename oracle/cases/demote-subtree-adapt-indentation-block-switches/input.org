@@ -1,0 +1,16 @@
+* Walk
+#+begin_src c foo -i
+a
+#+end_src
+#+begin_src -i
+b
+#+end_src
+#+begin_src c -n 5 -i :x y
+c
+#+end_src
+#+begin_example foo -i
+d
+#+end_example
+#+begin_example
+e
+#+end_example

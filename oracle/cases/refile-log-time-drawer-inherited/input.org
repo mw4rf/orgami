@@ -1,0 +1,10 @@
+* A
+:PROPERTIES:
+:LOG_INTO_DRAWER: OLD
+:END:
+** Walk
+Text.
+* Plan
+:PROPERTIES:
+:LOG_INTO_DRAWER: NEW
+:END:

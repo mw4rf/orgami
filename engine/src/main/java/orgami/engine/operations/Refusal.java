@@ -34,7 +34,19 @@ public enum Refusal {
   /** The text of the entry has statistics cookies too, which this version does not update. */
   COOKIES_IN_BODY,
   /** A line of a block looks like a checkbox: Org would count checkboxes, and not find it. */
-  CHECKBOX_IN_LITERAL_TEXT;
+  CHECKBOX_IN_LITERAL_TEXT,
+  /** The entry is at the first level: it cannot go up. */
+  FIRST_LEVEL,
+  /** There are not that many entries of the same level on that side, under the same parent. */
+  NO_SIBLING_TO_PASS,
+  /** The heading to go to is the entry itself or one that it contains. */
+  DESTINATION_INSIDE_ENTRY,
+  /** The heading to go to is no longer in the file, has changed, or could be one of several. */
+  DESTINATION_NOT_FOUND,
+  /** The entry, or one that it contains, is no longer the text that was copied elsewhere. */
+  ENTRY_CHANGED_SINCE_COPY,
+  /** The text is to be indented again, and a line of it would lose characters. */
+  UNUSUAL_INDENTATION;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {

@@ -52,6 +52,8 @@ public sealed interface Outcome {
     /** The note of a state change, as the mark {@code @} of a keyword wants it. */
     STATE_NOTE,
     /** The note of a completion, as {@code log.done = "note"} wants it. */
-    CLOSING_NOTE
+    CLOSING_NOTE,
+    /** The note of a refiled entry, as {@code #+STARTUP: lognoterefile} wants it. */
+    REFILE_NOTE
   }
 }

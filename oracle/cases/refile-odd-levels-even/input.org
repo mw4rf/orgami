@@ -1,0 +1,4 @@
+#+STARTUP: odd
+* Walk
+* Plan
+** One

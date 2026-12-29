@@ -1,0 +1,7 @@
+#+STARTUP: logrefile logdrawer
+* Plan
+** Walk
+:LOGBOOK:
+- Refiled on [2024-02-29 Thu 14:05]
+:END:
+Text.
