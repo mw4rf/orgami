@@ -26,7 +26,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -103,7 +102,7 @@ public final class Session implements AutoCloseable {
     /** Whether the workspace has news that the session will look at. */
     private final AtomicBoolean news = new AtomicBoolean();
 
-    private final AtomicReference<Workspace.Progress> progress = new AtomicReference<>();
+    private final LoadingCount count = new LoadingCount();
 
     /** What was published last; null before the first time. */
     private WorkspaceSnapshot shown;
@@ -154,15 +153,10 @@ public final class Session implements AutoCloseable {
         }
       });
       workspace.addProgressListener(read -> {
-        // The numbers come out of order, and faster than the interface can show them.
-        if (progress.getAndAccumulate(read, Opened::further) == null) {
+        if (count.add(read)) {
           post(() -> showProgress(this));
         }
       });
-    }
-
-    private static Workspace.Progress further(Workspace.Progress a, Workspace.Progress b) {
-      return a == null || a.total() != b.total() || b.read() > a.read() ? b : a;
     }
   }
 
@@ -992,10 +986,9 @@ public final class Session implements AutoCloseable {
   // --- The files -------------------------------------------------------------
 
   private void showProgress(Opened from) {
-    Workspace.Progress progress = from.progress.getAndSet(null);
-    // Later passes read what other programs have changed: the content stays in sight.
-    if (from == opened && latest.phase() instanceof Loading) {
-      publish(latest.with(new Loading(progress.read(), progress.total())));
+    Optional<Loading> next = from.count.next(latest.phase());
+    if (from == opened) {
+      next.ifPresent(loading -> publish(latest.with(loading)));
     }
   }
 
