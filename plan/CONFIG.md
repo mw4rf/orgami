@@ -279,6 +279,9 @@ earliest, before the first closed one. The date is the first active one: schedul
 deadline, then those of the title and the text; times do not count. Entries without date
 come first. Equal dates, and entries without date among themselves, keep insertion order.
 Siblings that are not sorted stay as they are.
+A key may have several characters; if it is also the start of another one, Enter takes it.
+A date that is asked for starts as today, as in Org; an empty field is no date. "New entry
+under the selection" replaces the target of any template.
 
 ## 9. Refile and archive
 

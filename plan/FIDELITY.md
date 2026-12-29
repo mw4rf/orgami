@@ -537,6 +537,7 @@ and the expected files of every case of the table).
 | `schedule-remove-text-joined` | Removing the date joins the words around it (`beforeafter`) | Refuses (`PLANNING_TEXT_LOST`) |
 | `todo-hostile-logbook-in-block`, `todo-hostile-logbook-unclosed` | A `:LOGBOOK:` line inside a block or without `:END:` receives the new record | Uses its own tree: the record goes to the real logbook or to a new one at the insertion point |
 | `note-drawer-like-line`, `note-drawer-start-like-line`, `note-block-half`, `note-keyword-like-line` | Writes note lines that read as a drawer delimiter, half a block or a keyword line | Refuses (`NOTE_READ_AS_STRUCTURE`) |
+| `note-clock-like-line` | Writes a note line that reads as a clock line without an end: the entry then has a clock that nobody started | Refuses (`NOTE_READ_AS_STRUCTURE`) |
 | `note-drawer-named-end`, `note-drawer-named-properties` | `LOG_INTO_DRAWER` set to `END` or `PROPERTIES` makes a broken or a second property drawer | Refuses (`INVALID_DRAWER_NAME`) |
 | `note-body-orphan-end` | The record takes an indented `:END:` below it, and a later drawer is read otherwise | Refuses (`LOG_READ_DIFFERENTLY`) |
 | `note-body-no-break-space` | Joins a text that starts with a no-break space to the last line of the record | Writes the record on lines of its own; the text stays |

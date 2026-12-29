@@ -215,7 +215,7 @@ Resolved by `platform` (macOS: `~/Library/Application Support/<AppName>/`):
 
 ```
 preferences.toml
-state.toml            window size and place, panes, sidebar groups, last view or file; safe to delete
+state.toml            window size and place, panes, sidebar groups, last view or file, recent capture places; safe to delete
 backups/              vault (SAFETY §8)
 journal/              append-only segments
 logs/                 no file content

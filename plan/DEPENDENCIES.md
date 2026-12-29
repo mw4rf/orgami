@@ -382,7 +382,10 @@ Decision by / date: owner, pending; provisional choice by the lead, 2026-12-28.
 In-house line-based tokenisers for a short list of languages, behind one interface, so that
 a grammar engine can replace them. The engines examined (TextMate grammars through tm4e,
 tree-sitter bindings, RSyntaxTextArea) are automatic modules or need native libraries per
-platform. Confirmed with the editor component at M0-T07; implemented at M8-T02.
+platform. Confirmed with the editor component at M0-T07; implemented at M8-T02:
+`CodeGrammar` has tokenisers for Emacs Lisp, shell, Python, Java,
+JavaScript/TypeScript/JSON, C/C++ and SQL, behind `CodeTokeniser`; any other language is
+shown as plain text.
 
 ### Record of M0-T08
 

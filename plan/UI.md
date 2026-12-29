@@ -47,6 +47,10 @@ itself work.
 ```
 
 - Sidebar and inspector collapse. Minimum window width keeps the content pane usable alone.
+- While a clock runs, the status bar shows the title of its entry (a click goes there), the
+  time since its start, changed each minute without animation, and "Clock Out". A clock
+  that starts in the future, or several that run, are named as a problem, without a
+  duration.
 - The header is a unified title bar when the pinned JavaFX provides it as a final API
   (DEC-025); otherwise a toolbar under the system title bar.
 - The system menu bar is used on macOS, with the standard application, Edit, View and
@@ -135,6 +139,16 @@ Rules:
   entries. When room is short a chip drops the time first, then the keyword.
 - The line of now is on today's column only. Zoom of the hour height goes from 0.5 to 4 in
   steps of 1.25, around the middle of the view, with `+`, `-` and `0`.
+- Month: a day shows its entries in the order of the agenda, the time first and without
+  its end; the last line is "+N" when some are hidden, and opens the list of all the
+  entries of the day. A range is on each of its days with its part. Week numbers are ISO
+  weeks; when weeks do not start on a Monday, a row has the number of the ISO week that
+  has most of its days.
+- Month, keyboard: arrows by day and week, Home and End to the ends of the week, Page Up
+  and Down by month. Enter goes into the entries of the day, Escape back to the day.
+- Year: the density of a day is the number of its lines in the agenda, reminders left out,
+  in four steps (1, 2, 4, 7); the number is in the tooltip and the accessible text. A click
+  opens the day. The year scrolls where its days would be too small to read.
 - Drag to another day or time, and resize, perform F07. During the drag the chip follows the
   pointer; on drop the write runs; the chip settles where the new snapshot places it or
   returns with an explanation.
@@ -151,12 +165,27 @@ Rules:
 - **Quick capture** (`Cmd-N`): optional template chosen by its key (`CONFIG.md` §8), title
   with inline shortcuts for keyword, tags and dates, a target chooser (file and parent,
   with recent targets), the insertion position when it is asked, and a preview of the lines
-  that will be inserted.
+  that will be inserted. As built (M5-T09): a sheet. The title line is read as Org reads a
+  heading: a state of the file, then `[#A]`, at the start; `:tags:` at the end; `sched:` and
+  `dead:` with a date anywhere, between double quotes if it has a space. A typed state or
+  date replaces that of the template; tags are added. Typed dates: an ISO day, today,
+  tomorrow, yesterday, `+3d`, `-1w`, `+2m`, `+1y`, a day name (the next one, today
+  included), each with an optional `H:MM` or `H:MM-H:MM`; a time alone is today; words in
+  English or in the language of the interface. Escape keeps the draft until the application
+  quits; "Start over" drops it. The chooser offers only headings that Org finds again by
+  their titles (no twin, no skipped level, not archived; counters such as `[1/3]` are no
+  part of a place); a name ending in `.org` makes a new file in the first folder.
 - **Inline edits** in lists: click the keyword badge to cycle or choose a state; edit the
   title in place.
 - **Undo** (`Cmd-Z`) reverts the last committed operation through the journal; a toast shows
   what was undone. Redo likewise.
 - **Dry run**: with the preference on, every edit shows its diff and writes nothing.
+- **Clocks**: one runs at a time. "Clock In" while another runs, in any file, names that
+  one and its start, and asks whether it stops now, stopped at an earlier time, or is
+  cancelled; Escape starts nothing. Both files are one step for Undo. If only the first is
+  written, a banner says that no clock runs, and why. The inspector lists the clock lines
+  of the entry, its own time, and the time with the entries under it. An entry is not
+  archived while its clock, or that of an entry under it, runs.
 
 ## 7. Custom controls
 
@@ -212,6 +241,12 @@ testable without a workspace.
   - Composed text is shown after the selection, which is replaced on commit only.
   - To a screen reader, lines are the lines of the document, folded text included.
   - The caret blinks by a timer, and is steady under reduced motion.
+- As built (M8-T02), Org in the control: drawers are folded on load, blocks are not. Tab on
+  a headline goes through folded, children and subtree; on the first line of a drawer or
+  block it opens and folds it; elsewhere it keeps its other meaning. A fold ends in "…",
+  which opens it on a click and is a button to a screen reader. A fold whose element
+  changes extent opens. Link targets stay visible, in a faint colour. Headlines are all of
+  one size, so that tags stay aligned; open keywords share one colour, done ones another.
 
 ### Key maps (DEC-032)
 
@@ -238,7 +273,10 @@ A mode indicator shows the Vim mode. The limits of each profile are documented.
   no base library is in the build (DEP-006). Colours are `-og-*` tokens defined for both
   appearances at the top of the stylesheet; no colour is written elsewhere (tested).
 - The calendar and the editor have stylesheets of their own (`theme/calendar.css`,
-  `editor/editor.css`), which use the tokens only (tested).
+  `editor/editor.css`), which use the tokens only (tested). So have the months, the
+  capture sheet and the clocks. The style classes of Org text are the constants of
+  `OrgStyles` (`org-*`) and `code-keyword`, `code-string`, `code-comment`, `code-number`.
+  `-og-block` is the translucent background of blocks.
 
 ## 10. States to design explicitly
 
@@ -259,6 +297,7 @@ running or failed; no results.
 | Shortcut | Action |
 |---|---|
 | `Cmd-N` | Quick capture |
+| `Cmd-Shift-N` | New entry under the selection |
 | `Cmd-K` | Command palette |
 | `Cmd-F` | Search |
 | `Cmd-Alt-F` | Save the search as a view |
@@ -279,8 +318,9 @@ running or failed; no results.
 | `Cmd-Alt-Up`, `Cmd-Alt-Down` | Fold all, unfold all (outline) |
 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
-`show-week`). A shortcut needs a modifier unless it is a function key. `add-note` and
-`mark-done-stop-repeating` have no default shortcut.
+`show-week`). A shortcut needs a modifier unless it is a function key. `add-note`,
+`mark-done-stop-repeating`, `clock-in`, `clock-out` and `clock-cancel` have no default
+shortcut.
 
 ## 13. Presence while running (DEC-033)
 
