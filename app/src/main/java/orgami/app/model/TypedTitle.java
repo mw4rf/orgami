@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.SetTags;
 import orgami.engine.settings.TodoKeywords;
+import orgami.orgcore.tree.PlanningKeyword;
 
 /**
  * What the user has typed in the title line of a new entry, taken apart. The line is read as Org
@@ -123,6 +124,41 @@ public record TypedTitle(
       }
     }
     return new TypedTitle(title, keyword, priority, tags, scheduled, deadline, problem);
+  }
+
+  /** Returns the first date that a line has for a word; nothing if none can be read. */
+  public static Optional<PlannedDate> date(String line, PlanningKeyword which, TypedDates dates) {
+    return DATE.matcher(line)
+        .results()
+        .filter(match -> match.group(1).equals(word(which)))
+        .flatMap(
+            match -> dates.parse(match.group(2) != null ? match.group(2) : match.group(3)).stream())
+        .findFirst();
+  }
+
+  /** Returns a line without the dates of a word, so that a date from elsewhere counts. */
+  public static String without(String line, PlanningKeyword which) {
+    StringBuilder left = new StringBuilder();
+    Matcher matcher = DATE.matcher(line);
+    int at = 0;
+    while (matcher.find()) {
+      if (!matcher.group(1).equals(word(which))) {
+        continue;
+      }
+      left.append(line, at, matcher.start());
+      at = matcher.end();
+      // One of the blanks around the word goes with it.
+      if (!left.isEmpty()) {
+        left.setLength(left.length() - 1);
+      } else if (at < line.length()) {
+        at++;
+      }
+    }
+    return left.append(line, at, line.length()).toString();
+  }
+
+  private static String word(PlanningKeyword which) {
+    return which == PlanningKeyword.DEADLINE ? "dead" : "sched";
   }
 
   /** Describes the size only: what is typed never reaches a log (plan/TESTING.md §7). */

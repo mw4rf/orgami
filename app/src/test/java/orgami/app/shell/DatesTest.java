@@ -54,12 +54,14 @@ import orgami.app.controls.NoteSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.views.CaptureSheet;
 import orgami.app.work.Background;
 import orgami.engine.operations.DateMove;
 import orgami.engine.operations.MoveTimestamp;
@@ -755,6 +757,152 @@ class DatesTest {
     assertTrue(fx(() -> window.sheets().openProperty().get()));
     assertSame(sheet.text(), fx(() -> scene.getFocusOwner()));
     assertEquals("Rain.", fx(() -> sheet.text().getText()));
+  }
+
+  // --- In the capture sheet ---------------------------------------------------------
+
+  private static final String PLAN = "* Plan\n** TODO A\n";
+  private static final String TEMPLATE =
+      """
+      [[capture.template]]
+      name = "Seeds"
+      key = "s"
+      target = { file = "a.org", outline = ["Plan"] }
+      keyword = "TODO"
+      scheduled = "ask"
+      """;
+
+  private CaptureSheet startCapture(String title) {
+    run(CommandId.CAPTURE);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.type(KeyCode.S);
+    CaptureSheet sheet = fx(() -> workbench.captures().sheet());
+    HeadlessFx.run(() -> sheet.title().setText(title));
+    HeadlessFx.awaitLayout(scene);
+    return sheet;
+  }
+
+  private Button pickButton() {
+    return find(Button.class, "Pick a date: Scheduled");
+  }
+
+  private void openPicker() {
+    Button pick = pickButton();
+    HeadlessFx.run(() -> {
+      pick.requestFocus();
+      pick.fire();
+    });
+    awaitPopover();
+  }
+
+  private void capture(CaptureSheet sheet) {
+    HeadlessFx.run(sheet.title()::requestFocus);
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitAdded(CaptureSheet sheet, String text, boolean there) {
+    HeadlessFx.waitUntil(
+        "lines",
+        () ->
+            sheet.lines().lines().stream().anyMatch(line -> line.text().contains("Beans"))
+                && there
+                    == sheet.lines().lines().stream().anyMatch(line -> line.text().contains(text)));
+  }
+
+  /** The repeater cannot be typed: with it, the bytes are those of the entry changed later. */
+  @Test
+  void aPickedDateIsWrittenAsTheTypedOne() {
+    open(PLAN, TEMPLATE);
+    CaptureSheet sheet = startCapture("Beans");
+    HeadlessFx.run(() -> sheet.date(PlanningKeyword.SCHEDULED).setText("2024-03-05 09:30-11:00"));
+    capture(sheet);
+    HeadlessFx.waitUntil("written", () -> !files.read(file).equals(PLAN));
+    String typed = files.read(file);
+    assertTrue(typed.contains("SCHEDULED: <2024-03-05 Tue 09:30-11:00>\n"));
+    HeadlessFx.waitUntil(
+        "row",
+        () ->
+            list().listProperty().get().items().stream()
+                .anyMatch(
+                    item -> item instanceof EntryRow row && row.plainTitle().equals("Beans")));
+    select("Beans");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    gestures("repeat=From this date/1/weeks");
+    HeadlessFx.run(button("popover.date.set")::fire);
+    String repeated = typed.replace("11:00>", "11:00 +1w>");
+    awaitFile(repeated);
+    run(CommandId.UNDO);
+    awaitFile(typed);
+    run(CommandId.UNDO);
+    awaitFile(PLAN);
+
+    captureWithPopover("type=2024-03-05 9:30-11:00");
+    awaitFile(typed);
+    run(CommandId.UNDO);
+    awaitFile(PLAN);
+
+    captureWithPopover("type=2024-03-05 9:30-11:00; repeat=From this date/1/weeks");
+    awaitFile(repeated);
+  }
+
+  private void captureWithPopover(String gestures) {
+    CaptureSheet sheet = startCapture("Beans");
+    openPicker();
+    gestures(gestures);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    assertEquals(
+        "2024-03-05 09:30-11:00", fx(() -> sheet.date(PlanningKeyword.SCHEDULED).getText()));
+    capture(sheet);
+  }
+
+  /** A date of the title line comes before that of the field, so a picked one takes its place. */
+  @Test
+  void whatIsPickedOrRemovedIsWhatIsRehearsedAndWritten() {
+    open(PLAN, TEMPLATE);
+    CaptureSheet sheet = startCapture("Beans sched:fri dead:+3d");
+    awaitAdded(sheet, "SCHEDULED: <2024-03-01 Fri>", true);
+    openPicker();
+    assertEquals("Tomorrow, Friday 1 March 2024", shownText("date-reading"));
+    Snapshots.save("dates-capture", scene);
+    gestures("type=5 9:30; repeat=From the day it is done/2/days");
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    assertEquals("Beans dead:+3d", fx(() -> sheet.title().getText()));
+    assertEquals("2024-03-05 09:30", fx(() -> sheet.date(PlanningKeyword.SCHEDULED).getText()));
+    awaitAdded(sheet, "SCHEDULED: <2024-03-05 Tue 09:30 .+2d>", true);
+    assertSame(pickButton(), fx(() -> scene.getFocusOwner()));
+
+    // Escape: the form is as it was, with what the text of the field does not say.
+    openPicker();
+    assertEquals("From the day it is done", fx(() -> find(ChoiceButton.class, "Repeat").getText()));
+    gestures("type=+9d");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertTrue(popover().isEmpty());
+    assertTrue(fx(() -> window.sheets().openProperty().get()));
+    assertSame(pickButton(), fx(() -> scene.getFocusOwner()));
+    assertEquals("Beans dead:+3d", fx(() -> sheet.title().getText()));
+    assertEquals("2024-03-05 09:30", fx(() -> sheet.date(PlanningKeyword.SCHEDULED).getText()));
+    awaitAdded(sheet, "SCHEDULED: <2024-03-05 Tue 09:30 .+2d>", true);
+
+    openPicker();
+    HeadlessFx.run(button("popover.date.remove")::fire);
+    assertEquals("", fx(() -> sheet.date(PlanningKeyword.SCHEDULED).getText()));
+    awaitAdded(sheet, "SCHEDULED", false);
+
+    // There is nothing to remove any more.
+    openPicker();
+    assertFalse(
+        fx(() ->
+            all(popover().orElseThrow())
+                .anyMatch(node ->
+                    node instanceof Button button && "Remove Date".equals(button.getText()))));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    capture(sheet);
+    awaitFile("* Plan\n** TODO Beans\nDEADLINE: <2024-03-03 Sun>\n** TODO A\n");
   }
 
   // --- Nothing of the operations is left out --------------------------------------

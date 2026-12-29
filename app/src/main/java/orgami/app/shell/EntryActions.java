@@ -31,6 +31,7 @@ import orgami.app.views.WriteBanners;
 import orgami.app.work.Background;
 import orgami.app.write.Change;
 import orgami.app.write.DateEditor;
+import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.Prompt;
 import orgami.app.write.SelectedEntry;
@@ -120,6 +121,11 @@ final class EntryActions {
 
   InspectorPane inspector() {
     return inspector;
+  }
+
+  /** The popover, for the dates of an entry that does not exist yet. */
+  DatePicker datePicker() {
+    return popover;
   }
 
   /** Sets what opens when the user wants to change a date, in a row or in the inspector. */

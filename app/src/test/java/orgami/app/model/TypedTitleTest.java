@@ -20,6 +20,7 @@ import orgami.engine.settings.SettingsReader;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.timestamp.ClockTime;
+import orgami.orgcore.tree.PlanningKeyword;
 
 class TypedTitleTest {
   /** A Thursday. */
@@ -62,6 +63,21 @@ class TypedTitleTest {
     assertEquals("2024-03-01 14:0", day(typed.scheduled()));
     assertEquals("2024-03-03", day(typed.deadline()));
     assertEquals(Optional.empty(), typed.problem());
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "Call sched:ven back | Call back",
+        "sched:ven Call | Call",
+        "Call sched:\"ven 14:00\" | Call",
+        "Call dead:+3d sched:xyz back sched:ven | Call dead:+3d back",
+        "Call unsched:ven | Call unsched:ven",
+      })
+  void theDatesOfAWordAreTakenOut(String line, String left) {
+    assertEquals(left, TypedTitle.without(line, PlanningKeyword.SCHEDULED));
+    assertEquals(Optional.empty(), TypedTitle.date(left, PlanningKeyword.SCHEDULED, DATES));
   }
 
   /** What Org does not read as a state, a priority or tags stays in the title, to the letter. */

@@ -909,11 +909,12 @@ class CaptureTest {
           assertEquals(PlanningKeyword.SCHEDULED, which);
           assertEquals(new OrgDate(2024, 2, 29), now.orElseThrow().when().date());
           picked.accept(
-              PlannedDate.of(
-                  new When(
-                      new OrgDate(2024, 3, 9),
-                      Optional.of(new ClockTime(8, 5)),
-                      Optional.empty())));
+              Optional.of(
+                  PlannedDate.of(
+                      new When(
+                          new OrgDate(2024, 3, 9),
+                          Optional.of(new ClockTime(8, 5)),
+                          Optional.empty()))));
         }));
     CaptureSheet sheet = start(CommandId.CAPTURE);
     HeadlessFx.type(KeyCode.G, KeyCode.S);

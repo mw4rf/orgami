@@ -26,7 +26,9 @@ import orgami.app.write.DateChanges.Plan;
 import orgami.app.write.DateDraft;
 import orgami.app.write.DateDraft.Wanted;
 import orgami.app.write.DateEditor;
+import orgami.app.write.DatePicker;
 import orgami.app.write.SelectedEntry;
+import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
@@ -36,7 +38,7 @@ import orgami.orgcore.tree.PlanningKeyword;
  * Opens the {@link DateTimePopover} on the dates of entries, and submits what the user decides. For
  * entries that cannot be written it says why, and opens nothing.
  */
-final class EntryDates implements DateEditor {
+final class EntryDates implements DateEditor, DatePicker {
   private final MainWindow window;
   private final Messages messages;
   private final Supplier<SessionState> state;
@@ -68,6 +70,31 @@ final class EntryDates implements DateEditor {
       case Planned(PlanningKeyword which) -> editPlanned(entries, which, place);
       case Timestamp timestamp -> editTimestamp(entries.getFirst(), timestamp, place);
     }
+  }
+
+  /** Opens over the sheet that asks. */
+  @Override
+  public void pick(
+      PlanningKeyword which,
+      Optional<PlannedDate> now,
+      Node place,
+      Consumer<Optional<PlannedDate>> picked) {
+    if (open.get()) {
+      return;
+    }
+    open(
+        Request.forNewEntry(kind(which), messages.text("capture.title"), now, state.get().today()),
+        place,
+        answer ->
+            picked.accept(
+                switch (answer) {
+                  case Chosen(DateDraft wish) -> Optional.of(wish.planned());
+                  case Removed _ -> Optional.empty();
+                }));
+  }
+
+  private static Kind kind(PlanningKeyword which) {
+    return which == PlanningKeyword.DEADLINE ? Kind.DEADLINE : Kind.SCHEDULED;
   }
 
   /** Removes the date of the entries that have it. */
@@ -134,7 +161,7 @@ final class EntryDates implements DateEditor {
     }
     open(
         new Request(
-            which == PlanningKeyword.DEADLINE ? Kind.DEADLINE : Kind.SCHEDULED,
+            kind(which),
             several ? messages.count("inspector.several", entries.size()) : title(entries),
             draft,
             entries.stream().anyMatch(entry -> hasDate(entry, which)),

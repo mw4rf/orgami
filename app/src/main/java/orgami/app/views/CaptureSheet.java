@@ -695,7 +695,10 @@ public final class CaptureSheet extends VBox {
 
     private Optional<PlannedDate> typed = Optional.empty();
 
+    private final PlanningKeyword which;
+
     DateField(PlanningKeyword which, String key, Optional<DatePicker> picker) {
+      this.which = which;
       field.setAccessibleText(messages.text(key));
       HBox.setHgrow(field, Priority.ALWAYS);
       HBox editor = new HBox(field);
@@ -706,7 +709,7 @@ public final class CaptureSheet extends VBox {
             (which == PlanningKeyword.SCHEDULED ? Icon.SCHEDULED : Icon.DEADLINE).node());
         pick.getStyleClass().add("icon-button");
         pick.setAccessibleText(messages.text("capture.date.pick", messages.text(key)));
-        pick.setOnAction(_ -> picker.get().pick(which, date(), pick, this::take));
+        pick.setOnAction(_ -> picker.get().pick(which, counting(), pick, this::take));
         editor.getChildren().add(pick);
       }
       row = row(key, new VBox(editor, meaning));
@@ -729,11 +732,25 @@ public final class CaptureSheet extends VBox {
       field.setText(messages.text("capture.date.proposed"));
     }
 
-    private void take(PlannedDate date) {
+    /** The date that the entry would get: one in the title line comes before that of the field. */
+    private Optional<PlannedDate> counting() {
+      TypedDates dates = new TypedDates(messages, context.state().today());
+      return TypedTitle.date(title.getText(), which, dates).or(this::date);
+    }
+
+    /**
+     * Takes what was picked, or no date at all. A date of the title line would come before it, and
+     * goes.
+     */
+    private void take(Optional<PlannedDate> date) {
       filling = true;
-      field.setText(typed(date));
+      String line = TypedTitle.without(title.getText(), which);
+      if (!line.equals(title.getText())) {
+        title.setText(line);
+      }
+      field.setText(date.map(DateField::typed).orElse(""));
       filling = false;
-      picked = Optional.of(date);
+      picked = date;
       read();
       owner.changed();
     }
