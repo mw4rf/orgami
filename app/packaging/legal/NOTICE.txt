@@ -1,0 +1,21 @@
+Third-party software in this application. The build compares the names of the
+jars below with those that it links: a new version of one of them must be
+reviewed here.
+
+JavaFX (OpenJFX), https://openjfx.io
+  javafx-base-27.0.1.1
+  javafx-graphics-27.0.1.1
+  javafx-controls-27.0.1.1
+  GNU General Public License, version 2, with the Classpath Exception:
+  Contents/runtime/Contents/Home/legal/java.base/LICENSE
+
+tomlj, https://github.com/tomlj/tomlj
+  tomlj-2.2.0
+  Apache License, version 2.0: Apache-2.0.txt
+  It contains the ANTLR 4 runtime, https://www.antlr.org
+  BSD 3-Clause License: ANTLR-BSD-3-Clause.txt
+
+OpenJDK, https://openjdk.org
+  The Java runtime, under the GNU General Public License, version 2, with the
+  Classpath Exception. Its licence and those of the software that it contains:
+  Contents/runtime/Contents/Home/legal
