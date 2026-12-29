@@ -1,0 +1,8 @@
+#+TODO: ONE | TWO(@)
+* TWO Water <!>it
+CLOSED: [2024-02-29 Thu 14:05]
+:LOGBOOK:
+- State "TWO"        from "ONE"        [2024-02-29 Thu 14:05] \\
+  Done it
+:END:
+Text

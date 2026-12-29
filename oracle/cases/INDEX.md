@@ -1255,3 +1255,341 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `capture-new-file-in-new-directory` | F21 | Emacs asks before it creates the directory of the new file. |
 | `capture-new-file-path` | F21 | An outline in a file that does not exist: refused, no file is created. |
 | `capture-new-file-datetree` | F21 | A date tree in a file that does not exist: the file starts with a blank line. |
+| `edit-structure-demote` | M8-T08 | The headline alone goes down; the caret in the title. |
+| `edit-structure-demote-adapt-indentation` | M8-T08 | With adapted indentation the text moves with the headline; the caret in it. |
+| `edit-structure-demote-adapt-indentation-first-letter` | M8-T08 | The caret before the first letter of an indented line. |
+| `edit-structure-demote-adapt-indentation-line-start` | M8-T08 | The caret at the start of an indented line. |
+| `edit-structure-demote-caret-afterkeyword` | M8-T08 | The place of the caret after a demotion: afterkeyword. |
+| `edit-structure-demote-caret-afterstars` | M8-T08 | The place of the caret after a demotion: afterstars. |
+| `edit-structure-demote-caret-keyword` | M8-T08 | The place of the caret after a demotion: keyword. |
+| `edit-structure-demote-caret-laststar` | M8-T08 | The place of the caret after a demotion: laststar. |
+| `edit-structure-demote-caret-title` | M8-T08 | The place of the caret after a demotion: title. |
+| `edit-structure-demote-keyword-only` | M8-T08 | A headline that ends in its keyword, the caret there: a space is added. |
+| `edit-structure-demote-keyword-only-end-of-text` | M8-T08 | The same at the end of a text without final newline. |
+| `edit-structure-demote-odd` | M8-T08 | In a file of odd levels a headline gets two stars. |
+| `edit-structure-demote-region` | M8-T08 | All the headlines of a selection go down; the caret first. |
+| `edit-structure-demote-region-caret-after-keyword` | M8-T08 | A selection whose caret is just after a keyword. |
+| `edit-structure-demote-region-mid-line` | M8-T08 | A selection that starts inside a headline does not take that headline. |
+| `edit-structure-demote-region-next-line-start` | M8-T08 | A selection that ends at the start of a headline does not take it. |
+| `edit-structure-demote-region-one-line` | M8-T08 | A selection inside one headline changes nothing. |
+| `edit-structure-demote-subtree` | M8-T08 | The entry and its children go down. |
+| `edit-structure-demote-subtree-from-body` | M8-T08 | From the text of the entry, with its children. |
+| `edit-structure-drawer` | M8-T08 | A drawer at the start of an empty line. |
+| `edit-structure-drawer-accents` | M8-T08 | A name with letters of any language, digits, a hyphen and an underscore. |
+| `edit-structure-drawer-before-text` | M8-T08 | At the start of a line of text the drawer goes above it. |
+| `edit-structure-drawer-end-of-file` | M8-T08 | At the end of a text, after its final newline. |
+| `edit-structure-drawer-end-of-text` | M8-T08 | At the end of a text without final newline. |
+| `edit-structure-drawer-headline-end` | M8-T08 | At the end of a headline. |
+| `edit-structure-drawer-in-line` | M8-T08 | Inside a line the drawer cuts it. |
+| `edit-structure-drawer-indented` | M8-T08 | On an indented line. |
+| `edit-structure-drawer-invalid-name` | M8-T08 | A name with a space is refused. |
+| `edit-structure-drawer-line-end` | M8-T08 | At the end of a line there is a blank line after the drawer. |
+| `edit-structure-drawer-region` | M8-T08 | Around the lines of a selection; the caret goes to the end of its text. |
+| `edit-structure-drawer-region-adapt-indentation` | M8-T08 | With adapted indentation, at the start of the entry. |
+| `edit-structure-drawer-region-after-blank` | M8-T08 | What is above the selected lines: blank. |
+| `edit-structure-drawer-region-after-block` | M8-T08 | What is above the selected lines: block. |
+| `edit-structure-drawer-region-after-comment` | M8-T08 | What is above the selected lines: comment. |
+| `edit-structure-drawer-region-after-drawer` | M8-T08 | What is above the selected lines: drawer. |
+| `edit-structure-drawer-region-after-fixed` | M8-T08 | What is above the selected lines: fixed. |
+| `edit-structure-drawer-region-after-footnote` | M8-T08 | What is above the selected lines: footnote. |
+| `edit-structure-drawer-region-after-indented` | M8-T08 | Lines without indentation after an indented paragraph. |
+| `edit-structure-drawer-region-after-keyword` | M8-T08 | What is above the selected lines: keyword. |
+| `edit-structure-drawer-region-after-list` | M8-T08 | What is above the selected lines: list. |
+| `edit-structure-drawer-region-after-list2` | M8-T08 | What is above the selected lines: list2. |
+| `edit-structure-drawer-region-after-list3` | M8-T08 | What is above the selected lines: list3. |
+| `edit-structure-drawer-region-after-paragraph` | M8-T08 | What is above the selected lines: paragraph. |
+| `edit-structure-drawer-region-after-planning` | M8-T08 | What is above the selected lines: planning. |
+| `edit-structure-drawer-region-after-properties` | M8-T08 | What is above the selected lines: properties. |
+| `edit-structure-drawer-region-after-rule` | M8-T08 | What is above the selected lines: rule. |
+| `edit-structure-drawer-region-after-table` | M8-T08 | What is above the selected lines: table. |
+| `edit-structure-drawer-region-blank-lines` | M8-T08 | Blank lines at both ends of the selection stay outside. |
+| `edit-structure-drawer-region-block` | M8-T08 | Around a block with indented text. |
+| `edit-structure-drawer-region-end-at-line-start` | M8-T08 | A selection that ends at the start of a line does not take it. |
+| `edit-structure-drawer-region-end-of-text` | M8-T08 | A selection to the end of a text without final newline. |
+| `edit-structure-drawer-region-file-start` | M8-T08 | Lines at the start of a file. |
+| `edit-structure-drawer-region-headline` | M8-T08 | A selection with a headline is refused. |
+| `edit-structure-drawer-region-indented` | M8-T08 | Indented lines: the drawer is indented as Emacs indents a line there. |
+| `edit-structure-drawer-region-indented-first` | M8-T08 | Indented lines at the start of the entry. |
+| `edit-structure-drawer-region-indented-inside` | M8-T08 | Only the first line has no indentation. |
+| `edit-structure-drawer-region-keyword` | M8-T08 | Around a keyword line. |
+| `edit-structure-drawer-region-list` | M8-T08 | Around a list. |
+| `edit-structure-drawer-region-mid-line` | M8-T08 | Around whole lines, wherever the selection starts and ends. |
+| `edit-structure-drawer-region-nested-list` | M8-T08 | Around a list with several depths. |
+| `edit-structure-drawer-region-table` | M8-T08 | Around a table. |
+| `edit-structure-move-blank-after-list` | M8-T08 | The caret on the blank line after a list. |
+| `edit-structure-move-blank-line` | M8-T08 | The caret on the blank line after a paragraph: the paragraph moves. |
+| `edit-structure-move-blank-line-down` | M8-T08 | The same, down. |
+| `edit-structure-move-blank-under-headline` | M8-T08 | The caret on a blank line under the headline. |
+| `edit-structure-move-block-down-caption` | M8-T08 | A block moves with its caption. |
+| `edit-structure-move-block-down-caret-in-caption` | M8-T08 | The caret in the caption. |
+| `edit-structure-move-block-up` | M8-T08 | A block moves as a whole, the caret in it. |
+| `edit-structure-move-clock` | M8-T08 | A clock line passes another. |
+| `edit-structure-move-comment` | M8-T08 | A comment passes a paragraph. |
+| `edit-structure-move-drawer` | M8-T08 | A drawer, the caret on its first line. |
+| `edit-structure-move-drawer-end-line` | M8-T08 | A drawer, the caret on its last line. |
+| `edit-structure-move-first-of-section-up` | M8-T08 | The first paragraph under a planning line and a drawer does not pass a headline. |
+| `edit-structure-move-fixed-width` | M8-T08 | Lines of fixed width pass a paragraph. |
+| `edit-structure-move-footnote` | M8-T08 | A footnote definition, the caret on its label. |
+| `edit-structure-move-in-drawer` | M8-T08 | A paragraph inside a drawer. |
+| `edit-structure-move-keyword-line` | M8-T08 | A keyword line passes a paragraph. |
+| `edit-structure-move-paragraph-before-headlines` | M8-T08 | Text before the first headline. |
+| `edit-structure-move-paragraph-different-indent` | M8-T08 | Indented text keeps its indentation. |
+| `edit-structure-move-paragraph-down` | M8-T08 | A paragraph passes the one below, the blank lines stay. |
+| `edit-structure-move-paragraph-down-end` | M8-T08 | The last paragraph of the text does not go down. |
+| `edit-structure-move-paragraph-down-last` | M8-T08 | The last paragraph of an entry does not go down. |
+| `edit-structure-move-paragraph-down-last-line` | M8-T08 | The paragraph below has no final newline. |
+| `edit-structure-move-paragraph-down-over-block` | M8-T08 | A paragraph passes a block. |
+| `edit-structure-move-paragraph-down-over-table` | M8-T08 | A paragraph passes a table. |
+| `edit-structure-move-paragraph-in-block` | M8-T08 | A paragraph inside a quote block. |
+| `edit-structure-move-paragraph-in-block-first` | M8-T08 | The first paragraph of a quote block does not leave it. |
+| `edit-structure-move-paragraph-in-block-last` | M8-T08 | The last paragraph of a quote block does not leave it. |
+| `edit-structure-move-paragraph-joined` | M8-T08 | Two elements without blank line between them: a paragraph and a rule. |
+| `edit-structure-move-paragraph-up` | M8-T08 | A paragraph passes the one above, the blank lines stay. |
+| `edit-structure-move-paragraph-up-first` | M8-T08 | The first paragraph of an entry does not go up. |
+| `edit-structure-move-paragraph-up-last-line` | M8-T08 | The paragraph that goes up has no final newline. |
+| `edit-structure-move-paragraph-up-over-caption` | M8-T08 | A paragraph passes a block with its caption. |
+| `edit-structure-move-paragraph-up-over-drawer` | M8-T08 | A paragraph passes a drawer. |
+| `edit-structure-move-paragraph-up-over-list` | M8-T08 | A paragraph passes a whole list. |
+| `edit-structure-move-paragraph-up-over-planning` | M8-T08 | A paragraph passes the planning line, which is none then. |
+| `edit-structure-move-paragraph-up-over-properties` | M8-T08 | A paragraph passes the property drawer, which is none then. |
+| `edit-structure-move-region-lines-down` | M8-T08 | Selected lines pass the line below; the caret first. |
+| `edit-structure-move-region-lines-down-end-at-line-start` | M8-T08 | The same, down. |
+| `edit-structure-move-region-lines-down-last-line` | M8-T08 | The line below has no final newline. |
+| `edit-structure-move-region-lines-end-at-line-start` | M8-T08 | A selection that ends at the start of a line does not take it. |
+| `edit-structure-move-region-lines-one` | M8-T08 | One selected line, in part. |
+| `edit-structure-move-region-lines-over-blank` | M8-T08 | Selected lines pass a blank line. |
+| `edit-structure-move-region-lines-up` | M8-T08 | Selected lines pass the line above; the selection stays. |
+| `edit-structure-move-region-lines-up-last-line` | M8-T08 | Selected lines at the end of a text without final newline. |
+| `edit-structure-move-region-subtrees-down` | M8-T08 | Two selected entries pass the one below. |
+| `edit-structure-move-region-subtrees-down-caret-first` | M8-T08 | The selection made upwards, from inside a headline. |
+| `edit-structure-move-region-subtrees-down-end-at-headline` | M8-T08 | The same, down. |
+| `edit-structure-move-region-subtrees-down-last-line` | M8-T08 | The entry below has no final newline. |
+| `edit-structure-move-region-subtrees-end-at-headline` | M8-T08 | A selection that ends at the start of the next headline does not take it. |
+| `edit-structure-move-region-subtrees-up` | M8-T08 | Two selected entries pass the one above. |
+| `edit-structure-move-region-subtrees-up-first` | M8-T08 | There is no entry above. |
+| `edit-structure-move-region-subtrees-up-last-line` | M8-T08 | The last entry has no final newline. |
+| `edit-structure-move-rule` | M8-T08 | A rule passes a paragraph. |
+| `edit-structure-move-subtree-down` | M8-T08 | The entry with its children passes the one below. |
+| `edit-structure-move-subtree-down-last` | M8-T08 | The last entry of its parent does not go down. |
+| `edit-structure-move-subtree-down-last-line` | M8-T08 | The last entry has no final newline. |
+| `edit-structure-move-subtree-up` | M8-T08 | The entry with its children passes the one above; the caret stays in the title. |
+| `edit-structure-move-subtree-up-first` | M8-T08 | The first entry does not go up. |
+| `edit-structure-move-subtree-up-last-line` | M8-T08 | The entry that moves has no final newline. |
+| `edit-structure-move-subtree-up-last-line-blank` | M8-T08 | The entry above ends in a blank line, the one that moves has no final newline. |
+| `edit-structure-promote` | M8-T08 | The headline alone goes up; the caret in the title. |
+| `edit-structure-promote-adapt-indentation-blanks` | M8-T08 | The caret in the indentation that goes away. |
+| `edit-structure-promote-before-headlines` | M8-T08 | Before the first headline nothing goes up. |
+| `edit-structure-promote-caret-afterkeyword` | M8-T08 | The place of the caret after a promotion: afterkeyword. |
+| `edit-structure-promote-caret-afterstars` | M8-T08 | The place of the caret after a promotion: afterstars. |
+| `edit-structure-promote-caret-aftertext` | M8-T08 | The place of the caret after a promotion: aftertext. |
+| `edit-structure-promote-caret-attags` | M8-T08 | The place of the caret after a promotion: attags. |
+| `edit-structure-promote-caret-beforetags` | M8-T08 | The place of the caret after a promotion: beforetags. |
+| `edit-structure-promote-caret-blanktags` | M8-T08 | The place of the caret after a promotion: blanktags. |
+| `edit-structure-promote-caret-end` | M8-T08 | The place of the caret after a promotion: end. |
+| `edit-structure-promote-caret-intags` | M8-T08 | The place of the caret after a promotion: intags. |
+| `edit-structure-promote-caret-keyword` | M8-T08 | The place of the caret after a promotion: keyword. |
+| `edit-structure-promote-caret-laststar` | M8-T08 | The place of the caret after a promotion: laststar. |
+| `edit-structure-promote-caret-stars` | M8-T08 | The place of the caret after a promotion: stars. |
+| `edit-structure-promote-caret-start` | M8-T08 | The place of the caret after a promotion: start. |
+| `edit-structure-promote-caret-title` | M8-T08 | The place of the caret after a promotion: title. |
+| `edit-structure-promote-region` | M8-T08 | All the headlines of a selection go up, once each; the selection stays. |
+| `edit-structure-promote-region-top-level` | M8-T08 | A selection with a headline of the first level. |
+| `edit-structure-promote-subtree` | M8-T08 | The entry and its children go up. |
+| `edit-structure-promote-top-level` | M8-T08 | The first level does not go up. |
+| `edit-structure-properties` | M8-T08 | A property drawer under the headline; the caret stays in the text. |
+| `edit-structure-properties-adapt-indentation` | M8-T08 | With adapted indentation the drawer is under the title. |
+| `edit-structure-properties-blank-line` | M8-T08 | A blank line under the headline. |
+| `edit-structure-properties-body-start` | M8-T08 | The caret at the start of the text. |
+| `edit-structure-properties-exists` | M8-T08 | An entry that has one keeps it. |
+| `edit-structure-properties-file` | M8-T08 | Before the first headline: the drawer of the file, at its top. |
+| `edit-structure-properties-file-comment` | M8-T08 | Below the comments at the top. |
+| `edit-structure-properties-file-start` | M8-T08 | The caret at the start of the file. |
+| `edit-structure-properties-headline-end` | M8-T08 | The caret at the end of the headline. |
+| `edit-structure-properties-next-headline` | M8-T08 | An entry without text. |
+| `edit-structure-properties-only-headline` | M8-T08 | The headline is the last line and has no newline. |
+| `edit-structure-properties-only-headline-newline` | M8-T08 | The headline is the last line. |
+| `edit-structure-properties-planning` | M8-T08 | Below the planning line, with its indentation. |
+| `edit-structure-stamp` | M8-T08 | An active timestamp at the caret, without time. |
+| `edit-structure-stamp-day-names` | M8-T08 | Day names in another language. |
+| `edit-structure-stamp-headline` | M8-T08 | In a headline the tags stay where they are. |
+| `edit-structure-stamp-inactive` | M8-T08 | An inactive one. |
+| `edit-structure-stamp-range` | M8-T08 | With a range of times. |
+| `edit-structure-stamp-replace` | M8-T08 | On a timestamp: it is replaced. |
+| `edit-structure-stamp-replace-active-by-inactive` | M8-T08 | The same the other way. |
+| `edit-structure-stamp-replace-after` | M8-T08 | The caret just after a timestamp is on it. |
+| `edit-structure-stamp-replace-before` | M8-T08 | The caret just before a timestamp is on it. |
+| `edit-structure-stamp-replace-between` | M8-T08 | Between two timestamps that touch, the first one. |
+| `edit-structure-stamp-replace-comment` | M8-T08 | In a comment and without day name. |
+| `edit-structure-stamp-replace-headline` | M8-T08 | In a headline: the tags stay where they are. |
+| `edit-structure-stamp-replace-inactive-by-active` | M8-T08 | The command decides whether it is active. |
+| `edit-structure-stamp-replace-planning` | M8-T08 | On the planning line. |
+| `edit-structure-stamp-replace-range` | M8-T08 | By a range of times. |
+| `edit-structure-stamp-replace-range-after-first` | M8-T08 | Just after the first date of a range. |
+| `edit-structure-stamp-replace-range-end` | M8-T08 | The last date of a range. |
+| `edit-structure-stamp-replace-range-middle` | M8-T08 | Between the two dates of a range. |
+| `edit-structure-stamp-replace-range-start` | M8-T08 | The first date of a range. |
+| `edit-structure-stamp-replace-repeater` | M8-T08 | The repeater and the warning stay. |
+| `edit-structure-stamp-replace-repeater-only` | M8-T08 | The repeater stays, the caret before the closing bracket. |
+| `edit-structure-stamp-replace-time` | M8-T08 | On a timestamp with a time, by one without. |
+| `edit-structure-stamp-time` | M8-T08 | With a time. |
+| `edit-structure-todo-before-headlines` | M8-T08 | Before the first headline there is nothing to change. |
+| `edit-structure-todo-caret-afterstars` | M8-T08 | The place of the caret after a change of keyword: afterstars. |
+| `edit-structure-todo-caret-aftertitle` | M8-T08 | The place of the caret after a change of keyword: aftertitle. |
+| `edit-structure-todo-caret-afterword` | M8-T08 | The place of the caret after a change of keyword: afterword. |
+| `edit-structure-todo-caret-attags` | M8-T08 | The place of the caret after a change of keyword: attags. |
+| `edit-structure-todo-caret-beforeword` | M8-T08 | The place of the caret after a change of keyword: beforeword. |
+| `edit-structure-todo-caret-blankend` | M8-T08 | The place of the caret after a change of keyword: blankend. |
+| `edit-structure-todo-caret-empty` | M8-T08 | The place of the caret after a change of keyword: empty. |
+| `edit-structure-todo-caret-emptylong` | M8-T08 | The place of the caret after a change of keyword: emptylong. |
+| `edit-structure-todo-caret-end` | M8-T08 | The place of the caret after a change of keyword: end. |
+| `edit-structure-todo-caret-intags` | M8-T08 | The place of the caret after a change of keyword: intags. |
+| `edit-structure-todo-caret-nokeyword` | M8-T08 | The place of the caret after a change of keyword: nokeyword. |
+| `edit-structure-todo-caret-nokeywordstars` | M8-T08 | The place of the caret after a change of keyword: nokeywordstars. |
+| `edit-structure-todo-caret-priority` | M8-T08 | The place of the caret after a change of keyword: priority. |
+| `edit-structure-todo-caret-remove-title` | M8-T08 | The keyword goes away; the caret at the title. |
+| `edit-structure-todo-caret-remove-word` | M8-T08 | The keyword goes away; the caret in it. |
+| `edit-structure-todo-caret-spaces` | M8-T08 | The place of the caret after a change of keyword: spaces. |
+| `edit-structure-todo-caret-stars` | M8-T08 | The place of the caret after a change of keyword: stars. |
+| `edit-structure-todo-caret-start` | M8-T08 | The place of the caret after a change of keyword: start. |
+| `edit-structure-todo-caret-title` | M8-T08 | The place of the caret after a change of keyword: title. |
+| `edit-structure-todo-caret-word` | M8-T08 | The place of the caret after a change of keyword: word. |
+| `edit-structure-todo-caret-wordonly` | M8-T08 | The place of the caret after a change of keyword: wordonly. |
+| `edit-structure-todo-closing-note` | M8-T08 | A completion that wants a note. |
+| `edit-structure-todo-commented` | M8-T08 | A commented entry; the caret in the title. |
+| `edit-structure-todo-commented-caret-title` | M8-T08 | A commented entry; the caret at the title. |
+| `edit-structure-todo-commented-caret-word` | M8-T08 | A commented entry; the caret in the word COMMENT. |
+| `edit-structure-todo-cookie` | M8-T08 | The cookie of the parent. |
+| `edit-structure-todo-cookie-caret-start-of-parent` | M8-T08 | The caret in the title of an entry below a cookie that gets longer. |
+| `edit-structure-todo-done-to-done` | M8-T08 | From a done state to the next one. |
+| `edit-structure-todo-first-sequence-end` | M8-T08 | The first sequence does not go on to the second. |
+| `edit-structure-todo-from-body` | M8-T08 | From the text of the entry; the caret stays. |
+| `edit-structure-todo-from-child` | M8-T08 | Only the entry of the caret changes. |
+| `edit-structure-todo-last-to-none` | M8-T08 | From the last keyword to none. |
+| `edit-structure-todo-log-caret-afterproperties` | M8-T08 | The caret when a date of closing and a record are written: afterproperties. |
+| `edit-structure-todo-log-caret-bodyblank` | M8-T08 | The caret when a date of closing and a record are written: bodyblank. |
+| `edit-structure-todo-log-caret-bodystart` | M8-T08 | The caret when a date of closing and a record are written: bodystart. |
+| `edit-structure-todo-log-caret-headlineend` | M8-T08 | The caret when a date of closing and a record are written: headlineend. |
+| `edit-structure-todo-log-caret-logbook` | M8-T08 | The caret when a date of closing and a record are written: logbook. |
+| `edit-structure-todo-log-caret-logbookin` | M8-T08 | The caret when a date of closing and a record are written: logbookin. |
+| `edit-structure-todo-log-caret-next` | M8-T08 | The caret when a date of closing and a record are written: next. |
+| `edit-structure-todo-log-caret-planning` | M8-T08 | The caret when a date of closing and a record are written: planning. |
+| `edit-structure-todo-log-caret-planningend` | M8-T08 | The caret when a date of closing and a record are written: planningend. |
+| `edit-structure-todo-log-caret-planningstart` | M8-T08 | The caret when a date of closing and a record are written: planningstart. |
+| `edit-structure-todo-log-caret-properties` | M8-T08 | The caret when a date of closing and a record are written: properties. |
+| `edit-structure-todo-next` | M8-T08 | To the next keyword. |
+| `edit-structure-todo-no-done-word` | M8-T08 | A sequence without bar: the last word is the done state. |
+| `edit-structure-todo-none-to-first` | M8-T08 | From no keyword to the first one of the file. |
+| `edit-structure-todo-note` | M8-T08 | A change that wants a note. |
+| `edit-structure-todo-note-cancelled` | M8-T08 | The same, the note cancelled. |
+| `edit-structure-todo-reopen-caret-body` | M8-T08 | The caret when the date of closing goes away: body. |
+| `edit-structure-todo-reopen-caret-inclosed` | M8-T08 | The caret when the date of closing goes away: inclosed. |
+| `edit-structure-todo-reopen-caret-other` | M8-T08 | The caret when the date of closing goes away: other. |
+| `edit-structure-todo-reopen-caret-planning` | M8-T08 | The caret when the date of closing goes away: planning. |
+| `edit-structure-todo-reopen-caret-planningend` | M8-T08 | The caret when the date of closing goes away: planningend. |
+| `edit-structure-todo-reopen-caret-planningstart` | M8-T08 | The caret when the date of closing goes away: planningstart. |
+| `edit-structure-todo-repeat-caret-body` | M8-T08 | The caret when a repeating entry is completed: body. |
+| `edit-structure-todo-repeat-caret-bodystart` | M8-T08 | The caret when a repeating entry is completed: bodystart. |
+| `edit-structure-todo-repeat-caret-cookie` | M8-T08 | The caret when a repeating entry is completed: cookie. |
+| `edit-structure-todo-repeat-caret-lastrepeat` | M8-T08 | The caret when a repeating entry is completed: lastrepeat. |
+| `edit-structure-todo-repeat-caret-planning` | M8-T08 | The caret when a repeating entry is completed: planning. |
+| `edit-structure-todo-repeat-caret-planningend` | M8-T08 | The caret when a repeating entry is completed: planningend. |
+| `edit-structure-todo-repeat-caret-planningstart` | M8-T08 | The caret when a repeating entry is completed: planningstart. |
+| `edit-structure-todo-repeat-caret-propertiesend` | M8-T08 | The caret when a repeating entry is completed: propertiesend. |
+| `edit-structure-todo-repeat-caret-stampinbody` | M8-T08 | The caret when a repeating entry is completed: stampinbody. |
+| `edit-structure-todo-repeat-caret-stampintitle` | M8-T08 | The caret when a repeating entry is completed: stampintitle. |
+| `edit-structure-todo-repeat-caret-title` | M8-T08 | The caret when a repeating entry is completed: title. |
+| `edit-structure-todo-repeat-caret-word` | M8-T08 | The caret when a repeating entry is completed: word. |
+| `edit-structure-todo-repeat-tags` | M8-T08 | A repeating entry with tags out of their column. |
+| `edit-structure-todo-second-sequence` | M8-T08 | Within the second sequence of the file. |
+| `edit-structure-todo-second-sequence-end` | M8-T08 | The second sequence ends without keyword. |
+| `edit-structure-todo-to-done` | M8-T08 | To the first done state, with what the settings ask for. |
+| `edit-structure-todo-type` | M8-T08 | In a set of types: to the done state. |
+| `edit-structure-todo-type-again` | M8-T08 | In a set of types, the same command again: to the next type. |
+| `edit-structure-todo-type-again-last` | M8-T08 | In a set of types, again, from the last type. |
+| `edit-structure-todo-type-last` | M8-T08 | The last word of a set of types. |
+| `edit-structure-todo-type-two-done` | M8-T08 | In a set of types with two done states, from the first of them. |
+| `edit-structure-toggle-blank` | M8-T08 | On a blank line nothing happens, whatever follows. |
+| `edit-structure-toggle-comment` | M8-T08 | On a comment nothing happens. |
+| `edit-structure-toggle-heading` | M8-T08 | A headline becomes text. |
+| `edit-structure-toggle-heading-in-stars` | M8-T08 | The caret in the stars. |
+| `edit-structure-toggle-heading-start` | M8-T08 | The caret at the start of the headline. |
+| `edit-structure-toggle-heading-with-heading-title` | M8-T08 | A title that starts with a star and a space: the line stays a headline. |
+| `edit-structure-toggle-item` | M8-T08 | A list item becomes a child of the entry. |
+| `edit-structure-toggle-item-before-headlines` | M8-T08 | An item before the first headline gets one star. |
+| `edit-structure-toggle-item-blank-before` | M8-T08 | A blank line before the headline above and the item: nothing is added after one item. |
+| `edit-structure-toggle-item-body-line` | M8-T08 | A line of the text of an item. |
+| `edit-structure-toggle-item-checked` | M8-T08 | A checked box becomes DONE. |
+| `edit-structure-toggle-item-checked-keywords` | M8-T08 | The keywords are the first ones of the file. |
+| `edit-structure-toggle-item-counter` | M8-T08 | An item with a counter. |
+| `edit-structure-toggle-item-empty` | M8-T08 | An item without text. |
+| `edit-structure-toggle-item-end` | M8-T08 | The caret at the end of an item. |
+| `edit-structure-toggle-item-in-block` | M8-T08 | What looks like an item in an example block is a line of text. |
+| `edit-structure-toggle-item-last-line` | M8-T08 | An item on the last line of a text without final newline. |
+| `edit-structure-toggle-item-markup` | M8-T08 | Markup, a link and a timestamp in an item. |
+| `edit-structure-toggle-item-nested` | M8-T08 | A nested item alone; the others stay a list. |
+| `edit-structure-toggle-item-odd` | M8-T08 | An item in a file of odd levels. |
+| `edit-structure-toggle-item-only` | M8-T08 | The only item of a list. |
+| `edit-structure-toggle-item-partial` | M8-T08 | A box that is checked in part becomes TODO. |
+| `edit-structure-toggle-item-spaces` | M8-T08 | Several blanks after the bullet and at the end of the line. |
+| `edit-structure-toggle-item-start` | M8-T08 | An item, the caret at the start of its line. |
+| `edit-structure-toggle-item-term` | M8-T08 | An item with a term. |
+| `edit-structure-toggle-item-text-bigterm` | M8-T08 | An item with a text that Org may write in another way: bigterm. |
+| `edit-structure-toggle-item-text-blockstart` | M8-T08 | An item with a text that Org may write in another way: blockstart. |
+| `edit-structure-toggle-item-text-boxonly` | M8-T08 | An item with a text that Org may write in another way: boxonly. |
+| `edit-structure-toggle-item-text-boxspaces` | M8-T08 | An item with a text that Org may write in another way: boxspaces. |
+| `edit-structure-toggle-item-text-call` | M8-T08 | An item with a text that Org may write in another way: call. |
+| `edit-structure-toggle-item-text-cite` | M8-T08 | An item with a text that Org may write in another way: cite. |
+| `edit-structure-toggle-item-text-clock` | M8-T08 | An item with a text that Org may write in another way: clock. |
+| `edit-structure-toggle-item-text-dateonly` | M8-T08 | An item with a text that Org may write in another way: dateonly. |
+| `edit-structure-toggle-item-text-diary` | M8-T08 | An item with a text that Org may write in another way: diary. |
+| `edit-structure-toggle-item-text-inlinesrc` | M8-T08 | An item with a text that Org may write in another way: inlinesrc. |
+| `edit-structure-toggle-item-text-latexenv` | M8-T08 | An item with a text that Org may write in another way: latexenv. |
+| `edit-structure-toggle-item-text-linkspaces` | M8-T08 | An item with a text that Org may write in another way: linkspaces. |
+| `edit-structure-toggle-item-text-macrospaces` | M8-T08 | An item with a text that Org may write in another way: macrospaces. |
+| `edit-structure-toggle-item-text-nested` | M8-T08 | An item with a text that Org may write in another way: nested. |
+| `edit-structure-toggle-item-text-num` | M8-T08 | An item with a text that Org may write in another way: num. |
+| `edit-structure-toggle-item-text-planning` | M8-T08 | An item with a text that Org may write in another way: planning. |
+| `edit-structure-toggle-item-text-snippet` | M8-T08 | An item with a text that Org may write in another way: snippet. |
+| `edit-structure-toggle-item-text-termbox` | M8-T08 | An item with a text that Org may write in another way: termbox. |
+| `edit-structure-toggle-item-text-termonly` | M8-T08 | An item with a text that Org may write in another way: termonly. |
+| `edit-structure-toggle-item-text-termspaces` | M8-T08 | An item with a text that Org may write in another way: termspaces. |
+| `edit-structure-toggle-item-text-timestamp` | M8-T08 | An item with a text that Org may write in another way: timestamp. |
+| `edit-structure-toggle-item-unchecked` | M8-T08 | An empty checkbox becomes TODO. |
+| `edit-structure-toggle-item-with-body` | M8-T08 | The text below the item stays as it is, indented. |
+| `edit-structure-toggle-item-with-children` | M8-T08 | The items below it stay a list, indented as they are. |
+| `edit-structure-toggle-last-line` | M8-T08 | The last line of a text without final newline. |
+| `edit-structure-toggle-planning` | M8-T08 | The planning line. |
+| `edit-structure-toggle-region-blank-start` | M8-T08 | A selection that starts with a blank line. |
+| `edit-structure-toggle-region-heading-in-line` | M8-T08 | A selection that starts inside a headline. |
+| `edit-structure-toggle-region-headings` | M8-T08 | Headlines of a selection become text, the rest stays. |
+| `edit-structure-toggle-region-items` | M8-T08 | Items of a selection, a nested one and boxes. |
+| `edit-structure-toggle-region-items-before-headlines` | M8-T08 | Items of a selection before the first headline. |
+| `edit-structure-toggle-region-items-blank` | M8-T08 | With a blank line above the headline, the items are set apart. |
+| `edit-structure-toggle-region-items-blank-always` | M8-T08 | With a blank line wanted before new entries. |
+| `edit-structure-toggle-region-items-blank-always-flat` | M8-T08 | With a blank line wanted before new entries, items of one depth. |
+| `edit-structure-toggle-region-items-body` | M8-T08 | Items of a selection with text below them. |
+| `edit-structure-toggle-region-items-caret-first` | M8-T08 | The selection made upwards. |
+| `edit-structure-toggle-region-items-deep` | M8-T08 | Items at four depths. |
+| `edit-structure-toggle-region-items-line-start` | M8-T08 | A selection of items that ends at the start of an item. |
+| `edit-structure-toggle-region-items-odd` | M8-T08 | Items of a selection in a file of odd levels. |
+| `edit-structure-toggle-region-items-part` | M8-T08 | The first items of a list, from inside a line to inside another. |
+| `edit-structure-toggle-region-items-spaced` | M8-T08 | Items with a blank line between them. |
+| `edit-structure-toggle-region-items-spaced-nested` | M8-T08 | Items with blank lines between them, at two depths. |
+| `edit-structure-toggle-region-items-texts` | M8-T08 | What items keep when they become headlines. |
+| `edit-structure-toggle-region-items-trailing-blank` | M8-T08 | Blank lines after the items stay. |
+| `edit-structure-toggle-region-items-two-lists` | M8-T08 | Two lists in a selection. |
+| `edit-structure-toggle-region-nested-only` | M8-T08 | Nested items without the one above them. |
+| `edit-structure-toggle-region-text` | M8-T08 | Every line of text of a selection becomes a headline, blank ones stay. |
+| `edit-structure-toggle-region-text-end-at-line-start` | M8-T08 | A selection that ends at the start of a line does not take that line. |
+| `edit-structure-toggle-region-text-with-items` | M8-T08 | Items and headlines in a selection that starts with text stay. |
+| `edit-structure-toggle-table-row` | M8-T08 | A row of a table is a line like another. |
+| `edit-structure-toggle-text` | M8-T08 | A line of text becomes a child of its entry. |
+| `edit-structure-toggle-text-before-headlines` | M8-T08 | Text before the first headline gets one star. |
+| `edit-structure-toggle-text-before-letter` | M8-T08 | The caret after the indentation, before the first letter. |
+| `edit-structure-toggle-text-end` | M8-T08 | The caret at the end of the line. |
+| `edit-structure-toggle-text-first-letter` | M8-T08 | The caret after the first letter, which Emacs writes again. |
+| `edit-structure-toggle-text-in-block` | M8-T08 | A line in an example block. |
+| `edit-structure-toggle-text-indented` | M8-T08 | The indentation goes away; the caret in it. |
+| `edit-structure-toggle-text-indented-later` | M8-T08 | The indentation goes away; the caret in the words. |
+| `edit-structure-toggle-text-line-start` | M8-T08 | The caret at the start of the line. |
+| `edit-structure-toggle-text-odd` | M8-T08 | In a file of odd levels the line gets two stars more. |

@@ -1,0 +1,7 @@
+* Garden
+<!>** Water
+*** TODO the plants
+*** DONE the trees
+** Mow
+
+Rest

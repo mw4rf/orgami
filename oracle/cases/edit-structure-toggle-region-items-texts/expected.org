@@ -1,0 +1,47 @@
+* Garden
+<!>** a \alpha b
+** a \alpha{}b
+** a_b and c^2 a_{b} c^{2}
+** a {{{m(x)}}} b
+** see https://example.org now
+** see [[file:a.org][plants]] now
+** see [[file:a.org]] now
+** see[fn:1] now
+** see[fn::a b] now
+** done [1/2] now
+** [50%]
+** a =b= ~c~ now
+** a /b/ _c_ +d+ *e /f/* now
+** a <<t>> b
+** a <<<t>>> b
+** a <https://example.org> b
+** a $x$ b \(y\) \[z\]
+** a \\
+** a mailto:a@example.org b
+** a   b
+** a [cite:@b] c
+** it's "a" -- b...
+** a - b
+** *a
+** a	b
+** a b
+** été 😀
+** a :b:
+** TODO a
+** a file:b.org c
+** # a
+** : a
+** | a | b |
+** -----
+** #+a: b
+** :a:
+** * a
+** [fn:1] a
+** [2024-03-01 Fri]
+** at <2024-03-01 Fri 10:00 +1w>
+** a,<2024-03-01 Fri>, b
+** a <2024-03-01 Fri>--<2024-03-02 Sat>
+** [[https://example.org][a *b*]] c
+** a  
+** a&b<c>d%e
+** end

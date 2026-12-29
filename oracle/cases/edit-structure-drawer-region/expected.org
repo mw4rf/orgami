@@ -1,0 +1,7 @@
+* Garden
+Water
+:NOTES:
+Mow
+Dig<!>
+:END:
+Rest

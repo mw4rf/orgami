@@ -1,0 +1,5 @@
+* Garden
+:PROPERTIES:
+:A: 1
+:END:
+Water <!>the plants

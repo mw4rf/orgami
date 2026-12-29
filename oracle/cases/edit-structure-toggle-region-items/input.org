@@ -1,0 +1,7 @@
+* Garden
+<@>- Water
+  - [ ] the plants
+  - [X] the trees
+- Mow<!>
+
+Rest

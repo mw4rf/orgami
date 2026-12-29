@@ -1,0 +1,6 @@
+* Garden
+Text
+<@>#+begin_example
+  a
+#+end_example<!>
+Rest

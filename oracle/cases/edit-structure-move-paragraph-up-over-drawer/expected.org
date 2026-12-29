@@ -1,0 +1,6 @@
+* Garden
+Text
+Mow <!>the lawn.
+:NOTES:
+Water
+:END:

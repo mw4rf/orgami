@@ -1,0 +1,7 @@
+#+TODO: ONE | TWO
+* ONE Water it
+SCHEDULED: <2024-02-01 Thu +1m>
+:PROPERTIES:
+:LAST_REPEAT: [2024-01-<!>01 Mon 10:00]
+:END:
+Text

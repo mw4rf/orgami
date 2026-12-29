@@ -1,0 +1,8 @@
+* Garden
+Text
+:NOTES:
+#+begin_example
+  a
+#+end_example<!>
+:END:
+Rest

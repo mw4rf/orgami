@@ -1,0 +1,6 @@
+* Garden
+[fn:1] a
+
+<@>Mow
+Dig<!>
+Rest

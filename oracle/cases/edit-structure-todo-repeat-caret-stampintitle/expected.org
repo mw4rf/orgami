@@ -1,0 +1,8 @@
+#+TODO: ONE | TWO
+* ONE Water <2024-03-01 Fri +1m><!> it
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-29 Thu 14:05]
+:END:
+:LOGBOOK:
+- State "TWO"        from "ONE"        [2024-02-29 Thu 14:05]
+:END:

@@ -1,0 +1,2 @@
+#+TYP_TODO: ANN BOB | DONE GONE
+* DONE Water <!>the plants

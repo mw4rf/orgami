@@ -1,0 +1,2 @@
+* Garden
+- Water *the* [[file:a.org][plants]] <!>on <2024-03-01 Fri> \alpha a_b {{{m(x)}}}

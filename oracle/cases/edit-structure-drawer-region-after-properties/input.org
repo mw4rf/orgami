@@ -1,0 +1,7 @@
+* Garden
+:PROPERTIES:
+:A: 1
+:END:
+<@>Mow
+Dig<!>
+Rest

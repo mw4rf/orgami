@@ -1,0 +1,5 @@
+* Garden
+Mow <!>the lawn.
+:PROPERTIES:
+:A: 1
+:END:

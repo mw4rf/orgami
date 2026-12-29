@@ -1,0 +1,4 @@
+#+TODO: ONE | TWO
+* ONE Water it
+SCHEDULED: <2024-<!>02-01 Thu +1m>
+Text

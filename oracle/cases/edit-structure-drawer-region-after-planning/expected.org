@@ -1,0 +1,7 @@
+* Garden
+SCHEDULED: <2024-03-01 Fri>
+:NOTES:
+Mow
+Dig<!>
+:END:
+Rest

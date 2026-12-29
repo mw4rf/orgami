@@ -1,0 +1,7 @@
+* Garden
+#+begin_src text
+ls
+
+  pwd
+#+end_src
+Mow <!>the lawn.

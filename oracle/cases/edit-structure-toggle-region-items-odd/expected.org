@@ -1,0 +1,6 @@
+#+STARTUP: odd
+* Garden
+<!>*** Water
+***** Can
+*** Mow
+Rest

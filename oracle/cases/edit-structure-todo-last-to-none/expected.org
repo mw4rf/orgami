@@ -1,0 +1,3 @@
+#+TODO: ONE TWO | THREE FOUR
+* Water <!>the plants
+CLOSED: [2024-02-01 Thu 10:00]
