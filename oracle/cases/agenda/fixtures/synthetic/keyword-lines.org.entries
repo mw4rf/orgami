@@ -1,0 +1,13 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/keyword-lines.org
+profile: org-defaults
+setting: org-startup-folded show2levels
+active: TODO WAIT
+done: DONE
+sequence: sequence TODO WAIT | DONE
+file-tags: :one:two:
+
+entry: 6
+category: example
+priority: 1000
+inherited-tags: :one:two:

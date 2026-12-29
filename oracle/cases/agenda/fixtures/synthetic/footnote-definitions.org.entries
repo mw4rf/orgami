@@ -1,0 +1,10 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/footnote-definitions.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: footnote-definitions
+priority: 1000

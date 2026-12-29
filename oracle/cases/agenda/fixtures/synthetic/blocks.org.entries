@@ -1,0 +1,10 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/blocks.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: blocks
+priority: 1000
