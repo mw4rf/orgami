@@ -1,27 +1,9 @@
-focus ChoiceButton.choice-button.menu-button.quiet-button in .inspector-lines | dark 1.73:1
-focus ChoiceButton.choice-button.menu-button.quiet-button in .inspector-lines | light 1.23:1
-focus Hyperlink.hyperlink in .clock-indicator | dark 1.00:1
-focus Hyperlink.hyperlink in .clock-indicator | light 1.00:1
-focus Hyperlink.hyperlink in .sync-indicator | dark 1.00:1
-focus Hyperlink.hyperlink in .sync-indicator | light 1.00:1
-focus Hyperlink.hyperlink.status-notice in .status-bar | dark 1.00:1
-focus Hyperlink.hyperlink.status-notice in .status-bar | light 1.00:1
-focus ListView.backup-list.list-view in .backup-panes | dark 1.00:1
-focus ListView.backup-list.list-view in .backup-panes | light 1.00:1
-focus ListView.diff-list.list-view in .diff-view | dark 1.00:1
-focus ListView.diff-list.list-view in .diff-view | light 1.00:1
-focus MonthGridView.month-grid in .root | dark 1.00:1
-focus MonthGridView.month-grid in .root | light 1.01:1
-focus TimeGridView.time-grid in .root | dark 1.00:1
-focus TimeGridView.time-grid in .root | light 1.01:1
-focus TimelineView.timeline in .root | dark 1.00:1
-focus TimelineView.timeline in .root | light 1.01:1
-focus YearView.year-view in .root | dark 1.00:1
-focus YearView.year-view in .root | light 1.01:1
 frame .button in .banner-actions | dark 1.56:1
 frame .button in .banner-actions | light 1.55:1
 frame .button in .date-actions | dark 1.96:1
 frame .button in .date-actions | light 1.55:1
+frame .button in .day-note | dark 1.96:1
+frame .button in .day-note | light 1.55:1
 frame .button in .note-header | dark 1.79:1
 frame .button in .note-header | light 1.44:1
 frame .button in .preference-folders | dark 1.96:1
@@ -60,6 +42,10 @@ frame .text-field.text-input in .draft-field | dark 1.87:1
 frame .text-field.text-input in .draft-field | light 1.50:1
 frame .text-field.text-input in .draft-field.title-field | dark 1.87:1
 frame .text-field.text-input in .draft-field.title-field | light 1.50:1
+frame .text-field.text-input in .inspector-lines | dark 1.87:1
+frame .text-field.text-input in .inspector-lines | light 1.50:1
+frame .text-field.text-input in .link-shown | dark 1.96:1
+frame .text-field.text-input in .link-shown | light 1.55:1
 frame .text-field.text-input in .preference-choice | dark 1.96:1
 frame .text-field.text-input in .preference-choice | light 1.55:1
 frame .text-field.text-input in .preference-items | dark 1.96:1
@@ -68,14 +54,7 @@ frame .text-field.text-input in .preference-value | dark 1.96:1
 frame .text-field.text-input in .preference-value | light 1.55:1
 frame .text-field.text-input.time-field in .date-row | dark 1.96:1
 frame .text-field.text-input.time-field in .date-row | light 1.55:1
+frame .toggle-button in .view-switcher | dark 1.23:1
+frame .toggle-button in .view-switcher | light 1.07:1
 frame .toggle-button:selected in .view-switcher | dark 1.73:1
 frame .toggle-button:selected in .view-switcher | light 1.16:1
-text .hyperlink in .clock-indicator | dark 3.41:1
-text .hyperlink in .sync-indicator | dark 3.41:1
-text .label in .inline-title on a selected row | dark 4.32:1
-text .label in .inline-title on a selected row | light 4.34:1
-text .label.pill-text in .keyword-badge.pill.tint-orange on a selected row | light 3.96:1
-text .label.pill-text in .keyword-badge.pill.tint-yellow on a selected row | light 4.26:1
-text .label.pill-text in .pill.tag-pill.tint-red on a selected row | light 4.22:1
-text .label.sidebar-count in .sidebar-line | dark 3.57:1
-text .label.sidebar-count in .sidebar-line | light 4.18:1

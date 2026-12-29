@@ -94,7 +94,8 @@ class AccessibilityAuditTest {
         audit.names());
     assertEquals(Set.of("page | Label.label.narrow in .root | is cut"), audit.sizes());
     assertEquals(
-        Set.of("page | TextArea.text-area.text-input in .root | only Control-Tab leaves it"),
+        Set.of(
+            "page | TextArea.text-area.text-input in .root | nothing says that Control-Tab leaves it"),
         audit.keys());
     assertTrue(
         contrast(audit).anyMatch("text .label.pale in .root | light 3.66:1"::equals),

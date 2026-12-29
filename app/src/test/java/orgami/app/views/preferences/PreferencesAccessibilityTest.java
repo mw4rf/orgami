@@ -25,10 +25,24 @@ class PreferencesAccessibilityTest {
 
   @Test
   void nothingIsWorseThanRecorded() {
+    look(false);
+  }
+
+  /** The size of the text is a preference: at 130 % everything must still have its room. */
+  @Test
+  void aLargerTextHasItsRoom() {
+    look(true);
+  }
+
+  private void look(boolean large) {
     AccessibilityAudit audit = new AccessibilityAudit();
     Messages messages = Messages.load(Language.ENGLISH);
     try (TestWorkspace files = new TestWorkspace(directory)) {
       files.withDemo();
+      if (large) {
+        files.preferences(
+            files.read(files.preferencesFile()).replace("font_scale = 1.0", "font_scale = 1.3"));
+      }
       Session session = files.session(Optional.empty());
       session.start();
       TestWorkspace.await(session, state -> state.phase() instanceof Ready);
@@ -39,16 +53,24 @@ class PreferencesAccessibilityTest {
       HeadlessFx.run(window::show);
       HeadlessFx.show(window.stage(), 860, 900);
       Scene scene = HeadlessFx.call(window.stage()::getScene);
+      if (large) {
+        HeadlessFx.waitUntil(
+            "larger text", () -> scene.getRoot().getStyle().contains("-fx-font-size: 16.90px"));
+      }
       for (Panes pane : Panes.values()) {
         String name = "preferences " + pane.name().toLowerCase(Locale.ROOT);
         HeadlessFx.run(() -> window.select(pane));
         HeadlessFx.awaitLayout(scene);
+        if (large) {
+          HeadlessFx.run(() -> audit.readSizes(name, scene.getRoot()));
+          continue;
+        }
         HeadlessFx.run(() -> audit.readNames(name, scene.getRoot()));
         audit.measure(name, scene, scene::getRoot);
         audit.walk(name, scene, scene::getRoot);
         HeadlessFx.waitUntil("written", window::isIdle);
       }
     }
-    AccessibilityBaseline.check("preferences", audit);
+    AccessibilityBaseline.check(large ? "large-preferences" : "preferences", audit);
   }
 }

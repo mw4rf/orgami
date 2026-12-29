@@ -299,6 +299,14 @@ public final class AccessibilityAudit {
     }
   }
 
+  /** The Tab key is a character here. Control-Tab leaves, and that must be said. */
+  private void stays(String page, Node node) {
+    String help = HeadlessFx.call(node::getAccessibleHelp);
+    if (help == null || !help.contains("Control-Tab")) {
+      keys.add(page + " | " + nameOf(node) + " | nothing says that Control-Tab leaves it");
+    }
+  }
+
   /** What a screen reader says of a node by itself. */
   private static String spokenName(Node node) {
     if (!isBlank(node.getAccessibleText())) {
@@ -621,7 +629,7 @@ public final class AccessibilityAudit {
     for (int i = 0; i < MAX_STOPS; i++) {
       Node from = HeadlessFx.call(scene::getFocusOwner);
       if (from != null && from.getStyleClass().contains("org-editor")) {
-        keys.add(page + " | " + nameOf(from) + " | only Control-Tab leaves it");
+        stays(page, from);
         leaveText();
       } else {
         HeadlessFx.type(KeyCode.TAB);
@@ -633,8 +641,7 @@ public final class AccessibilityAudit {
         return;
       }
       if (now == from && now instanceof TextArea area) {
-        // The key is a character here. Control-Tab leaves, which nothing in the window says.
-        keys.add(page + " | " + nameOf(now) + " | only Control-Tab leaves it");
+        stays(page, now);
         HeadlessFx.run(area::undo);
         leaveText();
         HeadlessFx.awaitLayout(scene);

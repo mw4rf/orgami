@@ -47,6 +47,8 @@ class CalendarAccessibilityTest {
         () -> {
           TimeGridView view = new TimeGridView(messages, () -> SampleGrid.DEMO_TODAY.atTime(14, 5));
           view.show(SampleGrid.demo(SampleGrid.DEMO_WEEK, 7, Language.ENGLISH));
+          // As the window does: the keyboard is on a day.
+          view.goTo(SampleGrid.DEMO_TODAY);
           return view;
         });
     look(
@@ -54,6 +56,8 @@ class CalendarAccessibilityTest {
         () -> {
           MonthGridView view = new MonthGridView(messages);
           view.show(SampleMonth.demo(YearMonth.from(SampleGrid.DEMO_TODAY), Language.ENGLISH));
+          // As the window does: the keyboard is on a day.
+          view.goTo(SampleGrid.DEMO_TODAY);
           return view;
         });
     look(
@@ -62,6 +66,8 @@ class CalendarAccessibilityTest {
           TimelineView view = new TimelineView(messages);
           view.show(
               SampleTimeline.demo(TimelinePeriod.around(SampleGrid.DEMO_TODAY), Language.ENGLISH));
+          // As the window does: the keyboard is on a day.
+          view.goTo(SampleGrid.DEMO_TODAY);
           return view;
         });
     look(
@@ -75,6 +81,8 @@ class CalendarAccessibilityTest {
                   Year.from(SampleGrid.DEMO_TODAY),
                   SampleGrid.DEMO_TODAY,
                   Filter.NONE));
+          // As the window does: the keyboard is on a day.
+          view.goTo(SampleGrid.DEMO_TODAY);
           return view;
         });
     AccessibilityBaseline.check("calendar", audit);

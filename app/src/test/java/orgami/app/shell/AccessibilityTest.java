@@ -74,6 +74,20 @@ class AccessibilityTest {
     SECOND
   }
 
+  private static final String REPORT =
+      """
+      [[property]]
+      key = "Cost"
+      type = "decimal"
+      [[view]]
+      name = "Costs"
+      [[view.block]]
+      query = "done"
+      period = "closed:this-month"
+      sum = "Cost"
+      group_by = "category"
+      """;
+
   @TempDir private Path directory;
   private final AccessibilityAudit audit = new AccessibilityAudit();
   private final Messages messages = Messages.load(Language.ENGLISH);
@@ -252,6 +266,9 @@ class AccessibilityTest {
         page("view", false);
       }
     }
+    calendar(CommandId.SHOW_WEEK, ".time-grid", "week");
+    calendar(CommandId.SHOW_MONTH, ".month-grid", "month");
+    calendar(CommandId.SHOW_YEAR, ".year-view", "year");
     Path file =
         fx(() ->
             session.stateProperty().get().content().listedFiles().stream()
@@ -270,6 +287,13 @@ class AccessibilityTest {
     selectTask(outline);
     page("outline");
     readMenus(outline);
+    HeadlessFx.run(outline::requestFocus);
+    HeadlessFx.typeShortcut(KeyCode.A);
+    HeadlessFx.waitUntil("form", () -> workbench.inspector().several().isPresent());
+    page("several entries");
+    sheet("deletion of several", "sheet", () -> run(CommandId.DELETE_ENTRY));
+    sheet("date of several", "date-popover", () -> run(CommandId.SCHEDULE));
+    selectTask(outline);
     sheetsOf(outline, sample);
 
     run(CommandId.SHOW_DIAGNOSTICS);
@@ -281,6 +305,20 @@ class AccessibilityTest {
     HeadlessFx.run(() -> window.searchField().setText("done or not done"));
     awaitList(workbench.search().list());
     page("search");
+  }
+
+  private void calendar(CommandId id, String type, String name) {
+    showCalendar(id, type);
+    page(name);
+  }
+
+  private void showCalendar(CommandId id, String type) {
+    run(id);
+    HeadlessFx.waitUntil(
+        id.action(),
+        () ->
+            Optional.ofNullable(scene.getRoot().lookup(type)).filter(Node::isVisible).isPresent());
+    HeadlessFx.awaitLayout(scene);
   }
 
   /** What the secondary button offers on a row must be there for a key too. */
@@ -376,11 +414,30 @@ class AccessibilityTest {
             .show(
                 new Banner(
                     tone,
+                    Banner.Subject.of(Banner.Subject.Kind.values()[tone.ordinal()]),
                     "Title " + tone,
                     "Text",
-                    Optional.empty(),
                     List.of(new Banner.Action("Action", () -> {}))));
       }
+      // What a command on several entries has left.
+      Banner one =
+          new Banner(
+              Banner.Tone.REFUSAL,
+              Banner.Subject.of(Banner.Subject.Kind.REPORT),
+              "One",
+              "Text",
+              List.of(new Banner.Action("Action", () -> {})));
+      window
+          .banners()
+          .show(
+              new Banner(
+                  Banner.Tone.REFUSAL,
+                  Banner.Subject.of(Banner.Subject.Kind.CALENDAR),
+                  "Several",
+                  "",
+                  "Text",
+                  List.of(new Banner.Action("Show them", () -> {}, true)),
+                  Optional.of(new Banner.Parts(List.of(one), left -> left.size() + " left"))));
     });
     page("banners");
     HeadlessFx.run(() -> outline.requestFocus());
@@ -433,6 +490,13 @@ class AccessibilityTest {
       }
       run(CommandId.DEADLINE);
       sizes("deadline", front("date-popover").orElseThrow());
+      HeadlessFx.type(KeyCode.ESCAPE);
+      showCalendar(CommandId.SHOW_WEEK, ".time-grid");
+      sizes("week", scene.getRoot());
+      showCalendar(CommandId.SHOW_MONTH, ".month-grid");
+      sizes("month", scene.getRoot());
+      showCalendar(CommandId.SHOW_YEAR, ".year-view");
+      sizes("year", scene.getRoot());
     }
     AccessibilityBaseline.check("large", audit);
   }
@@ -449,6 +513,56 @@ class AccessibilityTest {
         audit.sizes().add(page + " | the whole is larger than the window");
       }
     });
+  }
+
+  // --- The notes and the reports -------------------------------------------------
+
+  @Test
+  void nothingIsWorseInTheNotesAndTheReports() {
+    files.write("notes/oak.org", ":PROPERTIES:\n:ID: oak-1\n:END:\n#+title: Oak\n");
+    String text =
+        """
+        * TODO Walk
+        :PROPERTIES:
+        :ID: walk-1
+        :Cost: 1.50
+        :END:
+        * DONE Fence
+        CLOSED: [%s 10:00]
+        :PROPERTIES:
+        :Cost: 2.25
+        :END:
+        * TODO Path to [[id:walk-1][the walk]]
+        """
+            .formatted(files.today);
+    try (NoteWindow notes = new NoteWindow(files, text, REPORT)) {
+      window = notes.window;
+      workbench = notes.workbench;
+      session = notes.session;
+      scene = notes.scene;
+      page("notes in the sidebar");
+      notes.select("Walk");
+      HeadlessFx.waitUntil("backlinks", () -> workbench.backlinks().ofEntry().shown().total() == 1);
+      page("backlinks");
+      notes.edit("Walk");
+      HeadlessFx.run(notes.control()::requestFocus);
+      run(CommandId.INSERT_LINK);
+      leave("link sheet", "sheet", notes.control());
+      notes.press("note-editor.close");
+      choose(
+          fx(() ->
+              workbench.sidebar().rows().stream()
+                  .filter(row -> row.label().equals("Costs"))
+                  .findFirst()
+                  .orElseThrow()));
+      page("report");
+      HeadlessFx.run(workbench.list().list()::requestFocus);
+      run(CommandId.NEW_NOTE);
+      leave("new note", "sheet", workbench.list().list());
+      showCalendar(CommandId.GO_TODAY, ".day-note");
+      page("day");
+    }
+    AccessibilityBaseline.check("notes", audit);
   }
 
   // --- The pages without files ---------------------------------------------------
