@@ -31,14 +31,17 @@ class OracleInlineTest {
           // The oracle runs Org as it starts, which does not know this type yet.
           "links.org Attachments, known to Org once it has loaded org-attach",
           List.of("link 16:1-16:16 bracket attachment a"),
-          // Emacs ends the timestamp inside the expression.
+          // Emacs ends the timestamp at the bracket, inside an expression that it reads whole.
           "objects.org Diary expression that holds a bracket",
           List.of("timestamp 8:1-8:10"),
           // See TimestampParser: this keeps the search linear.
           "objects.org Diary expression that holds the start of another",
           List.of("timestamp 10:7-10:13"),
           "objects.org Timestamp that holds the start of another",
-          List.of("timestamp 19:17-19:32"));
+          List.of("timestamp 19:17-19:32"),
+          // Emacs reads the occurrence of the radio target first, and then no timestamp.
+          "radio-targets.org Occurrence in a timestamp",
+          List.of("radio-target 14:1-14:11", "timestamp 14:13-14:19"));
 
   @ParameterizedTest
   @MethodSource("orgami.orgcore.SyntaxDump#withElements")

@@ -53,5 +53,12 @@ object: link 12:2-12:11 plain radio first name
 
 headline: 1
 line: 13
+title: Occurrence in a timestamp
+element: paragraph 14-14
+object: radio-target 14:1-14:11
+object: link 14:14-14:18 plain radio %%(a)
+
+headline: 1
+line: 15
 title: Title with <<<radio target>>>
-object: radio-target 13:14-13:31
+object: radio-target 15:14-15:31

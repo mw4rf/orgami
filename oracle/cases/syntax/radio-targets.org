@@ -10,4 +10,6 @@
 The first name and b, but not bc.
 * Occurrence in an emphasis
 *first name*
+* Occurrence in a timestamp
+<<<%%(a)>>> <%%(a)>
 * Title with <<<radio target>>>

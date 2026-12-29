@@ -74,7 +74,7 @@ class OracleElementTest {
           new Difference("blocks", "Blank line alone in a block", "quote-block 34-36"),
           new Difference(
               "blocks", "Blank line at the start of a block", "quote-block 38-41, paragraph 40-40"),
-          // For the parser of Emacs this is a clock, for its commands and for orgami it is not.
+          // A clock for Emacs, which lets any text that ends with a bracket follow the timestamp.
           new Difference("clocks", "Bracket after the clock", "paragraph 31-31"),
           // The parser of Emacs has a property drawer that org-entry-get and org-entry-put ignore:
           // the second makes another one above it.
