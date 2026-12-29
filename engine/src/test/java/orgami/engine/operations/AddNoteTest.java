@@ -1,0 +1,119 @@
+package orgami.engine.operations;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+
+/** What the cases of F15 do not show of a note. */
+class AddNoteTest {
+  private static final LocalDateTime NOW = LocalDateTime.of(2024, 2, 29, 14, 5);
+  private static final String BODY = "log.into_drawer = \"\"";
+  private static final String DRAWER = "log.into_drawer = \"LOGBOOK\"";
+  private static final String RECORD = "- Note taken on [2024-02-29 Thu 14:05] \\\\\n  x\n";
+
+  private static Harness.Result run(NoteInput note, String preferences, String text) {
+    Preferences read = orgami.engine.Files.preferences(preferences);
+    return Harness.run(new AddNote(note), Harness.file(read, text), 0, read, NOW);
+  }
+
+  private static Harness.Result refused(Refusal reason, int offset) {
+    return new Harness.Result.Unwritten(new Outcome.Refused(reason, offset));
+  }
+
+  private static String written(String preferences, String text) {
+    Preferences read = orgami.engine.Files.preferences(preferences);
+    OrgFile file = Harness.file(read, text);
+    return Replay.after(new AddNote(new NoteInput.Text("x")), file, 0, read, NOW).text();
+  }
+
+  @Test
+  void asksForTheNote() {
+    assertEquals(
+        new Harness.Result.Unwritten(new Outcome.NeedsInput(Outcome.Question.NOTE)),
+        run(new NoteInput.Unasked(), "", "* a\n"));
+  }
+
+  @Test
+  void describesTheSizeOfTheNoteOnly() {
+    assertEquals(
+        "AddNote[note=Text[length=6]]", new AddNote(new NoteInput.Text("secret")).toString());
+  }
+
+  /** Emacs writes there: cases todo-hostile-logbook-in-block and todo-hostile-logbook-unclosed. */
+  @Test
+  void onlyADrawerOfTheTreeIsALogbook() {
+    for (String below :
+        List.of(
+            "#+begin_src org\n:LOGBOOK:\n- old\n:END:\n#+end_src\n",
+            ":LOGBOOK:\n- old\n",
+            "#+begin_example\n:LOGBOOK:\n#+end_example\n:END:\n")) {
+      assertEquals(
+          "* a\n:LOGBOOK:\n" + RECORD + ":END:\n" + below, written(DRAWER, "* a\n" + below));
+    }
+  }
+
+  /** The first one that is closed, wherever the look-alikes are. */
+  @Test
+  void theLogbookIsFoundAmongLookAlikes() {
+    String before = "* a\n#+begin_example\n:LOGBOOK:\n:END:\n#+end_example\n:LOGBOOK:\n";
+    assertEquals(before + RECORD + "- old\n:END:\n", written(DRAWER, before + "- old\n:END:\n"));
+  }
+
+  @Test
+  void refusesHalfOfACharacter() {
+    assertEquals(
+        refused(Refusal.NOTE_NOT_ENCODABLE, 0), run(new NoteInput.Text("a\uD83D"), "", "* a\n"));
+  }
+
+  /** Their first line would close the drawer, or make a property drawer. */
+  @Test
+  void refusesDrawerNamesWithAMeaning() {
+    for (String name : List.of("END", "end", "PROPERTIES", "Properties")) {
+      assertEquals(
+          refused(Refusal.INVALID_DRAWER_NAME, 0),
+          run(
+              new NoteInput.Text("x"),
+              "",
+              "* a\n:PROPERTIES:\n:LOG_INTO_DRAWER: " + name + "\n:END:\n"),
+          name);
+    }
+  }
+
+  /**
+   * A record takes the indented lines below it. The {@code :END:} is there the start of a drawer
+   * that the next one closes; inside the record it is a line alone.
+   */
+  @Test
+  void refusesToChangeWhatTheTextBelowIs() {
+    String text = "* a\n  :END:\nText\n:NOTES:\nMore\n:END:\n";
+    assertEquals(
+        refused(Refusal.LOG_READ_DIFFERENTLY, 4), run(new NoteInput.Text("x"), BODY, text));
+    // In a file with mixed line endings too, where a line alone is one with its carriage return.
+    assertEquals(
+        refused(Refusal.LOG_READ_DIFFERENTLY, 4),
+        run(new NoteInput.Text("x"), BODY, text + "* b\r\n"));
+    assertEquals(
+        text.replace("* a\n", "* a\n:LOGBOOK:\n" + RECORD + ":END:\n"), written(DRAWER, text));
+  }
+
+  /** Text with the shape of a planning or clock line is not one where a note is written. */
+  @Test
+  void aNoteDoesNotDateTheEntry() {
+    String text = "* a\n";
+    Preferences read = orgami.engine.Files.preferences(BODY);
+    String after =
+        Replay.after(
+                new AddNote(new NoteInput.Text("SCHEDULED: <2024-03-05 Tue>")),
+                Harness.file(read, text),
+                0,
+                read,
+                NOW)
+            .text();
+    assertEquals(
+        true, Harness.file(read, after).document().allEntries().getFirst().planning().isEmpty());
+  }
+}

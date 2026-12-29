@@ -1,0 +1,9 @@
+* TODO Walk
+:PROPERTIES:
+:LOG_INTO_DRAWER: PROPERTIES
+:END:
+:PROPERTIES:
+- Note taken on [2024-02-29 Thu 14:05] \\
+  Rain is forecast.
+:END:
+Text

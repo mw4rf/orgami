@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
-import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.engine.preferences.LogMode;
@@ -58,29 +57,6 @@ class PlanningAndLogTest {
     }
   }
 
-  /** A note, as {@code org-add-note} writes it. */
-  private record Noted(NoteInput note) implements Operation {
-    @Override
-    public String name() {
-      return "add-note";
-    }
-
-    @Override
-    public Outcome plan(Situation situation) {
-      if (!(note instanceof NoteInput.Text(String text))) {
-        return new Outcome.NoChange();
-      }
-      PlanBuilder plan = new PlanBuilder(situation.file().document());
-      FormatPreferences format = situation.preferences().format();
-      EntryInfo entry = FileOutline.of(situation.file()).entries().get(situation.target());
-      String heading = "Note taken on " + new Stamps(format).inactive(situation.now()).format();
-      Metadata metadata = new Metadata(plan, situation.target(), format.adaptIndentation());
-      new Logbook(plan, situation.target(), metadata)
-          .add(LogText.lines(heading, text), LogRules.of(entry));
-      return plan.build();
-    }
-  }
-
   private static final Map<String, Dated> DATES =
       Map.ofEntries(
           entry("schedule-adapt-indentation", scheduled(5)),
@@ -108,34 +84,6 @@ class PlanningAndLogTest {
     return DATES.entrySet().stream()
         .sorted(Map.Entry.comparingByKey())
         .flatMap(one -> tests(CASES.get(one.getKey()), one.getValue()));
-  }
-
-  private static final List<String> NOTES =
-      List.of(
-          "note-adapt-indentation",
-          "note-before-other-drawer",
-          "note-body-records-oldest-first",
-          "note-cancelled",
-          "note-comment-line",
-          "note-crlf",
-          "note-empty",
-          "note-existing",
-          "note-existing-clock",
-          "note-existing-clock-oldest-first",
-          "note-existing-indented",
-          "note-existing-lower-case",
-          "note-existing-oldest-first",
-          "note-headline-like-line",
-          "note-lines",
-          "note-new",
-          "note-no-final-newline",
-          "note-two-logbooks");
-
-  @TestFactory
-  Stream<DynamicTest> writesNotesAsEmacs() {
-    return NOTES.stream()
-        .map(CASES::get)
-        .flatMap(one -> tests(one, new Noted(one.steps().getFirst().note())));
   }
 
   private static Stream<DynamicTest> tests(OperationCase one, Operation operation) {
@@ -191,7 +139,7 @@ class PlanningAndLogTest {
     for (String note : List.of("a\n:END:\nb", ":X:", "a\n#+begin_src x", "#+TODO: A | B", "a\rb")) {
       assertEquals(
           Refusal.NOTE_READ_AS_STRUCTURE,
-          refusal(new Noted(new NoteInput.Text(note)), "log.into_drawer = \"LOGBOOK\"", "* a\n"),
+          refusal(new AddNote(new NoteInput.Text(note)), "log.into_drawer = \"LOGBOOK\"", "* a\n"),
           note);
     }
   }
@@ -201,7 +149,7 @@ class PlanningAndLogTest {
     assertEquals(
         Refusal.INVALID_DRAWER_NAME,
         refusal(
-            new Noted(new NoteInput.Text("x")),
+            new AddNote(new NoteInput.Text("x")),
             "",
             "* a\n:PROPERTIES:\n:LOG_INTO_DRAWER: a b\n:END:\n"));
   }

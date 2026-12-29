@@ -1,0 +1,5 @@
+* TODO Walk
+:PROPERTIES:
+:LOG_INTO_DRAWER: END
+:END:
+Text

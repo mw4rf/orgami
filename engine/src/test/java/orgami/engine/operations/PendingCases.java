@@ -23,7 +23,5 @@ final class PendingCases {
           // F06
           entry("deadline-remove-body", Deviation.later()),
           // F13
-          entry("demote-subtree-empty-headline", Deviation.later()),
-          // F15
-          entry("note-drawer-like-line", Deviation.later()));
+          entry("demote-subtree-empty-headline", Deviation.later()));
 }

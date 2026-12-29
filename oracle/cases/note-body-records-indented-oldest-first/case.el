@@ -1,0 +1,8 @@
+;; F15. Without drawer, states_order_reversed = false: indented State records, one of them with
+;; a note.
+(:time "2024-02-29 14:05"
+ :target "Walk"
+ :command org-add-note
+ :note "Rain is forecast."
+ :settings "log.states_order_reversed = false"
+ :profiles (org-defaults))

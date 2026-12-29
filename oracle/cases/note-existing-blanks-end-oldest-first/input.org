@@ -1,0 +1,6 @@
+* TODO Walk
+:LOGBOOK:
+  - old
+
+
+:END:

@@ -49,6 +49,8 @@ public sealed interface Outcome {
 
   /** What an operation can ask. */
   enum Question {
+    /** The note that the user adds by itself. */
+    NOTE,
     /** The note of a state change, as the mark {@code @} of a keyword wants it. */
     STATE_NOTE,
     /** The note of a completion, as {@code log.done = "note"} wants it. */
