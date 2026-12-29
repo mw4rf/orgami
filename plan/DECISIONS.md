@@ -674,6 +674,24 @@ single list; the documents named hold the detail.
 37. **Lots that meet in the same files of the interface are rebased by their implementer**
     over what is already integrated, not merged by the lead: the joins are decisions about
     behaviour (which handler a page takes, why a command is disabled), not unions of text.
+38. **While the preferences file has errors, the application writes no file** (M5-T07,
+    `CONFIG.md` §1): the former preferences stay in force for reading, and undo steps are
+    kept.
+39. **An undo or a redo waits for the writes that are on their way** (M5-T07), so that it
+    always concerns the last one.
+40. **Questions inside a batch** (M5-T07): "no" to the question of many repetitions leaves
+    that entry as it is, without a banner, and the batch goes on; giving up a note ends the
+    batch. The sheet names the entry.
+41. **Following a link never creates anything** (M8-T05): where Emacs proposes a new heading
+    or visits an empty buffer, orgami reports the link unresolved; an identifier that two
+    entries have is unresolved too, since the entry Emacs takes depends on its session
+    (`ORG-FORMAT.md` §8).
+42. **Lead times of a reminder for a date without time** (M7-T08): leads in days or weeks
+    apply to it, at `all_day_at` of the earlier day, in addition to the day itself; leads in
+    minutes or hours do not. `CONFIG.md` said `before` was for timed entries only, but its
+    own sample rule (`1d` on deadlines) shows what a user expects, and most deadlines have
+    no time. A report copied as text has a line of headers; in CSV a name taken from the
+    workspace that starts with `=`, `+`, `-` or `@` gets an apostrophe in front.
 
 Later decisions of the run are appended here with the next number.
 

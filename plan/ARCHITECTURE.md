@@ -101,7 +101,8 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   predicates over entries.
 - `views`: composed views (blocks of queries) and reports aggregating numeric properties.
 - `capture`: capture templates resolved into arguments of F11.
-- `reminders`: pure computation of the notification schedule from reminder rules.
+- `reminders`: pure computation of the notification schedule from reminder rules
+  (`ReminderPlanner`, over `view.AgendaSource` and `ical.EntryIdentities`).
 - `notes`: linked notes, daily notes, link completion.
 - `sync`: Git runner (`GitSync`), one run at a time per repository, enclosed by
   `SyncListener.began` and `ended`; it writes no file itself. `ical`: iCalendar export

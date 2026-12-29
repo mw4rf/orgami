@@ -74,6 +74,10 @@ Purpose: establish what Emacs writes, instead of guessing.
   (per entry: keyword and state, category, priority value, own and inherited tags, inherited
   properties) and `*.agenda` (per day: the items Emacs lists, by source line and kind).
   Entries are named by line; no title or body text is dumped.
+- Links family (M8-T05): each directory of `oracle/cases/links/` is a workspace;
+  `<name>.links` says where `org-open-at-point` goes from each link, and `demo.links` holds
+  no text of the file. The harness opens no link of another type, starts no program,
+  declines to create a heading and fails if a link changes a file.
 - `expected.org` files are committed. `./og check` compares the application's output with
   them and needs no Emacs. `./og oracle` regenerates them with Emacs and fails if anything
   changes; the lead runs it before closing any task that touches an operation.
@@ -234,7 +238,11 @@ The owner runs it on the real directory at M1, M3, M4 and before release
 
 ## 11. Fuzzing durations
 
-- Each change to `org-core` or to an operation: ten minutes of `./og fuzz` before review.
+- Each change to `org-core` or to an operation: ten minutes of `./og fuzz` before review
+  (`--target operations` for an operation: every registered feature on generated files and
+  damaged oracle cases, through the gate, and again on the result). 150 fixed seeds of it
+  run inside `./og check`; their files are drawn from the oracle cases, so a lot that adds
+  cases can expose an older defect.
 - Before a milestone closes: one hour.
 - Before release: a continuous run whose length is set at M9-T05 (**Provisional**: 24 hours
   across parser and operations).

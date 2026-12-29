@@ -80,8 +80,23 @@ Replace, insert or remove the keyword of the headline.
 - `LAST_REPEAT` is written only if `log.repeat` is not `none` or the entry has a clock line.
   `log.done = note` turns the record into a closing note. An entry without keyword ends
   without one; an unknown `REPEAT_TO_STATE` is ignored; `+0d` is no repeater.
-- 40 oracle cases (`repeat-*`). Refused by orgami, see "Where orgami does not follow
-  Emacs": an hour repeater on a date without time, and more than ten `++` steps.
+- The first active timestamp with a repeater in the entry (title, planning line, properties,
+  body) decides: if its repeater is zero, the entry does not repeat (`repeat-zero-first`).
+  Timestamps in the title and in properties move too.
+- The marks of the file do not log the way back; those of a `LOGGING` property do
+  (`repeat-logging-property`).
+- `.+Nh` on a time range loses the end when it does not fit the shift
+  (`repeat-hour-range`, `repeat-hour-range-near`): Emacs is followed, as wherever a command
+  rewrites the timestamp it moves (DEC-038 item 32).
+- `LAST_REPEAT` is written in capitals whatever the file had (`repeat-last-repeat-lower-case`):
+  the command writes the key itself; the rule of F09 is about a key the user names.
+- The prefix argument -1 completes the entry and makes every repeater zero
+  (`Repetition.END`, `repeat-cancel-*`).
+- 74 oracle cases (`repeat-*`). From ten `++` steps on, orgami asks before it writes. For
+  what it refuses, see "Where orgami does not follow Emacs". Refused without a case, because
+  Emacs does not finish or the result cannot be shown: ending the repeaters when a plain
+  active timestamp follows a repeating one; a kind twice or a range of dates on the planning
+  line; a planning line with unusual indentation that would disappear.
 
 ## F03 — Set priority · `org-priority`
 
@@ -403,6 +418,16 @@ drawer when absent, above another drawer of the body (`note-before-other-drawer`
 note leaves the heading without `\\`; a cancelled one writes nothing; an indented logbook
 indents the record; `states_order_reversed = false` puts the note last.
 
+Rules read from the cases (M4-T07). The first drawer of that name in the tree is used,
+inside a list item or a quote too (`note-logbook-in-item`, `note-logbook-in-quote`). A blank
+line at the place of the record is replaced by it (`note-existing-blank-first`,
+`note-body-blank-line-oldest-first`); a new logbook leaves the blank lines below it. A new
+record takes the column of the logbook, or, put last, that of the records before it
+(`note-existing-items-indented*`); indentation is tabs of 8 columns, then spaces, also when
+the logbook has spaces (`note-existing-indented-deep-spaces`). Of a note, the blank lines and
+blanks at the start, first lines that start with `# `, and the white space at the end are
+dropped (`note-leading-blanks`, `note-comment-line`, `note-hash-alone`, `note-trailing-space`).
+
 ## F16 — Clock · `org-clock-in`, `org-clock-out`
 
 Clock in: add `CLOCK: [now]` at the top of the logbook (with `states_order_reversed =
@@ -511,7 +536,10 @@ and the expected files of every case of the table).
 | `schedule-change-text-between`, `schedule-change-double-spaces`, `todo-hostile-planning-text-reopen` | A command that takes an item out of the planning line (a date that is set again, `CLOSED` on reopening) also takes the free text that follows the item, up to the next item or to the end of the line | Refuses (`PLANNING_TEXT_LOST`): the planning line holds text it cannot keep; the user edits the line as text. One rule for the commands of dates and of states (DEC-038 item 33) |
 | `schedule-remove-text-joined` | Removing the date joins the words around it (`beforeafter`) | Refuses (`PLANNING_TEXT_LOST`) |
 | `todo-hostile-logbook-in-block`, `todo-hostile-logbook-unclosed` | A `:LOGBOOK:` line inside a block or without `:END:` receives the new record | Uses its own tree: the record goes to the real logbook or to a new one at the insertion point |
-| `note-drawer-like-line` | A note line reading `:END:` is written inside the logbook and closes it early | Refuses a note with a line that reads as `:END:` (gate G8) |
+| `note-drawer-like-line`, `note-drawer-start-like-line`, `note-block-half`, `note-keyword-like-line` | Writes note lines that read as a drawer delimiter, half a block or a keyword line | Refuses (`NOTE_READ_AS_STRUCTURE`) |
+| `note-drawer-named-end`, `note-drawer-named-properties` | `LOG_INTO_DRAWER` set to `END` or `PROPERTIES` makes a broken or a second property drawer | Refuses (`INVALID_DRAWER_NAME`) |
+| `note-body-orphan-end` | The record takes an indented `:END:` below it, and a later drawer is read otherwise | Refuses (`LOG_READ_DIFFERENTLY`) |
+| `note-body-no-break-space` | Joins a text that starts with a no-break space to the last line of the record | Writes the record on lines of its own; the text stays |
 | `repeat-hour-without-time` | Resets and records the entry but does not move the date | Refuses, writes nothing |
 | `repeat-many-steps-refused` | Answering "no" leaves the date moved nine steps | Asks before writing; "no" writes nothing |
 | `schedule-lower-case-remove-body`, `deadline-lower-case-remove-body` | Removing the date also removes the words and the dates of the body (`Text scheduled: <…> and SCHEDULED: <…> more.` becomes `Textandmore.`) | Removes the planning item only |
@@ -521,7 +549,11 @@ and the expected files of every case of the table).
 | `property-delete-last-before-planning`, `property-delete-last-before-drawer` | With the drawer gone, the line below becomes the entry's planning line, or the next drawer its property drawer | Refuses (`TEXT_BECOMES_PLANNING`, `TEXT_BECOMES_PROPERTIES`) |
 | `property-file-level-blank-before-drawer` | Adds a second drawer above the first | Refuses (`UNUSUAL_PROPERTY_DRAWER`) |
 | `id-existing-then-empty` | Overwrites the first, real ID | Writes nothing: links may lead to that ID |
-| `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Treats the item as if it were in capitals |
+| `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Refuses, writes nothing (DEC-038 item 24) |
+| `repeat-long-cookies` | More than 16 characters after the time: resets the entry, then does not find the timestamp | Refuses, writes nothing |
+| `repeat-caption` | Moves a repeater in a caption | Refuses, writes nothing |
+| `repeat-cancel-in-block` | Also ends the repeater of a text in a block | Refuses, writes nothing |
+| `repeat-remove-body-scheduled` | Also deletes `SCHEDULED` items in the body and in blocks | Removes the planning item only |
 | `refile-top-level-first-steals-children`, `refile-file-top-level-first-steals-children` | An entry refiled first at the top level lands inside the first entry and takes its children | Inserts it before the first headline |
 | `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next`, `archive-parent-cookie-last-child`, `archive-olpath-forms` | Updates the cookie of the parent of the headline that follows the archived one's place (or of the last headline), not of its parent; after a last child the parent's own cookie stays wrong | Updates the real parent only |
 | `capture-headline-created` | A target `file+headline` that does not exist is created at the end of the file | Refuses (`TARGET_NOT_FOUND`): a mistyped path must not create a heading |
@@ -541,9 +573,11 @@ keyword line; the removal of a planning line when the next line would become one
 checkbox look-alike inside a block when cookies are counted; any edit that would move a
 carriage return belonging to its line, or a file ending in a lone carriage return; a date
 when the day names of the preferences cannot be written. New planning lines and property
-drawers are indented as Emacs does, with tabs of 8 columns and then spaces (F05); the
-records of a logbook still get spaces at any depth until M4-T07 lands
-(`schedule-log-indented-deep` is listed as a deviation of the tests until then). New lines in a file with mixed line
+drawers are indented as Emacs does, with tabs of 8 columns and then spaces (F05). So are
+the records of a logbook. From M4-T07 and the operation fuzzing: a record on a line that
+holds a carriage return alone; a note with half of a character; a timestamp or a cookie to
+change on a line that opens or closes a block alone; a change that would leave a carriage
+return next to the newline; an indentation that would give the text another structure. New lines in a file with mixed line
 endings get `\n`. `* TODO` without a title becomes `* DONE ` with its trailing space, as Org's
 source has it. From M4-T09: a change of indentation that would take other characters than
 blanks from a logbook line, move a carriage return of its line, or leave a property that is

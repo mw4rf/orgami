@@ -429,6 +429,17 @@ in the TOML, not a diagnostic of a file. Diagnostics never modify files.
 - `clock_into_drawer`: `true`, `false`, or a drawer name.
 - Lead-time units are `min`, `h`, `d`, `w` (in Org `m` means month). `week_start` takes one
   of the seven day names. A refile `scope` is `workspace`.
+- A reminder announces the dates that the agenda lists on their own day: scheduled,
+  deadline, active timestamps and their repeats, and the first day of a range. Done entries
+  follow `agenda.skip_*_if_done`; add `and not done` to a query to leave them out. A date
+  with a time, also one read in the headline, is due at each lead time of `before`, or at
+  the time itself if `before` is empty. A date without time is due that day at
+  `all_day_at`, and also at `all_day_at` of the earlier day for each lead time in days or
+  weeks (`3d`, `1w`); lead times in minutes or hours do not apply to it, not even `24h`
+  (DEC-038 item 42). In the query of a reminder, `today` is the day on which the reminder is
+  due. Reminders that would announce the same date of an entry at the same minute are one,
+  named after the first rule and its first such lead time. A rule whose query is invalid
+  gives none and is reported; the others apply.
 - Defaults where the sections above are silent: an area has `agenda = true`, a tag group is
   exclusive, a property has `type = "text"`, a view block has `group_by = "none"`, an
   all-day reminder fires at `09:00`, there is no reminder rule and no keyword in a template.

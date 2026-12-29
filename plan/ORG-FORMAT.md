@@ -205,11 +205,50 @@ supported. Keyword lookups are case-insensitive.
 |---|---|
 | `[[id:UUID][text]]` | Resolved through the workspace ID index |
 | `[[file:path.org::target][text]]`, `[[file:path]]` | Relative to the containing file; search option kept |
-| `[[*Heading]]`, `[[#custom-id]]`, `[[target]]` | Internal; fuzzy targets resolved as Emacs does (**Verify** order of resolution) |
+| `[[*Heading]]`, `[[#custom-id]]`, `[[target]]` | Internal; fuzzy targets resolved as Emacs does (V-04, below) |
 | `[[https://…][text]]`, `mailto:` and other external schemes | Opened by the system |
 | plain `https://…`, `<https://…>` | Recognised for display |
 
 Unresolved links are shown as such and never rewritten.
+
+**Resolution** (M8-T05, oracle `links/`; Org's default settings). Letter case never matters
+inside a file, and the first match in the text wins.
+
+- `[[text]]`: a target `<<text>>`, else an element named by `#+NAME: text`, else a headline
+  with that title, wherever they stand in the file. Text of the body is never found: Emacs
+  proposes to create a heading instead.
+- `[[*Title]]`: headlines only. The whole title must match. Keyword, priority directly after
+  it, `COMMENT`, tags and statistics cookies are ignored in the headline, not in the link;
+  blanks count as one. A priority elsewhere, link markup and emphasis are part of the title.
+- A target counts in a title, a paragraph, a term, a cell, a verse block, a drawer and the
+  caption of an element; not in a comment, a source block, verbatim or the description of a
+  link. A radio target does not count.
+- `#+NAME:` counts when it is followed by spaces (no tab) and stands directly above an
+  element; not above a blank line, a headline, a comment or a clock. Of two in a row, the
+  last counts.
+- `[[#id]]`: the first `CUSTOM_ID` line of a property drawer. Blanks inside the value
+  matter. In the drawer before the first headline it means the file.
+- `file:path::search`: the search is one of the above, or a line number (0 is line 1, too
+  large is the end of the file). An empty path is the file itself. `[[other.org]]` without
+  `./` or `file:` is a fuzzy link, not a file.
+- `id:x`: the entry, or the file when the identifier is in its first drawer. Letter case
+  matters between files, not within the file of the link. `id:x::search` searches the entry
+  and its children, or the whole file; a number is text there.
+
+Where orgami does not follow Emacs (`LinksDumpTest.DEVIATIONS` lists them link by link):
+
+| Links | What Emacs does | What orgami does |
+|---|---|---|
+| A heading that does not exist (`asks: create`) | Proposes to create it | Reports the link unresolved, creates nothing |
+| `links/ids`: an identifier that two entries have | Takes the first entry of the file it read first; in a session this depends on the agenda files and on what is open | `DUPLICATE_ID` |
+| `links/files`: a file that does not exist | Visits an empty buffer for an `.org` file; an error for a PDF | `NOT_A_WORKSPACE_FILE` with the path, creates nothing |
+| `links/files`, `links/demo`: a directory, a file left out of the workspace, a path outside the roots | Opens it, or an empty buffer | `NOT_A_WORKSPACE_FILE` or `OUTSIDE_WORKSPACE` with the path; nothing is read |
+| `links/files`: `file+sys:` | Gives the file to the system, forgets the search | Resolves it like `file:` |
+| `::/regexp/`, `::(ref)` | Shows a sparse tree; goes to the line of code | `UNSUPPORTED_SEARCH` |
+| `links/ids`: `ID:` in capitals | Does nothing | Resolves it like `id:`, as the index does |
+| `links/files`: an abbreviation of `#+LINK:` | Expands it | `NO_SUCH_TARGET` until the resolver expands abbreviations (`M8.md`) |
+
+Identifiers come from the workspace index, never from `org-id-locations`.
 
 ## 9. Semantics
 
@@ -296,7 +335,7 @@ subscripts and superscripts, inline code and calls, export snippets.
 | V-01 | Priority cookie not directly after the keyword | Resolved (M1-T12): §2 |
 | V-02 | Agenda treatment of planning-shaped lines in the body | Resolved (M2 oracle): §3 |
 | V-03 | Exact tag character class in the pinned Org version | Resolved (M1-T12): §2 |
-| V-04 | Fuzzy link resolution order | M8-T05, oracle |
+| V-04 | Fuzzy link resolution order | Resolved (M8-T05, oracle `links/fuzzy/order.org`): target, then name, then headline title, never body text: §8 |
 | V-05 | Effect of `#+TODO:` lines placed after the first headline | Resolved (M2 oracle): §7 |
 | V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |
 | V-07 | Case folding | Resolved (M1-T12, DEC-038): §2, §3, §9. Org's own readers disagree on lower-case planning words (`oracle/README.md`, Letter case); orgami's tree keeps the kind and marks the spelling |

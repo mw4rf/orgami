@@ -111,7 +111,18 @@ Rules:
 - Done entries are dimmed or hidden per settings. `CLOSED` dates appear in a log overlay
   toggled by the user.
 - Overlapping timed entries are laid out in columns; the algorithm is deterministic and
-  tested separately from rendering.
+  tested separately from rendering. An entry widens to the right over the columns that are
+  free during its whole displayed time. The number of columns of a day is capped; entries
+  that find no column are not drawn, and each span of time where some are hidden shows a
+  "+N" marker that opens their list.
+- A short entry is displayed with a minimum height, and overlaps are decided on what is
+  displayed. Near midnight the rectangle is moved up rather than cut below the minimum.
+- An entry that crosses midnight is drawn as one part per day, and the edge shows that it
+  continues. An entry that ends at 00:00 is not drawn on the day that begins then. Every
+  day of the grid has 24 hours.
+- A time without range is drawn with the default length, cut at midnight; it never
+  continues on the next day. A range whose end is before its start is drawn the same way,
+  as the agenda reads it: orgami does not guess that it ends the next day.
 - Drag to another day or time, and resize, perform F07. During the drag the chip follows the
   pointer; on drop the write runs; the chip settles where the new snapshot places it or
   returns with an explanation.
@@ -238,7 +249,8 @@ running or failed; no results.
 | `Cmd-Alt-Up`, `Cmd-Alt-Down` | Fold all, unfold all (outline) |
 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
-`show-week`). A shortcut needs a modifier unless it is a function key.
+`show-week`). A shortcut needs a modifier unless it is a function key. `add-note` and
+`mark-done-stop-repeating` have no default shortcut.
 
 ## 13. Presence while running (DEC-033)
 
@@ -246,7 +258,12 @@ Closing the main window quits orgami. While it runs:
 
 - **Reminders**: rules in preferences (`CONFIG.md` §11) produce system notifications before
   matching entries; clicking one opens the entry. Reminders that fell due while orgami was
-  closed are listed once at the next start.
+  closed are listed once at the next start, the latest first, seven days back at most; at
+  the very first start there are none. A reminder is recognised after a change of the files
+  by the entry (its `ID`, else its place and title), the date, the rule and the lead time:
+  rescheduling moves it, editing the body does not. Due times are local; on a day of clock
+  change, a time that does not exist is taken later and one that exists twice is taken the
+  first time.
 - **Menu-bar item**: today's agenda at a glance and an entry point to quick capture; an
   optional global shortcut opens quick capture from any application.
 

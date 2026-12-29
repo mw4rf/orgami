@@ -110,7 +110,7 @@ Open questions / proposed plan edits
   | `./og check` | format check, compile all modules with `-Werror`, unit tests |
   | `./og test [:module]` | tests of all modules or one |
   | `./og oracle [--update]` | Emacs oracle suite (needs Emacs, see TESTING.md); `--update` rewrites the expectations |
-  | `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `all`); prints the seed, never the input |
+  | `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `all`), or with `--target operations` the operations on generated files through the gate (not in `all`); prints the seed, never the input |
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
   | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
