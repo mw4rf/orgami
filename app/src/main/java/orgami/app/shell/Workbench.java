@@ -357,7 +357,7 @@ public final class Workbench {
         actions,
         selected.getReadOnlyProperty(),
         editing.not(),
-        this::shownList,
+        () -> shown == calendar.node() ? Optional.empty() : Optional.of(shownList()),
         this::follow);
 
     commands.on(

@@ -97,7 +97,7 @@ final class StructureActions {
   private final Messages messages;
   private final EntryActions actions;
   private final ObservableValue<List<EntryInfo>> selected;
-  private final Supplier<AgendaListView> rows;
+  private final Supplier<Optional<AgendaListView>> rows;
   private final BiConsumer<Path, List<Integer>> follow;
   private final Background.Slot looking;
 
@@ -110,7 +110,7 @@ final class StructureActions {
   /**
    * @param selected the entries that the commands are for
    * @param inList whether they are selected in a list, and not open in the editor
-   * @param rows the list or the outline in sight
+   * @param rows the list or the outline in sight, if the entries are not selected elsewhere
    * @param follow selects the entries that have some places of the text of a file, if that file is
    *     in sight
    */
@@ -122,7 +122,7 @@ final class StructureActions {
       EntryActions actions,
       ObservableValue<List<EntryInfo>> selected,
       ObservableBooleanValue inList,
-      Supplier<AgendaListView> rows,
+      Supplier<Optional<AgendaListView>> rows,
       BiConsumer<Path, List<Integer>> follow) {
     this.window = window;
     this.session = session;
@@ -374,17 +374,17 @@ final class StructureActions {
       boolean overriding,
       Predicate<PartsOutcome> instead,
       Runnable over) {
-    AgendaListView list = rows.get();
+    Optional<AgendaListView> list = rows.get();
     // A refusal may be overridden once something else is selected.
     if (isSelected(entries)) {
-      list.leaveSelected();
+      list.ifPresent(AgendaListView::leaveSelected);
     }
     writer.submitParts(
         parts,
         overriding,
         outcome -> {
           if (!(outcome instanceof PartsOutcome.Made)) {
-            list.keepSelected();
+            list.ifPresent(AgendaListView::keepSelected);
           }
           if (!instead.test(outcome)) {
             tell(

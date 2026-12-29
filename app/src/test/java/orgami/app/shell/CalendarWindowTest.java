@@ -63,6 +63,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.calendar.Period.Kind;
 import orgami.app.calendar.TimeGridView;
 import orgami.app.calendar.TimelineModel;
@@ -70,6 +71,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
+import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.DateTimePopover;
 import orgami.app.editor.EditorControl;
 import orgami.app.i18n.Messages;
@@ -92,6 +94,7 @@ import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.WritePolicy;
 
 /** The calendar views in the window. The day is Thursday 29 February 2024, at 14:05. */
 @ExtendWith(HeadlessFx.class)
@@ -963,6 +966,72 @@ class CalendarWindowTest {
                 .filter(line -> line.kind() != LineDiff.Kind.KEPT)
                 .map(line -> line.text().strip())
                 .toList()));
+  }
+
+  /**
+   * A move and a command on the same entry, the second one asked for while the first is written:
+   * the entry is not as the second one knew it, which is refused and says so. Nothing is mixed.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void ofAMoveAndACommandAtOnceTheFirstIsMade(boolean moveFirst) {
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch go = new CountDownLatch(1);
+    files.policy =
+        _ ->
+            (_, _) -> {
+              asked.countDown();
+              await(go);
+              return new WritePolicy.Answer.Allow();
+            };
+    String before = "* Plan\n** Walk\n<2024-02-28 Wed 10:00-12:00>\n";
+    Node chip = openWeek(before, "");
+    HeadlessFx.click(chip);
+    HeadlessFx.waitUntil("selected", () -> selected().equals(List.of("Walk")));
+    Runnable move = () -> HeadlessFx.drag(chip, dayWidth(), 0);
+    Runnable command = () -> run(CommandId.PROMOTE);
+    try {
+      (moveFirst ? move : command).run();
+      await(asked);
+      (moveFirst ? command : move).run();
+    } finally {
+      go.countDown();
+    }
+    HeadlessFx.waitUntil("banner", () -> !banners().isEmpty());
+    assertEquals(List.of("a.org was not changed"), banners());
+    assertEquals(
+        moveFirst ? before.replace("28 Wed", "29 Thu") : before.replace("** Walk", "* Walk"),
+        files.read(file));
+    HeadlessFx.waitUntil("nothing waits", () -> !fx(this::hasGhost));
+    assertEquals(moveFirst, notice().isEmpty());
+
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(file).equals(before));
+    HeadlessFx.waitUntil("one step", () -> window.commands().get(CommandId.UNDO).disabled().get());
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      assertTrue(latch.await(1, TimeUnit.MINUTES));
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Test
+  void anEntryIsDeletedFromTheWeek() {
+    String before = "* Other\n<2024-02-29 Thu>\n* Walk\n<2024-02-28 Wed 10:00-12:00>\n";
+    Node chip = openWeek(before, "");
+    HeadlessFx.click(chip);
+    HeadlessFx.waitUntil("selected", () -> selected().equals(List.of("Walk")));
+    run(CommandId.DELETE_ENTRY);
+    HeadlessFx.waitUntil(
+        "asked", () -> fx(() -> all(scene.getRoot()).anyMatch(ConfirmSheet.class::isInstance)));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("deleted", () -> files.read(file).equals("* Other\n<2024-02-29 Thu>\n"));
+    HeadlessFx.waitUntil("nothing selected", () -> selected().isEmpty());
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("back", () -> files.read(file).equals(before));
   }
 
   /** Git may be changing the files: the entry goes back, and nothing is kept for later. */
