@@ -83,11 +83,10 @@ final class Backups {
     byte[] content;
     try {
       // Looked for among those of this file: a request cannot name another file as a backup.
+      // The place is enough: its name has the fingerprint, and the vault reads no other content.
       Optional<Backup> backup =
           vault.list(real).stream()
-              .filter(one ->
-                  one.location().equals(wanted.location())
-                      && one.fingerprint().equals(wanted.fingerprint()))
+              .filter(one -> one.location().equals(wanted.location()))
               .findFirst();
       if (backup.isEmpty()) {
         return new Outcome.Refused(RestoreRefusals.BACKUP_GONE);

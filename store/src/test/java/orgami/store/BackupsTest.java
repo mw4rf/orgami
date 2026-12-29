@@ -260,6 +260,30 @@ class BackupsTest {
     assertEquals(SECOND, text(memory, FILE));
   }
 
+  /** What is restored is what was compared: the name of a backup says what it must hold. */
+  @Test
+  void aBackupWithAnotherContentThanTheOneComparedIsNotRestored() throws FileOpsException {
+    Desk desk = new Desk(ops, 1);
+    twoWrites(desk);
+    StoredBackup compared = backups(desk, FILE).getLast();
+    WriteRequest restore = compare(desk, compared).restore().orElseThrow();
+    // Another program writes a text in its place that is as long, and good Org.
+    String other = OLD.replace("body", "BODY");
+    assertEquals(bytes(OLD).length, bytes(other).length);
+    assertFalse(other.equals(OLD));
+    memory.rewriteFile(compared.location(), bytes(other));
+    int calls = ops.calls().size();
+
+    Refusal unreadable = new Refusal.ByOperation(RestoreRefusals.BACKUP_UNREADABLE);
+    assertEquals(compared, backups(desk, FILE).getLast());
+    assertEquals(unreadable, only(desk.write(restore)));
+    BackupComparison again = compare(desk, compared);
+    assertEquals(new Preview.Refused(List.of(unreadable)), again.preview());
+    assertEquals(Optional.empty(), again.restore());
+    assertEquals(SECOND, text(memory, FILE));
+    assertNoMutationSince(calls);
+  }
+
   /** A known limit: the gate lets no write mix the line endings of a file that has one kind. */
   @Test
   void whatTheGateRefusesIsComparedAndCannotBeRestored() {
