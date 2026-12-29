@@ -1,14 +1,18 @@
 package orgami.app.note;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.IntStream;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.operations.ReplaceBody.Extent;
+import orgami.engine.operations.Situation;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.text.LineEndings;
@@ -60,7 +64,7 @@ public final class Passage {
     return file().path();
   }
 
-  OrgFile file() {
+  public OrgFile file() {
     return outline.file();
   }
 
@@ -90,6 +94,35 @@ public final class Passage {
   /** The change that puts another text in its place. */
   ReplaceBody replacement(String after) {
     return new ReplaceBody(extent, ReplaceBody.body(file(), entry, extent), after);
+  }
+
+  /** Returns why a text cannot be put in its place, and where the reason is in that text. */
+  public Optional<ReplaceBody.Problem> problem(String after, Preferences preferences) {
+    // A change of a text has no date.
+    return replacement(after)
+        .problem(
+            new Situation(
+                file(),
+                entry == NO_ENTRY ? OptionalInt.empty() : OptionalInt.of(entry),
+                preferences,
+                LocalDateTime.MIN));
+  }
+
+  /** Whether another state of the passage is one of the same state of the file. */
+  public boolean isOfSameFile(Passage other) {
+    return file() == other.file();
+  }
+
+  /**
+   * Whether this is the text that was typed, as a save writes it: the end of its lines may differ.
+   */
+  public boolean holds(String typed) {
+    return plain(text).equals(plain(typed)) || typed.isEmpty() && text.isBlank();
+  }
+
+  private static String plain(String text) {
+    String lines = text.replace("\r\n", "\n");
+    return lines.isEmpty() || lines.endsWith("\n") ? lines : lines + "\n";
   }
 
   /** The request to write another text in its place. */

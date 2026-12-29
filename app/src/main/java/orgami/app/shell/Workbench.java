@@ -173,7 +173,14 @@ public final class Workbench {
         new CaptureActions(window, session.writer(), background, messages, surroundings());
     captures.setDatePicker(actions.datePicker());
     this.notes =
-        new NoteActions(window, session.writer(), messages, actions, state, this::closeNote);
+        new NoteActions(
+            window,
+            session.writer(),
+            session.syncProperty(),
+            messages,
+            actions,
+            state,
+            this::closeNote);
     RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);

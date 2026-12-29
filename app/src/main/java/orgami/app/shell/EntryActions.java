@@ -430,6 +430,11 @@ final class EntryActions {
     banners.of(outcome).ifPresent(window.banners()::show);
   }
 
+  /** Returns why something was not done, in words. */
+  String reason(Outcome outcome) {
+    return banners.of(outcome).map(Banner::text).orElse("");
+  }
+
   /** Returns the key of the title of what asks a question. */
   static String key(Question question) {
     return switch (question) {

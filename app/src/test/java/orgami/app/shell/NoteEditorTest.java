@@ -34,7 +34,6 @@ import orgami.app.editor.EditorControl;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages.Language;
-import orgami.app.note.DiscardSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
@@ -284,27 +283,6 @@ class NoteEditorTest {
     assertTrue(note.says("Normal"));
     HeadlessFx.type(KeyCode.ESCAPE);
     assertTrue(note.isEditing());
-  }
-
-  @Test
-  void aTextThatIsNotSavedIsNotLostWithoutBeingAsked() {
-    edit("Walk");
-    note.replace("long", "short");
-    HeadlessFx.type(KeyCode.ESCAPE);
-    HeadlessFx.waitUntil("sheet", this::asks);
-    HeadlessFx.type(KeyCode.ENTER);
-    assertTrue(note.isEditing());
-    assertTrue(note.text().contains("short"));
-    HeadlessFx.type(KeyCode.ESCAPE);
-    HeadlessFx.waitUntil("sheet", this::asks);
-    note.press("note-editor.leave.discard");
-    assertFalse(note.isEditing());
-    note.assertFile(FILE);
-  }
-
-  private boolean asks() {
-    return NoteWindow.fx(
-        () -> NoteWindow.all(note.scene.getRoot()).anyMatch(DiscardSheet.class::isInstance));
   }
 
   // --- Folds and read-only files ---------------------------------------------

@@ -1,39 +1,133 @@
 package orgami.app.shell;
 
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.scene.Node;
+import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
+import orgami.app.note.CopyBelow;
 import orgami.app.note.DiscardSheet;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
 import orgami.app.session.SessionState;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.session.SyncState;
 import orgami.app.write.Outcome;
 import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.operations.ReplaceBody.Problem;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.store.EntryRef;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
+import orgami.store.Preview;
+import orgami.store.Refusal;
 import orgami.store.WriteResult;
 
 /**
- * The note editor in the window: what it has open, what is saved, and what must happen before it is
- * left. Used on the JavaFX Application Thread.
+ * The note editor in the window: what it has open, how it is saved, and what must happen before it
+ * is left. Every text goes through the {@link Writer}; none is written over one that has changed in
+ * the file, or in a place that is not certain. Used on the JavaFX Application Thread.
  */
 final class NoteActions {
+  /** How long to wait for the state of a file that a save has found changed. */
+  private static final Duration FOR_THE_FILE = Duration.seconds(5);
+
+  /** Who has asked for a save. */
+  private enum Asked {
+    USER,
+    /** The window was left, or something else takes the place of the editor. */
+    LEAVING
+  }
+
+  /** How the file has the passage, as far as it matters to what is typed. */
+  private sealed interface Disk {}
+
+  /** As it was when it was opened or saved last. */
+  private record Known() implements Disk {}
+
+  /** With another text, while something is typed that it does not have. */
+  private record Changed(Passage inFile) implements Disk {}
+
+  /** Not any more, or not with certainty. */
+  private record Gone() implements Disk {}
+
+  /**
+   * A save that waits for the state of the file.
+   *
+   * @param passage with the state in which it was tried
+   */
+  private record Retry(Passage passage, Runnable run) {}
+
   private final MainWindow window;
   private final Writer writer;
+  private final ReadOnlyObjectProperty<SyncState> sync;
   private final Messages messages;
   private final EntryActions actions;
   private final OrgEditor editor;
+  private final Runnable close;
   private SessionState state;
+  private Disk disk = new Known();
+
+  /** The last text that was given to the writer; if the file has it, nobody else's is lost. */
+  private Optional<String> submitted = Optional.empty();
+
+  /** The last text that was refused when nobody had asked for a save: once is enough. */
+  private Optional<String> refused = Optional.empty();
+
+  /**
+   * Whether a save that nobody had asked for was refused because git ran. It is made again after
+   * the run, as nothing is wrong with the text.
+   */
+  private boolean waitsForSync;
 
   /** Whether a save is on its way. */
   private boolean saving;
+
+  /** What wants to know whether everything is saved, once this save has ended. */
+  private final Deque<Runnable> afterwards = new ArrayDeque<>();
+
+  /** A save that found another file than the one that is shown; it is tried again once. */
+  private Optional<Retry> retry = Optional.empty();
+
+  /** What takes the place of the editor as soon as it may be left; null if nothing does. */
+  private Runnable next;
+
+  private final PauseTransition patience = new PauseTransition(FOR_THE_FILE);
+
+  /** Why the text was not saved the last time. */
+  private String reason = "";
+
+  private final OrgEditor.Choices choices =
+      new OrgEditor.Choices() {
+        @Override
+        public void keepBoth() {
+          if (disk instanceof Changed(Passage inFile)) {
+            NoteActions.this.keepBoth(inFile);
+          }
+        }
+
+        @Override
+        public void discard() {
+          if (disk instanceof Changed(Passage inFile)) {
+            disk = new Known();
+            editor.clearNotice();
+            editor.take(inFile);
+            editor.requestFocus();
+          }
+        }
+      };
 
   /**
    * @param close shows again what was shown before the editor
@@ -41,19 +135,22 @@ final class NoteActions {
   NoteActions(
       MainWindow window,
       Writer writer,
+      ReadOnlyObjectProperty<SyncState> sync,
       Messages messages,
       EntryActions actions,
       SessionState state,
       Runnable close) {
     this.window = window;
     this.writer = writer;
+    this.sync = sync;
     this.messages = messages;
     this.actions = actions;
     this.state = state;
+    this.close = close;
     this.editor = new OrgEditor(messages);
     editor.setOnSave(this::save);
     editor.setOnClose(close);
-    editor.setOnEdit(this::showSteps);
+    editor.setOnEdit(this::edited);
     editor.focusedProperty().addListener((_, _, _) -> showSteps());
     window
         .commands()
@@ -62,6 +159,40 @@ final class NoteActions {
             this::save,
             editor.modifiedProperty().and(window.sheets().openProperty().not()),
             messages.text("palette.reason.nothing-to-save"));
+    // The state that has what git left comes before the end of the run.
+    sync.addListener((_, _, _) -> saveAfterSync());
+    // The answer of a sheet comes after its end, and may be to give up the text.
+    window.sheets().openProperty().addListener((_, _, _) -> Platform.runLater(this::saveAfterSync));
+    // Another window has the keyboard, of this application or of another one. A menu, a popover or
+    // a sheet does not take it from this one.
+    window
+        .stage()
+        .focusedProperty()
+        .addListener((_, _, focused) -> {
+          if (!focused) {
+            leaveWindow();
+          }
+        });
+  }
+
+  private void edited() {
+    showSteps();
+    if (!editor.isModified()) {
+      // The document is changing now.
+      Platform.runLater(this::forgetReason);
+    }
+  }
+
+  /** Nothing is typed any more that could not be saved, or that the file could lose. */
+  private void forgetReason() {
+    if (!isOpen() || editor.isModified()) {
+      return;
+    }
+    if (disk instanceof Known) {
+      editor.clearNotice();
+    } else {
+      follow(state);
+    }
   }
 
   private void showSteps() {
@@ -80,9 +211,9 @@ final class NoteActions {
     return editor.passage().isPresent();
   }
 
-  /** The entry whose text is open; nothing if it is the text of a file. */
+  /** The entry whose text is open; nothing if it is the text of a file, or not there any more. */
   Optional<EntryInfo> entry() {
-    return editor.passage().flatMap(Passage::entry);
+    return disk instanceof Gone ? Optional.empty() : editor.passage().flatMap(Passage::entry);
   }
 
   /** The file that the text is of. */
@@ -97,7 +228,18 @@ final class NoteActions {
 
   /** Opens a passage in place of the one that is open, which must have been left. */
   void open(Passage passage) {
+    disk = new Known();
+    submitted = Optional.empty();
+    refused = Optional.empty();
+    reason = "";
     editor.open(passage, state);
+  }
+
+  private void forget() {
+    disk = new Known();
+    waitsForSync = false;
+    submitted = Optional.empty();
+    editor.forget();
   }
 
   // --- The files -------------------------------------------------------------
@@ -106,57 +248,165 @@ final class NoteActions {
   void follow(SessionState now) {
     state = now;
     editor.follow(now);
-    if (saving || editor.passage().isEmpty()) {
+    if (saving || !isOpen() || !(now.phase() instanceof Ready)) {
       return;
     }
-    Passage open = editor.passage().get();
-    now.content()
-        .outline(open.path())
-        .flatMap(open::in)
-        .ifPresent(found -> {
-          if (found.text().equals(open.text())) {
-            editor.rebase(found);
-          } else if (!editor.isModified()) {
-            editor.take(found);
-          }
-          editor.follow(now);
-        });
+    Passage open = editor.passage().orElseThrow();
+    Optional<Passage> found = now.content().outline(open.path()).flatMap(open::in);
+    if (found.isPresent()) {
+      compare(open, found.get());
+    } else if (!(disk instanceof Gone)) {
+      disk = new Gone();
+      editor.tellGone(this::discard);
+    }
+    editor.follow(now);
+    if (retry
+        .filter(waiting ->
+            !(disk instanceof Known)
+                || !editor.passage().orElseThrow().isOfSameFile(waiting.passage()))
+        .isPresent()) {
+      tryAgain();
+    }
+  }
+
+  private void compare(Passage open, Passage found) {
+    boolean wasKnown = disk instanceof Known;
+    if (found.text().equals(open.text())) {
+      editor.rebase(found);
+    } else if (!editor.isModified() || found.holds(editor.text())) {
+      editor.take(found);
+    } else if (submitted.filter(found::holds).isPresent()) {
+      // More was typed since.
+      editor.rebase(found);
+    } else {
+      boolean told = disk instanceof Changed(Passage before) && before.text().equals(found.text());
+      disk = new Changed(found);
+      if (!told) {
+        editor.tellConflict(found, choices);
+      }
+      return;
+    }
+    disk = new Known();
+    if (!wasKnown) {
+      editor.clearNotice();
+    }
   }
 
   // --- Saving ----------------------------------------------------------------
 
+  /** Saves because the user wants it. */
   void save() {
-    save(_ -> {});
+    if (!editor.isModified()) {
+      return;
+    }
+    if (!(disk instanceof Known)) {
+      editor.focusNotice();
+      return;
+    }
+    if (isBusy()) {
+      afterwards.add(this::save);
+    } else {
+      save(Asked.USER, () -> {});
+    }
+  }
+
+  /** Saves what is typed when the window is left, if there is no doubt about it. */
+  void leaveWindow() {
+    if (isOpen()
+        && maySaveByItself()
+        && editor.isWritable()
+        && !isBusy()
+        && !window.sheets().openProperty().get()
+        && !refused.equals(Optional.of(editor.text()))) {
+      save(Asked.LEAVING, () -> {});
+    }
+  }
+
+  /** Makes again the save that git did not let through, once the files have been read again. */
+  private void saveAfterSync() {
+    if (!waitsForSync || sync.get().running().isPresent() || window.sheets().openProperty().get()) {
+      return;
+    }
+    if (isBusy()) {
+      afterwards.add(this::saveAfterSync);
+      return;
+    }
+    waitsForSync = false;
+    // If git has changed the text too, the user is asked by now.
+    if (isOpen() && maySaveByItself()) {
+      save(Asked.LEAVING, () -> {});
+    }
+  }
+
+  /** Whether a save is on its way, or waits for the state of the file. */
+  boolean isBusy() {
+    return saving || retry.isPresent();
+  }
+
+  private boolean maySaveByItself() {
+    return editor.isModified() && disk instanceof Known && !state.preferences().safety().dryRun();
   }
 
   /**
-   * @param done receives whether the file has the text now
+   * @param done runs when the save has ended, whatever became of it
    */
-  private void save(Consumer<Boolean> done) {
-    if (saving || !editor.isModified() || !editor.isWritable()) {
-      done.accept(!editor.isModified());
-      return;
-    }
+  private void save(Asked asked, Runnable done) {
+    write(asked, editor.text(), true, done);
+  }
+
+  private void write(Asked asked, String text, boolean mayRetry, Runnable done) {
     Passage passage = editor.passage().orElseThrow();
-    String text = editor.text();
+    send(
+        passage,
+        text,
+        outcome -> {
+          boolean changed = hasChanged(outcome);
+          if (changed && mayRetry) {
+            again(passage, asked, outcome, done);
+            return;
+          }
+          tell(passage, text, outcome, asked);
+          done.run();
+        });
+  }
+
+  /** Gives a text to the writer; the editor then has it as it is in the file. */
+  private void send(Passage passage, String text, Consumer<Outcome> done) {
     saving = true;
+    submitted = Optional.of(text);
     writer.save(
         passage.path(),
         requests -> passage.request(requests, text),
         outcome -> {
           saving = false;
-          actions.tell(outcome);
-          if (outcome instanceof Outcome.Finished finished
-              && finished.result() instanceof WriteResult.Written written) {
-            saved(passage, text, written.snapshot());
+          if (isOpen()) {
+            if (outcome instanceof Outcome.Finished finished) {
+              switch (finished.result()) {
+                case WriteResult.Written written -> saved(passage, text, written.snapshot());
+                // It is only the end of the last line that is not the same.
+                case WriteResult.NoChange _ -> editor.take(passage);
+                default -> {}
+              }
+            }
+            done.accept(outcome);
+            follow(state);
           }
-          follow(state);
-          done.accept(!editor.isModified());
+          goOnWaiting();
         });
+  }
+
+  private void goOnWaiting() {
+    if (!isBusy()) {
+      List<Runnable> waiting = List.copyOf(afterwards);
+      afterwards.clear();
+      waiting.forEach(Runnable::run);
+    }
   }
 
   /** Takes the text as it is in the file now, which may have got a final newline. */
   private void saved(Passage passage, String text, FileSnapshot written) {
+    editor.clearNotice();
+    reason = "";
     if (!(written.content() instanceof OrgText org)) {
       return;
     }
@@ -168,6 +418,7 @@ final class NoteActions {
     passage
         .inWritten(FileOutline.of(file))
         .ifPresent(now -> {
+          disk = new Known();
           if (editor.text().equals(text)) {
             editor.take(now);
           } else {
@@ -176,29 +427,182 @@ final class NoteActions {
         });
   }
 
+  /** Whether nothing was written because the file is not the one that is shown. */
+  private static boolean hasChanged(Outcome outcome) {
+    return outcome instanceof Outcome.Finished finished
+        && switch (finished.result()) {
+          case WriteResult.ChangedOnDisk _ -> true;
+          case WriteResult.Refused(List<Refusal> reasons) ->
+              reasons.stream()
+                  .anyMatch(refusal ->
+                      refusal instanceof Refusal.EntryNotResolved(EntryRef.Resolution.Failure _)
+                          || refusal.equals(
+                              new Refusal.ByOperation(
+                                  orgami.engine.operations.Refusal.BODY_CHANGED.key())));
+          default -> false;
+        };
+  }
+
+  /**
+   * Tries once more with the file as it is now. If only something around the text has changed, such
+   * as the state of the entry, it is saved; else the user is asked by then.
+   */
+  private void again(Passage passage, Asked asked, Outcome outcome, Runnable done) {
+    patience.setOnFinished(_ -> tryAgain());
+    retry =
+        Optional.of(
+            new Retry(
+                passage,
+                () -> {
+                  if (!isOpen() || !(disk instanceof Known) || !editor.isModified()) {
+                    done.run();
+                  } else if (editor.passage().orElseThrow().isOfSameFile(passage)) {
+                    tell(passage, editor.text(), outcome, asked);
+                    done.run();
+                  } else {
+                    write(asked, editor.text(), false, done);
+                  }
+                }));
+    patience.playFromStart();
+  }
+
+  private void tryAgain() {
+    patience.stop();
+    Optional<Retry> waiting = retry;
+    retry = Optional.empty();
+    waiting.ifPresent(one -> one.run().run());
+    goOnWaiting();
+  }
+
+  /** Says what became of a save. What is wrong in the text is said beside it. */
+  private void tell(Passage passage, String text, Outcome outcome, Asked asked) {
+    Optional<Problem> problem =
+        refusals(outcome)
+            .filter(reasons -> reasons.stream().allMatch(Refusal.ByOperation.class::isInstance))
+            .flatMap(_ -> passage.problem(text, state.preferences()));
+    reason = actions.reason(outcome);
+    if (outcome instanceof Outcome.Blocked blocked
+        && blocked.obstacle() == Outcome.Obstacle.SYNCHRONISING) {
+      if (asked == Asked.USER) {
+        actions.tell(outcome);
+      } else {
+        waitsForSync = true;
+      }
+      return;
+    }
+    if (!(outcome instanceof Outcome.Finished finished
+        && finished.result() instanceof WriteResult.Written)) {
+      refused = Optional.of(text);
+    }
+    if (problem.isPresent() && editor.text().equals(text)) {
+      editor.tellRefusal(reason, problem.get().offset(), asked == Asked.USER);
+    } else {
+      actions.tell(outcome);
+    }
+  }
+
+  private static Optional<List<Refusal>> refusals(Outcome outcome) {
+    return switch (outcome) {
+      case Outcome.Finished finished
+          when finished.result() instanceof WriteResult.Refused(List<Refusal> reasons) ->
+          Optional.of(reasons);
+      case Outcome.Rehearsed(_, _, Preview.Refused(List<Refusal> reasons)) -> Optional.of(reasons);
+      default -> Optional.empty();
+    };
+  }
+
+  // --- Two texts -------------------------------------------------------------
+
+  /** Puts what is typed below what the file has, and saves that. */
+  private void keepBoth(Passage inFile) {
+    switch (CopyBelow.of(inFile, editor.text())) {
+      case CopyBelow.Result.SameIdentifier _ ->
+          window
+              .banners()
+              .show(
+                  new Banner(
+                      Banner.Tone.REFUSAL,
+                      messages.text("note-editor.conflict.refused"),
+                      messages.text("note-editor.conflict.identifier"),
+                      Optional.of(inFile.path()),
+                      List.of()));
+      case CopyBelow.Result.Text(String both) -> {
+        disk = new Known();
+        editor.clearNotice();
+        editor.take(inFile, both);
+        editor.requestFocus();
+        save();
+      }
+    }
+  }
+
+  private void discard() {
+    forget();
+    close.run();
+  }
+
   // --- Leaving ---------------------------------------------------------------
 
   /**
-   * Runs something that takes the place of the editor. If the text is not in the file, the user
-   * says first whether it is lost; it stays open otherwise.
+   * Runs something that takes the place of the editor, once what is typed is saved. If it cannot
+   * be, the user says whether it is lost; the editor stays otherwise. Asked for again meanwhile,
+   * the last one counts.
    */
   void leave(Runnable then) {
-    if (!editor.isModified()) {
-      editor.forget();
-      then.run();
-      return;
+    boolean waiting = next != null;
+    next = then;
+    if (!waiting) {
+      goOn();
     }
+  }
+
+  private void goOn() {
+    if (!isOpen() || !editor.isModified()) {
+      Runnable then = next;
+      next = null;
+      forget();
+      then.run();
+    } else if (isBusy()) {
+      afterwards.add(this::goOn);
+    } else if (maySaveByItself()) {
+      String text = editor.text();
+      save(
+          Asked.LEAVING,
+          () -> {
+            if (!editor.isModified() || !editor.text().equals(text)) {
+              goOn();
+            } else {
+              ask();
+            }
+          });
+    } else {
+      ask();
+    }
+  }
+
+  private void ask() {
+    String why =
+        switch (disk) {
+          case Changed _ -> messages.text("note-editor.leave.changed");
+          case Gone _ -> messages.text("note-editor.leave.gone");
+          case Known _ when state.preferences().safety().dryRun() ->
+              messages.text("note-editor.leave.dry-run");
+          case Known _ when !reason.isEmpty() -> reason;
+          case Known _ -> messages.text("note-editor.leave.unsaved");
+        };
     actions.<Boolean>open(
         discard -> {
+          Runnable then = next;
+          next = null;
           if (discard) {
-            editor.forget();
+            forget();
             then.run();
+          } else if (disk instanceof Known) {
+            editor.goToRefusal();
           } else {
-            editor.requestFocus();
+            editor.focusNotice();
           }
         },
-        answer ->
-            new DiscardSheet(
-                messages, editor.title(), messages.text("note-editor.leave.unsaved"), answer));
+        answer -> new DiscardSheet(messages, editor.title(), why, answer));
   }
 }

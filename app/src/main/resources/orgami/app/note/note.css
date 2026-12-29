@@ -22,3 +22,27 @@
     -fx-text-fill: -og-text-secondary;
     -fx-padding: 0 8px 0 0;
 }
+
+.note-notice {
+    -fx-spacing: 4px;
+}
+
+.note-comparison, .note-comparison > .viewport {
+    -fx-background-color: -og-window;
+}
+
+.note-comparison-lines {
+    -fx-padding: 8px 16px 8px 16px;
+}
+
+.note-line-kept, .note-line-more {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.note-line-file {
+    -fx-text-fill: -og-red;
+}
+
+.note-line-mine {
+    -fx-text-fill: -og-green;
+}

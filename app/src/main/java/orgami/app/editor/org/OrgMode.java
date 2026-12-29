@@ -1,5 +1,6 @@
 package orgami.app.editor.org;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import javafx.scene.input.KeyCode;
@@ -74,6 +75,11 @@ public final class OrgMode {
   public void setSettings(Function<Document, Settings> settings) {
     text.setSettings(settings);
     editor.restyle();
+  }
+
+  /** Folds what lines have below them again, after a change that the user has not typed. */
+  public void foldAgain(List<Integer> headers) {
+    folds.again(headers);
   }
 
   /**

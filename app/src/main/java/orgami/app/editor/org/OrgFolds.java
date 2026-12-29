@@ -30,6 +30,11 @@ final class OrgFolds {
     foldAll(text.overview(deepest));
   }
 
+  /** Folds what lines have below them, where a change has opened it. */
+  void again(List<Integer> headers) {
+    headers.stream().filter(header -> !isFolded(header)).forEach(this::fold);
+  }
+
   private void foldAll(List<Fold> folds) {
     // The document first, which costs nothing, then the control once, for the caret and the view.
     folds.forEach(fold -> document.fold(fold.first(), fold.last()));

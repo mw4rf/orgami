@@ -1,8 +1,11 @@
 package orgami.app.note;
 
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -11,6 +14,8 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -21,6 +26,7 @@ import orgami.app.editor.EditorControl;
 import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.keys.ModeIndicator;
 import orgami.app.editor.org.OrgMode;
+import orgami.app.editor.text.Mark;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
@@ -55,6 +61,8 @@ public final class OrgEditor {
   private final Label mark = new Label();
   private final Button save = new Button();
   private final Button close = new Button();
+  private final NoteNotice notice = new NoteNotice();
+  private final Comparison comparison;
   private final VBox page = new VBox();
   private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
   private final BooleanProperty writable = new SimpleBooleanProperty(this, "writable");
@@ -63,6 +71,9 @@ public final class OrgEditor {
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
+
+  /** Where a text was refused, or null; it follows the text. */
+  private Mark refused;
 
   public OrgEditor(Messages messages) {
     this.messages = messages;
@@ -76,8 +87,11 @@ public final class OrgEditor {
         .document()
         .addListener(_ -> {
           compare();
+          nameRefusal();
           onEdit.run();
         });
+    comparison = new Comparison(messages);
+    VBox.setVgrow(comparison, Priority.ALWAYS);
     // The label of a text area is its text, so its name goes in the help.
     title.setLabelFor(control);
     title.getStyleClass().add("note-title");
@@ -108,13 +122,13 @@ public final class OrgEditor {
     readOnly.setWrapText(true);
     readOnly.setMaxWidth(Double.MAX_VALUE);
     readOnly.setMinHeight(Region.USE_PREF_SIZE);
-    readOnly.visibleProperty().bind(writable.not());
+    readOnly.visibleProperty().bind(writable.not().and(readOnly.textProperty().isNotEmpty()));
     readOnly.managedProperty().bind(readOnly.visibleProperty());
 
     VBox.setVgrow(control, Priority.ALWAYS);
     page.getStyleClass().add("note-page");
     page.getStylesheets().add(stylesheet());
-    page.getChildren().addAll(header, readOnly, control);
+    page.getChildren().addAll(header, readOnly, notice, control);
     // Only when the key map had no use for it: in Vim it always has one.
     page.addEventHandler(
         KeyEvent.KEY_PRESSED,
@@ -164,6 +178,7 @@ public final class OrgEditor {
 
   /** Shows a passage from its first line, with nothing to undo. */
   public void open(Passage opened, SessionState state) {
+    clearNotice();
     passage = opened;
     follow(state);
     mode.setSettings(this::settings);
@@ -175,6 +190,7 @@ public final class OrgEditor {
 
   /** Forgets the passage. */
   public void forget() {
+    clearNotice();
     passage = null;
     control.load("");
     layer.reset();
@@ -291,18 +307,39 @@ public final class OrgEditor {
    * differ are replaced: the folds, the caret and what was undone before stay.
    */
   public void take(Passage now) {
+    take(now, now.text());
+  }
+
+  /**
+   * Does the same with a text that is not in the file yet.
+   *
+   * @param now the passage as it is in the file
+   */
+  public void take(Passage now, String text) {
     rebase(now);
-    if (!modified.get()) {
+    if (text.equals(text())) {
       return;
     }
     Selection before = control.selection();
+    TextDocument document = control.document();
+    Map<Integer, String> folded = new TreeMap<>();
+    document.foldHeaders().forEach(header -> folded.put(header, document.line(header)));
     int[][] places = new int[1][];
-    control.document().asOneStep(() -> places[0] = replaceLines(now.text()));
+    document.asOneStep(() -> places[0] = replaceLines(text));
     Selection after =
         new Selection(moved(before.anchor(), places[0]), moved(before.caret(), places[0]));
     if (!after.equals(control.selection())) {
       control.select(after.anchor(), after.caret());
     }
+    mode.foldAgain(
+        folded.entrySet().stream()
+            .filter(fold ->
+                document
+                    .line(places[0][fold.getKey()])
+                    .stripTrailing()
+                    .equals(fold.getValue().stripTrailing()))
+            .map(fold -> places[0][fold.getKey()])
+            .toList());
   }
 
   private TextPoint moved(TextPoint point, int[] places) {
@@ -353,6 +390,146 @@ public final class OrgEditor {
       places[old] = now;
     }
     return places;
+  }
+
+  // --- What must be known about the text -------------------------------------
+
+  /** What can be done when the text in the file and the one that is typed have both changed. */
+  public interface Choices {
+    /** Puts the text of the file above the typed one, and saves both. */
+    void keepBoth();
+
+    /** Takes the text of the file. */
+    void discard();
+  }
+
+  /**
+   * Says that the text is another one in the file, and lets the user choose. It does not take the
+   * keyboard: the user may be typing.
+   *
+   * @param inFile the passage as it is there now
+   */
+  public void tellConflict(Passage inFile, Choices choices) {
+    List<NoteNotice.Action> actions = new ArrayList<>();
+    if (CopyBelow.isPossible(inFile)) {
+      actions.add(
+          new NoteNotice.Action(messages.text("note-editor.conflict.both"), choices::keepBoth));
+    }
+    actions.add(
+        new NoteNotice.Action(messages.text("note-editor.conflict.discard"), choices::discard));
+    boolean compares = isComparing();
+    actions.add(
+        new NoteNotice.Action(
+            messages.text(compares ? "note-editor.conflict.edit" : "note-editor.conflict.compare"),
+            () -> {
+              showComparison(!compares);
+              tellConflict(inFile, choices);
+              if (compares) {
+                control.requestFocus();
+              } else {
+                notice.focus();
+              }
+            }));
+    show(
+        messages.text("note-editor.conflict.title"),
+        messages.text(
+            CopyBelow.isPossible(inFile)
+                ? "note-editor.conflict.text"
+                : "note-editor.conflict.text.file"),
+        actions);
+    if (compares) {
+      comparison.show(inFile.text(), text());
+    }
+  }
+
+  /**
+   * Says that the entry is not in the file any more, or cannot be told from others.
+   *
+   * @param discard leaves the page; what is typed is lost
+   */
+  public void tellGone(Runnable discard) {
+    showComparison(false);
+    show(
+        messages.text("note-editor.gone.title"),
+        messages.text("note-editor.gone.text"),
+        List.of(
+            new NoteNotice.Action(messages.text("note-editor.gone.copy"), this::copyAll),
+            new NoteNotice.Action(messages.text("note-editor.gone.discard"), discard)));
+  }
+
+  /**
+   * Says why the text was not saved, and where the reason is in it.
+   *
+   * @param offset in {@link #text}
+   * @param go whether the caret goes there: not if the user did not ask for the save
+   */
+  public void tellRefusal(String reason, int offset, boolean go) {
+    TextPoint point = control.document().pointAt(offset);
+    show(
+        "",
+        reason,
+        List.of(
+            new NoteNotice.Action(messages.text("note-editor.refused.show"), this::goToRefusal)));
+    refused = control.document().mark(point, false);
+    nameRefusal();
+    if (go) {
+      goToRefusal();
+    }
+  }
+
+  private void nameRefusal() {
+    if (refused != null) {
+      int line = control.document().pointOf(refused).line();
+      notice.setHeading(messages.text("note-editor.refused.title", messages.whole(line + 1L)));
+    }
+  }
+
+  /** Puts the caret where the text was refused, if it was; gives the text the keyboard. */
+  public void goToRefusal() {
+    if (refused != null) {
+      control.moveTo(control.document().pointOf(refused));
+    }
+    control.requestFocus();
+  }
+
+  /** Gives the keyboard to the choices that are offered. */
+  public void focusNotice() {
+    notice.focus();
+  }
+
+  public void clearNotice() {
+    showComparison(false);
+    forgetRefusal();
+    notice.hide();
+  }
+
+  private void show(String heading, String text, List<NoteNotice.Action> actions) {
+    forgetRefusal();
+    notice.show(heading, text, actions);
+  }
+
+  private void forgetRefusal() {
+    if (refused != null) {
+      control.document().release(refused);
+      refused = null;
+    }
+  }
+
+  private void copyAll() {
+    ClipboardContent content = new ClipboardContent();
+    // With the plain line breaks that other applications expect, as for a selection.
+    content.putString(text().replace("\r\n", "\n"));
+    Clipboard.getSystemClipboard().setContent(content);
+  }
+
+  private boolean isComparing() {
+    return page.getChildren().contains(comparison);
+  }
+
+  private void showComparison(boolean show) {
+    if (show != isComparing()) {
+      page.getChildren().set(page.getChildren().size() - 1, show ? comparison : control);
+    }
   }
 
   // --- The keyboard ----------------------------------------------------------
