@@ -234,6 +234,10 @@ final class Transactions {
         } catch (FileOpsException e) {
           return abort(failed(Refusal.Step.CREATE, e, Optional.of(real)));
         }
+        if (made.size() != 0) {
+          // Another program has written there since: the file is not ours to replace or remove.
+          return abort(Refusal.Plain.FILE_EXISTS);
+        }
         reserved = Optional.of(made);
         expected =
             new FileSnapshot(path, Optional.of(real), reserved, change.base().text(), List.of());

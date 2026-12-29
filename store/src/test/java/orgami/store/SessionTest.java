@@ -540,6 +540,27 @@ class SessionTest {
     }
   }
 
+  /** Between the creation of the empty file and the first look at it. */
+  @Test
+  void fileThatTakesThePlaceOfTheEmptyOneIsKept() throws FileOpsException {
+    boolean[] created = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              if (created[0]) {
+                created[0] = false;
+                memory.putFile(CREATED, bytes("* Foreign\n"));
+              }
+              created[0] = call.kind() == Kind.CREATE && call.path().equals(CREATED);
+              return Action.PASS;
+            });
+    assertEquals(
+        Refusal.Plain.FILE_EXISTS,
+        only(await(new Desk(ops, 1).coordinator.create("n", CREATED, CREATED_TEXT))));
+    assertEquals("* Foreign\n", text(memory, CREATED));
+  }
+
   @Test
   void creationThatCannotBeginLeavesNoTrace() throws FileOpsException {
     boolean[] unwell = {false};
