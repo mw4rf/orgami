@@ -69,6 +69,28 @@ class AddNoteTest {
         refused(Refusal.NOTE_NOT_ENCODABLE, 0), run(new NoteInput.Text("a\uD83D"), "", "* a\n"));
   }
 
+  /** It is a character of its line there; in a file of that kind it ends an empty line. */
+  @Test
+  void refusesALineWithACarriageReturnAlone() {
+    String text = "* a\n\r\nText\n";
+    assertEquals(refused(Refusal.CARRIAGE_RETURN, 4), run(new NoteInput.Text("x"), BODY, text));
+    String drawer = "* a\n:LOGBOOK:\n \r\n- old\n:END:\n";
+    assertEquals(
+        refused(Refusal.CARRIAGE_RETURN, 14), run(new NoteInput.Text("x"), DRAWER, drawer));
+    // A new logbook goes above it, and leaves it as it is.
+    assertEquals("* a\n:LOGBOOK:\n" + RECORD + ":END:\n\r\nText\n", written(DRAWER, text));
+    assertEquals(
+        ("* a\n:LOGBOOK:\n" + RECORD + "- old\n:END:\n").replace("\n", "\r\n"),
+        written(DRAWER, "* a\n:LOGBOOK:\n\n- old\n:END:\n".replace("\n", "\r\n")));
+  }
+
+  @Test
+  void refusesDayNamesThatCannotBeWritten() {
+    assertEquals(
+        refused(Refusal.DAY_NAMES_MISSING, 0),
+        run(new NoteInput.Text("x"), "format.day_names = \"tlh\"", "* a\n"));
+  }
+
   /** Their first line would close the drawer, or make a property drawer. */
   @Test
   void refusesDrawerNamesWithAMeaning() {

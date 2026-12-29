@@ -129,8 +129,23 @@ final class Logbook {
   private record Position(int offset, int end, int column) {}
 
   private Position onLine(int offset, int column) {
-    boolean blank = offset < entry.ownSpan().end() && Lines.isBlank(source, offset);
+    boolean within = offset < entry.ownSpan().end();
+    if (within && isCarriageReturn(offset)) {
+      plan.refuse(Refusal.CARRIAGE_RETURN, offset);
+    }
+    boolean blank = within && Lines.isBlank(source, offset);
     return new Position(offset, blank ? Lines.end(source, offset) : offset, column);
+  }
+
+  /**
+   * Returns whether a line holds a carriage return and blanks only, as an empty line of the other
+   * kind does in a file with mixed line endings. Org would not see it as other text, and no case
+   * shows where the record then goes.
+   */
+  private boolean isCarriageReturn(int offset) {
+    int end = source.lineContentEnd(source.positionAt(offset).line());
+    String line = source.text(new Span(offset, end));
+    return line.indexOf('\r') >= 0 && line.isBlank();
   }
 
   /** The existing records give their indentation (oracle {@code note-existing-indented}). */
