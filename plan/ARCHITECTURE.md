@@ -91,6 +91,8 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   views; the agenda comes in through `AgendaSource`).
 - `operations`: one class per operation of `FIDELITY.md`, each a pure function returning an
   `EditPlan`.
+- `write`: `OperationRequests` turns an operation into a `WriteRequest` for the coordinator;
+  it plans on the text the coordinator read. The engine therefore requires `store`.
 - `index`: the meaning of each entry (state, priority, own and inherited tags, category,
   properties), ID index, tag and keyword indices, backlinks; rebuilt file by file.
 - `agenda`: occurrence computation (scheduled, deadline with warning period, plain
