@@ -112,6 +112,8 @@ class TimeGridMoveTest {
   @AfterEach
   void close() {
     files.close();
+    // The last states of the session may still wait for the JavaFX thread. They come before this.
+    HeadlessFx.run(() -> showing = false);
     background.shutdownNow();
   }
 
