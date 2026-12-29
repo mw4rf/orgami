@@ -1,10 +1,13 @@
 package orgami.engine.operations;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import orgami.engine.clock.RunningClock;
+import orgami.engine.clock.RunningClocks;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
@@ -23,7 +26,7 @@ import orgami.orgcore.tree.Trees;
 /**
  * Gives an entry a state, or none (plan/FIDELITY.md, F01), as {@code org-todo} does: the keyword,
  * the {@code CLOSED} item, the record of the change, the place of the tags, and the statistics
- * cookies above the entry (F17).
+ * cookies above the entry (F17). A state that is done stops the clock of the entry (F16).
  *
  * <p>A task that repeats and is completed goes on instead (F02), as {@code org-auto-repeat-maybe}
  * makes it: its dates move, it gets the state that follows, {@code LAST_REPEAT} and a record.
@@ -178,6 +181,10 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
       new Logbook(plan, target, metadata).add(record, rules);
     }
 
+    if (isDone && !plan.isRefused()) {
+      stopClock(plan, entry, target, situation.now(), stamps);
+    }
+
     if (!plan.changes(target)) {
       // Emacs also corrects the cookies above then; the gate wants a change of the entry itself.
       return plan.isRefused() ? plan.build() : new Outcome.NoChange();
@@ -190,6 +197,25 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
     }
     updateAbove(situation, plan, counts);
     return plan.build();
+  }
+
+  /**
+   * Stops the clock of the entry, as {@code org-clock-out-if-current} does: also if the entry was
+   * done, never asking for a note, and not that of a child (oracle {@code clock-out-when-done-*}).
+   * Emacs does it to the clock that it started; here only if there is no doubt which one that is. A
+   * state never fails for its clock.
+   */
+  private static void stopClock(
+      PlanBuilder plan, EntryInfo entry, int target, LocalDateTime now, Stamps stamps) {
+    List<RunningClock> running = RunningClocks.of(entry, target);
+    if (running.size() != 1 || ClockOut.minute(now).isBefore(running.getFirst().start())) {
+      return;
+    }
+    if (!stamps.canWriteDayNames()) {
+      plan.refuse(Refusal.DAY_NAMES_MISSING, running.getFirst().stamp().start());
+      return;
+    }
+    ClockOut.close(plan, running.getFirst(), now, stamps);
   }
 
   /**

@@ -61,6 +61,10 @@ public sealed interface Outcome {
     DEADLINE_NOTE,
     /** The note of a refiled entry, as {@code #+STARTUP: lognoterefile} wants it. */
     REFILE_NOTE,
+    /** The note of a clock that stops, as {@code #+STARTUP: lognoteclock-out} wants it. */
+    CLOCK_NOTE,
+    /** What to do with the clock that already runs in the file: see {@link ClockIn.Answer}. */
+    RUNNING_CLOCK,
     /**
      * Whether an entry that repeats is to go on although a date is ten steps or more behind: yes is
      * {@link Repetition#CONTINUE_FAR}, no is to leave the entry as it is.

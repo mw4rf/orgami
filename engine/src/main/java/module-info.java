@@ -8,6 +8,7 @@ module orgami.engine {
   requires org.tomlj;
 
   exports orgami.engine.agenda;
+  exports orgami.engine.clock;
   exports orgami.engine.diagnostics;
   exports orgami.engine.ical;
   exports orgami.engine.index;

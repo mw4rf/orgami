@@ -1,0 +1,6 @@
+* Walk
+:LOGBOOK:
+:END:
+Text.
+:LOGBOOK:
+:END:

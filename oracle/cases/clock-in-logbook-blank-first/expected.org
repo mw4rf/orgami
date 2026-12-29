@@ -1,0 +1,7 @@
+* Walk
+:LOGBOOK:
+CLOCK: [2024-02-29 Thu 14:05]
+
+- Note taken on [2024-02-28 Wed 10:00] \\
+  text
+:END:

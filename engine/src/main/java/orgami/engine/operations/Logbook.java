@@ -14,13 +14,19 @@ import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.BlankLines;
 import orgami.orgcore.tree.Block;
+import orgami.orgcore.tree.Clock;
+import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Drawer;
 import orgami.orgcore.tree.Element;
 import orgami.orgcore.tree.Entry;
+import orgami.orgcore.tree.FootnoteDefinition;
+import orgami.orgcore.tree.KeywordLine;
 import orgami.orgcore.tree.ListItem;
 import orgami.orgcore.tree.Node;
 import orgami.orgcore.tree.PlainList;
+import orgami.orgcore.tree.Section;
 import orgami.orgcore.tree.Trees;
 
 /**
@@ -46,6 +52,13 @@ final class Logbook {
 
   private static final Pattern DELIMITER = Pattern.compile("[ \\t]*:[^\\s:]+:[ \\t]*");
 
+  /** Two entries that make a text one with mixed line endings. */
+  private static final String MIXED_ENTRIES = "* \r\n* \n";
+
+  /** The structure of a clock line. */
+  private static final BodyOutline NOTHING =
+      new BodyOutline(List.of(), List.of(), List.of(), List.of(), List.of());
+
   private final PlanBuilder plan;
   private final int index;
   private final Entry entry;
@@ -66,13 +79,8 @@ final class Logbook {
    * @param record the lines of {@link LogText}
    */
   void add(List<String> record, LogRules rules) {
-    if (!record.stream().allMatch(StandardCharsets.UTF_8.newEncoder()::canEncode)) {
-      plan.refuse(Refusal.NOTE_NOT_ENCODABLE, entry.span().start());
-      return;
-    }
-    BodyOutline written = outlineOf(record);
+    BodyOutline written = checked(record);
     if (written == null) {
-      plan.refuse(Refusal.NOTE_READ_AS_STRUCTURE, entry.span().start());
       return;
     }
     if (rules.drawer().isEmpty()) {
@@ -84,14 +92,34 @@ final class Logbook {
       plan.refuse(Refusal.INVALID_DRAWER_NAME, entry.span().start());
       return;
     }
-    Optional<Drawer> drawer =
-        all(Drawer.class).stream()
-            .filter(one -> one.name().map(source::text).filter(name::equalsIgnoreCase).isPresent())
-            .findFirst();
+    Optional<Drawer> drawer = drawer(name);
     if (drawer.isPresent()) {
       insert(drawerPlace(drawer.get(), rules.newestFirst()), record, written);
       return;
     }
+    addDrawer(name, record, written);
+  }
+
+  /** Returns the structure of a record that can be written; null if it is refused. */
+  private BodyOutline checked(List<String> record) {
+    if (!record.stream().allMatch(StandardCharsets.UTF_8.newEncoder()::canEncode)) {
+      plan.refuse(Refusal.NOTE_NOT_ENCODABLE, entry.span().start());
+      return null;
+    }
+    BodyOutline written = outlineOf(record);
+    if (written == null) {
+      plan.refuse(Refusal.NOTE_READ_AS_STRUCTURE, entry.span().start());
+    }
+    return written;
+  }
+
+  private Optional<Drawer> drawer(String name) {
+    return all(Drawer.class).stream()
+        .filter(one -> one.name().map(source::text).filter(name::equalsIgnoreCase).isPresent())
+        .findFirst();
+  }
+
+  private void addDrawer(String name, List<String> record, BodyOutline written) {
     List<String> lines = new ArrayList<>();
     lines.add(":" + name + ":");
     lines.addAll(record);
@@ -106,6 +134,163 @@ final class Logbook {
           return outline.withBody(outline.body().withDrawers(drawers));
         });
     insert(place, lines, written);
+  }
+
+  /**
+   * Adds the line of a clock that starts, as {@code org-clock-find-position} places it: in the
+   * drawer, at its start or its end; else in a new drawer; else in the body beside the clock lines
+   * that are there, or after the metadata. No blank line goes away for it.
+   *
+   * <p>Where Emacs gathers the clock lines of the body in the new drawer, they stay where they are
+   * (plan/FIDELITY.md, "Where orgami does not follow Emacs").
+   */
+  void addClock(String line, ClockRules rules) {
+    List<String> lines = List.of(line);
+    Optional<String> name = rules.drawer();
+    if (name.isPresent() && !isDrawerName(name.get())) {
+      plan.refuse(Refusal.INVALID_DRAWER_NAME, entry.span().start());
+      return;
+    }
+    Optional<Drawer> drawer = name.flatMap(this::drawer);
+    if (drawer.isPresent()) {
+      Span contents = drawer.get().contents();
+      boolean atStart =
+          rules.newestFirst()
+              || drawer.get().elements().stream().allMatch(BlankLines.class::isInstance);
+      int offset = atStart ? contents.start() : contents.end();
+      insert(clockPlace(offset, drawer.get().elements(), columnOf(drawer.get())), lines, NOTHING);
+      return;
+    }
+    List<Clock> clocks = all(Clock.class);
+    if (name.isPresent() && clocks.size() + 1 >= rules.fromLine()) {
+      addDrawer(name.get(), lines, NOTHING);
+    } else if (clocks.isEmpty()) {
+      insert(new Position(metadata.end(), metadata.end(), metadata.indentation()), lines, NOTHING);
+    } else {
+      // Oracle clock-in-existing-lines-*, clock-in-one-line-not-reversed-drawer-false.
+      besideClock(rules.newestFirst() ? clocks.getFirst() : clocks.getLast(), lines);
+    }
+  }
+
+  /** Puts a clock line above another one, which is in the text of the entry or in a drawer. */
+  private void besideClock(Clock other, List<String> lines) {
+    List<Element> body = entry.section().map(Section::elements).orElse(List.of());
+    Optional<Drawer> around = drawerAround(other.span().start());
+    int offset = other.span().start();
+    if (body.contains(other)) {
+      insert(clockPlace(offset, body, metadata.indentation()), lines, NOTHING);
+    } else if (around.isPresent() && around.get().elements().contains(other)) {
+      insert(clockPlace(offset, around.get().elements(), columnOf(around.get())), lines, NOTHING);
+    } else {
+      plan.refuse(Refusal.UNUSUAL_INDENTATION, offset);
+    }
+  }
+
+  private int columnOf(Drawer drawer) {
+    return Lines.indentation(source, drawer.span().start());
+  }
+
+  /** Returns the drawer that holds an offset; drawers are never one in another. */
+  private Optional<Drawer> drawerAround(int offset) {
+    return all(Drawer.class).stream()
+        .filter(drawer -> drawer.contents().contains(offset))
+        .findFirst();
+  }
+
+  /**
+   * Gives a line the indentation that {@code org-indent-line} does: that of the first line of the
+   * element above it, else the one of what contains it (oracle {@code clock-in-lines-below-*},
+   * {@code clock-in-logbook-*}). Refuses below an element of which no case shows it.
+   *
+   * @param siblings the elements among which it goes
+   */
+  private Position clockPlace(int offset, List<Element> siblings, int column) {
+    List<Element> above =
+        siblings.stream()
+            .filter(element -> element.span().start() < offset)
+            .filter(element -> !(element instanceof BlankLines))
+            .toList();
+    if (above.isEmpty()) {
+      return new Position(offset, offset, column);
+    }
+    Element last = above.getLast();
+    int indentation = Lines.indentation(source, last.span().start());
+    // A keyword line may be the first line of the element below it.
+    boolean named =
+        above.size() > 1
+            && above.get(above.size() - 2) instanceof KeywordLine keyword
+            && Lines.indentation(source, keyword.span().start()) != indentation;
+    if (last instanceof KeywordLine || last instanceof FootnoteDefinition || named) {
+      plan.refuse(Refusal.UNUSUAL_INDENTATION, offset);
+    }
+    return new Position(offset, offset, indentation);
+  }
+
+  /**
+   * Adds a note below a clock line, with its indentation (oracle {@code clock-out-note-*}).
+   *
+   * @param offset in the line
+   * @param record possibly empty
+   */
+  void addBelow(int offset, List<String> record) {
+    if (record.isEmpty()) {
+      return;
+    }
+    Document note =
+        OrgParser.parse(SourceText.of(String.join("\n", record)), SyntaxSettings.DEFAULTS);
+    if (!Trees.all(note, Clock.class).isEmpty()) {
+      // It would be another clock of the entry.
+      plan.refuse(Refusal.NOTE_READ_AS_STRUCTURE, entry.span().start());
+      return;
+    }
+    BodyOutline written = checked(record);
+    if (written != null) {
+      int below = Lines.end(source, offset);
+      insert(new Position(below, below, Lines.indentation(source, offset)), record, written);
+    }
+  }
+
+  /**
+   * Removes a clock line, and the drawer around it if it then has blank lines only (oracle {@code
+   * clock-cancel-blank-logbook}). Refuses if the text below would become another thing.
+   *
+   * @param offset in the line
+   */
+  void removeClock(int offset) {
+    Span line =
+        new Span(source.lineStart(source.positionAt(offset).line()), Lines.end(source, offset));
+    Optional<Drawer> drawer =
+        drawerAround(offset)
+            .filter(around ->
+                around.elements().stream()
+                    .allMatch(element ->
+                        element instanceof BlankLines || element.span().contains(offset)))
+            .filter(around -> all(Clock.class).stream().anyMatch(around.elements()::contains));
+    Span removed = drawer.map(Drawer::span).orElse(line);
+    if (drawer.isPresent()) {
+      if (all(KeywordLine.class).stream().anyMatch(key -> key.span().end() == removed.start())) {
+        // Org may take the keyword for a part of the drawer, and remove it too.
+        plan.refuse(Refusal.LOG_READ_DIFFERENTLY, removed.start());
+        return;
+      }
+      plan.outline(
+          index,
+          outline -> {
+            List<String> drawers = new ArrayList<>(outline.body().drawers());
+            drawers.remove(countBefore(Drawer.class, removed.start()));
+            return outline.withBody(outline.body().withDrawers(drawers));
+          });
+    }
+    plan.deleteLines(index, removed);
+    List<EntryOutline> read = read(new Position(removed.start(), removed.end(), 0), List.of());
+    EntryOutline stated = plan.outline(index);
+    if (!read.getFirst().planning().equals(stated.planning())) {
+      plan.refuse(Refusal.TEXT_BECOMES_PLANNING, removed.start());
+    } else if (!read.getFirst().body().properties().equals(stated.body().properties())) {
+      plan.refuse(Refusal.TEXT_BECOMES_PROPERTIES, removed.start());
+    } else if (!isAsStated(read)) {
+      plan.refuse(Refusal.LOG_READ_DIFFERENTLY, removed.start());
+    }
   }
 
   /** The two names that have a meaning of their own would make another structure. */
@@ -228,7 +413,7 @@ final class Logbook {
                     body.properties(), body.drawers(), blocks, body.keywords(), body.unbalanced()));
           });
     }
-    if (!isReadAsStated(place, indented)) {
+    if (!isAsStated(read(place, indented))) {
       plan.refuse(Refusal.LOG_READ_DIFFERENTLY, place.offset());
     }
   }
@@ -247,10 +432,10 @@ final class Logbook {
   }
 
   /**
-   * Returns whether the text of the entry has the structure stated once the lines are there. A
-   * record takes the indented lines below it as its own, and with them half of a block or drawer.
+   * Returns the structure of the text of the entry once lines are written at a place, followed by
+   * that of the entries that {@link #isAsStated} expects after it.
    */
-  private boolean isReadAsStated(Position place, List<String> lines) {
+  private List<EntryOutline> read(Position place, List<String> lines) {
     LineEndings.Style style = source.lineEndings().style();
     String ending = style == LineEndings.Style.CRLF ? "\r\n" : "\n";
     Span own = entry.ownSpan();
@@ -258,15 +443,21 @@ final class Logbook {
         new StringBuilder(terminated(source.text(new Span(own.start(), place.offset())), ending));
     lines.forEach(line -> text.append(line).append(ending));
     text.append(terminated(source.text(new Span(place.end(), own.end())), ending));
-    int others = 0;
     if (style == LineEndings.Style.MIXED) {
       // The carriage returns of the entry are then characters of its lines here too.
-      text.append("* \r\n* \n");
-      others = 2;
+      text.append(MIXED_ENTRIES);
     }
-    List<EntryOutline> entries =
-        DocumentOutline.of(OrgParser.parse(SourceText.of(text.toString()), SyntaxSettings.DEFAULTS))
-            .entries();
+    return DocumentOutline.of(
+            OrgParser.parse(SourceText.of(text.toString()), SyntaxSettings.DEFAULTS))
+        .entries();
+  }
+
+  /**
+   * Returns whether the text of the entry has the structure stated once the lines are there. A
+   * record takes the indented lines below it as its own, and with them half of a block or drawer.
+   */
+  private boolean isAsStated(List<EntryOutline> entries) {
+    int others = source.lineEndings().style() == LineEndings.Style.MIXED ? 2 : 0;
     BodyOutline read = entries.getFirst().body();
     BodyOutline stated = plan.outline(index).body();
     return entries.size() == 1 + others

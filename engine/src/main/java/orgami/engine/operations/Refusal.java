@@ -189,6 +189,12 @@ public enum Refusal {
   DESTINATION_NOT_FOUND,
   /** The entry, or one that it contains, is no longer the text that was copied elsewhere. */
   ENTRY_CHANGED_SINCE_COPY,
+  /** The entry has no clock line that this version takes for a running clock. */
+  NO_RUNNING_CLOCK,
+  /** More than one clock runs where one is to be stopped: which one is meant is not known. */
+  SEVERAL_RUNNING_CLOCKS,
+  /** The clock would stop before it started. */
+  CLOCK_ENDS_BEFORE_START,
   /**
    * The text is to be indented again, and a line of it would lose characters, would be read as
    * something else, or has a part that Org indents in a way that this version does not follow.

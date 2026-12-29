@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.Situation;
@@ -84,6 +85,10 @@ public final class OperationRequests {
    *     file
    */
   public WriteRequest onEntry(Operation operation, Path file, EntryRef entry) {
+    return onEntry(operation, file, entry, now());
+  }
+
+  private WriteRequest onEntry(Operation operation, Path file, EntryRef entry, LocalDateTime now) {
     Objects.requireNonNull(entry);
     WriteTarget target =
         switch (operation.reach()) {
@@ -92,7 +97,45 @@ public final class OperationRequests {
           case WHOLE_FILE -> new WriteTarget.WholeFile(operation.writesArchives());
         };
     requireWholeFileForArchives(operation);
-    return request(operation, file, target, Optional.of(entry));
+    return request(operation, file, target, Optional.of(entry), now);
+  }
+
+  /**
+   * Two changes of different files that go together.
+   *
+   * @param first for {@link WriteCoordinator#submitPair}, as the second
+   */
+  public record Pair(WriteRequest first, WriteRequest second) {
+    public Pair {
+      Objects.requireNonNull(first);
+      Objects.requireNonNull(second);
+    }
+  }
+
+  /**
+   * Makes the requests that start a clock on an entry when one runs in another file. That one stops
+   * first, so that never two run: nothing is written if one of the changes is refused beforehand,
+   * and if only the second then fails, no clock runs. Both record the same time.
+   *
+   * <p>In one file it is one change: {@link #onEntry} with {@link ClockIn}. To stop the clock may
+   * need a note: ask {@link #question} with {@link ClockIn.Answer#operation} before.
+   *
+   * @param answer what becomes of the clock that runs
+   * @param runningFile the file of that clock
+   * @param running the entry that has it
+   * @throws IllegalArgumentException if the answer is missing, or if both entries are in one file
+   */
+  public Pair switchingClock(
+      ClockIn.Answer answer, Path runningFile, EntryRef running, Path file, EntryRef entry) {
+    Operation stop =
+        answer.operation().orElseThrow(() -> new IllegalArgumentException("the clock that runs"));
+    if (runningFile.equals(file)) {
+      throw new IllegalArgumentException("one file");
+    }
+    LocalDateTime now = now();
+    return new Pair(
+        onEntry(stop, runningFile, running, now),
+        onEntry(new ClockIn(new ClockIn.Answer.Unasked()), file, entry, now));
   }
 
   /**
@@ -103,7 +146,11 @@ public final class OperationRequests {
   public WriteRequest onFile(Operation operation, Path file) {
     requireWholeFile(operation);
     return request(
-        operation, file, new WriteTarget.WholeFile(operation.writesArchives()), Optional.empty());
+        operation,
+        file,
+        new WriteTarget.WholeFile(operation.writesArchives()),
+        Optional.empty(),
+        now());
   }
 
   /**
@@ -118,7 +165,11 @@ public final class OperationRequests {
   public WriteRequest creating(Operation operation, Path file) {
     requireWholeFile(operation);
     return request(
-        operation, file, new WriteTarget.NewFile(operation.writesArchives()), Optional.empty());
+        operation,
+        file,
+        new WriteTarget.NewFile(operation.writesArchives()),
+        Optional.empty(),
+        now());
   }
 
   private static void requireWholeFile(Operation operation) {
@@ -134,8 +185,11 @@ public final class OperationRequests {
   }
 
   private WriteRequest request(
-      Operation operation, Path file, WriteTarget target, Optional<EntryRef> entry) {
-    LocalDateTime now = now();
+      Operation operation,
+      Path file,
+      WriteTarget target,
+      Optional<EntryRef> entry,
+      LocalDateTime now) {
     return new WriteRequest(
         operation.name(), file, target, base -> plan(operation, base, entry, now), false);
   }

@@ -63,6 +63,11 @@ final class CaseFiles {
     return texts.containsKey(name);
   }
 
+  /** Returns the names of the files that exist, in alphabetical order. */
+  List<String> names() {
+    return texts.keySet().stream().sorted().toList();
+  }
+
   /** Returns a file that exists. */
   OrgFile file(String name) {
     if (!exists(name)) {

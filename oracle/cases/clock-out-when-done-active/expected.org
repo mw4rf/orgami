@@ -1,0 +1,5 @@
+#+TODO: TODO(t) WAIT(w) | DONE(d!) DROP(x)
+* WAIT Walk
+:LOGBOOK:
+CLOCK: [2024-02-29 Thu 14:05]
+:END:

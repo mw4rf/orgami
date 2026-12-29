@@ -50,7 +50,8 @@ For F05, say:
      fails until it is in `notReplayed()`.
    - `samples()`: the operation with random arguments, wrong ones included.
    - `deviations()`: the entries of `PendingCases` that are yours, moved here, with
-     `Deviation.refuses(reason)`, `Deviation.asks(question)` or `Deviation.writes(profile, text)`.
+     `Deviation.refuses(reason)`, `Deviation.asks(question)` or `Deviation.writes(profile, text)`. If
+     only the last of several steps is refused, give the texts before it too (`F16Cases`).
    - `notReplayed()`: cases that cannot be replayed, with the reason. Empty is the aim.
    - `writtenBeforeFailure()`: only what `failuresLeaveTheFileOrAreDeviations` names.
 2. Remove those entries from `PendingCases`.
@@ -70,11 +71,12 @@ returns a list of `FileChange`:
 - **one change**: `FileChange.onEntry(file, entry, operation)`, or `FileChange.onFile(file,
   operation)` for an operation that reaches the `WHOLE_FILE`. A file that is not there is created: the
   operation gets an empty one.
-- **two changes, of two files**: the one that adds first, then the one that removes. Neither is made
-  if one is refused. A change within one file is one operation, not two.
+- **two changes, of two files**: the one that adds first, then the one that removes; for a clock the
+  one that stops, then the one that starts. Neither is made if one is refused. A change within one
+  file is one operation, not two.
 
-`CaseFiles` has `file()` and `entry()` of the step, `file(name)`, `exists(name)`, `path(name)`,
-`find(name, titles)` for a heading given by its titles, `home()` for `~`, `preferences()` and
+`CaseFiles` has `file()` and `entry()` of the step, `file(name)`, `names()`, `exists(name)`,
+`path(name)`, `find(name, titles)` for a heading given by its titles, `home()` for `~`, `preferences()` and
 `one().variables()`. The step has `file()`, `type()`, `at()`, `prefix()`, `input()` and `note()`. Take
 paths from here and from `Situation.file().path()`, never from the case: the replay through the
 coordinator is in another directory.

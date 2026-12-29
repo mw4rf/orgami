@@ -50,6 +50,15 @@ final class LogText {
     return lines;
   }
 
+  /** Returns the lines of the note of a clock, which has no heading; none for an empty note. */
+  static List<String> clockNote(String note) {
+    List<String> lines = new ArrayList<>();
+    for (String line : noteLines(note)) {
+      lines.add(lines.isEmpty() ? "- " + line : line.isEmpty() ? "" : CONTINUED + line);
+    }
+    return lines;
+  }
+
   /**
    * Returns what Org keeps of a note: neither the blanks and empty lines at the start, nor the
    * first lines if they start with a hash and a space, nor the white space at the end (oracle

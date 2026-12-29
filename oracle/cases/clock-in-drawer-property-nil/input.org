@@ -1,0 +1,5 @@
+* Walk
+:PROPERTIES:
+:CLOCK_INTO_DRAWER: nil
+:END:
+Text.

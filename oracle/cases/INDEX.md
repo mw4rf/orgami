@@ -1012,6 +1012,57 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `clock-cancel-existing-lines` | F16 | Cancelling does not put back the clock lines that clocking in had moved. |
 | `clock-log-order` | F16 | A note after a clock: in the same logbook when log.into_drawer names it; under Org's defaults above the drawer. |
 | `clock-crlf` | F16 | CRLF line endings. |
+| `clock-in-logbook-blank-first` | F16 | A blank line at the top of the logbook stays, below the new line. |
+| `clock-in-logbook-blank-last-not-reversed` | F16 | log.states_order_reversed = false: the line goes below the blank lines at the end of the logbook. |
+| `clock-in-logbook-blank-only-not-reversed` | F16 | log.states_order_reversed = false and a logbook with blank lines only: the line goes above them. |
+| `clock-in-logbook-items-indented-not-reversed` | F16 | log.states_order_reversed = false: the line takes the indentation of the list above it. |
+| `clock-in-logbook-text-last-not-reversed` | F16 | log.states_order_reversed = false: the line takes the indentation of the first line of the paragraph above it. |
+| `clock-in-logbook-items-indented` | F16 | The line at the top takes the indentation of the drawer, not of the list below it. |
+| `clock-in-logbook-lower-case` | F16 | A logbook whose name is in lower case is used. |
+| `clock-in-two-logbooks` | F16 | The first logbook is used. |
+| `clock-in-logbook-in-item` | F16 | A logbook in a list item is used. |
+| `clock-in-logbook-tab-indented` | F16 | A logbook indented with a tab. |
+| `clock-in-adapt-indentation-deep` | F16 | format.adapt_indentation = true at level nine: tabs, then spaces. |
+| `clock-in-drawer-false-blank-lines` | F16 | log.clock_into_drawer = false: the line goes above the blank lines under the headline. |
+| `clock-in-drawer-false-adapt-indentation` | F16 | log.clock_into_drawer = false and format.adapt_indentation = true. |
+| `clock-in-one-line-not-reversed-drawer-false` | F16 | log.states_order_reversed = false: above the only clock line, not below it. |
+| `clock-in-lines-below-text-drawer-false` | F16 | log.clock_into_drawer = false: the new line takes the indentation of the first line of the paragraph above it. |
+| `clock-in-lines-below-list-drawer-false` | F16 | log.clock_into_drawer = false: the same below a list. |
+| `clock-in-lines-below-drawer-drawer-false` | F16 | log.clock_into_drawer = false: the same below a drawer. |
+| `clock-in-lines-below-block-drawer-false` | F16 | log.clock_into_drawer = false: the same below a block. |
+| `clock-in-lines-indented-drawer-false` | F16 | log.clock_into_drawer = false: the first clock line is indented, the new one above it is not. |
+| `clock-in-lines-lower-case-drawer-false` | F16 | log.clock_into_drawer = false: a clock line whose word is in lower case counts. |
+| `clock-in-drawer-number` | F16 | The CLOCK_INTO_DRAWER property is a number: no drawer before there are so many lines. |
+| `clock-in-drawer-number-one` | F16 | The CLOCK_INTO_DRAWER property is 1: a drawer for the first line. |
+| `clock-in-drawer-number-not-reached` | F16 | The CLOCK_INTO_DRAWER property is 3: the second line goes above the first. |
+| `clock-in-drawer-number-reached` | F16 | The CLOCK_INTO_DRAWER property is 2: with the second line, both go to a new drawer. |
+| `clock-in-drawer-number-existing` | F16 | The CLOCK_INTO_DRAWER property is 5, but there is a logbook: it is used. |
+| `clock-in-drawer-property-nil` | F16 | The CLOCK_INTO_DRAWER property is nil: no drawer. |
+| `clock-in-drawer-property-t` | F16 | The CLOCK_INTO_DRAWER property is t: the drawer of log.into_drawer, else LOGBOOK. |
+| `clock-in-dangling-same-entry-cancelled` | F16 | An unfinished clock in the entry itself, answered C: the new line goes to a new drawer. |
+| `clock-in-dangling-same-entry-kept` | F16 | An unfinished clock in the entry itself, answered K 30. |
+| `clock-out-by-hand` | F16 | An unfinished clock written by hand, with a foreign day name, that org-clock-in-resume takes up: the start stays as it is. |
+| `clock-out-by-hand-trailing-blanks` | F16 | The same with blanks at the end of the line, for which Emacs asks nothing: they go away. |
+| `clock-out-note-indented` | F16 | The note takes the indentation of the clock line. |
+| `clock-out-note-tab-indented` | F16 | The same in a deep logbook: tabs, then spaces. |
+| `clock-out-note-empty` | F16 | An empty note writes nothing. |
+| `clock-out-note-above-notes` | F16 | The note goes above the older notes of the logbook. |
+| `clock-out-note-below-notes` | F16 | log.states_order_reversed = false: the note goes below the line, at the end of the logbook. |
+| `clock-out-note-list` | F16 | A note with an empty line, a list and blanks at both ends. |
+| `clock-out-empty-logbook-in-child` | F16 | Clocking out also deletes the empty logbook of a child. |
+| `clock-out-empty-logbook-below` | F16 | Clocking out also deletes another empty logbook of the entry. |
+| `clock-out-when-done-record` | F16 | Entering a done state with a mark: the clock is stopped and the record goes above it. |
+| `clock-out-when-done-repeater` | F16 | Completing a repeating entry stops its clock. |
+| `clock-out-when-done-same-state` | F16 | Entering the done state that the entry already has stops the clock. |
+| `clock-out-when-done-other-done` | F16 | From one done state to another: the clock is stopped. |
+| `clock-out-when-done-active` | F16 | Entering a state that is not done: the clock goes on. |
+| `clock-out-when-done-child` | F16 | Completing the parent: the clock of its child goes on. |
+| `clock-out-when-done-note` | F16 | #+STARTUP: lognoteclock-out: entering a done state asks for no note of the clock. |
+| `clock-switch-entry-note-cancelled` | F16 | #+STARTUP: lognoteclock-out: clocking in elsewhere asks for the note of the clock that stops. |
+| `clock-cancel-below-empty-drawer` | F16 | Cancelling a clock below an empty drawer also deletes that drawer. |
+| `clock-cancel-blank-logbook` | F16 | Cancelling also deletes a logbook in which only a blank line is left. |
+| `clock-cancel-empty-logbook` | F16 | Cancelling also deletes a logbook that was there and empty. |
+| `clock-in-dangling-file-kept` | F16 | The unfinished clock is in another file, answered K 30: both files change. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |

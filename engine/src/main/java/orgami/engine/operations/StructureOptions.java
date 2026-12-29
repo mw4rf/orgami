@@ -9,20 +9,23 @@ import orgami.orgcore.tree.KeywordLine;
 import orgami.orgcore.tree.Trees;
 
 /**
- * The options of the {@code #+STARTUP:} lines of a file about levels and refiling, which have no
- * preference. The last word on a subject wins.
+ * The options of the {@code #+STARTUP:} lines of a file about levels, refiling and the notes of
+ * clocks, which have no preference. The last word on a subject wins.
  *
  * @param oddLevels whether only odd levels are used (oracle {@code demote-subtree-odd-levels})
  * @param refileLog what refiling an entry to this file records, if the file says it (oracle {@code
  *     refile-log-time-startup}, {@code refile-file-log-startup})
+ * @param clockOutNote whether a clock that stops wants a note (oracle {@code
+ *     clock-out-note-startup}, {@code clock-switch-entry-note-cancelled})
  */
-record StructureOptions(boolean oddLevels, Optional<LogMode> refileLog) {
+record StructureOptions(boolean oddLevels, Optional<LogMode> refileLog, boolean clockOutNote) {
   private static final String STARTUP = "STARTUP";
 
   static StructureOptions of(Document document) {
     SourceText source = document.source();
     boolean odd = false;
     Optional<LogMode> log = Optional.empty();
+    boolean clockOutNote = false;
     for (KeywordLine line : Trees.all(document, KeywordLine.class)) {
       if (line.key().map(source::text).filter(STARTUP::equalsIgnoreCase).isEmpty()) {
         continue;
@@ -34,11 +37,13 @@ record StructureOptions(boolean oddLevels, Optional<LogMode> refileLog) {
           case "logrefile" -> log = Optional.of(LogMode.TIME);
           case "lognoterefile" -> log = Optional.of(LogMode.NOTE);
           case "nologrefile" -> log = Optional.of(LogMode.NONE);
+          case "lognoteclock-out" -> clockOutNote = true;
+          case "nolognoteclock-out" -> clockOutNote = false;
           default -> {}
         }
       }
     }
-    return new StructureOptions(odd, log);
+    return new StructureOptions(odd, log, clockOutNote);
   }
 
   /** Returns the level below one, as {@code org-get-valid-level}: that of a child. */

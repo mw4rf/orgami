@@ -109,7 +109,8 @@ interface FeatureCases {
   /**
    * What orgami does instead.
    *
-   * @param texts the texts by profile, then by file; what is absent is as Emacs left it
+   * @param texts the texts by profile, then by file; what is absent is as Emacs left it, or as it
+   *     was before the first step if the last one writes nothing
    * @param refusal the reason, if it refuses
    * @param question what it asks, if it writes nothing before the answer
    * @param written whether the operation of the case exists
@@ -123,7 +124,7 @@ interface FeatureCases {
       this(texts, refusal, Optional.empty(), written);
     }
 
-    /** Returns whether the files stay as they are. */
+    /** Returns whether the last step writes nothing. */
     boolean writesNothing() {
       return refusal.isPresent() || question.isPresent();
     }

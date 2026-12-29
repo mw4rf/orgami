@@ -1,0 +1,6 @@
+* Walk
+:PROPERTIES:
+:CLOCK_INTO_DRAWER: nil
+:END:
+CLOCK: [2024-02-29 Thu 14:05]
+Text.
