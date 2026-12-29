@@ -1,0 +1,43 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/demo/demo.org
+profile: org-defaults
+now: 2026-11-16 09:00
+zone: UTC
+offsets: +0000 +0000
+first: 2026-11-16
+days: 14
+log-mode: closed
+setting: org-startup-folded show2levels
+
+day: 2026-11-16
+item: scheduled-reminder entry=1128 line=1129 date=2024-11-22 days=724
+item: scheduled-reminder entry=1218 line=1219 date=2025-01-03 days=682
+item: scheduled-reminder entry=289 line=290 date=2025-01-20 days=665
+item: deadline-overdue entry=289 line=290 date=2025-01-20 days=665
+item: scheduled-reminder entry=884 line=885 date=2026-02-23 days=266
+item: scheduled-reminder entry=564 line=565 date=2026-09-07 days=70
+item: scheduled-reminder entry=1435 line=1436 date=2026-09-07 days=70
+item: scheduled-reminder entry=551 line=552 date=2026-10-08 days=39
+item: scheduled-reminder entry=94 line=95 date=2026-10-16 days=31
+item: scheduled-reminder entry=178 line=179 date=2026-11-09 days=7
+item: deadline-overdue entry=564 line=565 date=2026-09-16 days=61
+item: deadline-warning entry=693 line=694 date=2026-11-19 days=3
+
+day: 2026-11-19
+item: closed entry=1435 line=1436 time=05:35
+item: closed entry=1430 line=1431 time=05:36
+item: deadline entry=693 line=694 date=2026-11-19 time=09:00 minutes=180
+item: closed entry=693 line=694 time=10:15
+item: closed entry=704 line=705 time=14:39
+
+day: 2026-11-20
+item: closed entry=546 line=547 time=07:23
+
+day: 2026-11-23
+item: closed entry=1240 line=1241 time=10:11
+
+day: 2026-11-25
+item: scheduled entry=1425 line=1426 date=2026-11-25 keyword=DONE state=done
+
+day: 2026-11-26
+item: deadline entry=1425 line=1426 date=2026-11-26 keyword=DONE state=done

@@ -4,9 +4,6 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -42,7 +39,7 @@ import orgami.engine.view.ViewResult.Row;
  * arguments: it may be used by several threads.
  *
  * <p>Archived and commented entries are in no view. A query block without {@code sort} is in the
- * order of the paths, then of the text; an agenda block in the order of the agenda.
+ * order of the files, then of the text; an agenda block in the order of the agenda.
  */
 public final class ViewEvaluator {
   private final AgendaPreferences agenda;
@@ -61,12 +58,11 @@ public final class ViewEvaluator {
   /**
    * Evaluates a view.
    *
-   * @param files those that contribute to lists; the caller leaves the others out
+   * @param files those that contribute to lists, in the order of the workspace, which decides
+   *     between rows that are equal otherwise; the caller leaves the others out
    */
-  public ViewResult evaluate(ViewPreferences view, Collection<FileOutline> files, LocalDate today) {
-    List<FileOutline> sorted = new ArrayList<>(files);
-    sorted.sort(Comparator.comparing(file -> file.file().path().toString()));
-    List<FileOutline> all = Collections.unmodifiableList(sorted);
+  public ViewResult evaluate(ViewPreferences view, List<FileOutline> files, LocalDate today) {
+    List<FileOutline> all = List.copyOf(files);
     return new ViewResult(
         view.name(), view.blocks().stream().map(block -> evaluate(block, all, today)).toList());
   }
@@ -209,7 +205,12 @@ public final class ViewEvaluator {
         };
     return row -> {
       if (row.item().isPresent()) {
-        GroupKey day = new GroupKey.Day(row.item().get().day());
+        GroupKey day =
+            row.item()
+                .get()
+                .day()
+                .<GroupKey>map(GroupKey.Day::new)
+                .orElseGet(GroupKey.Missing::new);
         if (groupBy == ViewPreferences.NamedGroup.DAY) {
           return List.of(day);
         }

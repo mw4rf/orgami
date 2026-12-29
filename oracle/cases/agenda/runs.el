@@ -142,4 +142,11 @@
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
  (:source "line-endings-mixed.org" :profile org-defaults
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+
+ ;; The period of the built-in view Upcoming (M2-T09)
+ (:source "fixtures/demo/demo.org" :name "upcoming" :profile sample-preferences
+  :now "2027-02-10 09:00" :first "2027-02-10" :days 14)
+ (:source "fixtures/demo/demo.org" :name "all-done-upcoming" :profile org-defaults
+  :log (closed)
+  :now "2026-11-16 09:00" :first "2026-11-16" :days 14)
 )

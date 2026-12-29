@@ -16,7 +16,10 @@ import orgami.engine.preferences.LogRecordKind;
 
 /**
  * What the agenda of Emacs lists for a period (plan/ORG-FORMAT.md §9). Every rule here is one that
- * a dump of {@code oracle/cases/agenda} shows. Immutable.
+ * a dump of {@code oracle/cases/agenda} shows, but for the order between files: the dumps have one
+ * file each. That rule is read in Org 9.8.7: for each day {@code org-agenda-list} appends the
+ * entries of one file after the other, in the order of {@code org-agenda-files}, and {@code
+ * org-agenda-finalize-entries} sorts them with {@code sort}, which is stable. Immutable.
  *
  * @param days every day of the period, in order, also those without occurrence
  * @param unevaluated the diary expressions of the files, which would be on days that only Emacs

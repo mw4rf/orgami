@@ -24,7 +24,7 @@ import orgami.engine.query.QueryError;
 import orgami.engine.view.AgendaItem.Kind;
 import orgami.engine.view.ViewResult.Group;
 import orgami.engine.view.ViewResult.Row;
-import orgami.orgcore.timestamp.ClockTime;
+import orgami.orgcore.text.Span;
 
 /** 2026-12-02 is a Wednesday. */
 class ViewEvaluatorTest {
@@ -138,7 +138,7 @@ class ViewEvaluatorTest {
         (files, first, last, today) ->
             first
                 .datesUntil(last.plusDays(1))
-                .map(day -> item(files.iterator().next().entries().getFirst(), day, Kind.SCHEDULED))
+                .map(day -> item(files.getFirst().entries().getFirst(), day, Kind.SCHEDULED))
                 .toList();
     ViewEvaluator evaluator = new ViewEvaluator(Preferences.DEFAULTS, daily);
     List<ViewPreferences> views = Views.of(Preferences.DEFAULTS);
@@ -146,7 +146,8 @@ class ViewEvaluatorTest {
     List<Group> today =
         evaluator.evaluate(views.get(0), List.of(file), TODAY).blocks().getFirst().groups();
     assertEquals(1, today.size());
-    assertEquals(TODAY, today.getFirst().rows().getFirst().item().orElseThrow().day());
+    assertEquals(
+        TODAY, today.getFirst().rows().getFirst().item().flatMap(AgendaItem::day).orElseThrow());
 
     List<Group> upcoming =
         evaluator.evaluate(views.get(1), List.of(file), TODAY).blocks().getFirst().groups();
@@ -187,7 +188,7 @@ class ViewEvaluatorTest {
   void theItemsOfTheAgendaAreGroupedByTheirDay() {
     AgendaSource source =
         (files, first, _, _) -> {
-          List<EntryInfo> entries = files.iterator().next().entries();
+          List<EntryInfo> entries = files.getFirst().entries();
           return List.of(
               item(entries.get(2), first, Kind.DEADLINE_WARNING),
               item(entries.get(0), first, Kind.SCHEDULED),
@@ -211,7 +212,15 @@ class ViewEvaluatorTest {
 
   private static AgendaItem item(EntryInfo entry, LocalDate day, Kind kind) {
     return new AgendaItem(
-        entry, day, kind, day, Optional.of(new ClockTime(9, 0)), Optional.empty());
+        entry,
+        Optional.of(day),
+        kind,
+        new Span(0, 0),
+        Optional.of(day),
+        false,
+        Optional.empty(),
+        0,
+        Optional.empty());
   }
 
   // --- Groups and order ------------------------------------------------------
@@ -332,7 +341,7 @@ class ViewEvaluatorTest {
   }
 
   @Test
-  void filesAreInTheOrderOfTheirPaths() {
+  void filesAreInTheOrderOfTheCaller() {
     Preferences preferences = Files.preferences(view("query = \"a\""));
 
     ViewResult result =
@@ -342,7 +351,7 @@ class ViewEvaluatorTest {
                 List.of(outline("b.org", "* a\n"), outline("a.org", "\n* a\n")),
                 TODAY);
 
-    assertEquals("everything [2, 1]", lines(result.blocks().getFirst()));
+    assertEquals("everything [1, 2]", lines(result.blocks().getFirst()));
   }
 
   // --- Problems --------------------------------------------------------------

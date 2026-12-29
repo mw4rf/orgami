@@ -1,0 +1,256 @@
+package orgami.engine.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.TreeSet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import orgami.engine.Files;
+import orgami.engine.agenda.TimeOfDay;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.oracle.AgendaDump;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.query.GroupKey;
+import orgami.engine.view.AgendaItem.Kind;
+import orgami.engine.view.ViewResult.Row;
+
+/** The rows of the views are the lines of the agenda of Emacs. */
+class WorkspaceAgendaTest {
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
+
+  /** An item has every fact of the line of the dump, and no two kinds are confused. */
+  @ParameterizedTest
+  @MethodSource("orgami.engine.oracle.AgendaDump#all")
+  void theItemsAreTheLinesOfEmacs(AgendaDump dump) {
+    FileOutline file = FileOutline.of(dump.file());
+    List<AgendaItem> items =
+        WorkspaceAgenda.of(List.of(file), dump.agendaPreferences())
+            .items(
+                List.of(file),
+                dump.first(),
+                dump.first().plusDays(dump.length() - 1L),
+                dump.today());
+
+    assertEquals(
+        String.join("\n", lines(dump, dump.length())),
+        String.join("\n", items.stream().flatMap(item -> line(item).stream()).toList()));
+    // Emacs evaluates the expressions of the diary, and lists one on several days or on none.
+    TreeSet<Integer> evaluated = new TreeSet<>();
+    dump.days().stream()
+        .filter(WorkspaceAgendaTest::isDiary)
+        .forEach(
+            line -> evaluated.add(Integer.parseInt(line.replaceAll(".* line=(\\d+).*", "$1"))));
+    TreeSet<Integer> diary = new TreeSet<>();
+    items.stream()
+        .filter(item -> item.kind() == Kind.DIARY)
+        .forEach(item -> diary.add(lineOf(item)));
+    assertEquals(evaluated, diary);
+  }
+
+  /** The runs start on their own today, as the views do, and last as long as Upcoming. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "demo.org.upcoming | 3 | 5",
+        "demo.org.all-done-upcoming | 12 | 21",
+        "demo.org | 1 | 1",
+      })
+  void theBuiltInViewsOfTheDemoFileAreTheAgendaOfEmacs(String run, int today, int upcoming) {
+    AgendaDump dump = AgendaDump.read("fixtures/demo/" + run + ".agenda");
+    Preferences preferences = dump.preferences();
+    List<FileOutline> files = List.of(FileOutline.of(dump.file()));
+    ViewEvaluator evaluator =
+        new ViewEvaluator(preferences, WorkspaceAgenda.of(files, dump.agendaPreferences()));
+    List<ViewPreferences> views = Views.of(Preferences.DEFAULTS);
+
+    ViewResult.Block day =
+        evaluator.evaluate(views.get(0), files, dump.today()).blocks().getFirst();
+    ViewResult.Block days =
+        evaluator.evaluate(views.get(1), files, dump.today()).blocks().getFirst();
+
+    assertEquals(lines(dump, 1), rows(day));
+    assertEquals(lines(dump, 14), rows(days));
+    assertEquals(List.of(today, upcoming), List.of(rows(day).size(), rows(days).size()));
+    for (ViewResult.Group group : days.groups()) {
+      for (Row row : group.rows()) {
+        assertEquals(
+            group.key(), new GroupKey.Day(row.item().flatMap(AgendaItem::day).orElseThrow()));
+      }
+    }
+  }
+
+  // --- Order between files ---------------------------------------------------
+
+  /** Time and urgency come first; what is equal follows the order of the files, day by day. */
+  @Test
+  void equalItemsAreInTheOrderOfTheFiles() {
+    FileOutline one =
+        outline(
+            "one.org", "* 1a <2026-12-02 Wed>\n* 1b <2026-12-02 Wed 9:00>\n* 1c <2026-12-03>\n");
+    FileOutline two =
+        outline(
+            "two.org",
+            "* 2a <2026-12-02 Wed>\n* 2b <2026-12-02 Wed 9:00>\n"
+                + "* TODO [#A] 2c <2026-12-02 Wed>\n* 2d <2026-12-03>\n");
+    WorkspaceAgenda agenda = WorkspaceAgenda.of(List.of(one, two), AgendaPreferences.DEFAULTS);
+
+    assertEquals("1b 2b 2c 1a 2a 1c 2d", titles(agenda, List.of(one, two)));
+    assertEquals("2b 1b 2c 2a 1a 2d 1c", titles(agenda, List.of(two, one)));
+  }
+
+  private static String titles(WorkspaceAgenda agenda, List<FileOutline> files) {
+    return String.join(
+        " ",
+        agenda.items(files, TODAY, TODAY.plusDays(1), TODAY).stream()
+            .map(item -> item.entry().title().replaceAll("^(..).*", "$1"))
+            .toList());
+  }
+
+  // --- Expressions of the diary ----------------------------------------------
+
+  @Test
+  void anExpressionOfTheDiaryIsARowWithoutDay() {
+    List<FileOutline> files =
+        List.of(outline("a.org", "* a\n<%%(diary-float t 4 2)>\n* b <2026-12-02 Wed>\n"));
+    ViewEvaluator evaluator =
+        new ViewEvaluator(
+            Preferences.DEFAULTS, WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS));
+
+    ViewResult.Block upcoming =
+        evaluator.evaluate(Views.of(Preferences.DEFAULTS).get(1), files, TODAY).blocks().getFirst();
+
+    assertEquals(
+        List.of(new GroupKey.Day(TODAY), new GroupKey.Missing()),
+        upcoming.groups().stream().map(ViewResult.Group::key).toList());
+    AgendaItem item = upcoming.groups().getLast().rows().getFirst().item().orElseThrow();
+    assertEquals(Kind.DIARY, item.kind());
+    assertEquals(
+        "<%%(diary-float t 4 2)>", files.getFirst().file().document().source().text(item.span()));
+  }
+
+  // --- Files that are kept ---------------------------------------------------
+
+  @Test
+  void onlyTheFilesThatChangedAreExaminedAgain() {
+    FileOutline same = outline("same.org", "* a <2026-12-02 Wed>\n");
+    FileOutline before = outline("changed.org", "* b <2026-12-02 Wed>\n");
+    FileOutline after = outline("changed.org", "* c <2026-12-02 Wed>\n");
+    WorkspaceAgenda first = WorkspaceAgenda.of(List.of(same, before), AgendaPreferences.DEFAULTS);
+
+    WorkspaceAgenda second = first.update(List.of(same, after));
+
+    assertSame(first.dates(same), second.dates(same));
+    assertSame(second.dates(after), second.dates(after));
+    // The former state is as it was, and a file that is not kept is examined at each call.
+    assertSame(first.dates(before), first.dates(before));
+    assertNotSame(second.dates(before), second.dates(before));
+    assertEquals("a  c ", titles(second, List.of(same, after)));
+  }
+
+  @Test
+  void theDescriptionHasNoContent() {
+    List<FileOutline> files = List.of(outline("a.org", "* secret <2026-12-02 Wed>\n"));
+    WorkspaceAgenda agenda = WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS);
+
+    assertEquals("WorkspaceAgenda[files=1]", agenda.toString());
+    assertEquals(
+        "[AgendaItem[day=Optional[2026-12-02], kind=TIMESTAMP, span="
+            + agenda.items(files, TODAY, TODAY, TODAY).getFirst().span()
+            + "]]",
+        agenda.items(files, TODAY, TODAY, TODAY).toString());
+  }
+
+  // --- Helpers ---------------------------------------------------------------
+
+  private static FileOutline outline(String path, String text) {
+    return FileOutline.of(Files.file(path, "", text));
+  }
+
+  private static List<String> rows(ViewResult.Block block) {
+    return block.groups().stream()
+        .flatMap(group -> group.rows().stream())
+        .flatMap(row -> line(row.item().orElseThrow()).stream())
+        .toList();
+  }
+
+  /** Returns the items of the first days of a dump from its today, or of all, with their day. */
+  private static List<String> lines(AgendaDump dump, int length) {
+    LocalDate first = length == dump.length() ? dump.first() : dump.today();
+    LocalDate day = null;
+    List<String> lines = new ArrayList<>();
+    for (String line : dump.days()) {
+      if (line.startsWith("day: ")) {
+        day = LocalDate.parse(line.substring(5));
+      } else if (!isDiary(line) && !day.isBefore(first) && day.isBefore(first.plusDays(length))) {
+        lines.add(day + " " + line);
+      }
+    }
+    return lines;
+  }
+
+  private static boolean isDiary(String line) {
+    return line.endsWith(" diary=yes") || line.startsWith("item: sexp ");
+  }
+
+  /** Writes the line of a dump from the item alone; nothing for an expression of the diary. */
+  private static Optional<String> line(AgendaItem item) {
+    boolean record =
+        switch (item.kind()) {
+          case CLOSED, CLOCK, STATE -> true;
+          default -> false;
+        };
+    boolean reminder =
+        switch (item.kind()) {
+          case SCHEDULED_REMINDER, DEADLINE_WARNING, DEADLINE_OVERDUE -> true;
+          default -> false;
+        };
+    if (item.kind() == Kind.DIARY) {
+      return Optional.empty();
+    }
+    EntryInfo entry = item.entry();
+    StringBuilder line = new StringBuilder(item.day().orElseThrow() + " item: ");
+    line.append(item.kind().name().toLowerCase(Locale.ROOT).replace('_', '-'));
+    line.append(" entry=" + (entry.line() + 1) + " line=" + lineOf(item));
+    item.date().ifPresent(date -> line.append(" date=" + date));
+    if (reminder) {
+      line.append(" days=" + item.distance());
+    }
+    item.part().ifPresent(part -> line.append(" part=" + part.day() + "/" + part.days()));
+    item.time()
+        .ifPresent(time ->
+            line.append(
+                String.format(
+                    Locale.ROOT, " time=%02d:%02d", time.start().hour(), time.start().minute())));
+    item.time()
+        .flatMap(TimeOfDay::minutes)
+        .ifPresent(minutes -> line.append(" minutes=" + minutes));
+    if (!record) {
+      entry
+          .keyword()
+          .ifPresent(keyword ->
+              line.append(" keyword=" + keyword + " state=")
+                  .append(entry.state().orElseThrow().name().toLowerCase(Locale.ROOT)));
+    }
+    assertEquals(
+        !reminder && item.date().filter(date -> !date.equals(item.day().get())).isPresent(),
+        item.repeat());
+    return Optional.of(line.toString());
+  }
+
+  private static int lineOf(AgendaItem item) {
+    return item.entry().file().document().source().positionAt(item.span().start()).line() + 1;
+  }
+}

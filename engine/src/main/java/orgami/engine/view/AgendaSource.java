@@ -1,7 +1,6 @@
 package orgami.engine.view;
 
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.List;
 import orgami.engine.index.FileOutline;
 
@@ -9,12 +8,12 @@ import orgami.engine.index.FileOutline;
 @FunctionalInterface
 public interface AgendaSource {
   /**
-   * Returns what the agenda lists, day after day, each day in the order of the agenda. Hidden
-   * entries are not there.
+   * Returns what the agenda lists, day after day, each day in the order of the agenda, then what
+   * has no day. Hidden entries are not there.
    *
+   * @param files in the order in which items that are equal otherwise are listed
    * @param last included, not before {@code first}
    * @param today the day that has the reminders and the warnings, if it is one of the days
    */
-  List<AgendaItem> items(
-      Collection<FileOutline> files, LocalDate first, LocalDate last, LocalDate today);
+  List<AgendaItem> items(List<FileOutline> files, LocalDate first, LocalDate last, LocalDate today);
 }
