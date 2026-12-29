@@ -118,6 +118,8 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 | `Headline` | `of`, `withKeyword`, `withPriority`, `withTitle`, `withTags`, `withComment`, `withCookies`; `aligned(column)` places the tags, only when the cases show that Emacs does |
 | `Metadata` | the planning line: `add` puts an item first and creates the line, `remove` drops an item and the text after it, `removeDates` leaves that text, `restamp` and `rewrite` change an item in place. Any number of changes, then `write()` once, before the `Logbook`. `forDates` reads the words in any letter case, as `org-schedule` does; the constructor in capitals only, as `org-todo`. The places `planningEnd()` and `end()`; `indentation()` |
 | `PropertyDrawer` | `ofEntry`, `ofFile`, then `set`, `delete` as often as needed and one `write()`; after `Metadata`, before `Logbook`; `newLines` for an entry that is not in the file yet |
+| `SubtreeRemoval` | the span and the end of a subtree; `remove` takes entries out of the file with their structure, `plan` does nothing else |
+| `PlanSequence` | several changes of one file, each planned on the result of those before, as one plan |
 | `Logbook` | `add(record, rules)` puts a record in the drawer or the body; after the change of the planning line |
 | `LogRules`, `LogText` | what is recorded for this entry; the lines of a record |
 | `Stamps` | timestamps; ask `canWriteDayNames()` first |

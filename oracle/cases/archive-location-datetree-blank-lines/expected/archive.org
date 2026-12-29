@@ -1,0 +1,14 @@
+* 2024
+** 2024-02 February
+*** 2024-02-29 Thursday
+**** One
+
+**** Walk
+:PROPERTIES:
+:ARCHIVE_TIME: 2024-02-29 Thu 14:05
+:ARCHIVE_FILE: ~/oracle/input.org
+:ARCHIVE_CATEGORY: input
+:END:
+Text.
+
+*** 2024-03-01 Friday

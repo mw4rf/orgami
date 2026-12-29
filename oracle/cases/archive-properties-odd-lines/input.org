@@ -1,0 +1,8 @@
+* Walk
+:PROPERTIES:
+:ARCHIVE_TIME:
+:archive_file: a
+:ARCHIVE_FILE: b
+:ARCHIVE_CATEGORY+: c
+:END:
+* B

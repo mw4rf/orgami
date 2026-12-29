@@ -1,0 +1,5 @@
+;; F14. The entry was the last child.
+(:time "2024-02-29 14:05"
+ :target "Walk"
+ :command org-archive-to-archive-sibling
+ :profiles (org-defaults sample-preferences))
