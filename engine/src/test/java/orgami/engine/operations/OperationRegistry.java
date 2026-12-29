@@ -24,6 +24,9 @@ final class OperationRegistry {
           new F01Cases(), //
           new F03Cases(), //
           new F04Cases(), //
+          new F05Cases(), //
+          new F06Cases(), //
+          new F07Cases(), //
           new F08Cases(), //
           new F09Cases(), //
           new F10Cases(), //

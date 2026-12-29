@@ -54,6 +54,7 @@ class PlanningAndLogTest {
       } else {
         metadata.removeDates(what);
       }
+      metadata.write();
       return plan.build();
     }
   }

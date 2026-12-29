@@ -52,6 +52,10 @@ public sealed interface Outcome {
     /** The note of a state change, as the mark {@code @} of a keyword wants it. */
     STATE_NOTE,
     /** The note of a completion, as {@code log.done = "note"} wants it. */
-    CLOSING_NOTE
+    CLOSING_NOTE,
+    /** The note of a new or removed scheduled date, as {@code log.reschedule = "note"} wants it. */
+    SCHEDULE_NOTE,
+    /** The note of a new or removed deadline, as {@code log.redeadline = "note"} wants it. */
+    DEADLINE_NOTE
   }
 }

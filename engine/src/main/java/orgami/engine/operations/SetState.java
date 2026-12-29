@@ -94,6 +94,7 @@ public record SetState(Optional<String> state, NoteInput note) implements Operat
       if (writesDate && !stamps.canWriteDayNames()) {
         plan.refuse(Refusal.DAY_NAMES_MISSING, entry.entry().span().start());
       }
+      metadata.write();
     }
 
     if (recorded != LogMode.NOTE && note instanceof NoteInput.Text) {

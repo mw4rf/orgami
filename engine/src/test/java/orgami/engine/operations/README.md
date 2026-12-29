@@ -116,11 +116,13 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 |---|---|
 | `PlanBuilder` | the edits and the delta, see above; `addEntries` for new entries |
 | `Headline` | `of`, `withKeyword`, `withPriority`, `withTitle`, `withTags`, `withComment`, `withCookies`; `aligned(column)` places the tags, only when the cases show that Emacs does |
-| `Metadata` | the planning line: `add` puts an item first and creates the line, `remove` drops an item and the text after it, `removeDates` leaves that text; the places `planningEnd()` and `end()`; `indentation()` |
+| `Metadata` | the planning line: `add` puts an item first and creates the line, `remove` drops an item and the text after it, `removeDates` leaves that text, `restamp` and `rewrite` change an item in place. Any number of changes, then `write()` once, before the `Logbook`. `forDates` reads the words in any letter case, as `org-schedule` does; the constructor in capitals only, as `org-todo`. The places `planningEnd()` and `end()`; `indentation()` |
 | `PropertyDrawer` | `ofEntry`, `ofFile`, then `set`, `delete` as often as needed and one `write()`; after `Metadata`, before `Logbook`; `newLines` for an entry that is not in the file yet |
 | `Logbook` | `add(record, rules)` puts a record in the drawer or the body; after the change of the planning line |
 | `LogRules`, `LogText` | what is recorded for this entry; the lines of a record |
 | `Stamps` | timestamps; ask `canWriteDayNames()` first |
+| `StampText` | a timestamp of the file taken apart, its cookies kept as written: to move it |
+| `DateRecord` | the records of a changed or removed date |
 | `Statistics` | counts for the cookies above; `SetState.updateAbove` writes them |
 | `Lines`, `InheritedText` | line ends, indentation; inherited properties |
 
@@ -128,7 +130,6 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 
 ## Limits
 
-- `Metadata` makes only one change of the planning line per plan.
 - `Step.ids()` has every identifier of the case (`:ids`), not only those that are left for the step.
 - `:empty-lines`, `:immediate-finish` and `:prepend` are options
   of a capture template inside `:variables`, given as data.

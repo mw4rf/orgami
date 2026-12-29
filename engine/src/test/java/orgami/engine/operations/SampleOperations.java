@@ -54,17 +54,18 @@ final class SampleOperations {
     @Override
     public Outcome plan(Situation situation) {
       PlanBuilder plan = new PlanBuilder(situation.file().document());
-      new Metadata(plan, situation.target(), false)
-          .add(
-              PlanningKeyword.DEADLINE,
-              new Stamps(situation.preferences().format())
-                  .stamp(
-                      true,
-                      situation.now().toLocalDate(),
-                      Optional.empty(),
-                      Optional.empty(),
-                      Optional.empty(),
-                      Optional.empty()));
+      Metadata metadata = new Metadata(plan, situation.target(), false);
+      metadata.add(
+          PlanningKeyword.DEADLINE,
+          new Stamps(situation.preferences().format())
+              .stamp(
+                  true,
+                  situation.now().toLocalDate(),
+                  Optional.empty(),
+                  Optional.empty(),
+                  Optional.empty(),
+                  Optional.empty()));
+      metadata.write();
       return plan.build();
     }
   }
