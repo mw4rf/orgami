@@ -3,14 +3,25 @@ package orgami.orgcore.tree;
 import java.util.List;
 import orgami.orgcore.text.Span;
 
-/** A table. */
-public record Table(Span span, List<TableRow> rows) implements Container, Element {
+/**
+ * A table: its {@link TableRow}s, and after them the {@code #+TBLFM:} lines, which are kept and
+ * never evaluated.
+ */
+public record Table(Span span, List<Node> children) implements Container, Element {
   public Table {
-    rows = List.copyOf(rows);
+    children = List.copyOf(children);
   }
 
-  @Override
-  public List<TableRow> children() {
-    return rows;
+  /** Returns the rows, rules included. */
+  public List<TableRow> rows() {
+    return children.stream().filter(TableRow.class::isInstance).map(TableRow.class::cast).toList();
+  }
+
+  /** Returns the lines of formulas. */
+  public List<KeywordLine> formulas() {
+    return children.stream()
+        .filter(KeywordLine.class::isInstance)
+        .map(KeywordLine.class::cast)
+        .toList();
   }
 }

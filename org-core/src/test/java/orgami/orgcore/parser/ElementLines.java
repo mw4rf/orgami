@@ -22,7 +22,6 @@ import orgami.orgcore.tree.PlainList;
 import orgami.orgcore.tree.PlanningLine;
 import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.Table;
-import orgami.orgcore.tree.TableRow;
 import orgami.orgcore.tree.Trees;
 
 /**
@@ -68,7 +67,13 @@ final class ElementLines {
         root,
         node -> {
           type(source, node).ifPresent(type -> lines.add(type + " " + range(source, node)));
-          return true;
+          // For Emacs the text of a verse block and the formulas of a table are no elements.
+          if (node instanceof Table table) {
+            table.rows().forEach(row -> lines.add("table-row " + range(source, row)));
+            return false;
+          }
+          return !(node instanceof Block block
+              && blockType(source.text(block.name().orElseThrow())).equals("verse-block"));
         });
   }
 
@@ -97,7 +102,6 @@ final class ElementLines {
           case PlainList _ -> "plain-list";
           case ListItem _ -> "item";
           case Table _ -> "table";
-          case TableRow _ -> "table-row";
           case Block block -> blockType(source.text(block.name().orElseThrow()));
           default -> null;
         });

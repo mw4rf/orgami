@@ -1,5 +1,7 @@
 package orgami.orgcore.parser;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.TreeSet;
 
 /**
@@ -7,12 +9,20 @@ import java.util.TreeSet;
  * end is still read in linear time.
  */
 final class ClosingLines {
-  private final TreeSet<Integer> drawerEnds = new TreeSet<>();
+  private static final TreeSet<Integer> NONE = new TreeSet<>();
 
-  ClosingLines(DrawerParser drawers, int firstLine, int endLine) {
+  private final TreeSet<Integer> drawerEnds = new TreeSet<>();
+  private final Map<String, TreeSet<Integer>> blockEnds = new HashMap<>();
+
+  ClosingLines(DrawerParser drawers, BlockParser blocks, int firstLine, int endLine) {
     for (int line = firstLine; line < endLine; line++) {
       if (drawers.isEndLine(line)) {
         drawerEnds.add(line);
+      } else {
+        int at = line;
+        blocks
+            .endName(line)
+            .ifPresent(name -> blockEnds.computeIfAbsent(name, _ -> new TreeSet<>()).add(at));
       }
     }
   }
@@ -20,6 +30,11 @@ final class ClosingLines {
   /** Returns the first {@code :END:} after a line and before {@code limit}, or -1. */
   int drawerEnd(int line, int limit) {
     return before(limit, drawerEnds.higher(line));
+  }
+
+  /** Returns the first closing line of a block after a line and before {@code limit}, or -1. */
+  int blockEnd(String name, int line, int limit) {
+    return before(limit, blockEnds.getOrDefault(name, NONE).higher(line));
   }
 
   private static int before(int limit, Integer line) {

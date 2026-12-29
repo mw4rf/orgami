@@ -1,0 +1,9 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/comments-fixed-width-rules.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Lines

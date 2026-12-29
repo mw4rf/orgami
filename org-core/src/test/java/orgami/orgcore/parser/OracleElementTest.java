@@ -25,23 +25,21 @@ class OracleElementTest {
   private static final Set<String> KNOWN_DIFFERENCES =
       Set.of(
           // V-07: "deadline:" in lower case is no planning line for orgami.
-          "planning.org:19",
-          // Blocks: M1-T07.
-          "drawers.org:98");
+          "planning.org:19");
 
   @ParameterizedTest
   @MethodSource("orgami.orgcore.SyntaxDump#withElements")
   void sameElementsOnTheSameLines(SyntaxDump dump) {
     Document document = ParserChecks.parseChecked(dump.source(), dump.settings(), dump.name());
 
-    assertEquals(ofTypes(dump.elements()), ofTypes(ElementLines.beforeFirstHeadline(document)));
+    assertEquals(dump.elements(), ElementLines.beforeFirstHeadline(document));
     List<Entry> entries = document.allEntries();
     assertEquals(dump.headlines().size(), entries.size());
     for (int i = 0; i < entries.size(); i++) {
       SyntaxDump.Headline headline = dump.headlines().get(i);
       String place = dump.name() + ":" + headline.line();
-      List<String> expected = ofTypes(headline.elements());
-      List<String> found = ofTypes(ElementLines.of(document, entries.get(i)));
+      List<String> expected = headline.elements();
+      List<String> found = ElementLines.of(document, entries.get(i));
       if (KNOWN_DIFFERENCES.contains(place)) {
         assertFalse(expected.equals(found), place + " does not differ any more");
       } else {
@@ -85,9 +83,5 @@ class OracleElementTest {
     }
 
     assertTrue(headlines.containsAll(KNOWN_DIFFERENCES));
-  }
-
-  private static List<String> ofTypes(List<String> elements) {
-    return elements.stream().filter(e -> TYPES.contains(e.substring(0, e.indexOf(' ')))).toList();
   }
 }

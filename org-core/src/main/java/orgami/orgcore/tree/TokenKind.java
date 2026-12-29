@@ -22,14 +22,20 @@ public enum TokenKind {
   NAME,
   /** The key of a property or of a keyword line. */
   KEY,
-  /** The value of a property or of a keyword line. */
+  /** The value of a property or of a keyword line, what follows the name of a block. */
   VALUE,
   /** Punctuation that gives a line its shape, such as the colons around the name of a drawer. */
   DELIMITER,
   /** The bullet of a list item. */
   BULLET,
+  /** The counter that sets the number of a list item, brackets included. */
+  COUNTER,
+
   /** The checkbox of a list item, brackets included. */
   CHECKBOX,
+  /** The term of a description item, before {@code ::}. */
+  TERM,
+
   /** Text without a more precise kind. */
   TEXT,
   /** Spaces and tabs between two other tokens, or before the first one. */

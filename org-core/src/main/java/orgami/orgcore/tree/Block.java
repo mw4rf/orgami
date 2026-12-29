@@ -14,4 +14,19 @@ public record Block(Span span, List<Node> children) implements Container, Elemen
   public Optional<Span> name() {
     return token(TokenKind.NAME);
   }
+
+  /** Returns what follows the name on the opening line, such as the language of a source block. */
+  public Optional<Span> parameters() {
+    return token(TokenKind.VALUE);
+  }
+
+  /** Returns the elements inside; a block whose contents are not Org text has none. */
+  public List<Element> elements() {
+    return Enclosed.elements(children);
+  }
+
+  /** Returns the span of the lines between the opening and the closing line, possibly empty. */
+  public Span contents() {
+    return Enclosed.contents(children);
+  }
 }

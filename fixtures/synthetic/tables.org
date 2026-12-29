@@ -1,0 +1,8 @@
+* Tables
+| Name | Count |
+|------+-------|
+| a    |     1 |
+|      |     2
+#+TBLFM: @>$2=vsum(@I..@II)
+Text after the table.
+  | indented |

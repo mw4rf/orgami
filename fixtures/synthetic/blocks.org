@@ -1,0 +1,20 @@
+* Blocks
+#+begin_quote
+Quoted text.
+
+- item
+#+end_quote
+#+BEGIN_SRC java :results none
+// - no item
+#+end_src
+#+begin_verse
+  A line,
+    and another.
+#+end_verse
+#+begin_note
+#+begin_example
+#+end_note
+#+end_example
+#+end_note
+#+begin_quote
+Without an end.

@@ -62,6 +62,16 @@ public record Document(
     return Collections.unmodifiableList(found);
   }
 
+  /**
+   * Returns the lines anywhere in the text that set something for the whole file, in text order.
+   * Org reads them wherever they are, not only before the first headline.
+   */
+  public List<KeywordLine> fileKeywords(FileKeyword keyword) {
+    return Trees.all(this, KeywordLine.class).stream()
+        .filter(line -> line.fileKeyword(source).filter(keyword::equals).isPresent())
+        .toList();
+  }
+
   /** Returns the innermost entry that contains the character at an offset. */
   public Optional<Entry> entryAt(int offset) {
     Entry found = null;

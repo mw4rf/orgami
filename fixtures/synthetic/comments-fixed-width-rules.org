@@ -1,0 +1,13 @@
+* Lines
+# A comment
+#
+#not a comment
+: fixed width
+:
+:not fixed width
+-----
+----
+Text.
+  # indented comment
+  : indented fixed width
+  -------

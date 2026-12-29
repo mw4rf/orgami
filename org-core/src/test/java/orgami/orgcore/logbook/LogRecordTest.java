@@ -1,18 +1,26 @@
 package orgami.orgcore.logbook;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.orgcore.Fixtures;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.Drawer;
+import orgami.orgcore.tree.Trees;
 
 class LogRecordTest {
   private static final String NOW = "[2024-02-29 Thu 14:05]";
@@ -93,6 +101,37 @@ class LogRecordTest {
     assertEquals(
         new Span(text.indexOf("  One"), text.indexOf("three") + 5), item.note().orElseThrow());
     assertEquals("One\n  two\n\nthree", item.noteText(source));
+  }
+
+  /** The records of plan/examples/DEMO-NOTES.md §3, lines 337, 631 and 1063. */
+  @Test
+  void logbooksOfTheDemoFile() {
+    Document document =
+        OrgParser.parse(Fixtures.source(Fixtures.DEMO), new SyntaxSettings(Set.of("TODO", "DONE")));
+    SourceText source = document.source();
+    List<Drawer> logbooks =
+        Trees.all(document, Drawer.class).stream()
+            .filter(drawer -> source.text(drawer.name().orElseThrow()).equals("LOGBOOK"))
+            .toList();
+
+    assertEquals(
+        List.of(337, 631, 1063),
+        logbooks.stream().map(node -> source.positionAt(node.span().start()).line() + 1).toList());
+    assertEquals(
+        List.of(1, 0, 0), logbooks.stream().map(node -> Logbook.clocks(node).size()).toList());
+    LogRecord first = onlyRecord(source, logbooks.get(0));
+    assertInstanceOf(LogNote.class, first);
+    assertTrue(first.note().isPresent());
+    for (Drawer logbook : logbooks.subList(1, 3)) {
+      PlanningChange change = assertInstanceOf(PlanningChange.class, onlyRecord(source, logbook));
+      assertEquals(PlanningChange.Kind.RESCHEDULED, change.kind());
+    }
+  }
+
+  private static LogRecord onlyRecord(SourceText source, Drawer logbook) {
+    List<LogRecord> records = Logbook.records(source, logbook);
+    assertEquals(1, records.size());
+    return records.getFirst();
   }
 
   @Test

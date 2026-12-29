@@ -1,0 +1,10 @@
+#+title: Keyword lines
+#+CATEGORY: example
+#+STARTUP: show2levels
+#+TODO: TODO WAIT | DONE
+
+* Entry
+Text.
+#+filetags: :one:two:
+#+not a keyword line
+#+empty:

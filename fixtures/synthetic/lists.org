@@ -1,0 +1,21 @@
+* Lists
+- item
+  - nested item
+    text of the nested item
+
+  text of the item
+- [ ] open
+- [X] done
+- [-] partly done
+- term :: description
+
+1. first
+2. [@5] fifth
+   #+begin_quote
+- not an item of the list
+   #+end_quote
+ * star
+Text after the list.
+
+
+- another list

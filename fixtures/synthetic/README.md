@@ -12,12 +12,18 @@ Small Org files written for the tests.
 
 | File | Construct |
 |---|---|
+| `blocks.org` | blocks with elements, with raw text and with verse, a block without an end |
 | `byte-order-mark.org` | starts with a UTF-8 byte order mark |
+| `comments-fixed-width-rules.org` | comments, fixed-width lines, horizontal rules, and lines almost like them |
 | `crlf-line-endings.org` | every line ends with `\r\n` |
+| `footnote-definitions.org` | footnote definitions and what ends them |
 | `headline-inside-block-and-drawer.org` | headline-like lines between `#+begin_` and `#+end_`, and in a drawer |
+| `keyword-lines.org` | settings of the file, before and after a headline |
+| `lists.org` | nested lists, checkboxes, terms, counters, and what ends a list |
 | `mixed-line-endings.org` | lines ending with `\r\n` and with `\n`, and a `\r` inside a line |
 | `no-final-newline.org` | the last line has no newline |
 | `planning-line-in-body.org` | lines shaped like a planning line that are not directly after a headline |
+| `tables.org` | rows, a rule, a formula |
 | `timestamp-forms.org` | the forms of timestamps, on planning lines |
 
 Tests read them from the class path: `/synthetic/no-final-newline.org`.

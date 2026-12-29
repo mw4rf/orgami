@@ -1,0 +1,14 @@
+* Footnotes
+Text[fn:1] and text[fn:note].
+
+[fn:1] First definition,
+on two lines.
+
+- item of the definition
+
+[fn:note] Second definition.
+
+
+Text after two blank lines.
+[fn:inline:text] is a reference.
+ [fn:2] is not a definition.

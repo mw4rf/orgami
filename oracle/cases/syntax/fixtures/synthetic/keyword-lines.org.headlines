@@ -1,0 +1,9 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/keyword-lines.org
+profile: org-defaults
+active: TODO WAIT
+done: DONE
+
+headline: 1
+line: 6
+title: Entry
