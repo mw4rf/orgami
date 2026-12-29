@@ -70,6 +70,26 @@ final class AtomicReplace {
     return new Prepared(file, temp, intended);
   }
 
+  /**
+   * Writes the content of a file to create beside its name and flushes it. Nothing is there yet:
+   * the caller checks it, and again before {@link Prepared#commit}, which would replace it. The
+   * file is private to its owner.
+   *
+   * @param file in a directory without symbolic link in its path
+   */
+  Preparation prepareNew(Path file, byte[] content) {
+    byte[] intended = content.clone();
+    Path temp = TempFileName.nextTo(file);
+    try {
+      ops.create(temp);
+      ops.append(temp, intended);
+      ops.force(temp);
+    } catch (FileOpsException e) {
+      return new NotReplaced(Step.WRITE_TEMP, e.getMessage(), deleteTemp(temp));
+    }
+    return new Prepared(file, temp, intended);
+  }
+
   /** Deletes the temp file; returns it if it may still be there. */
   private Optional<Path> deleteTemp(Path temp) {
     try {

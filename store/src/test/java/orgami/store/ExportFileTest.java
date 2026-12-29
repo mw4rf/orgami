@@ -1,0 +1,361 @@
+package orgami.store;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.store.ExportFile.Outcome;
+import orgami.store.ExportFile.Reason;
+import orgami.store.FaultyFileOps.Action;
+import orgami.store.FaultyFileOps.Kind;
+
+class ExportFileTest {
+  private static final String MARK = "THE MARK OF AN EXPORT\r\n";
+  private static final String OLD = MARK + "old\r\n";
+  private static final String NEW = MARK + "new and longer\r\n";
+
+  private static final Path DIRECTORY = Path.of("/data");
+  private static final Path TARGET = DIRECTORY.resolve("export.ics");
+  private static final Path NEIGHBOUR = DIRECTORY.resolve("neighbour");
+
+  // --- Every stop and every failure ----------------------------------------------
+
+  @Test
+  void aReplacedFileIsOldOrNewWhateverHappens() throws FileOpsException {
+    CrashMatrix.Counts counts = matrix(Optional.of(OLD));
+
+    assertEquals(new CrashMatrix.Counts(95, 38, 312), counts);
+  }
+
+  @Test
+  void aCreatedFileIsAbsentOrNewWhateverHappens() throws FileOpsException {
+    CrashMatrix.Counts counts = matrix(Optional.empty());
+
+    assertEquals(new CrashMatrix.Counts(68, 27, 221), counts);
+  }
+
+  private static CrashMatrix.Counts matrix(Optional<String> old) throws FileOpsException {
+    return CrashMatrix.check(
+        () -> scene(old),
+        ops -> write(ops, TARGET),
+        (run, drive, powerLost) -> check(old, run, drive, powerLost),
+        2);
+  }
+
+  private static void check(
+      Optional<String> old, CrashMatrix.Run<Outcome> run, MemoryFileOps drive, boolean powerLost)
+      throws FileOpsException {
+    Optional<String> found = text(drive, TARGET);
+    boolean moved = run.tookEffect(Kind.MOVE);
+    boolean confirmed = run.result().orElse(null) instanceof Outcome.Written;
+    if (moved && (!powerLost || confirmed)) {
+      assertEquals(Optional.of(NEW), found);
+    } else if (moved) {
+      assertTrue(found.equals(old) || found.equals(Optional.of(NEW)), "neither old nor new");
+    } else {
+      assertEquals(old, found);
+    }
+    assertEquals(Optional.of("neighbour"), text(drive, NEIGHBOUR));
+
+    boolean leftover = run.result().isEmpty();
+    if (run.result().isPresent()) {
+      switch (run.result().get()) {
+        case Outcome.Written _ -> assertTrue(moved);
+        case Outcome.Refused _ -> assertFalse(moved);
+        case Outcome.NotWritten(_, Optional<Path> temp) -> {
+          assertFalse(moved);
+          leftover = temp.isPresent();
+          assertTrue(!leftover || run.faults().size() == 2, "a temp file after one failure");
+        }
+        case Outcome.NotConfirmed _ -> leftover = !moved;
+      }
+    }
+    for (Path path : drive.list(DIRECTORY)) {
+      assertTrue(
+          Set.of(TARGET, NEIGHBOUR).contains(path)
+              || TempFileName.matches(path) && (leftover || powerLost),
+          () -> "a stray file: " + path);
+    }
+  }
+
+  // --- Another program -----------------------------------------------------------
+
+  /** Whatever the change is, just before the file is looked at again. */
+  @ParameterizedTest
+  @ValueSource(strings = {"rewritten", "same size and time", "touched", "link", "removed"})
+  void aFileThatChangesMeanwhileStays(String change) throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.of(OLD));
+    String other = OLD.replace("old", "abc");
+    Outcome outcome =
+        write(
+            before(
+                Kind.FORCE,
+                () -> {
+                  switch (change) {
+                    case "rewritten" -> memory.putFile(TARGET, bytes("foreign"));
+                    case "same size and time" -> memory.rewriteFile(TARGET, bytes(other));
+                    case "touched" -> memory.setModified(TARGET, Instant.EPOCH.plusSeconds(9));
+                    case "link" -> memory.putLink(TARGET, NEIGHBOUR);
+                    default -> memory.delete(TARGET);
+                  }
+                },
+                memory),
+            TARGET);
+
+    assertEquals(new Outcome.Refused(Reason.CHANGED_MEANWHILE), outcome);
+    Optional<String> expected =
+        switch (change) {
+          case "rewritten" -> Optional.of("foreign");
+          case "same size and time" -> Optional.of(other);
+          case "touched" -> Optional.of(OLD);
+          case "link" -> Optional.of("neighbour");
+          default -> Optional.empty();
+        };
+    assertEquals(expected, text(memory, TARGET));
+    assertNoStrayFile(memory);
+  }
+
+  /** The name is a link while the temp file is prepared, and nothing is written behind it. */
+  @Test
+  void aLinkThatTakesTheNameIsNotFollowed() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.of(OLD));
+    memory.putFile(DIRECTORY.resolve("other"), bytes(OLD));
+
+    Outcome outcome =
+        write(
+            before(
+                Kind.IS_WRITABLE, () -> memory.putLink(TARGET, DIRECTORY.resolve("other")), memory),
+            TARGET);
+
+    assertEquals(new Outcome.Refused(Reason.CHANGED_MEANWHILE), outcome);
+    assertEquals(Optional.of(OLD), text(memory, DIRECTORY.resolve("other")));
+  }
+
+  @Test
+  void aFileMadeMeanwhileStays() throws FileOpsException {
+    for (String made : List.of("foreign", OLD)) {
+      MemoryFileOps memory = scene(Optional.empty());
+
+      Outcome outcome =
+          write(before(Kind.FORCE, () -> memory.putFile(TARGET, bytes(made)), memory), TARGET);
+
+      assertEquals(new Outcome.Refused(Reason.CHANGED_MEANWHILE), outcome);
+      assertEquals(Optional.of(made), text(memory, TARGET));
+      assertNoStrayFile(memory);
+    }
+  }
+
+  // --- Refusals ------------------------------------------------------------------
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "THE MARK", "the mark of an export\r\nold", " " + MARK, "* a\n"})
+  void aFileWithoutTheMarkStays(String content) throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.of(content));
+
+    assertRefused(Reason.FOREIGN_FILE, memory, TARGET);
+    assertEquals(Optional.of(content), text(memory, TARGET));
+  }
+
+  /** Even with the mark, and even if there is no such file. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "a.org", "A.ORG", ".org", "a.org_archive", "a.ORG_Archive", "a.org_archive.ics",
+        "a.org_archive_2026", "a.org~", "a.org.~1~", "a.org_archive~", "#a.org#", "a.org "
+      })
+  void nothingHasTheNameOfAnOrgFile(String name) throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.empty());
+    Path path = DIRECTORY.resolve(name);
+
+    assertRefused(Reason.ORG_NAME, memory, path);
+
+    memory.putFile(path, bytes(OLD));
+    assertRefused(Reason.ORG_NAME, memory, path);
+    assertEquals(Optional.of(OLD), text(memory, path));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aFileOfTheWorkspaceStays(Alias alias) throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.of(OLD));
+    memory.putLink(Path.of("/linked"), DIRECTORY);
+    Path elsewhere = Path.of("/elsewhere/a.txt");
+    FileSnapshot loaded =
+        new FileSnapshot(
+            alias == Alias.PATH ? TARGET : elsewhere,
+            alias == Alias.REAL_PATH ? Optional.of(TARGET) : Optional.empty(),
+            alias == Alias.IDENTITY ? Optional.of(memory.stat(TARGET)) : Optional.empty(),
+            new UnreadContent(new ReadOnlyReason.WriteProtected()),
+            List.of());
+    TreeMap<Path, FileSnapshot> files = new TreeMap<>();
+    files.put(loaded.path(), loaded);
+    Path path = alias == Alias.REAL_PATH ? Path.of("/linked/export.ics") : TARGET;
+
+    assertEquals(
+        new Outcome.Refused(Reason.WORKSPACE_FILE),
+        new ExportFile(memory, path, bytes(MARK))
+            .write(bytes(NEW), new WorkspaceSnapshot(files, List.of())));
+    assertEquals(Optional.of(OLD), text(memory, TARGET));
+  }
+
+  /** By what the file system tells that a path is a file of the workspace. */
+  private enum Alias {
+    PATH,
+    REAL_PATH,
+    IDENTITY
+  }
+
+  @Test
+  void aLinkStaysWhereverItLeads() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.of(OLD));
+    for (Path target : List.of(TARGET, NEIGHBOUR, DIRECTORY, DIRECTORY.resolve("missing"))) {
+      Path link = DIRECTORY.resolve("link");
+      memory.putLink(link, target);
+
+      assertRefused(Reason.SYMBOLIC_LINK, memory, link);
+      assertEquals(FileStat.Type.SYMBOLIC_LINK, memory.stat(link).type());
+    }
+    assertEquals(Optional.of(OLD), text(memory, TARGET));
+  }
+
+  @Test
+  void aDirectoryStaysAndNoneIsMade() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.empty());
+
+    assertRefused(Reason.DIRECTORY, memory, DIRECTORY);
+    assertRefused(Reason.DIRECTORY_NOT_FOUND, memory, DIRECTORY.resolve("missing/a.ics"));
+    assertThrows(FileOpsException.class, () -> memory.stat(DIRECTORY.resolve("missing")));
+  }
+
+  @Test
+  void aPipeStays() throws IOException, InterruptedException {
+    Path pipe = disk.resolve("pipe");
+    assertEquals(0, new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor());
+
+    assertEquals(
+        new Outcome.Refused(Reason.NOT_A_FILE),
+        new ExportFile(pipe, bytes(MARK)).write(bytes(NEW), WorkspaceSnapshot.EMPTY));
+  }
+
+  @Test
+  void aProtectedFileStays() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.of(OLD));
+    memory.setPermissions(TARGET, Set.of());
+
+    assertInstanceOf(Outcome.NotWritten.class, write(memory, TARGET));
+    assertNoStrayFile(memory);
+  }
+
+  /** There is no way to write anything without the mark. */
+  @Test
+  void theMarkIsRequired() {
+    ExportFile file = new ExportFile(disk.resolve("a.ics"), bytes(MARK));
+
+    assertThrows(
+        IllegalArgumentException.class, () -> file.write(bytes("new"), WorkspaceSnapshot.EMPTY));
+    for (byte[] mark : List.of(new byte[0], new byte[ExportFile.MIN_MARK - 1])) {
+      assertThrows(
+          IllegalArgumentException.class, () -> new ExportFile(disk.resolve("a.ics"), mark));
+    }
+    for (Path path : List.of(Path.of("a.ics"), Path.of("/"))) {
+      assertThrows(IllegalArgumentException.class, () -> new ExportFile(path, bytes(MARK)));
+    }
+  }
+
+  // --- On the disk -----------------------------------------------------------------
+
+  @TempDir private Path disk;
+
+  @Test
+  void aFileIsMadeThenReplacedOnTheDisk() throws IOException {
+    Path folder = Files.createDirectory(disk.resolve("example.org"));
+    Path path = Files.createSymbolicLink(disk.resolve("linked"), folder).resolve("export.ics");
+    ExportFile file = new ExportFile(path, bytes(MARK));
+
+    for (String content : List.of(OLD, NEW)) {
+      assertEquals(new Outcome.Written(), file.write(bytes(content), WorkspaceSnapshot.EMPTY));
+      assertEquals(content, Files.readString(path));
+      try (var names = Files.list(folder)) {
+        assertEquals(1, names.count());
+      }
+    }
+  }
+
+  // --- Helpers ---------------------------------------------------------------------
+
+  private interface Intrusion {
+    void run() throws FileOpsException;
+  }
+
+  /** Plays another program just before the first call of a kind. */
+  private static FileOps before(Kind kind, Intrusion intrusion, MemoryFileOps memory) {
+    boolean[] done = {false};
+    return new FaultyFileOps(
+        memory,
+        call -> {
+          if (call.kind() == kind && !done[0]) {
+            done[0] = true;
+            try {
+              intrusion.run();
+            } catch (FileOpsException e) {
+              throw new AssertionError(e);
+            }
+          }
+          return Action.PASS;
+        });
+  }
+
+  private static Outcome write(FileOps ops, Path path) {
+    return new ExportFile(ops, path, bytes(MARK)).write(bytes(NEW), WorkspaceSnapshot.EMPTY);
+  }
+
+  private static void assertRefused(Reason reason, MemoryFileOps memory, Path path)
+      throws FileOpsException {
+    List<Path> before = memory.list(DIRECTORY);
+    assertEquals(new Outcome.Refused(reason), write(memory, path));
+    assertEquals(before, memory.list(DIRECTORY));
+  }
+
+  private static void assertNoStrayFile(MemoryFileOps memory) throws FileOpsException {
+    assertTrue(memory.list(DIRECTORY).stream().noneMatch(TempFileName::matches));
+  }
+
+  private static MemoryFileOps scene(Optional<String> old) {
+    MemoryFileOps memory = new MemoryFileOps(() -> Instant.EPOCH);
+    memory.putDirectory(DIRECTORY);
+    old.ifPresent(content -> memory.putFile(TARGET, bytes(content)));
+    memory.putFile(NEIGHBOUR, bytes("neighbour"));
+    return memory;
+  }
+
+  private static Optional<String> text(FileOps ops, Path path) throws FileOpsException {
+    try {
+      return Optional.of(new String(ops.read(path), StandardCharsets.UTF_8));
+    } catch (FileOpsException e) {
+      if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
+        return Optional.empty();
+      }
+      throw e;
+    }
+  }
+
+  private static byte[] bytes(String text) {
+    return text.getBytes(StandardCharsets.UTF_8);
+  }
+}
