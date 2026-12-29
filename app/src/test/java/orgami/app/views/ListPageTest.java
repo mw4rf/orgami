@@ -5,11 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -24,6 +22,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.AgendaList;
+import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.model.RowIntent;
@@ -33,12 +32,16 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
 import orgami.app.work.Background;
-import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.view.AgendaSource;
+import orgami.engine.view.Views;
 
 @ExtendWith(HeadlessFx.class)
 class ListPageTest {
+  /** The first of the built-in views asks for the agenda. */
+  private static final ViewPreferences TODAY = Views.of(SampleAgenda.preferences()).getFirst();
+
   private final List<RowIntent> intents = new ArrayList<>();
   private ListPage page;
   private Scene scene;
@@ -47,14 +50,18 @@ class ListPageTest {
   void aViewIsEvaluatedInTheBackground() {
     page(Language.ENGLISH);
     boolean[] onFxThread = {true};
-    show(
-        SampleAgenda.view("Deadlines"),
-        () -> {
-          onFxThread[0] = Platform.isFxApplicationThread();
-          return List.of(SampleAgenda.demo());
-        });
-
+    HeadlessFx.run(() ->
+        page.show(
+            request(
+                TODAY,
+                (_, _, _, _) -> {
+                  onFxThread[0] = Platform.isFxApplicationThread();
+                  return List.of();
+                })));
+    waitFor(AgendaListView.Status.READY);
     assertFalse(onFxThread[0]);
+
+    show(SampleAgenda.view("Deadlines"));
     assertEquals(4, HeadlessFx.call(() -> page.list().listProperty().get().rows()));
   }
 
@@ -64,8 +71,8 @@ class ListPageTest {
     HeadlessFx.run(() ->
         page.show(
             request(
-                SampleAgenda.view("Deadlines"),
-                () -> {
+                TODAY,
+                (_, _, _, _) -> {
                   throw new IllegalStateException("expected by the test");
                 })));
 
@@ -77,7 +84,7 @@ class ListPageTest {
   void anotherOrderComesFromTheEngine() {
     page(Language.ENGLISH);
     window(page.node(), "To bill", 1000, 700);
-    show(SampleAgenda.view("To bill"), () -> List.of(SampleAgenda.demo()));
+    show(SampleAgenda.view("To bill"));
     HeadlessFx.awaitLayout(scene);
 
     clickFirstColumn();
@@ -94,7 +101,7 @@ class ListPageTest {
   void snapshotOfADemoViewInTheWindow() {
     page(Language.ENGLISH);
     window(page.node(), "Deadlines", 1000, 640);
-    show(SampleAgenda.view("Deadlines"), () -> List.of(SampleAgenda.demo()));
+    show(SampleAgenda.view("Deadlines"));
     HeadlessFx.awaitLayout(scene);
     Bounds pane = boundsOf(scene.getRoot().lookup(".content-pane"));
     Bounds list = boundsOf(page.list());
@@ -106,7 +113,7 @@ class ListPageTest {
   void snapshotOfANarrowWindow() {
     page(Language.FRENCH);
     window(page.node(), "To bill", 700, 600);
-    show(SampleAgenda.view("To bill"), () -> List.of(SampleAgenda.demo()));
+    show(SampleAgenda.view("To bill"));
     HeadlessFx.run(() -> page.list().requestFocus());
     HeadlessFx.type(KeyCode.DOWN);
     HeadlessFx.awaitLayout(scene);
@@ -140,14 +147,18 @@ class ListPageTest {
     scene = HeadlessFx.call(() -> window.stage().getScene());
   }
 
-  private static ListPage.Request request(
-      ViewPreferences view, Supplier<? extends Collection<FileOutline>> files) {
+  private static ListPage.Request request(ViewPreferences view, AgendaSource agenda) {
     return new ListPage.Request(
-        view, SampleAgenda.preferences(), files, SampleAgenda.NO_AGENDA, SampleAgenda.TODAY);
+        view,
+        Filter.NONE,
+        SampleAgenda.preferences(),
+        List.of(SampleAgenda.demo()),
+        agenda,
+        SampleAgenda.TODAY);
   }
 
-  private void show(ViewPreferences view, Supplier<? extends Collection<FileOutline>> files) {
-    HeadlessFx.run(() -> page.show(request(view, files)));
+  private void show(ViewPreferences view) {
+    HeadlessFx.run(() -> page.show(request(view, SampleAgenda.NO_AGENDA)));
     waitFor(AgendaListView.Status.READY);
   }
 

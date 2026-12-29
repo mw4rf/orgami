@@ -39,6 +39,15 @@ final class EntryRowNode extends ListLine {
   private final TagPill moreTags = new TagPill();
   private final Label category = new Label();
   private final List<Label> cells = new ArrayList<>();
+
+  /** Where the dates share one place, the first of these that the row has is shown. */
+  private static final List<DateMark.Kind> DATES =
+      List.of(
+          DateMark.Kind.DEADLINE,
+          DateMark.Kind.SCHEDULED,
+          DateMark.Kind.OTHER,
+          DateMark.Kind.CLOSED);
+
   private final Map<DateMark.Kind, DateLabel> dates = new EnumMap<>(DateMark.Kind.class);
 
   private EntryRow row;
@@ -62,6 +71,16 @@ final class EntryRowNode extends ListLine {
 
   EntryRow row() {
     return row;
+  }
+
+  /** Takes another place, or another row that looks the same: no text changes. */
+  void place(int index, EntryRow row, RowLayout layout) {
+    this.index = index;
+    this.row = row;
+    if (!layout.equals(this.layout)) {
+      this.layout = layout;
+      requestLayout();
+    }
   }
 
   void show(int index, EntryRow row, RowLayout layout) {
@@ -140,12 +159,15 @@ final class EntryRowNode extends ListLine {
           room ? layout.cellWidths().get(i) : 0,
           height);
     }
-    for (DateLabel date : dates.values()) {
-      double x = layout.dateX(date.kind());
-      boolean shown = x >= 0 && row.date(date.kind()).isPresent();
+    boolean free = true;
+    for (DateMark.Kind kind : DATES) {
+      double x = layout.dateX(kind);
+      boolean shown = free && x >= 0 && row.date(kind).isPresent();
+      DateLabel date = dates.get(kind);
       date.setVisible(shown);
       if (shown) {
         date.resizeRelocate(x, 0, layout.dateWidth(), height);
+        free = !layout.sharedDates();
       }
     }
   }

@@ -1,8 +1,10 @@
 package orgami.app.controls;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -23,6 +25,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
+import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
@@ -70,6 +73,12 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private RowLayout layout;
   private Node message;
   private double height;
+
+  /** Lines of the former layout, not hidden yet, that the new one may take back. */
+  private final List<ListLine> aside = new ArrayList<>();
+
+  private Anchor anchor;
+  private int bindings;
 
   AgendaListSkin(AgendaListView view) {
     super(view);
@@ -121,7 +130,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     }
     if (!measured || layout.width() != width) {
       layout = RowLayout.of(width, em, keywordWidth, list);
-      recycleAll();
+      setAside();
     }
 
     viewport.resizeRelocate(x, y, width, viewHeight);
@@ -137,6 +146,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     scrollBar.setUnitIncrement(heights.row());
     scrollBar.setBlockIncrement(Math.max(heights.row(), viewHeight - heights.row()));
     scrollBar.setVisible(overflow > 0);
+    if (anchor != null) {
+      scrollTo(geometry.top(anchor.index()) - anchor.offset());
+      anchor = null;
+    }
     if (scrollBar.getValue() > overflow) {
       scrollBar.setValue(overflow);
     }
@@ -165,23 +178,59 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
           return true;
         });
     if (first < 0) {
+      recycleRest();
       sticky.setVisible(false);
       return;
     }
+    List<Integer> missing = new ArrayList<>();
     for (int i = first; i <= last; i++) {
       ListLine line = shown.get(i);
       if (line == null) {
-        line = bind(i);
+        line = reuse(i);
+        if (line == null) {
+          missing.add(i);
+          continue;
+        }
         shown.put(i, line);
       }
+      line.resizeRelocate(0, geometry.top(i) - top, layout.width(), heightOf(i));
+    }
+    // Only now, so that no line takes the node of one that is drawn already.
+    recycleRest();
+    for (int i : missing) {
+      ListLine line = bind(i);
+      shown.put(i, line);
       line.resizeRelocate(0, geometry.top(i) - top, layout.width(), heightOf(i));
     }
     markSelection();
     placeSticky(first, last, top);
   }
 
+  /** Returns the node of a line of the former layout that looks like this one, or null. */
+  private ListLine reuse(int index) {
+    ListItem item = list.items().get(index);
+    for (Iterator<ListLine> lines = aside.iterator(); lines.hasNext(); ) {
+      ListLine line = lines.next();
+      boolean same =
+          switch (line) {
+            case EntryRowNode node -> item instanceof EntryRow row && row.looksLike(node.row());
+            case TitleLine node -> item.equals(node.item());
+          };
+      if (same) {
+        lines.remove();
+        switch (line) {
+          case EntryRowNode node -> node.place(index, (EntryRow) item, layout);
+          case TitleLine node -> node.place(layout);
+        }
+        return line;
+      }
+    }
+    return null;
+  }
+
   private ListLine bind(int index) {
     ListItem item = list.items().get(index);
+    bindings++;
     ListLine line;
     if (item instanceof EntryRow row) {
       EntryRowNode node = take(freeRows, () -> new EntryRowNode(messages));
@@ -220,9 +269,21 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     }
   }
 
-  private void recycleAll() {
-    shown.values().forEach(this::recycle);
+  /** Keeps the lines for {@link #reuse}: most of them look the same after a change. */
+  private void setAside() {
+    // From the top, where the lines will be looked for from the top too.
+    shown.keySet().stream().sorted().map(shown::get).forEach(aside::add);
     shown.clear();
+  }
+
+  private void recycleRest() {
+    aside.forEach(this::recycle);
+    aside.clear();
+  }
+
+  /** Returns how many lines were given another text so far. */
+  int bindings() {
+    return bindings;
   }
 
   /** Shows the title of the first group in sight, pushed out by the line that ends the group. */
@@ -271,8 +332,36 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
 
   // --- Changes ---------------------------------------------------------------
 
+  /**
+   * A line that stays where it is when the list changes.
+   *
+   * @param offset from the top of the viewport
+   */
+  private record Anchor(int index, double offset) {}
+
+  /** Finds the first line in sight that is in the new list too; none if the list is at its top. */
+  private Anchor anchor(AgendaList next, EntryMatches matches) {
+    if (layout == null || top() <= 0 || next.size() == 0) {
+      return null;
+    }
+    int last = geometry.at(top() + height - 1);
+    for (int i = Math.max(0, geometry.at(top())); i <= last; i++) {
+      if (list.items().get(i) instanceof EntryRow row) {
+        int occurrence = list.occurrence(i);
+        int found =
+            matches.now(row.entry()).map(entry -> next.indexOf(entry, occurrence)).orElse(-1);
+        if (found >= 0) {
+          return new Anchor(found, geometry.top(i) - top());
+        }
+      }
+    }
+    return null;
+  }
+
   private void listChanged() {
-    list = getSkinnable().listProperty().get();
+    AgendaList next = getSkinnable().listProperty().get();
+    anchor = anchor(next, getSkinnable().matches());
+    list = next;
     // Everything is computed again in the next layout.
     layout = null;
     typeAhead.reset();
@@ -294,8 +383,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     if (message != null) {
       getChildren().add(message);
     }
-    boolean failed = status == AgendaListView.Status.FAILED;
-    viewport.setVisible(!failed);
+    viewport.setVisible(status != AgendaListView.Status.FAILED);
     getSkinnable().requestLayout();
   }
 
@@ -305,7 +393,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
 
   private void selectionChanged() {
     int lead = getSkinnable().getSelection().lead();
-    if (lead >= 0) {
+    if (lead >= 0 && !getSkinnable().isSelectionMoving()) {
       bringIntoView(lead);
     }
     getSkinnable().requestLayout();

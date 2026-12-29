@@ -42,6 +42,7 @@ final class TitleLine extends ListLine {
   private final Label detail = new Label();
   private final Label value = new Label();
   private final List<ColumnLabel> columns = new ArrayList<>();
+  private ListItem item;
   private RowLayout layout;
   private int columnCount;
 
@@ -53,11 +54,24 @@ final class TitleLine extends ListLine {
     getChildren().addAll(name, detail, value);
   }
 
+  ListItem item() {
+    return item;
+  }
+
+  /** Follows the width of the list; no text changes. */
+  void place(RowLayout layout) {
+    if (!layout.equals(this.layout)) {
+      this.layout = layout;
+      requestLayout();
+    }
+  }
+
   /**
    * @param labels the columns whose names this line shows
    * @param sticky whether it stays at the top while its rows pass under it
    */
   void show(ListItem item, RowLayout layout, List<Column> labels, boolean sticky) {
+    this.item = item;
     this.layout = layout;
     pseudoClassStateChanged(STICKY, sticky);
     int block = 0;

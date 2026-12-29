@@ -63,6 +63,11 @@ public final class Background {
       });
     }
 
+    /** Drops the result of what was submitted. */
+    public void cancel() {
+      latest++;
+    }
+
     private void deliver(long request, Runnable action) {
       Platform.runLater(() -> {
         if (request == latest) {

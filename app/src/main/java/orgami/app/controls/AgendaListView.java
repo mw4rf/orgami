@@ -16,6 +16,7 @@ import javafx.scene.control.Control;
 import javafx.scene.control.Skin;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
+import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.model.Selection;
@@ -62,6 +63,8 @@ public final class AgendaListView extends Control {
       FACTORY.createStyleableNumberProperty(
           this, "blockHeight", "-og-block-height", view -> view.blockHeight, 44);
   private RowIntent.Handler handler = intent -> {};
+  private EntryMatches matches = EntryMatches.SAME_FILES;
+  private boolean moving;
 
   public AgendaListView(Messages messages) {
     this.messages = messages;
@@ -73,17 +76,43 @@ public final class AgendaListView extends Control {
     for (StyleableProperty<Number> height : List.of(rowHeight, groupHeight, blockHeight)) {
       ((ObservableValue<?>) height).addListener((_, _, _) -> requestLayout());
     }
-    list.addListener((_, before, after) -> selection.set(selection.get().movedTo(before, after)));
+    list.addListener((_, before, after) -> {
+      moving = true;
+      selection.set(selection.get().movedTo(before, after, matches));
+      moving = false;
+    });
   }
 
   public ObjectProperty<AgendaList> listProperty() {
     return list;
   }
 
-  /** Shows a list that is ready. An entry that was selected still is, if the same files gave it. */
+  /** Shows a list that is ready, made from the same files as the one it replaces. */
   public void show(AgendaList value) {
+    show(value, EntryMatches.SAME_FILES);
+  }
+
+  /**
+   * Shows a list that is ready. What was selected still is, the lines in sight stay where they are,
+   * and those that look the same are not drawn again.
+   *
+   * @param matches says what the entries of the list shown so far are in the new one
+   */
+  public void show(AgendaList value, EntryMatches matches) {
+    this.matches = matches;
     list.set(value);
+    this.matches = EntryMatches.SAME_FILES;
     status.set(Status.READY);
+  }
+
+  /** How the entries of the list before correspond to those of the list being set. */
+  EntryMatches matches() {
+    return matches;
+  }
+
+  /** Whether the selection changes because the list does, and not because the user moves it. */
+  boolean isSelectionMoving() {
+    return moving;
   }
 
   public ObjectProperty<Status> statusProperty() {

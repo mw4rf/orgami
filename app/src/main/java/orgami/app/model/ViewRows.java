@@ -193,13 +193,23 @@ public final class ViewRows {
 
   /** What the agenda lists for another reason than a planned date. */
   private Optional<DateMark> listed(AgendaItem item, Optional<LocalDate> shown) {
+    if (item.kind() == AgendaItem.Kind.DIARY) {
+      // Only Emacs knows its days.
+      String text = messages.text("date.expression");
+      return Optional.of(
+          new DateMark(
+              DateMark.Kind.OTHER,
+              DateMark.Tone.NORMAL,
+              text,
+              messages.text("date.timestamp", text)));
+    }
     String key =
         switch (item.kind()) {
           case TIMESTAMP -> "date.timestamp";
           case RANGE -> "date.range";
           case CLOSED -> "date.closed";
-          // The planned dates are shown from the entry; a clocked time, a change of state and
-          // an expression of the diary have no date of their own to show yet.
+          // The planned dates are shown from the entry; a clocked time and a change of
+          // state have no date of their own to show yet.
           case SCHEDULED,
               SCHEDULED_REMINDER,
               DEADLINE,

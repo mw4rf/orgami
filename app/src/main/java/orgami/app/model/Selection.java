@@ -71,18 +71,20 @@ public record Selection(BitSet rows, int anchor, int lead) {
   }
 
   /**
-   * Returns what the selection becomes in another list made from the same files: the first row of
-   * each selected entry. An entry read again from its file is another one here, so nothing is
-   * selected by mistake; recognising it takes more than its place (M5-T03).
+   * Returns what the selection becomes in another list: the first row of each selected entry that
+   * is still there.
+   *
+   * @param matches says what the entries of the first list are in the second one
    */
-  public Selection movedTo(AgendaList from, AgendaList to) {
+  public Selection movedTo(AgendaList from, AgendaList to, EntryMatches matches) {
     if (rows.isEmpty()) {
       return NONE;
     }
     Map<EntryInfo, Integer> wanted = new IdentityHashMap<>();
     rows.stream()
         .mapToObj(from.items()::get)
-        .forEach(item -> wanted.put(((EntryRow) item).entry(), -1));
+        .forEach(item ->
+            matches.now(((EntryRow) item).entry()).ifPresent(entry -> wanted.put(entry, -1)));
     BitSet found = new BitSet();
     for (int i = 0; i < to.size(); i++) {
       if (to.items().get(i) instanceof EntryRow row
@@ -93,7 +95,10 @@ public record Selection(BitSet rows, int anchor, int lead) {
     }
     int focus =
         from.isRow(lead)
-            ? wanted.getOrDefault(((EntryRow) from.items().get(lead)).entry(), -1)
+            ? matches
+                .now(((EntryRow) from.items().get(lead)).entry())
+                .map(entry -> wanted.getOrDefault(entry, -1))
+                .orElse(-1)
             : -1;
     return new Selection(found, focus, focus);
   }

@@ -75,6 +75,18 @@ public sealed interface ListItem {
       cells = List.copyOf(cells);
     }
 
+    /** Whether another row looks the same, although its entry may be another one. */
+    public boolean looksLike(EntryRow other) {
+      return plainTitle.equals(other.plainTitle)
+          && keyword.equals(other.keyword)
+          && priority.equals(other.priority)
+          && title.equals(other.title)
+          && tags.equals(other.tags)
+          && category.equals(other.category)
+          && dates.equals(other.dates)
+          && cells.equals(other.cells);
+    }
+
     public boolean done() {
       return keyword.filter(KeywordMark::done).isPresent();
     }

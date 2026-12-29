@@ -9,6 +9,7 @@ import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.model.ListItem.KeywordMark;
+import orgami.engine.index.EntryInfo;
 
 /**
  * What an agenda list shows: the lines of a view from its first to its last one. Immutable. It also
@@ -103,6 +104,29 @@ public final class AgendaList {
       index += step;
     }
     return -1;
+  }
+
+  /** Returns how many rows above an index show the same entry, which may be in several groups. */
+  public int occurrence(int index) {
+    EntryInfo entry = ((EntryRow) items.get(index)).entry();
+    int before = 0;
+    for (int i = 0; i < index; i++) {
+      before += items.get(i) instanceof EntryRow row && row.entry() == entry ? 1 : 0;
+    }
+    return before;
+  }
+
+  /** Returns the row that shows an entry after so many others, else its last one, or -1. */
+  public int indexOf(EntryInfo entry, int occurrence) {
+    int found = -1;
+    int before = 0;
+    for (int i = 0; i < items.size() && before <= occurrence; i++) {
+      if (items.get(i) instanceof EntryRow row && row.entry() == entry) {
+        found = i;
+        before++;
+      }
+    }
+    return found;
   }
 
   /** Returns the index of the title that stays in sight above an item, or -1. */

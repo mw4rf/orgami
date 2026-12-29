@@ -4,15 +4,16 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.function.Supplier;
 import javafx.scene.Node;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
+import orgami.app.model.EntryMatches;
+import orgami.app.model.Filter;
 import orgami.app.model.RowIntent;
 import orgami.app.model.ViewRows;
+import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
@@ -31,16 +32,31 @@ public final class ListPage {
   /**
    * What to show.
    *
-   * @param files gives the files that contribute to lists; called in the background, so it may read
-   *     and parse them
+   * @param filter narrows every block of the view
+   * @param files those that contribute to lists, in the order of the workspace
    * @param today the day to which dates are relative
    */
   public record Request(
       ViewPreferences view,
+      Filter filter,
       Preferences preferences,
-      Supplier<? extends Collection<FileOutline>> files,
+      List<FileOutline> files,
       AgendaSource agenda,
-      LocalDate today) {}
+      LocalDate today) {
+    /** Asks for a view of what a session has open. */
+    public static Request of(ViewPreferences view, Filter filter, SessionState state) {
+      return new Request(
+          view,
+          filter,
+          state.preferences(),
+          state.content().listedFiles(),
+          state.content().agenda(),
+          state.today());
+    }
+  }
+
+  /** A list with what it takes to go to it from the one shown so far. */
+  private record Shown(AgendaList list, EntryMatches matches) {}
 
   private final AgendaListView list;
   private final Messages messages;
@@ -74,7 +90,10 @@ public final class ListPage {
     return list;
   }
 
-  /** Shows a view. The former list stays until the new one is ready. */
+  /**
+   * Shows a view, or the same one after a change of the files. The former list stays until the new
+   * one is ready; for the same view, so do its order, its selection and its place.
+   */
   public void show(Request wanted) {
     if (request == null || !request.view().equals(wanted.view())) {
       order = wanted.view().blocks().stream().map(_ -> "").toList();
@@ -100,14 +119,21 @@ public final class ListPage {
   private void load() {
     Request wanted = request;
     ViewPreferences view = ordered(wanted.view(), order);
+    AgendaList before = list.listProperty().get();
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
-        () ->
-            new ViewRows(wanted.preferences(), messages, wanted.today())
-                .of(
-                    new ViewEvaluator(wanted.preferences(), wanted.agenda())
-                        .evaluate(view, List.copyOf(wanted.files().get()), wanted.today())),
-        list::show,
+        () -> {
+          AgendaList rows =
+              new ViewRows(wanted.preferences(), messages, wanted.today())
+                  .of(
+                      new ViewEvaluator(wanted.preferences(), wanted.agenda())
+                          .evaluate(
+                              wanted.filter().in(view, wanted.preferences()),
+                              wanted.files(),
+                              wanted.today()));
+          return new Shown(rows, EntryMatches.between(before, wanted.files()));
+        },
+        shown -> list.show(shown.list(), shown.matches()),
         failure -> {
           // The message of an exception may contain a text of a file.
           LOG.log(Level.ERROR, "A view could not be evaluated: {0}", failure.getClass().getName());

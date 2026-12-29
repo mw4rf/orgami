@@ -11,13 +11,15 @@ import orgami.app.model.DateMark;
  * Where the parts of a row are: one for the whole list at a given width, so that they align from
  * one row to the next. From the left: state, keyword, priority, title and tags; from the right:
  * dates, columns of the view, category. What does not fit beside a readable title is left out:
- * first the category, then the dates, and last the columns, which the view asks for.
+ * first the category, then the columns of the dates but one, which all the kinds then share, then
+ * that one, and last the columns of the view, which it asks for.
  *
  * @param keywordWidth 0 when no row has a keyword; so for the other widths
  * @param titleX where titles start
  * @param titleEnd where the title and its tags end
  * @param cells of each column shown, where it starts
  * @param cellWidths of the columns shown
+ * @param sharedDates whether there is one place for all the kinds of dates: a row shows one
  */
 record RowLayout(
     double width,
@@ -34,6 +36,7 @@ record RowLayout(
     double scheduledX,
     double deadlineX,
     double otherX,
+    boolean sharedDates,
     double dateWidth) {
   static final double PADDING = 12;
   static final double GAP = 8;
@@ -77,16 +80,14 @@ record RowLayout(
       wanted -= taken(categoryWidth);
       categoryWidth = 0;
     }
-    if (wanted > room && other && (scheduled || deadline)) {
-      wanted -= taken(dateWidth);
-      other = false;
+    int columns = (scheduled ? 1 : 0) + (deadline ? 1 : 0) + (other ? 1 : 0);
+    boolean shared = wanted > room && columns > 1;
+    if (shared) {
+      wanted -= (columns - 1) * taken(dateWidth);
     }
-    if (wanted > room && scheduled && deadline) {
+    if (wanted > room && columns > 0) {
       wanted -= taken(dateWidth);
-      scheduled = false;
-    }
-    if (wanted > room && (scheduled || deadline || other)) {
-      wanted -= taken(dateWidth);
+      shared = false;
       scheduled = false;
       deadline = false;
       other = false;
@@ -99,6 +100,16 @@ record RowLayout(
     double otherX = -1;
     double deadlineX = -1;
     double scheduledX = -1;
+    if (shared) {
+      x -= dateWidth;
+      otherX = other ? x : -1;
+      deadlineX = deadline ? x : -1;
+      scheduledX = scheduled ? x : -1;
+      x -= GAP;
+      other = false;
+      deadline = false;
+      scheduled = false;
+    }
     if (other) {
       x -= dateWidth;
       otherX = x;
@@ -142,6 +153,7 @@ record RowLayout(
         scheduledX,
         deadlineX,
         otherX,
+        shared,
         dateWidth);
   }
 
