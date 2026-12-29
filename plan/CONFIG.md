@@ -272,8 +272,10 @@ tree may stand under a heading: `{ datetree = "journal.org", outline = ["Log"] }
 literal text in v1 (no placeholder is replaced; DEC-038); tabs in it become spaces, as in
 Emacs.
 `by-date-desc` places the new entry among open siblings from the latest date to the
-earliest, before closed ones; entries without date go first; equal dates keep insertion
-order.
+earliest, before the first closed one. The date is the first active one: scheduled,
+deadline, then those of the title and the text; times do not count. Entries without date
+come first. Equal dates, and entries without date among themselves, keep insertion order.
+Siblings that are not sorted stay as they are.
 
 ## 9. Refile and archive
 

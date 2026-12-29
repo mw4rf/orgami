@@ -158,8 +158,9 @@ resolve to exactly one entry; the content hash differs for a reference without I
 are never reused across transactions.
 
 Duplicate IDs inside a workspace are reported by diagnostics; operations on such entries use
-form 2. So does a change that gives, replaces or removes the ID of an entry: designated by
-its ID, the gate would refuse it (`IDENTIFIER_CHANGED`).
+form 2. So does a change that gives, replaces or removes the ID of an entry, or inserts a
+heading below one of its lines (the heading can take the drawer with it): designated by its
+ID, the gate would refuse it (`IDENTIFIER_CHANGED`).
 
 A reference covers the entry's own text, not the entries it contains. An operation that
 removes a subtree after it was copied elsewhere (refile across files, archive) therefore

@@ -271,6 +271,27 @@ Insert a new entry: headline, optional planning line, property drawer with ID (p
 - Not in the oracle, because Emacs has no equivalent: the positions `by-date-desc` and
   `ask`, the target `ask`. They are tested on their specification.
 
+Rules read from the cases (M4-T08). At the top level the tags of a captured entry are not
+aligned and nothing is indented (`capture-top-level-tags`,
+`capture-adapt-indentation-top-level`). Lower down, with `adapt_indentation`, the planning
+line and the drawer are indented under the title, the text by one column per level
+(`capture-adapt-indentation`, `capture-adapt-indentation-deep`). Cookies in the title and in
+the text of the new entry are filled from its checkboxes, `[50%]` in the text included
+(`capture-title-cookie-checkboxes`, `capture-body-cookie`): the one exception to literal
+text. A tab in the title becomes spaces (`capture-title-tab`). A heading is found whatever
+its letter case and without the cookies around its title (`capture-path-letter-case`,
+`capture-path-with-cookie`). A year, a month or a day is found anywhere in a title
+(`capture-datetree-year-in-title`). A new first child above a deeper entry takes it as its
+child (`capture-first-child-skipped-level`, `heading-child-skipped-level`).
+
+As built: `InsertHeading(place, child, task, title)` named `insert-heading`;
+`CaptureEntry(target, position, entry)` named `capture-entry`. orgami's own refusals, where
+no case shows Emacs: a title or a text that would be read as something else; a text that
+changes the keywords of the file; cookies of the text outside a plain paragraph; under
+`adapt_indentation`, footnotes, blocks with `-i` and metadata in the text; a heading that
+would cut a block, a drawer or the metadata; a date tree when the property `DATE_TREE` is
+that of the file; a year outside 1000 to 2999; a date that does not exist.
+
 ## F12 — Move a subtree · `org-move-subtree-up/down`, `org-refile`
 
 Cut the entry's text and insert it elsewhere, adjusting only the number of stars of its
@@ -503,6 +524,9 @@ and the expected files of every case of the table).
 | `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Treats the item as if it were in capitals |
 | `refile-top-level-first-steals-children`, `refile-file-top-level-first-steals-children` | An entry refiled first at the top level lands inside the first entry and takes its children | Inserts it before the first headline |
 | `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next`, `archive-parent-cookie-last-child`, `archive-olpath-forms` | Updates the cookie of the parent of the headline that follows the archived one's place (or of the last headline), not of its parent; after a last child the parent's own cookie stays wrong | Updates the real parent only |
+| `capture-headline-created` | A target `file+headline` that does not exist is created at the end of the file | Refuses (`TARGET_NOT_FOUND`): a mistyped path must not create a heading |
+| `heading-before-first-headline-blank-always`, `heading-file-without-headline-blank-always` | With `always` and no blank line there, writes the heading at the end of the line of text above, where it is no headline | Refuses (`NO_LINE_FOR_HEADING`) |
+| `heading-todo-child` | A task inserted as a child is counted as a sibling of its parent: the cookie of the grandparent changes (`[0/1]` to `[0/2]`) and the one of the parent does not | Updates the cookie of the real parent and no other |
 | `archive-location-heading-just-before` | The entry follows its archive heading directly: Emacs adds the copy, then removes that copy instead of the original; the entry stays where it was, with a blank line more | Archives the entry under the heading |
 | `refile-top-level-first-is-first-with-children` | The first entry of the file, refiled first at the top level, is pasted before its first child; Emacs then deletes the wrong text, and the child is there twice | Writes nothing: the entry already is in that place |
 | `clock-in-existing-lines`, `clock-in-existing-lines-scattered`, `clock-in-existing-logbook-drawer-named`, `clock-cancel-existing-lines` | Moves existing clock lines of the body into the new logbook, reorders them, deletes a blank line; cancelling does not put them back | Leaves existing lines where they are; the new line goes into the logbook; cancelling restores the file |
