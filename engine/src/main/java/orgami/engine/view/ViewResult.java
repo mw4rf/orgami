@@ -1,0 +1,85 @@
+package orgami.engine.view;
+
+import java.util.List;
+import java.util.Optional;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.TypedProperty;
+import orgami.engine.properties.TypedValue;
+import orgami.engine.query.GroupKey;
+
+/**
+ * A view on a given day, ready to be shown without a look at its definition. Immutable.
+ *
+ * @param blocks one for each block of the view, in order, those that have a problem included
+ */
+public record ViewResult(String name, List<Block> blocks) {
+  public ViewResult {
+    blocks = List.copyOf(blocks);
+  }
+
+  /**
+   * One block.
+   *
+   * @param title may be empty
+   * @param groups none is empty; without grouping there is one, or none if there is no row
+   * @param problems what is wrong with the definition. After {@link ViewProblem.BadQuery} there is
+   *     no group; after any other the rest of the definition applies.
+   */
+  public record Block(
+      String title, List<Column> columns, List<Group> groups, List<ViewProblem> problems) {
+    public Block {
+      columns = List.copyOf(columns);
+      groups = List.copyOf(groups);
+      problems = List.copyOf(problems);
+    }
+  }
+
+  /**
+   * A property shown for each row.
+   *
+   * @param key as the view writes it
+   * @param label the name to show
+   */
+  public record Column(String key, String label, TypedProperty.Type type) {}
+
+  /**
+   * Rows that have something in common. A row with several tags is in several groups when they
+   * group by tag.
+   */
+  public record Group(GroupKey key, List<Row> rows) {
+    public Group {
+      rows = List.copyOf(rows);
+    }
+  }
+
+  /**
+   * An entry.
+   *
+   * @param item why the agenda lists it; nothing in a block without agenda
+   * @param cells one for each column, in order
+   */
+  public record Row(EntryInfo entry, Optional<AgendaItem> item, List<Cell> cells) {
+    public Row {
+      cells = List.copyOf(cells);
+    }
+  }
+
+  /**
+   * The value of a property, inherited if the preferences say so.
+   *
+   * @param text as written; nothing if the entry has no such property
+   * @param value nothing if the text is empty or does not match the type
+   */
+  public record Cell(Optional<String> text, Optional<TypedValue> value) {
+    /** Returns whether the text is shown with a notice (plan/CONFIG.md §6). */
+    public boolean isInvalid() {
+      return value.isEmpty() && text.filter(written -> !written.isEmpty()).isPresent();
+    }
+
+    /** Describes nothing of the content: it never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Cell[present=" + text.isPresent() + ", valid=" + !isInvalid() + "]";
+    }
+  }
+}

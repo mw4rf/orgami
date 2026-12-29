@@ -156,10 +156,19 @@ class PreferencesReaderTest {
                         new Block(
                             "By area",
                             "todo:GROW",
+                            Optional.empty(),
                             GroupBy.PARENT,
                             List.of("scheduled"),
                             List.of("Depth"),
-                            Optional.of("Area"))))),
+                            Optional.of("Area")),
+                        new Block(
+                            "",
+                            "",
+                            Optional.of(new AgendaPreferences.Days(3)),
+                            GroupBy.NONE,
+                            List.of(),
+                            List.of(),
+                            Optional.empty())))),
             new CapturePreferences(
                 Position.ASK,
                 List.of(

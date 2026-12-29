@@ -1,0 +1,147 @@
+package orgami.engine.query;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.PropertyValue;
+import orgami.engine.preferences.TypedProperty;
+import orgami.engine.preferences.TypedProperty.Type;
+import orgami.engine.properties.PropertyDefinition;
+import orgami.engine.settings.PriorityRange;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.OrgTimestamp;
+import orgami.orgcore.tree.Section;
+
+/**
+ * A query ready to be asked of entries on a given day. Immutable; it may be used by several
+ * threads.
+ *
+ * <p>Conditions are what they say and nothing more: {@code not done} also holds for an entry that
+ * is no task, and archived or commented entries are not left out. Keywords, tags and categories are
+ * compared as written, letter case included, as Org does. A date is that of the timestamp as
+ * written, without its repeats.
+ */
+public final class QueryMatcher implements Predicate<EntryInfo> {
+  private final Predicate<EntryInfo> condition;
+
+  /**
+   * @param properties those that the preferences declare
+   * @param weekStart the first day of {@code this-week}
+   */
+  public QueryMatcher(
+      Query query, List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart) {
+    this.condition = new Compiler(properties, today, weekStart).compile(query);
+  }
+
+  @Override
+  public boolean test(EntryInfo entry) {
+    return condition.test(entry);
+  }
+
+  private record Compiler(List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart) {
+    private Predicate<EntryInfo> compile(Query query) {
+      return switch (query) {
+        case Query.And(List<Query> parts) -> {
+          List<Predicate<EntryInfo>> all = parts.stream().map(this::compile).toList();
+          yield entry -> {
+            for (Predicate<EntryInfo> part : all) {
+              if (!part.test(entry)) {
+                return false;
+              }
+            }
+            return true;
+          };
+        }
+        case Query.Or(List<Query> parts) -> {
+          List<Predicate<EntryInfo>> all = parts.stream().map(this::compile).toList();
+          yield entry -> {
+            for (Predicate<EntryInfo> part : all) {
+              if (part.test(entry)) {
+                return true;
+              }
+            }
+            return false;
+          };
+        }
+        case Query.Not(Query part) -> compile(part).negate();
+        case Query.State(Query.State.Status status) -> state(status);
+        case Query.Keyword(String word) ->
+            entry -> entry.keyword().filter(word::equals).isPresent();
+        case Query.Tag(String name) ->
+            entry -> entry.ownTags().contains(name) || entry.inheritedTags().contains(name);
+        case Query.Category(String name) -> entry -> entry.category().equals(name);
+        case Query.Priority priority -> priority(priority);
+        case Query.Property(String key, Optional<Query.ValueTest> test) -> property(key, test);
+        case Query.Dated(DateField field, DateTest test) -> dated(field, test);
+        case Query.InFile(String path) -> {
+          PathTest test = new PathTest(path);
+          yield entry -> test.matches(entry.file().path());
+        }
+        case Query.Text(String text) -> entry -> hasText(entry, text);
+      };
+    }
+
+    private static Predicate<EntryInfo> state(Query.State.Status status) {
+      return switch (status) {
+        case ANY -> entry -> entry.keyword().isPresent();
+        case NONE -> entry -> entry.keyword().isEmpty();
+        case ACTIVE -> entry -> entry.state().filter(EntryInfo.State.ACTIVE::equals).isPresent();
+        case DONE -> entry -> entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
+      };
+    }
+
+    /** For Org a smaller number is a higher priority. */
+    private static Predicate<EntryInfo> priority(Query.Priority test) {
+      int expected = PriorityRange.read(test.priority());
+      return entry -> {
+        int found =
+            entry.priority().orElseGet(() -> entry.file().settings().priorities().standard());
+        return test.comparison().accepts(Integer.compare(expected, found));
+      };
+    }
+
+    private Predicate<EntryInfo> property(String key, Optional<Query.ValueTest> test) {
+      if (test.isEmpty()) {
+        return entry -> entry.property(key).isPresent();
+      }
+      Type type = PropertyDefinition.declaredType(properties, key);
+      Predicate<String> value = PropertyTester.of(type, test.get(), today, weekStart);
+      return entry -> entry.property(key).map(PropertyValue::text).filter(value).isPresent();
+    }
+
+    private Predicate<EntryInfo> dated(DateField field, DateTest test) {
+      if (test instanceof DateTest.Presence presence) {
+        boolean wanted = presence == DateTest.Presence.ANY;
+        return entry -> field.stamps(entry).isEmpty() != wanted;
+      }
+      Optional<Days> days = test.days(today, weekStart);
+      if (days.isEmpty()) {
+        return entry -> false;
+      }
+      return entry -> {
+        for (OrgTimestamp stamp : field.stamps(entry)) {
+          if (Days.of(stamp).filter(days.get()::overlaps).isPresent()) {
+            return true;
+          }
+        }
+        return false;
+      };
+    }
+
+    private static boolean hasText(EntryInfo entry, String wanted) {
+      return isIn(entry, entry.entry().headline().title(), wanted)
+          || isIn(entry, entry.entry().section().map(Section::span), wanted);
+    }
+
+    private static boolean isIn(EntryInfo entry, Optional<Span> span, String wanted) {
+      SourceText source = entry.file().document().source();
+      return span.filter(
+              part -> TextSearch.contains(source.text(), part.start(), part.end(), wanted))
+          .isPresent();
+    }
+  }
+}

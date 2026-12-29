@@ -337,7 +337,7 @@ final class PreferencesDecoder {
             in.flag("skip_deadline_if_done", defaults.skipDeadlineIfDone()),
             in.flag("skip_timestamp_if_done", defaults.skipTimestampIfDone()),
             weekStart(in),
-            span(in),
+            span(in, "default_span").orElse(defaults.defaultSpan()),
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),
             in.whole("day_end_hour", defaults.dayEndHour(), 1, 24),
             in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440));
@@ -364,13 +364,10 @@ final class PreferencesDecoder {
     return day.name().toLowerCase(Locale.ROOT);
   }
 
-  private static AgendaPreferences.Span span(TableReader in) {
-    String key = "default_span";
+  private static Optional<AgendaPreferences.Span> span(TableReader in, String key) {
     return in.isNumber(key)
-        ? new AgendaPreferences.Days(in.whole(key, 1, 1, Integer.MAX_VALUE))
-        : in.<NamedSpan>word(key, NamedSpan.values())
-            .<AgendaPreferences.Span>map(span -> span)
-            .orElse(AgendaPreferences.DEFAULTS.defaultSpan());
+        ? Optional.of(new AgendaPreferences.Days(in.whole(key, 1, 1, Integer.MAX_VALUE)))
+        : in.<NamedSpan>word(key, NamedSpan.values()).map(span -> span);
   }
 
   private static List<ViewPreferences> views(TableReader root, List<TypedProperty> properties) {
@@ -395,7 +392,10 @@ final class PreferencesDecoder {
     ViewPreferences.Block block =
         new ViewPreferences.Block(
             in.text("title", "", TextRule.ANY),
-            in.required("query", TextRule.NOT_BLANK),
+            in.has("agenda")
+                ? in.text("query", "", TextRule.NOT_BLANK)
+                : in.required("query", TextRule.NOT_BLANK),
+            span(in, "agenda"),
             in.word("group_by", ViewPreferences.GroupBy.NONE, ViewPreferences.GroupBy.values()),
             in.texts("sort", List.of(), TextRule.NOT_BLANK),
             in.texts("columns", List.of(), TextRule.PROPERTY),

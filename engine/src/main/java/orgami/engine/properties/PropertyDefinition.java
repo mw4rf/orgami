@@ -72,6 +72,24 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
   }
 
   /**
+   * Returns the type of a property as far as the preferences and Org give it one. A list {@code
+   * NAME_ALL} in a file can still make an enumeration of a property that is a text here.
+   */
+  public static Type declaredType(List<TypedProperty> properties, String name) {
+    return properties.stream()
+        .filter(property -> property.key().equalsIgnoreCase(name))
+        .findFirst()
+        .map(TypedProperty::type)
+        .orElseGet(() -> TYPES_OF_ORG.getOrDefault(Settings.propertyKey(name), Type.TEXT));
+  }
+
+  /** Returns whether the preferences declare a property or Org itself gives it a type. */
+  public static boolean isTyped(List<TypedProperty> properties, String name) {
+    return TYPES_OF_ORG.containsKey(Settings.propertyKey(name))
+        || properties.stream().anyMatch(property -> property.key().equalsIgnoreCase(name));
+  }
+
+  /**
    * Returns the value of a text, or nothing if it does not match the type: it is then shown as text
    * and never rewritten (plan/CONFIG.md §6).
    */

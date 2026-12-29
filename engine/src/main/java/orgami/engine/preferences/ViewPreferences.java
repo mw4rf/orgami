@@ -15,10 +15,14 @@ public record ViewPreferences(String name, Optional<String> key, List<Block> blo
   }
 
   /**
-   * One query with its presentation.
+   * One list with its presentation: the entries that match a query or, with {@code agenda}, what
+   * the agenda shows on some days.
    *
    * @param title may be empty
-   * @param query in the query language; not checked here
+   * @param query in the query language; not checked here. Only a block with {@code agenda} may have
+   *     an empty one, which leaves nothing out.
+   * @param agenda the days shown, from today for a number of days, else the day, week, fortnight,
+   *     month or year that today is in
    * @param sort sort criteria, the first one deciding first; not checked here
    * @param columns keys of the properties shown as columns
    * @param sum key of the property to add up
@@ -26,6 +30,7 @@ public record ViewPreferences(String name, Optional<String> key, List<Block> blo
   public record Block(
       String title,
       String query,
+      Optional<AgendaPreferences.Span> agenda,
       GroupBy groupBy,
       List<String> sort,
       List<String> columns,

@@ -107,6 +107,9 @@ key = "gp"
   columns = ["Depth"]
   sum = "Area"
 
+  [[view.block]]
+  agenda = 3
+
 [capture]
 position = "ask"
 
