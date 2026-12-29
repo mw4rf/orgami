@@ -94,7 +94,9 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `write`: `OperationRequests` turns an operation into a `WriteRequest` for the coordinator;
   it plans on the text the coordinator read. The engine therefore requires `store`.
 - `index`: the meaning of each entry (state, priority, own and inherited tags, category,
-  properties), ID index, tag and keyword indices, backlinks; rebuilt file by file.
+  properties), ID index, tag and keyword indices; rebuilt file by file. Links are not
+  here but in `links`: `LinkIndex`, `LinkResolver`, `Backlinks`, `LinkWriter`,
+  `LinkCompletion`.
 - `agenda`: occurrence computation (scheduled, deadline with warning period, plain
   timestamps, repeaters, closed), day and range queries, list definitions.
 - `search`: query language (keyword, tag, category, property, date, text) compiled to
@@ -103,7 +105,8 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `capture`: capture templates resolved into arguments of F11.
 - `reminders`: pure computation of the notification schedule from reminder rules
   (`ReminderPlanner`, over `view.AgendaSource` and `ical.EntryIdentities`).
-- `notes`: linked notes, daily notes, link completion.
+- `notes`: finds notes and plans new ones and the note of a day (`Notes`, `NoteWriter`),
+  without I/O.
 - `sync`: Git runner (`GitSync`), one run at a time per repository, enclosed by
   `SyncListener.began` and `ended`; it writes no file itself. `ical`: iCalendar export
   (`CalendarExport`, pure; `CalendarFile` over `orgami.store.ExportFile`).

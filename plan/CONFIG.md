@@ -309,6 +309,23 @@ template = ["#+title: {yyyy}-{MM}-{dd}"]
 datetree_file = "journal.org"       # when mode = "datetree"
 ```
 
+Rules (M8-T07):
+
+- Placeholders are `{title}`, `{yyyy}`, `{MM}`, `{dd}`; `{title}` only in
+  `new_note_template`. `{{` and `}}` are braces. Any other word in braces is an error of the
+  preferences. `directory` and `datetree_file` have no placeholders.
+- The title of a note is its `#+title:`, else its file name without extension, as in Emacs.
+  Notes are listed by title, ignoring letter case and accents.
+- The file of a new note is its title in lower case, without the accents of Latin letters,
+  with one hyphen for whatever is not a letter or a digit, 100 bytes at most, `note` if
+  nothing remains. A name that is taken, whatever the letter case, gets `-2`, `-3`…
+- `file_id` applies to daily files too. A template that is empty or starts with a headline
+  has no place for the identifier of the file, and is refused with `file_id = true`.
+- An existing daily note is looked for in every workspace root; a new one goes into the
+  first. Folders of `notes.roots` outside the workspace are ignored.
+- A link without `id:` is written as Emacs does: `#custom-id` if there is one, then
+  `*Title`, then an identifier that is there.
+
 ## 11. Reminders, synchronisation, export, safety, interface
 
 ```toml

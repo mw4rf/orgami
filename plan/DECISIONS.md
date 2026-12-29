@@ -699,6 +699,14 @@ single list; the documents named hold the detail.
 44. **Snapping in the calendar** (M6-T03): the resulting time snaps, not the distance
     dragged (an entry at 10:05 lands on 10:00 or 10:15). The step is 15 minutes, 5 with
     Alt. Provisional: `M6.md` names it a question for the owner.
+45. **A missing folder for notes is created only when the user agrees** (M8-T07): the store
+    creates no folder by itself. The interface asks, and a store task then creates the
+    folder that the preferences name, inside a workspace root only.
+46. **Recent capture places are kept in `state.toml`** (M5-T09) as the file and the outline
+    path that finds the heading again, and nothing else of an entry. Provisional: the owner
+    may prefer files only.
+47. **A date set on several entries keeps what each has** (M5-T08) for the time, the
+    repeater and the warning, unless the user gives one for all or removes it.
 
 Later decisions of the run are appended here with the next number.
 
