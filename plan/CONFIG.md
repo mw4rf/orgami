@@ -259,7 +259,10 @@ key = "j"
 target = { datetree = "journal.org" }                 # Org date tree
 ```
 
-Other targets: `{ selected = true }` (under the selected entry), `{ ask = true }`.
+Other targets: `{ selected = true }` (under the selected entry), `{ ask = true }`. A date
+tree may stand under a heading: `{ datetree = "journal.org", outline = ["Log"] }`. `body` is
+literal text in v1 (no placeholder is replaced; DEC-038); tabs in it become spaces, as in
+Emacs.
 `by-date-desc` places the new entry among open siblings from the latest date to the
 earliest, before closed ones; entries without date go first; equal dates keep insertion
 order.

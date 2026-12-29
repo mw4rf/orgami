@@ -587,5 +587,11 @@ single list; the documents named hold the detail.
     only. `CONFIG.md` §7. **Probable keywords** are dismissed by `diagnostics.not_keywords`.
 19. **Mutation testing of the gate uses an in-house program**, not PIT. `TESTING.md` §6.
 
+20. **Eight more places where orgami does not follow Emacs** (second half of the operation
+    cases): lower-case planning lines on completion and repetition, refile first at the top
+    level, the cookie updated by archiving, existing clock lines, a clock closed before its
+    start, demotion of an empty headline. The blank lines that capture deletes are followed
+    as Emacs writes them. `FIDELITY.md`.
+
 Later decisions of the run are appended here with the next number.
 

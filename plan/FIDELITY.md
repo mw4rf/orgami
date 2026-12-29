@@ -116,6 +116,11 @@ Add, change or remove the `SCHEDULED` pair of the planning line.
 - Removing: delete the pair; with logging, `- Not scheduled, was "[old]" on [now]`. The
   old text is copied whole in every record, cookies and foreign day name included.
 
+Planning words are read in any letter case; the item that is set is written in capitals,
+and the other items of the line stay as they are (`schedule-lower-case-*`,
+`deadline-lower-case-*`). When a kind is repeated on the line, the command replaces the
+first item (`ORG-FORMAT.md` §3).
+
 ## F06 — Deadline · `org-deadline`
 
 As F05 for the `DEADLINE` pair. Log records: `- New deadline from "[old]" on [now]`,
@@ -178,29 +183,77 @@ Insert a new entry: headline, optional planning line, property drawer with ID (p
   capture: first child after the parent's own content (default), last child, by date in
   descending order among open entries (rule in `CONFIG.md` §8), or asked each time.
 - The parent's own text (drawers, paragraphs before its first child) always stays attached
-  to the parent: insertion happens after it.
-- Blank lines: none added unless the preference says otherwise; the final newline of the
-  file is handled so that no line is merged.
+  to the parent: insertion happens after it. `org-insert-heading` at the end of a headline
+  does not do this (the new heading takes the planning line, the drawers and the text,
+  `heading-end-of-headline-drawer`); the reference is capture and
+  `org-insert-heading-respect-content`.
+- Blank lines follow `format.blank_before_new_entry` as `org-capture` applies it. `never`:
+  existing ones stay, none added. `auto`, `always`: those above the insertion are deleted,
+  and one is written if the rule wants it and none was there, so an existing blank line can
+  disappear even under `always` (`capture-*-blank-*`, `capture-*-spaced`). `auto` looks
+  above the current entry, or above the next headline for the first entry of the file. None
+  is added after the entry. The final newline of the file is handled so that no line is
+  merged.
+- The parent's statistics cookie is brought up to date (`capture-cookie-without-keyword`).
+- A missing or duplicate outline path is refused and nothing is written.
+- The text of a template is literal, `%` included (`capture-body-special-characters`);
+  headlines in it are shifted with the entry, tabs become spaces and blank lines at its end
+  go (`capture-body-headline`, `capture-body-tab`, `capture-body-blank-lines`). In a
+  captured entry the order `DEADLINE` then `SCHEDULED` copies `org-schedule` followed by
+  `org-deadline`.
+- Date trees: headings read `2024`, `2024-02 February`, `2024-02-29 Thursday`. An existing
+  year, month or day is found whatever its month or day name, keyword or tags; a day with
+  no name at all is not found and is duplicated (`capture-datetree-day-without-name`).
+  Creating a heading deletes the blank lines there under every setting; a tree created at
+  the very start of a file begins with a blank line (`capture-datetree-empty-file`).
+- Not in the oracle, because Emacs has no equivalent: the positions `by-date-desc` and
+  `ask`, the target `ask`. They are tested on their specification.
 
 ## F12 — Move a subtree · `org-move-subtree-up/down`, `org-refile`
 
 Cut the entry's text and insert it elsewhere, adjusting only the number of stars of its
 headlines by the level difference. Inside one file: one transaction. Across files: two
-ordered transactions, destination first (`SAFETY.md` §3). Body text is not re-indented.
-**Verify** the blank-line handling of `org-paste-subtree` at both ends.
+ordered transactions, destination first (`SAFETY.md` §3). The span of an entry runs to the
+next headline and includes the blank lines after it; it is cut and pasted as it is: no blank
+line is added or removed at either end, and `blank_before_new_entry` has no effect
+(`refile-target-blank-lines`, `refile-two-blanks-after`, `refile-without-blank-into-spaced`).
+Only a missing final newline is added. The tags of headlines whose level changes are
+realigned; IDs are kept; inherited tags are not written; the line endings are those of the
+target; no statistics cookie is updated. Body text is not re-indented unless
+`adapt_indentation` is on. A move swaps two sibling spans exactly and never crosses the
+parent. `org-log-refile` writes `- Refiled on [now]`; it has no preference in v1. An
+unescaped `* ` at the start of a line inside a block or a drawer is a headline for Org, and
+the block is cut in two (`cut-hostile-block`, `move-subtree-down-hostile-block`): orgami
+reads it the same way.
 
 ## F13 — Promote or demote · `org-promote-subtree`, `org-demote-subtree`
 
 Change the stars of every headline of the subtree by one. Refused at level 1 for promotion.
-With body indentation off (reference setting), nothing else changes.
+The tags of every headline are realigned; with body indentation off (reference setting)
+nothing else changes, and no cookie is updated. With `adapt_indentation` the body shifts and
+property lines are rewritten. Odd levels move two stars.
 
 ## F14 — Archive a subtree · `org-archive-subtree`
 
 Move the subtree to the archive location (`#+ARCHIVE:`, `:ARCHIVE:` property or preference),
-adding the `ARCHIVE_TIME`, `ARCHIVE_FILE`, `ARCHIVE_OLPATH`, `ARCHIVE_CATEGORY`,
-`ARCHIVE_TODO` properties Emacs adds. Cross-file ordering as F12. **Verify** the property
-list, their order, the handling of inherited tags, and the header Emacs writes in a new
-archive file. Part of v1 (DEC-029). Archive files are read-only for everything else.
+adding the properties Emacs adds, in this order: `ARCHIVE_TIME`, `ARCHIVE_FILE`,
+`ARCHIVE_OLPATH`, `ARCHIVE_CATEGORY`, `ARCHIVE_TODO`, `ARCHIVE_ITAGS`. Empty ones are absent;
+they go at the end of an existing drawer, and old ones are replaced in place
+(`archive-all-properties`, `archive-already-archived-properties`). `ARCHIVE_ITAGS` holds the
+inherited tags minus the entry's own, separated by spaces; they are also written on the
+headline only when archiving inside the same file. `ARCHIVE_OLPATH` is joined by `/`,
+unescaped, links reduced to their text and cookies dropped (`archive-olpath-links`).
+`ARCHIVE_FILE` takes the path of the source with `~` for the home directory. Cross-file
+ordering as F12.
+
+A new archive file starts with `#    -*- mode: org -*-`, two blank lines, the line
+`Archived entries from file` followed by the real absolute path of the source, two blank
+lines, then the entry at level 1; a name ending in `.org` gets one blank line instead of
+the mode line and its two blanks (`archive-new-file`, `archive-location-org-extension`). In
+an existing archive file one blank line is added before the entry, except after a file
+without final newline. The `:ARCHIVE:` property wins over `#+ARCHIVE:`; a location without
+`::` is refused. The parent's cookie is updated. Part of v1 (DEC-029). Archive files are
+read-only for everything else.
 
 ## F15 — Add a note · `org-add-note`
 
@@ -218,8 +271,14 @@ indents the record; `states_order_reversed = false` puts the note last.
 
 ## F16 — Clock · `org-clock-in`, `org-clock-out`
 
-Clock in: add `CLOCK: [now]` at the top of the logbook. Clock out: complete it as
-`CLOCK: [start]--[end] =>  H:MM`. **Verify** the duration format and rounding. Delivered in
+Clock in: add `CLOCK: [now]` at the top of the logbook (with `states_order_reversed =
+false`, at its end). Clock out: complete it as `CLOCK: [start]--[end] =>  H:MM`: hours are
+padded to two characters and never turned into days (`10:25`, `105:54`); seconds are dropped
+from both stamps first and the duration is the difference of what is written
+(`clock-out-over-midnight`, `clock-out-hundred-hours`, `clock-out-seconds`). Clocking in
+elsewhere closes the running clock at the same minute, also in another file; entering a done
+state stops the clock; `clock_into_drawer = false` still writes inside a logbook that
+already holds clock lines; a clock-out note goes below the line as `- text`. Delivered in
 M7; reading clock lines is part of M1.
 
 ## F17 — Statistics cookies · `org-update-statistics-cookies`
@@ -233,7 +292,12 @@ the cookie. The parent's tags are realigned only if the cookie text changes (`co
 
 ## F18 — Toggle a checkbox · `org-toggle-checkbox`
 
-Replace `[ ]`, `[X]` or `[-]` in a list item; update parent items and cookies (F17).
+Replace `[ ]`, `[X]` or `[-]` in a list item; update parent items and cookies (F17). A
+parent's box follows its children (`[-]`, `[X]` or `[ ]`); toggling the parent itself does
+not change it. Every box of the list and every cookie of the entry is brought up to date,
+other items included (`checkbox-wrong-parent-fixed-elsewhere`). `[x]` becomes `[X]`.
+`ORDERED` blocks checking out of order, and unchecking an item unchecks those that follow.
+Items in example blocks are refused; those in drawers and quotes work.
 
 ## F19 — Edit body text (note editor)
 
@@ -251,13 +315,16 @@ checked against the oracle output of the corresponding Emacs command (M8).
 
 ## F20 — Delete a subtree · `org-cut-subtree`
 
-Remove the entry's span. The removed text stays in the journal for undo.
+Remove the entry's span, with the blank lines after it; those before stay. The parent's
+cookie is not updated (`cut-*`). The removed text stays in the journal for undo.
 
 ## F21 — Create a file
 
 Create a new Org file from a template of the preferences (for instance `#+title:`,
 `#+CATEGORY:`, `#+STARTUP:` lines). Creation fails if the path exists. This is the only
-operation that writes a file without a previous version.
+operation that writes a file without a previous version. Org has no file-template command,
+so templates have no oracle; a capture into a missing file creates it with the entry alone
+(`capture-new-file`).
 
 ---
 
@@ -284,6 +351,14 @@ and the expected files of every case of the table).
 | `note-drawer-like-line` | A note line reading `:END:` is written inside the logbook and closes it early | Refuses a note with a line that reads as `:END:` (gate G8) |
 | `repeat-hour-without-time` | Resets and records the entry but does not move the date | Refuses, writes nothing |
 | `repeat-many-steps-refused` | Answering "no" leaves the date moved nine steps | Asks before writing; "no" writes nothing |
+| `schedule-lower-case-remove-body`, `deadline-lower-case-remove-body` | Removing the date also removes the words and the dates of the body (`Text scheduled: <…> and SCHEDULED: <…> more.` becomes `Textandmore.`) | Removes the planning item only |
+| `todo-done-lower-case-planning` | `CLOSED:` goes on a line of its own above a lower-case `scheduled:` line, which becomes body text | Adds `CLOSED:` to the existing planning line |
+| `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Treats the item as if it were in capitals |
+| `refile-top-level-first-steals-children`, `refile-file-top-level-first-steals-children` | An entry refiled first at the top level lands inside the first entry and takes its children | Inserts it before the first headline |
+| `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next` | Updates the cookie of the entry that follows the archived one's place, not of its parent | Updates the real parent only |
+| `clock-in-existing-lines`, `clock-in-existing-lines-scattered`, `clock-in-existing-logbook-drawer-named`, `clock-cancel-existing-lines` | Moves existing clock lines of the body into the new logbook, reorders them, deletes a blank line; cancelling does not put them back | Leaves existing lines where they are; the new line goes into the logbook; cancelling restores the file |
+| `clock-out-before-start` | Writes a negative duration that is also wrong (`=> -2:55` for 65 minutes) | Refuses |
+| `demote-subtree-empty-headline` | Demotes correctly, then signals an error | Demotes without error |
 
 ## Operations deliberately absent
 
