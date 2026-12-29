@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.store.ExportFile.Outcome;
@@ -343,6 +344,126 @@ class ExportFileTest {
       }
     }
     assertEquals(Optional.of("neighbour"), text(memory, NEIGHBOUR));
+  }
+
+  private static final Path LINKED = Path.of("/linked");
+  private static final Path ELSEWHERE = Path.of("/elsewhere");
+
+  /**
+   * A file that does not exist yet has no identity: only its names tell that a workspace would load
+   * it. {@code /linked} and {@code /other} lead to {@code /data}, and the folder {@code side} in it
+   * to {@code /elsewhere}.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "/data,   /data/new.txt",
+    // A linked root reached by its real folder, and a real root reached through a link.
+    "/linked, /data/new.txt",
+    "/data,   /linked/new.txt",
+    // Neither the root nor the path given is the real one.
+    "/linked, /other/new.txt",
+    // A link in the middle: the real path is outside of every root.
+    "/data,   /data/side/new.txt",
+    "/linked, /linked/side/new.txt",
+    "/linked, /data/side/new.txt",
+    // A root that is itself behind the link in the middle.
+    "/elsewhere, /linked/side/new.txt"
+  })
+  void aNameThatTheWorkspaceWouldTakeIsRefusedByAnyWay(Path root, Path chosen)
+      throws FileOpsException {
+    MemoryFileOps memory = linkedScene();
+    List<Path> data = memory.list(DIRECTORY);
+
+    Outcome outcome =
+        ExportFile.chosen(memory, chosen, true, taking(root))
+            .write(bytes("a"), WorkspaceSnapshot.EMPTY);
+
+    assertEquals(new Outcome.Refused(Reason.WORKSPACE_FILE), outcome);
+    assertEquals(data, memory.list(DIRECTORY));
+    assertEquals(List.of(), memory.list(ELSEWHERE));
+  }
+
+  /** The same ways, for a name that no pattern takes, and beside a root that does not exist. */
+  @ParameterizedTest
+  @ValueSource(strings = {"/data/new.csv", "/linked/new.csv", "/linked/side/new.csv"})
+  void aNameThatTheWorkspaceLeavesIsWrittenByAnyWay(Path chosen) throws FileOpsException {
+    MemoryFileOps memory = linkedScene();
+
+    Outcome outcome =
+        ExportFile.chosen(memory, chosen, false, taking(Path.of("/missing"), LINKED))
+            .write(bytes("a"), WorkspaceSnapshot.EMPTY);
+
+    assertEquals(new Outcome.Written(), outcome);
+    assertEquals(Optional.of("a"), text(memory, chosen));
+  }
+
+  private static MemoryFileOps linkedScene() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.empty());
+    memory.putDirectory(ELSEWHERE);
+    memory.putLink(LINKED, DIRECTORY);
+    memory.putLink(Path.of("/other"), DIRECTORY);
+    memory.putLink(DIRECTORY.resolve("side"), ELSEWHERE);
+    return memory;
+  }
+
+  private static WorkspaceSettings taking(Path... roots) {
+    return new WorkspaceSettings(List.of(roots), List.of("**/*.txt"), List.of(), List.of(), 1_000);
+  }
+
+  /** The same steps as for a file with a mark: old or new as a whole, whatever stops them. */
+  @Test
+  void aChosenFileIsOldOrNewWhateverHappens() throws FileOpsException {
+    for (Optional<String> old : List.of(Optional.of("foreign"), Optional.<String>empty())) {
+      CrashMatrix.Counts counts =
+          CrashMatrix.check(
+              () -> scene(old),
+              ops ->
+                  ExportFile.chosen(ops, TARGET, old.isPresent(), WORKSPACE)
+                      .write(bytes(NEW), WorkspaceSnapshot.EMPTY),
+              (run, drive, powerLost) -> check(old, run, drive, powerLost),
+              2);
+      assertTrue(counts.stopped() > 20, counts::toString);
+    }
+  }
+
+  /**
+   * A second name of an Org file, which the user agreed to lose. A loaded file is told by its
+   * identity. One that is not loaded only loses that name, as nothing is written into a file that
+   * exists.
+   */
+  @Test
+  void anOrgFileIsNotWrittenThroughAHardLink() throws IOException {
+    Path org = Files.writeString(disk.resolve("a.org"), "* a\n");
+    Path link = Files.createLink(disk.resolve("report.csv"), org);
+    WorkspaceSettings settings =
+        new WorkspaceSettings(List.of(disk), List.of("**/*.org"), List.of(), List.of(), 1_000);
+    ExportFile file = ExportFile.chosen(link, true, settings);
+    FileSnapshot loaded =
+        new FileSnapshot(
+            org,
+            Optional.empty(),
+            Optional.of(stat(org)),
+            new UnreadContent(new ReadOnlyReason.WriteProtected()),
+            List.of());
+    TreeMap<Path, FileSnapshot> files = new TreeMap<>(Map.of(org, loaded));
+
+    assertEquals(
+        new Outcome.Refused(Reason.WORKSPACE_FILE),
+        file.write(bytes("b"), new WorkspaceSnapshot(files, List.of())));
+    assertEquals("* a\n", Files.readString(link));
+    assertEquals("* a\n", Files.readString(org));
+
+    assertEquals(new Outcome.Written(), file.write(bytes("b"), WorkspaceSnapshot.EMPTY));
+    assertEquals("b", Files.readString(link));
+    assertEquals("* a\n", Files.readString(org));
+  }
+
+  private static FileStat stat(Path file) {
+    try {
+      return new RealFileOps().stat(file);
+    } catch (FileOpsException e) {
+      throw new AssertionError(e);
+    }
   }
 
   // --- On the disk -----------------------------------------------------------------

@@ -3,7 +3,6 @@ package orgami.store;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
-import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.store.ReplaceOutcome.NotReplaced;
 import orgami.store.ReplaceOutcome.Replaced;
@@ -86,6 +85,11 @@ public final class ExportFile {
 
   private static final Log LOG = Log.of(ExportFile.class);
 
+  /** Tells which names are kept for the files of a workspace. */
+  private interface Reserved {
+    boolean has(Path given, Path real) throws FileOpsException;
+  }
+
   /** What may become of a file that exists already. */
   private enum Existing {
     REPLACED_IF_MARKED,
@@ -97,7 +101,7 @@ public final class ExportFile {
   private final Path path;
   private final byte[] mark;
   private final Existing existing;
-  private final Predicate<Path> reserved;
+  private final Reserved reserved;
 
   /**
    * Describes a file, which need not exist. Nothing is read or written yet.
@@ -111,14 +115,13 @@ public final class ExportFile {
   }
 
   ExportFile(FileOps ops, Path path, byte[] mark) {
-    this(ops, path, mark.clone(), Existing.REPLACED_IF_MARKED, _ -> false);
+    this(ops, path, mark.clone(), Existing.REPLACED_IF_MARKED, (_, _) -> false);
     if (mark.length < MIN_MARK) {
       throw new IllegalArgumentException("a mark too short to tell a file");
     }
   }
 
-  private ExportFile(
-      FileOps ops, Path path, byte[] mark, Existing existing, Predicate<Path> reserved) {
+  private ExportFile(FileOps ops, Path path, byte[] mark, Existing existing, Reserved reserved) {
     if (!path.isAbsolute() || path.getFileName() == null) {
       throw new IllegalArgumentException("not the absolute path of a file: " + path);
     }
@@ -148,7 +151,7 @@ public final class ExportFile {
         path,
         new byte[0],
         replace ? Existing.REPLACED : Existing.KEPT,
-        new WorkspaceScanner(ops, workspace)::takes);
+        new WorkspaceScanner(ops, workspace)::takesByAnyName);
   }
 
   /**
@@ -188,7 +191,7 @@ public final class ExportFile {
     // Links above the file are followed once, so that every step is about the same place.
     Path file = directory.resolve(path.getFileName());
     Optional<FileStat> before = stat(file);
-    if (isLoaded(workspace, file, before) || reserved.test(path) || reserved.test(file)) {
+    if (isLoaded(workspace, file, before) || reserved.has(path, file)) {
       return refused(Reason.WORKSPACE_FILE);
     }
     if (before.isEmpty()) {

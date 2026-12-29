@@ -54,6 +54,37 @@ final class WorkspaceScanner {
     return file.isAbsolute() && roots.stream().anyMatch(root -> takes(root, file));
   }
 
+  /**
+   * Tells whether a file is one that a scan would take, by the path given or by the real one, under
+   * a root as it is configured or where it really is. A name of the workspace may lead elsewhere
+   * through a link, and the folder of the workspace may be reached by a name that is not a root.
+   *
+   * <p>A file of a folder that is in the workspace only through a link inside it is not recognised
+   * if neither path goes through that link.
+   *
+   * @param real the same file, links above it resolved
+   */
+  boolean takesByAnyName(Path given, Path real) throws FileOpsException {
+    if (takes(given) || takes(real)) {
+      return true;
+    }
+    for (Path root : roots) {
+      Path realRoot;
+      try {
+        realRoot = ops.realPath(root);
+      } catch (FileOpsException e) {
+        if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
+          continue;
+        }
+        throw e;
+      }
+      if (takes(realRoot, given) || takes(realRoot, real)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private boolean takes(Path root, Path file) {
     if (!file.startsWith(root) || file.equals(root) || !file.equals(file.normalize())) {
       return false;
