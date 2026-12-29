@@ -1,0 +1,6 @@
+* TODO Walk
+deadline: <2024-03-01 Fri>
+:LOGBOOK:
+- Not scheduled, was "[2024-02-28 Wed]" on [2024-02-29 Thu 14:05]
+:END:
+Text.

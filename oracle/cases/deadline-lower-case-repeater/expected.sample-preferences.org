@@ -1,0 +1,5 @@
+* TODO Walk
+DEADLINE: <2024-03-04 Mon +1w>
+:LOGBOOK:
+- New deadline from "[2024-02-28 Wed +1w]" on [2024-02-29 Thu 14:05]
+:END:

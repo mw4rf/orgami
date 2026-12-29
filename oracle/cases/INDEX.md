@@ -74,6 +74,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-startup-nologdone` | F01 | #+STARTUP: nologdone turns log.done off. |
 | `todo-trailing-space-with-tags` | F01 | White space after the tags stays when the state changes, and the spaces before them are realigned. |
 | `todo-unknown-state` | F01 | A state that the file does not know is refused and nothing is written. |
+| `todo-done-lower-case-planning` | F01 | org-todo compares case: it does not see scheduled: as a planning line and puts CLOSED on a line of its own above, which makes the old line body text. |
+| `todo-reopen-lower-case-closed` | F01 | org-todo does not remove a lower-case closed:. |
 | `repeat-body-only` | F02 | No planning line, a repeater in the body: the entry repeats. |
 | `repeat-body-timestamps` | F02 | Timestamps of the body: active ones with a repeater move too, inactive ones, those in blocks and those of children do not. |
 | `repeat-cancel-repeater` | F02 | org-todo with prefix argument -1: the repeater becomes +0 and the entry is closed for good. |
@@ -114,6 +116,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `repeat-type-keywords` | F02 | With a type sequence, the state before. |
 | `repeat-year` | F02 | +1y from 29 February. |
 | `repeat-zero` | F02 | +0d is no repeater: the entry is done and keeps CLOSED. |
+| `repeat-lower-case-planning` | F02 | A repeater after scheduled: only works when log.done writes CLOSED above it, as under the sample preferences; under Org's defaults the entry stays done and the date does not move. |
 | `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
 | `priority-add-comment` | F03 | The cookie goes before COMMENT. |
 | `priority-add-crlf` | F03 | A CRLF file. |
@@ -222,6 +225,15 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `schedule-typed-range` | F05 | Prompt: a range typed as 9:00-10:30. |
 | `schedule-typed-time-only` | F05 | Prompt: a time alone keeps the old day. |
 | `schedule-typed-unchanged` | F05 | Prompt: the proposed value accepted as it is. |
+| `schedule-lower-case-change` | F05 | An item written scheduled: is changed like SCHEDULED:, and written back in capitals; the record quotes the old date. |
+| `schedule-lower-case-remove` | F05 | An item written scheduled: is removed, and the line with it. |
+| `schedule-lower-case-remove-next-to-others` | F05 | Removing a lower-case item leaves the lower-case item of the other kind as it is. |
+| `schedule-lower-case-other-item` | F05 | Adding SCHEDULED before a lower-case deadline:, which keeps its spelling: the line is recognised as a planning line. |
+| `schedule-lower-case-repeater` | F05 | The repeater of a lower-case item is kept. |
+| `schedule-lower-case-in-body` | F05 | A lower-case item in the body is not the planning line and stays; nothing is recorded. |
+| `schedule-lower-case-remove-body` | F05 | Removing the date also deletes the items of the body, in either case, and joins the words around them. |
+| `schedule-mixed-case-change` | F05 | Scheduled: with one capital is read and replaced too. |
+| `schedule-lower-case-closed` | F05 | Setting a date removes a lower-case closed:. |
 | `deadline-add` | F06 | Date given: a planning line is created under the headline. |
 | `deadline-add-to-closed` | F06 | Date given: CLOSED is removed when a date is set, even on a done entry. |
 | `deadline-change-keeps-warning` | F06 | Date given: repeater and warning cookie are kept. |
@@ -234,6 +246,13 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `deadline-remove-log-note` | F06 | Removal: with a note. |
 | `deadline-warning-prompt` | F06 | Two prefix arguments: org-deadline asks for the day from which to warn and writes the cookie. |
 | `planning-schedule-then-deadline` | F06 | Dates given: a schedule, then a deadline, then done: each new item goes first. |
+| `deadline-lower-case-change` | F06 | An item written deadline: is changed like DEADLINE:, and written back in capitals; the record quotes the old date. |
+| `deadline-lower-case-remove` | F06 | An item written deadline: is removed, and the line with it. |
+| `deadline-lower-case-remove-next-to-others` | F06 | Removing a lower-case item leaves the lower-case item of the other kind as it is. |
+| `deadline-lower-case-other-item` | F06 | Adding DEADLINE before a lower-case scheduled:, which keeps its spelling: the line is recognised as a planning line. |
+| `deadline-lower-case-repeater` | F06 | The repeater of a lower-case item is kept. |
+| `deadline-lower-case-in-body` | F06 | A lower-case item in the body is not the planning line and stays; nothing is recorded. |
+| `deadline-lower-case-remove-body` | F06 | Removing the date also deletes the items of the body, in either case, and joins the words around them. |
 | `move-crlf` | F07 | A CRLF file. |
 | `move-day-body` | F07 | A timestamp of the body moves in the same way; several days at once. |
 | `move-day-double-delay` | F07 | A cookie --2d is kept when the user moves the date. |
