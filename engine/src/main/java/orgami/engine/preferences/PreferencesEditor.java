@@ -1,6 +1,5 @@
 package orgami.engine.preferences;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -91,10 +90,6 @@ public final class PreferencesEditor {
         return new PreferencesEdit.Refused(
             path + " cannot be set without changing something else", List.of());
       }
-    }
-    if (!StandardCharsets.UTF_8.newEncoder().canEncode(newText)) {
-      // Half of a surrogate pair: the file would hold another character.
-      return new PreferencesEdit.Refused("a file cannot hold one of the characters", List.of());
     }
     PreferencesResult after = reader.read(newText);
     if (after.hasErrors()) {

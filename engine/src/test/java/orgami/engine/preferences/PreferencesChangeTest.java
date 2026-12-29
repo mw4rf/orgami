@@ -71,16 +71,32 @@ class PreferencesChangeTest {
     return VIEWS.substring(VIEWS.indexOf(first), VIEWS.indexOf(last) + last.length());
   }
 
-  /** Half a surrogate pair has no UTF-8 form: the file would hold another text. */
+  /**
+   * Half a surrogate pair has no UTF-8 form: the file would hold another text. The library that
+   * writes TOML refuses it in a value and in a key, and its parser anywhere in a text, so the
+   * editor needs no check of its own as long as this holds.
+   */
   @Test
   void whatAFileCannotHoldIsRefused() {
-    PreferencePath name = VIEW.item(0).key("name");
-    PreferencesEdit.Refused refused =
-        assertInstanceOf(
-            PreferencesEdit.Refused.class,
-            new PreferencesEditor().apply(VIEWS, List.of(new Set(name, "Private\ud83d"))));
-    assertFalse(refused.reason().contains("Private"));
-    assertTrue(applied(VIEWS, new Set(name, "\ud83d\ude00")).contains("\ud83d\ude00"));
+    String half = "Private\ud83d";
+    PreferencePath tags = PreferencePath.of("tags");
+    for (PreferencesChange change :
+        List.of(
+            new Set(VIEW.item(0).key("name"), half),
+            new Set(tags.key("persistent"), List.of("a", half)),
+            new Set(tags.key("color").key(half), "red"),
+            new Insert(VIEW, 2, Map.of("name", half, "block", List.of(Map.of("query", "done")))),
+            new Insert(VIEW, 2, Map.of("name", "C", "block", List.of(Map.of("query", half)))),
+            new Insert(TARGETS, 0, Map.of("scope", "workspace", "max_level", 1L, half, 1L)))) {
+      refused(VIEWS, change);
+    }
+    for (String text :
+        List.of("# \ud83d\n", "[strange]\nkey = '\ud83d'\n", "[strange]\n\"\ud83d\" = 1\n")) {
+      refused(text, new Set(PreferencePath.of("ui", "theme"), "light"));
+    }
+    assertFalse(refused(VIEWS, new Set(VIEW.item(0).key("name"), half)).reason().contains("Priv"));
+    assertTrue(
+        applied(VIEWS, new Set(VIEW.item(0).key("name"), "\ud83d\ude00")).contains("\ud83d\ude00"));
   }
 
   @Test
@@ -248,6 +264,12 @@ class PreferencesChangeTest {
     assertTrue(PreferencesEditor.isExactly(VIEWS, removed, remove));
     assertFalse(PreferencesEditor.isExactly(VIEWS, removed.replace(" # night", ""), remove));
     assertFalse(PreferencesEditor.isExactly(VIEWS, VIEWS, remove));
+
+    // One piece of the text goes and the values are right, but two comments have become one.
+    String two = "[strange]\nkept = 2 # two\ngone = 1 # one\n";
+    Remove gone = new Remove(PreferencePath.of("strange", "gone"));
+    assertTrue(PreferencesEditor.isExactly(two, "[strange]\nkept = 2 # two\n", gone));
+    assertFalse(PreferencesEditor.isExactly(two, "[strange]\nkept = 2 # tne\n", gone));
 
     PreferencesChange exchange = new Exchange(VIEW, 0);
     String exchanged = applied(VIEWS, exchange);
