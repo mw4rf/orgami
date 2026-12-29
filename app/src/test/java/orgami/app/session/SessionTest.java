@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
@@ -37,11 +38,13 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.theme.Theme;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
 import orgami.engine.preferences.PreferencesDocument;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.ReadOnlyReason;
 import orgami.store.ScanProblem;
@@ -244,6 +247,106 @@ class SessionTest {
         TestWorkspace.await(
             session, now -> now.content().roots().equals(List.of(files.home().resolve("other"))));
     assertEquals(1, state.content().entryCount());
+  }
+
+  /** The stylesheet, the repository and the calendar; the folders are in the tests around. */
+  @Test
+  void theOtherPathsOfThePreferencesAreBelowTheHomeAfterATildeAndASlash() throws IOException {
+    AtomicReference<Path> repository = new AtomicReference<>();
+    files.git =
+        new GitSync(
+            description -> {
+              repository.set(description.directory().toPath());
+              throw new IOException("no git in this test");
+            },
+            GitSync.Limits.DEFAULT);
+    Files.createDirectories(files.home().resolve("name"));
+    Session session = openWithPaths("~/name");
+
+    assertEquals(Optional.of(files.home().resolve("name/own.css").toString()), stylesheet(session));
+    assertInstanceOf(SyncRecord.Ran.class, synchronise(session));
+    assertEquals(files.home().resolve("name").toRealPath(), repository.get().toRealPath());
+    assertInstanceOf(CalendarOutcome.Exported.class, export(session));
+    assertTrue(Files.exists(files.home().resolve("name/own.ics")));
+  }
+
+  @Test
+  void aNameThatOnlyStartsWithATildeIsTakenAsItIsWritten() throws IOException {
+    // What must not be used, although it is there.
+    Path wrong = Files.createDirectories(files.home().resolve("name"));
+    Files.createDirectories(files.home().resolve("ame"));
+    Session session = openWithPaths("~name");
+
+    // JavaFX gets the URL of a path from the directory where the application starts.
+    assertEquals(Optional.of("~name/own.css"), stylesheet(session));
+    HeadlessFx.run(() -> {
+      Scene scene = new Scene(new Pane());
+      Theme.apply(scene, session.appearance(session.stateProperty().get().preferences()));
+      assertEquals(
+          Path.of("").toAbsolutePath().resolve("~name/own.css").toUri().toString(),
+          scene.getStylesheets().getLast());
+    });
+    // The two others must be whole paths.
+    assertEquals(new SyncRecord.NotStarted(SyncRecord.Reason.RELATIVE_PATH), synchronise(session));
+    assertEquals(
+        new CalendarOutcome.NotStarted(CalendarOutcome.Reason.INCOMPLETE_PATH), export(session));
+    for (Path folder : List.of(wrong, files.home().resolve("ame"))) {
+      assertEquals(0, folder.toFile().list().length);
+    }
+  }
+
+  @Test
+  void aFolderWhoseNameOnlyStartsWithATildeIsAnErrorOfThePreferences() {
+    files.write(files.home().resolve("name/a.org"), "* A\n".getBytes(StandardCharsets.UTF_8));
+    files.preferences("[workspace]\nroots = [\"~name\"]\n");
+    SessionState state = start();
+    assertInstanceOf(NoWorkspace.class, state.phase());
+    assertTrue(state.hasInvalidPreferences());
+  }
+
+  @Test
+  void theHomeItselfMayBeTheFolder() {
+    files.write(files.home().resolve("a.org"), "* A\n".getBytes(StandardCharsets.UTF_8));
+    files.preferences("[workspace]\nroots = [\"~\"]\n");
+    assertEquals(List.of(files.home()), start().content().roots());
+  }
+
+  private Session openWithPaths(String folder) {
+    files.write("a.org", "* TODO A\nSCHEDULED: <2026-12-02 Wed>\n");
+    files.preferences(
+        """
+        [workspace]
+        roots = ["ROOT"]
+        [ui]
+        user_stylesheet = "FOLDER/own.css"
+        [git]
+        enabled = true
+        repository = "FOLDER"
+        [ical]
+        enabled = true
+        output = "FOLDER/own.ics"
+        """
+            .replace("ROOT", files.root().toString())
+            .replace("FOLDER", folder));
+    return files.open();
+  }
+
+  private static Optional<String> stylesheet(Session session) {
+    return HeadlessFx.call(
+        () -> session.appearance(session.stateProperty().get().preferences()).userStylesheet());
+  }
+
+  private static SyncRecord.End synchronise(Session session) {
+    session.synchronise();
+    HeadlessFx.waitUntil("sync", () -> !session.syncProperty().get().records().isEmpty());
+    return HeadlessFx.call(() -> session.syncProperty().get().records().getFirst().end());
+  }
+
+  private static CalendarOutcome export(Session session) {
+    AtomicReference<CalendarOutcome> outcome = new AtomicReference<>();
+    session.exportCalendar(outcome::set);
+    HeadlessFx.waitUntil("calendar", () -> outcome.get() != null);
+    return outcome.get();
   }
 
   /** What the session writes itself is no change of another program. */
