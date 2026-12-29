@@ -333,7 +333,9 @@ As built (M8-T11). The behaviour tables are `MacTableTest`, `EmacsTableTest` and
   hides, and one `u` restores them. `J`, `C-k`, `M-d` and `M-Backspace` that would reach
   hidden lines only open the fold.
 - **Search** is for plain text inside a line, folded lines included, without regular
-  expressions. Case counts only if the text has a capital letter.
+  expressions. Case counts only if the text has a capital letter. In the search and command
+  lines, a key with Control that the profile does not bind goes to the window; a character
+  written with Control and Alt is text.
 - **macOS**: Ctrl-K, Ctrl-Y, Ctrl-T, Ctrl-O, Ctrl-V are bound; no Ctrl-L.
 - **Limits, Emacs.** Meta is Option: with a bound key (b d f t v w y, `<`, `>`, `{`, `}`,
   Backspace) it no longer types its character; with any other it does. `C-x C-s` saves,
