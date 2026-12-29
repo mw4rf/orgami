@@ -56,6 +56,7 @@ public sealed interface ListItem {
    * @param category nothing when the title of the group already says it
    * @param dates one of each kind at most
    * @param cells one for each column of the block
+   * @param branch its place in the hierarchy, if the list shows one
    */
   record EntryRow(
       EntryInfo entry,
@@ -66,7 +67,8 @@ public sealed interface ListItem {
       List<TagMark> tags,
       Optional<String> category,
       List<DateMark> dates,
-      List<CellText> cells)
+      List<CellText> cells,
+      Optional<Branch> branch)
       implements ListItem {
     public EntryRow {
       title = List.copyOf(title);
@@ -84,7 +86,23 @@ public sealed interface ListItem {
           && tags.equals(other.tags)
           && category.equals(other.category)
           && dates.equals(other.dates)
-          && cells.equals(other.cells);
+          && cells.equals(other.cells)
+          && branch.equals(other.branch);
+    }
+
+    /** Returns the same row at another place of the hierarchy, or folded otherwise. */
+    EntryRow at(Branch place) {
+      return new EntryRow(
+          entry,
+          keyword,
+          priority,
+          title,
+          plainTitle,
+          tags,
+          category,
+          dates,
+          cells,
+          Optional.of(place));
     }
 
     public boolean done() {
@@ -105,7 +123,8 @@ public sealed interface ListItem {
               dates.stream().map(DateMark::description),
               tags.stream().map(TagMark::name),
               category.stream(),
-              cells.stream().map(CellText::text))
+              cells.stream().map(CellText::text),
+              branch.stream().map(Branch::description))
           .flatMap(texts -> texts)
           .filter(text -> !text.isEmpty())
           .collect(Collectors.joining(", "));
@@ -114,6 +133,45 @@ public sealed interface ListItem {
     @Override
     public String toString() {
       return "EntryRow[" + entry + "]";
+    }
+  }
+
+  /**
+   * Where an entry is in the hierarchy of its file.
+   *
+   * @param depth how many entries it is in
+   * @param description the same in words, for a screen reader
+   */
+  record Branch(int depth, State state, String description) {
+    /** Whether the entries in it are in sight. */
+    public enum State {
+      /** There are none. */
+      LEAF,
+      CLOSED,
+      OPEN
+    }
+  }
+
+  /** The start of the text of a file before its first entry. */
+  record FileText(String title) implements ListItem {}
+
+  /**
+   * A line of the text of an entry, or of the file.
+   *
+   * @param depth that of the entry
+   */
+  record BodyLine(int depth, List<TitleRun> text) implements ListItem {
+    public BodyLine {
+      text = List.copyOf(text);
+    }
+
+    public String plain() {
+      return TitleRuns.plain(text);
+    }
+
+    @Override
+    public String toString() {
+      return "BodyLine[depth=" + depth + "]";
     }
   }
 

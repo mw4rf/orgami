@@ -1,6 +1,7 @@
 package orgami.app.controls;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -31,7 +32,7 @@ import orgami.app.model.Selection;
  * next title that starts with them.
  *
  * <p>The heights of the lines come from the stylesheet: {@code -og-row-height}, {@code
- * -og-group-height} and {@code -og-block-height}.
+ * -og-group-height}, {@code -og-block-height} and {@code -og-body-height}.
  */
 public final class AgendaListView extends Control {
   private static final StyleablePropertyFactory<AgendaListView> FACTORY =
@@ -62,6 +63,10 @@ public final class AgendaListView extends Control {
   private final StyleableProperty<Number> blockHeight =
       FACTORY.createStyleableNumberProperty(
           this, "blockHeight", "-og-block-height", view -> view.blockHeight, 44);
+  private final StyleableProperty<Number> bodyHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "bodyHeight", "-og-body-height", view -> view.bodyHeight, 22);
+  private Branches branches;
   private RowIntent.Handler handler = intent -> {};
   private EntryMatches matches = EntryMatches.SAME_FILES;
   private boolean moving;
@@ -73,7 +78,8 @@ public final class AgendaListView extends Control {
     setAccessibleText(messages.text("list.name"));
     setFocusTraversable(true);
     // Density and text size may change while the list is shown.
-    for (StyleableProperty<Number> height : List.of(rowHeight, groupHeight, blockHeight)) {
+    for (StyleableProperty<Number> height :
+        List.of(rowHeight, groupHeight, blockHeight, bodyHeight)) {
       ((ObservableValue<?>) height).addListener((_, _, _) -> requestLayout());
     }
     list.addListener((_, before, after) -> {
@@ -161,6 +167,16 @@ public final class AgendaListView extends Control {
     this.handler = handler;
   }
 
+  /** Makes the rows those of a tree, whose order is that of the file. */
+  void setBranches(Branches value) {
+    branches = value;
+  }
+
+  /** Returns nothing for a list that is not a tree. */
+  Optional<Branches> branches() {
+    return Optional.ofNullable(branches);
+  }
+
   void emit(RowIntent intent) {
     handler.handle(intent);
   }
@@ -174,7 +190,8 @@ public final class AgendaListView extends Control {
     return new ListGeometry.Heights(
         Math.round(rowHeight.getValue().doubleValue()),
         Math.round(groupHeight.getValue().doubleValue()),
-        Math.round(blockHeight.getValue().doubleValue()));
+        Math.round(blockHeight.getValue().doubleValue()),
+        Math.round(bodyHeight.getValue().doubleValue()));
   }
 
   @Override

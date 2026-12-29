@@ -1,6 +1,7 @@
 package orgami.app.model;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,7 +67,8 @@ public final class AgendaList {
           }
         }
         // They belong to the block, not to its last group.
-        case ListItem.TotalRow _, ListItem.Notice _ -> title = -1;
+        case ListItem.TotalRow _, ListItem.Notice _, ListItem.FileText _, ListItem.BodyLine _ ->
+            title = -1;
       }
       titles[i] = title;
     }
@@ -75,6 +77,23 @@ public final class AgendaList {
     this.longestCategory = category;
     this.longestDate = date;
     this.priorities = anyPriority;
+  }
+
+  /**
+   * Makes a list of some lines of another one, with the columns of that one, so that they stay
+   * where they are when the lines in sight change. The lines are under no title.
+   */
+  AgendaList(List<ListItem> items, AgendaList measures) {
+    this.items = List.copyOf(items);
+    this.titles = new int[items.size()];
+    Arrays.fill(titles, -1);
+    this.rows = (int) this.items.stream().filter(EntryRow.class::isInstance).count();
+    this.columns = measures.columns;
+    this.longestCategory = measures.longestCategory;
+    this.longestDate = measures.longestDate;
+    this.dates.addAll(measures.dates);
+    this.keywords.addAll(measures.keywords);
+    this.priorities = measures.priorities;
   }
 
   public List<ListItem> items() {

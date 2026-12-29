@@ -520,6 +520,7 @@
     -og-row-height: 2.462em;
     -og-group-height: 2.923em;
     -og-block-height: 3.692em;
+    -og-body-height: 1.692em;
     -fx-background-color: -og-surface;
 }
 
@@ -527,6 +528,7 @@
     -og-row-height: 1.846em;
     -og-group-height: 2.308em;
     -og-block-height: 2.923em;
+    -og-body-height: 1.462em;
 }
 
 .entry-row {
@@ -581,6 +583,33 @@
 .row-cell:invalid {
     -fx-text-fill: -og-notice;
     -fx-font-style: italic;
+}
+
+/* Outline of a file */
+
+.entry-row:heading .inline-title > .label {
+    -fx-font-weight: bold;
+}
+
+.disclosure {
+    -og-icon: -og-text-faint;
+}
+
+.disclosure:hover {
+    -og-icon: -og-text;
+}
+
+.body-line .inline-title > .label {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.file-banner {
+    -fx-padding: 8px 16px 8px 16px;
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-notice;
+    -fx-background-color: -og-line, -og-window;
+    -fx-background-insets: 0, 0 0 1px 0;
 }
 
 .title-line {
