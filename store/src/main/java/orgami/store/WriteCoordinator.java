@@ -522,9 +522,10 @@ public final class WriteCoordinator {
   }
 
   private boolean settleCase(UUID identifier) {
-    if (obstacle.isPresent() || transactions.obstacle().isPresent()) {
+    if (obstacle.isPresent()) {
       return false;
     }
+    // When the workspace is read-only, the journal refuses the record.
     if (journal.isLeftOpen(identifier)
         && journal.unfinished().stream().anyMatch(b -> b.transaction().equals(identifier))) {
       return journal.abort(identifier).isEmpty();

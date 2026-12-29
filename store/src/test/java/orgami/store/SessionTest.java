@@ -207,7 +207,11 @@ class SessionTest {
     Refusal.OtherInstance other = new Refusal.OtherInstance(OptionalLong.of(2));
     assertEquals(Optional.of(other), refused.started().join().obstacle());
     assertEquals(other, only(await(refused.submit(addLine("x")))));
-    assertInstanceOf(NothingDone.class, await(refused.submitPair(adding(), removing())));
+    assertEquals(
+        other,
+        only(
+            assertInstanceOf(NothingDone.class, await(refused.submitPair(adding(), removing())))
+                .result()));
     assertFalse(refused.settle(UUID.randomUUID()).join());
     assertInstanceOf(Preview.Change.class, refused.dryRun(addLine("x")).join());
     await(refused.shutDown());
@@ -357,6 +361,64 @@ class SessionTest {
   }
 
   @Test
+  void defectOfTheMaintenanceStopsNothing() throws FileOpsException {
+    java.time.Instant[] now = {WriteSequence.CLOCK.instant()};
+    boolean[] unwell = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              if (unwell[0] && call.kind() == Kind.DELETE && call.path().startsWith(APPLICATION)) {
+                throw new IllegalStateException("defect");
+              }
+              return Action.PASS;
+            });
+    WriteCoordinator coordinator =
+        new WriteCoordinator(
+            new Workspace(ops, Desk.settings(), SyntaxResolver.DEFAULTS, Runnable::run),
+            APPLICATION,
+            new Retention(1, 1),
+            WritePolicy.ALWAYS,
+            Runnable::run,
+            () -> now[0],
+            new Desk.Session(1));
+    for (int i = 0; i < 2; i++) {
+      written(await(coordinator.submit(addLine(OTHER, text(memory, OTHER), 0, "x"))));
+    }
+    now[0] = now[0].plus(java.time.Duration.ofDays(3));
+    unwell[0] = true;
+    written(await(coordinator.submit(addLine(OTHER, text(memory, OTHER), 0, "x"))));
+    written(await(coordinator.submit(addLine(OTHER, text(memory, OTHER), 0, "x"))));
+  }
+
+  /** Neither pruned nor settled: what is on record stays as it is. */
+  @Test
+  void readOnlyWorkspaceKeepsItsBackups() throws FileOpsException {
+    for (int i = 0; i < 2; i++) {
+      Desk desk = new Desk(memory, i);
+      written(desk.write(addLine(OTHER, text(memory, OTHER), 0, "x")));
+      await(desk.coordinator.shutDown());
+    }
+    Path journal = APPLICATION.resolve("journal");
+    memory.setPermissions(journal, PosixFilePermissions.fromString("r-x------"));
+    BackupVault vault =
+        BackupVault.open(new SafetyDirectory(memory, APPLICATION), WriteSequence.CLOCK);
+    List<Backup> before = vault.list(OTHER);
+    WriteCoordinator later =
+        new WriteCoordinator(
+            new Workspace(memory, Desk.settings(), SyntaxResolver.DEFAULTS, Runnable::run),
+            APPLICATION,
+            new Retention(1, 1),
+            WritePolicy.ALWAYS,
+            Runnable::run,
+            () -> WriteSequence.CLOCK.instant().plus(java.time.Duration.ofDays(9)),
+            new Desk.Session(2));
+    assertInstanceOf(
+        Refusal.WorkspaceReadOnly.class, later.started().join().obstacle().orElseThrow());
+    assertEquals(before, vault.list(OTHER));
+  }
+
+  @Test
   void foreignChangeIsReportedAtEachStartUntilSettled() throws FileOpsException {
     interrupted(call -> call.kind() == Kind.MOVE && call.path().startsWith(ORG));
     memory.putFile(FILE, bytes("* Foreign\n"));
@@ -373,6 +435,21 @@ class SessionTest {
     assertTrue(desk.coordinator.settle(transaction).join());
     assertFalse(desk.coordinator.settle(transaction).join());
     assertEquals(List.of(), start(new Desk(memory, 5)).interrupted());
+  }
+
+  @Test
+  void decisionThatCannotBeRecordedIsNotTaken() throws FileOpsException {
+    interrupted(call -> call.kind() == Kind.MOVE && call.path().startsWith(ORG));
+    memory.putFile(FILE, bytes("* Foreign\n"));
+    Path journal = APPLICATION.resolve("journal");
+    memory.setPermissions(journal, PosixFilePermissions.fromString("r-x------"));
+    Desk desk = new Desk(memory, 2);
+    StartUp report = start(desk);
+    assertInstanceOf(Refusal.WorkspaceReadOnly.class, report.obstacle().orElseThrow());
+    UUID transaction = report.interrupted().getFirst().transaction();
+    List<Path> segments = memory.list(journal);
+    assertFalse(desk.coordinator.settle(transaction).join());
+    assertEquals(segments, memory.list(journal));
   }
 
   private void interrupted(java.util.function.Predicate<Call> when) {
@@ -464,6 +541,72 @@ class SessionTest {
   }
 
   @Test
+  void creationThatCannotBeginLeavesNoTrace() throws FileOpsException {
+    boolean[] unwell = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call ->
+                unwell[0] && call.kind() == Kind.STAT && call.path().equals(CREATED)
+                    ? Action.FAIL_WITHOUT_EFFECT
+                    : Action.PASS);
+    Desk desk = new Desk(ops, 1);
+    int before = ops.calls().size();
+    assertEquals(
+        Refusal.Plain.FILE_EXISTS, only(await(desk.coordinator.create("new", FILE, "* a\n"))));
+    unwell[0] = true;
+    assertEquals(
+        Refusal.Step.LOCATE,
+        assertInstanceOf(
+                Refusal.WriteFailed.class,
+                only(await(desk.coordinator.create("new", CREATED, "* a\n"))))
+            .step());
+    assertTrue(
+        ops.calls().subList(before, ops.calls().size()).stream()
+            .noneMatch(call -> call.kind().mutates()));
+  }
+
+  @Test
+  void emptyFileOfAFailedCreationIsNamedIfItMayBeThere() throws FileOpsException {
+    for (Action action : List.of(Action.FAIL_WITHOUT_EFFECT, Action.FAIL_AFTER_EFFECT)) {
+      MemoryFileOps drive = Desk.drive();
+      FaultyFileOps ops =
+          new FaultyFileOps(
+              drive,
+              FaultyFileOps.when(
+                  call -> call.kind() == Kind.CREATE && call.path().equals(CREATED), action));
+      Refusal.WriteFailed failed =
+          assertInstanceOf(
+              Refusal.WriteFailed.class,
+              only(await(new Desk(ops, 1).coordinator.create("n", CREATED, "* a\n"))));
+      assertEquals(Refusal.Step.CREATE, failed.step());
+      assertEquals(
+          action == Action.FAIL_AFTER_EFFECT ? Optional.of(CREATED) : Optional.empty(),
+          failed.leftover());
+    }
+  }
+
+  @Test
+  void createdFileThatCannotBeLookedAtIsNamed() throws FileOpsException {
+    boolean[] created = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              boolean create = call.kind() == Kind.CREATE && call.path().equals(CREATED);
+              created[0] |= create;
+              return create || created[0] && call.kind() == Kind.STAT
+                  ? Action.FAIL_WITHOUT_EFFECT
+                  : Action.PASS;
+            });
+    Refusal.WriteFailed failed =
+        assertInstanceOf(
+            Refusal.WriteFailed.class,
+            only(await(new Desk(ops, 1).coordinator.create("n", CREATED, "* a\n"))));
+    assertEquals(Optional.of(CREATED), failed.leftover());
+  }
+
+  @Test
   void creationThatFailsLeavesNoFile() throws FileOpsException {
     FaultyFileOps ops =
         new FaultyFileOps(
@@ -543,6 +686,16 @@ class SessionTest {
         Member.SECOND,
         assertInstanceOf(NothingDone.class, await(desk.coordinator.submitPair(adding(), refused)))
             .cause());
+    WriteRequest defect =
+        WriteRequest.wholeFile(
+            "defect",
+            FILE,
+            base -> {
+              throw new IllegalStateException();
+            });
+    NothingDone broken =
+        assertInstanceOf(NothingDone.class, await(desk.coordinator.submitPair(adding(), defect)));
+    assertEquals(Member.SECOND, broken.cause());
     // Otherwise the text would be removed without having been added.
     assertEquals(
         Member.FIRST,
@@ -579,6 +732,7 @@ class SessionTest {
     assertEquals(half.pair(), reported.pair());
     assertEquals(OTHER, reported.first());
     assertEquals(FILE, reported.second());
+    assertFalse(desk.coordinator.settle(UUID.randomUUID()).join());
     assertTrue(desk.coordinator.settle(half.pair()).join());
     assertEquals(List.of(), start(new Desk(memory, 3)).halfPairs());
   }

@@ -146,6 +146,7 @@ class WriteCoordinatorTest {
     assertEquals(1, published.size());
     assertEquals(1, history().transactions().size());
     assertTrue(history().transactions().getFirst().committed());
+    assertEquals("add-line", history().transactions().getFirst().begin().operation());
 
     int calls = ops.calls().size();
     desk.workspace.refresh().join();
@@ -299,6 +300,91 @@ class WriteCoordinatorTest {
       assertTrue(result.snapshot().isPresent());
     }
     assertNoMutationSince(calls);
+  }
+
+  /** The delta is wrong, or the edit is not: neither matters if the text stays the same. */
+  @Test
+  void planThatChangesNoTextIsNoChange() {
+    Desk desk = desk();
+    int calls = ops.calls().size();
+    StructuralDelta wrong =
+        StructuralDelta.of(FinalNewline.KEPT, new orgami.orgcore.edit.EntryChange.Removed(0));
+    assertInstanceOf(
+        NoChange.class,
+        desk.write(
+            WriteRequest.wholeFile(
+                "nothing",
+                FILE,
+                base -> new Outcome.Change(new EditPlan(List.of(), List.of(), wrong)))));
+    int body = OLD.indexOf("body");
+    orgami.orgcore.text.Span span = new orgami.orgcore.text.Span(body, body + 4);
+    assertInstanceOf(
+        NoChange.class,
+        desk.write(
+            WriteRequest.wholeFile(
+                "nothing",
+                FILE,
+                base ->
+                    new Outcome.Change(
+                        new EditPlan(
+                            List.of(new TextEdit(span.start(), span.end(), "body")),
+                            orgami.orgcore.edit.Region.covering(
+                                orgami.orgcore.edit.OwnSpans.of(base.text().document()), span),
+                            StructuralDelta.of(FinalNewline.KEPT))))));
+    assertNoMutationSince(calls);
+  }
+
+  @Test
+  void requestForAnEntryDoesNotReachItsChildren() {
+    String text = "* One\n** Child\n";
+    memory.putFile(FILE, bytes(text));
+    Desk desk = desk();
+    EntryRef parent = Desk.ref(text, 0);
+    Operation inChild =
+        base ->
+            new Outcome.Change(
+                Desk.linePlan(base.text().document(), java.util.OptionalInt.of(1), "x"));
+    assertInstanceOf(
+        Refused.class,
+        desk.write(WriteRequest.entry("child", FILE, parent, Extent.ENTRY, inChild)));
+    assertInstanceOf(
+        Written.class,
+        desk.write(WriteRequest.entry("child", FILE, parent, Extent.SUBTREE, inChild)));
+  }
+
+  /** Whatever the request would have given, even nothing to do. */
+  @Test
+  void readOnlyWorkspaceSaysSoFirst() {
+    WriteRequest nothing = WriteRequest.wholeFile("nothing", FILE, base -> new Outcome.NoChange());
+    Desk desk = desk();
+    faults.set(Action.FAIL_WITHOUT_EFFECT, on(Kind.APPEND, APPLICATION));
+    onlyRefusal(Refusal.WorkspaceReadOnly.class, desk.write(addLine("added")));
+    onlyRefusal(Refusal.WorkspaceReadOnly.class, desk.write(nothing));
+  }
+
+  @Test
+  void conclusionThatCannotBeRecordedMakesTheWorkspaceReadOnly() {
+    WriteRequest nothing = WriteRequest.wholeFile("nothing", FILE, base -> new Outcome.NoChange());
+    Desk desk = desk();
+    faults.set(Action.FAIL_WITHOUT_EFFECT, on(Kind.FORCE_DIRECTORY, ORG));
+    assertInstanceOf(ReplacedNotConfirmed.class, desk.write(addLine("added")));
+    faults.set(Action.FAIL_WITHOUT_EFFECT, on(Kind.APPEND, APPLICATION));
+    onlyRefusal(Refusal.WorkspaceReadOnly.class, desk.write(nothing));
+  }
+
+  @Test
+  void oldContentAfterAReplaceIsRecognised() {
+    Desk desk = desk();
+    faults.interleave(() -> memory.putFile(FILE, bytes(OLD)), on(Kind.FORCE_DIRECTORY, ORG));
+    ReplacedNotConfirmed result =
+        assertInstanceOf(ReplacedNotConfirmed.class, desk.write(addLine("added")));
+    assertEquals(WriteResult.Step.READ_BACK, result.step());
+    assertEquals(Holds.OLD_CONTENT, result.holds());
+
+    // It is concluded on as not written, and there is nothing to undo.
+    assertEquals(
+        new Refusal.ByOperation(WriteCoordinator.UndoRefusals.NOT_WRITTEN),
+        onlyRefusal(Refusal.ByOperation.class, Desk.await(desk.coordinator.undo(result.undo()))));
   }
 
   private void assertNoMutationSince(int calls) {
@@ -756,6 +842,11 @@ class WriteCoordinatorTest {
     Journal.Transaction transaction = history().transactions().getFirst();
     assertTrue(transaction.unconfirmed());
     assertEquals(Optional.empty(), transaction.completion());
+
+    // It is for the recovery to conclude: the user has not been asked anything.
+    faults.clear();
+    assertFalse(desk.coordinator.settle(transaction.begin().transaction()).join());
+    assertEquals(Optional.empty(), history().transactions().getFirst().completion());
   }
 
   // Recovery first (plan/SAFETY.md §3).
@@ -946,6 +1037,13 @@ class WriteCoordinatorTest {
       assertThrows(IllegalArgumentException.class, () -> WriteRequest.wholeFile(wrong, FILE, none));
     }
     assertThrows(IllegalArgumentException.class, () -> new Outcome.Refused("My title"));
+    assertThrows(IllegalArgumentException.class, () -> new Reason("My title", ""));
+  }
+
+  @Test
+  void policyThatObjectsSaysWhy() {
+    assertThrows(IllegalArgumentException.class, () -> new WritePolicy.Answer.Warn(List.of()));
+    assertThrows(IllegalArgumentException.class, () -> new WritePolicy.Answer.Refuse(List.of()));
   }
 
   @Test

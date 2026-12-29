@@ -252,13 +252,22 @@ class EntryRefTest {
             + "** x\none\n** x\ntwo\n*** deep\n* b\n** x\n"
             + withId("* a", "x2")
             + withId("** x", "x2")
-            + "*** x\n* a\n:PROPERTIES:\n:ID:\n:END:\n";
+            + "*** x\n* a\n:PROPERTIES:\n:ID:\n:END:\n"
+            + "* twice\n:PROPERTIES:\n:ID: x3\n:id: x3\n:END:\n";
     Document document = Change.parse(text);
     List<EntryRef> one = new ArrayList<>();
     for (int i = 0; i < document.allEntries().size(); i++) {
       one.add(EntryRef.capture(document, i));
     }
-    assertEquals(10, one.size());
+    assertEquals(11, one.size());
     assertEquals(one, EntryRef.captureAll(document));
+  }
+
+  @Test
+  void keyOfTheIdentifierMayBeInAnyCase() {
+    Document document = Change.parse("* a\n:properties:\n:id: one\n:end:\n");
+    EntryRef ref = EntryRef.capture(document, 0);
+    assertEquals(new EntryRef(new GateTarget.Reference.ById("one")), ref);
+    assertEquals(new EntryRef.Resolution.Found(0), ref.resolve(document));
   }
 }

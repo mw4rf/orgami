@@ -493,6 +493,24 @@ class ExternalChangeTest {
     assertEquals(Recheck.Result.GONE, Recheck.of(world.ops(), base, world.file()));
   }
 
+  /** Even when the content and the description are the right ones. */
+  @Test
+  void recheckComparesTheFileToReplaceAndTheOneThatWasRead() throws FileOpsException {
+    MemoryWorld world = scene(new MemoryWorld());
+    FileSnapshot base =
+        ((LoadResult.Loaded)
+                new FileLoader(world.ops(), settings(world), SyntaxResolver.DEFAULTS)
+                    .load(world.file(), Optional.empty()))
+            .snapshot();
+    world.putNewFile(world.other(), BASE);
+    assertEquals(Recheck.Result.CHANGED, Recheck.of(world.ops(), base, world.other()));
+
+    FileSnapshot elsewhere =
+        new FileSnapshot(
+            base.path(), Optional.of(world.other()), base.stat(), base.content(), List.of());
+    assertEquals(Recheck.Result.CHANGED, Recheck.of(world.ops(), elsewhere, world.file()));
+  }
+
   @ParameterizedTest
   @EnumSource
   void changeMadeAfterTheWriteIsNoticed(Script script) throws FileOpsException {
