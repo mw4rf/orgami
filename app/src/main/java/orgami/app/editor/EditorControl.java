@@ -1,0 +1,788 @@
+package orgami.app.editor;
+
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.geometry.Point2D;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.AccessibleAction;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Cursor;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.InputMethodHighlight;
+import javafx.scene.input.InputMethodRequests;
+import javafx.scene.input.InputMethodTextRun;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.Region;
+import javafx.scene.shape.Rectangle;
+import orgami.app.editor.EditorAction.Command;
+import orgami.app.editor.LineStyler.StyledRange;
+import orgami.app.editor.Viewport.Place;
+import orgami.app.editor.text.Boundaries;
+import orgami.app.editor.text.EditKind;
+import orgami.app.editor.text.Selection;
+import orgami.app.editor.text.TextChange;
+import orgami.app.editor.text.TextDocument;
+import orgami.app.editor.text.TextPoint;
+import orgami.app.i18n.Messages;
+
+/**
+ * A text editor for a {@link TextDocument}, without any knowledge of Org: what styles the lines,
+ * what the keys do and which lines are folded is given from outside. To be used on the JavaFX
+ * Application Thread.
+ *
+ * <p>The accessible text is the document; the name of the control for a screen reader goes in a
+ * label or in {@code accessibleHelp}.
+ */
+public final class EditorControl extends Region {
+  private static final String STYLESHEET = "/orgami/app/editor/editor.css";
+  private static final long BLINK_PERIOD = 530;
+
+  private final Messages messages;
+  private final TextDocument document = new TextDocument();
+  private final ReadOnlyObjectWrapper<Selection> selection =
+      new ReadOnlyObjectWrapper<>(this, "selection", Selection.START);
+  private final BooleanProperty editable = new SimpleBooleanProperty(this, "editable", true);
+  private final BooleanProperty wrapping = new SimpleBooleanProperty(this, "wrapping", true);
+  private final Viewport viewport = new Viewport(document, new Displayed());
+  private final MouseSelection mouse = new MouseSelection(this, viewport, document);
+  private final EditorAccessibility accessibility =
+      new EditorAccessibility(this, document, viewport);
+  private final Ticker blink = new Ticker(BLINK_PERIOD, this::blink);
+
+  /** What is told to a screen reader; replaced by the tests. */
+  Consumer<AccessibleAttribute> announcer = this::notifyAccessibleAttributeChanged;
+
+  private KeyTable keys = KeyTable.macos();
+  private Composition composition = Composition.NONE;
+
+  /** Whether the caret stands after the character before it: see {@link Viewport.Place}. */
+  private boolean upstream;
+
+  /** Where the caret goes back to when it moves over a shorter line, or NaN. */
+  private double wantedX = Double.NaN;
+
+  private boolean blockCaret;
+
+  /** After a key that did something: the character that it types must not go in the text. */
+  private boolean swallowTyped;
+
+  private ContextMenu menu;
+
+  public EditorControl(Messages messages) {
+    this.messages = messages;
+    getStyleClass().add("org-editor");
+    setFocusTraversable(true);
+    setAccessibleRole(AccessibleRole.TEXT_AREA);
+    setCursor(Cursor.TEXT);
+    Rectangle clip = new Rectangle();
+    clip.widthProperty().bind(widthProperty());
+    clip.heightProperty().bind(heightProperty());
+    setClip(clip);
+    getChildren().add(viewport);
+
+    document.addListener(this::follow);
+    wrapping.subscribe(viewport::setWrapping);
+    editable.addListener((property, old, now) -> {
+      composition = Composition.NONE;
+      viewport.invalidate();
+      announcer.accept(AccessibleAttribute.EDITABLE);
+    });
+    focusedProperty().subscribe(this::showOrHideCaret);
+
+    addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
+    addEventHandler(KeyEvent.KEY_TYPED, this::keyTyped);
+    addEventHandler(ScrollEvent.SCROLL, this::scrolled);
+    addEventHandler(MouseEvent.MOUSE_PRESSED, mouse::pressed);
+    addEventHandler(MouseEvent.MOUSE_DRAGGED, mouse::dragged);
+    addEventHandler(MouseEvent.MOUSE_RELEASED, event -> mouse.released());
+    addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
+    setOnInputMethodTextChanged(this::composed);
+    setInputMethodRequests(new Requests());
+  }
+
+  /** What the viewport draws. */
+  private final class Displayed implements Viewport.Model {
+    @Override
+    public Selection selection() {
+      return selection.get();
+    }
+
+    @Override
+    public boolean caretUpstream() {
+      return upstream;
+    }
+
+    @Override
+    public boolean blockCaret() {
+      return blockCaret;
+    }
+
+    @Override
+    public Composition composition() {
+      return composition;
+    }
+  }
+
+  // The document
+
+  /** Shows a text from its start, and forgets the folds and the undo history. */
+  public void load(String text) {
+    load(text, null);
+  }
+
+  /**
+   * Does the same for a part of a file.
+   *
+   * @param newLine what ends new lines, or null to take it from the text
+   */
+  public void load(String text, String newLine) {
+    composition = Composition.NONE;
+    document.load(text, newLine);
+    choose(Selection.START, false);
+    viewport.scrollToTop();
+  }
+
+  /** The text as it is to be saved, without what is being composed. */
+  public String text() {
+    return document.text();
+  }
+
+  /**
+   * The document that is shown. Its changes are displayed whoever makes them, except those of the
+   * folds: use {@link #fold} and {@link #unfold}.
+   */
+  public TextDocument document() {
+    return document;
+  }
+
+  private void follow(TextChange change) {
+    // Whoever changes the text at the caret then says where it goes.
+    Selection old = selection.get();
+    setSelection(
+        new Selection(
+            document.clamp(change.moved(old.anchor(), true)),
+            document.clamp(change.moved(old.caret(), true))));
+    upstream = false;
+    announcer.accept(AccessibleAttribute.TEXT);
+  }
+
+  /** Replaces a range as one step of the undo history; the selection follows the text. */
+  public void replace(TextPoint start, TextPoint end, String replacement) {
+    document.replace(document.clamp(start), document.clamp(end), replacement, selection.get());
+  }
+
+  /** Hides the lines after {@code header} up to {@code last}. */
+  public void fold(int header, int last) {
+    document.fold(header, last);
+    Selection old = selection.get();
+    if (document.isHidden(old.anchor().line()) || document.isHidden(old.caret().line())) {
+      setSelection(new Selection(outOfFolds(old.anchor()), outOfFolds(old.caret())));
+      upstream = false;
+    }
+    viewport.invalidate();
+  }
+
+  private TextPoint outOfFolds(TextPoint point) {
+    return document.isHidden(point.line())
+        ? document.endOf(document.lineOfRow(document.rowOfLine(point.line())))
+        : point;
+  }
+
+  public void unfold(int header) {
+    if (document.unfold(header)) {
+      viewport.invalidate();
+    }
+  }
+
+  // Appearance and behaviour
+
+  public BooleanProperty editableProperty() {
+    return editable;
+  }
+
+  public boolean isEditable() {
+    return editable.get();
+  }
+
+  /** Whether long lines go on below; otherwise the text scrolls sideways. */
+  public BooleanProperty wrappingProperty() {
+    return wrapping;
+  }
+
+  public void setStyler(LineStyler styler) {
+    viewport.setStyler(styler);
+  }
+
+  /** To be called when the styler would answer something else for the same text. */
+  public void restyle() {
+    viewport.invalidate();
+  }
+
+  public KeyTable keys() {
+    return keys;
+  }
+
+  /** Changes what the keys do, at once. */
+  public void setKeys(KeyTable table) {
+    keys = table;
+    if (!table.typing()) {
+      composition = Composition.NONE;
+      viewport.invalidate();
+    }
+  }
+
+  /** Shows the caret as a block over the next character instead of a bar. */
+  public void setBlockCaret(boolean block) {
+    blockCaret = block;
+    viewport.invalidate();
+  }
+
+  // Selection
+
+  public Selection selection() {
+    return selection.get();
+  }
+
+  public ReadOnlyObjectProperty<Selection> selectionProperty() {
+    return selection.getReadOnlyProperty();
+  }
+
+  /** Selects a range and shows its caret, opening the folds that hide one of its ends. */
+  public void select(TextPoint anchor, TextPoint caret) {
+    choose(new Selection(anchor, caret), false);
+  }
+
+  public void moveTo(TextPoint point) {
+    select(point, point);
+  }
+
+  public void selectAll() {
+    choose(new Selection(TextPoint.START, document.end()), false);
+  }
+
+  /** Selects, and ends the step of the undo history that typing would continue. */
+  void choose(Selection wanted, boolean caretUpstream) {
+    document.seal();
+    show(wanted, caretUpstream);
+    viewport.followCaret();
+  }
+
+  /** Does the same without bringing the caret in view: it is under the pointer. */
+  void chooseWhileScrolling(Selection wanted, boolean caretUpstream) {
+    document.seal();
+    show(wanted, caretUpstream);
+    viewport.invalidate();
+  }
+
+  private void show(Selection wanted, boolean caretUpstream) {
+    Selection inside =
+        new Selection(document.clamp(wanted.anchor()), document.clamp(wanted.caret()));
+    document.reveal(inside.anchor().line());
+    document.reveal(inside.caret().line());
+    upstream = caretUpstream;
+    wantedX = Double.NaN;
+    setSelection(inside);
+    showOrHideCaret();
+  }
+
+  private void setSelection(Selection value) {
+    if (!value.equals(selection.get())) {
+      selection.set(value);
+      announcer.accept(AccessibleAttribute.SELECTION_START);
+      announcer.accept(AccessibleAttribute.SELECTION_END);
+      announcer.accept(AccessibleAttribute.CARET_OFFSET);
+    }
+  }
+
+  /** Moves the caret, or only the end of the selection that it is at. */
+  public void move(Motion motion, boolean extend) {
+    Selection old = selection.get();
+    if (!extend && !old.isEmpty()) {
+      // The arrows go to the end of the selection they point to, not past it.
+      if (motion == Motion.CHARACTER_BACK || motion == Motion.CHARACTER_FORWARD) {
+        boolean back = motion == Motion.CHARACTER_BACK;
+        choose(Selection.at(back ? old.start() : old.end()), false);
+        return;
+      }
+    }
+    double x = Double.NaN;
+    if (isVertical(motion)) {
+      x = Double.isNaN(wantedX) ? viewport.caretX() : wantedX;
+    }
+    Place place = placeOf(motion, x);
+    if (motion == Motion.PAGE_UP || motion == Motion.PAGE_DOWN) {
+      scrollByPages(motion == Motion.PAGE_UP ? -1 : 1);
+    }
+    choose(new Selection(extend ? old.anchor() : place.point(), place.point()), place.upstream());
+    wantedX = x;
+  }
+
+  private static boolean isVertical(Motion motion) {
+    return switch (motion) {
+      case UP, DOWN, PAGE_UP, PAGE_DOWN -> true;
+      default -> false;
+    };
+  }
+
+  /** Where a motion goes from the caret. */
+  public TextPoint target(Motion motion) {
+    return placeOf(motion, isVertical(motion) ? viewport.caretX() : Double.NaN).point();
+  }
+
+  private Place placeOf(Motion motion, double x) {
+    TextPoint caret = selection.get().caret();
+    int line = caret.line();
+    TextPoint point =
+        switch (motion) {
+          case CHARACTER_BACK -> characterBack(caret);
+          case CHARACTER_FORWARD -> characterForward(caret);
+          case WORD_BACK -> wordBack(caret);
+          case WORD_FORWARD -> wordForward(caret);
+          case LINE_START -> new TextPoint(line, 0);
+          case LINE_END -> document.endOf(line);
+          case LINE_BACK -> new TextPoint(caret.column() > 0 ? line : lineBeside(line, -1), 0);
+          case LINE_FORWARD ->
+              document.endOf(
+                  caret.column() < document.line(line).length() ? line : lineBeside(line, 1));
+          case DOCUMENT_START -> TextPoint.START;
+          case DOCUMENT_END -> document.endOf(document.lineOfRow(document.rowCount() - 1));
+          case UP, DOWN, PAGE_UP, PAGE_DOWN, VISUAL_LINE_START, VISUAL_LINE_END -> null;
+        };
+    if (point != null) {
+      return new Place(point, false);
+    }
+    return switch (motion) {
+      case UP -> viewport.vertically(caret, upstream, x, -1);
+      case DOWN -> viewport.vertically(caret, upstream, x, 1);
+      case PAGE_UP -> viewport.vertically(caret, upstream, x, -linesOfPage());
+      case PAGE_DOWN -> viewport.vertically(caret, upstream, x, linesOfPage());
+      case VISUAL_LINE_START -> viewport.edgeOfVisualLine(caret, upstream, false);
+      default -> viewport.edgeOfVisualLine(caret, upstream, true);
+    };
+  }
+
+  /** The lines of the screen that a page scrolls: all but one, to keep the thread. */
+  private int linesOfPage() {
+    return Math.max(1, (int) (viewport.textHeight() / viewport.lineHeight()) - 1);
+  }
+
+  /** The visible line before or after a visible one, or the same at the ends of the document. */
+  private int lineBeside(int line, int rows) {
+    int row = document.rowOfLine(line) + rows;
+    return document.lineOfRow(Math.clamp(row, 0, document.rowCount() - 1));
+  }
+
+  private TextPoint characterBack(TextPoint from) {
+    int line = from.line();
+    if (from.column() > 0) {
+      return new TextPoint(line, Boundaries.previousCluster(document.line(line), from.column()));
+    }
+    int before = lineBeside(line, -1);
+    return before == line ? from : document.endOf(before);
+  }
+
+  private TextPoint characterForward(TextPoint from) {
+    int line = from.line();
+    if (from.column() < document.line(line).length()) {
+      return new TextPoint(line, Boundaries.nextCluster(document.line(line), from.column()));
+    }
+    int after = lineBeside(line, 1);
+    return after == line ? from : new TextPoint(after, 0);
+  }
+
+  private TextPoint wordBack(TextPoint from) {
+    int line = from.line();
+    int column = Boundaries.wordStart(document.line(line), from.column());
+    while (column < 0) {
+      int before = lineBeside(line, -1);
+      if (before == line) {
+        return TextPoint.START;
+      }
+      line = before;
+      column = Boundaries.wordStart(document.line(line), document.line(line).length());
+    }
+    return new TextPoint(line, column);
+  }
+
+  private TextPoint wordForward(TextPoint from) {
+    int line = from.line();
+    int column = Boundaries.wordEnd(document.line(line), from.column());
+    while (column < 0) {
+      int after = lineBeside(line, 1);
+      if (after == line) {
+        return document.endOf(line);
+      }
+      line = after;
+      column = Boundaries.wordEnd(document.line(line), 0);
+    }
+    return new TextPoint(line, column);
+  }
+
+  // Scrolling
+
+  /** Scrolls down, or up for a negative number; the caret stays where it is in the text. */
+  public void scrollByPixels(double pixels) {
+    viewport.scrollBy(pixels);
+  }
+
+  public void scrollByLines(int lines) {
+    viewport.scrollBy(lines * viewport.lineHeight());
+  }
+
+  public void scrollByPages(int pages) {
+    scrollByLines(pages * linesOfPage());
+  }
+
+  private void scrolled(ScrollEvent event) {
+    viewport.scrollBy(-event.getDeltaY());
+    if (event.getDeltaX() != 0) {
+      viewport.scrollByX(-event.getDeltaX());
+    }
+    event.consume();
+  }
+
+  // Editing: false when there is nothing to do or the editor is read-only
+
+  /** Replaces the selection with characters typed; those that follow are undone together. */
+  public boolean type(String text) {
+    return edit(text, EditKind.TYPING);
+  }
+
+  /** Begins a new line, with the line break of the document. */
+  public boolean breakLine() {
+    return edit(document.newLine(), EditKind.OTHER);
+  }
+
+  private boolean edit(String text, EditKind kind) {
+    if (!isEditable()) {
+      return false;
+    }
+    Selection old = selection.get();
+    if (!old.isEmpty()) {
+      document.seal();
+    }
+    place(document.replace(old.start(), old.end(), text, old, kind));
+    return true;
+  }
+
+  /** Puts the caret after an edit, without ending the step of the undo history. */
+  private void place(TextPoint caret) {
+    show(Selection.at(caret), false);
+    viewport.followCaret();
+  }
+
+  /**
+   * Deletes the selection, or up to where a motion goes. Hidden lines that are not selected are
+   * never deleted: their fold opens instead.
+   */
+  public boolean delete(Motion motion) {
+    if (!isEditable()) {
+      return false;
+    }
+    Selection old = selection.get();
+    if (!old.isEmpty()) {
+      return edit("", EditKind.OTHER);
+    }
+    Selection range = new Selection(old.caret(), target(motion));
+    if (revealBetween(range.start().line(), range.end().line())) {
+      viewport.followCaret();
+      return true;
+    }
+    EditKind kind =
+        switch (motion) {
+          case CHARACTER_BACK -> EditKind.ERASING_BACK;
+          case CHARACTER_FORWARD -> EditKind.ERASING_FORWARD;
+          default -> EditKind.OTHER;
+        };
+    if (!range.isEmpty()) {
+      place(document.replace(range.start(), range.end(), "", old, kind));
+    }
+    return true;
+  }
+
+  private boolean revealBetween(int first, int last) {
+    boolean found = false;
+    for (int line = first + 1; line < last; line++) {
+      found |= document.reveal(line);
+    }
+    return found;
+  }
+
+  /** Copies the selection, with the plain line breaks that other applications expect. */
+  public boolean copy() {
+    Selection selected = selection.get();
+    if (selected.isEmpty()) {
+      return false;
+    }
+    ClipboardContent content = new ClipboardContent();
+    content.putString(document.text(selected.start(), selected.end()).replace("\r\n", "\n"));
+    return Clipboard.getSystemClipboard().setContent(content);
+  }
+
+  /** Does nothing if the text could not be copied. */
+  public boolean cut() {
+    return isEditable() && copy() && edit("", EditKind.OTHER);
+  }
+
+  /** Inserts the text of the clipboard; its line breaks become those of the document. */
+  public boolean paste() {
+    String text = isEditable() ? Clipboard.getSystemClipboard().getString() : null;
+    return text != null
+        && !text.isEmpty()
+        && edit(document.withOwnLineBreaks(text), EditKind.OTHER);
+  }
+
+  public boolean undo() {
+    return isEditable() && show(document.undo());
+  }
+
+  public boolean redo() {
+    return isEditable() && show(document.redo());
+  }
+
+  private boolean show(Optional<Selection> restored) {
+    restored.ifPresent(value -> choose(value, false));
+    return restored.isPresent();
+  }
+
+  // Keys
+
+  private void keyPressed(KeyEvent event) {
+    swallowTyped =
+        keys.action(KeyStroke.of(event)).map(action -> action.perform(this)).orElse(false);
+    if (swallowTyped) {
+      event.consume();
+    }
+  }
+
+  private void keyTyped(KeyEvent event) {
+    String text = event.getCharacter();
+    // Control and Alt together write a character on some keyboards; Alt alone does on macOS.
+    boolean command = event.isMetaDown() || (event.isControlDown() && !event.isAltDown());
+    boolean printable = !text.isEmpty() && text.charAt(0) >= ' ' && text.charAt(0) != 0x7f;
+    if (swallowTyped || (printable && !command && keys.typing() && type(text))) {
+      event.consume();
+    }
+  }
+
+  // Menu
+
+  private void menuRequested(ContextMenuEvent event) {
+    if (menu == null) {
+      menu = new ContextMenu();
+    }
+    menu.getItems()
+        .setAll(
+            item("command.undo", Command.UNDO, isEditable() && document.canUndo()),
+            item("command.redo", Command.REDO, isEditable() && document.canRedo()),
+            new SeparatorMenuItem(),
+            item("menu.edit.cut", Command.CUT, isEditable() && !selection.get().isEmpty()),
+            item("menu.edit.copy", Command.COPY, !selection.get().isEmpty()),
+            item(
+                "menu.edit.paste",
+                Command.PASTE,
+                isEditable() && Clipboard.getSystemClipboard().hasString()),
+            new SeparatorMenuItem(),
+            item("menu.edit.select-all", Command.SELECT_ALL, true));
+    double x = event.getScreenX();
+    double y = event.getScreenY();
+    if (event.isKeyboardTrigger()) {
+      Rectangle2D bar = viewport.caretBounds();
+      Point2D caret = localToScreen(bar.getMinX(), bar.getMaxY());
+      x = caret.getX();
+      y = caret.getY();
+    }
+    menu.show(this, x, y);
+    event.consume();
+  }
+
+  private MenuItem item(String key, EditorAction action, boolean enabled) {
+    MenuItem item = new MenuItem(messages.text(key));
+    item.setId(action.id());
+    item.setDisable(!enabled);
+    item.setOnAction(event -> action.perform(this));
+    return item;
+  }
+
+  ContextMenu menu() {
+    return menu;
+  }
+
+  // Input methods
+
+  /**
+   * What dead keys, press-and-hold, the emoji picker and composition send. The composed text is
+   * only displayed, after the selection if there is one; the committed text replaces the selection.
+   */
+  private void composed(InputMethodEvent event) {
+    event.consume();
+    composition = Composition.NONE;
+    if (isEditable() && keys.typing()) {
+      if (!event.getCommitted().isEmpty()) {
+        type(document.withOwnLineBreaks(event.getCommitted()));
+      }
+      composition = compositionOf(event);
+    }
+    showOrHideCaret();
+    viewport.followCaret();
+  }
+
+  private static Composition compositionOf(InputMethodEvent event) {
+    StringBuilder text = new StringBuilder();
+    List<StyledRange> ranges = new ArrayList<>();
+    for (InputMethodTextRun run : event.getComposed()) {
+      int start = text.length();
+      text.append(run.getText());
+      InputMethodHighlight highlight = run.getHighlight();
+      boolean chosen =
+          highlight == InputMethodHighlight.SELECTED_RAW
+              || highlight == InputMethodHighlight.SELECTED_CONVERTED;
+      if (start < text.length()) {
+        ranges.add(
+            new StyledRange(
+                start,
+                text.length(),
+                chosen ? List.of("composed", "composed-selected") : List.of("composed")));
+      }
+    }
+    int caret = event.getCaretPosition();
+    boolean known = caret >= 0 && caret <= text.length();
+    return new Composition(text.toString(), known ? caret : text.length(), ranges);
+  }
+
+  private final class Requests implements InputMethodRequests {
+    /** Below a character of the composed text: where the list of candidates goes. */
+    @Override
+    public Point2D getTextLocation(int offset) {
+      Rectangle2D bar = viewport.composedBounds(offset);
+      Point2D place = viewport.localToScreen(bar.getMinX(), bar.getMaxY());
+      return place == null ? Point2D.ZERO : place;
+    }
+
+    @Override
+    public int getLocationOffset(int x, int y) {
+      return 0;
+    }
+
+    @Override
+    public void cancelLatestCommittedText() {}
+
+    @Override
+    public String getSelectedText() {
+      Selection selected = selection.get();
+      return document.text(selected.start(), selected.end());
+    }
+  }
+
+  // The caret
+
+  boolean isInShowingWindow() {
+    return getScene() != null
+        && getScene().getWindow() != null
+        && getScene().getWindow().isShowing();
+  }
+
+  /** Shows the caret for a whole period, then lets it blink; hides it without the focus. */
+  private void showOrHideCaret() {
+    viewport.caretNode().setVisible(isFocused());
+    if (isFocused() && !Platform.getPreferences().isReducedMotion()) {
+      blink.restart();
+    } else {
+      blink.stop();
+    }
+  }
+
+  private boolean blink() {
+    if (!isFocused() || !isInShowingWindow()) {
+      return false;
+    }
+    viewport.caretNode().setVisible(!viewport.caretNode().isVisible());
+    return true;
+  }
+
+  // For the tests
+
+  Viewport viewport() {
+    return viewport;
+  }
+
+  boolean isBlinking() {
+    return blink.isRunning();
+  }
+
+  boolean isScrollingByMouse() {
+    return mouse.isScrolling();
+  }
+
+  // Accessibility
+
+  @Override
+  public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    return accessibility != null && EditorAccessibility.answers(attribute)
+        ? accessibility.query(attribute, parameters)
+        : super.queryAccessibleAttribute(attribute, parameters);
+  }
+
+  @Override
+  public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
+    switch (action) {
+      case SET_TEXT_SELECTION -> {
+        if (parameters.length == 2
+            && parameters[0] instanceof Integer start
+            && parameters[1] instanceof Integer end) {
+          select(document.pointAt(start), document.pointAt(end));
+        }
+      }
+      case SHOW_TEXT_RANGE -> {
+        if (parameters.length > 0 && parameters[0] instanceof Integer start) {
+          viewport.show(document.pointAt(start));
+        }
+      }
+      default -> super.executeAccessibleAction(action, parameters);
+    }
+  }
+
+  // Layout
+
+  @Override
+  public String getUserAgentStylesheet() {
+    URL url = EditorControl.class.getResource(STYLESHEET);
+    if (url == null) {
+      throw new IllegalStateException("Missing stylesheet " + STYLESHEET);
+    }
+    return url.toExternalForm();
+  }
+
+  @Override
+  protected void layoutChildren() {
+    viewport.resizeRelocate(0, 0, getWidth(), getHeight());
+    viewport.invalidate();
+  }
+
+  @Override
+  protected double computePrefWidth(double height) {
+    return 600;
+  }
+
+  @Override
+  protected double computePrefHeight(double width) {
+    return 400;
+  }
+}

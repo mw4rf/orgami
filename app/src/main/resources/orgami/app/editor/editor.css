@@ -1,0 +1,27 @@
+/*
+ * The editor control, loaded by the control itself under every other stylesheet. The colours are
+ * tokens of theme/orgami.css. Style classes: .line (one line of the document), .text (its runs),
+ * .selection, .caret, .composed and .composed-selected (input methods), .fold-mark.
+ */
+.org-editor {
+    -fx-font-family: "Menlo", "monospace";
+    -fx-background-color: -og-surface;
+}
+
+.org-editor .text { -fx-fill: -og-text; }
+.org-editor .fold-mark { -fx-fill: -og-text-faint; }
+
+.org-editor .composed { -fx-underline: true; }
+.org-editor .composed-selected { -fx-fill: -og-accent-text; }
+
+.org-editor .selection { -fx-fill: -og-selected-inactive; -fx-stroke: null; }
+.org-editor:focused .selection { -fx-fill: -og-selected; }
+
+.org-editor .caret {
+    -fx-fill: -og-accent;
+    -fx-stroke: -og-accent;
+    -fx-stroke-width: 1px;
+}
+
+/* Over the character, which stays readable. */
+.org-editor .caret:block { -fx-opacity: 0.45; }
