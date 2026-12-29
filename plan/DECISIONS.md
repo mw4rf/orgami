@@ -692,6 +692,13 @@ single list; the documents named hold the detail.
     own sample rule (`1d` on deadlines) shows what a user expects, and most deadlines have
     no time. A report copied as text has a line of headers; in CSV a name taken from the
     workspace that starts with `=`, `+`, `-` or `@` gets an apostrophe in front.
+43. **A text being typed counts as entered when its window closes** (M5-T13): at Quit, at
+    the closing of the preferences or of the main window, what is typed in a field of the
+    preferences is written if the file is valid with it, and dropped otherwise; the file
+    then stays as it was. The end waits for that answer; a second Quit does not wait.
+44. **Snapping in the calendar** (M6-T03): the resulting time snaps, not the distance
+    dragged (an entry at 10:05 lands on 10:00 or 10:15). The step is 15 minutes, 5 with
+    Alt. Provisional: `M6.md` names it a question for the owner.
 
 Later decisions of the run are appended here with the next number.
 
