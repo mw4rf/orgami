@@ -930,6 +930,41 @@ class CalendarWindowTest {
     assertFalse(isMoving(calendar().grid()));
   }
 
+  @Test
+  void aDragOfTheMonthInADryRunShowsTheChangeAndWritesNothing() {
+    String text = "* Walk\n<2024-02-28 Wed 10:00-12:00>\n";
+    open(text, "safety.dry_run = true");
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar("February 2024");
+    Node chip = chip("Walk");
+    double left = leftOf(chip);
+    HeadlessFx.drag(chip, fx(() -> chip.getParent().getLayoutBounds()).getWidth(), 0);
+    assertEquals("a.org: move of a date", awaitChange());
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(isMoving(calendar().month()));
+    assertEquals(left, leftOf(chip("Walk")), 1);
+    assertEquals("", notice());
+    assertEquals(List.of(), banners());
+    assertEquals(text, files.read(file));
+  }
+
+  @Test
+  void theLastChangeIsTheMoveThatWasJustMade() {
+    Node chip = openWeek("* Walk\n<2024-02-28 Wed 10:00-12:00>\n", "");
+    HeadlessFx.drag(chip, dayWidth(), 0);
+    HeadlessFx.waitUntil("moved", () -> current().equals("29"));
+    assertEquals("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", files.read(file));
+    run(CommandId.SHOW_LAST_CHANGE);
+    assertEquals("a.org: move of a date", awaitChange());
+    assertEquals(
+        List.of("<2024-02-28 Wed 10:00-12:00>", "<2024-02-29 Thu 10:00-12:00>"),
+        fx(() ->
+            changeSheet().orElseThrow().pages().getFirst().diff().orElseThrow().lines().stream()
+                .filter(line -> line.kind() != LineDiff.Kind.KEPT)
+                .map(line -> line.text().strip())
+                .toList()));
+  }
+
   /** Git may be changing the files: the entry goes back, and nothing is kept for later. */
   @Test
   void aDragDuringASynchronisationIsRefused() {
