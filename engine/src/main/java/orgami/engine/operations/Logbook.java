@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import orgami.engine.clock.RunningClocks;
 import orgami.orgcore.edit.BodyOutline;
 import orgami.orgcore.edit.DocumentOutline;
 import orgami.orgcore.edit.EntryOutline;
@@ -474,17 +475,19 @@ final class Logbook {
   /**
    * Returns the structure of a record, or null if its note has a line that would be read as a part
    * of the file: the delimiter of a drawer (oracle {@code note-drawer-like-line}, where Emacs lets
-   * it close the logbook), a keyword line, half a block.
+   * it close the logbook), a keyword line, half a block, a clock that runs ({@code
+   * note-clock-like-line}: the entry would have one that nobody started).
    */
   private static BodyOutline outlineOf(List<String> record) {
     String text = String.join("\n", record) + "\n";
-    BodyOutline outline =
-        DocumentOutline.of(OrgParser.parse(SourceText.of(text), SyntaxSettings.DEFAULTS))
-            .zerothSection();
+    Document read = OrgParser.parse(SourceText.of(text), SyntaxSettings.DEFAULTS);
+    BodyOutline outline = DocumentOutline.of(read).zerothSection();
     boolean plain =
         outline.drawers().isEmpty()
             && outline.keywords().isEmpty()
             && outline.unbalanced().isEmpty()
+            && Trees.all(read, Clock.class).stream()
+                .allMatch(clock -> RunningClocks.start(clock, read.source()).isEmpty())
             && text.indexOf('\r') < 0
             && record.stream().noneMatch(line -> DELIMITER.matcher(line).matches());
     return plain ? outline : null;

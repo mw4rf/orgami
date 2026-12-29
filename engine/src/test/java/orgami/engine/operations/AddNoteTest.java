@@ -122,6 +122,33 @@ class AddNoteTest {
         text.replace("* a\n", "* a\n:LOGBOOK:\n" + RECORD + ":END:\n"), written(DRAWER, text));
   }
 
+  /** Emacs writes it: case note-clock-like-line. A clock that has stopped is only text. */
+  @Test
+  void aNoteDoesNotStartAClock() {
+    for (String line :
+        List.of("CLOCK: [2024-01-02 Tue 08:00]", "\t CLOCK: [2024-01-02 Tue 8:00] ")) {
+      for (String place : List.of(BODY, DRAWER)) {
+        assertEquals(
+            refused(Refusal.NOTE_READ_AS_STRUCTURE, 0),
+            run(new NoteInput.Text("One\n" + line + "\nTwo"), place, "* a\n"),
+            line);
+      }
+    }
+    for (String line :
+        List.of(
+            "clock: [2024-01-02 Tue 08:00]",
+            "CLOCK: [2024-01-02 Tue]",
+            "The CLOCK: [2024-01-02 Tue 08:00]",
+            "CLOCK: [2024-01-02 Tue 08:00]--[2024-01-02 Tue 09:00] =>  1:00")) {
+      Preferences read = orgami.engine.Files.preferences(BODY);
+      OrgFile file = Harness.file(read, "* a\n");
+      NoteInput note = new NoteInput.Text("One\n" + line);
+      assertEquals(
+          "* a\n- Note taken on [2024-02-29 Thu 14:05] \\\\\n  One\n  " + line + "\n",
+          Replay.after(new AddNote(note), file, 0, read, NOW).text());
+    }
+  }
+
   /** Text with the shape of a planning or clock line is not one where a note is written. */
   @Test
   void aNoteDoesNotDateTheEntry() {

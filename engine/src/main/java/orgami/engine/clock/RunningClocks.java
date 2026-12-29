@@ -57,9 +57,8 @@ public final class RunningClocks {
   public static List<RunningClock> of(EntryInfo entry, int index) {
     SourceText source = entry.file().document().source();
     return clocks(entry).stream()
-        .filter(clock -> source.text(clock.span()).stripLeading().startsWith(WORD))
         .flatMap(clock ->
-            start(clock)
+            start(clock, source)
                 .map(start ->
                     new RunningClock(entry, index, clock.timestamp().orElseThrow().span(), start))
                 .stream())
@@ -71,9 +70,11 @@ public final class RunningClocks {
     return section.map(text -> Trees.all(text, Clock.class)).orElse(List.of());
   }
 
-  /** Returns the start of a line without anything else. */
-  private static Optional<LocalDateTime> start(Clock clock) {
-    if (clock.end().isPresent() || clock.duration().isPresent()) {
+  /** Returns when the clock of a line was started; nothing if it does not run. */
+  public static Optional<LocalDateTime> start(Clock clock, SourceText source) {
+    if (!source.text(clock.span()).stripLeading().startsWith(WORD)
+        || clock.end().isPresent()
+        || clock.duration().isPresent()) {
       return Optional.empty();
     }
     return clock

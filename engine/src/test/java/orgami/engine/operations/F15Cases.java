@@ -17,7 +17,7 @@ final class F15Cases implements FeatureCases {
     "* four",
     "- [ ] five",
     "SCHEDULED: <2024-01-02 Tue>",
-    "CLOCK: [2024-01-02 Tue 08:00]",
+    "CLOCK: [2024-01-02 Tue 08:00]--[2024-01-02 Tue 09:00] =>  1:00",
     ":Effort: 1:00",
     "- State \"WAIT\"       from \"TODO\"       [2024-01-02 Tue 08:00]",
     "\u6F22 \uD83D\uDE00\u00A0",
@@ -26,6 +26,7 @@ final class F15Cases implements FeatureCases {
     "#+begin_quote",
     "#+x: y",
     "a\rb",
+    "CLOCK: [2024-01-02 Tue 08:00]",
     "\uD83D"
   };
 
@@ -62,6 +63,7 @@ final class F15Cases implements FeatureCases {
                 \u00A0Text
                 """)),
         entry("note-body-orphan-end", Deviation.refuses(Refusal.LOG_READ_DIFFERENTLY)),
+        entry("note-clock-like-line", Deviation.refuses(Refusal.NOTE_READ_AS_STRUCTURE)),
         entry("note-drawer-named-end", Deviation.refuses(Refusal.INVALID_DRAWER_NAME)),
         entry("note-drawer-named-properties", Deviation.refuses(Refusal.INVALID_DRAWER_NAME)),
         entry("note-drawer-like-line", Deviation.refuses(Refusal.NOTE_READ_AS_STRUCTURE)),
