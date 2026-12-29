@@ -20,3 +20,5 @@ registerTool("fuzz", "orgami.orgcore.fuzz.FuzzMain", "Round-trip and tiling fuzz
     .configure {
         systemProperty("orgami.fuzz.directory", layout.buildDirectory.dir("fuzz").get().asFile.path)
     }
+
+registerTool("bench", "orgami.orgcore.bench.ParserBenchmark", "Parser benchmark (./og bench)")
