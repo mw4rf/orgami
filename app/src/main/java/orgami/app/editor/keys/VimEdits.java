@@ -1,6 +1,7 @@
 package orgami.app.editor.keys;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.keys.KillRing.Clip;
 import orgami.app.editor.text.TextDocument;
@@ -22,6 +23,21 @@ final class VimEdits {
     this.document = editor.document();
     this.text = text;
     this.register = register;
+  }
+
+  /**
+   * Replaces a range, and moves the cursor.
+   *
+   * @param cursor asked once the text is changed
+   * @return false if the editor does not make the edit; the cursor stays then
+   */
+  private boolean replace(
+      TextPoint start, TextPoint end, String replacement, Supplier<TextPoint> cursor) {
+    boolean done = editor.replace(start, end, replacement);
+    if (done) {
+      editor.moveTo(cursor.get());
+    }
+    return done;
   }
 
   /** Whole lines with those that their folds hide, and inside the text; others as they are. */
@@ -55,46 +71,41 @@ final class VimEdits {
       return false;
     }
     copy(range);
-    removeWithoutCopy(range);
-    return true;
+    return removeWithoutCopy(range);
   }
 
-  private void removeWithoutCopy(VimRange range) {
+  private boolean removeWithoutCopy(VimRange range) {
     editor.tellHidden(range.start(), range.end(), true);
     if (!range.lines()) {
-      editor.replace(range.start(), range.end(), "");
-      editor.moveTo(text.onCharacter(range.start()));
-      return;
+      return replace(range.start(), range.end(), "", () -> text.onCharacter(range.start()));
     }
     int first = range.start().line();
     int last = range.end().line();
-    if (last < document.lineCount() - 1) {
-      editor.replace(range.start(), new TextPoint(last + 1, 0), "");
-    } else {
-      TextPoint start = first == 0 ? TextPoint.START : document.endOf(first - 1);
-      editor.replace(start, document.endOf(last), "");
-    }
-    int line = Math.min(first, Lines.last(document));
-    editor.moveTo(text.firstText(Lines.header(document, line)));
+    boolean below = last < document.lineCount() - 1;
+    TextPoint start = below || first == 0 ? range.start() : document.endOf(first - 1);
+    TextPoint end = below ? new TextPoint(last + 1, 0) : document.endOf(last);
+    return replace(
+        start,
+        end,
+        "",
+        () -> text.firstText(Lines.header(document, Math.min(first, Lines.last(document)))));
   }
 
   /** Deletes what is to be typed again: of whole lines, one empty line stays. */
-  void clear(VimRange wanted) {
+  boolean clear(VimRange wanted) {
     VimRange range = complete(wanted);
     copy(range);
     TextPoint end = range.lines() ? document.endOf(range.end().line()) : range.end();
     editor.tellHidden(range.start(), end, true);
-    editor.replace(range.start(), end, "");
-    editor.moveTo(range.start());
+    return replace(range.start(), end, "", range::start);
   }
 
   /** Begins an empty line below the cursor and what its fold hides, or above it. */
-  void open(TextPoint cursor, boolean below) {
+  boolean open(TextPoint cursor, boolean below) {
     int line = below ? Lines.endOfFold(document, cursor.line()) + 1 : cursor.line();
     // Before the next line, not after this one, which so keeps its own line break.
     TextPoint at = line < document.lineCount() ? new TextPoint(line, 0) : document.end();
-    editor.replace(at, at, document.newLineAt(cursor.line()));
-    editor.moveTo(new TextPoint(line, 0));
+    return replace(at, at, document.newLineAt(cursor.line()), () -> new TextPoint(line, 0));
   }
 
   boolean replaceCharacters(TextPoint cursor, int count, String character) {
@@ -104,10 +115,9 @@ final class VimEdits {
     }
     boolean lineBreak = character.equals("\n");
     String replacement = lineBreak ? document.newLineAt(cursor.line()) : character.repeat(count);
-    editor.replace(cursor, end, replacement);
     TextPoint after = cursor.after(replacement);
-    editor.moveTo(lineBreak ? text.onCharacter(after) : text.before(after));
-    return true;
+    return replace(
+        cursor, end, replacement, () -> lineBreak ? text.onCharacter(after) : text.before(after));
   }
 
   /** Replaces every character of a range, but not the line breaks. */
@@ -131,7 +141,7 @@ final class VimEdits {
     if (last <= line || Lines.reveal(editor, line, last)) {
       return false;
     }
-    TextPoint at = cursor;
+    boolean joined = false;
     for (int i = line; i < last; i++) {
       String before = document.line(line);
       String next = document.line(line + 1);
@@ -141,11 +151,14 @@ final class VimEdits {
               && next.charAt(indentation) != ')'
               && !before.isEmpty()
               && !Character.isWhitespace(before.charAt(before.length() - 1));
-      at = document.endOf(line);
-      editor.replace(at, new TextPoint(line + 1, indentation), blank ? " " : "");
+      TextPoint at = document.endOf(line);
+      TextPoint end = new TextPoint(line + 1, indentation);
+      if (!replace(at, end, blank ? " " : "", () -> text.onCharacter(at))) {
+        break;
+      }
+      joined = true;
     }
-    editor.moveTo(text.onCharacter(at));
-    return true;
+    return joined;
   }
 
   /** Inserts the register after the cursor or before it; whole lines go below or above. */
@@ -155,33 +168,32 @@ final class VimEdits {
       return false;
     }
     String inserted = clip.get().text().repeat(count);
-    if (clip.get().lines()) {
-      putLines(after ? Lines.endOfFold(document, cursor.line()) + 1 : cursor.line(), inserted);
-    } else {
-      putCharacters(after ? text.after(cursor) : cursor, inserted);
-    }
-    return true;
+    return clip.get().lines()
+        ? putLines(after ? Lines.endOfFold(document, cursor.line()) + 1 : cursor.line(), inserted)
+        : putCharacters(after ? text.after(cursor) : cursor, inserted);
   }
 
-  private void putCharacters(TextPoint at, String inserted) {
+  private boolean putCharacters(TextPoint at, String inserted) {
     String own = Lines.own(document, inserted, at.line());
-    editor.replace(at, at, own);
-    editor.moveTo(inserted.contains("\n") ? text.onCharacter(at) : text.before(at.after(own)));
+    return replace(
+        at,
+        at,
+        own,
+        () -> inserted.contains("\n") ? text.onCharacter(at) : text.before(at.after(own)));
   }
 
-  private void putLines(int line, String inserted) {
+  private boolean putLines(int line, String inserted) {
     // As the line above, below which they go; or as the first one.
     int beside = Math.max(0, line - 1);
     String own = Lines.own(document, inserted, beside);
-    if (line < document.lineCount()) {
-      editor.replace(new TextPoint(line, 0), new TextPoint(line, 0), own);
-    } else {
+    TextPoint at = new TextPoint(line, 0);
+    if (line >= document.lineCount()) {
       // After a last line without a line break: the new last line has none either.
       String newLine = document.newLineAt(beside);
-      String moved = newLine + own.substring(0, own.length() - newLine.length());
-      editor.replace(document.end(), document.end(), moved);
+      own = newLine + own.substring(0, own.length() - newLine.length());
+      at = document.end();
     }
-    editor.moveTo(text.firstText(line));
+    return replace(at, at, own, () -> text.firstText(line));
   }
 
   /** Puts the register in place of a range, which goes in the register. */
@@ -199,16 +211,16 @@ final class VimEdits {
     TextPoint start = range.start();
     if (range.lines()) {
       String lines = clip.get().lines() ? own.substring(0, own.length() - newLine.length()) : own;
-      editor.replace(start, document.endOf(range.end().line()), lines);
-      editor.moveTo(text.firstText(start.line()));
-    } else if (clip.get().lines()) {
-      editor.replace(start, range.end(), newLine + own);
-      editor.moveTo(text.firstText(start.line() + 1));
-    } else {
-      editor.replace(start, range.end(), own);
-      TextPoint end = start.after(own);
-      editor.moveTo(own.contains("\n") || own.isEmpty() ? start : text.before(end));
+      TextPoint end = document.endOf(range.end().line());
+      return replace(start, end, lines, () -> text.firstText(start.line()));
     }
-    return true;
+    if (clip.get().lines()) {
+      return replace(start, range.end(), newLine + own, () -> text.firstText(start.line() + 1));
+    }
+    return replace(
+        start,
+        range.end(),
+        own,
+        () -> own.contains("\n") || own.isEmpty() ? start : text.before(start.after(own)));
   }
 }

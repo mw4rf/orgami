@@ -643,10 +643,7 @@ final class VimProfile extends Profile {
   }
 
   private boolean clear(VimRange range) {
-    if (range != null) {
-      edits.clear(range);
-    }
-    return range != null;
+    return range != null && edits.clear(range);
   }
 
   // Changes
@@ -751,7 +748,9 @@ final class VimProfile extends Profile {
   private void repeatTyped(Insertion typing) {
     if (typing.again() != null && !typing.typed().isEmpty()) {
       for (int i = 1; i < typing.count(); i++) {
-        typing.again().at(caret(), 0);
+        if (!typing.again().at(caret(), 0)) {
+          return;
+        }
         insertText(typing.typed());
       }
     }
@@ -759,8 +758,9 @@ final class VimProfile extends Profile {
 
   private void insertText(String typed) {
     TextPoint at = caret();
-    editor.replace(at, at, typed);
-    editor.moveTo(at.after(typed));
+    if (editor.replace(at, at, typed)) {
+      editor.moveTo(at.after(typed));
+    }
   }
 
   /** The cursor goes back on the last character that was typed. */
@@ -779,8 +779,7 @@ final class VimProfile extends Profile {
   }
 
   private boolean open(TextPoint at, boolean below) {
-    edits.open(at, below);
-    return true;
+    return edits.open(at, below);
   }
 
   // Search and the line of commands

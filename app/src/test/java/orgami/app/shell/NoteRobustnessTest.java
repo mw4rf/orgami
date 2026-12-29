@@ -38,6 +38,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -556,6 +557,93 @@ class NoteRobustnessTest {
     note.assertFile("* a\nz\nx\ry\n");
   }
 
+  /** A text that ends with a carriage return would make a line break of the line feed after it. */
+  @ParameterizedTest
+  @EnumSource
+  void aTextThatEndsWithACarriageReturnIsNotPutBeforeALineFeed(Keymap keymap) {
+    for (String file : List.of("* a\nx\ry\nzz\nq\n", "* a\r\nx\ry\nzz\nq\r\n")) {
+      if (note != null) {
+        note.close();
+      }
+      open(file, keymap(keymap), Extent.WHOLE_FILE);
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 0)));
+      switch (keymap) {
+        case MACOS, EMACS -> {
+          HeadlessFx.run(() -> note.control().select(new TextPoint(1, 0), new TextPoint(1, 2)));
+          if (keymap == Keymap.EMACS) {
+            keys("M-w");
+          } else {
+            HeadlessFx.run(() -> note.control().copy());
+          }
+        }
+        case VIM -> keys("v l y");
+      }
+      putBack(keymap, 2);
+      assertEquals(visible(file), visible(note.text()));
+      assertEquals(note.messages.text("editor.return.refused"), told());
+      assertFalse(isModified());
+
+      // Inside the line it is made: the clipboard does have the carriage return.
+      putBack(keymap, 1);
+      assertEquals(visible(file.replace("zz", "zx\rz")), visible(note.text()));
+      undo();
+      assertEquals(visible(file), visible(note.text()));
+      assertEquals(visible(file), visible(file()));
+    }
+  }
+
+  private void putBack(Keymap keymap, int column) {
+    // Vim puts it after the character that the cursor is on.
+    int at = keymap == Keymap.VIM ? column - 1 : column;
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(2, at)));
+    switch (keymap) {
+      case MACOS -> HeadlessFx.run(() -> note.control().paste());
+      case EMACS -> keys("C-y");
+      case VIM -> keys("p");
+    }
+  }
+
+  /** The text, the caret and the mode are as before: what is typed next goes where it was to go. */
+  @ParameterizedTest
+  @CsvSource({
+    "VIM, r RET, 2, 1",
+    "VIM, x, 2, 1",
+    "VIM, c l, 2, 1",
+    "VIM, c w, 2, 1",
+    "VIM, d l, 2, 1",
+    "VIM, v d, 2, 1",
+    "VIM, o, 5, 0",
+    "VIM, 3 o, 5, 0",
+    "VIM, p, 5, 0",
+    "EMACS, C-t, 2, 1",
+    "EMACS, C-t, 2, 2",
+    "EMACS, C-o, 2, 1",
+    "EMACS, C-k, 2, 1"
+  })
+  void aCommandOfTheKeysThatIsRefusedLeavesAllAsItWas(
+      Keymap keymap, String names, int line, int column) {
+    // The last line ends the text after a carriage return.
+    String file = "* a\nb\n\ry\nz\nq\n\r";
+    open(file, keymap(keymap), Extent.WHOLE_FILE);
+    if (names.equals("p")) {
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(3, 0)));
+      keys("y y");
+    }
+    TextPoint at = new TextPoint(line, column);
+    HeadlessFx.run(() -> note.control().moveTo(at));
+    keys(names);
+    assertEquals(visible(file), visible(note.text()));
+    assertEquals(note.messages.text("editor.return.refused"), told());
+    assertEquals(at, NoteWindow.fx(() -> note.control().selection().caret()));
+    assertFalse(isModified());
+    if (keymap == Keymap.VIM) {
+      // Still in normal mode: x is a command.
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 0)));
+      keys("x");
+      assertEquals(visible(file.replace("b", "")), visible(note.text()));
+    }
+  }
+
   private static String visible(String text) {
     return text.replace("\r", "[CR]").replace("\n", "[LF]");
   }
@@ -700,6 +788,39 @@ class NoteRobustnessTest {
       }
     }
     assertEquals(List.of(), refused);
+  }
+
+  /** The last line has no break: the one that it gets is a line feed, whatever is above it. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "- a\n- b|>/M-RET/- a\n- b\n- ",
+        "1. a\n2. b|>/M-RET/1. a\n2. b\n3. ",
+        "| a |\n| b|> |/TAB/| a |\n| b |\n|   |",
+        "- a|>\n- b/M-Down/- b\n- a",
+        "- a\n- b|>/M-Up/- b\n- a",
+        "| a|> |\n| b |/M-Down/| b |\n| a |",
+        "* a|>\n* b/M-Down/* b\n* a"
+      })
+  void aLineBelowALastOneWithoutABreakIsOneOfItsOwn(String sample) {
+    String[] parts = sample.split("/");
+    for (String first : List.of("\n", "\r\n")) {
+      if (note != null) {
+        note.close();
+      }
+      // The breaks of the file: the other kind, then the one above the last line.
+      String head = "* h" + (first.equals("\n") ? "\r\n" : "\n");
+      String text = head + parts[0].replace("\n", first);
+      open(text.replace(CARET, ""), "", Extent.WHOLE_FILE);
+      HeadlessFx.run(() -> note.control().moveTo(note.control().document().pointAt(caret(text))));
+      keys(parts[1]);
+      int second = parts[2].indexOf('\n') + 1;
+      String wanted =
+          head + parts[2].substring(0, second).replace("\n", first) + parts[2].substring(second);
+      assertEquals(visible(wanted), visible(note.text().replaceFirst("\n$", "")));
+      save();
+      assertEquals(visible(wanted + "\n"), visible(file()));
+    }
   }
 
   /** The lines above and below a change end as before, and the breaks between stay in order. */
@@ -1458,6 +1579,39 @@ class NoteRobustnessTest {
     assertEquals(FOLDED.replace("** b", "** bê"), note.text());
     save();
     note.assertFile(FOLDED.replace("** b", "** bê"));
+  }
+
+  /** Its line breaks are those of the line it goes in; a carriage return alone is one of them. */
+  @ParameterizedTest
+  @ValueSource(strings = {"unix", "windows", "mixed"})
+  void whatIsComposedHasTheLineBreaksOfItsLine(String kind) {
+    String file = style("* a\nbc\nde\nf\n", kind);
+    for (int line : new int[] {1, 2}) {
+      if (note != null) {
+        note.close();
+      }
+      open(file, "", Extent.WHOLE_FILE);
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(line, 1)));
+      compose("p", "");
+      compose("", "p\r\nq\rr\ns\r");
+      String own = NoteWindow.fx(() -> note.control().document().newLineAt(line));
+      String old = line == 1 ? "bc" : "de";
+      String wanted =
+          file.replace(
+              old, old.charAt(0) + "p" + own + "q" + own + "r" + own + "s" + own + old.charAt(1));
+      assertEquals(visible(wanted), visible(note.text()));
+      save();
+      assertEquals(visible(wanted), visible(file()));
+
+      // At the end of a line too, a carriage return makes a line and no half of a break.
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(0, 3)));
+      compose("", "\r");
+      String first = NoteWindow.fx(() -> note.control().document().newLineAt(0));
+      String more = wanted.replaceFirst("\\* a", "* a" + first);
+      assertEquals(visible(more), visible(note.text()));
+      save();
+      assertEquals(visible(more), visible(file()));
+    }
   }
 
   @Test

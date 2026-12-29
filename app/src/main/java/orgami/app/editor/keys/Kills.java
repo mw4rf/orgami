@@ -164,13 +164,14 @@ final class Kills {
 
   private void exchange(int line, int start, int end, int otherStart, int otherEnd) {
     String text = document.line(line);
-    editor.replace(
-        new TextPoint(line, start),
-        new TextPoint(line, otherEnd),
+    String exchanged =
         text.substring(otherStart, otherEnd)
             + text.substring(end, otherStart)
-            + text.substring(start, end));
-    editor.moveTo(new TextPoint(line, otherEnd));
+            + text.substring(start, end);
+    TextPoint after = new TextPoint(line, otherEnd);
+    if (editor.replace(new TextPoint(line, start), after, exchanged)) {
+      editor.moveTo(after);
+    }
   }
 
   /** Breaks the line and leaves the caret before the break. */
@@ -179,8 +180,9 @@ final class Kills {
       Selection selection = editor.selection();
       editor.tellHidden(selection.start(), selection.end(), true);
       String newLine = document.newLineAt(selection.start().line());
-      editor.replace(selection.start(), selection.end(), newLine);
-      editor.moveTo(selection.start());
+      if (editor.replace(selection.start(), selection.end(), newLine)) {
+        editor.moveTo(selection.start());
+      }
     }
   }
 }
