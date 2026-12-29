@@ -384,3 +384,18 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `cookie-recursive-from-below` | F17 | COOKIE_DATA recursive on the top entry, state changed two levels below: every level up to it is updated. |
 | `cookie-recursive-stops-at-owner` | F17 | The update stops at the entry that holds COOKIE_DATA. |
 | `cookie-unchanged-value-keeps-tags` | F17 | A cookie whose value does not change leaves the headline of the parent alone, badly aligned tags included. |
+| `cut-middle` | F20 | Without blank lines: the entry with its children, nothing else. |
+| `cut-blank-lines` | F20 | Blank lines after the entry go with it, those before stay. |
+| `cut-last` | F20 | The last entry of a file: the blank line before it stays at the end of the file. |
+| `cut-last-no-final-newline` | F20 | The last entry of a file without final newline. |
+| `cut-only` | F20 | The only entry: the file becomes empty. |
+| `cut-only-after-preamble` | F20 | The only entry after text of the file. |
+| `cut-parent-cookie` | F20 | The statistics cookie of the parent is not updated. |
+| `cut-last-child` | F20 | The blank line after the last child goes with it, although it separates the parent from the next entry. |
+| `cut-trailing-spaces-lines` | F20 | Lines of white space count as blank lines: those after the entry go, those before stay. |
+| `cut-prefix-two` | F20 | A prefix argument of 2 removes the next sibling too. |
+| `cut-crlf` | F20 | CRLF line endings. |
+| `cut-byte-order-mark` | F20 | The byte order mark stays when the first entry goes. |
+| `cut-hostile-block` | F20 | An unescaped star at the start of a line in a block is a headline: the entry ends there and the block is cut in two. |
+| `cut-hostile-comma-block` | F20 | Lines that start with an escaped star in a block belong to the entry. |
+| `cut-deeper-child-first` | F20 | Children that skip a level go with the entry. |
