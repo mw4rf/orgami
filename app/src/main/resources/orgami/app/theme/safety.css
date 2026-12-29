@@ -56,3 +56,145 @@
     -fx-font-size: 0.923em;
     -fx-text-fill: -og-text-secondary;
 }
+
+/* ---- Differences -------------------------------------------------------------------------- */
+
+.diff-view {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-padding: 1px;
+    -fx-min-height: 120px;
+}
+
+.diff-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 4px 0 4px 0;
+}
+
+.diff-line {
+    -og-tint: transparent;
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 0 0 0 4px;
+    -fx-padding: 1px 8px 1px 8px;
+}
+
+.diff-line:added { -og-tint: -og-green; }
+.diff-line:removed { -og-tint: -og-red; }
+
+.diff-line:filled:selected {
+    -fx-background-color: -og-tint, -og-hover;
+}
+
+.diff-list:focus-visible .diff-line:filled:selected {
+    -fx-background-color: -og-tint, -og-selected;
+}
+
+.diff-line .label {
+    -fx-font-family: "Menlo", "monospace";
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text;
+}
+
+.diff-line .diff-number {
+    -fx-pref-width: 4em;
+    -fx-alignment: baseline-right;
+    -fx-text-fill: -og-text-faint;
+}
+
+.diff-line .diff-sign {
+    -fx-pref-width: 2.4em;
+    -fx-alignment: baseline-center;
+    -fx-font-weight: bold;
+}
+
+.diff-line:added .diff-sign, .diff-line:removed .diff-sign {
+    -fx-text-fill: -og-tint;
+}
+
+.diff-line .diff-end {
+    -fx-padding: 0 0 0 8px;
+    -fx-text-fill: -og-text-faint;
+}
+
+.diff-line:gap {
+    -fx-padding: 6px 8px 6px 8px;
+}
+
+.diff-line:gap .diff-text {
+    -fx-font-family: "System";
+    -fx-text-fill: -og-text-faint;
+}
+
+.diff-instead {
+    -fx-padding: 24px;
+    -fx-text-fill: -og-text-secondary;
+    -fx-text-alignment: center;
+}
+
+/* ---- Sheets of a change and of the backups ------------------------------------------------ */
+
+.wide-sheet {
+    -fx-pref-width: 820px;
+    -fx-max-width: 820px;
+    -fx-pref-height: 620px;
+    -fx-max-height: 620px;
+}
+
+.change-facts, .change-place {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.change-place {
+    -fx-padding: 6px 0 0 0;
+}
+
+.change-remark {
+    -fx-text-fill: -og-text;
+}
+
+.refusal-text {
+    -fx-text-fill: -og-red;
+}
+
+.backup-panes {
+    -fx-spacing: 12px;
+}
+
+.backup-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-pref-width: 250px;
+}
+
+.backup {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-padding: 6px 10px 7px 10px;
+}
+
+.backup:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.backup:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.backup-list:focus-visible .backup:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+}
+
+.backup-time {
+    -fx-text-fill: -og-text;
+}
+
+.backup-detail {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+}
