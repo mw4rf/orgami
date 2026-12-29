@@ -1,0 +1,162 @@
+package orgami.store;
+
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
+
+/**
+ * Finds the files of a workspace, without reading them.
+ *
+ * <p>Symbolic links are followed, to files and to directories. Each real directory is visited once
+ * and each real file is found once, so that a cycle ends and no file is loaded under two names. The
+ * name without link wins; among links, the first one in the order of the roots and names.
+ */
+final class WorkspaceScanner {
+  /**
+   * What a scan found.
+   *
+   * @param files the description of the real file, links resolved, by path under a root
+   */
+  record Scan(SortedMap<Path, FileStat> files, List<ScanProblem> problems) {}
+
+  /** A directory to visit, by the path it is reached by. */
+  private record Place(Path root, Path path) {}
+
+  /** A directory to visit, and where it is with its links resolved. */
+  private record Visit(Path path, Path real) {}
+
+  private final FileOps ops;
+  private final List<Path> roots;
+  private final PathPatterns include;
+  private final PathPatterns exclude;
+  private final PathPatterns archives;
+
+  WorkspaceScanner(FileOps ops, WorkspaceSettings settings) {
+    this.ops = ops;
+    this.roots = settings.roots();
+    this.include = new PathPatterns(settings.include());
+    this.exclude = new PathPatterns(settings.exclude());
+    this.archives = new PathPatterns(settings.archives());
+  }
+
+  Scan scan() {
+    return new Run().scan();
+  }
+
+  private final class Run {
+    private final SortedMap<Path, FileStat> files = new TreeMap<>();
+    private final List<ScanProblem> problems = new ArrayList<>();
+    private final Set<Path> realRoots = new HashSet<>();
+    private final Set<Path> visited = new HashSet<>();
+    private final Set<Path> realFiles = new HashSet<>();
+    private final Deque<Place> links = new ArrayDeque<>();
+
+    private Scan scan() {
+      List<Place> found = new ArrayList<>();
+      for (Path root : roots) {
+        try {
+          realRoots.add(ops.realPath(root));
+          found.add(new Place(root, root));
+        } catch (FileOpsException e) {
+          problems.add(
+              new ScanProblem(
+                  root,
+                  e.kind() == FileOpsException.Kind.NOT_FOUND
+                      ? ScanProblem.Kind.MISSING_ROOT
+                      : ScanProblem.Kind.UNREADABLE,
+                  e.getMessage()));
+        }
+      }
+      for (Place root : found) {
+        attempt(root.path(), () -> visitTree(root, ops.realPath(root.path())));
+      }
+      // After every directory reached without a link, so that names without link win.
+      while (!links.isEmpty()) {
+        Place link = links.remove();
+        attempt(link.path(), () -> follow(link));
+      }
+      return new Scan(files, List.copyOf(problems));
+    }
+
+    private void visitTree(Place top, Path realTop) {
+      Deque<Visit> open = new ArrayDeque<>();
+      open.push(new Visit(top.path(), realTop));
+      while (!open.isEmpty()) {
+        Visit directory = open.pop();
+        if (!visited.add(directory.real())) {
+          continue;
+        }
+        attempt(
+            directory.path(),
+            () -> {
+              for (Path path : ops.list(directory.path())) {
+                Place place = new Place(top.root(), path);
+                Path real = directory.real().resolve(path.getFileName());
+                if (!isExcluded(place)) {
+                  attempt(path, () -> visitName(place, real, open));
+                }
+              }
+            });
+      }
+    }
+
+    private void visitName(Place place, Path real, Deque<Visit> open) throws FileOpsException {
+      FileStat stat = ops.stat(place.path());
+      switch (stat.type()) {
+        case FILE -> addFile(place, real, stat);
+        case DIRECTORY -> open.push(new Visit(place.path(), real));
+        case SYMBOLIC_LINK -> links.add(place);
+        case OTHER -> {}
+      }
+    }
+
+    private boolean isExcluded(Place place) {
+      return exclude.match(place.root().relativize(place.path()))
+          || TempFileName.matches(place.path());
+    }
+
+    private void addFile(Place place, Path real, FileStat stat) {
+      Path relative = place.root().relativize(place.path());
+      if ((include.match(relative) || archives.match(relative)) && realFiles.add(real)) {
+        files.put(place.path(), stat);
+      }
+    }
+
+    private void follow(Place link) throws FileOpsException {
+      Path real = ops.realPath(link.path());
+      FileStat stat = ops.stat(real);
+      if (stat.type() == FileStat.Type.FILE) {
+        addFile(link, real, stat);
+      } else if (stat.type() == FileStat.Type.DIRECTORY && !visited.contains(real)) {
+        // It would bring in everything beside the root, a home directory for example.
+        if (realRoots.stream().anyMatch(root -> root.startsWith(real))) {
+          problems.add(
+              new ScanProblem(link.path(), ScanProblem.Kind.LINK_TO_PARENT, "leads to " + real));
+        } else {
+          visitTree(link, real);
+        }
+      }
+    }
+
+    private interface Step {
+      void run() throws FileOpsException;
+    }
+
+    /** What is gone, or never was, is no problem: a lock file of Emacs is a dangling link. */
+    private void attempt(Path path, Step step) {
+      try {
+        step.run();
+      } catch (FileOpsException e) {
+        if (e.kind() != FileOpsException.Kind.NOT_FOUND) {
+          problems.add(new ScanProblem(path, ScanProblem.Kind.UNREADABLE, e.getMessage()));
+        }
+      }
+    }
+  }
+}
