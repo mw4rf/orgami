@@ -4,7 +4,7 @@ import java.util.List;
 import orgami.orgcore.tree.Document;
 
 /** What the {@link Gate} says of a change. */
-sealed interface GateVerdict {
+public sealed interface GateVerdict {
   /**
    * Every check passed.
    *

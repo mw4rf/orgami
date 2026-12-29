@@ -15,9 +15,9 @@ import orgami.orgcore.tree.Document;
  * @param after the new text, as it would be written
  * @param target what was located in {@code before}, by the caller and not by the operation
  */
-record GateInput(
+public record GateInput(
     Document before, SyntaxSettings settings, EditPlan plan, SourceText after, GateTarget target) {
-  GateInput {
+  public GateInput {
     Objects.requireNonNull(before);
     Objects.requireNonNull(settings);
     Objects.requireNonNull(plan);

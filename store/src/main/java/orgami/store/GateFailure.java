@@ -6,9 +6,9 @@ package orgami.store;
  * @param reason what is wrong
  * @param offset where, in UTF-16 units, in the text that the reason names
  */
-record GateFailure(Reason reason, int offset) {
+public record GateFailure(Reason reason, int offset) {
   /** The checks of plan/SAFETY.md §4. */
-  enum Check {
+  public enum Check {
     G1_CONTAINMENT,
     G2_REPARSE,
     G3_OUTSIDE_IDENTITY,
@@ -20,13 +20,13 @@ record GateFailure(Reason reason, int offset) {
   }
 
   /** The text that an offset is in. */
-  enum Side {
+  public enum Side {
     BEFORE,
     AFTER
   }
 
   /** What can be wrong. */
-  enum Reason {
+  public enum Reason {
     /** A region is not in the part of the document that it names. */
     REGION_NOT_IN_SCOPE(Check.G1_CONTAINMENT, Side.BEFORE),
     /** An edit goes beyond the regions. */
@@ -124,13 +124,13 @@ record GateFailure(Reason reason, int offset) {
     }
   }
 
-  GateFailure {
+  public GateFailure {
     if (offset < 0) {
       throw new IllegalArgumentException("not an offset: " + offset);
     }
   }
 
-  Check check() {
+  public Check check() {
     return reason.check();
   }
 }

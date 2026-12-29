@@ -45,7 +45,7 @@ import orgami.orgcore.tree.Tiling;
  * <p>Every check runs and every failure is returned. G3, G4, G7 and G8 compare documents, so they
  * are left out when G2 has refused the new one.
  */
-final class Gate {
+public final class Gate {
   private static final String BYTE_ORDER_MARK_CHARACTER = "\uFEFF";
 
   private final BiFunction<SourceText, SyntaxSettings, Document> parser;
@@ -56,7 +56,7 @@ final class Gate {
    * @param maxBytes the size above which a file is read-only (plan/SAFETY.md §9): a change must not
    *     lead there
    */
-  Gate(long maxBytes) {
+  public Gate(long maxBytes) {
     this(OrgParser::parse, Utf8::encode, maxBytes);
   }
 
@@ -70,7 +70,7 @@ final class Gate {
     this.maxBytes = maxBytes;
   }
 
-  GateVerdict check(GateInput input) {
+  public GateVerdict check(GateInput input) {
     EditPlan plan = input.plan();
     SourceText before = input.before().source();
     SourceText after = input.after();

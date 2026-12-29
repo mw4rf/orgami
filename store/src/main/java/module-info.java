@@ -1,3 +1,5 @@
 module orgami.store {
-  requires orgami.orgcore;
+  requires transitive orgami.orgcore;
+
+  exports orgami.store;
 }

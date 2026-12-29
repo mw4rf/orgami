@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /** The entry that a change is for, as it was located in the old text (plan/SAFETY.md §5). */
-sealed interface GateTarget {
+public sealed interface GateTarget {
   /**
    * No entry was designated: a text before the first headline, an entry added at the top level, or
    * a change of every entry. Only for operations that the user does not start from an entry.
