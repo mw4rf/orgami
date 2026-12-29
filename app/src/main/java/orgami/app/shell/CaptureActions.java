@@ -82,6 +82,9 @@ final class CaptureActions {
 
   private boolean writing;
 
+  /** Whether the files or the preferences have changed since the write under way began. */
+  private boolean outdated;
+
   /** Why the last wish was refused; it stays in sight until the user does something about it. */
   private Optional<String> refused = Optional.empty();
 
@@ -262,7 +265,11 @@ final class CaptureActions {
 
   /** Reads the form and rehearses it; at most one rehearsal is under way. */
   private void changed(Wish wanted) {
-    if (!open || writing) {
+    if (!open) {
+      return;
+    }
+    if (writing) {
+      outdated = true;
       return;
     }
     wish = wanted;
@@ -357,6 +364,7 @@ final class CaptureActions {
 
   private void write(Capture.Ready ready) {
     writing = true;
+    outdated = false;
     sheet.setWaiting(true);
     Optional<CapturePlace> chosen = sheet.chosenPlace();
     writer.write(
@@ -380,6 +388,10 @@ final class CaptureActions {
             refused = text(outcome);
             sheet.explain(refused);
             sheet.requestFocus();
+            if (outdated) {
+              // The lines in sight are those of before.
+              changed();
+            }
           }
         });
   }
