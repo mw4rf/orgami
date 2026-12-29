@@ -34,6 +34,7 @@ import orgami.app.command.CommandId;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
 import orgami.app.note.LinkSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
@@ -728,13 +729,18 @@ class NoteLinksTest {
     note.assertFile(text);
   }
 
+  private List<Banner> banners() {
+    return NoteWindow.fx(() -> note.window.banners().banners());
+  }
+
   @Test
   void aRefusedIdentifierMakesNoLink() {
     WritePolicy.Reason held = new WritePolicy.Reason("test.held", "", Optional.empty());
+    var holds = new java.util.concurrent.atomic.AtomicBoolean(true);
     files.policy =
         _ ->
             (path, _) ->
-                path.equals(other)
+                holds.get() && path.equals(other)
                     ? new WritePolicy.Answer.Refuse(List.of(held))
                     : new WritePolicy.Answer.Allow();
     open("* One\nSee .\n", "[ids]\nlink_with_id = true\n");
@@ -747,6 +753,25 @@ class NoteLinksTest {
         told().startsWith(note.messages.text("editor.link.no-identifier", "").strip()), "reason");
     assertEquals("* One\nSee .\n", note.text());
     assertEquals(OTHER, files.read(other));
+
+    // The banner is the one of any change that is refused: it names the file and the entry.
+    HeadlessFx.waitUntil("banner", () -> banners().size() == 1);
+    Banner banner = banners().getFirst();
+    assertEquals(Banner.Tone.REFUSAL, banner.tone());
+    assertEquals(note.messages.text("write.refused.title", "sub/b.org"), banner.title());
+    assertEquals(Banner.Subject.Kind.WRITE, banner.subject().kind());
+    assertEquals("ensure-id", banner.subject().concern().operation());
+    assertEquals(
+        List.of("Pine"),
+        banner.subject().concern().entries().stream()
+            .map(one -> one.entry().info().title())
+            .toList());
+    assertTrue(banner.about().contains("Pine"));
+
+    holds.set(false);
+    link("pine");
+    HeadlessFx.waitUntil("linked", () -> note.text().contains("[[id:"));
+    HeadlessFx.waitUntil("settled", () -> banners().isEmpty());
   }
 
   @Test

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import orgami.app.model.FileNames;
 import orgami.app.session.WorkspaceContent;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.links.LinkWriter;
@@ -15,11 +16,6 @@ public final class PlaceNames {
 
   private PlaceNames() {}
 
-  /** Returns the path of a file from its folder of the workspace. */
-  public static String path(Path file, WorkspaceContent content) {
-    return content.root(file).map(root -> root.relativize(file)).orElse(file).toString();
-  }
-
   /** Returns the title of an entry, with what is shown of its links, or that of a file. */
   public static String name(Path file, Optional<EntryInfo> entry, WorkspaceContent content) {
     return entry
@@ -28,9 +24,9 @@ public final class PlaceNames {
         .orElseGet(() -> file.getFileName().toString());
   }
 
-  /** Returns the path of a file, then the titles above an entry. */
+  /** Returns the name of a file, then the titles above an entry. */
   public static String place(Path file, Optional<EntryInfo> entry, WorkspaceContent content) {
-    List<String> steps = new ArrayList<>(List.of(path(file, content)));
+    List<String> steps = new ArrayList<>(List.of(FileNames.of(content.roots(), file)));
     entry.ifPresent(one -> steps.addAll(one.outlinePath()));
     return join(steps);
   }

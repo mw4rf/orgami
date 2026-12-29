@@ -305,29 +305,32 @@ final class LinkActions implements LinkCommands {
       place.leave(messages.text("editor.link.save-first"));
       return;
     }
-    session
-        .writer()
-        .save(
-            link.file(),
-            requests ->
-                link.entry()
-                    .map(SelectedEntry::new)
-                    .map(entry ->
-                        requests.onEntry(
-                            link.operation(),
-                            link.file(),
-                            EntryRef.captureByContent(entry.file().document(), entry.index())))
-                    .orElseGet(() -> requests.onFile(link.operation(), link.file())),
-            outcome -> {
-              if (outcome instanceof Outcome.Finished finished
-                  && finished.result() instanceof WriteResult.Written) {
-                place.insert(link.text());
-              } else if (outcome instanceof Outcome.Rehearsed && outcome.goesOn()) {
-                place.leave(messages.text("editor.link.dry-run"));
-                actions.tell(outcome);
-              } else {
-                place.leave(messages.text("editor.link.no-identifier", actions.reason(outcome)));
-              }
-            });
+    var writer = session.writer();
+    writer.save(
+        link.file(),
+        requests ->
+            link.entry()
+                .map(SelectedEntry::new)
+                .map(entry ->
+                    requests.onEntry(
+                        link.operation(),
+                        link.file(),
+                        EntryRef.captureByContent(entry.file().document(), entry.index())))
+                .orElseGet(() -> requests.onFile(link.operation(), link.file())),
+        outcome -> {
+          // The entry is the one of another file, maybe: the banner names it.
+          writer.concerning(
+              link.operation().name(),
+              link.entry().map(SelectedEntry::new).stream().toList(),
+              concern -> actions.tell(outcome, concern));
+          if (outcome instanceof Outcome.Finished finished
+              && finished.result() instanceof WriteResult.Written) {
+            place.insert(link.text());
+          } else if (outcome instanceof Outcome.Rehearsed && outcome.goesOn()) {
+            place.leave(messages.text("editor.link.dry-run"));
+          } else {
+            place.leave(messages.text("editor.link.no-identifier", actions.reason(outcome)));
+          }
+        });
   }
 }
