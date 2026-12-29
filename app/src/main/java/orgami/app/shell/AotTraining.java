@@ -26,6 +26,7 @@ import orgami.app.editor.EditorControl;
 import orgami.app.editor.org.OrgMode;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Filter;
+import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
@@ -51,8 +52,8 @@ final class AotTraining {
 
   /**
    * The directory of the run, prepared by the build: {@code data} with the preferences, {@code
-   * workspace} with the Org files. The preferences designate no other place: the workspace replaces
-   * their folders, and their {@code ~} is {@link #home}.
+   * home} in place of the home directory of the user, with the Org files in {@code home/org}. The
+   * preferences name that folder {@code ~/org}, and the run fails if anything else is opened.
    */
   record Area(Path directory) {
     /**
@@ -66,7 +67,7 @@ final class AotTraining {
       if (!Files.isDirectory(area.workspace())
           || !Files.isRegularFile(area.data().resolve("preferences.toml"))) {
         throw new IllegalArgumentException(
-            "Not the directory of a training run, which has workspace/ and data/preferences.toml: "
+            "Not the directory of a training run, which has home/org/ and data/preferences.toml: "
                 + area.directory());
       }
       return area;
@@ -77,13 +78,19 @@ final class AotTraining {
       return directory.resolve("data");
     }
 
+    /** The folder of the Org files. */
     Path workspace() {
-      return directory.resolve("workspace");
+      return home().resolve("org");
     }
 
-    /** In place of the home directory of the user; need not exist. */
+    /** What {@code ~} stands for. */
     Path home() {
       return directory.resolve("home");
+    }
+
+    /** What the session of the run takes from the machine: no place outside the directory. */
+    Environment environment() {
+      return Environment.of(data(), home(), Optional.empty());
     }
   }
 
@@ -94,6 +101,7 @@ final class AotTraining {
    */
   private record Step(String name, Runnable start, BooleanSupplier done) {}
 
+  private final Path workspace;
   private final MainWindow window;
   private final Session session;
   private final Workbench workbench;
@@ -107,12 +115,17 @@ final class AotTraining {
 
   private boolean ended;
 
+  /**
+   * @param workspace the only folder that the session may have open
+   */
   AotTraining(
+      Path workspace,
       MainWindow window,
       Session session,
       Workbench workbench,
       Background background,
       Messages messages) {
+    this.workspace = workspace;
     this.window = window;
     this.session = session;
     this.workbench = workbench;
@@ -163,6 +176,10 @@ final class AotTraining {
         // The state describes itself by counts.
         fail(step.name() + " failed, " + state);
       } else if (step.done().getAsBoolean()) {
+        if (!state.content().roots().equals(List.of(workspace))) {
+          fail(step.name() + " has another folder open than that of the run");
+          return;
+        }
         SmokeCheck.onNextFrame(window.stage(), () -> next(rest, end));
       } else {
         look.playFromStart();

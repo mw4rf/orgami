@@ -534,12 +534,12 @@ val appImage = tasks.register("appImage") {
         val cache = image.resolve("Contents/app/$cacheName")
         val options = config.readText().trimEnd()
 
-        // All that the run reads and writes is in this directory, a new copy each time. The home
-        // directory is given too, although the application does not ask for it in this mode.
+        // All that the run reads and writes is in this directory, a new copy each time. The JVM
+        // gets a home directory which does not exist: a run that asked for it would find no files.
         val area = temporaryDir.resolve("run")
         tools.files.sync { from(tasks.named("trainingInput")); into(area) }
         // Training goes through the launcher, so it has the JVM options of the launcher.
-        val toolOptions = listOf("-XX:AOTCacheOutput=${cache.path}", "-Duser.home=$area/home")
+        val toolOptions = listOf("-XX:AOTCacheOutput=${cache.path}", "-Duser.home=$area/user")
         val training = output(
             listOf(launcher, "--aot-training", area.path),
             mapOf("JAVA_TOOL_OPTIONS" to toolOptions.joinToString(" ") { "\"$it\"" }),

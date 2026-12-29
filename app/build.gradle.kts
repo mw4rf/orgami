@@ -267,7 +267,8 @@ val trainingInput = tasks.register("trainingInput") {
         val root = output.get().asFile
         copy.files.delete { delete(root) }
         copy.files.copy { from(demo.file("preferences.toml")); into(root.resolve("data")) }
-        copy.files.copy { from(demo.file("demo.org")); into(root.resolve("workspace/agenda")) }
+        copy.files.copy { from(demo.file("demo.org")); into(root.resolve("home/org/agenda")) }
+        // The preferences name the folder ~/org: the run must find it here, in its own home.
         // The calendars show the days around today, of which the demonstration knows nothing.
         val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd EEE", Locale.US)
         val entries = (-3L..3L).joinToString("") { day ->
@@ -281,7 +282,7 @@ val trainingInput = tasks.register("trainingInput") {
             DEADLINE: <$date>
             """.trimIndent() + "\n"
         }
-        root.resolve("workspace/agenda/days.org").writeText(entries)
+        root.resolve("home/org/agenda/days.org").writeText(entries)
     }
 }
 
@@ -316,7 +317,7 @@ abstract class TrainingCheck : JavaExec() {
         val temporary = root.resolve("tmp")
         listOf(user, temporary).forEach { it.mkdirs() }
         fileSystem.copy { from(input); into(run) }
-        val workspace = run.resolve("workspace")
+        val workspace = run.resolve("home/org")
         val before = contents(workspace)
 
         systemProperty("glass.platform", "headless")
@@ -344,7 +345,8 @@ abstract class TrainingCheck : JavaExec() {
         val stray =
             user.listFiles().orEmpty().filter { it.name != ".openjfx" } +
                 temporary.listFiles().orEmpty() +
-                run.listFiles().orEmpty().filter { it.name !in setOf("data", "workspace") }
+                run.listFiles().orEmpty().filter { it.name !in setOf("data", "home") } +
+                run.resolve("home").listFiles().orEmpty().filter { it.name != "org" }
         if (stray.isNotEmpty()) {
             throw GradleException("The training run wrote outside its directories: $stray")
         }

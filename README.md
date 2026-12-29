@@ -18,6 +18,9 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og check` | format check, compile all modules with `-Werror`, unit tests |
 | `./og test [:module]` | tests of all modules or one, for example `./og test :store` |
 | `./og oracle [--update]` | compare the expectations of `oracle/` with what Emacs writes, see [`oracle/README.md`](oracle/README.md) |
+| `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `all`), or with `--target operations` the operations on generated files through the gate (not in `all`); prints the seed, never the input |
+| `./og bench` | performance benchmarks |
+| `./og corpus <dir>` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
 | `./og run [args]` | run the application |
 | `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache |
 | `./og package link` | build that image without its AOT cache and check it without starting anything |
@@ -26,9 +29,6 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og dist` | build the application and put it in `dist/orgami.app`, ready for a double click; a new run replaces it |
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
-
-`fuzz`, `bench` and `corpus` are reserved: they fail with the identifier of the task
-that will implement them.
 
 ### Options of `./og run`
 

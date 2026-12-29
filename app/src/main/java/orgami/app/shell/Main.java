@@ -76,13 +76,7 @@ public final class Main {
       // The preferences are read while JavaFX starts.
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
       Optional<Opening> opening =
-          training.isPresent()
-              ? Optional.of(
-                  open(
-                      training.get().data(),
-                      training.get().home(),
-                      Optional.of(training.get().workspace())))
-              : opening(options);
+          training.isPresent() ? Optional.of(open(training.get().environment())) : opening(options);
       opening.ifPresent(opened -> opened.session().start(toolkit));
       Platform.startup(() -> {
         start(options, opening);
@@ -108,18 +102,18 @@ public final class Main {
     }
     return Optional.of(
         open(
-            data.orElseGet(DataDirectory::current),
-            DataDirectory.home(),
-            path("orgami.workspace")));
+            Environment.of(
+                data.orElseGet(DataDirectory::current),
+                DataDirectory.home(),
+                path("orgami.workspace"))));
   }
 
-  /** Makes a session which writes its own files in a directory, and nowhere else. */
-  private static Opening open(Path directory, Path home, Optional<Path> workspace) {
-    StateFile stateFile = new StateFile(directory);
+  private static Opening open(Environment environment) {
+    StateFile stateFile = new StateFile(environment.dataDirectory());
     // However the application ends: its last window, its menu, or the end of the user's session.
     Runtime.getRuntime()
         .addShutdownHook(Thread.ofPlatform().name("orgami-state-end").unstarted(stateFile::close));
-    Session session = new Session(Environment.of(directory, home, workspace));
+    Session session = new Session(environment);
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform().name("orgami-session-end").unstarted(() -> finish(session)));
@@ -205,6 +199,7 @@ public final class Main {
       }
       if (options.training().isPresent()) {
         new AotTraining(
+                AotTraining.Area.of(options.training().get()).workspace(),
                 window,
                 opening.orElseThrow().session(),
                 workbench.orElseThrow(),
