@@ -295,7 +295,8 @@ final class EmacsProfile extends Profile {
       boolean command =
           keys.containsKey(stroke)
               || stroke.modifiers().contains(SHORTCUT)
-              || stroke.modifiers().contains(CONTROL);
+              // With Alt, it writes a character on some keyboards.
+              || (stroke.modifiers().contains(CONTROL) && !stroke.modifiers().contains(ALT));
       if (command) {
         endSearch();
       }

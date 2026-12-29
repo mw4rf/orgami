@@ -809,8 +809,9 @@ final class VimProfile extends Profile {
         layer.show(prompt + line);
       }
     } else {
-      // Nothing else moves the caret behind the line; a key without a command writes in it.
-      return stroke.modifiers().contains(CONTROL) || editor.keys().action(stroke).isPresent();
+      // Nothing else moves the caret behind the line; a key without a command writes in it, or is
+      // the window's.
+      return editor.keys().action(stroke).isPresent();
     }
     return true;
   }

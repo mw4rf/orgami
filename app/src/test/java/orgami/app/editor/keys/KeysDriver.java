@@ -74,6 +74,9 @@ final class KeysDriver {
   /** The keys that nothing in the editor took, as the window gets them. */
   final List<KeyStroke> left = new ArrayList<>();
 
+  /** The characters that nothing in the editor took. */
+  final List<String> leftTyped = new ArrayList<>();
+
   KeysDriver(Keymap keymap) {
     this.keymap = keymap;
     editor = HeadlessFx.call(() -> new EditorControl(Messages.load(Messages.Language.ENGLISH)));
@@ -86,6 +89,7 @@ final class KeysDriver {
     scene = Snapshots.show(editor, 700, 600);
     HeadlessFx.run(() -> {
       scene.addEventHandler(KeyEvent.KEY_PRESSED, event -> left.add(KeyStroke.of(event)));
+      scene.addEventHandler(KeyEvent.KEY_TYPED, event -> leftTyped.add(event.getCharacter()));
       editor.requestFocus();
     });
   }
@@ -108,6 +112,7 @@ final class KeysDriver {
       editor.editableProperty().set(true);
       load(marked);
       left.clear();
+      leftTyped.clear();
     });
     layOut();
   }
@@ -254,6 +259,17 @@ final class KeysDriver {
                       : modifiers.contains(Modifier.ALT) ? "ƒ" : rest;
         };
     press(code, character, modifiers);
+  }
+
+  /** One event of the key of a letter or a digit, typing it whatever is held down. */
+  void fire(EventType<KeyEvent> type, String character, Set<Modifier> modifiers) {
+    boolean typed = type == KeyEvent.KEY_TYPED;
+    HeadlessFx.run(() ->
+        fire(
+            type,
+            typed ? character : KeyEvent.CHAR_UNDEFINED,
+            typed ? KeyCode.UNDEFINED : KeyCode.getKeyCode(character.toUpperCase(Locale.ROOT)),
+            modifiers));
   }
 
   private void press(KeyCode code, String character, Set<Modifier> modifiers) {
