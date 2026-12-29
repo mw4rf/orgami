@@ -1,5 +1,8 @@
 import java.io.ByteArrayOutputStream
 import java.time.Duration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 plugins {
     application
@@ -236,16 +239,171 @@ fun registerStartCheck(name: String, about: String, configure: StartCheck.() -> 
         configure()
     }
 
+val demoReport = "smoke: phase=Ready files=1 entries=[1-9][0-9]* rows=[0-9]+ problems=[0-9]+"
 val demo = rootProject.layout.projectDirectory.dir("fixtures/demo")
 val checkStart = registerStartCheck("checkStart", "Starts the application on the demonstration files.") {
     data.from(demo.file("preferences.toml"))
     orgFiles.from(demo.file("demo.org"))
-    report = "smoke: phase=Ready files=1 entries=[1-9][0-9]* rows=[0-9]+ problems=[0-9]+"
+    report = demoReport
 }
 val checkFirstLaunch =
     registerStartCheck("checkFirstLaunch", "Starts the application where it never ran.") {
         report = "smoke: phase=NoWorkspace files=0 entries=0 rows=0 problems=0"
     }
 tasks.check { dependsOn(checkStart, checkFirstLaunch) }
+
+// The AOT training run (plan/PACKAGING.md §3). What it opens is prepared here for the application
+// image (packaging.gradle.kts) and for the checks below, which make the same run off the screen.
+val trainingInput = tasks.register("trainingInput") {
+    description = "Prepares the directory in which the AOT training run reads and writes."
+    val today = LocalDate.now()
+    val output = layout.buildDirectory.dir("training-input")
+    inputs.files(demo.file("preferences.toml"), demo.file("demo.org"))
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+    inputs.property("today", today.toString())
+    outputs.dir(output)
+    val copy = objects.newInstance<Copying>()
+    doLast {
+        val root = output.get().asFile
+        copy.files.delete { delete(root) }
+        copy.files.copy { from(demo.file("preferences.toml")); into(root.resolve("data")) }
+        copy.files.copy { from(demo.file("demo.org")); into(root.resolve("workspace/agenda")) }
+        // The calendars show the days around today, of which the demonstration knows nothing.
+        val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd EEE", Locale.US)
+        val entries = (-3L..3L).joinToString("") { day ->
+            val date = stamp.format(today.plusDays(day))
+            """
+            * TODO Timed $day
+            SCHEDULED: <$date 09:30>
+            * Meeting $day
+            <$date 14:00-15:30>
+            * TODO Due $day
+            DEADLINE: <$date>
+            """.trimIndent() + "\n"
+        }
+        root.resolve("workspace/agenda/days.org").writeText(entries)
+    }
+}
+
+interface Copying {
+    @get:Inject val files: FileSystemOperations
+}
+
+/**
+ * Makes the training run in a JVM of its own, on the headless platform, and fails if it writes
+ * elsewhere than in its directory, or in the Org files.
+ */
+abstract class TrainingCheck : JavaExec() {
+    @get:Inject abstract val fileSystem: FileSystemOperations
+
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val input: DirectoryProperty
+
+    @get:OutputDirectory abstract val area: DirectoryProperty
+
+    @get:OutputFile abstract val cache: RegularFileProperty
+
+    private fun contents(directory: File) =
+        directory.walkTopDown().filter { it.isFile }
+            .associate { it.relativeTo(directory).path to it.readBytes().toList() }
+
+    override fun exec() {
+        val root = area.get().asFile
+        fileSystem.delete { delete(root, cache) }
+        val run = root.resolve("run")
+        // Nothing may appear in these two, which the run is not told about.
+        val user = root.resolve("user")
+        val temporary = root.resolve("tmp")
+        listOf(user, temporary).forEach { it.mkdirs() }
+        fileSystem.copy { from(input); into(run) }
+        val workspace = run.resolve("workspace")
+        val before = contents(workspace)
+
+        systemProperty("glass.platform", "headless")
+        // The hardware pipelines do not work with the headless platform (JDK-8382148).
+        systemProperty("prism.order", "sw")
+        systemProperty("user.home", user.path)
+        systemProperty("java.io.tmpdir", temporary.path)
+        // As in the packaging, where the launcher takes no option for the JVM.
+        environment("JAVA_TOOL_OPTIONS", "\"-XX:AOTCacheOutput=${cache.get().asFile.path}\"")
+        setArgs(listOf("--aot-training", run.path))
+        val output = ByteArrayOutputStream()
+        standardOutput = output
+        super.exec()
+
+        val text = output.toString(Charsets.UTF_8)
+        val report = text.lines().singleOrNull { it.startsWith("training: ") }
+            ?: throw GradleException("Unexpected output of the training run:\n$text")
+        if (!cache.get().asFile.isFile) {
+            throw GradleException("The training run wrote no AOT cache:\n$text")
+        }
+        if (contents(workspace) != before) {
+            throw GradleException("The training run changed the Org files of $workspace")
+        }
+        // JavaFX unpacks its native libraries in .openjfx; in the application image they are linked.
+        val stray =
+            user.listFiles().orEmpty().filter { it.name != ".openjfx" } +
+                temporary.listFiles().orEmpty() +
+                run.listFiles().orEmpty().filter { it.name !in setOf("data", "workspace") }
+        if (stray.isNotEmpty()) {
+            throw GradleException("The training run wrote outside its directories: $stray")
+        }
+        logger.quiet(report)
+    }
+}
+
+// As those of the application image, which packaging.gradle.kts gives to the launcher.
+val launcherOptions = listOf(
+    "--enable-native-access=javafx.graphics",
+    // A cache made with another collector is refused: the choice is not left to the JVM.
+    "-XX:+UseG1GC",
+    // Without it the JVM trusts the content of the cache, and a damaged file can make the
+    // application fail at startup instead of starting without the cache.
+    "-XX:+VerifySharedSpaces",
+)
+extra["launcherOptions"] = launcherOptions
+
+val checkTraining = tasks.register<TrainingCheck>("checkTraining") {
+    group = "verification"
+    description = "Makes the AOT training run off the screen and checks where it writes."
+    classpath = files(tasks.jar, configurations.runtimeClasspath)
+    mainModule = "orgami.app"
+    mainClass = "orgami.app.shell.Main"
+    jvmArgs(launcherOptions)
+    input = layout.dir(trainingInput.map { it.outputs.files.singleFile })
+    area = layout.buildDirectory.dir(name)
+    cache = layout.buildDirectory.file("training.aot")
+    timeout = Duration.ofMinutes(5)
+}
+
+/** Starts the application with the options of the launcher and a cache that may be missing. */
+fun registerCacheCheck(name: String, about: String, cache: Provider<RegularFile>, output: String) =
+    registerStartCheck(name, about) {
+        data.from(demo.file("preferences.toml"))
+        orgFiles.from(demo.file("demo.org"))
+        jvmArgs(launcherOptions)
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider { listOf("-XX:AOTCache=${cache.get().asFile.path}") },
+        )
+        report = output
+    }
+
+val checkStartWithCache =
+    registerCacheCheck(
+        "checkStartWithCache",
+        "Starts the application with the cache of checkTraining, which the JVM must accept.",
+        checkTraining.flatMap { it.cache },
+        // Nothing else: the JVM would say here why it refuses a cache.
+        demoReport,
+    )
+checkStartWithCache { inputs.file(checkTraining.flatMap { it.cache }) }
+val checkStartWithoutCache =
+    registerCacheCheck(
+        "checkStartWithoutCache",
+        "Starts the application whose cache is missing.",
+        layout.buildDirectory.file("no-such-cache.aot"),
+        "(?s).*\\[aot\\].*\n$demoReport",
+    )
+tasks.check { dependsOn(checkTraining, checkStartWithCache, checkStartWithoutCache) }
 
 apply(from = "packaging/packaging.gradle.kts")

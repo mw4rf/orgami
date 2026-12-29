@@ -33,6 +33,7 @@ that will implement them.
 | Option | Effect |
 |---|---|
 | `--smoke` | show the window, print one line about the first rendered frame, exit (0 on success) |
+| `--aot-training <directory>` | the run that `./og package` makes to train the AOT cache: show each main view once, rehearse one change, exit. Everything is read and written in the directory, which the build prepares |
 | `--stage=extended` | header bar in the title bar (default; standard title bar where unsupported) |
 | `--stage=decorated` | standard title bar |
 

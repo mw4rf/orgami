@@ -21,6 +21,8 @@ val mainClass = "orgami.app.shell.Main"
 val appName = "orgami"
 val cacheName = "$appName.aot"
 
+val launcherOptions = (extra["launcherOptions"] as List<*>).map { it.toString() }
+
 val packageDir = layout.buildDirectory.dir("package")
 val modularJarsDir = packageDir.map { it.dir("modular-jars") }
 val jmodsDir = packageDir.map { it.dir("jmods") }
@@ -216,8 +218,6 @@ val linkImage = tasks.register("linkImage") {
         val config = image.resolve("Contents/app/$appName.cfg")
         tools.files.delete { delete(imageDir) }
 
-        // VerifySharedSpaces: without it the JVM trusts the content of the cache, and a damaged file
-        // can make the application fail at startup instead of starting without the cache.
         // jpackage refuses a version starting with 0; the real one is put back below.
         val acceptedVersion = appVersion.replace(Regex("^0(?=\\.|$)"), "1")
         output(
@@ -226,8 +226,7 @@ val linkImage = tasks.register("linkImage") {
                 listOf("--mac-package-identifier", bundleId.get()) +
                 listOf("--runtime-image", runtimeDir.get().asFile.path) +
                 listOf("--module", "$mainModule/$mainClass") +
-                listOf("--java-options", "--enable-native-access=javafx.graphics") +
-                listOf("--java-options", "-XX:+VerifySharedSpaces") +
+                launcherOptions.flatMap { listOf("--java-options", it) } +
                 listOf("--dest", packageDir.get().asFile.path),
         )
         val infoPlist = image.resolve("Contents/Info.plist").path
@@ -247,7 +246,7 @@ fun signImage(image: File) {
 
 val appImage = tasks.register("appImage") {
     description = "Trains the AOT cache of the application image, which it starts, and signs it."
-    dependsOn(linkImage)
+    dependsOn(linkImage, "trainingInput")
     doLast {
         val image = imageDir.get().asFile
         val launcher = image.resolve("Contents/MacOS/$appName").path
@@ -255,12 +254,17 @@ val appImage = tasks.register("appImage") {
         val cache = image.resolve("Contents/app/$cacheName")
         val options = config.readText().trimEnd()
 
+        // All that the run reads and writes is in this directory, a new copy each time. The home
+        // directory is given too, although the application does not ask for it in this mode.
+        val area = temporaryDir.resolve("run")
+        tools.files.sync { from(tasks.named("trainingInput")); into(area) }
         // Training goes through the launcher, so it has the JVM options of the launcher.
+        val toolOptions = listOf("-XX:AOTCacheOutput=${cache.path}", "-Duser.home=$area/home")
         val training = output(
-            listOf(launcher, "--smoke"),
-            mapOf("JAVA_TOOL_OPTIONS" to "\"-XX:AOTCacheOutput=${cache.path}\""),
+            listOf(launcher, "--aot-training", area.path),
+            mapOf("JAVA_TOOL_OPTIONS" to toolOptions.joinToString(" ") { "\"$it\"" }),
         )
-        if (!cache.isFile) {
+        if (!cache.isFile || training.lines().none { it.startsWith("training: ") }) {
             throw GradleException("The training run wrote no AOT cache:\n$training")
         }
         // Only now: the JVM refuses AOTCache and AOTCacheOutput together.

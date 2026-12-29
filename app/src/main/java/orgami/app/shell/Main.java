@@ -61,10 +61,28 @@ public final class Main {
     if (options.smoke()) {
       SmokeCheck.startWatchdog(checkSession);
     }
+    Optional<AotTraining.Area> training;
+    try {
+      training = options.training().map(AotTraining.Area::of);
+    } catch (IllegalArgumentException e) {
+      System.err.println(e.getMessage());
+      System.exit(2);
+      return;
+    }
+    if (training.isPresent()) {
+      SmokeCheck.startWatchdog(true);
+    }
     try {
       // The preferences are read while JavaFX starts.
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
-      Optional<Opening> opening = opening(options);
+      Optional<Opening> opening =
+          training.isPresent()
+              ? Optional.of(
+                  open(
+                      training.get().data(),
+                      training.get().home(),
+                      Optional.of(training.get().workspace())))
+              : opening(options);
       opening.ifPresent(opened -> opened.session().start(toolkit));
       Platform.startup(() -> {
         start(options, opening);
@@ -88,17 +106,24 @@ public final class Main {
     if (options.smoke() && data.isEmpty()) {
       return Optional.empty();
     }
-    Path directory = data.orElseGet(DataDirectory::current);
+    return Optional.of(
+        open(
+            data.orElseGet(DataDirectory::current),
+            DataDirectory.home(),
+            path("orgami.workspace")));
+  }
+
+  /** Makes a session which writes its own files in a directory, and nowhere else. */
+  private static Opening open(Path directory, Path home, Optional<Path> workspace) {
     StateFile stateFile = new StateFile(directory);
     // However the application ends: its last window, its menu, or the end of the user's session.
     Runtime.getRuntime()
         .addShutdownHook(Thread.ofPlatform().name("orgami-state-end").unstarted(stateFile::close));
-    Session session =
-        new Session(Environment.of(directory, DataDirectory.home(), path("orgami.workspace")));
+    Session session = new Session(Environment.of(directory, home, workspace));
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform().name("orgami-session-end").unstarted(() -> finish(session)));
-    return Optional.of(new Opening(session, stateFile, stateFile.read()));
+    return new Opening(session, stateFile, stateFile.read());
   }
 
   /** Waits for the changes that the user has asked for just before the end. */
@@ -120,7 +145,7 @@ public final class Main {
 
   private static void start(LaunchOptions options, Optional<Opening> opening) {
     try {
-      if (options.smoke()) {
+      if (options.smoke() || options.training().isPresent()) {
         Thread.currentThread().setUncaughtExceptionHandler((_, e) -> fail(e));
         Thread.setDefaultUncaughtExceptionHandler((_, e) -> fail(e));
       }
@@ -162,10 +187,10 @@ public final class Main {
                   .map(Opening::window)
                   .orElse(WindowState.DEFAULT)
                   .on(Screen.getScreens().stream().map(Screen::getVisualBounds).toList()));
+      Background background = Background.standard();
       Optional<Workbench> workbench =
           opening.map(opened ->
-              new Workbench(
-                  window, opened.session(), Background.standard(), messages, FolderChooser.SYSTEM));
+              new Workbench(window, opened.session(), background, messages, FolderChooser.SYSTEM));
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {
         if (workbench.isPresent()) {
@@ -177,6 +202,23 @@ public final class Main {
         } else {
           SmokeCheck.reportFirstFrame(window.stage());
         }
+      }
+      if (options.training().isPresent()) {
+        new AotTraining(
+                window,
+                opening.orElseThrow().session(),
+                workbench.orElseThrow(),
+                background,
+                messages)
+            .start(
+                report -> {
+                  System.out.println("training: " + report);
+                  System.exit(0);
+                },
+                problem -> {
+                  System.err.println("training: " + problem);
+                  System.exit(1);
+                });
       }
       window.stage().show();
     } catch (RuntimeException | Error e) {

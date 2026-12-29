@@ -271,7 +271,7 @@ public final class Workbench {
   }
 
   /** Shows the file of an entry, with the entry selected. */
-  private void goTo(EntryInfo entry) {
+  void goTo(EntryInfo entry) {
     go(new File(entry.file().path()));
     outline.reveal(entry.entry().span().start());
     focusContent();

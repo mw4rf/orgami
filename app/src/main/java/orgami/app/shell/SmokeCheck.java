@@ -99,7 +99,8 @@ final class SmokeCheck {
     onNextFrame(stage, () -> report(stage));
   }
 
-  private static void onNextFrame(Stage stage, Runnable report) {
+  /** Runs something once the next frame of a window that is shown has been rendered. */
+  static void onNextFrame(Stage stage, Runnable report) {
     Scene scene = stage.getScene();
     scene.addPostLayoutPulseListener(
         new Runnable() {
