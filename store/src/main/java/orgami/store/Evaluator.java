@@ -161,13 +161,13 @@ final class Evaluator {
     List<ByteEdit> inverse = PlanBytes.of(plan.inverse(text.document(), passed.after()), after);
 
     Answer answer = policy.mayWrite(base.path(), base.real());
-    if (answer instanceof Answer.Refuse(WritePolicy.Reason reason)) {
+    if (answer instanceof Answer.Refuse(List<WritePolicy.Reason> reasons)) {
       if (!request.overridesPolicy()) {
         Rejected rejected = new Rejected(text.source(), after, verdict, Optional.of(answer));
         throw new Ended(
-            new Evaluation.Refused(List.of(new Refusal.ByPolicy(reason)), Optional.of(rejected)));
+            new Evaluation.Refused(List.of(new Refusal.ByPolicy(reasons)), Optional.of(rejected)));
       }
-      answer = new Answer.Warn(reason);
+      answer = new Answer.Warn(reasons);
     }
     return new Change(base, content, written, inverse, verdict, answer);
   }

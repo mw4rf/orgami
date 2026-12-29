@@ -219,8 +219,9 @@ final class Transactions {
     }
 
     WriteResult run() {
-      FileStat expected;
+      FileSnapshot expected;
       if (change.base().isNew()) {
+        FileStat made;
         try {
           ops.create(real);
         } catch (FileOpsException e) {
@@ -231,13 +232,15 @@ final class Transactions {
                   failed(Refusal.Step.CREATE, e, exists() ? Optional.of(real) : Optional.empty()));
         }
         try {
-          expected = ops.stat(real);
+          made = ops.stat(real);
         } catch (FileOpsException e) {
           return abort(failed(Refusal.Step.CREATE, e, Optional.of(real)));
         }
-        reserved = Optional.of(expected);
+        reserved = Optional.of(made);
+        expected =
+            new FileSnapshot(path, Optional.of(real), reserved, change.base().text(), List.of());
       } else {
-        expected = change.base().snapshot().flatMap(FileSnapshot::stat).orElseThrow();
+        expected = change.base().snapshot().orElseThrow();
       }
 
       return switch (new AtomicReplace(ops).prepare(real, change.content())) {
@@ -266,13 +269,15 @@ final class Transactions {
           : Refused.because(new Refusal.Defect(name));
     }
 
-    private WriteResult commit(Prepared prepared, FileStat expected) {
+    private WriteResult commit(Prepared prepared, FileSnapshot expected) {
       // The last thing before the replace (SAFETY S7). Nothing may come between the two.
-      Recheck recheck = recheck(expected);
-      if (recheck != Recheck.SAME) {
+      Recheck.Result found = Recheck.of(ops, expected, prepared.file());
+      if (found != Recheck.Result.UNCHANGED) {
         Optional<Path> leftover = prepared.discard();
-        if (recheck instanceof Recheck.Failed(FileOpsException e)) {
-          return abort(failed(Refusal.Step.RECHECK, e, leftover));
+        if (found == Recheck.Result.UNKNOWN) {
+          return abort(
+              new Refusal.WriteFailed(
+                  Refusal.Step.RECHECK, "cannot look again at " + real, leftover));
         }
         abort();
         return new ChangedOnDisk(reload());
@@ -299,25 +304,6 @@ final class Transactions {
               reload());
         }
       };
-    }
-
-    /**
-     * Compares the file with what was read, down to its time and identity: a file rewritten with
-     * the same content was written by someone who is at work on it.
-     */
-    private Recheck recheck(FileStat expected) {
-      try {
-        boolean same =
-            ops.realPath(path).equals(real)
-                && ops.stat(real).equals(expected)
-                && Optional.of(Fingerprint.of(ops.read(real)))
-                    .equals(change.base().text().fingerprint());
-        return same ? Recheck.SAME : Recheck.CHANGED;
-      } catch (FileOpsException e) {
-        return e.kind() == FileOpsException.Kind.NOT_FOUND
-            ? Recheck.CHANGED
-            : new Recheck.Failed(e);
-      }
     }
 
     private Refused abort(NotReplaced refused) {
@@ -383,8 +369,8 @@ final class Transactions {
                 return ours;
               });
       List<WritePolicy.Reason> warnings = new ArrayList<>();
-      if (change.policy() instanceof WritePolicy.Answer.Warn(WritePolicy.Reason reason)) {
-        warnings.add(reason);
+      if (change.policy() instanceof WritePolicy.Answer.Warn(List<WritePolicy.Reason> reasons)) {
+        warnings.addAll(reasons);
       }
       Optional.ofNullable(untold.remove(real)).ifPresent(warnings::addAll);
       return new Written(snapshot, new UndoToken(transaction, path), warnings);
@@ -409,23 +395,14 @@ final class Transactions {
     }
   }
 
-  /** The result of the last look at the file before it is replaced. */
-  private sealed interface Recheck {
-    Recheck SAME = new Same();
-    Recheck CHANGED = new Changed();
-
-    record Same() implements Recheck {}
-
-    record Changed() implements Recheck {}
-
-    record Failed(FileOpsException failure) implements Recheck {}
-  }
-
   /** Names, kinds, numbers and offsets only (SAFETY §4, S12). */
   private static void log(WriteRequest request, WriteResult result) {
     String name = request.name();
     switch (result) {
-      case Written written -> LOG.log(Level.DEBUG, () -> name + ": written");
+      case Written written ->
+          LOG.log(
+              written.warnings().isEmpty() ? Level.DEBUG : Level.INFO,
+              () -> name + ": written" + keys(written.warnings()));
       case NoChange none -> LOG.log(Level.DEBUG, () -> name + ": no change");
       case Refused(List<Refusal> reasons) ->
           LOG.log(Level.WARNING, () -> name + ": refused, file untouched: " + describe(reasons));
@@ -445,6 +422,11 @@ final class Transactions {
     }
   }
 
+  /** Not the details, which may name the person who holds a file. */
+  private static String keys(List<WritePolicy.Reason> reasons) {
+    return reasons.stream().map(reason -> ", " + reason.key()).collect(Collectors.joining());
+  }
+
   private static String describe(List<Refusal> reasons) {
     return reasons.stream()
         .map(reason ->
@@ -452,6 +434,7 @@ final class Transactions {
               case Refusal.ByGate(GateFailure failure) ->
                   failure.check() + " " + failure.reason() + " at " + failure.offset();
               case Refusal.ByOperation(String key) -> key;
+              case Refusal.ByPolicy(List<WritePolicy.Reason> why) -> "policy" + keys(why);
               case Refusal.Defect(String exception) -> exception;
               case Refusal.PlanDoesNotFit(var defect) -> defect.toString();
               case Refusal.Plain plain -> plain.toString();

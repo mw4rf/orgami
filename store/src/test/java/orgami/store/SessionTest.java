@@ -309,6 +309,53 @@ class SessionTest {
     assertEquals(counts.get(3) + 1, counts.get(4));
   }
 
+  /** Whatever is submitted passes before the next part of the maintenance. */
+  @Test
+  void maintenanceLetsWritesPass() throws FileOpsException {
+    java.time.Instant[] now = {WriteSequence.CLOCK.instant()};
+    StepExecutor executor = new StepExecutor();
+    WriteCoordinator coordinator =
+        new WriteCoordinator(
+            new Workspace(memory, Desk.settings(), SyntaxResolver.DEFAULTS, Runnable::run),
+            APPLICATION,
+            new Retention(1, 1),
+            WritePolicy.ALWAYS,
+            executor,
+            () -> now[0],
+            new Desk.Session(1));
+    BackupVault vault =
+        BackupVault.open(new SafetyDirectory(memory, APPLICATION), WriteSequence.CLOCK);
+    List<Path> files = List.of(FILE, OTHER);
+    for (int i = 0; i < 2; i++) {
+      for (Path file : files) {
+        coordinator.submit(addLine(file, text(memory, file), 0, "x"));
+        executor.runAll();
+      }
+    }
+    now[0] = now[0].plus(java.time.Duration.ofDays(3));
+    coordinator.submit(addLine(FILE, text(memory, FILE), 0, "x"));
+    executor.step();
+    // The maintenance is due: its list, one part for each file, and the journal.
+    for (int waiting = 4; waiting > 0; waiting--) {
+      var write = coordinator.submit(addLine(OTHER, text(memory, OTHER), 0, "x"));
+      executor.step();
+      written(write.join());
+      int before = vault.list(FILE).size() + vault.list(OTHER).size();
+      executor.step();
+      int after = vault.list(FILE).size() + vault.list(OTHER).size();
+      assertEquals(waiting == 3 || waiting == 2, after < before, "part " + waiting);
+    }
+    assertFalse(executor.step(), "nothing more to do");
+
+    // What is left of it at the end is not done: another instance may write.
+    now[0] = now[0].plus(java.time.Duration.ofDays(3));
+    coordinator.submit(addLine(FILE, text(memory, FILE), 0, "x"));
+    executor.step();
+    coordinator.shutDown();
+    executor.step();
+    assertFalse(executor.step());
+  }
+
   @Test
   void foreignChangeIsReportedAtEachStartUntilSettled() throws FileOpsException {
     interrupted(call -> call.kind() == Kind.MOVE && call.path().startsWith(ORG));

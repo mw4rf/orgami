@@ -176,7 +176,8 @@ final class BackupVault {
     }
   }
 
-  private Pruned prune(List<Path> directories, Retention retention) {
+  /** Does so for some of the {@link #directories} only. */
+  Pruned prune(List<Path> directories, Retention retention) {
     // To the millisecond, like the time of a backup, which must not look older than it is.
     Instant limit =
         clock.instant().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofDays(retention.keepDays()));

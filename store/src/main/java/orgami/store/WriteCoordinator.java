@@ -90,6 +90,10 @@ public final class WriteCoordinator {
   private final Object lock = new Object();
   // Guarded by lock.
   private final Deque<Job> jobs = new ArrayDeque<>();
+
+  /** What waits until there is nothing else to do; each is short. */
+  private final Deque<Runnable> chores = new ArrayDeque<>();
+
   private boolean running;
   private boolean closed;
 
@@ -219,6 +223,10 @@ public final class WriteCoordinator {
               instance.ifPresent(InstanceLock::release);
               instance = Optional.empty();
               obstacle = Optional.of(Refusal.Plain.CLOSED);
+              // Another instance may write from now on.
+              synchronized (lock) {
+                chores.clear();
+              }
               return null;
             },
             reason -> null);
@@ -280,6 +288,7 @@ public final class WriteCoordinator {
       synchronized (lock) {
         refused = List.copyOf(jobs);
         jobs.clear();
+        chores.clear();
         running = false;
       }
       refused.forEach(job -> job.refuse().run());
@@ -287,16 +296,16 @@ public final class WriteCoordinator {
   }
 
   private void runNext() {
-    Job job;
+    Runnable next;
     synchronized (lock) {
-      job = jobs.remove();
+      next = jobs.isEmpty() ? chores.remove() : jobs.remove().run();
     }
     try {
-      job.run().run();
+      next.run();
     } finally {
       boolean more;
       synchronized (lock) {
-        more = !jobs.isEmpty();
+        more = !jobs.isEmpty() || !chores.isEmpty();
         running = more;
       }
       if (more) {
@@ -394,8 +403,7 @@ public final class WriteCoordinator {
   private List<String> maintain() {
     maintained = clock.instant();
     BackupVault.Pruned backups = vault.prune(retention);
-    Journal.Pruned segments =
-        journal.prune(maintained.minus(Duration.ofDays(retention.keepDays())), Journal.MAX_BYTES);
+    Journal.Pruned segments = pruneJournal();
     LOG.log(
         Level.DEBUG,
         () -> "removed " + backups.removed() + " backups, " + segments.removed() + " segments");
@@ -404,12 +412,44 @@ public final class WriteCoordinator {
     return failures;
   }
 
-  /** After a write rather than during one, and once a day at most. */
+  private Journal.Pruned pruneJournal() {
+    return journal.prune(
+        clock.instant().minus(Duration.ofDays(retention.keepDays())), Journal.MAX_BYTES);
+  }
+
+  /**
+   * Does the same once a day at most, when nothing else is to be done. A write that comes meanwhile
+   * waits for one part at most: the backups of one file, or the journal, whose size is limited.
+   * What cannot be removed is reported by the next start.
+   */
   private void maintainLater() {
-    if (Duration.between(maintained, clock.instant()).compareTo(MAINTENANCE) >= 0) {
-      // Not once another instance may write.
-      submit(
-          () -> obstacle.isEmpty() ? maintain() : List.<String>of(), reason -> List.<String>of());
+    if (Duration.between(maintained, clock.instant()).compareTo(MAINTENANCE) < 0) {
+      return;
+    }
+    maintained = clock.instant();
+    chore(() -> {
+      try {
+        for (Path directory : vault.directories()) {
+          chore(() -> vault.prune(List.of(directory), retention));
+        }
+      } catch (FileOpsException e) {
+        LOG.log(Level.WARNING, "the backups cannot be listed");
+      }
+      chore(this::pruneJournal);
+    });
+  }
+
+  /** To be called by a job or another chore: the queue then runs, and goes on to this. */
+  private void chore(Runnable part) {
+    synchronized (lock) {
+      chores.add(() -> {
+        try {
+          part.run();
+        } catch (RuntimeException e) {
+          String name = e.getClass().getName();
+          LOG.log(Level.ERROR, () -> "a defect of the maintenance: " + name);
+        }
+      });
     }
   }
 
