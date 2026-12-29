@@ -3,6 +3,7 @@ package orgami.engine.agenda;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.timestamp.ClockTime;
 
 /**
@@ -12,12 +13,34 @@ import orgami.orgcore.timestamp.ClockTime;
  */
 final class TimeText {
   /**
-   * A character of a word, as {@link orgami.orgcore.text.OrgCharacters#isWord} defines it: a time
-   * is not part of a longer word.
+   * A character of a word, as {@link OrgCharacters#isWord} defines it: a time is not part of a
+   * longer word.
    */
-  static final String WORD =
-      "[[\\p{L}\\p{M}\\p{Nl}\\p{Nd}'$%\\u00B2\\u00B3\\u00B9\\u00B7&&[^\\u00AA\\u00BA]]"
-          + "[\\p{So}&&[\\x{10000}-\\x{10FFFF}]]]";
+  static final String WORD = wordClass();
+
+  /** The class is built from the table of {@code org-core}, so that it cannot differ from it. */
+  private static String wordClass() {
+    StringBuilder ranges = new StringBuilder("[");
+    int first = -1;
+    for (int point = 0; point <= Character.MAX_CODE_POINT + 1; point++) {
+      boolean word =
+          point <= Character.MAX_CODE_POINT
+              && (point < Character.MIN_SURROGATE || point > Character.MAX_SURROGATE)
+              && OrgCharacters.isWord(point);
+      if (word && first < 0) {
+        first = point;
+      } else if (!word && first >= 0) {
+        ranges
+            .append("\\x{")
+            .append(Integer.toHexString(first))
+            .append("}-\\x{")
+            .append(Integer.toHexString(point - 1))
+            .append('}');
+        first = -1;
+      }
+    }
+    return ranges.append(']').toString();
+  }
 
   private static final String TIME =
       "(?<!" + WORD + ")([012]?[0-9])(?::([0-5][0-9])([AaPp][Mm])?|([AaPp][Mm]))(?!" + WORD + ")";

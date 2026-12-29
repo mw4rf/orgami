@@ -58,7 +58,7 @@ public enum DateField {
     return entry
         .entry()
         .planning()
-        .flatMap(line -> line.pair(keyword))
+        .flatMap(line -> line.agendaPair(keyword))
         .flatMap(PlanningPair::timestamp)
         .map(TimestampNode::value);
   }

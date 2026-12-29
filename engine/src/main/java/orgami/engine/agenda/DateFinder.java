@@ -134,8 +134,7 @@ final class DateFinder {
 
     /** The agenda does not see a keyword in lower case (oracle {@code agenda/letter-case.org}). */
     private void readPlanned(PlanningLine line, PlanningKeyword keyword) {
-      line.pair(keyword)
-          .filter(pair -> source.text(pair.span()).contains(keyword.name() + ":"))
+      line.agendaPair(keyword)
           .flatMap(pair -> pair.timestamp())
           .filter(timestamp -> timestamp.value().active())
           .ifPresent(timestamp -> addPlanned(keyword, timestamp.span(), timestamp.value()));
