@@ -16,7 +16,8 @@ import orgami.orgcore.text.Span;
  * @param total the number after {@code /}
  */
 public record StatisticsCookie(
-    Span span, boolean percentage, Optional<Span> done, Optional<Span> total) {
+    Span span, boolean percentage, Optional<Span> done, Optional<Span> total)
+    implements InlineObject {
 
   /** Returns the cookie that starts exactly at an offset and ends at {@code limit} or before. */
   public static Optional<StatisticsCookie> parseAt(SourceText source, int offset, int limit) {
