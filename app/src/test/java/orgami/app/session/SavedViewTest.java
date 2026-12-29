@@ -85,6 +85,22 @@ class SavedViewTest {
   }
 
   @Test
+  void aNameThatTheFileCannotHoldIsRefused() throws IOException {
+    // Half a surrogate pair has no UTF-8 form: the file would hold another name than the one meant.
+    // The check that reads the result back refuses it.
+    Path file = directory.resolve("preferences.toml");
+    Files.writeString(file, "[strange]\nkey = 1\n");
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            () ->
+                new PreferencesFile(directory)
+                    .addView(view("Private\ud83d", "b", NamedGroup.NONE)));
+    assertFalse(refused.getMessage().contains("Private"));
+    assertEquals("[strange]\nkey = 1\n", Files.readString(file));
+  }
+
+  @Test
   void aMissingFileIsMade() throws IOException {
     new PreferencesFile(directory.resolve("new")).addView(view("A", "b", NamedGroup.NONE));
     assertTrue(Files.readString(directory.resolve("new/preferences.toml")).contains("\"A\""));
