@@ -80,6 +80,8 @@ public final class OperationRequests {
    *
    * @param file absolute path, as in the workspace
    * @param entry captured when the user acted
+   * @throws IllegalArgumentException if the operation writes archives and does not reach the whole
+   *     file
    */
   public WriteRequest onEntry(Operation operation, Path file, EntryRef entry) {
     Objects.requireNonNull(entry);
@@ -87,8 +89,9 @@ public final class OperationRequests {
         switch (operation.reach()) {
           case ENTRY -> new WriteTarget.Entry(entry, Extent.ENTRY);
           case SUBTREE -> new WriteTarget.Entry(entry, Extent.SUBTREE);
-          case WHOLE_FILE -> new WriteTarget.WholeFile(false);
+          case WHOLE_FILE -> new WriteTarget.WholeFile(operation.writesArchives());
         };
+    requireWholeFileForArchives(operation);
     return request(operation, file, target, Optional.of(entry));
   }
 
@@ -98,10 +101,36 @@ public final class OperationRequests {
    * @throws IllegalArgumentException if the operation reaches an entry only
    */
   public WriteRequest onFile(Operation operation, Path file) {
+    requireWholeFile(operation);
+    return request(
+        operation, file, new WriteTarget.WholeFile(operation.writesArchives()), Optional.empty());
+  }
+
+  /**
+   * Makes the request of an operation that writes the first text of a file. The operation gets a
+   * file without any text. The coordinator refuses if the file exists by then, or if its directory
+   * does not. It never undoes the creation of a file.
+   *
+   * <p>Whether a file exists is for the caller to know: {@link #onFile} refuses one that does not.
+   *
+   * @throws IllegalArgumentException if the operation reaches an entry only
+   */
+  public WriteRequest creating(Operation operation, Path file) {
+    requireWholeFile(operation);
+    return request(
+        operation, file, new WriteTarget.NewFile(operation.writesArchives()), Optional.empty());
+  }
+
+  private static void requireWholeFile(Operation operation) {
     if (operation.reach() != Operation.Reach.WHOLE_FILE) {
       throw new IllegalArgumentException(operation.name() + " needs an entry");
     }
-    return request(operation, file, new WriteTarget.WholeFile(false), Optional.empty());
+  }
+
+  private static void requireWholeFileForArchives(Operation operation) {
+    if (operation.writesArchives()) {
+      requireWholeFile(operation);
+    }
   }
 
   private WriteRequest request(

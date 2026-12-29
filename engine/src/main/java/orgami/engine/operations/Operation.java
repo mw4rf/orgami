@@ -34,6 +34,15 @@ public interface Operation {
   }
 
   /**
+   * Returns whether this is an operation that adds to archive files, which are read-only for all
+   * the others (DEC-029). It then reaches the {@link Reach#WHOLE_FILE}, and may write the other
+   * files too: the user archives where they want.
+   */
+  default boolean writesArchives() {
+    return false;
+  }
+
+  /**
    * Computes the change.
    *
    * @throws IllegalArgumentException if the operation needs an entry and the situation has none

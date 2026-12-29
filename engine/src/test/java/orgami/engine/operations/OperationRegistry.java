@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.engine.operations.FeatureCases.Deviation;
+import orgami.engine.operations.FeatureCases.FilesTranslation;
 import orgami.engine.operations.FeatureCases.Sample;
 import orgami.engine.operations.FeatureCases.Translation;
 
@@ -27,8 +28,34 @@ final class OperationRegistry {
   static final Set<String> IMPLEMENTED =
       FEATURES.stream().map(FeatureCases::feature).collect(Collectors.toUnmodifiableSet());
 
-  static final Map<String, Translation> COMMANDS =
-      union(FEATURES.stream().map(FeatureCases::commands));
+  static final Map<String, FilesTranslation> COMMANDS = commands(FEATURES);
+
+  /** Returns the translations of some features, each command once. */
+  static Map<String, FilesTranslation> commands(List<FeatureCases> features) {
+    return union(
+        Stream.concat(
+            features.stream().map(FeatureCases::fileCommands),
+            features.stream().map(feature -> onOneFile(feature.commands()))));
+  }
+
+  private static Map<String, FilesTranslation> onOneFile(Map<String, Translation> commands) {
+    Map<String, FilesTranslation> all = new HashMap<>();
+    commands.forEach((name, command) ->
+        all.put(
+            name,
+            (step, files) ->
+                List.of(
+                    new FileChange(
+                        step.file(),
+                        files.entry(),
+                        command.of(step, files.file(), files.entry())))));
+    return all;
+  }
+
+  /** Returns what was registered for a feature that exists. */
+  static FeatureCases feature(String name) {
+    return FEATURES.stream().filter(one -> one.feature().equals(name)).findFirst().orElseThrow();
+  }
 
   static final List<Sample> SAMPLES =
       FEATURES.stream().flatMap(feature -> feature.samples().stream()).toList();

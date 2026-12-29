@@ -46,7 +46,9 @@ enum HostileNeighbours {
     @Override
     Optional<Wrapped> around(OperationCase one, String input, String expected) {
       Step step = one.steps().getFirst();
-      if (step.target().isEmpty() || !input.endsWith("\n")) {
+      if (step.target().isEmpty()
+          || !step.file().equals(OperationCase.INPUT)
+          || !input.endsWith("\n")) {
         return Optional.empty();
       }
       OrgFile file = parsed(one, input);

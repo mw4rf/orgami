@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.settings.OrgFile;
 
@@ -22,6 +23,39 @@ interface FeatureCases {
    */
   default Map<String, Translation> commands() {
     return Map.of();
+  }
+
+  /**
+   * Returns what the commands are that act on another file than the one they are called in, on two
+   * files, or that create one. As for {@link #commands}, one feature has each.
+   */
+  default Map<String, FilesTranslation> fileCommands() {
+    return Map.of();
+  }
+
+  /**
+   * Returns the variables of Org ({@code :variables} of a case) that the translations read. A case
+   * with another one cannot be replayed as it was recorded, and must be in {@link #notReplayed}.
+   */
+  default Set<String> variables() {
+    return Set.of();
+  }
+
+  /**
+   * Returns whether a case may be replayed with one of its files written otherwise. Not if the
+   * operation writes at the end of that file, where {@link Variant#MIXED} adds an entry.
+   */
+  default boolean varies(OperationCase one, String file, Variant variant) {
+    return true;
+  }
+
+  /**
+   * Returns whether a case may be replayed with neighbours. Not if what is put there would take
+   * part in the change: text {@code INSIDE} an entry that moves, or entries {@code AFTER} the place
+   * at the end of the file where the operation writes.
+   */
+  default boolean surrounds(OperationCase one, HostileNeighbours neighbours) {
+    return true;
   }
 
   /** Returns ways to make the operation, for the property tests. */
@@ -58,6 +92,15 @@ interface FeatureCases {
     Operation of(Step step, OrgFile file, int entry);
   }
 
+  /** Makes the changes that a command of Emacs makes, called as in a step. */
+  interface FilesTranslation {
+    /**
+     * Returns one change, or two of different files that go together: the one that adds first, then
+     * the one that removes (DEC-029). If one of them is not made, neither is.
+     */
+    List<FileChange> of(Step step, CaseFiles files);
+  }
+
   /** Makes an operation with any arguments, wrong ones included. */
   interface Sample {
     Operation of(Random random, OrgFile file, int entry);
@@ -66,18 +109,23 @@ interface FeatureCases {
   /**
    * What orgami does instead.
    *
-   * @param texts the result by profile; a profile that is absent has that of Emacs
+   * @param texts the texts by profile, then by file; what is absent is as Emacs left it
    * @param refusal the reason, if it refuses
    * @param written whether the operation of the case exists
    */
-  record Deviation(Map<String, String> texts, Optional<Refusal> refusal, boolean written) {
+  record Deviation(
+      Map<String, Map<String, String>> texts, Optional<Refusal> refusal, boolean written) {
     /** Only for {@link PendingCases}. */
     static Deviation later() {
       return new Deviation(Map.of(), Optional.empty(), false);
     }
 
     static Deviation writes(String profile, String text) {
-      return new Deviation(Map.of(profile, text), Optional.empty(), true);
+      return writes(profile, Map.of(OperationCase.INPUT, text));
+    }
+
+    static Deviation writes(String profile, Map<String, String> files) {
+      return new Deviation(Map.of(profile, files), Optional.empty(), true);
     }
 
     static Deviation refuses(Refusal reason) {

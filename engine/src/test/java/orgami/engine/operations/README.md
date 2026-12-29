@@ -44,6 +44,10 @@ For F05, say:
    - `feature()`: `"F05"`.
    - `commands()`: each Emacs command of its cases that no other feature has, to your operation. Two
      features with one command fail with `registered twice`.
+   - `fileCommands()`: the same for a command that acts on another file, on two, or creates one; see
+     "Several files".
+   - `variables()`: the names in `:variables` that your translations read. A case with another one
+     fails until it is in `notReplayed()`.
    - `samples()`: the operation with random arguments, wrong ones included.
    - `deviations()`: the entries of `PendingCases` that are yours, moved here, with
      `Deviation.refuses(reason)` or `Deviation.writes(profile, text)`.
@@ -54,6 +58,48 @@ For F05, say:
 
 Every case of the feature, by `oracle/cases/INDEX.md`, is now replayed under its profiles, with other
 line endings, and among hostile neighbours; `GeneratedFilesTest` runs the samples on generated files.
+
+### Several files
+
+A case may have files beside `input.org` (`files/`, `expected/`, `expected.<profile>/`). Every file
+is compared: one that differs, is missing or should not be there fails the case.
+
+`fileCommands()` maps a command to a `FilesTranslation`, which gets the `Step` and a `CaseFiles` and
+returns a list of `FileChange`:
+
+- **one change**: `FileChange.onEntry(file, entry, operation)`, or `FileChange.onFile(file,
+  operation)` for an operation that reaches the `WHOLE_FILE`. A file that is not there is created: the
+  operation gets an empty one.
+- **two changes, of two files**: the one that adds first, then the one that removes. Neither is made
+  if one is refused. A change within one file is one operation, not two.
+
+`CaseFiles` has `file()` and `entry()` of the step, `file(name)`, `exists(name)`, `path(name)`,
+`find(name, titles)` for a heading given by its titles, `home()` for `~`, `preferences()` and
+`one().variables()`. The step has `file()`, `type()`, `at()`, `prefix()`, `input()` and `note()`. Take
+paths from here and from `Situation.file().path()`, never from the case: the replay through the
+coordinator is in another directory.
+
+`SampleMove` is the model. Two rules of it matter:
+
+- **The operation that removes holds the text that the other one adds, and refuses if the entry has
+  another.** The reference of an entry covers its own text, not the entries under it: what was added
+  there since would be lost.
+- `PlanBuilder.addEntries(position, lines, outlines)` adds entries; the outlines come from where they
+  were, not from the lines. To remove a subtree, state `EntryChange.Removed` and call `deleteLines`
+  for each entry of it.
+
+An operation that adds to archive files returns true from `writesArchives()`; the store refuses the
+others. It reaches the `WHOLE_FILE`, and may write a file with any name.
+
+Each case is replayed through the gate, then on real files through the coordinator: preview, write,
+undo, redo. A pair is also stopped between its two halves: the text must then be in both files.
+Creating a file cannot be undone, so undoing ends there. The store creates no directory:
+`capture-new-file-in-new-directory` and `archive-location-missing-directory`, where Emacs does, cannot
+pass through the coordinator as they are.
+
+`varies(case, file, variant)` and `surrounds(case, neighbours)` leave out what makes no sense, such as
+text inside an entry that moves, or entries at the end of the file where the operation writes. Say
+why in a comment, and leave out no more than that.
 
 ## 4. Run
 
@@ -68,6 +114,7 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 
 | Class | What it does |
 |---|---|
+| `PlanBuilder` | the edits and the delta, see above; `addEntries` for new entries |
 | `Headline` | `of`, `withKeyword`, `withPriority`, `withTitle`, `withTags`, `withComment`, `withCookies`; `aligned(column)` places the tags, only when the cases show that Emacs does |
 | `Metadata` | the planning line: `add` puts an item first and creates the line, `remove` drops an item and the text after it, `removeDates` leaves that text; the places `planningEnd()` and `end()`; `indentation()` |
 | `Logbook` | `add(record, rules)` puts a record in the drawer or the body; after the change of the planning line |
@@ -83,5 +130,5 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 - `Metadata` makes only one change of the planning line per plan.
 - Nothing writes a property drawer or a property yet; `Metadata.planningEnd()` is where Emacs puts a
   new drawer.
-- `OperationCase` does not read `:file`, `:type`, `:ids`, `:variables` nor the other files of a case.
-  Whoever needs one adds it, and compares the other files too: today only `input.org` is.
+- `OperationCase` does not read `:ids`. `:empty-lines`, `:immediate-finish` and `:prepend` are options
+  of a capture template inside `:variables`, given as data.

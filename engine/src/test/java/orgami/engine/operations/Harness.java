@@ -43,7 +43,11 @@ final class Harness {
   }
 
   static OrgFile file(Preferences preferences, String text) {
-    return new SettingsReader(preferences).read(FILE, SourceText.of(text));
+    return file(preferences, FILE, text);
+  }
+
+  static OrgFile file(Preferences preferences, Path path, String text) {
+    return new SettingsReader(preferences).read(path, SourceText.of(text));
   }
 
   /**

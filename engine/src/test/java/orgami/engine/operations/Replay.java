@@ -1,9 +1,13 @@
 package orgami.engine.operations;
 
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Stream;
+import orgami.engine.operations.FeatureCases.FilesTranslation;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
@@ -16,12 +20,21 @@ import orgami.orgcore.tree.HeadlineLine;
 final class Replay {
   private Replay() {}
 
+  /** Where Emacs saw the files; it writes these paths in some texts (oracle/README.md). */
+  static final Path HOME = Path.of("/home/oracle");
+
   /**
    * What remains at the end.
    *
+   * @param files every file, by name
    * @param last what the last step answered, if it wrote nothing
    */
-  record End(String text, Optional<Outcome> last) {}
+  record End(Map<String, String> files, Optional<Outcome> last) {
+    /** Returns the text of the file that every case has. */
+    String text() {
+      return files.get(OperationCase.INPUT);
+    }
+  }
 
   static End run(OperationCase one, String profile, String input) {
     return run(one, profile, input, 0);
@@ -31,27 +44,62 @@ final class Replay {
    * @param shift how many entries were put before those of the case
    */
   static End run(OperationCase one, String profile, String input, int shift) {
+    Map<String, String> files = one.files();
+    files.put(OperationCase.INPUT, input);
+    return run(one, profile, files, shift, OperationRegistry.COMMANDS);
+  }
+
+  /**
+   * Makes the changes of every step, on texts in memory.
+   *
+   * @param shift how many entries were put before those of the case in {@code input.org}
+   */
+  static End run(
+      OperationCase one,
+      String profile,
+      Map<String, String> files,
+      int shift,
+      Map<String, FilesTranslation> commands) {
     Preferences preferences = Profiles.preferences(profile, one.settings());
-    String text = input;
+    Map<String, String> texts = new TreeMap<>(files);
     Optional<Outcome> last = Optional.empty();
     for (Step step : one.steps()) {
-      OrgFile file = Harness.file(preferences, text);
-      int entry = step.target().map(title -> locate(file, title, shift)).orElse(-1);
-      Operation operation = OperationRegistry.COMMANDS.get(step.command()).of(step, file, entry);
-      switch (Harness.run(operation, file, entry, preferences, step.time())) {
-        case Harness.Result.Written(var after, var plan) -> {
-          if (!Harness.keepsTheRest(file.document().source(), after, plan)) {
-            throw new AssertionError(one + ": text outside the regions has changed");
+      CaseFiles now = new CaseFiles(one, step, preferences, HOME, texts, shift);
+      Map<String, String> changed = new TreeMap<>();
+      last = Optional.empty();
+      for (FileChange change : changes(step, now, commands)) {
+        OrgFile file = now.fileOrEmpty(change.file());
+        switch (Harness.run(change.operation(), file, change.entry(), preferences, step.time())) {
+          case Harness.Result.Written(var after, var plan) -> {
+            if (!Harness.keepsTheRest(file.document().source(), after, plan)) {
+              throw new AssertionError(one + ": text outside the regions has changed");
+            }
+            changed.put(change.file(), after.text());
           }
-          text = after.text();
-          last = Optional.empty();
+          case Harness.Result.Unwritten(Outcome outcome) ->
+              last = last.isPresent() ? last : Optional.of(outcome);
+          case Harness.Result.Stopped(var failures) ->
+              throw new AssertionError(
+                  one + ", " + profile + ", " + change.file() + ": the gate refuses " + failures);
         }
-        case Harness.Result.Unwritten(Outcome outcome) -> last = Optional.of(outcome);
-        case Harness.Result.Stopped(var failures) ->
-            throw new AssertionError(one + ", " + profile + ": the gate refuses " + failures);
+      }
+      if (last.isEmpty()) {
+        // Two changes that go together are both made, or none is.
+        texts.putAll(changed);
       }
     }
-    return new End(text, last);
+    return new End(texts, last);
+  }
+
+  /** Returns the changes of a step, which the coordinator would take: one, or two files. */
+  static List<FileChange> changes(
+      Step step, CaseFiles files, Map<String, FilesTranslation> commands) {
+    List<FileChange> changes = commands.get(step.command()).of(step, files);
+    long different = changes.stream().map(FileChange::file).distinct().count();
+    if (changes.isEmpty() || changes.size() > 2 || different < changes.size()) {
+      throw new AssertionError(step.command() + ": neither one change nor two files");
+    }
+    return changes;
   }
 
   /** Runs one operation, which must pass the gate. */
@@ -81,7 +129,7 @@ final class Replay {
   }
 
   /** Org has a cookie that it does not read as a priority, such as {@code [#a]}, in the title. */
-  private static boolean isTitled(OrgFile file, Entry entry, String title) {
+  static boolean isTitled(OrgFile file, Entry entry, String title) {
     SourceText source = file.document().source();
     HeadlineLine line = entry.headline();
     int end = line.title().or(line::priority).map(Span::end).orElse(0);

@@ -3,13 +3,14 @@ package orgami.engine.operations;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
@@ -24,10 +25,23 @@ import orgami.engine.operations.FeatureCases.Deviation;
 class OracleReplayTest {
   private static final Map<String, OperationCase> CASES = OperationCase.all();
 
-  /** A case under one profile, with the text that orgami must give. */
-  private record Run(OperationCase one, String profile, String input, String expected) {
-    boolean changes() {
-      return !input.equals(expected);
+  /** A case under one profile, with the files that orgami must give. */
+  private record Run(
+      OperationCase one, String profile, Map<String, String> before, Map<String, String> after) {
+    Variant.Texts texts(String file) {
+      return new Variant.Texts(before.get(file), after.get(file));
+    }
+
+    Run with(String file, Variant.Texts texts) {
+      Map<String, String> before = new TreeMap<>(this.before);
+      Map<String, String> after = new TreeMap<>(this.after);
+      before.put(file, texts.before());
+      after.put(file, texts.after());
+      return new Run(one, profile, before, after);
+    }
+
+    Replay.End replay(int shift) {
+      return Replay.run(one, profile, before, shift, OperationRegistry.COMMANDS);
     }
 
     @Override
@@ -39,24 +53,31 @@ class OracleReplayTest {
   private static List<Run> runs() {
     List<Run> runs = new ArrayList<>();
     for (OperationCase one : CASES.values()) {
-      if (OperationRegistry.IMPLEMENTED.contains(one.feature())
-          && !OperationRegistry.NOT_REPLAYED.containsKey(one.name())) {
+      if (isReplayed(one)) {
         for (String profile : one.profiles()) {
-          runs.add(new Run(one, profile, one.input(), expected(one, profile)));
+          runs.add(new Run(one, profile, one.files(), expected(one, profile)));
         }
       }
     }
     return runs;
   }
 
-  static String expected(OperationCase one, String profile) {
+  static boolean isReplayed(OperationCase one) {
+    return OperationRegistry.IMPLEMENTED.contains(one.feature())
+        && !OperationRegistry.NOT_REPLAYED.containsKey(one.name());
+  }
+
+  /** Returns every file as orgami must leave it: as Emacs did, but for the deviations. */
+  static Map<String, String> expected(OperationCase one, String profile) {
     Deviation own = OperationRegistry.DEVIATIONS.get(one.name());
-    if (own == null) {
-      return one.expected(profile);
+    if (own != null && own.refusal().isPresent()) {
+      return one.files();
     }
-    return own.refusal().isPresent()
-        ? one.input()
-        : own.texts().getOrDefault(profile, one.expected(profile));
+    Map<String, String> files = one.expectedFiles(profile);
+    if (own != null) {
+      files.putAll(own.texts().getOrDefault(profile, Map.of()));
+    }
+    return files;
   }
 
   @Test
@@ -105,6 +126,20 @@ class OracleReplayTest {
     }
   }
 
+  /** A variable that nothing here reads would make another case of it. */
+  @Test
+  void variablesAreRead() {
+    Set<String> read =
+        OperationRegistry.FEATURES.stream()
+            .flatMap(feature -> feature.variables().stream())
+            .collect(Collectors.toSet());
+    for (OperationCase one : CASES.values()) {
+      if (isReplayed(one)) {
+        assertTrue(read.containsAll(one.variables().keySet()), one + ": " + one.variables());
+      }
+    }
+  }
+
   /** An implemented operation replays all its cases; for the others the number is shown. */
   @Test
   void casesOfImplementedOperationsAreReplayed() {
@@ -143,8 +178,8 @@ class OracleReplayTest {
   }
 
   private static void replays(Run run) {
-    Replay.End end = Replay.run(run.one(), run.profile(), run.input());
-    assertEquals(run.expected(), end.text());
+    Replay.End end = run.replay(0);
+    assertEquals(run.after(), end.files());
     Deviation own = OperationRegistry.DEVIATIONS.get(run.one().name());
     if (own != null && own.refusal().isPresent()) {
       assertEquals(
@@ -158,76 +193,15 @@ class OracleReplayTest {
     }
   }
 
-  /** The same case with other line endings, mark or end of file. */
-  private enum Variant {
-    CRLF(run -> run.input().indexOf('\r') < 0 && run.input().indexOf('\n') >= 0) {
-      @Override
-      Run of(Run run) {
-        return with(run, run.input().replace("\n", "\r\n"), run.expected().replace("\n", "\r\n"));
-      }
-    },
-    /** Any change adds the newline; without one the file stays as it is. */
-    NO_FINAL_NEWLINE(run -> run.input().matches("(?s).*[^\r\n]\n")) {
-      @Override
-      Run of(Run run) {
-        String input = run.input().substring(0, run.input().length() - 1);
-        return with(run, input, run.changes() ? run.expected() : input);
-      }
-    },
-    BYTE_ORDER_MARK(run -> !run.input().startsWith("\uFEFF")) {
-      @Override
-      Run of(Run run) {
-        return with(run, "\uFEFF" + run.input(), "\uFEFF" + run.expected());
-      }
-    },
-    /** One line of the file ends otherwise; new lines get the ending of the others. */
-    MIXED(run -> run.input().indexOf('\r') < 0 && run.input().endsWith("\n")) {
-      @Override
-      Run of(Run run) {
-        return with(run, run.input() + "* zz\r\n", run.expected() + "* zz\r\n");
-      }
-    },
-    /**
-     * Every line of the case is of the other kind; what is not new keeps its ending. Only for a
-     * text without tags, drawers, blank lines and blanks at the end of a line: the carriage return
-     * is then a character of the line, and hides them from Emacs and from orgami (plan/SAFETY.md
-     * §2).
-     */
-    MIXED_CARRIAGE_RETURNS(run ->
-        MIXED.applies.test(run)
-            && run.input().lines().noneMatch(line -> line.isBlank() || line.matches(".*[: \t]"))) {
-      @Override
-      Run of(Run run) {
-        return with(run, run.input().replace("\n", "\r\n") + "* zz\n", run.expected() + "* zz\n");
-      }
-
-      @Override
-      void check(Run run, String text) {
-        assertEquals(run.expected(), text.replace("\r\n", "\n"));
-        List<String> old = List.of(run.input().split("(?<=\n)"));
-        for (String line : text.split("(?<=\n)")) {
-          String other = line.endsWith("\r\n") ? line : line.replace("\n", "\r\n");
-          // A line that is there before and after has its ending; a new one has a newline alone.
-          assertTrue(old.contains(line) || !old.contains(other) || line.equals("* zz\n"));
-        }
-      }
-    };
-
-    private final Predicate<Run> applies;
-
-    Variant(Predicate<Run> applies) {
-      this.applies = applies;
-    }
-
-    abstract Run of(Run run);
-
-    void check(Run run, String text) {
-      assertEquals(run.expected(), text);
-    }
-
-    private static Run with(Run run, String input, String expected) {
-      return new Run(run.one(), run.profile(), input, expected);
-    }
+  /** The files of a run that a variant can write otherwise: the first, and those that change. */
+  private static List<String> files(Run run, Variant variant) {
+    FeatureCases feature = OperationRegistry.feature(run.one().feature());
+    return run.before().keySet().stream()
+        .filter(run.after()::containsKey)
+        .filter(file -> file.equals(OperationCase.INPUT) || run.texts(file).changes())
+        .filter(file -> variant.applies(run.texts(file)))
+        .filter(file -> feature.varies(run.one(), file, variant))
+        .toList();
   }
 
   @TestFactory
@@ -236,20 +210,24 @@ class OracleReplayTest {
     List<DynamicTest> tests = new ArrayList<>();
     for (Variant variant : Variant.values()) {
       for (Run run : runs()) {
-        if (variant.applies.test(run)) {
+        for (String file : files(run, variant)) {
           counts.merge(variant, 1L, Long::sum);
-          Run other = variant.of(run);
+          String name = file.equals(OperationCase.INPUT) ? run.toString() : run + ", " + file;
           tests.add(
-              DynamicTest.dynamicTest(
-                  variant + ", " + run,
-                  () ->
-                      variant.check(
-                          other, Replay.run(other.one(), other.profile(), other.input()).text())));
+              DynamicTest.dynamicTest(variant + ", " + name, () -> varies(run, file, variant)));
         }
       }
     }
     System.out.println("variants: " + counts);
     return tests.stream();
+  }
+
+  private static void varies(Run run, String file, Variant variant) {
+    Variant.Texts texts = variant.of(run.texts(file));
+    Map<String, String> files = new TreeMap<>(run.with(file, texts).replay(0).files());
+    variant.check(texts, files.get(file));
+    files.put(file, run.after().get(file));
+    assertEquals(run.after(), files, "the other files");
   }
 
   @TestFactory
@@ -258,18 +236,20 @@ class OracleReplayTest {
     List<DynamicTest> tests = new ArrayList<>();
     for (HostileNeighbours hostile : HostileNeighbours.values()) {
       for (Run run : runs()) {
+        if (!OperationRegistry.feature(run.one().feature()).surrounds(run.one(), hostile)) {
+          continue;
+        }
+        Variant.Texts texts = run.texts(OperationCase.INPUT);
         hostile
-            .around(run.one(), run.input(), run.expected())
+            .around(run.one(), texts.before(), texts.after())
             .ifPresent(text -> {
               counts.merge(hostile, 1L, Long::sum);
+              Run among =
+                  run.with(OperationCase.INPUT, new Variant.Texts(text.input(), text.expected()));
               tests.add(
                   DynamicTest.dynamicTest(
                       hostile + ", " + run,
-                      () ->
-                          assertEquals(
-                              text.expected(),
-                              Replay.run(run.one(), run.profile(), text.input(), text.shift())
-                                  .text())));
+                      () -> assertEquals(among.after(), among.replay(text.shift()).files())));
             });
       }
     }
@@ -283,8 +263,12 @@ class OracleReplayTest {
         runs().stream()
             .flatMap(run ->
                 Stream.of(Variant.values())
-                    .filter(variant -> variant.applies.test(run))
-                    .map(variant ->
-                        () -> assertTrue(!variant.of(run).input().equals(run.input())))));
+                    .flatMap(variant ->
+                        files(run, variant).stream()
+                            .map(file -> {
+                              Variant.Texts texts = run.texts(file);
+                              return () ->
+                                  assertNotEquals(texts.before(), variant.of(texts).before());
+                            }))));
   }
 }

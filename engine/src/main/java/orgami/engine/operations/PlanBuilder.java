@@ -163,6 +163,28 @@ final class PlanBuilder {
     insertLines(new Scope.EntryText(entry), offset, lines);
   }
 
+  /**
+   * Adds entries before another one, or at the end of the file, and states them.
+   *
+   * @param position the entry that they come before, or the number of entries
+   * @param lines their text
+   * @param added their structure, in the order of the text; not derived from {@code lines}, which
+   *     the gate compares with it
+   */
+  void addEntries(int position, List<String> lines, List<EntryOutline> added) {
+    int offset =
+        position < before.entries().size()
+            ? document.allEntries().get(position).span().start()
+            : source.length();
+    Scope scope = position == 0 ? Scope.Place.ZEROTH_SECTION : new Scope.EntryText(position - 1);
+    StringBuilder text = new StringBuilder();
+    lines.forEach(line -> text.append(line).append(lineEnding));
+    // Not a change of the text of the entry before them, which only gives them a place.
+    regions.add(new Region(new Span(offset, offset), scope, Region.Extent.LINES));
+    changes.add(new Change(offset, offset, text.toString()));
+    added.forEach(outline -> others.add(new EntryChange.Added(position, outline)));
+  }
+
   /** Removes whole lines, their endings included. */
   void deleteLines(Scope scope, Span lines) {
     if (!lines.isEmpty()) {
