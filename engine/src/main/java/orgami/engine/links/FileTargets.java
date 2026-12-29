@@ -98,9 +98,14 @@ final class FileTargets {
     return new FileTargets(outline);
   }
 
-  /** Returns what has an identifier, whatever its letter case; more than one for a duplicate. */
-  List<Spot> ids(String id) {
-    return ids.getOrDefault(OrgCharacters.foldCase(id), List.of());
+  /**
+   * Returns what has an identifier, whatever its letter case; more than one for a duplicate.
+   *
+   * @param key the identifier after {@link OrgCharacters#foldCase(String)}, which whoever looks in
+   *     every file does once
+   */
+  List<Spot> ids(String key) {
+    return ids.getOrDefault(key, List.of());
   }
 
   /** Returns the first entry, or the file, with a custom identifier; blanks in it matter. */

@@ -19,12 +19,6 @@ public final class FileIndex {
 
   private final FileOutline outline;
   private final Map<String, List<IdHolder>> ids;
-  private final List<IdLink> links;
-
-  /** The links by target without search option, and those with one by their whole target. */
-  private final Map<String, List<IdLink>> linksById;
-
-  private final Map<String, List<IdLink>> linksWithOption;
   private final Map<Facet, Map<String, List<EntryInfo>>> facets = new EnumMap<>(Facet.class);
 
   private FileIndex(FileOutline outline) {
@@ -35,18 +29,6 @@ public final class FileIndex {
       entry.ownProperty(ID).ifPresent(id -> addId(ids, Optional.of(entry), id.text()));
     }
     this.ids = frozen(ids);
-    this.links = IdLinkFinder.links(outline);
-    Map<String, List<IdLink>> linksById = new HashMap<>();
-    Map<String, List<IdLink>> linksWithOption = new HashMap<>();
-    for (IdLink link : links) {
-      String id = IdLink.withoutOption(link.target());
-      add(linksById, id, link);
-      if (!id.equals(link.target())) {
-        add(linksWithOption, link.target(), link);
-      }
-    }
-    this.linksById = frozen(linksById);
-    this.linksWithOption = frozen(linksWithOption);
     for (Facet facet : Facet.values()) {
       Map<String, List<EntryInfo>> entries = new HashMap<>();
       for (EntryInfo entry : outline.entries()) {
@@ -68,19 +50,6 @@ public final class FileIndex {
   /** Returns the identifiers of the file with what has them, more than one for a duplicate. */
   public Map<String, List<IdHolder>> ids() {
     return ids;
-  }
-
-  /** Returns the {@code id:} links of the file, in text order. */
-  public List<IdLink> links() {
-    return links;
-  }
-
-  List<IdLink> linksTo(String id) {
-    return linksById.getOrDefault(id, List.of());
-  }
-
-  List<IdLink> linksWithOption(String target) {
-    return linksWithOption.getOrDefault(target, List.of());
   }
 
   Map<String, List<EntryInfo>> entries(Facet facet) {

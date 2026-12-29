@@ -8,6 +8,7 @@ import java.util.Optional;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.orgcore.text.OrgCharacters;
 
 /**
  * What links can lead to in a workspace: for each file, tables of its identifiers, titles, targets
@@ -61,9 +62,10 @@ public final class LinkIndex {
    * file, as for {@link WorkspaceIndex#withId}.
    */
   List<Holder> withId(String id) {
+    String key = OrgCharacters.foldCase(id);
     return workspace.files().stream()
         .flatMap(file ->
-            targets.get(file).ids(id).stream()
+            targets.get(file).ids(key).stream()
                 .filter(spot -> spot.text().equals(id))
                 .map(spot -> new Holder(file.outline().file().path(), spot.entry())))
         .distinct()
@@ -73,7 +75,7 @@ public final class LinkIndex {
   /** Returns what has an identifier in one file, whatever its letter case. */
   List<Holder> withIdInAnyCase(Path file, String id) {
     return targets(file).stream()
-        .flatMap(found -> found.ids(id).stream())
+        .flatMap(found -> found.ids(OrgCharacters.foldCase(id)).stream())
         .map(spot -> new Holder(file, spot.entry()))
         .distinct()
         .toList();

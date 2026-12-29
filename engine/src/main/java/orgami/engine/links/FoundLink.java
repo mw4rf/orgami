@@ -17,8 +17,11 @@ import orgami.orgcore.tree.ZerothSection;
  *
  * @param entry the entry that has the link in its title or its body; nothing before the first
  *     headline
+ * @param context what to show around the link: the title that has it, or else the whole lines of
+ *     its paragraph, of the item that has it as its term or of its row, without the last line
+ *     ending
  */
-public record FoundLink(Path file, Optional<EntryInfo> entry, Link link) {
+public record FoundLink(Path file, Optional<EntryInfo> entry, Link link, Span context) {
 
   /** Returns the links of a file where Org sees objects, in text order. */
   public static List<FoundLink> all(FileOutline outline) {
@@ -32,28 +35,47 @@ public record FoundLink(Path file, Optional<EntryInfo> entry, Link link) {
         .filter(span -> mayHaveLink(source, span))
         .ifPresent(_ ->
             ObjectTexts.of(outline.file().document().zerothSection().orElseThrow())
-                .forEach(text -> add(found, outline, Optional.empty(), text)));
+                .forEach(text -> add(found, outline, Optional.empty(), text, lines(source, text))));
     for (EntryInfo entry : outline.entries()) {
       Optional<EntryInfo> holder = Optional.of(entry);
-      entry.entry().headline().title().ifPresent(title -> add(found, outline, holder, title));
+      entry
+          .entry()
+          .headline()
+          .title()
+          .ifPresent(title -> add(found, outline, holder, title, title));
       entry
           .entry()
           .section()
           .filter(section -> mayHaveLink(source, section.span()))
           .ifPresent(section ->
-              ObjectTexts.of(section).forEach(text -> add(found, outline, holder, text)));
+              ObjectTexts.of(section)
+                  .forEach(text -> add(found, outline, holder, text, lines(source, text))));
     }
     return List.copyOf(found);
   }
 
+  /** Returns the lines that a text is on. */
+  private static Span lines(SourceText source, Span text) {
+    int first = source.positionAt(text.start()).line();
+    int last = source.positionAt(Math.max(text.start(), text.end() - 1)).line();
+    // A text that is empty at the end of the file is on no line.
+    return last < source.lineCount()
+        ? new Span(source.lineStart(first), source.lineContentEnd(last))
+        : text;
+  }
+
   private static void add(
-      List<FoundLink> found, FileOutline outline, Optional<EntryInfo> holder, Span text) {
+      List<FoundLink> found,
+      FileOutline outline,
+      Optional<EntryInfo> holder,
+      Span text,
+      Span context) {
     SourceText source = outline.file().document().source();
     if (mayHaveLink(source, text)) {
       InlineParser.all(source, text).stream()
           .filter(Link.class::isInstance)
           .map(Link.class::cast)
-          .forEach(link -> found.add(new FoundLink(outline.file().path(), holder, link)));
+          .forEach(link -> found.add(new FoundLink(outline.file().path(), holder, link, context)));
     }
   }
 

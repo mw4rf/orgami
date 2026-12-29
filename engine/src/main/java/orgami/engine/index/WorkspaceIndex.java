@@ -81,27 +81,6 @@ public final class WorkspaceIndex {
         .toList();
   }
 
-  /**
-   * Returns what an {@code id:} link leads to, the first one if the identifier is duplicated. As in
-   * Org, what follows {@code ::} is a search option, unless only the whole target is an identifier.
-   *
-   * @param target what follows {@code id:}
-   */
-  public Optional<IdHolder> resolve(String target) {
-    return withId(IdLink.withoutOption(target)).stream()
-        .findFirst()
-        .or(() -> withId(target).stream().findFirst());
-  }
-
-  /** Returns the links that lead to what has an identifier. */
-  public List<IdLink> backlinks(String id) {
-    boolean whole =
-        !IdLink.withoutOption(id).equals(id) && withId(IdLink.withoutOption(id)).isEmpty();
-    return files.values().stream()
-        .flatMap(file -> (whole ? file.linksWithOption(id) : file.linksTo(id)).stream())
-        .toList();
-  }
-
   /** Returns the identifiers that several entries or files have, sorted. */
   public SortedMap<String, List<IdHolder>> duplicateIds() {
     SortedMap<String, List<IdHolder>> all = new TreeMap<>();

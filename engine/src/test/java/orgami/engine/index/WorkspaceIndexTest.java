@@ -86,38 +86,6 @@ class WorkspaceIndexTest {
   }
 
   @Test
-  void linksLeadToEntriesAndFiles() {
-    WorkspaceIndex index = index(Map.of("one.org", ONE, "two.org", TWO));
-
-    assertEquals("one:0", place(index.resolve("file-one")));
-    assertEquals("one:6", place(index.resolve("one-a")));
-    assertEquals("two:1", place(index.resolve("two-a::*Search")));
-    assertEquals("", place(index.resolve("ONE-A")), "letter case is part of an identifier");
-    assertEquals("", place(index.resolve("nowhere")));
-
-    assertEquals(List.of("one:0", "one:11"), linkPlaces(index.backlinks("two-a")));
-    assertEquals(List.of("one:11", "two:1"), linkPlaces(index.backlinks("one-a")));
-    assertEquals(List.of("one:11"), linkPlaces(index.backlinks("file-one")));
-    assertEquals(List.of("one:11"), linkPlaces(index.backlinks("nowhere")));
-  }
-
-  /** As org-id-open: the part before the colons first, then the whole target. */
-  @Test
-  void anIdentifierMayHaveColons() {
-    Map<String, String> texts = new HashMap<>();
-    texts.put("a.org", "* A\n:PROPERTIES:\n:ID: x::y\n:END:\n* B id:x::y\n");
-    WorkspaceIndex index = index(texts);
-    assertEquals("a:1", place(index.resolve("x::y")));
-    assertEquals(List.of("a:5"), linkPlaces(index.backlinks("x::y")));
-
-    texts.put("b.org", "* C\n:PROPERTIES:\n:ID: x\n:END:\n");
-    index = index(texts);
-    assertEquals("b:1", place(index.resolve("x::y")));
-    assertEquals(List.of(), index.backlinks("x::y"));
-    assertEquals(List.of("a:5"), linkPlaces(index.backlinks("x")));
-  }
-
-  @Test
   void duplicateIdentifiersAcrossFiles() {
     String same = "* A\n:PROPERTIES:\n:ID: same\n:END:\n";
     String blank = "* A\n:PROPERTIES:\n:ID:\n:END:\n* B\n:PROPERTIES:\n:ID:\n:END:\n";
@@ -130,7 +98,6 @@ class WorkspaceIndexTest {
         diagnostics(index, Kind.DUPLICATE_ID).stream()
             .map(diagnostic -> name(diagnostic.file()))
             .toList());
-    assertEquals("a:1", place(index.resolve("same")));
 
     WorkspaceIndex repaired = index.without(Path.of("b.org"));
     assertEquals(Set.of(), repaired.duplicateIds().keySet());
@@ -236,7 +203,6 @@ class WorkspaceIndexTest {
             + " "
             + file
             + file.ids().values().stream().flatMap(List::stream).map(IdHolder::toString).toList()
-            + file.links()
             + file.outline()
             + file.outline().entries()
             + file.outline().file();
@@ -293,17 +259,14 @@ class WorkspaceIndexTest {
     Set<String> ids = new TreeSet<>();
     for (FileIndex file : index.files()) {
       ids.addAll(file.ids().keySet());
-      file.links().forEach(link -> ids.add(link.target()));
     }
     for (String id : ids) {
       content.add(
           id
               + " "
-              + place(index.resolve(id))
-              + " "
-              + index.withId(id).stream().map(Optional::of).map(WorkspaceIndexTest::place).toList()
-              + " "
-              + linkPlaces(index.backlinks(id)));
+              + index.withId(id).stream()
+                  .map(holder -> place(holder.file(), holder.entry()))
+                  .toList());
     }
     content.add(index.duplicateIds().keySet().toString());
     return content;
@@ -324,14 +287,6 @@ class WorkspaceIndexTest {
 
   private static List<String> places(List<EntryInfo> entries) {
     return entries.stream().map(entry -> place(entry.file().path(), Optional.of(entry))).toList();
-  }
-
-  private static List<String> linkPlaces(List<IdLink> links) {
-    return links.stream().map(link -> place(link.file(), link.entry())).toList();
-  }
-
-  private static String place(Optional<IdHolder> holder) {
-    return holder.map(found -> place(found.file(), found.entry())).orElse("");
   }
 
   /** Writes the name of the file and the line of the headline, 0 for the file itself. */
