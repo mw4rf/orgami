@@ -1,0 +1,5 @@
+#+CATEGORY: house
+#+FILETAGS: :file:
+* A :one:
+** B/C :two:
+*** Next

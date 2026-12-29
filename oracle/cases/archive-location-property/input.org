@@ -1,0 +1,6 @@
+#+ARCHIVE: no.org::
+* A
+:PROPERTIES:
+:ARCHIVE: yes.org::
+:END:
+** Walk

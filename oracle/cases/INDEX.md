@@ -454,6 +454,67 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `demote-subtree-empty-headline` | F13 | A headline without title at the end: Emacs reports an error, but after having changed every headline. |
 | `demote-subtree-one-empty-child` | F13 | A child without title in the middle is demoted like the others. |
 | `demote-empty-headline-only` | F13 | An entry without title keeps the space after its stars. |
+| `archive-new-file` | F14 | New archive file with Org's default location: a mode line, the header with the absolute path of the source, then the entry at level 1 with the properties; the path of ARCHIVE_FILE starts with ~. |
+| `archive-existing-file` | F14 | Existing archive file: no header, one blank line, then the entry. |
+| `archive-existing-file-blank-end` | F14 | The blank line is added even if the archive file ends with one. |
+| `archive-existing-file-no-final-newline` | F14 | An archive file without final newline gets one, and no blank line before the entry. |
+| `archive-existing-file-empty` | F14 | An empty archive file gets the mode line but not the header. |
+| `archive-existing-file-crlf` | F14 | The archive file keeps its CRLF line endings. |
+| `archive-existing-file-byte-order-mark` | F14 | The byte order mark of the archive file stays. |
+| `archive-twice` | F14 | Two entries archived in turn: the blank line of the first one stays at its end and another is added. |
+| `archive-all-properties` | F14 | Properties are appended to the drawer in the order TIME, FILE, OLPATH, CATEGORY, TODO, ITAGS. A tag that the entry has itself is not an inherited one. A slash in a title is not marked in OLPATH. |
+| `archive-no-inherited-tags` | F14 | Without parent, keyword or inherited tag, only TIME, FILE and CATEGORY are written. |
+| `archive-category-property` | F14 | The category of the entry itself is written too. |
+| `archive-already-archived-properties` | F14 | Properties of an earlier archiving are replaced in place. |
+| `archive-olpath-links` | F14 | The outline path has the text of a link, without cookie. |
+| `archive-location-keyword` | F14 | #+ARCHIVE: with a directory and the name of the file. |
+| `archive-location-org-extension` | F14 | A new archive file whose name ends in .org gets no mode line and starts with a blank line. |
+| `archive-location-property` | F14 | The ARCHIVE property of a parent wins over #+ARCHIVE:. |
+| `archive-location-preference` | F14 | archive.location with a directory. |
+| `archive-location-missing-directory` | F14 | Emacs asks before it creates the directory of the archive file. |
+| `archive-parent-cookie-of-another` | F14 | After the last child, Emacs updates the cookie of the parent of the next headline, here that of the grandparent; the one of the parent stays wrong. |
+| `archive-parent-cookie-of-next` | F14 | After the last child, Emacs updates the cookie of the next headline itself when it has no parent. |
+| `archive-location-invalid` | F14 | A location without :: is refused. |
+| `archive-location-heading-created` | F14 | A heading that does not exist is created at the end, after a blank line; the entry is its child, after a blank line. |
+| `archive-location-heading-existing` | F14 | An existing heading is found although it has tags; the entry goes after its children, after a blank line. |
+| `archive-location-heading-blank-lines` | F14 | The blank lines at the end of the heading are replaced: one before the entry, and none after it but its own. |
+| `archive-location-heading-same-file` | F14 | A heading of the same file: inherited tags are written on the entry. |
+| `archive-location-heading-same-file-created` | F14 | The heading is created in the same file, which had no final newline. |
+| `archive-location-heading-from-file` | F14 | %s in the heading is the name of the file. |
+| `archive-location-heading-level-two` | F14 | A heading of level 2. |
+| `archive-location-heading-without-star` | F14 | A heading without star is ignored: the entry goes to the top level. |
+| `archive-location-heading-similar` | F14 | The heading must be the whole line but for its tags: one with a keyword, more words or a comma before it does not count. |
+| `archive-location-same-file` | F14 | An empty location: the entry goes to the end of its own file, at level 1. |
+| `archive-location-datetree-new` | F14 | datetree/ files the entry under the date of CLOSED; the header loses its last blank lines. |
+| `archive-location-datetree-without-closed` | F14 | datetree/ without CLOSED: under today. |
+| `archive-location-datetree-existing` | F14 | datetree/ under an existing day: after its last entry, followed by a blank line that Emacs adds. |
+| `archive-location-datetree-heading` | F14 | datetree/* Finished: a heading under the day, the entry under it. |
+| `archive-last-no-final-newline` | F14 | The last entry of a file without final newline. |
+| `archive-only-entry` | F14 | The source file becomes empty. |
+| `archive-blank-lines` | F14 | The blank lines after the entry go to the archive with it. |
+| `archive-crlf` | F14 | From a CRLF file: the new archive file has LF line endings. |
+| `archive-byte-order-mark` | F14 | The byte order mark of the source stays; the archive file gets none. |
+| `archive-parent-cookie` | F14 | The cookie of the parent is updated when a sibling follows the entry. |
+| `archive-parent-cookie-last-child` | F14 | The cookie of the parent is not updated when the entry was the last child. |
+| `archive-hostile-block` | F14 | A look-alike drawer in a block receives no property. |
+| `archive-reversed` | F14 | org-archive-reversed-order: before the first entry, without blank line. |
+| `archive-mark-done` | F14 | org-archive-mark-done: the entry gets the done keyword, ARCHIVE_TODO keeps the old one. |
+| `archive-inherited-tags-written` | F14 | org-archive-subtree-add-inherited-tags = t: inherited tags are written in another file too. |
+| `archive-inherited-tags-never` | F14 | org-archive-subtree-add-inherited-tags = nil: not written in the same file either. |
+| `archive-without-header` | F14 | org-archive-file-header-format = nil: only the mode line. |
+| `archive-context-order` | F14 | The order of the properties is that of org-archive-save-context-info. |
+| `archive-local-keywords` | F14 | A keyword of the source file counts as one in the archive file. |
+| `archive-special-block-indent` | F14 | The alignment of the existing properties is kept. |
+| `archive-sibling-created` | F14 | org-archive-to-archive-sibling: an entry Archive with the tag ARCHIVE is created as last sibling; only ARCHIVE_TIME is written; the cookie of the parent is updated, the new entry not counted. |
+| `archive-sibling-existing` | F14 | The existing Archive sibling receives the entry as last child. |
+| `archive-sibling-top-level` | F14 | At the top level, the Archive entry goes to the end of the file, which had no final newline. |
+| `archive-sibling-blank-lines` | F14 | The Archive entry goes after the blank line of the last sibling; the entry keeps its own. |
+| `archive-sibling-without-tag` | F14 | A sibling called Archive without the tag does not count: another one is created. |
+| `archive-sibling-only-child` | F14 | The entry was the only child. |
+| `archive-tag-add` | F14 | org-toggle-archive-tag adds ARCHIVE after the other tags. |
+| `archive-tag-remove` | F14 | Removes ARCHIVE and keeps the other tags. |
+| `archive-tag-remove-only` | F14 | Removes the only tag, and the spaces before it. |
+| `archive-tag-inherited` | F14 | An inherited ARCHIVE tag does not count: the tag is added. |
 | `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
 | `note-before-other-drawer` | F15 | A body that starts with another drawer: the new logbook goes above it. |
 | `note-body-records-oldest-first` | F15 | Without drawer, states_order_reversed = false: after the State records, before the other items. |
