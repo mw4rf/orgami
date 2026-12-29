@@ -216,6 +216,8 @@ logs/                 no file content
 ```
 
 Nothing is written next to the Org files except the transient temp file of a transaction.
+The application's own files are written by `orgami.store.ApplicationFile` (rule A4: only
+the store writes files).
 
 Layouts (M3-T08). Vault: `backups/<SHA-256 of the path>/<sequence>-<UTC time>-<size>-<SHA-256
 of the content>.bak`; the sequence orders backups even if the clock goes back. Journal:

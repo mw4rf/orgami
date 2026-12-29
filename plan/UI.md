@@ -64,7 +64,8 @@ itself work.
   badge, priority, title, tags, category, date information and typed properties chosen per
   list. Rows are virtualised. When a list is narrow it leaves out the category first, then
   the dates, then the columns from the last. Under a day title a row shows the kind of its
-  date and its time, not the day again.
+  date and its time, not the day again. When a list is narrow, all kinds of dates share one
+  column: deadline, else scheduled, else other, else closed.
 - **Outline view**: the hierarchy of one file, foldable, honouring `#+STARTUP:` folding.
 - **Search** (`Cmd-F`, `Cmd-K` for the palette): text plus the query language (as built at
   M2-T09). Conditions side by side or joined by `and` must all hold; `or` binds less, `not`

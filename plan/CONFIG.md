@@ -42,7 +42,14 @@ paths = ["notes/**"]
 agenda = false
 ```
 
-Without areas, every file is an agenda file.
+Without areas, every file is an agenda file. A file that no area claims contributes to
+lists; the first area that matches wins; an archive never contributes.
+
+`workspace.roots` has no effect as a default: orgami opens a folder only if the file names
+it (`~/org` is never opened by itself). `-Dorgami.data=<dir>` and `-Dorgami.workspace=<dir>`
+replace the application data directory and the roots for one run; the latter is never
+saved. Choosing a folder in the window replaces all `workspace.roots`; if the preferences
+are invalid the file is not touched and the folder is open for that session only.
 
 ## 2. Keywords
 

@@ -143,7 +143,10 @@ space after the title goes (`title-no-tags`), white space after the tags stays; 
 and a cookie inside the title are part of the title and are replaced with it. Setting the
 same title writes nothing. The new
 title is a single line; a title that would be read as a keyword, a priority cookie or a tag
-group is refused or escaped by the UI (gate check G8).
+group is refused or escaped by the UI (gate check G8). A tab before the title goes with it
+(`title-tab-before`); an entry without a title gets the new one after one space
+(`title-from-empty-*`). As in Emacs, `COMMENT` is lost when the title of a commented entry
+is edited (`title-comment`): the interface should warn.
 
 ## F09 — Set or delete a property · `org-set-property`, `org-delete-property`
 
@@ -158,12 +161,25 @@ group is refused or escaped by the UI (gate check G8).
   empty.
 - A misplaced or invalid drawer is ignored and a new one is created above it.
 - A key is never duplicated. Values are single-line.
+- A line takes the indentation of the property line above it, with tabs from column 8 when
+  indentation is adapted (`property-adapt-indentation-deep`); the first takes that of the
+  drawer. Column widths of the property format are display columns. The value compared for
+  "same value" is the joined one (`KEY+` lines), and for `CATEGORY` the inherited one.
+- Refused by orgami: special properties (`TODO`, `TAGS`, `ITEM`, `PRIORITY`, the planning
+  ones…) and the key `END`, with a reason that names the operation to use; a value that does
+  not match its declared type; file-level properties when the file starts with a headline.
+- Setting a property that has duplicates rewrites the first line while Org reads the last:
+  known limit.
 
 ## F10 — Ensure an ID · `org-id-get-create`
 
 Add `:ID:` with a new UUID through F09 when the entry has none. Letter case from the
 preference `ids.case` (lower by default). The ID must be unique in the workspace index.
-`.orgids` is never written; Emacs rebuilds it.
+`.orgids` is never written; Emacs rebuilds it. The operation is pure: the new ID is an
+argument, and the caller checks uniqueness in the workspace; the operation checks the file.
+`:ID: nil` and an empty ID are none, `:ID+:` is one; if any `:ID:` line has a value the
+entry keeps it. An operation that gives, replaces or removes an ID designates its entry by
+content, never by ID (`SAFETY.md` §5).
 
 When it runs is governed by `ids.ensure` (DEC-028): on demand only (`never`), on headings
 orgami creates (`created`), on entries it modifies (`touched`), or on every heading of the
@@ -356,6 +372,11 @@ and the expected files of every case of the table).
 | `schedule-lower-case-remove-body`, `deadline-lower-case-remove-body` | Removing the date also removes the words and the dates of the body (`Text scheduled: <…> and SCHEDULED: <…> more.` becomes `Textandmore.`) | Removes the planning item only |
 | `todo-done-lower-case-planning` | `CLOSED:` goes on a line of its own above a lower-case `scheduled:` line, which becomes body text | Adds `CLOSED:` to the existing planning line |
 | `capture-new-file-in-new-directory`, `archive-location-missing-directory` | Creates the missing directory, then the file | Refuses: the directory does not exist (the store creates no directory for an Org file) |
+| `title-cookie-like`, `title-keyword-like`, `title-tags-like` | Writes the title as it is, and the headline then reads differently | Refuses (`HEADLINE_READ_DIFFERENTLY`) |
+| `title-lower-case-cookie` | Drops `[#a]` with the old title | Refuses (`PRIORITY_IN_TITLE`) |
+| `property-delete-last-before-planning`, `property-delete-last-before-drawer` | With the drawer gone, the line below becomes the entry's planning line, or the next drawer its property drawer | Refuses (`TEXT_BECOMES_PLANNING`, `TEXT_BECOMES_PROPERTIES`) |
+| `property-file-level-blank-before-drawer` | Adds a second drawer above the first | Refuses (`UNUSUAL_PROPERTY_DRAWER`) |
+| `id-existing-then-empty` | Overwrites the first, real ID | Writes nothing: links may lead to that ID |
 | `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Treats the item as if it were in capitals |
 | `refile-top-level-first-steals-children`, `refile-file-top-level-first-steals-children` | An entry refiled first at the top level lands inside the first entry and takes its children | Inserts it before the first headline |
 | `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next` | Updates the cookie of the entry that follows the archived one's place, not of its parent | Updates the real parent only |
@@ -370,8 +391,9 @@ keep, an item it reads differently from Emacs); a note whose lines would read as
 keyword line; the removal of a planning line when the next line would become one; a
 checkbox look-alike inside a block when cookies are counted; any edit that would move a
 carriage return belonging to its line, or a file ending in a lone carriage return; a date
-when the day names of the preferences cannot be written. Indentation is written as spaces,
-also from 8 columns (Emacs would use tabs by default). New lines in a file with mixed line
+when the day names of the preferences cannot be written. Planning lines and logbooks are indented with spaces,
+also from 8 columns, until their own cases settle it (Emacs uses tabs there by default, and
+the property drawer follows Emacs). New lines in a file with mixed line
 endings get `\n`. `* TODO` without a title becomes `* DONE ` with its trailing space, as Org's
 source has it. To pin by oracle cases: same state with a stale cookie above, indentation of
 8 columns or more, keyword without a title, tab before the keyword.
