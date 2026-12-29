@@ -534,3 +534,44 @@ soon as it is made (owner's order, 2026-12-28), after the lead has checked that 
 descends from the rewritten history and that no commit holds the former text of the demo
 file.
 The status table of each milestone file is the record of where the run stands.
+
+## DEC-038 — Decisions the lead took during the unattended run
+
+Status: Taken by the lead under DEC-037, each open to the owner's review. This record is the
+single list; the documents named hold the detail.
+
+1. **Follow Emacs's default case folding (V-07).** Emacs reads `[#a]` as a priority cookie
+   and lower-case planning keywords under its defaults; orgami reads what Emacs reads. The
+   oracle dumps are regenerated with folding on and the parser follows them (M1-T12).
+   `ORG-FORMAT.md` §2, §3, §11.
+2. **The reference result is the file as Emacs saves it.** A write therefore adds a missing
+   final newline, as a declared edit; reading never does; a no-op writes nothing. This
+   amends the sentence of `SAFETY.md` §2 on the missing final newline. `FIDELITY.md`, common
+   rules.
+3. **Six places where orgami does not follow Emacs**, because the command destroys text
+   outside its target or writes before it refuses. `FIDELITY.md`, "Where orgami does not
+   follow Emacs".
+4. **A property key keeps the spelling of the file** when its value is replaced, although
+   Emacs takes the spelling of the command: orgami passes the key as the file spells it.
+   `FIDELITY.md` F09.
+5. **`#+SETUPFILE:` is not followed in v1**; the line is preserved and reported.
+   `ORG-FORMAT.md` §7.
+6. **The priority of `* DONE WORD [#A] Title` is A and `WORD` stays in the title** (V-01).
+   `ORG-FORMAT.md` §2.
+7. **Preferences**: severity policy, built-in defaults where `CONFIG.md` was silent, the
+   refile default (Org's: the top-level headings of the entry's own file), the new key
+   `agenda.skip_timestamp_if_done`. `CONFIG.md` §9, §14.
+8. **tomlj is in the build** (DEP-012) behind one class; the owner's confirmation is open.
+9. **Backups**: one is removed only when older than `backup_keep_days` and beyond
+   `backup_keep_count` newer ones of the same file. `SAFETY.md` §8.
+10. **A failure after the replace is "replaced, not confirmed"**, never a refusal; a
+    write-protected file is refused although a rename could replace it. `SAFETY.md` §3, §6.
+11. **Recovery completes nothing by itself**, half-done pairs of refile and archive
+    included. `SAFETY.md` §3.
+12. **The FSEvents accelerator of DEC-024 is deferred**: it needs a native binding that
+    cannot be exercised unattended; change detection is by polling and on request. `M3.md`.
+13. **Every commit is pushed** on the owner's order; when the owner's password manager does
+    not sign, commits wait locally and one attempt is made at each milestone gate.
+
+Later decisions of the run are appended here with the next number.
+

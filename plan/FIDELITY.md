@@ -273,14 +273,15 @@ before another drawer of the body.
 The oracle shows cases where the Emacs command destroys text outside its target or writes
 before it refuses. Rule 1 of this project outranks byte equality there. Each case keeps its
 `expected.org` as the record of what Emacs does; the Java tests name these cases in one list
-and assert orgami's own result instead (lead's decisions, DEC-037).
+and assert orgami's own result instead (lead's decisions, DEC-038; the lead read the input
+and the expected files of every case of the table).
 
 | Case | What Emacs does | What orgami does |
 |---|---|---|
 | `schedule-remove-body`, `deadline-remove-body` | Removing the date also deletes every item of that kind in the body, inside blocks too, and joins the words around it | Removes the item of the planning line only |
 | `schedule-change-text-between` | Setting a date loses free text between two items of the planning line | Refuses: the planning line holds text it cannot keep; the user edits the line as text |
 | `todo-hostile-logbook-in-block`, `todo-hostile-logbook-unclosed` | A `:LOGBOOK:` line inside a block or without `:END:` receives the new record | Uses its own tree: the record goes to the real logbook or to a new one at the insertion point |
-| `note-drawer-like-line` | A note line reading `:END:` closes the logbook early | Refuses a note with a line that reads as `:END:` or as a headline (gate G8) |
+| `note-drawer-like-line` | A note line reading `:END:` is written inside the logbook and closes it early | Refuses a note with a line that reads as `:END:` (gate G8) |
 | `repeat-hour-without-time` | Resets and records the entry but does not move the date | Refuses, writes nothing |
 | `repeat-many-steps-refused` | Answering "no" leaves the date moved nine steps | Asks before writing; "no" writes nothing |
 

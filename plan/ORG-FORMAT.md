@@ -56,8 +56,10 @@ STARS SP [KEYWORD SP] [PRIORITY SP] [COMMENT SP] TITLE [SP+ TAGS] [trailing spac
   keyword or the stars, the title starts after it. When words precede it, as in the demo
   file's `DONE FACTURER [#A] Préparer…`, the entry has priority A and the cookie stays in
   the title as written: orgami never drops the words before it, which Org's parser does and
-  `org-get-heading` does not. Lower-case `[#a]` is title text; Org's parser accepts it only
-  under case folding, which the oracle dumps switch off.
+  `org-get-heading` does not. Lower-case `[#a]`: Emacs reads it as a cookie under its
+  default case folding, and `org-priority` replaces it (`priority-add-lower-case`). orgami
+  follows Emacs's defaults (V-07, DEC-038); until M1-T12 lands, the parser and the dumps
+  still read it as title text.
 - `TITLE`: the rest, parsed for inline objects when displayed.
 - `TAGS`: `:tag1:tag2:` at the end of the line, preceded by at least one space or tab and
   followed only by spaces and tabs. Tag characters are the Unicode categories L, M, Nl and
@@ -83,7 +85,9 @@ Directly after the headline line, a line that starts, after optional indentation
 or more `KEYWORD: TIMESTAMP` pairs; other text on it is preserved, an item may lack its
 timestamp, and the last of a repeated item counts. The order of pairs is free and preserved;
 the demo file contains `CLOSED … DEADLINE … SCHEDULED`, `CLOSED … SCHEDULED … DEADLINE`, and
-single pairs. The three words are read case-sensitively.
+single pairs. Under Emacs's default case folding the three words are also read in lower
+case; M1-T12 establishes exactly what Emacs makes of them (an earlier probe saw `deadline:`
+read as `CLOSED`) and the parser follows (V-07, DEC-038).
 
 A line of the same shape elsewhere in the body is **not** a planning line. The demo file has
 one (`CLOSED: … DEADLINE: … SCHEDULED: …` below a paragraph). It is a paragraph. The Emacs
