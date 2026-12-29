@@ -21,8 +21,9 @@ import java.util.stream.IntStream;
  *
  * <p>Two states are kept: what running programs see, and what has reached the drive for certain.
  * {@link #force} and {@link #forceDirectory} bring the second up to date with the first, each for
- * its own part only. The {@code put} methods and {@link #setModified} are not part of {@link
- * FileOps}: they set a scene or play another program, and take effect on the drive at once.
+ * its own part only. The {@code put} methods, {@link #rewriteFile} and {@link #setModified} are not
+ * part of {@link FileOps}: they set a scene or play another program, and take effect on the drive
+ * at once.
  *
  * <p>Permissions are those of the owner; the right to traverse a directory is not checked.
  */
@@ -115,6 +116,16 @@ final class MemoryFileOps implements FileOps {
     node.content = content.clone();
     node.makeDurable();
     put(file, node);
+  }
+
+  /**
+   * Rewrites a file in place, as a program that opens it for writing does: it stays the same file.
+   */
+  synchronized void rewriteFile(Path file, byte[] content) throws FileOpsException {
+    Node node = findFile("rewrite", file, true);
+    node.content = content.clone();
+    node.modified = clock.instant();
+    node.makeDurable();
   }
 
   /** Puts a symbolic link under this name; its target need not exist. */
