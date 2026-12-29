@@ -90,7 +90,19 @@ public enum Refusal {
   /** The entry is ordered, and a box before this one is not checked. */
   EARLIER_BOX_UNCHECKED,
   /** The commands of Org read this list in another way than its parser. */
-  UNUSUAL_LIST;
+  UNUSUAL_LIST,
+  /** The text is not the one that was edited: it has changed since. */
+  BODY_CHANGED,
+  /** The new text has a character that no Org file holds, or a lone carriage return. */
+  INVALID_CHARACTER,
+  /** A line of the new text would be a headline, and would split or leave what is edited. */
+  BODY_HAS_HEADLINE,
+  /** The start of the new text would become the planning line or a drawer of the entry. */
+  BODY_READ_AS_METADATA,
+  /** The new text opens or closes a drawer or a block without the other half. */
+  BODY_UNBALANCED,
+  /** The new text changes the keywords of the file, and some headline would be read otherwise. */
+  BODY_CHANGES_KEYWORDS;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {
