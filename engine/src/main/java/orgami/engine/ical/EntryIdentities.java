@@ -28,7 +28,7 @@ import orgami.engine.index.PropertyValue;
  * title or place, when the file is renamed or moved, when an entry with the same titles comes or
  * goes before it, and when the entry gets an {@code ID}. The digest does not reveal the title.
  */
-final class EntryIdentities {
+public final class EntryIdentities {
   private static final String ID = "ID";
 
   private final List<FileOutline> files;
@@ -38,7 +38,11 @@ final class EntryIdentities {
   /** Made when the first entry without a usable identifier comes. */
   private Map<EntryInfo, String> places;
 
-  EntryIdentities(List<FileOutline> files, List<Path> roots) {
+  /**
+   * @param files those among which an {@code ID} must be the only one, in a stable order
+   * @param roots the folders of the workspace; without the one of a file, its whole path counts
+   */
+  public EntryIdentities(List<FileOutline> files, List<Path> roots) {
     this.files = files;
     // The innermost first.
     this.roots =
@@ -50,7 +54,8 @@ final class EntryIdentities {
     }
   }
 
-  String of(EntryInfo entry) {
+  /** Returns the name of an entry of the files. */
+  public String of(EntryInfo entry) {
     Optional<String> id = id(entry).filter(value -> ids.get(value) == 1);
     if (id.isPresent()) {
       return id.get();

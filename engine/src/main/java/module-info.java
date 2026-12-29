@@ -16,6 +16,7 @@ module orgami.engine {
   exports orgami.engine.preferences;
   exports orgami.engine.properties;
   exports orgami.engine.query;
+  exports orgami.engine.reminders;
   exports orgami.engine.report;
   exports orgami.engine.settings;
   exports orgami.engine.sync;
