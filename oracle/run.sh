@@ -112,7 +112,7 @@ run_emacs() {
   if ! (
     cd "$work" &&
       exec env -i HOME="$home" TMPDIR="$home/tmp" PATH=/usr/bin:/bin \
-        LC_ALL=C LANG=C TZ=UTC USER=oracle LOGNAME=oracle TERM=dumb \
+        LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 TZ=UTC USER=oracle LOGNAME=oracle TERM=dumb \
         "$emacs" -Q --batch --init-directory="$home/.emacs.d" "$@"
   ) </dev/null >"$home.log" 2>&1; then
     cat "$home.log" >&2

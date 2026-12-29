@@ -497,7 +497,11 @@ any syntax it does not know.
 - **Isolation.** Emacs starts with `-Q --batch` and an empty environment, in a temporary directory
   that is also its home. It works on copies and is never given the path of the repository. It
   refuses to run if `~` or its own directory is elsewhere.
-- **Environment.** Locale `C`, zone UTC, UTF-8, fixed user and host names.
+- **Environment.** Locale `en_US.UTF-8`, zone UTC, fixed user and host names; the locale of
+  times is `C` and messages keep plain quotes (`text-quoting-style`). The locale was `C` until
+  M4-T02: under it Emacs counts one column for a combining mark, which no user's session
+  does, and tags after a decomposed accent were aligned too far. Switching changed one
+  expectation among 823 cases (`tags-width-combining`) and no dump.
 - **Day names.** Emacs takes them from the locale of the system: in a session under a French locale it
   writes `ven.`. The harness fixes them to the English abbreviations of the `C` locale, so the
   results do not depend on the locales installed. No case covers names in another language as output;

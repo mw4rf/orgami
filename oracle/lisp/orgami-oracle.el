@@ -33,6 +33,9 @@
 ;; Whatever the locale of the machine.
 (set-language-environment "UTF-8")
 (prefer-coding-system 'utf-8-unix)
+;; A UTF-8 locale, as on a user's machine: under the C locale a combining mark counts one
+;; column and tags are aligned too far.  Messages keep their plain quotes.
+(setq text-quoting-style 'grave)
 (setq system-time-locale "C"
       user-full-name "Oracle"
       user-login-name "oracle"

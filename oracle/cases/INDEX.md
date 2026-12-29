@@ -169,7 +169,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `tags-remove-trailing-space` | F04 | Removing all tags takes the white space after them too. |
 | `tags-same-trailing-space` | F04 | Setting the same tags realigns them and keeps the white space after them. |
 | `tags-tab-before` | F04 | A tab before the tags is replaced by spaces. |
-| `tags-width-combining` | F04 | A combining mark takes no column. |
+| `tags-width-combining` | F04 | A combining mark takes no column (UTF-8 locale). |
 | `tags-width-emoji` | F04 | An emoji takes two columns. |
 | `tags-width-emoji-sequence` | F04 | A sequence joined by ZWJ, and a variation selector. |
 | `tags-width-emphasis` | F04 | Emphasis markers, entities and sub-scripts count as written. |
