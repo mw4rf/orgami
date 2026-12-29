@@ -123,6 +123,18 @@ Rules:
 - A time without range is drawn with the default length, cut at midnight; it never
   continues on the next day. A range whose end is before its start is drawn the same way,
   as the agenda reads it: orgami does not guess that it ends the next day.
+- A deadline is always in the deadline lane, with its time as text. The reminders of Today
+  (late scheduled entries, deadline warnings, overdue deadlines) are not in the calendar.
+- A range over one midnight and shorter than 24 hours is on the grid on both days; a longer
+  range is in the all-day lane of each of its days, with its part ("1/3") and its time.
+- The grid has all 24 hours, opens at `day_start_hour` and shades the hours outside the
+  working day. An empty lane takes no height; a lane has at most four lines, the last
+  being "+N".
+- The width of a day limits its columns (3 em each, at most 8). "+N" stands at the right of
+  the day as long as what it stands for is in sight, and opens a menu of the hidden
+  entries. When room is short a chip drops the time first, then the keyword.
+- The line of now is on today's column only. Zoom of the hour height goes from 0.5 to 4 in
+  steps of 1.25, around the middle of the view, with `+`, `-` and `0`.
 - Drag to another day or time, and resize, perform F07. During the drag the chip follows the
   pointer; on drop the write runs; the chip settles where the new snapshot places it or
   returns with an explanation.
