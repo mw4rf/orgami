@@ -29,6 +29,8 @@ final class Kills {
   /** Where the text of the last yank is, while it is the last command. */
   private TextPoint yankStart = TextPoint.START;
 
+  private TextPoint yankEnd = TextPoint.START;
+
   Kills(EditorControl editor, KillRing ring) {
     this.editor = editor;
     this.document = editor.document();
@@ -83,6 +85,7 @@ final class Kills {
     } else {
       ring.add(new Clip(text, false));
     }
+    editor.tellHidden(start, end, true);
     editor.replace(start, end, "");
     editor.moveTo(start);
     last = Last.KILL;
@@ -91,6 +94,7 @@ final class Kills {
   void copy(TextPoint start, TextPoint end) {
     if (!start.equals(end)) {
       ring.add(new Clip(document.text(start, end), false));
+      editor.tellHidden(start, end, false);
     }
   }
 
@@ -106,6 +110,7 @@ final class Kills {
     }
     Selection selection = editor.selection();
     yankStart = selection.start();
+    editor.tellHidden(selection.start(), selection.end(), true);
     insertYanked(selection.end(), clip.get());
     return Optional.of(yankStart);
   }
@@ -113,15 +118,15 @@ final class Kills {
   /** Puts the text before it in the ring in place of the one just yanked. */
   void yankOlder() {
     if (previous == Last.YANK && editor.isEditable()) {
-      TextPoint end = editor.selection().caret();
-      ring.older().ifPresent(clip -> insertYanked(end, clip));
+      ring.older().ifPresent(clip -> insertYanked(yankEnd, clip));
     }
   }
 
   private void insertYanked(TextPoint end, Clip clip) {
-    String text = Lines.own(document, clip.text());
+    String text = Lines.own(document, clip.text(), yankStart.line());
     editor.replace(yankStart, end, text);
-    editor.moveTo(yankStart.after(text));
+    yankEnd = yankStart.after(text);
+    editor.moveTo(yankEnd);
     last = Last.YANK;
   }
 
@@ -169,7 +174,9 @@ final class Kills {
   void openLine() {
     if (editor.isEditable()) {
       Selection selection = editor.selection();
-      editor.replace(selection.start(), selection.end(), document.newLine());
+      editor.tellHidden(selection.start(), selection.end(), true);
+      String newLine = document.newLineAt(selection.start().line());
+      editor.replace(selection.start(), selection.end(), newLine);
       editor.moveTo(selection.start());
     }
   }

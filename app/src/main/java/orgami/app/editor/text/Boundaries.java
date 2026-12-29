@@ -25,7 +25,7 @@ public final class Boundaries {
     }
     int from = clusterStart(line, column);
     BreakIterator breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
-    breaks.setText(line.substring(from, Math.min(line.length(), column + WINDOW)));
+    breaks.setText(line.substring(from, wholePair(line, column + WINDOW)));
     return from + breaks.following(column - from);
   }
 
@@ -50,8 +50,14 @@ public final class Boundaries {
     }
     int from = clusterStart(line, column);
     BreakIterator breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
-    breaks.setText(line.substring(from, Math.min(line.length(), column + WINDOW)));
+    breaks.setText(line.substring(from, wholePair(line, column + WINDOW)));
     return breaks.isBoundary(column - from) ? column : from + breaks.preceding(column - from);
+  }
+
+  /** The column itself, or the end of the cluster that it is inside of. */
+  public static int snapForward(String line, int column) {
+    int start = snap(line, column);
+    return start == column || start == line.length() ? start : nextCluster(line, start);
   }
 
   /** A place before the column where a cluster surely begins, as near as can be told cheaply. */
@@ -61,7 +67,31 @@ public final class Boundaries {
     while (at > limit && !isPlain(line.charAt(at))) {
       at--;
     }
+    if (at == 0 || isPlain(line.charAt(at))) {
+      return at;
+    }
+    at = wholePair(line, at);
+    // Two letters make a flag: only the start of a run of them tells which two.
+    while (at > 0 && isFlagLetter(line.codePointBefore(at))) {
+      at -= 2;
+    }
     return at;
+  }
+
+  /** The column, or the one after it if it is between the two halves of a character. */
+  private static int wholePair(String line, int column) {
+    if (column >= line.length()) {
+      return line.length();
+    }
+    boolean inside =
+        column > 0
+            && Character.isLowSurrogate(line.charAt(column))
+            && Character.isHighSurrogate(line.charAt(column - 1));
+    return inside ? column + 1 : column;
+  }
+
+  private static boolean isFlagLetter(int character) {
+    return character >= 0x1F1E6 && character <= 0x1F1FF;
   }
 
   /** Whether a character always begins a cluster. */
@@ -127,6 +157,8 @@ public final class Boundaries {
       to++;
     }
     BreakIterator breaks = BreakIterator.getWordInstance(Locale.ROOT);
+    from = wholePair(line, from);
+    to = wholePair(line, to);
     breaks.setText(line.substring(from, to));
     int end = breaks.following(at - from);
     return new Range(from + breaks.previous(), from + end);

@@ -41,7 +41,8 @@ class ExactTextTest {
     int middle = document.lineCount() / 2;
     TextPoint start = new TextPoint(middle, document.line(middle).length() / 2);
     TextPoint end = document.endOf(Math.min(document.lineCount() - 1, middle + 3));
-    document.replace(start, end, "x" + document.newLine() + "\ty", Selection.at(start));
+    document.replace(
+        start, end, "x" + document.newLineAt(start.line()) + "\ty", Selection.at(start));
     boolean edited = !matches(document, bytes);
     document.replace(TextPoint.START, document.end(), "", Selection.START);
     document.undo();

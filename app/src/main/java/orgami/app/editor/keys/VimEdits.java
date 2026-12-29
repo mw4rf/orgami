@@ -45,6 +45,7 @@ final class VimEdits {
     } else if (!range.isEmpty()) {
       register.add(new Clip(document.text(range.start(), range.end()), false));
     }
+    editor.tellHidden(range.start(), range.end(), false);
   }
 
   boolean delete(VimRange wanted) {
@@ -59,6 +60,7 @@ final class VimEdits {
   }
 
   private void removeWithoutCopy(VimRange range) {
+    editor.tellHidden(range.start(), range.end(), true);
     if (!range.lines()) {
       editor.replace(range.start(), range.end(), "");
       editor.moveTo(text.onCharacter(range.start()));
@@ -81,6 +83,7 @@ final class VimEdits {
     VimRange range = complete(wanted);
     copy(range);
     TextPoint end = range.lines() ? document.endOf(range.end().line()) : range.end();
+    editor.tellHidden(range.start(), end, true);
     editor.replace(range.start(), end, "");
     editor.moveTo(range.start());
   }
@@ -90,7 +93,7 @@ final class VimEdits {
     int line = below ? Lines.endOfFold(document, cursor.line()) + 1 : cursor.line();
     // Before the next line, not after this one, which so keeps its own line break.
     TextPoint at = line < document.lineCount() ? new TextPoint(line, 0) : document.end();
-    editor.replace(at, at, document.newLine());
+    editor.replace(at, at, document.newLineAt(cursor.line()));
     editor.moveTo(new TextPoint(line, 0));
   }
 
@@ -100,7 +103,7 @@ final class VimEdits {
       return false;
     }
     boolean lineBreak = character.equals("\n");
-    String replacement = lineBreak ? document.newLine() : character.repeat(count);
+    String replacement = lineBreak ? document.newLineAt(cursor.line()) : character.repeat(count);
     editor.replace(cursor, end, replacement);
     TextPoint after = cursor.after(replacement);
     editor.moveTo(lineBreak ? text.onCharacter(after) : text.before(after));
@@ -161,18 +164,20 @@ final class VimEdits {
   }
 
   private void putCharacters(TextPoint at, String inserted) {
-    String own = Lines.own(document, inserted);
+    String own = Lines.own(document, inserted, at.line());
     editor.replace(at, at, own);
     editor.moveTo(inserted.contains("\n") ? text.onCharacter(at) : text.before(at.after(own)));
   }
 
   private void putLines(int line, String inserted) {
-    String own = Lines.own(document, inserted);
+    // As the line above, below which they go; or as the first one.
+    int beside = Math.max(0, line - 1);
+    String own = Lines.own(document, inserted, beside);
     if (line < document.lineCount()) {
       editor.replace(new TextPoint(line, 0), new TextPoint(line, 0), own);
     } else {
       // After a last line without a line break: the new last line has none either.
-      String newLine = document.newLine();
+      String newLine = document.newLineAt(beside);
       String moved = newLine + own.substring(0, own.length() - newLine.length());
       editor.replace(document.end(), document.end(), moved);
     }
@@ -186,9 +191,11 @@ final class VimEdits {
     if (clip.isEmpty()) {
       return false;
     }
-    String own = Lines.own(document, clip.get().text().repeat(count));
-    String newLine = document.newLine();
+    int line = range.start().line();
+    String own = Lines.own(document, clip.get().text().repeat(count), line);
+    String newLine = document.newLineAt(line);
     copy(range);
+    editor.tellHidden(range.start(), range.end(), true);
     TextPoint start = range.start();
     if (range.lines()) {
       String lines = clip.get().lines() ? own.substring(0, own.length() - newLine.length()) : own;

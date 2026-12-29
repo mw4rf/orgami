@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
@@ -29,6 +30,7 @@ import javafx.scene.input.InputMethodEvent;
 import javafx.scene.input.InputMethodHighlight;
 import javafx.scene.input.InputMethodRequests;
 import javafx.scene.input.InputMethodTextRun;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
@@ -75,6 +77,9 @@ public final class EditorControl extends Region {
   private KeyTable keys = KeyTable.macos();
   private Composition composition = Composition.NONE;
 
+  /** Whether an input method has committed the start of what it still composes. */
+  private boolean clauseCommitted;
+
   /** Whether the caret stands after the character before it: see {@link Viewport.Place}. */
   private boolean upstream;
 
@@ -91,6 +96,12 @@ public final class EditorControl extends Region {
 
   /** After a key that did something: the character that it types must not go in the text. */
   private boolean swallowTyped;
+
+  /** Told of hidden lines that went with those that were selected: see {@link #tellHidden}. */
+  private ObjIntConsumer<Boolean> onHidden = (_, _) -> {};
+
+  /** Runs after an undo or a redo over a text that came from the file. */
+  private Runnable onReloadCrossed = () -> {};
 
   private ContextMenu menu;
 
@@ -112,7 +123,7 @@ public final class EditorControl extends Region {
     document.addListener(this::follow);
     wrapping.subscribe(viewport::setWrapping);
     editable.addListener((property, old, now) -> {
-      composition = Composition.NONE;
+      forgetComposition();
       viewport.invalidate();
       announcer.accept(AccessibleAttribute.EDITABLE);
     });
@@ -175,7 +186,7 @@ public final class EditorControl extends Region {
    * @param newLine what ends new lines, or null to take it from the text
    */
   public void load(String text, String newLine) {
-    composition = Composition.NONE;
+    forgetComposition();
     document.load(text, newLine);
     choose(Selection.START, false);
     viewport.scrollToTop();
@@ -282,7 +293,7 @@ public final class EditorControl extends Region {
   public void setKeys(KeyTable table) {
     keys = table;
     if (!table.typing()) {
-      composition = Composition.NONE;
+      forgetComposition();
       viewport.invalidate();
     }
   }
@@ -311,6 +322,31 @@ public final class EditorControl extends Region {
    */
   public void setClickTaker(Predicate<TextPoint> taker) {
     clickTaker = taker;
+  }
+
+  /**
+   * Sets what is told how many hidden lines were copied, or removed if the first argument is true,
+   * because the selection reached over a fold.
+   */
+  public void setOnHidden(ObjIntConsumer<Boolean> listener) {
+    onHidden = listener;
+  }
+
+  /** To be called by whoever copies or removes a range that the user chose. */
+  public void tellHidden(TextPoint start, TextPoint end, boolean removed) {
+    int rows = document.rowOfLine(end.line()) - document.rowOfLine(start.line());
+    int hidden = end.line() - start.line() - rows;
+    if (hidden > 0) {
+      onHidden.accept(removed, hidden);
+    }
+  }
+
+  /**
+   * Sets what runs after an undo or a redo that went over a text taken from the file: what is there
+   * now is older than the file, or no longer.
+   */
+  public void setOnReloadCrossed(Runnable action) {
+    onReloadCrossed = action;
   }
 
   boolean takesClick(TextPoint point) {
@@ -362,8 +398,7 @@ public final class EditorControl extends Region {
   }
 
   private void show(Selection wanted, boolean caretUpstream) {
-    Selection inside =
-        new Selection(document.clamp(wanted.anchor()), document.clamp(wanted.caret()));
+    Selection inside = onClusters(wanted);
     document.reveal(inside.anchor().line());
     document.reveal(inside.caret().line());
     upstream = caretUpstream;
@@ -371,6 +406,23 @@ public final class EditorControl extends Region {
     setSelection(inside);
     tellFold();
     showOrHideCaret();
+  }
+
+  /** The selection in the document, and over whole clusters: the caret is never inside of one. */
+  private Selection onClusters(Selection wanted) {
+    TextPoint anchor = document.clamp(wanted.anchor());
+    TextPoint caret = document.clamp(wanted.caret());
+    boolean anchorFirst = anchor.compareTo(caret) < 0;
+    return new Selection(
+        onCluster(anchor, !anchorFirst), onCluster(caret, anchorFirst || anchor.equals(caret)));
+  }
+
+  private TextPoint onCluster(TextPoint point, boolean forward) {
+    String line = document.line(point.line());
+    int column = point.column();
+    return new TextPoint(
+        point.line(),
+        forward ? Boundaries.snapForward(line, column) : Boundaries.snap(line, column));
   }
 
   private void setSelection(Selection value) {
@@ -536,9 +588,10 @@ public final class EditorControl extends Region {
     return edit(text, EditKind.TYPING);
   }
 
-  /** Begins a new line, with the line break of the document. */
+  /** Begins a new line, which ends as the line that it is made from. */
   public boolean breakLine() {
-    return edit(document.newLine(), EditKind.OTHER);
+    int line = selection.get().start().line();
+    return edit(document.newLineAt(line), EditKind.OTHER);
   }
 
   private boolean edit(String text, EditKind kind) {
@@ -548,6 +601,7 @@ public final class EditorControl extends Region {
     Selection old = selection.get();
     if (!old.isEmpty()) {
       document.seal();
+      tellHidden(old.start(), old.end(), true);
     }
     place(document.replace(old.start(), old.end(), text, old, kind));
     return true;
@@ -604,6 +658,7 @@ public final class EditorControl extends Region {
     }
     ClipboardContent content = new ClipboardContent();
     content.putString(document.text(selected.start(), selected.end()).replace("\r\n", "\n"));
+    tellHidden(selected.start(), selected.end(), false);
     return Clipboard.getSystemClipboard().setContent(content);
   }
 
@@ -612,12 +667,14 @@ public final class EditorControl extends Region {
     return isEditable() && copy() && edit("", EditKind.OTHER);
   }
 
-  /** Inserts the text of the clipboard; its line breaks become those of the document. */
+  /** Inserts the text of the clipboard; its lines end as the one that they go in. */
   public boolean paste() {
     String text = isEditable() ? Clipboard.getSystemClipboard().getString() : null;
-    return text != null
-        && !text.isEmpty()
-        && edit(document.withOwnLineBreaks(text), EditKind.OTHER);
+    return text != null && !text.isEmpty() && edit(withOwnLineBreaks(text), EditKind.OTHER);
+  }
+
+  private String withOwnLineBreaks(String text) {
+    return document.withOwnLineBreaks(text, selection.get().start().line());
   }
 
   public boolean undo() {
@@ -630,12 +687,23 @@ public final class EditorControl extends Region {
 
   private boolean show(Optional<Selection> restored) {
     restored.ifPresent(value -> choose(value, false));
+    if (restored.isPresent() && document.hasCrossedReload()) {
+      onReloadCrossed.run();
+    }
     return restored.isPresent();
   }
 
   // Keys
 
   private void keyPressed(KeyEvent event) {
+    if (isComposing() && event.getCode() == KeyCode.ESCAPE) {
+      // The input method takes it as a rule. If it did not, the key is still for what it composes.
+      forgetComposition();
+      viewport.followCaret();
+      swallowTyped = true;
+      event.consume();
+      return;
+    }
     swallowTyped =
         keys.action(KeyStroke.of(event)).map(action -> action.perform(this)).orElse(false);
     if (swallowTyped) {
@@ -701,18 +769,41 @@ public final class EditorControl extends Region {
   /**
    * What dead keys, press-and-hold, the emoji picker and composition send. The composed text is
    * only displayed, after the selection if there is one; the committed text replaces the selection.
+   * It is a step of the undo history if it was composed from several characters; a letter with its
+   * accent goes with the word that is typed.
    */
   private void composed(InputMethodEvent event) {
     event.consume();
+    Composition next = compositionOf(event);
+    boolean several = clauseCommitted || isLong(composition.text()) || isLong(event.getCommitted());
     composition = Composition.NONE;
     if (isEditable() && keys.typing()) {
       if (!event.getCommitted().isEmpty()) {
-        type(document.withOwnLineBreaks(event.getCommitted()));
+        if (several && !clauseCommitted) {
+          document.seal();
+        }
+        type(withOwnLineBreaks(event.getCommitted()));
+        clauseCommitted = true;
       }
-      composition = compositionOf(event);
+      composition = next;
+    }
+    if (next.isEmpty()) {
+      if (several) {
+        document.seal();
+      }
+      clauseCommitted = false;
     }
     showOrHideCaret();
     viewport.followCaret();
+  }
+
+  private static boolean isLong(String text) {
+    return Boundaries.nextCluster(text, 0) < text.length();
+  }
+
+  private void forgetComposition() {
+    composition = Composition.NONE;
+    clauseCommitted = false;
   }
 
   /** Whether an input method has a text that is not committed yet. */

@@ -11,6 +11,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import orgami.app.editor.EditorAction;
@@ -86,6 +87,8 @@ public final class KeyLayer {
           }
         });
     editor.document().addListener(change -> profile.changed(change));
+    editor.setOnHidden((removed, lines) ->
+        tell(messages.count(removed ? "editor.hidden.removed" : "editor.hidden.copied", lines)));
     run(profile::start);
   }
 
@@ -283,6 +286,10 @@ public final class KeyLayer {
   // Events
 
   private void pressed(KeyEvent event) {
+    if (editor.isComposing() && event.getCode() == KeyCode.ESCAPE) {
+      // It ends what is composed, not the mode or a command.
+      return;
+    }
     if (event.getCode().isModifierKey()) {
       return;
     }

@@ -56,7 +56,9 @@ class EditorInputMethodTest {
     assertEquals("first\nlastê日本 line", driver.text());
 
     driver.press(KeyCode.Z, SHORTCUT);
-    assertEquals(TEXT, driver.text(), "committed text is typed text for the history");
+    assertEquals("first\nlastê line", driver.text(), "a long composition is a step of its own");
+    driver.press(KeyCode.Z, SHORTCUT);
+    assertEquals(TEXT, driver.text());
   }
 
   @Test
@@ -95,7 +97,7 @@ class EditorInputMethodTest {
     assertEquals(expected, driver.text());
     assertEquals(expected.lines().toList(), driver.displayed());
 
-    // One step, both clauses being one run of typing.
+    // One step, both clauses being of one composition.
     driver.press(KeyCode.Z, SHORTCUT);
     assertEquals(TEXT, driver.text());
     assertFalse(canUndo());

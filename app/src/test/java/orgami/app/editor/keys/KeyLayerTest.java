@@ -491,7 +491,7 @@ class KeyLayerTest {
         Arguments.of(Keymap.VIM, windows, "J", "a b\r\nc\r\n"),
         Arguments.of(Keymap.VIM, windows, "r<CR>", "\r\n\r\nb\r\nc\r\n"),
         Arguments.of(Keymap.VIM, windows, "Vjcx<Esc>", "x\r\nc\r\n"),
-        Arguments.of(Keymap.VIM, mixed, "ox<Esc>", "a\r\nx\nb\nc\r\nd\n"),
+        Arguments.of(Keymap.VIM, mixed, "ox<Esc>", "a\r\nx\r\nb\nc\r\nd\n"),
         Arguments.of(Keymap.VIM, mixed, "jOx<Esc>", "a\r\nx\nb\nc\r\nd\n"),
         Arguments.of(Keymap.VIM, mixed, "jdd", "a\r\nc\r\nd\n"),
         Arguments.of(Keymap.VIM, mixed, "jyyp", "a\r\nb\nb\nc\r\nd\n"),
@@ -509,7 +509,10 @@ class KeyLayerTest {
         Arguments.of(Keymap.MACOS, windows, "<C-k><C-k><C-y>", windows));
   }
 
-  /** What is outside the edit keeps its line breaks, and new ones are those of the document. */
+  /**
+   * What is outside the edit keeps its line breaks, and a new one is that of the line it is made
+   * from.
+   */
   @ParameterizedTest
   @MethodSource("lineBreaks")
   void lineBreaksStayAsTheyAre(Keymap keymap, String before, String keys, String after) {

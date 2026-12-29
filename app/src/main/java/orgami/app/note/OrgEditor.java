@@ -210,6 +210,11 @@ public final class OrgEditor {
     onEdit = action;
   }
 
+  /** Sets what runs after an undo or a redo over a text that somebody else has written. */
+  public void setOnReloadCrossed(Runnable action) {
+    control.setOnReloadCrossed(action);
+  }
+
   // --- What is open ----------------------------------------------------------
 
   /** Shows a passage from its first line, with nothing to undo. */
@@ -564,7 +569,8 @@ public final class OrgEditor {
 
   /**
    * Makes the edits of a command as one step, and as one change: a list of thousands of items may
-   * have an edit in each, and every change has the styles computed again. What was folded stays so.
+   * have an edit in each, and every change has the styles computed again. What was folded stays so,
+   * unless the command has changed something in it.
    */
   private void replace(List<TextEdit> edits) {
     TextDocument document = control.document();
@@ -582,7 +588,7 @@ public final class OrgEditor {
     TextPoint from = document.pointAt(start);
     TextPoint to = document.pointAt(end);
     document.asOneStep(() -> control.replace(from, to, changed.toString()));
-    mode.foldAgain(folds.headers(document, from.after(changed.toString())));
+    mode.foldUnchanged(folds.hidden(document, from.after(changed.toString())));
   }
 
   // --- The text in the file is another one -----------------------------------
@@ -594,23 +600,31 @@ public final class OrgEditor {
   public void rebase(Passage now) {
     passage = now;
     mode.setSettings(this::settings);
+    // What is typed from now on is undone without what the file has.
+    control.document().seal();
     compare();
   }
 
   /**
-   * Does the same and takes its text too, as one step that can be undone. Only the lines that
-   * differ are replaced: the folds, the caret and what was undone before stay.
+   * Does the same after a save of this text, and takes the text as it was written, as one step that
+   * can be undone. Only the lines that differ are replaced: the folds, the caret and what was
+   * undone before stay.
    */
   public void take(Passage now) {
-    take(now, now.text());
+    take(now, now.text(), control.document()::asOneStep);
   }
 
   /**
-   * Does the same with a text that is not in the file yet.
+   * Does the same with a text that somebody else has written, at least in part. To undo it runs
+   * what {@link #setOnReloadCrossed} was given: the text is then older than the file.
    *
    * @param now the passage as it is in the file
    */
   public void take(Passage now, String text) {
+    take(now, text, control.document()::asReload);
+  }
+
+  private void take(Passage now, String text, Consumer<Runnable> step) {
     rebase(now);
     if (text.equals(text())) {
       return;
@@ -620,7 +634,7 @@ public final class OrgEditor {
     Map<Integer, String> folded = new TreeMap<>();
     document.foldHeaders().forEach(header -> folded.put(header, document.line(header)));
     int[][] places = new int[1][];
-    document.asOneStep(() -> places[0] = replaceLines(text));
+    step.accept(() -> places[0] = replaceLines(text));
     Selection after =
         new Selection(moved(before.anchor(), places[0]), moved(before.caret(), places[0]));
     if (!after.equals(control.selection())) {

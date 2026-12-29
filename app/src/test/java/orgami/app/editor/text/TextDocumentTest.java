@@ -64,16 +64,16 @@ class TextDocumentTest {
     assertEquals("\n", newLineOf("a"));
     assertEquals("\n", newLineOf("a\rb"));
     document.load("a", "\r\n");
-    assertEquals("\r\n", document.newLine());
+    assertEquals("\r\n", document.newLineAt(document.lineCount() - 1));
 
-    assertEquals("x\r\ny\r\nz\r\n", document.withOwnLineBreaks("x\ny\r\nz\r"));
+    assertEquals("x\r\ny\r\nz\r\n", document.withOwnLineBreaks("x\ny\r\nz\r", 0));
     document.load("a\nb");
-    assertEquals("x\ny\nz\n", document.withOwnLineBreaks("x\ny\r\nz\r"));
+    assertEquals("x\ny\nz\n", document.withOwnLineBreaks("x\ny\r\nz\r", 0));
   }
 
   private String newLineOf(String text) {
     document.load(text);
-    return document.newLine();
+    return document.newLineAt(document.lineCount() - 1);
   }
 
   @Test

@@ -26,6 +26,7 @@ public final class TextDocument {
   private final List<Mark> marks = new ArrayList<>();
   private final List<Consumer<TextChange>> listeners = new ArrayList<>();
   private String newLine = "\n";
+  private boolean crossedReload;
   private long revision;
   private long textRevision = -1;
   private String text;
@@ -157,15 +158,20 @@ public final class TextDocument {
     return clamp(new TextPoint(line, left));
   }
 
-  /** What ends the lines that the user adds. */
-  public String newLine() {
-    return newLine;
+  /**
+   * What ends a line that the user adds: the same as the line that it is made from, which only
+   * matters where the two kinds are mixed; as the document for the last line, which has none.
+   */
+  public String newLineAt(int line) {
+    String ending = lines.get(line).ending();
+    return ending.isEmpty() ? newLine : ending;
   }
 
-  /** A text from elsewhere, with the line breaks of this document. */
-  public String withOwnLineBreaks(String other) {
+  /** A text from elsewhere, with the line breaks that go in a line of this document. */
+  public String withOwnLineBreaks(String other, int line) {
     String plain = other.replace("\r\n", "\n").replace('\r', '\n');
-    return newLine.equals("\n") ? plain : plain.replace("\n", newLine);
+    String own = newLineAt(line);
+    return own.equals("\n") ? plain : plain.replace("\n", own);
   }
 
   /** A number that changes with the text. */
@@ -208,6 +214,19 @@ public final class TextDocument {
   }
 
   /**
+   * Makes one step of replacements that take the text of the file. To undo it brings back a text
+   * older than the file: {@link #hasCrossedReload} says so.
+   */
+  public void asReload(Runnable edits) {
+    history.reload(edits);
+  }
+
+  /** Whether the last undo or redo went over a step of {@link #asReload}. */
+  public boolean hasCrossedReload() {
+    return crossedReload;
+  }
+
+  /**
    * Makes one step of all the replacements until {@link #endStep}, over several keys. An undo or a
    * redo in between ends the step; the replacements after it make another one.
    */
@@ -234,6 +253,7 @@ public final class TextDocument {
       return Optional.empty();
     }
     UndoHistory.Step step = history.undo();
+    crossedReload = step.reload;
     for (UndoHistory.Edit edit : step.edits.reversed()) {
       apply(edit.start, edit.start.after(edit.inserted), edit.removed);
     }
@@ -246,7 +266,9 @@ public final class TextDocument {
       return Optional.empty();
     }
     TextPoint end = TextPoint.START;
-    for (UndoHistory.Edit edit : history.redo().edits) {
+    UndoHistory.Step step = history.redo();
+    crossedReload = step.reload;
+    for (UndoHistory.Edit edit : step.edits) {
       end = apply(edit.start, edit.start.after(edit.removed), edit.inserted);
     }
     return Optional.of(Selection.at(end));

@@ -43,8 +43,7 @@ record CommandInput(Passage passage, String text, Selection selection, Preferenc
       return new Answer.NothingToDo();
     }
     return switch (command.run(text, selection.caret(), settings())) {
-      case TableResult.Edits(List<TextEdit> edits, int caret) ->
-          new Answer.Edits(edits, Selection.at(caret));
+      case TableResult.Edits(List<TextEdit> edits, int caret) -> edits(edits, Selection.at(caret));
       case TableResult.NothingToDo _ -> new Answer.NothingToDo();
       case TableResult.Refused(var reason, _) -> new Answer.Refused(TextCommand.message(reason));
     };
@@ -55,8 +54,7 @@ record CommandInput(Passage passage, String text, Selection selection, Preferenc
       return new Answer.NothingToDo();
     }
     return switch (command.apply(new ListInput(text, selection.caret(), settings(), preferences))) {
-      case ListResult.Edits(List<TextEdit> edits, int caret) ->
-          new Answer.Edits(edits, Selection.at(caret));
+      case ListResult.Edits(List<TextEdit> edits, int caret) -> edits(edits, Selection.at(caret));
       case ListResult.NothingToDo _ -> new Answer.NothingToDo();
       case ListResult.Refused(var reason) -> new Answer.Refused(reason.key());
     };
@@ -105,9 +103,47 @@ record CommandInput(Passage passage, String text, Selection selection, Preferenc
             .toList();
     return becomesMetadata(own)
         ? new Answer.Refused(Refusal.BODY_READ_AS_METADATA.key())
-        : new Answer.Edits(
+        : edits(
             own,
             new Selection(Math.max(0, after.anchor() - head), Math.max(0, after.caret() - head)));
+  }
+
+  /**
+   * Gives the new lines the ends of those of the file. A text of one line has none that would tell
+   * the commands on lists and tables that they are {@code \r\n}.
+   */
+  private Answer edits(List<TextEdit> edits, Selection after) {
+    if (passage.newLine().equals("\n") || text.indexOf('\n') >= 0) {
+      return new Answer.Edits(edits, after);
+    }
+    List<TextEdit> own =
+        edits.stream()
+            .map(edit ->
+                new TextEdit(edit.start(), edit.end(), withCarriageReturns(edit.replacement())))
+            .toList();
+    return new Answer.Edits(
+        own,
+        new Selection(
+            after.anchor() + carriageReturns(edits, after.anchor()),
+            after.caret() + carriageReturns(edits, after.caret())));
+  }
+
+  private static String withCarriageReturns(String lines) {
+    return lines.replace("\r\n", "\n").replace("\n", "\r\n");
+  }
+
+  /** The number of characters that {@link #withCarriageReturns} adds before a place. */
+  private static int carriageReturns(List<TextEdit> edits, int place) {
+    int moved = 0;
+    int added = 0;
+    for (TextEdit edit : edits) {
+      String replacement = edit.replacement();
+      int before = Math.clamp(place - (long) edit.start() - moved, 0, replacement.length());
+      String part = replacement.substring(0, before);
+      added += withCarriageReturns(part).length() - part.length();
+      moved += replacement.length() - (edit.end() - edit.start());
+    }
+    return added;
   }
 
   /**

@@ -1,6 +1,7 @@
 package orgami.app.editor.org;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import javafx.scene.input.KeyCode;
@@ -80,6 +81,16 @@ public final class OrgMode {
   /** Folds what lines have below them again, after a change that the user has not typed. */
   public void foldAgain(List<Integer> headers) {
     folds.again(headers);
+  }
+
+  /**
+   * After a command: folds the lines again that hid others, if they have the same lines below them
+   * as before. The others open, so that no change goes unseen.
+   *
+   * @param hidden what each of them hid, by their numbers now
+   */
+  public void foldUnchanged(Map<Integer, List<String>> hidden) {
+    folds.again(hidden);
   }
 
   /**

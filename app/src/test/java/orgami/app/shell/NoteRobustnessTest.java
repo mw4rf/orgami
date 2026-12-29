@@ -1,0 +1,1094 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import javafx.event.EventType;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.InputMethodHighlight;
+import javafx.scene.input.InputMethodTextRun;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
+import javafx.scene.text.Text;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.command.CommandId;
+import orgami.app.editor.EditorControl;
+import orgami.app.editor.KeyStroke.Modifier;
+import orgami.app.editor.text.Boundaries;
+import orgami.app.editor.text.Selection;
+import orgami.app.editor.text.TextDocument;
+import orgami.app.editor.text.TextPoint;
+import orgami.app.note.Passage;
+import orgami.app.note.TextCommand;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.write.SelectedEntry;
+import orgami.engine.index.FileOutline;
+import orgami.engine.operations.ReplaceBody.Extent;
+import orgami.engine.preferences.EditorPreferences.Keymap;
+
+/**
+ * What must not lose or change a byte of a file: line endings, long lines, text of any script, the
+ * undo history, folded text and input methods, from the keys to the file.
+ */
+@ExtendWith(HeadlessFx.class)
+class NoteRobustnessTest {
+  private static final String CARET = "|>";
+  private static final String ANCHOR = "<|";
+
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private NoteWindow note;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+  }
+
+  @AfterEach
+  void close() {
+    if (note != null) {
+      note.close();
+    }
+    files.close();
+  }
+
+  // --- The window ------------------------------------------------------------
+
+  private static String keymap(Keymap keymap) {
+    return "[editor]\nkeymap = \"" + keymap.word() + "\"\n";
+  }
+
+  private void open(String text, String settings, Extent extent) {
+    note = new NoteWindow(files, text, settings);
+    openPassage(extent);
+  }
+
+  private void openPassage(Extent extent) {
+    FileOutline outline = note.session.stateProperty().get().content().outline(note.file).get();
+    HeadlessFx.run(() ->
+        note.workbench.edit(
+            switch (extent) {
+              case SECTION -> Passage.section(new SelectedEntry(outline.entries().getFirst()));
+              case SUBTREE -> Passage.subtree(new SelectedEntry(outline.entries().getFirst()));
+              case BEFORE_FIRST_HEADLINE -> Passage.beforeFirstHeadline(outline);
+              case WHOLE_FILE -> Passage.wholeFile(outline);
+            }));
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  /** Puts a text in the editor, as if it was typed, with its caret. */
+  private void put(String marked) {
+    HeadlessFx.run(() -> {
+      EditorControl control = note.control();
+      TextDocument document = control.document();
+      String plain = plain(marked);
+      control.replace(TextPoint.START, document.end(), plain);
+      Selection selection = selection(document, marked);
+      control.select(selection.anchor(), selection.caret());
+    });
+  }
+
+  private static String plain(String marked) {
+    return marked.replace(CARET, "").replace(ANCHOR, "");
+  }
+
+  private static int caret(String marked) {
+    return marked.replace(ANCHOR, "").indexOf(CARET);
+  }
+
+  private static int anchor(String marked) {
+    int anchor = marked.replace(CARET, "").indexOf(ANCHOR);
+    return anchor < 0 ? caret(marked) : anchor;
+  }
+
+  private static Selection selection(TextDocument document, String marked) {
+    return new Selection(document.pointAt(anchor(marked)), document.pointAt(caret(marked)));
+  }
+
+  private String state() {
+    return NoteWindow.fx(() -> {
+      TextDocument document = note.control().document();
+      Selection selection = note.control().selection();
+      return marked(
+          document.text(),
+          document.offsetOf(selection.anchor()),
+          document.offsetOf(selection.caret()));
+    });
+  }
+
+  private static String marked(String text, int anchor, int caret) {
+    StringBuilder all = new StringBuilder(text);
+    if (anchor == caret) {
+      return all.insert(caret, CARET).toString();
+    }
+    all.insert(Math.max(anchor, caret), anchor > caret ? ANCHOR : CARET);
+    return all.insert(Math.min(anchor, caret), anchor > caret ? CARET : ANCHOR).toString();
+  }
+
+  private void press(KeyCode code, String typed, Modifier... modifiers) {
+    NoteWindow.fx(() -> {
+      Set<Modifier> held = Set.of(modifiers);
+      fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, code, held);
+      if (!typed.isEmpty()) {
+        fire(KeyEvent.KEY_TYPED, typed, KeyCode.UNDEFINED, held);
+      }
+      return true;
+    });
+  }
+
+  private void fire(EventType<KeyEvent> type, String character, KeyCode code, Set<Modifier> held) {
+    note.control()
+        .fireEvent(
+            new KeyEvent(
+                type,
+                character,
+                "",
+                code,
+                held.contains(Modifier.SHIFT),
+                held.contains(Modifier.CONTROL),
+                held.contains(Modifier.ALT),
+                held.contains(Modifier.SHORTCUT)));
+  }
+
+  /** Presses keys by their names, apart by blanks: {@code M-S-Left}, {@code C-c}, {@code *}. */
+  private void keys(String names) {
+    for (String name : names.split(" ")) {
+      List<Modifier> held = new ArrayList<>();
+      String rest = name;
+      while (rest.length() > 2 && rest.charAt(1) == '-') {
+        held.add(
+            switch (rest.charAt(0)) {
+              case 'C' -> Modifier.CONTROL;
+              case 'M' -> Modifier.ALT;
+              case 'S' -> Modifier.SHIFT;
+              case 'D' -> Modifier.SHORTCUT;
+              default -> throw new IllegalArgumentException(name);
+            });
+        rest = rest.substring(2);
+      }
+      Modifier[] modifiers = held.toArray(Modifier[]::new);
+      switch (rest) {
+        case "RET" -> press(KeyCode.ENTER, "\r", modifiers);
+        case "TAB" -> press(KeyCode.TAB, "\t", modifiers);
+        case "ESC" -> press(KeyCode.ESCAPE, "\u001b", modifiers);
+        case "Left", "Right", "Up", "Down" ->
+            press(KeyCode.valueOf(rest.toUpperCase(Locale.ROOT)), "", modifiers);
+        default -> {
+          boolean letter = rest.matches("[a-z]");
+          press(
+              letter
+                  ? KeyCode.valueOf(rest.toUpperCase(Locale.ROOT))
+                  : rest.equals(";") ? KeyCode.SEMICOLON : KeyCode.UNDEFINED,
+              held.contains(Modifier.CONTROL) ? "\u0001" : rest,
+              modifiers);
+        }
+      }
+    }
+  }
+
+  /** The line under the text; empty if there is none. */
+  private String told() {
+    return NoteWindow.fx(() ->
+        note.control().lookup(".editor-prompt") instanceof javafx.scene.control.Label label
+            ? label.getText()
+            : "");
+  }
+
+  private void compose(String composed, String committed) {
+    HeadlessFx.run(() ->
+        note.control()
+            .fireEvent(
+                new InputMethodEvent(
+                    InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                    composed.isEmpty()
+                        ? List.of()
+                        : List.of(
+                            new InputMethodTextRun(composed, InputMethodHighlight.UNSELECTED_RAW)),
+                    committed,
+                    composed.length())));
+  }
+
+  private List<String> shownLines() {
+    return NoteWindow.fx(() -> {
+      TextDocument document = note.control().document();
+      return IntStream.range(0, document.rowCount())
+          .mapToObj(row -> document.line(document.lineOfRow(row)))
+          .toList();
+    });
+  }
+
+  private void fold(String... lines) {
+    for (String line : lines) {
+      HeadlessFx.run(() -> {
+        TextDocument document = note.control().document();
+        for (int i = 0; i < document.lineCount(); i++) {
+          if (document.line(i).equals(line) && document.foldOf(i).isEmpty()) {
+            note.control().moveTo(new TextPoint(i, 0));
+            return;
+          }
+        }
+        throw new AssertionError("no such line");
+      });
+      keys("TAB");
+    }
+  }
+
+  private void caretAt(String line) {
+    HeadlessFx.run(() -> {
+      TextDocument document = note.control().document();
+      int at =
+          IntStream.range(0, document.lineCount())
+              .filter(i -> document.line(i).equals(line))
+              .findFirst()
+              .orElseThrow();
+      note.control().moveTo(document.endOf(at));
+    });
+  }
+
+  private void save() {
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    HeadlessFx.waitUntil("not busy", () -> !note.workbench.notes().isBusy());
+  }
+
+  /** Another program writes the file, and the application notices. */
+  private void writeOutside(String text) {
+    files.write(note.file, text.getBytes(StandardCharsets.UTF_8));
+    files.refresh(note.session, note.file);
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  private void leaveWindow() {
+    HeadlessFx.run(note.workbench.notes()::leaveWindow);
+    HeadlessFx.awaitLayout(note.scene);
+    HeadlessFx.waitUntil("not busy", () -> !note.workbench.notes().isBusy());
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  private boolean isModified() {
+    return NoteWindow.fx(() -> note.editor().isModified());
+  }
+
+  private void undo() {
+    HeadlessFx.run(() -> note.control().undo());
+  }
+
+  private void redo() {
+    HeadlessFx.run(() -> note.control().redo());
+  }
+
+  private void clipboard(String text) {
+    HeadlessFx.run(() -> {
+      ClipboardContent content = new ClipboardContent();
+      content.putString(text);
+      Clipboard.getSystemClipboard().setContent(content);
+    });
+  }
+
+  private String clipboard() {
+    return NoteWindow.fx(() -> Clipboard.getSystemClipboard().getString());
+  }
+
+  // --- Line endings --------------------------------------------------------------
+
+  /** Texts and keys, or the name of a command, of every family that makes lines. */
+  private static final List<List<String>> COMMANDS =
+      List.of(
+          List.of("* a\n- b|>\n- c\n", "RET"),
+          List.of("- b|>", "RET"),
+          List.of("- b|>", "M-RET"),
+          List.of("1. b|>", "M-S-RET"),
+          List.of("* a\n- b|>\n  more\n- c\n", "M-Down"),
+          List.of("* a\n- b|>\n- c", "M-Down"),
+          List.of("* a\n- b\n- c|>\n", "C-M-Right"),
+          List.of("| a | b|> |\n| c | d |\n", "RET"),
+          List.of("| a | b|> |", "RET"),
+          List.of("| a | b|> |", "TAB"),
+          List.of("| a | b|> |", "M-S-Down"),
+          List.of("| a | b|> |\n| ccc | d |\n", "M-Down"),
+          List.of("| a | b|> |", "INSERT_RULE"),
+          List.of("* a|>\nx\n* b\ny", "M-Down"),
+          List.of("* a\nx\n** b|>\ny\n", "C-M-S-Left"),
+          List.of("* a\nli|>ne\n", "D-S-h"),
+          List.of("li|>ne", "D-S-h"),
+          List.of("* TODO a|>\nx\n", "D-S-k"),
+          List.of("* TODO a|>", "D-S-k"),
+          List.of("* a|>\nx\n", "INSERT_PROPERTY_DRAWER"),
+          List.of("* a|>", "INSERT_PROPERTY_DRAWER"),
+          List.of("* a [/]\n- [ ] b|>\n- [ ] c\n", "D-S-u"),
+          List.of("o|>ne\ntwo\n\nthree\n", "M-Down"),
+          List.of("o|>ne", "RET"));
+
+  private List<String> results(String newLine) {
+    // The state DONE writes when it was reached.
+    String file = "#+TODO: TODO | DONE(d!)\n* a\nx\n".replace("\n", newLine);
+    open(file, "", Extent.SUBTREE);
+    note.close();
+    List<String> results = new ArrayList<>();
+    note = new NoteWindow(files, file, "");
+    openPassage(Extent.WHOLE_FILE);
+    String head = "#+TODO: TODO | DONE(d!)" + newLine;
+    for (List<String> command : COMMANDS) {
+      put(head + command.getFirst().replace("\n", newLine));
+      run(command.getLast());
+      String after = state();
+      save();
+      assertEquals(
+          state().replace(CARET, ""), new String(note.bytes(), StandardCharsets.UTF_8), "saved");
+      results.add((after + "\n==\n" + state()).replaceAll("\\[\\d{4}-[^]]*]", "[TIME]"));
+      if (!command.getFirst().contains("\n")) {
+        results.add(ofOneLine(command, newLine));
+      }
+    }
+    note.close();
+    return results;
+  }
+
+  /** The same without the line above, so that the text has no line break that tells its kind. */
+  private String ofOneLine(List<String> command, String newLine) {
+    put(command.getFirst());
+    run(command.getLast());
+    String after = state();
+    save();
+    String saved = new String(note.bytes(), StandardCharsets.UTF_8);
+    assertEquals(saved.replace("\r\n", "\n").replace("\n", newLine), saved, "one kind of ending");
+    // An empty file would have no style: the next text gives it one.
+    return after.replaceAll("\\[\\d{4}-[^]]*]", "[TIME]");
+  }
+
+  private void run(String command) {
+    if (command.contains("_")) {
+      HeadlessFx.run(() -> note.editor().run(TextCommand.valueOf(command)));
+    } else {
+      keys(command);
+    }
+  }
+
+  @Test
+  void aCommandWritesTheLineEndingsOfTheFile() {
+    List<String> unix = results("\n");
+    List<String> windows = results("\r\n");
+    for (int i = 0; i < unix.size(); i++) {
+      String expected = unix.get(i).replace("\n", "\r\n").replace("\r\n==\r\n", "\n==\n");
+      assertEquals(expected, windows.get(i), "result " + i);
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void newLinesOfAFileWithCarriageReturnsHaveThem(Keymap keymap) {
+    open("* a\r\none\r\ntwo\r\n", keymap(keymap), Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 2)));
+    if (keymap == Keymap.VIM) {
+      keys("i");
+    }
+    keys("x RET y");
+    clipboard("p\nq\r\nr");
+    HeadlessFx.run(() -> note.control().paste());
+    compose("", "é\n");
+    save();
+    note.assertFile("* a\r\nonx\r\nyp\r\nq\r\nré\r\ne\r\ntwo\r\n");
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aLineOfAFileWithBothEndingsKeepsItsOwn(Keymap keymap) {
+    open("* a\r\none\r\ntwo\nthree\r\nfour\nend", keymap(keymap), Extent.WHOLE_FILE);
+    for (int line : new int[] {4, 3, 2, 1}) {
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(line, line == 1 ? 3 : 1)));
+      if (keymap == Keymap.VIM) {
+        keys("i");
+      }
+      keys("RET");
+      if (keymap == Keymap.VIM) {
+        keys("ESC");
+      }
+    }
+    save();
+    note.assertFile("* a\r\none\r\n\r\nt\nwo\nt\r\nhree\r\nf\nour\nend\n");
+  }
+
+  @Test
+  void aCarriageReturnAloneStaysAndItsLineIsNotEdited() {
+    open("* a\nx\ry\nz\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(2, 0)));
+    keys("b");
+    save();
+    note.assertFile("* a\nx\ry\nbz\n");
+    // Beside it, the line is another one than in the file: refused, and nothing is lost.
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
+    for (String key : List.of("RET", "b")) {
+      keys(key);
+      HeadlessFx.run(note.workbench.notes()::save);
+      note.awaitSaid("operation.invalid-character");
+      HeadlessFx.waitUntil("not busy", () -> !note.workbench.notes().isBusy());
+      assertTrue(isModified());
+      note.assertFile("* a\nx\ry\nbz\n");
+      undo();
+      assertFalse(isModified());
+    }
+    // Right after it, the two characters are one line break, written as the others of the file.
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 2)));
+    keys("RET");
+    save();
+    note.assertFile("* a\nx\ny\nbz\n");
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aByteOrderMarkStaysBeforeTheText(Keymap keymap) {
+    String mark = "\uFEFF";
+    open(mark + "#+TITLE: t\n* a\n", keymap(keymap), Extent.WHOLE_FILE);
+    assertEquals("#+TITLE: t\n* a\n", note.text());
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(0, 1)));
+    keys("Left Left Up");
+    assertEquals(TextPoint.START, note.caret());
+    if (keymap == Keymap.VIM) {
+      keys("i");
+    }
+    keys("RET");
+    HeadlessFx.run(() -> note.control().moveTo(TextPoint.START));
+    keys("x");
+    save();
+    note.assertFile(mark + "x\n#+TITLE: t\n* a\n");
+    HeadlessFx.run(() -> {
+      note.control().select(TextPoint.START, note.control().document().end());
+      note.control().cut();
+      note.control().paste();
+    });
+    keys("y");
+    save();
+    note.assertFile(mark + "x\n#+TITLE: t\n* a\ny\n");
+  }
+
+  @Test
+  void aFinalLineBreakIsKeptAndAMissingOneIsAdded() {
+    open("* a\nx", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(0, 3)));
+    keys("b");
+    save();
+    note.assertFile("* ab\nx\n");
+    keys("c");
+    save();
+    note.assertFile("* abc\nx\n");
+  }
+
+  // --- Long lines ------------------------------------------------------------------
+
+  @Test
+  void aLineWithThousandsOfLinksIsShownWithAFewNodesAndSavedWhole() {
+    String line = "a [[file:b.org][link]] and *bold* ".repeat(3000);
+    open("* a\n" + line + "\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, line.length() / 2)));
+    keys("x");
+    HeadlessFx.awaitLayout(note.scene);
+    long nodes =
+        NoteWindow.fx(() -> NoteWindow.all(note.control()).filter(Text.class::isInstance).count());
+    assertTrue(nodes > 500 && nodes < 2500, nodes + " nodes");
+    save();
+    int half = line.length() / 2;
+    note.assertFile("* a\n" + line.substring(0, half) + "x" + line.substring(half) + "\n");
+  }
+
+  // --- Text of any script --------------------------------------------------------
+
+  private static final String FAMILY = "👨‍👩‍👧";
+  private static final String FLAG = "🇫🇷";
+  private static final String ACCENT = "e\u0301\u0323";
+
+  /** What the caret goes over in one step, each. */
+  private static final List<String> CLUSTERS =
+      List.of(
+          "a", FAMILY, FLAG, "🇩🇪", "b", ACCENT, "𝔘", "👍🏽", " ", "ש", "ל\u05B8", "ם", " ", "م",
+          "ر\u064E", "ح", " ", "1", "漢", "한", ".");
+
+  private static final String LINE = String.join("", CLUSTERS);
+
+  private static List<Integer> places() {
+    List<Integer> places = new ArrayList<>(List.of(0));
+    for (String cluster : CLUSTERS) {
+      places.add(places.getLast() + cluster.length());
+    }
+    return places;
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void theCaretGoesOverWholeCharacters(Keymap keymap) {
+    open("* a\n" + LINE + "\nend\n", keymap(keymap), Extent.WHOLE_FILE);
+    // Wherever it is asked to go.
+    for (int column = 0; column <= LINE.length(); column++) {
+      int at = column;
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, at)));
+      assertTrue(places().contains(note.caret().column()), "column " + column);
+      HeadlessFx.run(() -> note.control().select(new TextPoint(1, at), new TextPoint(0, 0)));
+      assertTrue(
+          places().contains(NoteWindow.fx(() -> note.control().selection().anchor().column())));
+    }
+    if (keymap == Keymap.VIM) {
+      keys("ESC i");
+    }
+    for (String key : List.of("Right", "Left", "M-Right", "M-Left", "S-Right", "S-Left")) {
+      HeadlessFx.run(
+          () -> note.control().moveTo(new TextPoint(1, key.endsWith("Right") ? 0 : LINE.length())));
+      List<Integer> seen = new ArrayList<>();
+      for (int i = 0; i < 60; i++) {
+        TextPoint caret = note.caret();
+        if (caret.line() == 1) {
+          assertTrue(places().contains(caret.column()), key + " stops at " + caret.column());
+          seen.add(caret.column());
+        }
+        keys(key);
+      }
+      assertTrue(seen.stream().distinct().count() > 4, key);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"BACK", "DELETE"})
+  void aKeyRemovesAWholeCharacter(String key) {
+    open("* a\n" + LINE + "\nend\n", "", Extent.WHOLE_FILE);
+    List<String> left = new ArrayList<>(CLUSTERS);
+    boolean back = key.equals("BACK");
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, back ? LINE.length() : 0)));
+    while (!left.isEmpty()) {
+      press(back ? KeyCode.BACK_SPACE : KeyCode.DELETE, "");
+      left.remove(back ? left.size() - 1 : 0);
+      assertEquals(
+          "* a\n" + String.join("", left) + "\nend\n", note.text(), left.size() + " are left");
+    }
+    undo();
+    undo();
+    assertEquals("* a\n" + LINE + "\nend\n", note.text());
+  }
+
+  @Test
+  void whatIsSelectedIsWhatIsReplacedAndTheRestIsSavedAsItWas() {
+    open("* a\n" + LINE + "\n" + LINE + "\n", "", Extent.WHOLE_FILE);
+    for (int from = 0; from < CLUSTERS.size(); from += 2) {
+      int start = places().get(from);
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, start)));
+      keys("S-Right S-Right");
+      Selection selected = NoteWindow.fx(() -> note.control().selection());
+      assertEquals(new TextPoint(1, start), selected.anchor());
+      int last = Math.min(from + 2, CLUSTERS.size());
+      if (last == from + 2) {
+        assertEquals(new TextPoint(1, places().get(last)), selected.caret());
+        clipboard("");
+        HeadlessFx.run(() -> note.control().copy());
+        assertEquals(CLUSTERS.get(from) + CLUSTERS.get(from + 1), clipboard());
+      }
+    }
+    HeadlessFx.run(
+        () -> note.control().select(new TextPoint(1, 1), new TextPoint(1, 1 + FAMILY.length())));
+    keys("é");
+    save();
+    note.assertFile("* a\n" + LINE.replace(FAMILY, "é") + "\n" + LINE + "\n");
+  }
+
+  @Test
+  void theMouseSelectsWholeCharacters() {
+    open("* a\n" + LINE + "\nend\n", "", Extent.WHOLE_FILE);
+    Point2D from = place(1, 0);
+    Point2D to = place(1, places().get(8));
+    for (double part = 0.05; part < 1; part += 0.05) {
+      Point2D at = from.interpolate(to, part);
+      mouse(MouseEvent.MOUSE_PRESSED, from, 1);
+      mouse(MouseEvent.MOUSE_DRAGGED, at, 1);
+      mouse(MouseEvent.MOUSE_RELEASED, at, 1);
+      Selection selected = NoteWindow.fx(() -> note.control().selection());
+      assertEquals(new TextPoint(1, 0), selected.anchor());
+      assertTrue(places().contains(selected.caret().column()), "to " + selected.caret().column());
+      mouse(MouseEvent.MOUSE_PRESSED, at, 2);
+      mouse(MouseEvent.MOUSE_RELEASED, at, 2);
+      Selection word = NoteWindow.fx(() -> note.control().selection());
+      assertTrue(places().contains(word.start().column()), "from " + word.start().column());
+      assertTrue(places().contains(word.end().column()), "to " + word.end().column());
+    }
+  }
+
+  private Point2D place(int line, int column) {
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(line, column)));
+    HeadlessFx.awaitLayout(note.scene);
+    return NoteWindow.fx(() -> {
+      Node caret = note.control().caretPlace();
+      return caret.localToScene(
+          caret.getLayoutBounds().getCenterX(), caret.getLayoutBounds().getCenterY());
+    });
+  }
+
+  private void mouse(EventType<MouseEvent> type, Point2D at, int clicks) {
+    boolean down = type != MouseEvent.MOUSE_RELEASED;
+    HeadlessFx.run(() ->
+        note.control()
+            .fireEvent(
+                new MouseEvent(
+                    type,
+                    at.getX(),
+                    at.getY(),
+                    at.getX(),
+                    at.getY(),
+                    MouseButton.PRIMARY,
+                    clicks,
+                    false,
+                    false,
+                    false,
+                    false,
+                    down,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    new PickResult(note.control(), at.getX(), at.getY()))));
+  }
+
+  // --- The undo history ----------------------------------------------------------
+
+  @Test
+  void anEditThatIsNotTypingIsOneStep() {
+    open("* a\n- one\n- two\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 5)));
+    clipboard("pas\nted");
+    List<Runnable> edits =
+        List.of(
+            () -> HeadlessFx.run(() -> note.control().paste()),
+            () -> {
+              compose("に", "");
+              compose("にほん", "");
+              compose("", "日本");
+            },
+            () -> keys("M-Down"),
+            () -> keys("RET"));
+    keys("a b");
+    for (int i = 0; i < edits.size(); i++) {
+      String before = note.text();
+      edits.get(i).run();
+      String after = note.text();
+      assertFalse(after.equals(before), "edit " + i);
+      keys("c");
+      undo();
+      assertEquals(after, note.text(), "edit " + i + ", what is typed after it");
+      undo();
+      assertEquals(before, note.text(), "edit " + i);
+      redo();
+      assertEquals(after, note.text(), "edit " + i + ", again");
+      undo();
+      keys("d");
+      String typed = note.text();
+      redo();
+      assertEquals(typed, note.text(), "nothing to redo after an edit");
+      undo();
+      assertEquals(before, note.text(), "edit " + i);
+    }
+  }
+
+  @Test
+  void typingOverASelectionIsOneStepWithWhatIsTypedNext() {
+    open("* a\none two\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 7)));
+    keys("x");
+    HeadlessFx.run(() -> note.control().select(new TextPoint(1, 4), new TextPoint(1, 8)));
+    keys("y z");
+    assertEquals("* a\none yz\n", note.text());
+    undo();
+    assertEquals("* a\none twox\n", note.text());
+    undo();
+    assertEquals("* a\none two\n", note.text());
+  }
+
+  @Test
+  void aSaveIsAnEndOfAStepAndTheTextKnowsWhetherItIsTheOneOfTheFile() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
+    keys("b c");
+    save();
+    keys("d e");
+    undo();
+    assertEquals("* a\nxbc\n", note.text(), "only what was typed since the save");
+    assertFalse(isModified());
+    undo();
+    assertEquals("* a\nx\n", note.text());
+    assertTrue(isModified());
+    save();
+    note.assertFile("* a\nx\n");
+    redo();
+    assertTrue(isModified());
+    save();
+    note.assertFile("* a\nxbc\n");
+  }
+
+  private static final String CONFLICT = "note-editor.conflict.title";
+
+  private boolean asksAboutConflict() {
+    return note.says(note.messages.text(CONFLICT));
+  }
+
+  @Test
+  void toUndoATextTakenFromTheFileAsksBeforeItIsWritten() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    writeOutside("* a\ntheirs\n");
+    HeadlessFx.waitUntil("text", () -> note.text().equals("* a\ntheirs\n"));
+    undo();
+    assertEquals("* a\nx\n", note.text());
+    assertTrue(asksAboutConflict());
+    leaveWindow();
+    note.assertFile("* a\ntheirs\n");
+    // The same file noticed again changes nothing.
+    files.refresh(note.session, note.file);
+    HeadlessFx.awaitLayout(note.scene);
+    assertTrue(asksAboutConflict());
+    HeadlessFx.run(note.workbench.notes()::save);
+    HeadlessFx.awaitLayout(note.scene);
+    note.assertFile("* a\ntheirs\n");
+    redo();
+    HeadlessFx.waitUntil("no question", () -> !asksAboutConflict());
+    assertFalse(isModified());
+    keys("b");
+    save();
+    assertTrue(new String(note.bytes(), StandardCharsets.UTF_8).contains("theirs"));
+  }
+
+  @Test
+  void aChangeElsewhereInTheFileDoesNotAnswerForTheUser() {
+    open("* a\nx\n* z\n", "", Extent.SUBTREE);
+    writeOutside("* a\ntheirs\n* z\n");
+    HeadlessFx.waitUntil("text", () -> note.text().contains("theirs"));
+    undo();
+    assertTrue(asksAboutConflict());
+    writeOutside("* a\ntheirs\n* z\nmore\n");
+    assertTrue(asksAboutConflict());
+    leaveWindow();
+    note.assertFile("* a\ntheirs\n* z\nmore\n");
+    note.press("note-editor.conflict.discard");
+    assertTrue(note.text().contains("theirs"));
+    assertFalse(isModified());
+  }
+
+  @Test
+  void toRedoAfterTheFileHasChangedAgainTakesTheTextOfTheFile() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    writeOutside("* a\ntheirs\n");
+    HeadlessFx.waitUntil("text", () -> note.text().equals("* a\ntheirs\n"));
+    undo();
+    writeOutside("* a\nlatest\n");
+    assertTrue(asksAboutConflict());
+    redo();
+    HeadlessFx.waitUntil("text", () -> note.text().equals("* a\nlatest\n"));
+    assertFalse(asksAboutConflict());
+    leaveWindow();
+    note.assertFile("* a\nlatest\n");
+  }
+
+  @Test
+  void theTextThatWasDiscardedForTheOneOfTheFileAsksWhenItComesBack() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
+    keys("m");
+    writeOutside("* a\ntheirs\n");
+    assertTrue(asksAboutConflict());
+    note.press("note-editor.conflict.discard");
+    assertEquals("* a\ntheirs\n", note.text());
+    undo();
+    assertEquals("* a\nxm\n", note.text());
+    assertTrue(asksAboutConflict());
+    leaveWindow();
+    note.assertFile("* a\ntheirs\n");
+  }
+
+  // --- Folds -----------------------------------------------------------------------
+
+  private static final String FOLDED = "* a\none\n** b\nhid\nden\n** c\nlast\n";
+
+  private void openFolded(Keymap keymap) {
+    open(FOLDED, keymap(keymap), Extent.WHOLE_FILE);
+    fold("** b");
+    assertEquals(List.of("* a", "one", "** b", "** c", "last", ""), shownLines());
+  }
+
+  private String hidden(boolean removed, int lines) {
+    return note.messages.count(removed ? "editor.hidden.removed" : "editor.hidden.copied", lines);
+  }
+
+  private void selectOverFold() {
+    HeadlessFx.run(() -> note.control().select(new TextPoint(1, 1), new TextPoint(5, 2)));
+  }
+
+  @Test
+  void aSelectionOverAFoldHasWhatIsHiddenAndSaysSo() {
+    openFolded(Keymap.MACOS);
+    selectOverFold();
+    HeadlessFx.run(() -> note.control().copy());
+    assertEquals("ne\n** b\nhid\nden\n**", clipboard());
+    assertEquals(hidden(false, 2), told());
+    record Edit(Runnable action, String after) {}
+    List<Edit> edits =
+        List.of(
+            new Edit(() -> HeadlessFx.run(() -> note.control().cut()), ""),
+            new Edit(() -> press(KeyCode.BACK_SPACE, ""), ""),
+            new Edit(() -> keys("z"), "z"),
+            new Edit(() -> keys("TAB"), "\t"),
+            new Edit(() -> compose("", "é"), "é"),
+            new Edit(() -> HeadlessFx.run(() -> note.control().paste()), "ne\n** b\nhid\nden\n**"));
+    for (int i = 0; i < edits.size(); i++) {
+      selectOverFold();
+      edits.get(i).action().run();
+      assertEquals("* a\no" + edits.get(i).after() + " c\nlast\n", note.text(), "edit " + i);
+      assertEquals(hidden(true, 2), told(), "edit " + i);
+      undo();
+      assertEquals(FOLDED, note.text(), "edit " + i);
+      if (shownLines().contains("hid")) {
+        fold("** b");
+      }
+    }
+    selectOverFold();
+    keys("z");
+    save();
+    note.assertFile("* a\noz c\nlast\n");
+  }
+
+  static Stream<Arguments> foldedKeys() {
+    return Stream.of(
+        Arguments.of(Keymap.EMACS, "C-w", true),
+        Arguments.of(Keymap.EMACS, "M-w", false),
+        Arguments.of(Keymap.VIM, "d", true),
+        Arguments.of(Keymap.VIM, "y", false),
+        Arguments.of(Keymap.VIM, "c", true));
+  }
+
+  @ParameterizedTest
+  @MethodSource("foldedKeys")
+  void theKeysOfEmacsAndVimSayItToo(Keymap keymap, String key, boolean removes) {
+    openFolded(keymap);
+    if (keymap == Keymap.VIM) {
+      HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 0)));
+      keys("S-V j j");
+    } else {
+      selectOverFold();
+    }
+    keys(key);
+    assertEquals(hidden(removes, 2), told());
+    assertEquals(removes, !note.text().equals(FOLDED));
+    if (keymap == Keymap.VIM) {
+      keys("ESC");
+    }
+    undo();
+    assertEquals(FOLDED, note.text());
+  }
+
+  @Test
+  void aCommandThatChangesWhatIsHiddenShowsIt() {
+    open("* a\none\n** b\nhid\n*** c\nden\n** d\n- [ ] x\n** e\nf\n", "", Extent.WHOLE_FILE);
+    fold("** b", "** d");
+    // The headline only: what it hides is as it was.
+    caretAt("** b");
+    keys("D-S-k");
+    assertFalse(shownLines().contains("hid"));
+    keys("M-Down");
+    assertFalse(shownLines().contains("hid"));
+    assertFalse(shownLines().contains("- [ ] x"));
+    // The levels of the entries below change with it.
+    keys("C-M-S-Left");
+    assertTrue(note.text().contains("\n** c"));
+    assertTrue(shownLines().contains("** c"), "it is shown");
+    assertFalse(shownLines().contains("- [ ] x"), "the others stay folded");
+  }
+
+  /** Keys at random, on a folded text: they lose nothing that undo does not bring back. */
+  @ParameterizedTest
+  @EnumSource
+  void keysAtRandomLeaveTheCaretInSightAndCanBeUndone(Keymap keymap) {
+    String text =
+        ("* a\r\none "
+                + FAMILY
+                + "\r\n** b\r\n:D:\r\nhid "
+                + ACCENT
+                + "\r\n:END:\r\n- [ ] den\r\n"
+                + "  - in\r\n*** c\r\n| x | y |\r\n| z |\r\n** d\r\nשלום abc\r\nlast\r\n")
+            .repeat(2);
+    open(text, keymap(keymap), Extent.WHOLE_FILE);
+    List<String> all =
+        new ArrayList<>(
+            List.of(
+                "RET",
+                "TAB",
+                "S-TAB",
+                "Left",
+                "Right",
+                "Up",
+                "Down",
+                "S-Left",
+                "S-Right",
+                "S-Up",
+                "S-Down",
+                "M-Up",
+                "M-Down",
+                "M-Left",
+                "M-Right",
+                "C-M-Left",
+                "C-M-Right",
+                "C-M-S-Right",
+                "M-RET",
+                "D-S-u",
+                "D-S-h",
+                "BACK",
+                "DELETE",
+                "TAB",
+                "Down",
+                "Up"));
+    all.addAll(
+        switch (keymap) {
+          case MACOS -> List.of("x", "é", "D-v", "D-x", "D-c");
+          case EMACS -> List.of("x", "C-k", "C-y", "C-w", "M-w", "C-o", "C-d", "C-t");
+          case VIM -> List.of("d", "y", "p", "P", "o", "O", "x", "J", "v", "V", "i", "ESC", "ESC");
+        });
+    Random random = new Random(keymap.ordinal());
+    for (int round = 0; round < 12; round++) {
+      StringBuilder pressed = new StringBuilder();
+      for (int i = 0; i < 60; i++) {
+        String key = all.get(random.nextInt(all.size()));
+        pressed.append(' ').append(key);
+        switch (key) {
+          case "BACK" -> press(KeyCode.BACK_SPACE, "");
+          case "DELETE" -> press(KeyCode.DELETE, "");
+          default -> keys(key);
+        }
+        HeadlessFx.run(() -> {
+          TextDocument document = note.control().document();
+          TextPoint caret = note.control().selection().caret();
+          int row = document.rowOfLine(caret.line());
+          assertEquals(caret.line(), document.lineOfRow(row), "hidden caret:" + pressed);
+          String line = document.line(caret.line());
+          assertEquals(
+              caret.column(), Boundaries.snap(line, caret.column()), "in a character:" + pressed);
+        });
+      }
+      String typed = note.text();
+      assertFalse(typed.replace("\r\n", "").contains("\n"), "a line feed alone:" + pressed);
+      if (keymap == Keymap.VIM) {
+        keys("ESC ESC");
+      }
+      while (NoteWindow.fx(() -> note.control().undo())) {}
+      assertEquals(text, note.text(), "undone:" + pressed);
+      while (NoteWindow.fx(() -> note.control().redo())) {}
+      assertEquals(typed, note.text(), "done again:" + pressed);
+      while (NoteWindow.fx(() -> note.control().undo())) {}
+    }
+    assertFalse(isModified());
+    assertArrayEquals(text.getBytes(StandardCharsets.UTF_8), note.bytes());
+  }
+
+  // --- Input methods -------------------------------------------------------------
+
+  @Test
+  void aCompositionBesideAFoldLeavesWhatIsHiddenAlone() {
+    openFolded(Keymap.MACOS);
+    caretAt("** b");
+    compose("^", "");
+    compose("", "ê");
+    assertEquals(FOLDED.replace("** b", "** bê"), note.text());
+    assertEquals(List.of("* a", "one", "** bê", "** c", "last", ""), shownLines());
+    selectOverFold();
+    compose("に", "");
+    assertEquals(FOLDED.replace("** b", "** bê"), note.text(), "nothing is replaced yet");
+    compose("", "");
+    assertEquals(FOLDED.replace("** b", "** bê"), note.text());
+    save();
+    note.assertFile(FOLDED.replace("** b", "** bê"));
+  }
+
+  @Test
+  void aCompositionAtTheEndOfTheText() {
+    open("* a\nx", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(note.control().document().end()));
+    compose("にほ", "");
+    compose("", "日本");
+    // A dead key and a letter that takes no accent: both are committed.
+    compose("^", "");
+    compose("", "^x");
+    assertEquals("* a\nx日本^x", note.text());
+    save();
+    note.assertFile("* a\nx日本^x\n");
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void escapeEndsTheCompositionAndNothingElse(Keymap keymap) {
+    open("* a\nxyz\n", keymap(keymap), Extent.WHOLE_FILE);
+    // A selection is not typed over in Vim.
+    TextPoint anchor = new TextPoint(1, keymap == Keymap.VIM ? 2 : 0);
+    if (keymap == Keymap.VIM) {
+      keys("i");
+    }
+    HeadlessFx.run(() -> note.control().select(anchor, new TextPoint(1, 2)));
+    String before = state();
+    compose("にほ", "");
+    assertTrue(NoteWindow.fx(() -> note.control().isComposing()));
+    keys("ESC");
+    assertFalse(NoteWindow.fx(() -> note.control().isComposing()));
+    assertTrue(note.isEditing());
+    assertEquals(before, state());
+    compose("", "");
+    assertEquals(before, state());
+    assertFalse(isModified());
+  }
+
+  @Test
+  void aSaveAndAReloadDuringACompositionLeaveItOut() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
+    keys("b");
+    compose("に", "");
+    save();
+    note.assertFile("* a\nxb\n");
+    assertTrue(NoteWindow.fx(() -> note.control().isComposing()));
+    writeOutside("* new\n* a\nxb\n");
+    HeadlessFx.waitUntil("text", () -> note.text().equals("* new\n* a\nxb\n"));
+    compose("", "日");
+    assertEquals("* new\n* a\nxb日|>\n", state());
+    save();
+    note.assertFile("* new\n* a\nxb日\n");
+  }
+
+  @Test
+  void aCompositionWhileAQuestionIsOpenIsTyped() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 1)));
+    keys("m");
+    writeOutside("* a\ntheirs\n");
+    assertTrue(asksAboutConflict());
+    compose("^", "");
+    compose("", "ê");
+    assertEquals("* a\nxmê\n", note.text());
+    leaveWindow();
+    note.assertFile("* a\ntheirs\n");
+  }
+}

@@ -30,6 +30,12 @@ final class RowView extends TextFlow {
 
   private static final List<String> COMPOSED = List.of("composed");
 
+  /**
+   * The styled ranges that a line shows; what follows is plain. Each one is a node to lay out: a
+   * line of 100,000 characters with 2,900 links and as many bold words took a second for each key.
+   */
+  static final int MAX_STYLED = 500;
+
   /** A run of characters of one style. */
   private record Run(String text, List<String> classes) {}
 
@@ -113,7 +119,8 @@ final class RowView extends TextFlow {
     displayedLength = shown.length();
     List<Run> runs = new ArrayList<>();
     int column = 0;
-    for (StyledRange range : style.ranges()) {
+    List<StyledRange> ranges = style.ranges();
+    for (StyledRange range : ranges.subList(0, Math.min(ranges.size(), MAX_STYLED))) {
       int start = Math.clamp(range.start(), column, displayedLength);
       int end = Math.clamp(range.end(), start, displayedLength);
       add(runs, shown, column, start, List.of());

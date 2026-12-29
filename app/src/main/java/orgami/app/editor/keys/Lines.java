@@ -97,8 +97,9 @@ final class Lines {
     return found;
   }
 
-  /** A text with {@code \n}, with the line breaks of the document. */
-  static String own(TextDocument document, String text) {
-    return document.newLine().equals("\n") ? text : text.replace("\n", document.newLine());
+  /** A text with {@code \n}, with the line breaks that go in a line of the document. */
+  static String own(TextDocument document, String text, int line) {
+    String newLine = document.newLineAt(line);
+    return newLine.equals("\n") ? text : text.replace("\n", newLine);
   }
 }

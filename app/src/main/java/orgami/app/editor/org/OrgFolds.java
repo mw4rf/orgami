@@ -1,8 +1,10 @@
 package orgami.app.editor.org;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 import orgami.app.editor.EditorAction;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.org.OrgText.Fold;
@@ -33,6 +35,22 @@ final class OrgFolds {
   /** Folds what lines have below them, where a change has opened it. */
   void again(List<Integer> headers) {
     headers.stream().filter(header -> !isFolded(header)).forEach(this::fold);
+  }
+
+  /** Folds what lines have below them if it is the same as before, and opens it otherwise. */
+  void again(Map<Integer, List<String>> hidden) {
+    hidden.forEach((header, before) -> {
+      if (!before.equals(below(header))) {
+        editor.unfold(header);
+      } else if (!isFolded(header)) {
+        fold(header);
+      }
+    });
+  }
+
+  private List<String> below(int header) {
+    int last = text.lastOfFold(header).orElse(header);
+    return IntStream.rangeClosed(header + 1, last).mapToObj(document::line).toList();
   }
 
   private void foldAll(List<Fold> folds) {

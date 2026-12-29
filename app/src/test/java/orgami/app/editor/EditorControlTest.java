@@ -382,7 +382,7 @@ class EditorControlTest {
   }
 
   @Test
-  void newLinesEndAsTheDocumentDoes() {
+  void aNewLineEndsAsTheOneItIsMadeFrom() {
     show("a\r\nb\r\n");
     driver.moveTo(0, 1);
     driver.press(KeyCode.ENTER);
@@ -391,7 +391,13 @@ class EditorControlTest {
     driver.run(() -> editor.load("a\r\nb\nc"));
     driver.moveTo(0, 1);
     driver.press(KeyCode.ENTER);
-    assertEquals("a\n\r\nb\nc", driver.text());
+    assertEquals("a\r\n\r\nb\nc", driver.text());
+    driver.moveTo(2, 1);
+    driver.press(KeyCode.ENTER);
+    assertEquals("a\r\n\r\nb\n\nc", driver.text());
+    driver.moveTo(4, 1);
+    driver.press(KeyCode.ENTER);
+    assertEquals("a\r\n\r\nb\n\nc\n", driver.text(), "a last line without a line break");
   }
 
   @Test

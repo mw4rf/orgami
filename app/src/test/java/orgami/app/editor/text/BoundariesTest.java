@@ -2,10 +2,13 @@ package orgami.app.editor.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.text.BreakIterator;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.editor.text.Boundaries.Range;
 
 class BoundariesTest {
@@ -70,5 +73,25 @@ class BoundariesTest {
     assertEquals(new Range(8, 9), Boundaries.wordAt(line, 8));
     assertEquals(new Range(10, 11), Boundaries.wordAt(line, 11));
     assertEquals(new Range(0, 0), Boundaries.wordAt("", 0));
+  }
+
+  /** The places are those of the whole line, however long it is and wherever it is looked at. */
+  @ParameterizedTest
+  @ValueSource(strings = {"🇫🇷", "👨‍👩‍👧", "e\u0301\u0323", "𝔘", "ש", "漢"})
+  void aLongLineHasTheSamePlacesAsAShortOne(String cluster) {
+    for (String before : List.of("", "a", "🇫")) {
+      String line = before + cluster.repeat(1500);
+      BreakIterator breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
+      breaks.setText(line);
+      for (int column = 0; column <= line.length(); column++) {
+        int start = breaks.isBoundary(column) ? column : breaks.preceding(column);
+        int end = breaks.isBoundary(column) ? column : breaks.following(column);
+        assertEquals(start, Boundaries.snap(line, column));
+        assertEquals(end, Boundaries.snapForward(line, column));
+        if (column < line.length()) {
+          assertEquals(breaks.following(column), Boundaries.nextCluster(line, column));
+        }
+      }
+    }
   }
 }

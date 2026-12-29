@@ -68,8 +68,13 @@ final class NoteActions {
   /** As it was when it was opened or saved last. */
   private record Known() implements Disk {}
 
-  /** With another text, while something is typed that it does not have. */
-  private record Changed(Passage inFile) implements Disk {}
+  /**
+   * With another text, while something is typed that it does not have.
+   *
+   * @param undone whether what is typed is older than the file because the user has undone what was
+   *     taken from there
+   */
+  private record Changed(Passage inFile, boolean undone) implements Disk {}
 
   /** Not any more, or not with certainty. */
   private record Gone() implements Disk {}
@@ -131,17 +136,17 @@ final class NoteActions {
       new OrgEditor.Choices() {
         @Override
         public void keepBoth() {
-          if (disk instanceof Changed(Passage inFile)) {
+          if (disk instanceof Changed(Passage inFile, _)) {
             NoteActions.this.keepBoth(inFile);
           }
         }
 
         @Override
         public void discard() {
-          if (disk instanceof Changed(Passage inFile)) {
+          if (disk instanceof Changed(Passage inFile, _)) {
             disk = new Known();
             editor.clearNotice();
-            editor.take(inFile);
+            editor.take(inFile, inFile.text());
             editor.requestFocus();
           }
         }
@@ -170,6 +175,7 @@ final class NoteActions {
     editor.setOnSave(this::save);
     editor.setOnClose(close);
     editor.setOnEdit(this::edited);
+    editor.setOnReloadCrossed(this::reloadCrossed);
     editor.setQuestions(actions.questions(clock));
     implementTextCommands();
     editor.focusedProperty().addListener((_, _, _) -> showSteps());
@@ -222,6 +228,18 @@ final class NoteActions {
     if (!editor.isModified()) {
       // The document is changing now.
       Platform.runLater(this::forgetReason);
+    }
+  }
+
+  /**
+   * The user has undone what was taken from the file. A save would then write the older text over
+   * the one that somebody else has written: the user is asked, as for any two texts.
+   */
+  private void reloadCrossed() {
+    if (isOpen() && editor.isModified() && disk instanceof Known) {
+      Passage inFile = editor.passage().orElseThrow();
+      disk = new Changed(inFile, true);
+      editor.tellConflict(inFile, choices);
     }
   }
 
@@ -313,16 +331,25 @@ final class NoteActions {
 
   private void compare(Passage open, Passage found) {
     boolean wasKnown = disk instanceof Known;
+    boolean undone = disk instanceof Changed(_, boolean older) && older && editor.isModified();
+    if (undone && found.text().equals(open.text())) {
+      editor.rebase(found);
+      disk = new Changed(found, true);
+      return;
+    }
     if (found.text().equals(open.text())) {
       editor.rebase(found);
-    } else if (!editor.isModified() || found.holds(editor.text())) {
+    } else if (!editor.isModified()) {
+      editor.take(found, found.text());
+    } else if (found.holds(editor.text())) {
       editor.take(found);
     } else if (submitted.filter(found::holds).isPresent()) {
       // More was typed since.
       editor.rebase(found);
     } else {
-      boolean told = disk instanceof Changed(Passage before) && before.text().equals(found.text());
-      disk = new Changed(found);
+      boolean told =
+          disk instanceof Changed(Passage before, _) && before.text().equals(found.text());
+      disk = new Changed(found, undone);
       if (!told) {
         editor.tellConflict(found, choices);
       }

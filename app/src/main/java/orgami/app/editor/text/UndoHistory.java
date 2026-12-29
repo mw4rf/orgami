@@ -36,6 +36,10 @@ final class UndoHistory {
   static final class Step {
     final List<Edit> edits = new ArrayList<>(1);
     final Selection before;
+
+    /** Whether some of it came from elsewhere than this editor: see {@link #reload}. */
+    boolean reload;
+
     private final EditKind kind;
 
     private Step(EditKind kind, Selection before) {
@@ -52,6 +56,7 @@ final class UndoHistory {
   /** Whether the next edit may join the last step. */
   private boolean open;
 
+  private boolean reloading;
   private int groupDepth;
   private Step group;
 
@@ -82,6 +87,16 @@ final class UndoHistory {
       edits.run();
     } finally {
       endGroup();
+    }
+  }
+
+  /** Groups edits that take a text from elsewhere, and marks the step that they are in. */
+  void reload(Runnable edits) {
+    reloading = true;
+    try {
+      group(edits);
+    } finally {
+      reloading = false;
     }
   }
 
@@ -116,6 +131,7 @@ final class UndoHistory {
       }
       open = kind != EditKind.OTHER;
     }
+    undoable.peek().reload |= reloading;
     while (cost > limit && undoable.size() > 1) {
       cost -= cost(undoable.removeLast());
     }
