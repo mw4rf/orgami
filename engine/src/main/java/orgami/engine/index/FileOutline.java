@@ -6,15 +6,17 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.Settings;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Entry;
 
 /** The entries of one file with their meaning. Immutable, and a pure function of the file. */
 public final class FileOutline {
-  private final OrgFile file;
+  private final FileContext context;
   private final List<EntryInfo> entries;
 
-  private FileOutline(OrgFile file, List<EntryInfo> entries) {
-    this.file = file;
+  private FileOutline(FileContext context, List<EntryInfo> entries) {
+    this.context = context;
     this.entries = List.copyOf(entries);
   }
 
@@ -31,16 +33,26 @@ public final class FileOutline {
       entries.add(info);
       open.push(info);
     }
-    return new FileOutline(file, entries);
+    return new FileOutline(context, entries);
   }
 
   public OrgFile file() {
-    return file;
+    return context.file();
   }
 
   /** Returns every entry at any depth, in text order. */
   public List<EntryInfo> entries() {
     return entries;
+  }
+
+  /** Returns the value of a property of the drawer before the first headline. */
+  public Optional<String> property(String name) {
+    return context.properties().value(Settings.propertyKey(name));
+  }
+
+  /** Returns where that value is, as {@link EntryInfo#propertyPlace} does. */
+  public Optional<Span> propertyPlace(String name) {
+    return context.properties().place(Settings.propertyKey(name));
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */

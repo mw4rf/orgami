@@ -212,6 +212,14 @@ public final class EntryInfo {
         .map(value -> new PropertyValue(value, Optional.of(this)));
   }
 
+  /**
+   * Returns where the value of a property is in the drawer of this entry; its whole line if the
+   * value is empty. Of several lines, it is the last {@code :KEY:}, else the first {@code :KEY+:}.
+   */
+  public Optional<Span> propertyPlace(String name) {
+    return properties.place(Settings.propertyKey(name));
+  }
+
   /** Returns the value of a property with inheritance, whatever the preferences say. */
   public Optional<PropertyValue> inheritedProperty(String name) {
     String key = Settings.propertyKey(name);

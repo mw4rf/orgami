@@ -185,4 +185,10 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
     }
     return values;
   }
+
+  /** Describes the type only: file content never reaches a log (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "PropertyDefinition[type=" + type + ", values=" + values.size() + "]";
+  }
 }

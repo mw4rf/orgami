@@ -8,6 +8,8 @@ import java.util.UUID;
 /**
  * The value of a property as its type understands it. Two texts that mean the same give equal
  * values: {@code 0.5} and {@code .50}, {@code 90} and {@code 1:30} for a duration.
+ *
+ * <p>The descriptions have no content: it never reaches a log (plan/TESTING.md §7).
  */
 public sealed interface TypedValue {
   /** Returns the usual spelling, which reads back as an equal value. */
@@ -31,6 +33,11 @@ public sealed interface TypedValue {
     public String format() {
       return Long.toString(value);
     }
+
+    @Override
+    public String toString() {
+      return "Whole";
+    }
   }
 
   /**
@@ -46,6 +53,11 @@ public sealed interface TypedValue {
     @Override
     public String format() {
       return value.toPlainString();
+    }
+
+    @Override
+    public String toString() {
+      return "Decimal";
     }
   }
 
@@ -68,6 +80,11 @@ public sealed interface TypedValue {
           ? minutes
           : String.format(Locale.ROOT, "%s:%02d", minutes, seconds % 60);
     }
+
+    @Override
+    public String toString() {
+      return "Duration";
+    }
   }
 
   /** One of the values that the property allows. */
@@ -88,6 +105,11 @@ public sealed interface TypedValue {
     public String format() {
       return date.toString();
     }
+
+    @Override
+    public String toString() {
+      return "Date";
+    }
   }
 
   /** An address with its scheme. */
@@ -107,6 +129,11 @@ public sealed interface TypedValue {
     @Override
     public String format() {
       return uuid.toString();
+    }
+
+    @Override
+    public String toString() {
+      return "Identifier";
     }
   }
 }

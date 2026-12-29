@@ -23,6 +23,14 @@ public record Diagnostic(Kind kind, Path file, Span span) {
     PROBABLE_KEYWORD,
 
     /** The value of a property that does not match its type. It stays text, as written. */
-    INVALID_PROPERTY
+    INVALID_PROPERTY,
+
+    /**
+     * The {@code :ID:} of an entry or a file that another one has too; each of them is reported.
+     */
+    DUPLICATE_ID,
+
+    /** A tag of a headline that neither the preferences nor the file declare. */
+    UNKNOWN_TAG
   }
 }

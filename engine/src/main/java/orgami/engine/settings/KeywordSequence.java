@@ -26,4 +26,10 @@ public record KeywordSequence(SequenceType type, List<String> active, List<Strin
     words.addAll(done);
     return Collections.unmodifiableList(words);
   }
+
+  /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "KeywordSequence[active=" + active.size() + ", done=" + done.size() + "]";
+  }
 }

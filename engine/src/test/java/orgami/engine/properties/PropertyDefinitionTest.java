@@ -146,6 +146,26 @@ class PropertyDefinitionTest {
     assertTrue(PropertyDefinition.of(three, "Phase").parse("anything").isPresent());
   }
 
+  /** File content never reaches a log (plan/TESTING.md §7). */
+  @ParameterizedTest
+  @CsvSource({
+    "INTEGER, 7341",
+    "DECIMAL, 73.41",
+    "DURATION, 73:41",
+    "DATE, 2026-07-31",
+    "ENUM, secret",
+    "TEXT, secret",
+    "URL, x:secret",
+    "UUID, 0a1b2c3d-0000-4000-8000-00000000000f"
+  })
+  void descriptionsHaveNoContent(Type type, String text) {
+    PropertyDefinition definition = new PropertyDefinition(type, List.of(text), false);
+    TypedValue value = definition.parse(text).orElseThrow();
+
+    assertTrue(definition.toString().matches("PropertyDefinition\\[type=\\w+, values=1]"));
+    assertTrue(value.toString().matches("[A-Z][a-z]+(\\[length=\\d+])?"), type.toString());
+  }
+
   @Test
   void listsOfValues() {
     assertEquals(

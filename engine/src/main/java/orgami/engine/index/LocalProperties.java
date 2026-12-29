@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.NodeProperty;
 import orgami.orgcore.tree.PropertyDrawer;
 
@@ -30,9 +31,10 @@ final class LocalProperties {
    *
    * @param base the value of {@code :KEY:}
    * @param added the values of {@code :KEY+:} in order
+   * @param place the value of the line {@code :KEY:} that counts, else of the first {@code :KEY+:}
    */
-  private record Lines(Optional<String> base, List<String> added) {
-    private static final Lines NONE = new Lines(Optional.empty(), List.of());
+  private record Lines(Optional<String> base, List<String> added, Optional<Span> place) {
+    private static final Lines NONE = new Lines(Optional.empty(), List.of(), Optional.empty());
   }
 
   private final Map<String, Lines> lines;
@@ -49,13 +51,14 @@ final class LocalProperties {
     for (NodeProperty property : drawer.get().properties()) {
       String key = Settings.propertyKey(source.text(property.name(source).orElseThrow()));
       String value = property.value().map(source::text).orElse("");
+      Optional<Span> place = Optional.of(property.value().orElse(property.span()));
       Lines before = lines.getOrDefault(key, Lines.NONE);
       if (property.extendsValue(source)) {
         List<String> added = new ArrayList<>(before.added());
         added.add(value);
-        lines.put(key, new Lines(before.base(), added));
+        lines.put(key, new Lines(before.base(), added, before.place().or(() -> place)));
       } else {
-        lines.put(key, new Lines(Optional.of(value), before.added()));
+        lines.put(key, new Lines(Optional.of(value), before.added(), place));
       }
     }
     return new LocalProperties(lines);
@@ -64,6 +67,11 @@ final class LocalProperties {
   /** Returns the names of the properties, in upper case, in text order. */
   Set<String> keys() {
     return Collections.unmodifiableSet(lines.keySet());
+  }
+
+  /** Returns where the value of a property is, its whole line if the value is empty. */
+  Optional<Span> place(String key) {
+    return lines.getOrDefault(key, Lines.NONE).place();
   }
 
   /** Returns whether there is a line {@code :KEY:}, which hides any inherited value. */

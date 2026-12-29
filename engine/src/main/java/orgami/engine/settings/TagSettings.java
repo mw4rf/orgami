@@ -34,7 +34,13 @@ public record TagSettings(
    *
    * @param key fast selection key, one character
    */
-  public record Offered(String tag, Optional<String> key) {}
+  public record Offered(String tag, Optional<String> key) {
+    /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Offered[length=" + tag.length() + "]";
+    }
+  }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
   @Override
