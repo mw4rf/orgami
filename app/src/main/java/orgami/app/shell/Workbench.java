@@ -263,6 +263,7 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
 
+    new SyncActions(window, session, messages, ready);
     new ClockActions(
         window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
 

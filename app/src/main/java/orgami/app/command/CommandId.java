@@ -12,6 +12,8 @@ import java.util.stream.Stream;
 public enum CommandId {
   CAPTURE("Cmd-N"),
   CHOOSE_WORKSPACE("Cmd-O"),
+  SYNC(""),
+  SHOW_SYNC_LOG(""),
   PREFERENCES("Cmd-,"),
   CLOSE_WINDOW("Cmd-W"),
   QUIT("Cmd-Q"),
@@ -72,6 +74,14 @@ public enum CommandId {
   /** Returns the shortcut that applies when the preferences give none. */
   public String defaultShortcut() {
     return defaultShortcut;
+  }
+
+  /** Returns whether the command exists only while a preference asks for it. */
+  public boolean isOptional() {
+    return switch (this) {
+      case SYNC, SHOW_SYNC_LOG -> true;
+      default -> false;
+    };
   }
 
   /** Returns the command that a name of the preferences designates. */

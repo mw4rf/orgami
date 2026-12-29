@@ -239,6 +239,11 @@ public final class MainWindow {
     status.setClock(clock);
   }
 
+  /** Puts the state of the synchronisation in the line under the panes. */
+  void showSync(Node sync) {
+    status.setSync(sync);
+  }
+
   public void showStatus(WindowStatus value) {
     status.show(value);
   }
@@ -300,7 +305,9 @@ public final class MainWindow {
   /** Everything that the menu bar has: the commands, then the actions of text fields. */
   List<PaletteItem> paletteItems() {
     List<PaletteItem> items = new ArrayList<>();
-    commands.all().forEach(command -> items.add(PaletteItem.of(command)));
+    commands.all().stream()
+        .filter(command -> command.present().get())
+        .forEach(command -> items.add(PaletteItem.of(command)));
     Optional<TextInputControl> field =
         Optional.ofNullable(scene.getFocusOwner())
             .filter(TextInputControl.class::isInstance)

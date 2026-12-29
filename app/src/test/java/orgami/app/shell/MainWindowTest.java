@@ -247,7 +247,10 @@ class MainWindowTest {
     for (Command command : HeadlessFx.call(() -> window.commands().all())) {
       List<MenuItem> found =
           items.stream().filter(item -> command.title().equals(item.getText())).toList();
-      assertEquals(1, found.size(), command.id().action());
+      assertEquals(command.present().get() ? 1 : 0, found.size(), command.id().action());
+      if (found.isEmpty()) {
+        continue;
+      }
       assertEquals(command.disabled().get(), found.getFirst().isDisable(), command.id().action());
       assertEquals(command.shortcut().orElse(null), found.getFirst().getAccelerator());
     }

@@ -53,6 +53,7 @@ import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.engine.sync.SyncRequest;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.engine.write.OperationRequests;
 import orgami.store.ChangeDetector;
@@ -206,6 +207,7 @@ public final class Session implements AutoCloseable {
             }
           });
 
+  private final Synchronisation synchronisation;
   private final CompletableFuture<Void> closed = new CompletableFuture<>();
 
   // For the thread of the session.
@@ -223,6 +225,26 @@ public final class Session implements AutoCloseable {
   public Session(Environment environment) {
     this.environment = environment;
     this.preferencesFile = new PreferencesFile(environment.dataDirectory());
+    this.synchronisation =
+        new Synchronisation(
+            environment.git(),
+            environment.writing().clock(),
+            new Synchronisation.Host() {
+              @Override
+              public boolean post(Runnable work) {
+                return Session.this.post(work);
+              }
+
+              @Override
+              public CompletionStage<?> hold() {
+                return writer.hold();
+              }
+
+              @Override
+              public CompletionStage<?> resume() {
+                return readAgain();
+              }
+            });
     this.latest = SessionState.starting(environment.today().get());
     this.state = new ReadOnlyObjectWrapper<>(this, "state", latest);
   }
@@ -235,6 +257,39 @@ public final class Session implements AutoCloseable {
   /** What writes the Org files. */
   public Writer writer() {
     return writer;
+  }
+
+  /** Where the synchronisations are. To be read on the JavaFX Application Thread. */
+  public ReadOnlyObjectProperty<SyncState> syncProperty() {
+    return synchronisation.stateProperty();
+  }
+
+  /**
+   * Synchronises the repository of the preferences with its remote, if they turn that on and none
+   * runs. It is the only thing that ever starts git (DEC-036).
+   */
+  public void synchronise() {
+    post(() -> {
+      if (opened == null || opened.shown == null || !opened.preferences.git().enabled()) {
+        return;
+      }
+      if (!opened.writes || latest.hasInvalidPreferences()) {
+        synchronisation.refuse(SyncRecord.Reason.INVALID_PREFERENCES);
+        return;
+      }
+      if (opened.preferences.safety().dryRun()) {
+        synchronisation.refuse(SyncRecord.Reason.DRY_RUN);
+        return;
+      }
+      Path repository = expanded(opened.preferences.git().repository());
+      if (!repository.isAbsolute()) {
+        synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
+      } else {
+        synchronisation.start(
+            new SyncRequest(
+                repository, opened.preferences.git().commitMessage(), opened.workspace.settings()));
+      }
+    });
   }
 
   /**
@@ -385,10 +440,11 @@ public final class Session implements AutoCloseable {
   public void close() {
     post(() -> {
       leave();
-      released.whenComplete((_, _) -> {
-        writes.shutdown();
-        closed.complete(null);
-      });
+      CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
+          .whenComplete((_, _) -> {
+            writes.shutdown();
+            closed.complete(null);
+          });
     });
     thread.shutdown();
   }
@@ -789,6 +845,27 @@ public final class Session implements AutoCloseable {
     if (!problems.equals(latest.problems())) {
       publish(latest.with(problems));
     }
+  }
+
+  // --- After a synchronisation ------------------------------------------------
+
+  /** Reads and shows what git has left, then lets the writer write again. */
+  private CompletionStage<Void> readAgain() {
+    CompletableFuture<Void> done = new CompletableFuture<>();
+    CompletableFuture<?> scan =
+        opened == null ? CompletableFuture.completedFuture(null) : opened.detector.rescan();
+    scan.whenComplete((_, _) ->
+        post(() -> {
+          try {
+            if (opened != null && opened.shown != null) {
+              show(opened);
+            }
+          } finally {
+            writer.release();
+            done.complete(null);
+          }
+        }));
+    return done;
   }
 
   // --- The files -------------------------------------------------------------

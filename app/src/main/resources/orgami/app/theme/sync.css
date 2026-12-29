@@ -1,0 +1,88 @@
+/*
+ * The synchronisation, over orgami.css, whose tokens and scales it uses. No colour is written
+ * here.
+ */
+
+/* ---- In the status bar --------------------------------------------------------------------- */
+
+.sync-indicator {
+    -fx-alignment: center-left;
+    -fx-spacing: 6px;
+}
+
+.sync-indicator > .sync-mark {
+    -fx-min-width: 7px;
+    -fx-max-width: 7px;
+    -fx-min-height: 7px;
+    -fx-max-height: 7px;
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 4px;
+}
+
+.sync-indicator > .hyperlink {
+    -fx-max-width: 36em;
+}
+
+.sync-indicator:failed > .hyperlink {
+    -fx-text-fill: -og-notice;
+}
+
+/* ---- The log ------------------------------------------------------------------------------- */
+
+.sync-log {
+    -fx-pref-width: 600px;
+    -fx-max-height: 520px;
+}
+
+.sync-log > .scroll-pane {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.sync-log > .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.sync-records {
+    -fx-spacing: 16px;
+    -fx-padding: 4px 12px 4px 0;
+}
+
+.sync-record {
+    -fx-spacing: 4px;
+}
+
+.sync-outcome {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.sync-record.failed > .sync-outcome {
+    -fx-text-fill: -og-notice;
+}
+
+.sync-help {
+    -fx-text-fill: -og-text;
+}
+
+.sync-steps {
+    -fx-hgap: 12px;
+    -fx-vgap: 2px;
+}
+
+.sync-step {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text;
+}
+
+.sync-detail {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.sync-message {
+    -fx-font-family: "Menlo", "monospace";
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+}

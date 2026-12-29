@@ -9,8 +9,11 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -158,6 +161,12 @@ public final class Writer {
   /** How many batches, undos and redos are on their way. */
   private int running;
 
+  /** Whether another program works on the files: every write is refused. */
+  private boolean held;
+
+  /** Completes when no write is under way. */
+  private CompletableFuture<?> underWay = CompletableFuture.completedFuture(null);
+
   /** Undos and redos that wait: which write they are about is not known before the others end. */
   private final Deque<Runnable> afterwards = new ArrayDeque<>();
 
@@ -227,7 +236,7 @@ public final class Writer {
       }
       int asked = history;
       running++;
-      whenOpen(
+      toWrite(
           open ->
               open.submit(request)
                   .thenAccept(result ->
@@ -236,8 +245,8 @@ public final class Writer {
                         tell(Finished.of(refused.operation(), refused.file(), result, request));
                         ended();
                       })),
-          () -> {
-            tell(new Blocked(refused.file(), Obstacle.CLOSED));
+          why -> {
+            tell(new Blocked(refused.file(), why));
             ended();
           });
     });
@@ -314,17 +323,17 @@ public final class Writer {
         end.accept(new Blocked(file, blocked.get()));
         return;
       }
-      Runnable closed = () -> end.accept(new Blocked(file, Obstacle.CLOSED));
+      Consumer<Obstacle> refused = why -> end.accept(new Blocked(file, why));
       if (target.get().preferences().safety().dryRun()) {
         whenOpen(
             open ->
                 open.dryRun(request)
                     .thenAccept(preview ->
                         host.post(() -> end.accept(new Rehearsed(request.name(), file, preview)))),
-            closed);
+            () -> refused.accept(Obstacle.CLOSED));
         return;
       }
-      whenOpen(
+      toWrite(
           open ->
               open.submit(request)
                   .thenAccept(result ->
@@ -332,7 +341,7 @@ public final class Writer {
                         record(request.name(), result, asked);
                         end.accept(Finished.of(request.name(), file, result, request));
                       })),
-          closed);
+          refused);
     });
   }
 
@@ -401,21 +410,19 @@ public final class Writer {
             answer(done, outcome);
             ended();
           };
-      boolean dry = target.get().preferences().safety().dryRun();
+      Consumer<Obstacle> refused =
+          why -> over.accept(new PairOutcome.NotMade(new Blocked(file, why), Optional.empty()));
+      if (target.get().preferences().safety().dryRun()) {
+        whenOpen(open -> rehearse(open, pair, over), () -> refused.accept(Obstacle.CLOSED));
+        return;
+      }
       int asked = history;
-      whenOpen(
-          open -> {
-            if (dry) {
-              rehearse(open, pair, over);
-            } else {
+      toWrite(
+          open ->
               open.submitPair(pair.first(), pair.second())
                   .thenAccept(
-                      result -> host.post(() -> over.accept(conclude(open, pair, result, asked))));
-            }
-          },
-          () ->
-              over.accept(
-                  new PairOutcome.NotMade(new Blocked(file, Obstacle.CLOSED), Optional.empty())));
+                      result -> host.post(() -> over.accept(conclude(open, pair, result, asked)))),
+          refused);
     });
   }
 
@@ -533,6 +540,22 @@ public final class Writer {
     left.forEach(one -> one.closed().run());
   }
 
+  /**
+   * Refuses every write until {@link #release}, whatever is opened or closed meanwhile: another
+   * program is about to work on the files. What was only rehearsed goes on, as it writes nothing.
+   *
+   * @return completes when the last write that was let through has ended
+   */
+  public CompletionStage<?> hold() {
+    held = true;
+    return underWay;
+  }
+
+  /** Lets writes through again. */
+  public void release() {
+    held = false;
+  }
+
   /** Forgets what can be undone: other folders are opened. */
   public void forgetSteps() {
     history++;
@@ -541,6 +564,30 @@ public final class Writer {
     showSteps();
   }
 
+  /**
+   * The way of every write to the coordinator. One that is refused is not kept for later: it was
+   * asked for on a text that may be another one by then.
+   *
+   * @param write submits it, and completes when it has ended
+   * @param refused runs in its place
+   */
+  private void toWrite(
+      Function<WriteCoordinator, CompletionStage<?>> write, Consumer<Obstacle> refused) {
+    whenOpen(
+        open -> letThrough(() -> write.apply(open), refused),
+        () -> refused.accept(Obstacle.CLOSED));
+  }
+
+  private void letThrough(Supplier<CompletionStage<?>> write, Consumer<Obstacle> refused) {
+    if (held) {
+      refused.accept(Obstacle.SYNCHRONISING);
+      return;
+    }
+    CompletableFuture<?> ended = write.get().toCompletableFuture();
+    underWay = underWay.isDone() ? ended : CompletableFuture.allOf(underWay, ended);
+  }
+
+  /** For what writes nothing; see {@link #toWrite} for the rest. */
   private void whenOpen(Consumer<WriteCoordinator> work, Runnable closed) {
     if (coordinator.isPresent()) {
       work.accept(coordinator.get());
@@ -661,7 +708,7 @@ public final class Writer {
       finish(batch, defect(change.entry().path(), e));
       return;
     }
-    Runnable closed = () -> finish(batch, new Blocked(file, Obstacle.CLOSED));
+    Consumer<Obstacle> refused = why -> finish(batch, new Blocked(file, why));
     if (batch.target.preferences().safety().dryRun()) {
       whenOpen(
           open ->
@@ -669,10 +716,10 @@ public final class Writer {
                   .thenAccept(preview ->
                       host.post(
                           () -> finish(batch, new Rehearsed(operation.name(), file, preview)))),
-          closed);
+          () -> refused.accept(Obstacle.CLOSED));
       return;
     }
-    whenOpen(
+    toWrite(
         open ->
             open.submit(request)
                 .thenAccept(result ->
@@ -683,7 +730,7 @@ public final class Writer {
                       }
                       finish(batch, Finished.of(operation.name(), file, result, request));
                     })),
-        closed);
+        refused);
   }
 
   /** The message of an exception may hold a text of a file. */
@@ -802,7 +849,7 @@ public final class Writer {
     running++;
     from.pop();
     showSteps();
-    whenOpen(
+    toWrite(
         open ->
             open.undo(step.token())
                 .thenAccept(ended ->
@@ -818,10 +865,10 @@ public final class Writer {
                       tell(new Finished("undo", file, ended, Optional.empty()));
                       ended();
                     })),
-        () -> {
+        why -> {
           push(from, step);
           showSteps();
-          tell(new Blocked(file, Obstacle.CLOSED));
+          tell(new Blocked(file, why));
           ended();
         });
   }
@@ -834,7 +881,7 @@ public final class Writer {
     running++;
     from.pop();
     showSteps();
-    whenOpen(
+    toWrite(
         open ->
             open.undoPair(first, second)
                 .thenAccept(ended ->
@@ -883,10 +930,10 @@ public final class Writer {
                       showSteps();
                       ended();
                     })),
-        () -> {
+        why -> {
           push(from, step);
           showSteps();
-          tell(new Blocked(first.file(), Obstacle.CLOSED));
+          tell(new Blocked(first.file(), why));
           ended();
         });
   }

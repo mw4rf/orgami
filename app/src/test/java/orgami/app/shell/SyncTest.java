@@ -1,0 +1,802 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.input.KeyCode;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.command.Command;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.command.PaletteItem;
+import orgami.app.controls.AgendaListView;
+import orgami.app.controls.SyncIndicator;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Banner;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.SidebarModel.Row;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.session.SyncRecord;
+import orgami.app.session.SyncState;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestRepositories;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.views.SyncLogSheet;
+import orgami.app.work.Background;
+import orgami.app.write.Capture;
+import orgami.app.write.Change;
+import orgami.app.write.ClockChanges;
+import orgami.app.write.Outcome;
+import orgami.app.write.Outcome.Obstacle;
+import orgami.app.write.PairOutcome;
+import orgami.app.write.SelectedEntry;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.operations.CaptureEntry;
+import orgami.engine.operations.NewEntry;
+import orgami.engine.operations.SetTitle;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.sync.GitSync;
+import orgami.engine.sync.ProcessStarter;
+import orgami.engine.sync.SyncFailure;
+import orgami.engine.sync.SyncResult;
+import orgami.engine.sync.SyncStep;
+import orgami.engine.write.OperationRequests.Pair;
+import orgami.store.WritePolicy;
+
+/** Synchronisations asked for in the window, with the real git on temporary repositories. */
+@ExtendWith(HeadlessFx.class)
+class SyncTest {
+  private static final String TEXT = "* TODO First\n* TODO Second\n* TODO Third\n";
+  private static final String VIEW =
+      "[[view]]\nname = \"All\"\n[[view.block]]\nquery = \"done or not done\"\n";
+  private static final String GIT = "[git]\nenabled = true\ncommit_message = \"from the test\"\n";
+
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private TestRepositories repositories;
+  private Messages messages = Messages.load(Language.ENGLISH);
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+  private Path file;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    repositories = new TestRepositories(directory, files.root(), TEXT);
+    file = files.root().resolve("a.org");
+    use(repositories.starter());
+  }
+
+  /** Lets go of a git that a failed test has left waiting. */
+  @AfterEach
+  void close() {
+    letGo();
+    files.close();
+  }
+
+  // --- Support ---------------------------------------------------------------
+
+  private void use(ProcessStarter starter) {
+    files.git =
+        new GitSync(starter, new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)));
+  }
+
+  private void preferences(String settings) {
+    files.preferences(
+        settings.replace(
+                "enabled = true\n", "enabled = true\nrepository = \"" + files.root() + "\"\n")
+            + "[workspace]\nroots = [\""
+            + files.root()
+            + "\"]\n"
+            + VIEW);
+  }
+
+  private void open(String settings) {
+    preferences(settings);
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              WindowState.DEFAULT);
+      workbench =
+          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+    });
+    HeadlessFx.show(window.stage(), 1000, 700);
+    scene = HeadlessFx.call(() -> window.stage().getScene());
+    session.start();
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+    HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.click(
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.label().equals("All"))
+                .findFirst()
+                .orElseThrow()));
+    awaitRow("Second");
+  }
+
+  private AgendaListView list() {
+    return workbench.list().list();
+  }
+
+  private void awaitRow(String title) {
+    HeadlessFx.waitUntil(
+        "row " + title,
+        () ->
+            list().statusProperty().get() == AgendaListView.Status.READY
+                && list().listProperty().get().items().stream()
+                    .anyMatch(
+                        item -> item instanceof EntryRow row && row.plainTitle().equals(title)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void select(String title) {
+    HeadlessFx.run(() -> {
+      list().requestFocus();
+      assertTrue(list().select(row -> row.plainTitle().equals(title)));
+    });
+  }
+
+  private List<String> selected() {
+    return HeadlessFx.call(
+        () -> workbench.selectedEntriesProperty().get().stream().map(EntryInfo::title).toList());
+  }
+
+  private Command command(CommandId id) {
+    return window.commands().get(id);
+  }
+
+  private void run(CommandId id) {
+    HeadlessFx.waitUntil(id + " enabled", () -> !command(id).disabled().get());
+    HeadlessFx.run(command(id)::run);
+  }
+
+  private SyncState sync() {
+    return HeadlessFx.call(() -> session.syncProperty().get());
+  }
+
+  /** Synchronises and returns what became of it. */
+  private SyncRecord synchronise() {
+    int before = sync().records().size();
+    run(CommandId.SYNC);
+    return awaitEnd(before);
+  }
+
+  private SyncRecord awaitEnd(int before) {
+    HeadlessFx.waitUntil("end", () -> session.syncProperty().get().records().size() > before);
+    HeadlessFx.awaitLayout(scene);
+    return sync().records().getFirst();
+  }
+
+  private static SyncResult result(SyncRecord record) {
+    return assertInstanceOf(SyncRecord.Ran.class, record.end()).result();
+  }
+
+  private static void assertFailed(SyncStep step, SyncFailure reason, SyncRecord record) {
+    var failure = result(record).failure().orElseThrow();
+    assertEquals(reason, failure.reason());
+    assertEquals(step, failure.step());
+  }
+
+  private void awaitStep(SyncStep step) {
+    HeadlessFx.waitUntil(
+        "step " + step, () -> session.syncProperty().get().running().equals(Optional.of(step)));
+  }
+
+  /** Has git wait in the middle of a step, until {@link #letGo}, and not for ever. */
+  private void holdAt(String hook) {
+    repositories.hook(
+        hook,
+        "touch '"
+            + directory.resolve("held")
+            + "'\n"
+            + "i=0\n"
+            + "while [ ! -e '"
+            + directory.resolve("go")
+            + "' ] && [ $i -lt 900 ]; do\n"
+            + "  sleep 0.05; i=$((i+1))\n"
+            + "done");
+  }
+
+  private void awaitHeld() {
+    HeadlessFx.waitUntil("git waits", () -> Files.exists(directory.resolve("held")));
+  }
+
+  private void letGo() {
+    files.write(directory.resolve("go"), new byte[0]);
+  }
+
+  private static Stream<Node> all(Node node) {
+    return node instanceof Parent parent
+        ? Stream.concat(
+            Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(SyncTest::all))
+        : Stream.of(node);
+  }
+
+  private <T extends Node> Optional<T> node(Class<T> type) {
+    return HeadlessFx.call(
+        () -> all(scene.getRoot()).filter(type::isInstance).map(type::cast).findFirst());
+  }
+
+  private String status() {
+    return node(SyncIndicator.class).map(SyncIndicator::text).orElseThrow();
+  }
+
+  private String log() {
+    run(CommandId.SHOW_SYNC_LOG);
+    HeadlessFx.awaitLayout(scene);
+    SyncLogSheet sheet = node(SyncLogSheet.class).orElseThrow();
+    return HeadlessFx.call(() ->
+        String.join(
+            "\n",
+            all(sheet)
+                .filter(Label.class::isInstance)
+                .map(label -> ((Label) label).getText())
+                .toList()));
+  }
+
+  private void closeLog() {
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertTrue(node(SyncLogSheet.class).isEmpty());
+  }
+
+  private Optional<Banner> refusal() {
+    return HeadlessFx.call(() ->
+        window.banners().banners().stream()
+            .filter(banner -> banner.tone() == Banner.Tone.REFUSAL)
+            .findFirst());
+  }
+
+  private List<String> menu() {
+    return HeadlessFx.call(() ->
+        ((MenuBar) scene.lookup(".menu-bar"))
+            .getMenus().getFirst().getItems().stream().map(MenuItem::getText).toList());
+  }
+
+  private List<String> palette() {
+    return HeadlessFx.call(() -> window.paletteItems().stream().map(PaletteItem::title).toList());
+  }
+
+  private static <T> T ask(Consumer<Consumer<T>> question) {
+    AtomicReference<T> answer = new AtomicReference<>();
+    HeadlessFx.run(() -> question.accept(answer::set));
+    HeadlessFx.waitUntil("answer", () -> answer.get() != null);
+    return answer.get();
+  }
+
+  private SelectedEntry entry(String title) {
+    return HeadlessFx.call(() ->
+        session.stateProperty().get().content().listedFiles().stream()
+            .flatMap(outline -> outline.entries().stream())
+            .filter(entry -> entry.title().equals(title))
+            .map(SelectedEntry::new)
+            .findFirst()
+            .orElseThrow());
+  }
+
+  private static void assertHeld(Outcome outcome) {
+    assertEquals(
+        Obstacle.SYNCHRONISING, assertInstanceOf(Outcome.Blocked.class, outcome).obstacle());
+  }
+
+  // --- When it runs, and when not --------------------------------------------
+
+  @Test
+  void nothingOfGitRunsWithoutTheCommand() {
+    open(GIT);
+    assertEquals("Not synchronised yet", status());
+    assertTrue(palette().containsAll(List.of("Sync", "Show Sync Log")));
+    assertEquals(1, menu().stream().filter("Sync"::equals).count());
+
+    select("First");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).startsWith("* DONE First"));
+    files.edit(file, "Third", "Fourth");
+    session.refresh();
+    awaitRow("Fourth");
+    assertTrue(log().contains("Nothing was synchronised since orgami started."));
+    closeLog();
+
+    assertEquals(List.of(), repositories.commands);
+    synchronise();
+    assertFalse(repositories.commands.isEmpty());
+  }
+
+  @Test
+  void thereIsNoCommandWithoutThePreference() {
+    // The repository is there, and only the preference stands between it and git.
+    String off = "[git]\nenabled = false\nrepository = \"" + files.root() + "\"\n";
+    open(off);
+    for (List<String> names : List.of(palette(), menu())) {
+      assertFalse(names.contains("Sync"));
+      assertFalse(names.contains("Show Sync Log"));
+    }
+    assertEquals("", status());
+    HeadlessFx.run(command(CommandId.SYNC)::run);
+    HeadlessFx.run(command(CommandId.SHOW_SYNC_LOG)::run);
+    session.synchronise();
+
+    // The preference counts at once, both ways.
+    preferences(GIT);
+    session.refresh();
+    HeadlessFx.waitUntil("command", () -> command(CommandId.SYNC).present().get());
+    assertTrue(palette().contains("Sync"));
+    assertEquals(1, menu().stream().filter("Sync"::equals).count());
+    preferences(off);
+    session.refresh();
+    HeadlessFx.waitUntil("no command", () -> !command(CommandId.SYNC).present().get());
+    assertFalse(menu().contains("Sync"));
+    // The session has long looked at what was asked for before the preferences changed.
+    assertEquals(SyncState.NONE, sync());
+    assertEquals(List.of(), repositories.commands);
+  }
+
+  @Test
+  void aDryRunAndInvalidPreferencesRefuseItAndSayWhy() {
+    open(GIT + "[safety]\ndry_run = true\n");
+    SyncRecord dry = synchronise();
+    assertEquals(new SyncRecord.NotStarted(SyncRecord.Reason.DRY_RUN), dry.end());
+    assertTrue(status().startsWith("Not synchronised: this is a dry run"));
+    assertTrue(refusal().orElseThrow().text().contains("would commit and push"));
+
+    preferences(GIT);
+    session.refresh();
+    TestWorkspace.await(session, state -> !state.preferences().safety().dryRun());
+    preferences(GIT + "[safety]\ndry_run = 3\n");
+    session.refresh();
+    TestWorkspace.await(session, SessionState::hasInvalidPreferences);
+    assertEquals(
+        new SyncRecord.NotStarted(SyncRecord.Reason.INVALID_PREFERENCES), synchronise().end());
+    assertEquals(List.of(), repositories.commands);
+  }
+
+  // --- What it does ------------------------------------------------------------
+
+  @Test
+  void aCleanRunCommitsAndPushesTheFilesOfTheWorkspaceOnly() {
+    open(GIT);
+    files.write("readme.txt", "changed here\n");
+    select("First");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).startsWith("* DONE First"));
+
+    SyncRecord record = synchronise();
+
+    assertTrue(record.isGood());
+    assertEquals(List.of("a.org"), repositories.lastCommit());
+    assertEquals(files.read(file).strip(), repositories.pushed("a.org"));
+    assertEquals(
+        "from the test", repositories.git(repositories.remote, "log", "-1", "--format=%s", "main"));
+    assertEquals("one", repositories.pushed("readme.txt"));
+    assertEquals(1, result(record).leftAlone());
+    // The fixed clock of the tests.
+    assertEquals("Synchronised · 9:30", status());
+    assertEquals(Optional.empty(), refusal());
+    String log = log();
+    assertTrue(log.contains("1 file committed"), log);
+    assertTrue(log.contains("1 branch pushed"), log);
+    assertTrue(log.contains("1 changed file of the repository was left as it is"), log);
+    // Names, never content.
+    assertFalse(log.contains("First"), log);
+    closeLog();
+
+    assertEquals(SyncResult.Outcome.NOTHING_TO_DO, result(synchronise()).outcome());
+    assertEquals("Already synchronised · 9:30", status());
+  }
+
+  /** The session looks for changes only when it is asked to: the run itself has to. */
+  @Test
+  void whatThePullChangesIsShownAndTheSelectionStays() {
+    open(GIT);
+    select("Second");
+    repositories.pushFromThere("a.org", "* TODO New one\n" + TEXT);
+
+    assertTrue(synchronise().isGood());
+
+    awaitRow("New one");
+    HeadlessFx.waitUntil(
+        "selection",
+        () ->
+            workbench.selectedEntriesProperty().get().stream()
+                .map(EntryInfo::title)
+                .toList()
+                .equals(List.of("Second")));
+    assertEquals(List.of("Second"), selected());
+    // What is selected is the entry of the new text.
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).contains("* DONE Second"));
+  }
+
+  @Test
+  void aConflictStopsItAndIsExplained() {
+    open(GIT);
+    repositories.git(files.root(), "config", "pull.rebase", "false");
+    repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
+    files.edit(file, "First", "Ours");
+    repositories.git(files.root(), "commit", "--quiet", "-a", "-m", "by hand");
+
+    SyncRecord record = synchronise();
+
+    assertFailed(SyncStep.PULL, SyncFailure.CONFLICT, record);
+    assertEquals(List.of(file), result(record).conflictedFiles());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("push")));
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("commit")));
+    String text = files.read(file);
+    assertTrue(text.contains("<<<<<<<") && text.contains("Ours") && text.contains("Theirs"));
+    assertEquals("Not synchronised: both sides changed the same lines · 9:30", status());
+    Banner banner = refusal().orElseThrow();
+    assertTrue(banner.text().contains("orgami never resolves a conflict"));
+    String log = log();
+    assertTrue(log.contains(file.toString()), log);
+    assertTrue(log.contains("git merge --abort"), log);
+    assertFalse(log.contains("Ours") || log.contains("Theirs"), log);
+    closeLog();
+
+    // Again: it stops before the pull, and still changes nothing.
+    repositories.commands.clear();
+    assertFailed(SyncStep.STATUS, SyncFailure.CONFLICT, synchronise());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("pull")));
+    assertEquals(text, files.read(file));
+  }
+
+  @Test
+  void localChangesInTheWayAreExplained() {
+    open(GIT);
+    repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
+    files.edit(file, "First", "Ours");
+    assertFailed(SyncStep.PULL, SyncFailure.LOCAL_CHANGES_IN_THE_WAY, synchronise());
+    assertTrue(refusal().orElseThrow().text().contains("orgami pulls before it commits"));
+    assertTrue(files.read(file).contains("Ours"));
+  }
+
+  // --- Writes while it runs ----------------------------------------------------
+
+  @Test
+  void aWriteDuringARunIsRefusedAndSucceedsAfterIt() {
+    open(GIT);
+    select("First");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).startsWith("* DONE First"));
+    String before = files.read(file);
+    holdAt("pre-commit");
+    run(CommandId.SYNC);
+    awaitHeld();
+    awaitStep(SyncStep.COMMIT);
+    assertTrue(HeadlessFx.call(() -> command(CommandId.SYNC).disabled().get()));
+    assertEquals("Synchronising: commit", status());
+
+    select("Second");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("refused", () -> !window.banners().banners().isEmpty());
+    assertTrue(refusal().orElseThrow().text().startsWith("A synchronisation is running"));
+    HeadlessFx.run(() -> session.writer().undo());
+    everyOtherWriteIsRefused();
+    assertEquals(before, files.read(file));
+
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    assertEquals(before.strip(), repositories.pushed("a.org"));
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("done", () -> files.read(file).contains("* DONE Second"));
+    // The undo that was refused is not lost either: both steps are there.
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(file).equals(before));
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(file).equals(TEXT));
+  }
+
+  /** Every way of the writer to a file. */
+  private void everyOtherWriteIsRefused() {
+    var writer = session.writer();
+    SelectedEntry entry = entry("Third");
+    assertHeld(ask(done -> writer.submit(Change.title(entry, "Other"), done)));
+    Capture capture =
+        new Capture(
+            file,
+            Optional.empty(),
+            false,
+            new CaptureEntry(
+                new CaptureEntry.Target.TopLevel(),
+                CaptureEntry.Position.LAST,
+                NewEntry.titled("Captured")));
+    Capture.Rehearsal rehearsal = ask(done -> writer.rehearse(capture, done));
+    // It writes nothing, and the sheet of the capture stays usable.
+    Capture.Ready ready = rehearsal.ready().orElseThrow();
+    assertHeld(ask(done -> writer.write(ready, done)));
+    PairOutcome pair =
+        ask(done ->
+            writer.submitPair(
+                file,
+                requests -> {
+                  var request =
+                      requests.onEntry(new SetTitle("Other"), file, ClockChanges.reference(entry));
+                  return new Pair(request, request);
+                },
+                done));
+    assertHeld(assertInstanceOf(PairOutcome.NotMade.class, pair).cause());
+  }
+
+  /** A pair is undone by a way of its own. */
+  @Test
+  void aPairIsNotUndoneDuringARunAndCanBeAfterIt() {
+    Path other = files.write("b.org", "* TODO Other\n");
+    open(GIT);
+    SelectedEntry first = entry("First");
+    SelectedEntry second = entry("Other");
+    PairOutcome pair =
+        ask(done ->
+            session
+                .writer()
+                .submitPair(
+                    file,
+                    requests ->
+                        new Pair(
+                            requests.onEntry(
+                                new SetTitle("One"), file, ClockChanges.reference(first)),
+                            requests.onEntry(
+                                new SetTitle("Two"), other, ClockChanges.reference(second))),
+                    done));
+    String written = files.read(file);
+    assertTrue(written.contains("One") && files.read(other).contains("Two"), pair.toString());
+    holdAt("pre-commit");
+    run(CommandId.SYNC);
+    awaitHeld();
+    HeadlessFx.run(() -> session.writer().undo());
+    HeadlessFx.waitUntil("refused", () -> !window.banners().banners().isEmpty());
+    assertEquals(written, files.read(file));
+    assertTrue(files.read(other).contains("Two"));
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil(
+        "undone",
+        () -> files.read(file).equals(TEXT) && files.read(other).equals("* TODO Other\n"));
+  }
+
+  @Test
+  void whatThePolicyRefusedIsNotWrittenDuringARunEither() {
+    files.policy =
+        _ ->
+            (_, _) ->
+                new WritePolicy.Answer.Refuse(new WritePolicy.Reason("test", "", Optional.empty()));
+    open(GIT);
+    SelectedEntry entry = entry("Third");
+    Outcome refused = ask(done -> session.writer().submit(Change.title(entry, "Other"), done));
+    files.edit(file, "First", "Edited");
+    holdAt("pre-commit");
+    run(CommandId.SYNC);
+    awaitHeld();
+    HeadlessFx.run(() -> {
+      window.banners().banners().getFirst().actions().getFirst().run().run();
+    });
+    assertInstanceOf(Outcome.Finished.class, refused);
+    HeadlessFx.waitUntil(
+        "refused",
+        () ->
+            window.banners().banners().stream()
+                .anyMatch(banner -> banner.text().startsWith("A synchronisation is running")));
+    assertFalse(files.read(file).contains("Other"));
+  }
+
+  /** Git waits for the end of a write that is on its way, and for those that follow it. */
+  @Test
+  void gitIsNotStartedBeforeTheLastWriteHasEnded() throws InterruptedException {
+    CountDownLatch writing = new CountDownLatch(1);
+    CountDownLatch mayEnd = new CountDownLatch(1);
+    AtomicBoolean ended = new AtomicBoolean();
+    AtomicBoolean early = new AtomicBoolean();
+    files.policy =
+        _ ->
+            (_, _) -> {
+              writing.countDown();
+              try {
+                mayEnd.await();
+              } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+              }
+              return new WritePolicy.Answer.Allow();
+            };
+    ProcessStarter starter = repositories.starter();
+    use(builder -> {
+      early.compareAndSet(false, !ended.get());
+      return starter.start(builder);
+    });
+    open(GIT);
+    SelectedEntry first = entry("First");
+    SelectedEntry second = entry("Second");
+    HeadlessFx.run(() -> {
+      // Two requests of the coordinator, the second one behind the first.
+      session.writer().submit(Change.title(first, "One"), _ -> {});
+      session.writer().submit(Change.title(second, "Two"), _ -> ended.set(true));
+    });
+    writing.await();
+    run(CommandId.SYNC);
+    // Long enough for a git that does not wait.
+    Thread.sleep(200);
+    assertEquals(List.of(), repositories.commands);
+    ended.set(true);
+    mayEnd.countDown();
+    assertTrue(awaitEnd(0).isGood());
+    assertFalse(early.get());
+    assertTrue(repositories.pushed("a.org").contains("One"));
+    assertTrue(repositories.pushed("a.org").contains("Two"));
+  }
+
+  @Test
+  void closingTheApplicationDoesNotWaitForAGitThatHangs() {
+    open(GIT);
+    files.edit(file, "First", "Edited");
+    holdAt("pre-commit");
+    run(CommandId.SYNC);
+    awaitHeld();
+    long start = System.nanoTime();
+    files.close();
+    assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 30);
+    assertFalse(Files.exists(directory.resolve("files/.git/index.lock")));
+  }
+
+  // --- Failures ----------------------------------------------------------------
+
+  @Test
+  void aMissingGitIsNamedWithThePathOfTheFinder() {
+    use(_ -> {
+      throw new IOException("no such program");
+    });
+    open(GIT);
+    assertFailed(SyncStep.STATUS, SyncFailure.GIT_NOT_FOUND, synchronise());
+    assertTrue(refusal().orElseThrow().text().contains("started from the Finder"));
+  }
+
+  @Test
+  void aRemoteThatAsksForAPasswordFailsAtOnce() throws IOException {
+    open(GIT);
+    try (ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+      Thread.ofPlatform().daemon().start(() -> askForPassword(server));
+      repositories.git(
+          files.root(),
+          "remote",
+          "set-url",
+          "origin",
+          "http://127.0.0.1:" + server.getLocalPort() + "/x");
+      long start = System.nanoTime();
+      assertFailed(SyncStep.PULL, SyncFailure.AUTHENTICATION, synchronise());
+      // Not the limit of a step.
+      assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 40);
+    }
+    assertTrue(refusal().orElseThrow().text().startsWith("orgami never asks for a password"));
+  }
+
+  private static void askForPassword(ServerSocket server) {
+    while (true) {
+      try (Socket socket = server.accept()) {
+        if (socket.getInputStream().read(new byte[8192]) > 0) {
+          socket
+              .getOutputStream()
+              .write(
+                  ("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\n"
+                          + "Content-Length: 0\r\nConnection: close\r\n\r\n")
+                      .getBytes(StandardCharsets.US_ASCII));
+        }
+      } catch (IOException e) {
+        return;
+      }
+    }
+  }
+
+  /** Git hides most credentials itself; this one does not. */
+  @Test
+  void noCredentialOfAnAddressIsShown() {
+    ProcessStarter starter = repositories.starter();
+    use(builder -> {
+      if (builder.command().contains("pull")) {
+        builder.command(
+            "/bin/sh",
+            "-c",
+            "echo \"fatal: unable to access 'https://me:hunter2@example.invalid/x': refused\" >&2;"
+                + " exit 128");
+      }
+      return starter.start(builder);
+    });
+    open(GIT);
+    assertFailed(SyncStep.PULL, SyncFailure.REMOTE_UNREACHABLE, synchronise());
+    String log = log();
+    assertTrue(log.contains("example.invalid/x"), log);
+    assertFalse(log.contains("hunter2") || log.contains("me:"), log);
+  }
+
+  /** The next run takes the explanation of the last failure away. */
+  @Test
+  void aFailureIsForgottenWithTheNextRun() {
+    open(GIT);
+    repositories.git(files.root(), "remote", "rename", "origin", "elsewhere");
+    repositories.git(files.root(), "branch", "--unset-upstream");
+    assertFailed(SyncStep.STATUS, SyncFailure.NO_UPSTREAM, synchronise());
+    assertTrue(refusal().isPresent());
+    repositories.git(files.root(), "branch", "--set-upstream-to=elsewhere/main");
+    assertTrue(synchronise().isGood());
+    assertEquals(Optional.empty(), refusal());
+    assertEquals(2, sync().records().size());
+  }
+
+  // --- For whoever looks at it --------------------------------------------------
+
+  @ParameterizedTest
+  @EnumSource
+  void snapshots(Language language) {
+    messages = Messages.load(language);
+    String name = "sync-" + language.name().toLowerCase(Locale.ROOT) + "-";
+    open(GIT);
+    Snapshots.save(name + "never", scene.lookup(".status-bar"));
+    files.edit(file, "First", "Edited");
+    holdAt("pre-commit");
+    run(CommandId.SYNC);
+    awaitHeld();
+    awaitStep(SyncStep.COMMIT);
+    Snapshots.save(name + "running", scene.lookup(".status-bar"));
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    Snapshots.save(name + "done", scene.lookup(".status-bar"));
+
+    repositories.git(files.root(), "config", "pull.rebase", "false");
+    repositories.git(repositories.there, "pull", "--quiet");
+    repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
+    files.edit(file, "Edited", "Ours");
+    repositories.git(files.root(), "commit", "--quiet", "-a", "-m", "by hand");
+    assertFalse(synchronise().isGood());
+    Snapshots.save(name + "failed", scene);
+    log();
+    Snapshots.save(name + "log", scene);
+    SyncLogSheet sheet = node(SyncLogSheet.class).orElseThrow();
+    HeadlessFx.run(((Button) sheet.lookup(".primary-button"))::fire);
+    assertTrue(node(SyncLogSheet.class).isEmpty());
+  }
+}

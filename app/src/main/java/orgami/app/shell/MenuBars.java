@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -31,11 +32,11 @@ final class MenuBars {
         menus.menu(
             "menu.file",
             List.of(CommandId.CAPTURE, CommandId.CHOOSE_WORKSPACE),
+            List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG),
             List.of(CommandId.PREFERENCES),
-            List.of(CommandId.CLOSE_WINDOW));
-    if (!systemMenu.providesQuit()) {
-      file.getItems().add(menus.item(CommandId.QUIT));
-    }
+            systemMenu.providesQuit()
+                ? List.of(CommandId.CLOSE_WINDOW)
+                : List.of(CommandId.CLOSE_WINDOW, CommandId.QUIT));
     Menu edit =
         menus.menu(
             "menu.edit",
@@ -80,13 +81,30 @@ final class MenuBars {
   @SafeVarargs
   private Menu menu(String key, List<CommandId>... sections) {
     Menu menu = new Menu(messages.text(key));
+    List<List<CommandId>> all = new ArrayList<>();
     for (List<CommandId> section : sections) {
-      if (!menu.getItems().isEmpty()) {
-        menu.getItems().add(new SeparatorMenuItem());
-      }
-      section.forEach(id -> menu.getItems().add(item(id)));
+      all.add(section);
     }
+    fill(menu, all);
+    // An item that is only hidden could still be seen in the menu bar of the system.
+    all.stream()
+        .flatMap(List::stream)
+        .filter(CommandId::isOptional)
+        .forEach(id -> commands.get(id).present().addListener((_, _, _) -> fill(menu, all)));
     return menu;
+  }
+
+  private void fill(Menu menu, List<List<CommandId>> sections) {
+    List<MenuItem> items = new ArrayList<>();
+    for (List<CommandId> section : sections) {
+      List<CommandId> present =
+          section.stream().filter(id -> commands.get(id).present().get()).toList();
+      if (!items.isEmpty() && !present.isEmpty()) {
+        items.add(new SeparatorMenuItem());
+      }
+      present.forEach(id -> items.add(item(id)));
+    }
+    menu.getItems().setAll(items);
   }
 
   private MenuItem item(CommandId id) {

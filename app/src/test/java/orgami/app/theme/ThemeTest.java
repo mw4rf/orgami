@@ -41,7 +41,7 @@ class ThemeTest {
 
     assertTrue(end > 0);
     assertFalse(COLOR.matcher(css.substring(end)).find(), "a colour after the tokens");
-    for (String name : List.of("calendar.css", "capture.css", "dates.css")) {
+    for (String name : List.of("calendar.css", "capture.css", "dates.css", "sync.css")) {
       assertFalse(COLOR.matcher(stylesheet(name)).find(), name + " has a colour without a token");
     }
   }
@@ -103,7 +103,7 @@ class ThemeTest {
       Theme.apply(scene, InterfacePreferences.DEFAULTS);
       scene.getRoot().applyCss();
       assertEquals(ColorScheme.LIGHT, scene.getPreferences().getColorScheme());
-      assertEquals(6, scene.getStylesheets().size());
+      assertEquals(7, scene.getStylesheets().size());
       assertFalse(scene.getRoot().getStyleClass().contains("compact"));
     });
   }

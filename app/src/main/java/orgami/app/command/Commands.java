@@ -97,6 +97,18 @@ public final class Commands {
     commands.get(id).on(action, available, reason);
   }
 
+  /**
+   * Offers an optional command while a condition holds, and never otherwise.
+   *
+   * @throws IllegalArgumentException if the command is always there
+   */
+  public void presentWhile(CommandId id, ObservableBooleanValue condition) {
+    if (!id.isOptional()) {
+      throw new IllegalArgumentException(id.action());
+    }
+    commands.get(id).presentWhile(condition);
+  }
+
   /** Changes the name that menus show for a command. */
   public void rename(CommandId id, String title) {
     commands.get(id).rename(title);

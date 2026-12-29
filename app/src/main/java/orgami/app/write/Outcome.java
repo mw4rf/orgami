@@ -71,6 +71,8 @@ public sealed interface Outcome {
     /** An undo in a dry run. */
     DRY_RUN,
     /** The folder was closed, or another one was opened since. */
-    CLOSED
+    CLOSED,
+    /** Git works on the files. */
+    SYNCHRONISING
   }
 }

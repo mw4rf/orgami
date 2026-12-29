@@ -18,6 +18,7 @@ public final class Command {
   private final ReadOnlyStringWrapper title;
   private final Optional<KeyCombination> shortcut;
   private final BooleanProperty disabled = new SimpleBooleanProperty(true);
+  private final BooleanProperty present = new SimpleBooleanProperty();
   private Runnable action = () -> {};
   private String reason;
 
@@ -29,6 +30,7 @@ public final class Command {
     this.title = new ReadOnlyStringWrapper(this, "title", title);
     this.shortcut = shortcut;
     this.reason = reason;
+    present.set(!id.isOptional());
   }
 
   public CommandId id() {
@@ -58,20 +60,29 @@ public final class Command {
     return disabled;
   }
 
+  /** Whether the user is offered the command at all; see {@link CommandId#isOptional}. */
+  public ObservableBooleanValue present() {
+    return present;
+  }
+
   /** Returns why the command is disabled, if it is and if that is known. */
   public Optional<String> disabledReason() {
     return Optional.of(reason).filter(text -> disabled.get() && !text.isEmpty());
   }
 
-  /** Runs the command, unless it is disabled. */
+  /** Runs the command, unless it is disabled or absent. */
   public void run() {
-    if (!disabled.get()) {
+    if (present.get() && !disabled.get()) {
       action.run();
     }
   }
 
   void rename(String name) {
     title.set(name);
+  }
+
+  void presentWhile(ObservableBooleanValue condition) {
+    present.bind(condition);
   }
 
   void on(Runnable action, ObservableBooleanValue available, String reason) {

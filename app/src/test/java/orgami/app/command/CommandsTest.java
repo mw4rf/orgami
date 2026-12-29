@@ -2,6 +2,7 @@ package orgami.app.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -38,13 +39,35 @@ class CommandsTest {
           || command.id() == CommandId.ADD_NOTE
           || command.id() == CommandId.CLOCK_IN
           || command.id() == CommandId.CLOCK_OUT
-          || command.id() == CommandId.CLOCK_CANCEL) {
+          || command.id() == CommandId.CLOCK_CANCEL
+          || command.id().isOptional()) {
         assertEquals(Optional.empty(), command.shortcut());
       } else {
         assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());
       }
       assertEquals(Optional.of(command.id()), CommandId.of(command.id().action()));
     }
+  }
+
+  @Test
+  void anOptionalCommandRunsOnlyWhileItIsThere() {
+    Commands commands = new Commands(MESSAGES, Map.of());
+    Command command = commands.get(CommandId.SYNC);
+    AtomicInteger runs = new AtomicInteger();
+    SimpleBooleanProperty there = new SimpleBooleanProperty(false);
+
+    commands.on(CommandId.SYNC, runs::incrementAndGet);
+    assertFalse(command.present().get());
+    command.run();
+    commands.presentWhile(CommandId.SYNC, there);
+    command.run();
+    assertEquals(0, runs.get());
+    there.set(true);
+    assertTrue(command.present().get());
+    command.run();
+    assertEquals(1, runs.get());
+    assertThrows(
+        IllegalArgumentException.class, () -> commands.presentWhile(CommandId.UNDO, there));
   }
 
   @Test

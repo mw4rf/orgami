@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.EmacsPolicy;
 import orgami.store.WhenLocked;
@@ -27,6 +28,7 @@ import orgami.store.WritePolicy;
  * @param loader runs the reading and the parsing; it must not use the JavaFX thread
  * @param timing how often to look for changes of other programs
  * @param writing what writes need
+ * @param git runs the synchronisations; one for each session, as it lets no two of them meet
  */
 public record Environment(
     Path dataDirectory,
@@ -35,7 +37,8 @@ public record Environment(
     Supplier<LocalDate> today,
     Executor loader,
     ChangeDetector.Timing timing,
-    Writing writing) {
+    Writing writing,
+    GitSync git) {
   /**
    * What writes need.
    *
@@ -70,6 +73,7 @@ public record Environment(
     Objects.requireNonNull(loader);
     Objects.requireNonNull(timing);
     Objects.requireNonNull(writing);
+    Objects.requireNonNull(git);
   }
 
   /** Returns the environment of the application. */
@@ -83,6 +87,7 @@ public record Environment(
             Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
         ChangeDetector.Timing.DEFAULT,
-        Writing.DEFAULT);
+        Writing.DEFAULT,
+        new GitSync());
   }
 }

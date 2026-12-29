@@ -52,6 +52,7 @@ public final class WriteBanners {
                         case INVALID_PREFERENCES -> "write.blocked.invalid-preferences";
                         case DRY_RUN -> "write.blocked.dry-run";
                         case CLOSED -> "write.blocked.closed";
+                        case SYNCHRONISING -> "write.blocked.synchronising";
                       }),
                   List.of()));
       case Outcome.Rehearsed(_, Path file, Preview preview) ->

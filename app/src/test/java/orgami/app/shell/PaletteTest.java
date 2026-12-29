@@ -115,10 +115,15 @@ class PaletteTest {
                 .flatMap(PaletteTest::items)
                 .map(MenuItem::getText)
                 .collect(Collectors.toSet());
-        assertTrue(menu.size() > CommandId.values().length);
+        assertTrue(
+            menu.size() > Stream.of(CommandId.values()).filter(id -> !id.isOptional()).count());
         assertEquals(menu, palette.keySet());
         for (Command command : window.commands().all()) {
           PaletteItem item = palette.get(command.title());
+          assertEquals(command.present().get(), item != null, command.id().action());
+          if (item == null) {
+            continue;
+          }
           assertEquals(command.shortcut(), item.shortcut());
           assertEquals(!command.disabled().get(), item.available());
         }

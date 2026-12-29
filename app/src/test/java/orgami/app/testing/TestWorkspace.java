@@ -24,6 +24,7 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.WritePolicy;
 
@@ -49,6 +50,14 @@ public final class TestWorkspace implements AutoCloseable {
   public Clock clock = Clock.fixed(Instant.parse("2026-12-02T09:30:00Z"), ZoneOffset.UTC);
 
   public Function<Preferences, WritePolicy> policy = Environment.Writing.DEFAULT.policy();
+
+  /** There is no git unless a test gives one. */
+  public GitSync git =
+      new GitSync(
+          _ -> {
+            throw new IOException("no git in this test");
+          },
+          GitSync.Limits.DEFAULT);
 
   public Executor loader =
       Executors.newFixedThreadPool(4, work -> Thread.ofPlatform().daemon().unstarted(work));
@@ -143,7 +152,8 @@ public final class TestWorkspace implements AutoCloseable {
                 () -> today,
                 loader,
                 timing,
-                new Environment.Writing(clock, policy)));
+                new Environment.Writing(clock, policy),
+                git));
     sessions.add(session);
     return session;
   }
