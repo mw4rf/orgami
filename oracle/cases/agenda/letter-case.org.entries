@@ -70,3 +70,9 @@ keyword: TODO
 state: active
 category: letter-case
 priority: 1000
+
+entry: 23
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000

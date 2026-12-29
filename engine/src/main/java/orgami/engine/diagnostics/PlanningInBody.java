@@ -3,6 +3,7 @@ package orgami.engine.diagnostics;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.TimestampParser;
@@ -11,7 +12,8 @@ import orgami.orgcore.tree.PlanningKeyword;
 
 /**
  * Finds the lines of paragraphs that start, after optional indentation, with a word of a planning
- * line and a timestamp. A word without timestamp is ordinary text.
+ * line and a timestamp. The word may be in any letter case, as below a headline. A word without
+ * timestamp is ordinary text.
  */
 final class PlanningInBody {
   private PlanningInBody() {}
@@ -35,7 +37,7 @@ final class PlanningInBody {
   private static Optional<Span> planning(SourceText source, int start, int end) {
     for (PlanningKeyword keyword : PlanningKeyword.values()) {
       String word = keyword.name() + ":";
-      if (source.text().startsWith(word, start)) {
+      if (OrgCharacters.startsWithIgnoringCase(source.text(), start, word)) {
         int stamp = skipBlanks(source, start + word.length(), end);
         return TimestampParser.parseAt(source.text(), stamp, end)
             .map(_ -> new Span(start, trimmedEnd(source, end)));

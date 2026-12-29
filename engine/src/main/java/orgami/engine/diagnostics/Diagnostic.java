@@ -43,7 +43,10 @@ public record Diagnostic(Kind kind, Path file, Span span, TextPosition start, Te
      */
     DUPLICATE_ID("duplicate-id"),
 
-    /** A tag of a headline that neither the preferences nor the file declare. */
+    /**
+     * A tag of a headline or of {@code #+FILETAGS:} that neither the preferences nor the file
+     * declare.
+     */
     UNKNOWN_TAG("unknown-tag"),
 
     /**
@@ -51,6 +54,19 @@ public record Diagnostic(Kind kind, Path file, Span span, TextPosition start, Te
      * (plan/ORG-FORMAT.md §3).
      */
     PLANNING_IN_BODY("planning-in-body"),
+
+    /**
+     * Dates of a planning line that the agenda of Emacs does not show, because their word, or the
+     * first word of the line, is not in capitals. The commands of Org do read them (oracle {@code
+     * agenda/letter-case.org}).
+     */
+    PLANNING_LETTER_CASE("planning-letter-case"),
+
+    /**
+     * A priority cookie whose letter is not a capital. The agenda of Emacs sorts the entry as if it
+     * had none; for the commands of Org it is a priority below every capital letter.
+     */
+    PRIORITY_LETTER_CASE("priority-letter-case"),
 
     /** A day name in a timestamp that is not the one of the date in the language in use. */
     DAY_NAME_MISMATCH("day-name-mismatch");

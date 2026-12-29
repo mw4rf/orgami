@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
@@ -18,10 +19,15 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.PropertyLine;
+import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.InlineTimestamp;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.FileKeyword;
+import orgami.orgcore.tree.KeywordLine;
 import orgami.orgcore.tree.Paragraph;
+import orgami.orgcore.tree.PlanningLine;
+import orgami.orgcore.tree.PlanningPair;
 import orgami.orgcore.tree.TimestampNode;
 import orgami.orgcore.tree.Trees;
 
@@ -47,6 +53,7 @@ public final class FileDiagnostics {
     }
     found.addAll(unknownTags(outline));
     found.addAll(planningInBody(file));
+    found.addAll(letterCase(outline));
     found.addAll(dayNames(outline, preferences));
     return Collections.unmodifiableList(found);
   }
@@ -89,7 +96,43 @@ public final class FileDiagnostics {
         .toList();
   }
 
-  /** Looks at planning and clock lines, and where the agenda reads timestamps. */
+  /** Finds what the commands of Org read and its agenda does not. */
+  private static List<Diagnostic> letterCase(FileOutline outline) {
+    OrgFile file = outline.file();
+    SourceText source = file.document().source();
+    List<Diagnostic> found = new ArrayList<>();
+    for (EntryInfo entry : outline.entries()) {
+      entry
+          .entry()
+          .headline()
+          .priority()
+          .filter(cookie -> Character.isLowerCase(source.charAt(cookie.start() + 2)))
+          .ifPresent(cookie -> found.add(Diagnostic.at(Kind.PRIORITY_LETTER_CASE, file, cookie)));
+      entry
+          .entry()
+          .planning()
+          .flatMap(FileDiagnostics::unseenDates)
+          .ifPresent(dates -> found.add(Diagnostic.at(Kind.PLANNING_LETTER_CASE, file, dates)));
+    }
+    return found;
+  }
+
+  /** Returns the part of a planning line from the first date that the agenda misses to the last. */
+  private static Optional<Span> unseenDates(PlanningLine line) {
+    List<PlanningPair> seen = line.agendaPairs();
+    List<PlanningPair> unseen =
+        line.pairs().stream()
+            .filter(pair -> pair.timestamp().isPresent() && !seen.contains(pair))
+            .toList();
+    return unseen.isEmpty()
+        ? Optional.empty()
+        : Optional.of(new Span(unseen.getFirst().span().start(), unseen.getLast().span().end()));
+  }
+
+  /**
+   * Looks at planning and clock lines, where the agenda reads timestamps, and at the values of
+   * keyword lines, such as {@code #+DATE:}.
+   */
   private static List<Diagnostic> dayNames(FileOutline outline, Preferences preferences) {
     OrgFile file = outline.file();
     SourceText source = file.document().source();
@@ -103,6 +146,13 @@ public final class FileDiagnostics {
         .zerothSection()
         .ifPresent(section -> inline.addAll(InlineTimestamps.in(source, section)));
     outline.entries().forEach(entry -> inline.addAll(InlineTimestamps.of(entry)));
+    for (KeywordLine line : Trees.all(file.document(), KeywordLine.class)) {
+      line.value().stream()
+          .flatMap(value -> InlineParser.all(source, value).stream())
+          .filter(InlineTimestamp.class::isInstance)
+          .map(InlineTimestamp.class::cast)
+          .forEach(inline::add);
+    }
     for (InlineTimestamp stamp : inline) {
       wrong.addAll(names.wrong(source, stamp.span(), stamp.value()));
     }
@@ -120,8 +170,9 @@ public final class FileDiagnostics {
   }
 
   /**
-   * Finds the tags of headlines that neither the preferences nor the file offer. Without any list
-   * there is nothing to compare with. The tag that archives a subtree belongs to Org itself.
+   * Finds the tags that neither the preferences nor the file offer, in {@code #+FILETAGS:} then in
+   * the headlines. Without any list there is nothing to compare with. The tag that archives a
+   * subtree belongs to Org itself.
    */
   private static List<Diagnostic> unknownTags(FileOutline outline) {
     OrgFile file = outline.file();
@@ -132,10 +183,31 @@ public final class FileDiagnostics {
     }
     known.add(EntryInfo.ARCHIVE_TAG);
     SourceText source = file.document().source();
-    return outline.entries().stream()
-        .flatMap(entry -> entry.entry().headline().tagSpans(source).stream())
-        .filter(tag -> !tag.isEmpty() && !known.contains(source.text(tag)))
+    return Stream.concat(
+            Trees.all(file.document(), KeywordLine.class).stream()
+                .filter(line ->
+                    line.fileKeyword(source).filter(FileKeyword.FILETAGS::equals).isPresent())
+                .flatMap(line -> line.value().stream())
+                .flatMap(value -> fileTags(source, value).stream()),
+            outline.entries().stream()
+                .flatMap(entry -> entry.entry().headline().tagSpans(source).stream()))
+        .filter(tag -> !known.contains(source.text(tag)))
         .map(tag -> Diagnostic.at(Kind.UNKNOWN_TAG, file, tag))
         .toList();
+  }
+
+  /** Returns the tags of a value such as {@code :a:b: c}, as the settings of the file read them. */
+  private static List<Span> fileTags(SourceText source, Span value) {
+    List<Span> tags = new ArrayList<>();
+    int start = value.start();
+    for (int at = start; at <= value.end(); at++) {
+      if (at == value.end() || ": \t\r".indexOf(source.charAt(at)) >= 0) {
+        if (start < at) {
+          tags.add(new Span(start, at));
+        }
+        start = at + 1;
+      }
+    }
+    return tags;
   }
 }

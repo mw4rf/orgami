@@ -4,42 +4,67 @@ profile: org-defaults
 active: TODO
 done: DONE
 sequence: sequence TODO | DONE
+file-tags: :known:other:
 offered-tags: known
 
 entry: 13
 category: diagnostics
 priority: 1000
 tags: :known:
+inherited-tags: :other:
 
 entry: 14
 category: diagnostics
 priority: 1000
 tags: :known:unknown:
+inherited-tags: :other:
 
 entry: 15
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
 
 entry: 16
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
 
 entry: 17
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
 
 entry: 22
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
 
 entry: 28
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
 
 entry: 34
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
 
 entry: 38
 category: diagnostics
 priority: 1000
+inherited-tags: :known:other:
+
+entry: 42
+category: diagnostics
+priority: 1000
+inherited-tags: :known:other:
+
+entry: 44
+category: diagnostics
+priority: 1000
+inherited-tags: :known:other:
+
+entry: 46
+category: diagnostics
+priority: -30000
+inherited-tags: :known:other:

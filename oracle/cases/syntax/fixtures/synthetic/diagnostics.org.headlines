@@ -72,3 +72,28 @@ line: 38
 title: The same identifier
 properties: ID
 element: property-drawer 39-41
+
+headline: 1
+line: 42
+title: A first word that the agenda does not see
+CLOSED: <2026-12-11 Fri>
+DEADLINE: <2026-12-12 Sat>
+element: planning 43-43
+
+headline: 1
+line: 44
+title: A second word that the agenda does not see
+CLOSED: [2026-12-12 Sat]
+SCHEDULED: <2026-12-11 Fri>
+element: planning 45-45
+
+headline: 1
+line: 46
+priority: a
+title: A priority in lower case
+components-priority:
+components-title: [#a] A priority in lower case
+element: keyword 47-47
+element: keyword 48-48
+element: paragraph 49-50
+object: timestamp 50:12-50:27

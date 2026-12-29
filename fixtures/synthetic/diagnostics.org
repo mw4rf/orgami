@@ -39,3 +39,12 @@ CLOSED: no date
 :PROPERTIES:
 :ID: 11111111-2222-4333-8444-555555555555
 :END:
+* A first word that the agenda does not see
+scheduled: <2026-12-11 Fri> DEADLINE: <2026-12-12 Sat>
+* A second word that the agenda does not see
+SCHEDULED: <2026-12-11 Fri> deadline: <2026-12-12 Sat> CLOSED: [2026-12-12 Sat]
+* [#a] A priority in lower case
+#+FILETAGS: :known:other:
+#+DATE: <2026-12-14 Tue>
+Some text.
+scheduled: <2026-12-15 Tue>

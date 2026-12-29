@@ -44,7 +44,13 @@ class DiagnosticsTest {
             "DAY_NAME_MISMATCH 27:57-61",
             "PLANNING_IN_BODY 31:2-37",
             "DUPLICATE_ID 36:5-41",
-            "DUPLICATE_ID 40:5-41"),
+            "DUPLICATE_ID 40:5-41",
+            "PLANNING_LETTER_CASE 43:0-54",
+            "PLANNING_LETTER_CASE 45:28-54",
+            "PRIORITY_LETTER_CASE 46:2-6",
+            "UNKNOWN_TAG 47:19-24",
+            "DAY_NAME_MISMATCH 48:20-23",
+            "PLANNING_IN_BODY 50:0-27"),
         found.stream().map(DiagnosticsTest::place).toList());
     assertEquals(
         EnumSet.allOf(Kind.class),
@@ -113,7 +119,6 @@ class DiagnosticsTest {
         found(
             "",
             """
-            #+DATE: <2026-12-02 Mon>
             # <2026-12-02 Mon>
             #+begin_example
             <2026-12-02 Mon>
@@ -121,6 +126,47 @@ class DiagnosticsTest {
             #+end_example
             * a =<2026-12-02 Mon>=
             """));
+  }
+
+  /** The agenda does not list them, but the user reads them. */
+  @Test
+  void theTimestampsOfKeywordLinesAreRead() {
+    assertEquals(
+        List.of(1, 3),
+        lines(
+            found(
+                "",
+                "#+DATE: <2026-12-02 Mon>\n* a\n  #+PLOT: x [2026-12-02 Tue]--[2026-12-03 Thu]\n"
+                    + "#+DATE: <2026-12-02 Wed>\n"),
+            Kind.DAY_NAME_MISMATCH));
+  }
+
+  @Test
+  void theFileTagsAreComparedWithTheOfferedOnes() {
+    assertEquals(
+        List.of("UNKNOWN_TAG 2:15-16", "UNKNOWN_TAG 2:19-21", "UNKNOWN_TAG 4:12-13"),
+        found("", "#+TAGS: a\n#+filetags: :a:b: :cc:ARCHIVE:\n* x\n#+FILETAGS: d\n").stream()
+            .map(DiagnosticsTest::place)
+            .toList());
+    assertEquals(List.of(), found("", "#+FILETAGS: :b:\n"));
+  }
+
+  /** The first word decides for the whole line, and a word without date hides none. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "SCHEDULED: <2026-12-02> DEADLINE: <2026-12-03> |",
+        "SCHEDULED: <2026-12-02> deadline: |",
+        "scheduled: |",
+        "scheduled: DEADLINE: <2026-12-03> | 2:11-33",
+        "Closed: [2026-12-02] | 2:0-20",
+        "CLOSED: [2026-12-02] deadline: <2026-12-03> SCHEDULED: <2026-12-03> | 2:21-43",
+      })
+  void theDatesThatTheAgendaMissesAreReported(String line, String place) {
+    assertEquals(
+        place == null ? List.of() : List.of("PLANNING_LETTER_CASE " + place),
+        found("", "* TODO a\n" + line + "\n").stream().map(DiagnosticsTest::place).toList());
   }
 
   @Test

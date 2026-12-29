@@ -20,3 +20,6 @@ Deadline: <2024-02-15 Thu>
 closed: [2024-02-14 Wed 09:00]
 * TODO Lower-case comment comment
 <2024-02-14 Wed>
+* TODO Lower-case scheduled in the body
+Text.
+scheduled: <2024-02-14 Wed>
