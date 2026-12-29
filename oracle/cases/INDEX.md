@@ -619,6 +619,66 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `cookie-recursive-from-below` | F17 | COOKIE_DATA recursive on the top entry, state changed two levels below: every level up to it is updated. |
 | `cookie-recursive-stops-at-owner` | F17 | The update stops at the entry that holds COOKIE_DATA. |
 | `cookie-unchanged-value-keeps-tags` | F17 | A cookie whose value does not change leaves the headline of the parent alone, badly aligned tags included. |
+| `checkbox-check` | F18 | An empty box becomes [X]; there is no cookie. |
+| `checkbox-uncheck` | F18 | [X] becomes [ ]. |
+| `checkbox-partial-to-checked` | F18 | [-] becomes [X]. |
+| `checkbox-without-box` | F18 | An item without box is left alone. |
+| `checkbox-add-box` | F18 | Prefix C-u adds an empty box after the bullet. |
+| `checkbox-remove-box` | F18 | Prefix C-u removes the box and one space. |
+| `checkbox-set-partial` | F18 | Prefix C-u C-u sets [-]. |
+| `checkbox-set-partial-without-box` | F18 | Prefix C-u C-u leaves an item without box alone. |
+| `checkbox-set-partial-parent` | F18 | [-] on an item whose children are all unchecked: the state computed from the children wins. |
+| `checkbox-child-one-of-two` | F18 | One child of two: the parent becomes [-], and the cookies of its line are updated. |
+| `checkbox-child-last` | F18 | The last child: the parent becomes [X]. |
+| `checkbox-child-unchecked` | F18 | A child is unchecked: the parent goes from [X] to [-]. |
+| `checkbox-parent-with-children` | F18 | Toggling a parent does nothing to the boxes, which follow the children; its cookies are brought up to date. |
+| `checkbox-parent-with-all-checked` | F18 | A parent whose children are all checked cannot be unchecked. |
+| `checkbox-grandparent` | F18 | The state goes up through every level. |
+| `checkbox-child-of-item-without-box` | F18 | A parent without box gets none. |
+| `checkbox-child-without-box-between` | F18 | An item without box stops the state from going up. |
+| `checkbox-child-partial` | F18 | [-] on a child: the parent becomes [-]. |
+| `checkbox-wrong-parent-fixed-elsewhere` | F18 | Every parent box of the list that disagrees with its children is corrected, here one of another item. |
+| `checkbox-headline-cookie` | F18 | The cookies of the headline count the items of the first level, and its tags are realigned. |
+| `checkbox-headline-cookie-recursive` | F18 | COOKIE_DATA recursive: items of every level count; [-] does not count as done. |
+| `checkbox-headline-cookie-todo` | F18 | COOKIE_DATA todo: the cookie does not count boxes. |
+| `checkbox-headline-cookie-checkbox` | F18 | COOKIE_DATA checkbox: the cookie counts boxes although the entry has children with a keyword. |
+| `checkbox-headline-cookie-with-children` | F18 | Without COOKIE_DATA, toggling a box counts boxes even if the entry has children with a keyword. |
+| `checkbox-not-hierarchical` | F18 | org-checkbox-hierarchical-statistics = nil: items of every level count. |
+| `checkbox-parent-headline-cookie` | F18 | The cookie of the parent entry does not count the boxes of a child entry. |
+| `checkbox-cookie-in-text` | F18 | A cookie in the text is updated too, and counts the boxes of the whole entry. |
+| `checkbox-cookies-of-two-lists` | F18 | The boxes of all lists of the entry are counted together. |
+| `checkbox-cookie-in-block` | F18 | A cookie in a block or in verbatim text is not updated. |
+| `checkbox-cookie-stale-elsewhere` | F18 | Every cookie of the entry is brought up to date, here that of another item; the box of that item as well. |
+| `checkbox-ordered-blocked` | F18 | ORDERED: an item cannot be checked while an earlier one is unchecked. |
+| `checkbox-ordered-first` | F18 | ORDERED: the first item can be checked. |
+| `checkbox-ordered-uncheck-first` | F18 | ORDERED: unchecking an item unchecks those that follow. |
+| `checkbox-on-headline` | F18 | On the headline: every item with a box gets the state opposite to that of the first one; children entries and the logbook are left out. |
+| `checkbox-on-headline-mixed` | F18 | On the headline, the first item being checked: all are unchecked. |
+| `checkbox-on-headline-without-item` | F18 | On the headline of an entry without list: refused. |
+| `checkbox-not-on-item` | F18 | On a line of text: refused. |
+| `checkbox-in-drawer` | F18 | An item in a drawer; the cookie of the headline counts it. |
+| `checkbox-in-quote` | F18 | An item in a quote block; the cookie of the headline counts it. |
+| `checkbox-in-example` | F18 | A line of an example block is no item: refused. |
+| `checkbox-description` | F18 | An item of a description list. |
+| `checkbox-description-add-box` | F18 | The box goes before the term. |
+| `checkbox-numbered-counter` | F18 | The box stands after the counter [@3]. |
+| `checkbox-other-bullets` | F18 | Bullet + and an indented list. |
+| `checkbox-star-bullet` | F18 | Bullet *, which must be indented. |
+| `checkbox-wrong-numbering-and-indent` | F18 | Wrong numbers, extra spaces and unusual indentation are left as they are. |
+| `checkbox-mixed-bullets` | F18 | Different bullets in one list are left as they are. |
+| `checkbox-multi-line-item` | F18 | The text of the item, with a blank line and a block, is left as it is. |
+| `checkbox-cursor-in-continuation` | F18 | On the second line of an item: refused. |
+| `checkbox-deep-indentation` | F18 | Indentation is kept. |
+| `checkbox-tab-indentation` | F18 | Indentation by a tab is kept. |
+| `checkbox-trailing-spaces` | F18 | Trailing white space is kept. |
+| `checkbox-lower-case-x` | F18 | [x] is read as an item without the state [X]: it becomes [X], not [ ]. |
+| `checkbox-crlf` | F18 | CRLF line endings, parent and cookie included. |
+| `checkbox-no-final-newline` | F18 | The missing final newline is added. |
+| `checkbox-blank-lines-between` | F18 | Blank lines between items are kept. |
+| `checkbox-radio-list` | F18 | A list with #+attr_org: :radio t: checking an item unchecks the others. |
+| `checkbox-before-first-headline` | F18 | A list before the first headline, and a cookie there. |
+| `checkbox-list-indent-offset` | F18 | format.list_indent_offset = 2: toggling a box does not reindent the list. |
+| `checkbox-cookie-realigns-tags` | F18 | A cookie that changes length: the tags of the headline are realigned. |
 | `cut-middle` | F20 | Without blank lines: the entry with its children, nothing else. |
 | `cut-blank-lines` | F20 | Blank lines after the entry go with it, those before stay. |
 | `cut-last` | F20 | The last entry of a file: the blank line before it stays at the end of the file. |
