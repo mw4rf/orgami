@@ -15,6 +15,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -334,6 +335,84 @@ class WorkspaceTest {
     assertEquals(2, count(recorded, Kind.LIST));
     // The first pass had not read the file yet when it changed.
     assertEquals(1, count(recorded, Kind.READ));
+  }
+
+  // What the coordinator adds.
+
+  private FileSnapshot loaded(Workspace workspace, String name) {
+    return assertInstanceOf(
+            FileLoader.LoadResult.Loaded.class,
+            workspace.loader().load(ROOT.resolve(name), Optional.empty()))
+        .snapshot();
+  }
+
+  @Test
+  void nothingIsAddedBeforeTheFirstPassHasEnded() {
+    put("a.org", "a");
+    put("b.org", "b");
+    Workspace workspace = workspace();
+    workspace.add(loaded(workspace, "a.org"));
+    assertEquals(0, workspace.current().files().size());
+    assertEquals(2, workspace.refresh().join().files().size());
+  }
+
+  /** At any moment of a pass, whichever of the pass and the writer has read the later content. */
+  @Test
+  void passNeverHidesWhatWasAddedNorAChangeThatFollowedIt() {
+    for (boolean first : new boolean[] {false, true}) {
+      for (int steps = 0; steps < 10; steps++) {
+        put("a.org", "old");
+        put("b.org", "b");
+        StepExecutor executor = new StepExecutor();
+        Workspace workspace = workspace(ops, sample(ROOT), executor);
+        if (!first) {
+          workspace.refresh();
+          executor.runAll();
+          put("a.org", "older");
+        }
+        CompletableFuture<WorkspaceSnapshot> pass = workspace.refresh();
+        for (int i = 0; i < steps; i++) {
+          executor.step();
+        }
+        put("a.org", "written");
+        FileSnapshot written = loaded(workspace, "a.org");
+        put("a.org", "foreign");
+        // A pass may read the foreign content now, before the writer hands over its own.
+        workspace.refresh();
+        for (int i = 0; i < steps; i++) {
+          executor.step();
+        }
+        workspace.add(written);
+        executor.runAll();
+
+        assertTrue(pass.isDone());
+        assertEquals("foreign", text(workspace.current(), "a.org"));
+        assertEquals("b", text(workspace.current(), "b.org"));
+        assertSame(workspace.current(), published.getLast());
+      }
+    }
+  }
+
+  /** The event of a foreign change may have been spent on the very pass that is overlaid. */
+  @Test
+  void changeReadByThePassThatIsOverlaidIsNotForgotten() {
+    put("a.org", "old");
+    StepExecutor executor = new StepExecutor();
+    Workspace workspace = workspace(ops, sample(ROOT), executor);
+    workspace.refresh();
+    executor.runAll();
+    put("a.org", "written");
+    FileSnapshot written = loaded(workspace, "a.org");
+    put("a.org", "foreign");
+    workspace.refresh();
+    executor.step();
+    workspace.add(written);
+    assertEquals("written", text(workspace.current(), "a.org"));
+
+    executor.runAll();
+
+    assertEquals("foreign", text(workspace.current(), "a.org"));
+    assertEquals("foreign", text(published.getLast(), "a.org"));
   }
 
   @Test

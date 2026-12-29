@@ -11,11 +11,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import orgami.store.JournalRecord.Abort;
 import orgami.store.JournalRecord.Begin;
 import orgami.store.JournalRecord.Commit;
+import orgami.store.JournalRecord.PairMember;
+import orgami.store.JournalRecord.PairSettled;
+import orgami.store.JournalRecord.Unconfirmed;
 
 /**
  * The bytes of a journal segment: records one after the other, numbers in big-endian order.
@@ -25,11 +29,14 @@ import orgami.store.JournalRecord.Commit;
  *               SHA-256 of length and payload (32 bytes)
  *               payload
  * payload     = version (1 byte: 1)
- *               type (1 byte: 1 begin, 2 commit, 3 abort)
+ *               type (1 byte: 1 begin, 2 commit, 3 abort, 4 begin of a creation or of a member
+ *                     of a pair, 5 unconfirmed, 6 pair settled)
  *               transaction (16 bytes)
  *               time (seconds: 8 bytes; nanoseconds: 4 bytes)
  *               for a begin: text operation, text path, fingerprint before, fingerprint after,
  *                            number of edits (4 bytes), edits
+ *               for type 4, then: creation (1 byte: 0 or 1), member (1 byte: 0 none, 1 first,
+ *                            2 second), and for a member: pair (16 bytes), text path of the other
  * text        = length in bytes (4 bytes), UTF-8
  * fingerprint = size (8 bytes), SHA-256 (32 bytes)
  * edit        = start (4 bytes), end (4 bytes), length (4 bytes), replacement
@@ -40,6 +47,9 @@ final class JournalFormat {
   private static final byte BEGIN = 1;
   private static final byte COMMIT = 2;
   private static final byte ABORT = 3;
+  private static final byte BEGIN_SPECIAL = 4;
+  private static final byte UNCONFIRMED = 5;
+  private static final byte PAIR_SETTLED = 6;
   private static final int LENGTH_BYTES = 4;
   private static final int HEADER = LENGTH_BYTES + Fingerprint.HASH_BYTES;
 
@@ -58,12 +68,13 @@ final class JournalFormat {
     payload.write(VERSION);
     payload.write(
         switch (record) {
-          case Begin begin -> BEGIN;
+          case Begin begin -> isSpecial(begin) ? BEGIN_SPECIAL : BEGIN;
           case Commit commit -> COMMIT;
           case Abort abort -> ABORT;
+          case Unconfirmed unconfirmed -> UNCONFIRMED;
+          case PairSettled settled -> PAIR_SETTLED;
         });
-    putLong(payload, record.transaction().getMostSignificantBits());
-    putLong(payload, record.transaction().getLeastSignificantBits());
+    putId(payload, record.transaction());
     putLong(payload, record.time().getEpochSecond());
     putInt(payload, record.time().getNano());
     if (record instanceof Begin begin) {
@@ -77,6 +88,16 @@ final class JournalFormat {
         putInt(payload, edit.end());
         putBytes(payload, edit.replacement());
       }
+      if (isSpecial(begin)) {
+        payload.write(begin.creation() ? 1 : 0);
+        payload.write(begin.pair().map(member -> member.first() ? 1 : 2).orElse(0));
+        begin
+            .pair()
+            .ifPresent(member -> {
+              putId(payload, member.pair());
+              putBytes(payload, member.other().toString().getBytes(StandardCharsets.UTF_8));
+            });
+      }
     }
     byte[] body = payload.toByteArray();
     byte[] length = ByteBuffer.allocate(LENGTH_BYTES).putInt(body.length).array();
@@ -85,6 +106,10 @@ final class JournalFormat {
         .put(Fingerprint.sha256(length, body))
         .put(body)
         .array();
+  }
+
+  private static boolean isSpecial(Begin begin) {
+    return begin.creation() || begin.pair().isPresent();
   }
 
   /** Reads a segment up to its end or to the first record that is torn, damaged or unknown. */
@@ -128,27 +153,66 @@ final class JournalFormat {
       throw new IllegalArgumentException("unknown version");
     }
     byte type = in.get();
-    UUID transaction = new UUID(in.getLong(), in.getLong());
+    UUID transaction = getId(in);
     Instant time = Instant.ofEpochSecond(in.getLong(), in.getInt());
     JournalRecord record =
         switch (type) {
-          case BEGIN ->
-              new Begin(
-                  transaction,
-                  time,
-                  getText(in),
-                  Path.of(getText(in)),
-                  getFingerprint(in),
-                  getFingerprint(in),
-                  getEdits(in));
+          case BEGIN -> getBegin(transaction, time, in);
+          case BEGIN_SPECIAL -> {
+            Begin begin = getBegin(transaction, time, in);
+            boolean creation = getUpTo(1, in) == 1;
+            int member = getUpTo(2, in);
+            yield new Begin(
+                transaction,
+                time,
+                begin.operation(),
+                begin.file(),
+                begin.before(),
+                begin.after(),
+                begin.inverse(),
+                creation,
+                member == 0
+                    ? Optional.empty()
+                    : Optional.of(new PairMember(getId(in), member == 1, Path.of(getText(in)))));
+          }
           case COMMIT -> new Commit(transaction, time);
           case ABORT -> new Abort(transaction, time);
+          case UNCONFIRMED -> new Unconfirmed(transaction, time);
+          case PAIR_SETTLED -> new PairSettled(transaction, time);
           default -> throw new IllegalArgumentException("unknown type");
         };
     if (in.hasRemaining()) {
       throw new IllegalArgumentException("bytes after the record");
     }
     return record;
+  }
+
+  private static Begin getBegin(UUID transaction, Instant time, ByteBuffer in) {
+    return new Begin(
+        transaction,
+        time,
+        getText(in),
+        Path.of(getText(in)),
+        getFingerprint(in),
+        getFingerprint(in),
+        getEdits(in));
+  }
+
+  private static int getUpTo(int limit, ByteBuffer in) {
+    int value = in.get();
+    if (value < 0 || value > limit) {
+      throw new IllegalArgumentException("unknown value");
+    }
+    return value;
+  }
+
+  private static UUID getId(ByteBuffer in) {
+    return new UUID(in.getLong(), in.getLong());
+  }
+
+  private static void putId(ByteArrayOutputStream out, UUID id) {
+    putLong(out, id.getMostSignificantBits());
+    putLong(out, id.getLeastSignificantBits());
   }
 
   private static void putInt(ByteArrayOutputStream out, int value) {

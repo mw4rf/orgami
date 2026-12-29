@@ -22,7 +22,10 @@ final class Recovery {
   sealed interface Finding {
     Begin transaction();
 
-    /** The file held the content before: it was not replaced. Recorded as an abort. */
+    /**
+     * The file held the content before: it was not replaced. Recorded as an abort. A file that was
+     * to be created is missing, or empty as a creation starts.
+     */
     record NotWritten(Begin transaction) implements Finding {}
 
     /** The file held the intended content: it was replaced. Recorded as a commit. */
@@ -86,11 +89,43 @@ final class Recovery {
     return new Recovery(ops, vault, journal).run(workspace);
   }
 
+  /**
+   * Concludes on the transactions of one file only, before it is read for the next write, and
+   * removes the temp files beside it. Those already left open for the user are not examined again.
+   *
+   * @param file absolute path with symbolic links resolved
+   */
+  static List<Finding> settle(FileOps ops, BackupVault vault, Journal journal, Path file) {
+    List<Begin> open =
+        journal.unfinished().stream()
+            .filter(begin -> begin.file().equals(file) && !journal.isLeftOpen(begin.transaction()))
+            .toList();
+    if (open.isEmpty()) {
+      return List.of();
+    }
+    Recovery recovery = new Recovery(ops, vault, journal);
+    List<Finding> findings = recovery.conclude(open);
+    recovery.removeTempFiles(file.getParent());
+    return findings;
+  }
+
   private Report run(Collection<Path> workspace) {
     Set<Path> toClean = new TreeSet<>(workspace);
+    List<Begin> open = journal.unfinished();
+    open.forEach(transaction -> toClean.add(transaction.file().getParent()));
+    List<Finding> findings = conclude(open);
+    try {
+      toClean.addAll(vault.directories());
+    } catch (FileOpsException e) {
+      failed(e);
+    }
+    toClean.forEach(this::removeTempFiles);
+    return new Report(findings, journal.damage(), List.copyOf(removed), List.copyOf(failures));
+  }
+
+  private List<Finding> conclude(List<Begin> transactions) {
     List<Finding> findings = new ArrayList<>();
-    for (Begin transaction : journal.unfinished()) {
-      toClean.add(transaction.file().getParent());
+    for (Begin transaction : transactions) {
       Finding finding = examine(transaction);
       switch (finding) {
         // A refusal is kept by the directory; the conclusion will be drawn again next time.
@@ -101,14 +136,7 @@ final class Recovery {
       }
       findings.add(finding);
     }
-    try {
-      toClean.addAll(vault.directories());
-    } catch (FileOpsException e) {
-      failed(e);
-    }
-    toClean.forEach(this::removeTempFiles);
-    return new Report(
-        List.copyOf(findings), journal.damage(), List.copyOf(removed), List.copyOf(failures));
+    return List.copyOf(findings);
   }
 
   /**
@@ -135,6 +163,9 @@ final class Recovery {
         found = Optional.empty();
       }
     }
+    if (transaction.creation() && found.isEmpty()) {
+      return absent(transaction);
+    }
     if (found.equals(Optional.of(transaction.before()))) {
       return new Finding.NotWritten(transaction);
     }
@@ -142,6 +173,18 @@ final class Recovery {
       return new Finding.Written(transaction);
     }
     return new Finding.ChangedElsewhere(transaction, found, backupOf(transaction));
+  }
+
+  /** A file that was to be created is not there, which must be as durable as the record of it. */
+  private Finding absent(Begin transaction) {
+    try {
+      ops.forceDirectory(transaction.file().getParent());
+    } catch (FileOpsException e) {
+      if (e.kind() != FileOpsException.Kind.NOT_FOUND) {
+        return new Finding.Undetermined(transaction, e.getMessage());
+      }
+    }
+    return new Finding.NotWritten(transaction);
   }
 
   private Optional<Fingerprint> foundByNext(Begin transaction) throws FileOpsException {

@@ -49,6 +49,24 @@ final class WorkspaceScanner {
     return new Run().scan();
   }
 
+  /** Tells whether a scan would take a file of this path, if there is one. Nothing is looked up. */
+  boolean takes(Path file) {
+    return file.isAbsolute() && roots.stream().anyMatch(root -> takes(root, file));
+  }
+
+  private boolean takes(Path root, Path file) {
+    if (!file.startsWith(root) || file.equals(root) || !file.equals(file.normalize())) {
+      return false;
+    }
+    Path relative = root.relativize(file);
+    for (int length = 1; length <= relative.getNameCount(); length++) {
+      if (exclude.match(relative.subpath(0, length))) {
+        return false;
+      }
+    }
+    return !TempFileName.matches(file) && (include.match(relative) || archives.match(relative));
+  }
+
   private final class Run {
     private final SortedMap<Path, FileStat> files = new TreeMap<>();
     private final List<ScanProblem> problems = new ArrayList<>();

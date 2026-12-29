@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +35,16 @@ public final class WorkspaceSnapshot {
   /** The places where files may be missing from this snapshot, or out of date. */
   public List<ScanProblem> problems() {
     return problems;
+  }
+
+  /** Returns this snapshot with these files in place of those of the same path. */
+  WorkspaceSnapshot with(Collection<FileSnapshot> changed) {
+    if (changed.isEmpty()) {
+      return this;
+    }
+    SortedMap<Path, FileSnapshot> all = new TreeMap<>(files);
+    changed.forEach(file -> all.put(file.path(), file));
+    return new WorkspaceSnapshot(all, problems);
   }
 
   /** Tells whether nothing differs but what the file system says of files with the same content. */

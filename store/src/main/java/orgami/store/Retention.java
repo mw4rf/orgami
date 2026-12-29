@@ -8,8 +8,11 @@ package orgami.store;
  * @param keepDays every backup at most this old is kept
  * @param keepCount this many newest backups of each file are kept
  */
-record Retention(int keepDays, int keepCount) {
-  Retention {
+public record Retention(int keepDays, int keepCount) {
+  /**
+   * @throws IllegalArgumentException if a number is negative
+   */
+  public Retention {
     if (keepDays < 0 || keepCount < 0) {
       throw new IllegalArgumentException("negative retention");
     }

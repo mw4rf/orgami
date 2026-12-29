@@ -1,0 +1,539 @@
+package orgami.store;
+
+import java.lang.System.Logger.Level;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import orgami.orgcore.edit.EditPlan;
+import orgami.orgcore.edit.LineDiff;
+import orgami.orgcore.edit.TextEdit;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Utf8;
+import orgami.orgcore.tree.Document;
+import orgami.store.Evaluator.Evaluation;
+import orgami.store.JournalRecord.Begin;
+import orgami.store.JournalRecord.PairMember;
+import orgami.store.Operation.Outcome;
+import orgami.store.PairResult.Member;
+import orgami.store.WriteResult.Refused;
+import orgami.store.WriteResult.ReplacedNotConfirmed;
+import orgami.store.WriteResult.Written;
+
+/**
+ * The only writer of a {@link Workspace} (SAFETY S11). Every change of an Org file is a transaction
+ * of plan/SAFETY.md §3, executed here.
+ *
+ * <p>What is submitted runs in the order of submission, one at a time, on the executor. Each
+ * transaction reads its file from the disk, so it starts from the result of the one before. The
+ * caller's thread never touches the file system. The executor belongs to the caller; any will do,
+ * and one thread is enough.
+ *
+ * <p>The futures complete with a typed result and never with an exception, unless the machine fails
+ * (an {@link Error}). A stage that depends on one may run on the thread of the coordinator: it must
+ * not wait for another write.
+ *
+ * <p>No refused write is ever tried again by itself (plan/SAFETY.md §10): the caller submits it
+ * again if the user wants it, and it then starts from the file as it is.
+ */
+public final class WriteCoordinator {
+  /** Keys of {@link Operation.Outcome.Refused} for an undo. */
+  public static final class UndoRefusals {
+    /** The journal does not have this write, or no longer. */
+    public static final String UNKNOWN = "undo.unknown";
+
+    /** The write did not take place. */
+    public static final String NOT_WRITTEN = "undo.not-written";
+
+    /** The file does not hold what the write left: something has changed since. */
+    public static final String CHANGED_SINCE = "undo.changed-since";
+
+    /** The write created the file, and the application deletes no Org file. */
+    public static final String CREATED_FILE = "undo.created-file";
+
+    private UndoRefusals() {}
+  }
+
+  /** The key of the refusal to create a file whose text does not end with a newline. */
+  public static final String NO_FINAL_NEWLINE = "create.no-final-newline";
+
+  private static final System.Logger LOG = System.getLogger(WriteCoordinator.class.getName());
+  private static final String UNDO = "undo";
+  private static final Duration MAINTENANCE = Duration.ofDays(1);
+
+  private final Workspace workspace;
+  private final FileOps ops;
+  private final Path application;
+  private final Retention retention;
+  private final Executor executor;
+  private final InstantSource clock;
+  private final InstanceLock.Processes processes;
+  private final Evaluator evaluator;
+  private final CompletableFuture<StartUp> started;
+
+  private final Object lock = new Object();
+  // Guarded by lock.
+  private final Deque<Job> jobs = new ArrayDeque<>();
+  private boolean running;
+  private boolean closed;
+
+  // Set by the first job and used by the others, one at a time.
+  private Optional<InstanceLock> instance = Optional.empty();
+  private Optional<Refusal> obstacle = Optional.empty();
+  private BackupVault vault;
+  private Journal journal;
+  private Transactions transactions;
+  private Instant maintained = Instant.MIN;
+
+  WriteCoordinator(
+      Workspace workspace,
+      Path application,
+      Retention retention,
+      WritePolicy policy,
+      Executor executor,
+      InstantSource clock,
+      InstanceLock.Processes processes) {
+    this.workspace = workspace;
+    this.ops = workspace.ops();
+    this.application = application;
+    this.retention = retention;
+    this.executor = executor;
+    this.clock = clock;
+    this.processes = processes;
+    this.evaluator = new Evaluator(workspace, policy);
+    this.started = submit(this::startUp, StartUp::blocked);
+  }
+
+  /**
+   * Opens the application directory and starts with the recovery, before anything that is
+   * submitted. Open one coordinator for a workspace, and one workspace for an application
+   * directory.
+   *
+   * @param application absolute path of the application directory; created if only it is missing
+   * @param retention how long backups are kept; the journal is kept for the same number of days
+   */
+  public static WriteCoordinator open(
+      Workspace workspace,
+      Path application,
+      Retention retention,
+      WritePolicy policy,
+      Executor executor) {
+    return new WriteCoordinator(
+        workspace,
+        application,
+        retention,
+        policy,
+        executor,
+        InstantSource.system(),
+        InstanceLock.Processes.SYSTEM);
+  }
+
+  /** What was found at the start. */
+  public CompletableFuture<StartUp> started() {
+    return started.copy();
+  }
+
+  /** Makes a change. */
+  public CompletableFuture<WriteResult> submit(WriteRequest request) {
+    return submit(() -> run(request, Optional.empty()), Refused::because);
+  }
+
+  /** Says what a change would do. Reads the file, in its turn, and writes nothing anywhere. */
+  public CompletableFuture<Preview> dryRun(WriteRequest request) {
+    return submit(() -> preview(request), reason -> new Preview.Refused(List.of(reason)));
+  }
+
+  /**
+   * Creates a file with this text, which must end with a newline.
+   *
+   * @param name as in {@link WriteRequest}
+   */
+  public CompletableFuture<WriteResult> create(String name, Path file, String text) {
+    return submit(WriteRequest.newFile(name, file, base -> creation(base, text)));
+  }
+
+  /**
+   * Makes two changes that go together, on two files: the first adds a text, the second removes it
+   * from where it was. The second is made only once the first is certain to last, so that a failure
+   * between them leaves the text twice and never loses it (DEC-029). If the second is refused
+   * already, neither is made.
+   */
+  public CompletableFuture<PairResult> submitPair(WriteRequest first, WriteRequest second) {
+    return submit(
+        () -> runPair(first, second),
+        reason -> new PairResult.NothingDone(Member.FIRST, Refused.because(reason)));
+  }
+
+  /**
+   * Undoes a write: a transaction like any other, that gives the file back the bytes it had. The
+   * file must hold exactly what the write left, otherwise it is refused with one of {@link
+   * UndoRefusals}. To redo, undo the undo.
+   */
+  public CompletableFuture<WriteResult> undo(UndoToken write) {
+    return submit(undoing(write));
+  }
+
+  /**
+   * Undoes a pair, in the reverse order: the text is put back where it was, and then removed from
+   * where it had been added.
+   */
+  public CompletableFuture<PairResult> undoPair(UndoToken first, UndoToken second) {
+    return submitPair(undoing(second), undoing(first));
+  }
+
+  /**
+   * Records that the user has dealt with a case that is otherwise reported at each start.
+   *
+   * @param identifier that of an interrupted write that was changed elsewhere, or of a half-done
+   *     pair
+   * @return whether there was such a case and the decision is on record
+   */
+  public CompletableFuture<Boolean> settle(UUID identifier) {
+    return submit(() -> settleCase(identifier), reason -> false);
+  }
+
+  /**
+   * Refuses what is submitted from now on, and lets another instance write once everything before
+   * is done. The executor must still run until then.
+   */
+  public CompletableFuture<Void> shutDown() {
+    CompletableFuture<Void> done =
+        submit(
+            () -> {
+              instance.ifPresent(InstanceLock::release);
+              instance = Optional.empty();
+              obstacle = Optional.of(Refusal.Plain.CLOSED);
+              return null;
+            },
+            reason -> null);
+    synchronized (lock) {
+      closed = true;
+    }
+    return done;
+  }
+
+  // The queue.
+
+  /** Something to do; or its refusal, when the executor does not run it. */
+  private record Job(Runnable run, Runnable refuse) {}
+
+  private <T> CompletableFuture<T> submit(Supplier<T> task, Function<Refusal, T> refusal) {
+    CompletableFuture<T> result = new CompletableFuture<>();
+    Job job =
+        new Job(
+            () -> {
+              T value;
+              try {
+                value = task.get();
+              } catch (RuntimeException e) {
+                // Every result of a transaction is typed further down: this is about the rest.
+                String name = e.getClass().getName();
+                LOG.log(Level.ERROR, () -> "a defect of the coordinator: " + name);
+                value = refusal.apply(new Refusal.Defect(name));
+              } catch (Error e) {
+                result.completeExceptionally(e);
+                throw e;
+              }
+              result.complete(value);
+            },
+            () -> result.complete(refusal.apply(Refusal.Plain.CLOSED)));
+    boolean start;
+    synchronized (lock) {
+      if (closed) {
+        start = false;
+      } else {
+        start = !running;
+        running = true;
+        jobs.add(job);
+        job = null;
+      }
+    }
+    if (job != null) {
+      job.refuse().run();
+    } else if (start) {
+      dispatch();
+    }
+    return result;
+  }
+
+  private void dispatch() {
+    try {
+      executor.execute(this::runNext);
+    } catch (RejectedExecutionException e) {
+      List<Job> refused;
+      synchronized (lock) {
+        refused = List.copyOf(jobs);
+        jobs.clear();
+        running = false;
+      }
+      refused.forEach(job -> job.refuse().run());
+    }
+  }
+
+  private void runNext() {
+    Job job;
+    synchronized (lock) {
+      job = jobs.remove();
+    }
+    try {
+      job.run().run();
+    } finally {
+      boolean more;
+      synchronized (lock) {
+        more = !jobs.isEmpty();
+        running = more;
+      }
+      if (more) {
+        dispatch();
+      }
+    }
+  }
+
+  // What the jobs do.
+
+  private StartUp startUp() {
+    SafetyDirectory directory = new SafetyDirectory(ops, application);
+    try {
+      directory.ensure(application);
+      switch (InstanceLock.acquire(ops, application, clock, processes)) {
+        case InstanceLock.Acquired.Held(var process) -> {
+          obstacle = Optional.of(new Refusal.OtherInstance(process));
+          LOG.log(Level.WARNING, "another instance is running: nothing will be written");
+          return StartUp.blocked(obstacle.get());
+        }
+        case InstanceLock.Acquired.Taken(InstanceLock taken) -> instance = Optional.of(taken);
+      }
+    } catch (FileOpsException e) {
+      obstacle =
+          Optional.of(new Refusal.WorkspaceReadOnly(Refusal.Part.INSTANCE_LOCK, e.getMessage()));
+      return StartUp.blocked(obstacle.get());
+    }
+
+    vault = BackupVault.open(directory, clock);
+    journal = Journal.open(directory, clock);
+    transactions = new Transactions(workspace, evaluator, directory, vault, journal);
+    Recovery.Report report = Recovery.run(ops, vault, journal, directoriesOfFiles());
+    List<String> problems = new ArrayList<>(report.failures());
+    List<StartUp.HalfPair> halfPairs = List.of();
+    try {
+      halfPairs = journal.read().halfPairs().stream().map(WriteCoordinator::halfPair).toList();
+    } catch (FileOpsException e) {
+      problems.add(e.getMessage());
+    }
+    if (transactions.obstacle().isEmpty()) {
+      problems.addAll(maintain());
+    }
+    return new StartUp(
+        transactions.obstacle(),
+        report.findings().stream().map(WriteCoordinator::interrupted).toList(),
+        halfPairs,
+        report.damage().size(),
+        report.removedTempFiles().size(),
+        problems);
+  }
+
+  /** Where temp files may have been left. */
+  private Collection<Path> directoriesOfFiles() {
+    Set<Path> directories = new TreeSet<>();
+    workspace.scanner().scan().files().keySet().forEach(file -> directories.add(file.getParent()));
+    return directories;
+  }
+
+  private static StartUp.HalfPair halfPair(Begin first) {
+    PairMember member = first.pair().orElseThrow();
+    return new StartUp.HalfPair(
+        member.pair(), first.operation(), first.file(), member.other(), first.time());
+  }
+
+  private static StartUp.Interrupted interrupted(Recovery.Finding finding) {
+    Begin begin = finding.transaction();
+    Optional<Path> backup = Optional.empty();
+    StartUp.Conclusion conclusion;
+    switch (finding) {
+      case Recovery.Finding.NotWritten same -> conclusion = StartUp.Conclusion.NOT_WRITTEN;
+      case Recovery.Finding.Written same -> conclusion = StartUp.Conclusion.WRITTEN;
+      case Recovery.Finding.ChangedElsewhere changed -> {
+        conclusion = StartUp.Conclusion.CHANGED_ELSEWHERE;
+        backup = changed.backup().map(Backup::location);
+      }
+      case Recovery.Finding.Undetermined open -> conclusion = StartUp.Conclusion.UNDETERMINED;
+    }
+    return new StartUp.Interrupted(
+        begin.transaction(), begin.operation(), begin.file(), begin.time(), conclusion, backup);
+  }
+
+  /** Removes old backups and old records. Returns what could not be removed. */
+  private List<String> maintain() {
+    maintained = clock.instant();
+    BackupVault.Pruned backups = vault.prune(retention);
+    Journal.Pruned segments =
+        journal.prune(maintained.minus(Duration.ofDays(retention.keepDays())), Journal.MAX_BYTES);
+    LOG.log(
+        Level.DEBUG,
+        () -> "removed " + backups.removed() + " backups, " + segments.removed() + " segments");
+    List<String> failures = new ArrayList<>(backups.failures());
+    failures.addAll(segments.failures());
+    return failures;
+  }
+
+  /** After a write rather than during one, and once a day at most. */
+  private void maintainLater() {
+    if (Duration.between(maintained, clock.instant()).compareTo(MAINTENANCE) >= 0) {
+      // Not once another instance may write.
+      submit(
+          () -> obstacle.isEmpty() ? maintain() : List.<String>of(), reason -> List.<String>of());
+    }
+  }
+
+  private WriteResult run(WriteRequest request, Optional<PairMember> pair) {
+    if (obstacle.isPresent()) {
+      return Refused.because(obstacle.get());
+    }
+    WriteResult result = transactions.run(request, pair);
+    if (result instanceof Written) {
+      maintainLater();
+    }
+    return result;
+  }
+
+  private PairResult runPair(WriteRequest first, WriteRequest second) {
+    if (obstacle.isPresent()) {
+      return new PairResult.NothingDone(Member.FIRST, Refused.because(obstacle.get()));
+    }
+    Path firstFile;
+    Path secondFile;
+    try {
+      firstFile = transactions.realPath(first.file());
+      secondFile = transactions.realPath(second.file());
+    } catch (FileOpsException e) {
+      Refusal reason =
+          new Refusal.WriteFailed(Refusal.Step.LOCATE, e.getMessage(), Optional.empty());
+      return new PairResult.NothingDone(Member.FIRST, Refused.because(reason));
+    }
+    if (firstFile.equals(secondFile)) {
+      return new PairResult.NothingDone(
+          Member.FIRST, Refused.because(Refusal.Plain.PAIR_ON_ONE_FILE));
+    }
+    Optional<WriteResult> impediment = transactions.impediment(second);
+    if (impediment.isPresent()) {
+      return new PairResult.NothingDone(Member.SECOND, impediment.get());
+    }
+
+    UUID pair = UUID.randomUUID();
+    WriteResult added = run(first, Optional.of(new PairMember(pair, true, secondFile)));
+    if (added instanceof ReplacedNotConfirmed) {
+      return new PairResult.HalfDone(pair, added, Optional.empty());
+    }
+    if (!(added instanceof Written firstWritten)) {
+      // Also when there was nothing to add: the text would then be removed and be nowhere.
+      return new PairResult.NothingDone(Member.FIRST, added);
+    }
+    WriteResult removed = run(second, Optional.of(new PairMember(pair, false, firstFile)));
+    return removed instanceof Written secondWritten
+        ? new PairResult.Done(firstWritten, secondWritten)
+        : new PairResult.HalfDone(pair, added, Optional.of(removed));
+  }
+
+  private Preview preview(WriteRequest request) {
+    return switch (evaluator.evaluate(request)) {
+      case Evaluation.Ready(Evaluator.Change change) ->
+          new Preview.Change(
+              LineDiff.between(change.base().text().source(), change.after().source()),
+              change.verdict(),
+              Optional.of(change.policy()));
+      case Evaluation.Nothing nothing -> new Preview.NoChange();
+      case Evaluation.Refused(List<Refusal> reasons, Optional<Evaluator.Rejected> rejected) ->
+          rejected
+              .<Preview>map(change ->
+                  new Preview.Change(
+                      LineDiff.between(change.before(), change.after()),
+                      change.verdict(),
+                      change.policy()))
+              .orElseGet(() -> new Preview.Refused(reasons));
+    };
+  }
+
+  private boolean settleCase(UUID identifier) {
+    if (obstacle.isPresent() || transactions.obstacle().isPresent()) {
+      return false;
+    }
+    if (journal.isLeftOpen(identifier)
+        && journal.unfinished().stream().anyMatch(b -> b.transaction().equals(identifier))) {
+      return journal.abort(identifier).isEmpty();
+    }
+    try {
+      return journal.read().halfPairs().stream()
+              .anyMatch(begin -> begin.pair().orElseThrow().pair().equals(identifier))
+          && journal.settlePair(identifier).isEmpty();
+    } catch (FileOpsException e) {
+      return false;
+    }
+  }
+
+  // Operations of the store itself.
+
+  private static Outcome creation(Operation.Base base, String text) {
+    if (!text.isEmpty() && !text.endsWith("\n")) {
+      return new Outcome.Refused(NO_FINAL_NEWLINE);
+    }
+    if (text.isEmpty()) {
+      return new Outcome.NoChange();
+    }
+    SourceText source = SourceText.of(text);
+    Document after = OrgParser.parse(source, base.text().settings());
+    EditPlan plan =
+        Restoration.plan(base.text().document(), after, List.of(TextEdit.insert(0, text)));
+    return new Outcome.Change(plan);
+  }
+
+  private WriteRequest undoing(UndoToken write) {
+    // An archive may be written: only what the archive operation wrote there can be undone.
+    return new WriteRequest(
+        UNDO, write.file(), new WriteTarget.WholeFile(true), base -> undo(base, write), false);
+  }
+
+  private Outcome undo(Operation.Base base, UndoToken write) {
+    Journal.Transaction transaction;
+    try {
+      Optional<Journal.Transaction> found = journal.read().find(write.transaction());
+      if (found.isEmpty()
+          || !found.get().begin().file().equals(transactions.realPath(base.file()))) {
+        return new Outcome.Refused(UndoRefusals.UNKNOWN);
+      }
+      transaction = found.get();
+    } catch (FileOpsException e) {
+      return new Outcome.Refused(UndoRefusals.UNKNOWN);
+    }
+    Begin begin = transaction.begin();
+    if (!transaction.committed()) {
+      return new Outcome.Refused(UndoRefusals.NOT_WRITTEN);
+    }
+    if (begin.creation()) {
+      return new Outcome.Refused(UndoRefusals.CREATED_FILE);
+    }
+    byte[] content = base.text().source().text().getBytes(StandardCharsets.UTF_8);
+    Optional<byte[]> before = begin.contentBefore(content);
+    if (before.isEmpty() || !(Utf8.decode(before.get()) instanceof Utf8.Decoded.Valid valid)) {
+      return new Outcome.Refused(UndoRefusals.CHANGED_SINCE);
+    }
+    Document then = OrgParser.parse(valid.source(), base.text().settings());
+    List<TextEdit> edits = Restoration.edits(begin.inverse(), content);
+    return new Outcome.Change(Restoration.plan(base.text().document(), then, edits));
+  }
+}

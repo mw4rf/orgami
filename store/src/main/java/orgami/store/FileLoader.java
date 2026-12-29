@@ -119,20 +119,44 @@ final class FileLoader {
     if (stat.size() > settings.maxFileSize()) {
       circumstances.add(new TooLarge(stat.size(), settings.maxFileSize()));
     }
-    List<Path> realRoots = realRoots();
-    if (realRoots.stream().noneMatch(real::startsWith)) {
-      circumstances.add(new OutsideRoots(real));
-    }
-    // By its own name too: a link must not make an archive look like an ordinary file.
-    if (isArchive(path, settings.roots()) || isArchive(real, realRoots)) {
-      circumstances.add(new Archive());
-    }
+    circumstances.addAll(reasonsOfPlace(path, real));
     // A write renames a new file over the old one, which needs the right to change the directory.
     if (!ops.isWritable(real) || !ops.isWritable(real.getParent())) {
       circumstances.add(new WriteProtected());
     }
     return new LoadResult.Loaded(
         new FileSnapshot(path, Optional.of(real), Optional.of(stat), content, circumstances));
+  }
+
+  /**
+   * The reasons not to create a file there.
+   *
+   * @param real the path with the links of its directory resolved
+   */
+  List<ReadOnlyReason> reasonsNotToCreate(Path path, Path real) {
+    List<ReadOnlyReason> reasons = new ArrayList<>(reasonsOfPlace(path, real));
+    if (!ops.isWritable(real.getParent())) {
+      reasons.add(new WriteProtected());
+    }
+    return reasons;
+  }
+
+  private List<ReadOnlyReason> reasonsOfPlace(Path path, Path real) {
+    List<ReadOnlyReason> reasons = new ArrayList<>();
+    List<Path> realRoots = realRoots();
+    if (realRoots.stream().noneMatch(real::startsWith)) {
+      reasons.add(new OutsideRoots(real));
+    }
+    // By its own name too: a link must not make an archive look like an ordinary file.
+    if (isArchive(path, settings.roots()) || isArchive(real, realRoots)) {
+      reasons.add(new Archive());
+    }
+    return reasons;
+  }
+
+  /** What would be made of these bytes if the file held them. */
+  FileContent read(Path path, byte[] bytes) {
+    return OrgText.read(path, bytes, Fingerprint.of(bytes), resolver, parser);
   }
 
   private List<Path> realRoots() {

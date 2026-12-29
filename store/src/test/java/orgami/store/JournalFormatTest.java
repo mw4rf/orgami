@@ -7,16 +7,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import orgami.store.JournalRecord.Abort;
 import orgami.store.JournalRecord.Begin;
 import orgami.store.JournalRecord.Commit;
+import orgami.store.JournalRecord.PairMember;
+import orgami.store.JournalRecord.PairSettled;
+import orgami.store.JournalRecord.Unconfirmed;
 
 class JournalFormatTest {
   private static final Instant TIME = Instant.parse("2026-01-02T03:04:05.123456789Z");
@@ -40,6 +46,44 @@ class JournalFormatTest {
     assertEquals(RECORDS, segment.records());
     assertEquals(OptionalInt.empty(), segment.damagedAt());
     assertEquals(new JournalFormat.Segment(List.of(), OptionalInt.empty()), decode(new byte[0]));
+  }
+
+  @Test
+  void creationsPairsAndNotesAreReadAsWritten() {
+    UUID pair = new UUID(5, 6);
+    List<JournalRecord> records = new ArrayList<>();
+    for (boolean creation : new boolean[] {false, true}) {
+      for (Optional<PairMember> member :
+          List.of(
+              Optional.<PairMember>empty(),
+              Optional.of(new PairMember(pair, true, Path.of("/org/à.org"))),
+              Optional.of(new PairMember(pair, false, Path.of("/org/b.org"))))) {
+        records.add(
+            new Begin(
+                BEGIN.transaction(),
+                TIME,
+                "refile",
+                BEGIN.file(),
+                BEGIN.before(),
+                BEGIN.after(),
+                BEGIN.inverse(),
+                creation,
+                member));
+      }
+    }
+    records.add(new Unconfirmed(new UUID(1, 2), TIME));
+    records.add(new PairSettled(pair, TIME));
+
+    assertEquals(records, decode(encoded(records)).records());
+
+    byte[] special = JournalFormat.encode(records.get(1));
+    byte[] payload = Arrays.copyOfRange(special, 36, special.length);
+    int flags = payload.length - 16 - 4 - "/org/à.org".getBytes(StandardCharsets.UTF_8).length - 2;
+    for (int at : new int[] {flags, flags + 1}) {
+      byte[] unknown = payload.clone();
+      unknown[at] = 3;
+      assertEquals(OptionalInt.of(0), decode(framed(unknown)).damagedAt());
+    }
   }
 
   @Test
