@@ -1,5 +1,6 @@
 // No dependency, ever (plan/DEPENDENCIES.md §1).
 module orgami.orgcore {
+  exports orgami.orgcore.edit;
   exports orgami.orgcore.inline;
   exports orgami.orgcore.logbook;
   exports orgami.orgcore.parser;
