@@ -3,6 +3,7 @@ package orgami.app.editor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static orgami.app.editor.KeyStroke.Modifier.SHIFT;
 import static orgami.app.editor.KeyStroke.Modifier.SHORTCUT;
 
 import java.util.List;
@@ -14,6 +15,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.text.Text;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.testing.HeadlessFx;
@@ -71,6 +74,33 @@ class EditorInputMethodTest {
     driver.compose("´", "");
     driver.compose("", "é");
     assertEquals("first\né line", driver.text(), "it replaces the selection when committed");
+  }
+
+  /** An input method may commit a first clause and go on composing the rest in the same event. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void anEventMayCommitAClauseAndComposeTheRest(boolean commitTheRest) {
+    show(TEXT);
+    driver.select(1, 0, 1, 4);
+    driver.compose("にほんごを", "");
+
+    driver.compose("ごを", "日本");
+    assertEquals("first\n日本 line", driver.text());
+    assertEquals(List.of("first", "日本ごを line"), driver.displayed());
+    assertEquals(new TextPoint(1, 2), driver.caret());
+    assertTrue(canUndo());
+
+    driver.compose("", commitTheRest ? "語を" : "");
+    String expected = commitTheRest ? "first\n日本語を line" : "first\n日本 line";
+    assertEquals(expected, driver.text());
+    assertEquals(expected.lines().toList(), driver.displayed());
+
+    // One step, both clauses being one run of typing.
+    driver.press(KeyCode.Z, SHORTCUT);
+    assertEquals(TEXT, driver.text());
+    assertFalse(canUndo());
+    driver.press(KeyCode.Z, SHORTCUT, SHIFT);
+    assertEquals(expected, driver.text());
   }
 
   /** The caret of the input method moves inside the composed text. */
