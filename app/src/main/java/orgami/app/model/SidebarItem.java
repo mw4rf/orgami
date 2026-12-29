@@ -29,6 +29,7 @@ public record SidebarItem(
         case Area(String name) -> "area:" + name;
         case Directory(Path path) -> "directory:" + path;
         case OrgFile(Path path, _) -> "file:" + path;
+        case Note(Path path) -> "note:" + path;
         case BadFolder(Path path) -> "folder:" + path;
         case Category(String name) -> "category:" + name;
         case Tag(String name) -> "tag:" + name;
@@ -40,6 +41,7 @@ public record SidebarItem(
   public enum Section implements Key {
     VIEWS,
     FILES,
+    NOTES,
     CATEGORIES,
     TAGS
   }
@@ -55,6 +57,9 @@ public record SidebarItem(
    * @param writable whether the application may write to it
    */
   public record OrgFile(Path path, boolean writable) implements Key {}
+
+  /** A file of the folders for notes, by its title. */
+  public record Note(Path path) implements Key {}
 
   /** A folder of the workspace that could not be looked into. */
   public record BadFolder(Path path) implements Key {}

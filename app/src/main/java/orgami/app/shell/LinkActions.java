@@ -194,8 +194,8 @@ final class LinkActions implements LinkCommands {
                   write(
                       passage,
                       unsaved,
-                      choice.candidate().file(),
-                      choice.candidate().entry(),
+                      choice.candidate().orElseThrow().file(),
+                      choice.candidate().orElseThrow().entry(),
                       choice.shown(),
                       place),
               () -> place.leave(""));
@@ -210,7 +210,7 @@ final class LinkActions implements LinkCommands {
         candidate.kind() == LinkCompletion.Kind.IDENTIFIER
             ? PlaceNames.join(List.of(candidate.text(), place))
             : place,
-        candidate);
+        Optional.of(candidate));
   }
 
   /**

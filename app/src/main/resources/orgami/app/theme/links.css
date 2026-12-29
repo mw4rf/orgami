@@ -35,3 +35,16 @@
     -fx-font-size: 0.923em;
     -fx-text-fill: -og-text-secondary;
 }
+
+/* The note of a day, above its list. */
+
+.day-note {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+    -fx-padding: 4px 16px 12px 16px;
+    -fx-border-color: transparent transparent -og-line transparent;
+}
+
+.day-note-text {
+    -fx-text-fill: -og-text-secondary;
+}

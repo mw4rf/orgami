@@ -510,6 +510,11 @@ public final class OrgEditor {
 
   /** Asks what to link to, and writes the link at the caret or in place of what is selected. */
   public void insertLink() {
+    insertLink(links::ask);
+  }
+
+  /** Does the same with another question. */
+  public void insertLink(LinkCommands.Asker asker) {
     if (!mayAsk()) {
       return;
     }
@@ -518,7 +523,7 @@ public final class OrgEditor {
       layer.tell(messages.text("editor.link.inside"));
       return;
     }
-    links.ask(passage, this::isModified, selected(selection), new LinkPlace(selection));
+    asker.ask(passage, this::isModified, selected(selection), new LinkPlace(selection));
   }
 
   private String selected(Selection selection) {

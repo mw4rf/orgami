@@ -23,6 +23,12 @@ public interface LinkCommands {
     void leave(String why);
   }
 
+  /** Asks what to link to, and writes the link; as {@link #ask} does, for some places. */
+  @FunctionalInterface
+  interface Asker {
+    void ask(Passage passage, BooleanSupplier unsaved, String selected, Place place);
+  }
+
   /**
    * Goes where a link leads.
    *

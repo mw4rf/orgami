@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +23,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.links.LinkedFrom;
+import orgami.app.model.SidebarItem;
+import orgami.app.model.SidebarModel;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
 import orgami.app.session.Session;
@@ -185,5 +188,62 @@ class SampleNotesTest {
     assertEquals(sample == Sample.SECOND, inside > 0, "links inside");
     assertTrue(inside + refused + opened.size() > 0, "no link at all");
     assertEquals(disk, orgFiles());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void theNotesAreListedAndTheNoteOfADayIsMade(Sample sample) throws IOException {
+    open(sample);
+    List<Path> listed =
+        HeadlessFx.call(() ->
+            workbench.sidebar().rows().stream()
+                .map(SidebarModel.Row::key)
+                .filter(SidebarItem.Note.class::isInstance)
+                .map(key -> ((SidebarItem.Note) key).path())
+                .sorted()
+                .toList());
+    List<Path> expected =
+        orgFiles().keySet().stream()
+            .filter(path -> path.startsWith(files.root().resolve("handbook")))
+            .filter(path -> path.toString().endsWith(".org"))
+            .sorted()
+            .toList();
+    assertEquals(expected, listed);
+    assertEquals(sample == Sample.SECOND, !listed.isEmpty());
+
+    LocalDate day = session.stateProperty().get().today().minusDays(3);
+    Map<Path, String> before = orgFiles();
+    Path tree = files.root().resolve("desk/visitors.org");
+    String visitors = sample == Sample.SECOND ? files.read(tree) : "";
+    HeadlessFx.run(() -> workbench.notebook().openDay(day));
+    if (sample == Sample.FIRST) {
+      // Its folder is not there: nothing is made before the user agrees.
+      HeadlessFx.waitUntil(
+          "question", () -> window.stage().getScene().getRoot().lookup(".sheet") != null);
+      assertEquals(before, orgFiles());
+      return;
+    }
+    HeadlessFx.waitUntil(
+        "day",
+        () ->
+            editor()
+                .passage()
+                .flatMap(Passage::entry)
+                .filter(entry -> entry.title().startsWith(day.toString()))
+                .isPresent());
+    // What was there is there still, in the same order.
+    int at = 0;
+    List<String> lines = files.read(tree).lines().toList();
+    for (String line : visitors.lines().toList()) {
+      while (at < lines.size() && !lines.get(at).equals(line)) {
+        at++;
+      }
+      assertTrue(at < lines.size(), "a line is gone");
+      at++;
+    }
+    Map<Path, String> after = orgFiles();
+    before.keySet().removeIf(path -> path.equals(tree) || Files.isDirectory(path));
+    after.keySet().removeIf(path -> path.equals(tree) || Files.isDirectory(path));
+    assertEquals(before, after);
   }
 }

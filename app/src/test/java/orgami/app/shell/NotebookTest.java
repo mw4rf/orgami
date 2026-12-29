@@ -1,0 +1,474 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
+import javafx.scene.Node;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.command.CommandId;
+import orgami.app.i18n.Messages;
+import orgami.app.model.SidebarItem;
+import orgami.app.model.SidebarModel.Row;
+import orgami.app.note.LinkSheet;
+import orgami.app.note.NewNoteSheet;
+import orgami.app.note.Passage;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+
+/** Notes, the note of a day, the folder they need and links to them, in the window. */
+@ExtendWith(HeadlessFx.class)
+class NotebookTest {
+  private static final UUID NEW = UUID.fromString("00000000-0000-4000-8000-000000000002");
+  private static final String ID = ":PROPERTIES:\n:ID:       " + NEW + "\n:END:\n";
+
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private NoteWindow note;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+  }
+
+  @AfterEach
+  void close() {
+    if (note != null) {
+      note.close();
+    }
+    files.close();
+  }
+
+  private void open(String text, String settings) {
+    open(text, settings, Messages.Language.ENGLISH);
+  }
+
+  private void open(String text, String settings, Messages.Language language) {
+    note = new NoteWindow(files, text.getBytes(StandardCharsets.UTF_8), settings, language);
+    HeadlessFx.run(() -> {
+      note.workbench.notebook().setIdentifiers(() -> NEW);
+      note.workbench.links().setIdentifiers(() -> NEW);
+    });
+  }
+
+  private Path path(String name) {
+    return files.root().resolve(name);
+  }
+
+  private String today() {
+    return note.session.stateProperty().get().today().toString();
+  }
+
+  private void awaitEdited(Path file) {
+    HeadlessFx.waitUntil(
+        "edited", () -> note.editor().passage().filter(one -> one.path().equals(file)).isPresent());
+  }
+
+  private <T extends Node> T sheet(String style, Class<T> type) {
+    HeadlessFx.waitUntil("sheet", () -> note.scene.getRoot().lookup(style) != null);
+    return NoteWindow.fx(() -> type.cast(note.scene.getRoot().lookup(style)));
+  }
+
+  private void create(String title) {
+    note.run(CommandId.NEW_NOTE);
+    NewNoteSheet sheet = sheet(".note-sheet", NewNoteSheet.class);
+    HeadlessFx.run(() -> sheet.title().setText(title));
+    note.press("notes.new.create");
+  }
+
+  private void awaitQuestion(String folder) {
+    note.awaitSaid("notes.folder.title", folder);
+  }
+
+  private boolean isPresent(CommandId id) {
+    return NoteWindow.fx(() -> note.window.commands().get(id).present().get());
+  }
+
+  // --- New notes -------------------------------------------------------------
+
+  @Test
+  void aNewNoteIsItsTemplateAndOpens() {
+    files.write("notes/known.org", "#+title: Known\n");
+    open(
+        "* One\n",
+        "[notes]\nnew_note_template = [\"#+title: {title}\", \"#+date: {yyyy}\", \"\"]\n");
+
+    create("Éclair au café");
+
+    Path file = path("notes/eclair-au-cafe.org");
+    awaitEdited(file);
+    String expected = ID + "#+title: Éclair au café\n#+date: " + today().substring(0, 4) + "\n\n";
+    assertEquals(expected, files.read(file));
+    assertEquals(expected, note.text());
+    assertTrue(NoteWindow.fx(() -> note.editor().passage().orElseThrow().entry().isEmpty()));
+  }
+
+  @Test
+  void aNoteWithTheSameTitleHasAnotherName() {
+    files.write("notes/walk.org", "mine\n");
+    open("* One\n", "[notes]\nfile_id = false\n");
+
+    create("Walk");
+
+    awaitEdited(path("notes/walk-2.org"));
+    assertEquals("mine\n", files.read(path("notes/walk.org")));
+  }
+
+  @Test
+  void aFileThatOrgamiHasNotSeenIsNotWrittenOver() {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\n", "");
+    files.write("notes/walk.org", "mine\n");
+
+    create("Walk");
+
+    note.awaitSaid("write.reason.file-exists");
+    assertEquals("mine\n", files.read(path("notes/walk.org")));
+    assertFalse(NoteWindow.fx(() -> note.editor().passage().isPresent()));
+  }
+
+  @Test
+  void whatIsTypedIsSavedBeforeTheNoteOpens() {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\nWords.\n", "");
+    note.edit("One");
+    note.replace("Words", "Other words");
+
+    create("Walk");
+
+    awaitEdited(path("notes/walk.org"));
+    note.assertFile("* One\nOther words.\n");
+  }
+
+  @Test
+  void theUserChoosesAmongSeveralFolders() {
+    files.write("log/x.org", "x\n");
+    open("* One\n", "[notes]\nroots = [\"notes\", \"log\"]\n");
+    note.run(CommandId.NEW_NOTE);
+    NewNoteSheet sheet = sheet(".note-sheet", NewNoteSheet.class);
+    assertEquals(
+        List.of("notes", "log"), NoteWindow.fx(() -> List.copyOf(sheet.folder().getItems())));
+    HeadlessFx.run(() -> {
+      sheet.title().setText("Walk");
+      sheet.folder().getSelectionModel().select(1);
+    });
+    note.press("notes.new.create");
+    awaitEdited(path("log/walk.org"));
+  }
+
+  @Test
+  void withoutAFolderForNotesThereIsNothingOfThem() {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\n", "[notes]\nroots = []\n");
+    assertFalse(isPresent(CommandId.NEW_NOTE));
+    assertFalse(isPresent(CommandId.LINK_TO_NOTE));
+    assertTrue(notes().isEmpty());
+  }
+
+  @Test
+  void aFolderOutsideIsNoFolderForNotes() {
+    open("* One\n", "[notes]\nroots = [\"../elsewhere\"]\n");
+    assertFalse(isPresent(CommandId.NEW_NOTE));
+  }
+
+  // --- The missing folder ----------------------------------------------------
+
+  @Test
+  void aMissingFolderIsMadeOnlyIfTheUserAgrees() throws IOException {
+    open("* One\n", "[notes]\nroots = [\"my/notes\"]\n");
+    Map<Path, String> before = files.disk();
+
+    create("Walk");
+    awaitQuestion("my/notes");
+    note.press("notes.folder.no");
+    HeadlessFx.awaitLayout(note.scene);
+    assertFalse(Files.exists(path("my")));
+
+    create("Walk");
+    awaitQuestion("my/notes");
+    note.press("notes.folder.yes");
+    awaitEdited(path("my/notes/walk.org"));
+    try (Stream<Path> made = Files.walk(files.root())) {
+      assertEquals(
+          List.of("", "a.org", "my", "my/notes", "my/notes/walk.org"),
+          made.map(one -> files.root().relativize(one).toString()).sorted().toList());
+    }
+    assertTrue(before.size() > 0);
+  }
+
+  @Test
+  void aDryRunMakesNoFolderAndAsksNothing() {
+    open("* One\n", "[safety]\ndry_run = true\n");
+    create("Walk");
+    note.awaitSaid("write.reason.directory-not-found");
+    assertFalse(Files.exists(path("notes")));
+    assertFalse(note.says(note.messages.text("notes.folder.title", "notes")));
+  }
+
+  @Test
+  void aFolderBehindALinkThatLeadsOutsideIsNotMade() throws IOException {
+    Path outside = Files.createDirectory(directory.resolve("outside"));
+    open("* One\n", "[notes]\nroots = [\"link/notes\"]\n");
+    Files.createSymbolicLink(path("link"), outside);
+
+    create("Walk");
+    awaitQuestion("link/notes");
+    note.press("notes.folder.yes");
+
+    note.awaitSaid(
+        "notes.folder.failed",
+        "link/notes",
+        note.messages.text("notes.folder.reason.symbolic-link"));
+    try (Stream<Path> made = Files.list(outside)) {
+      assertEquals(0, made.count());
+    }
+  }
+
+  // --- The note of a day -----------------------------------------------------
+
+  @Test
+  void theNoteOfTodayIsMadeOnceThenOpened() {
+    open("* One\n", "");
+    note.run(CommandId.OPEN_DAILY_NOTE);
+    awaitQuestion("journal");
+    note.press("notes.folder.yes");
+    Path file = path("journal/" + today() + ".org");
+    awaitEdited(file);
+    String expected = ID + "#+title: " + today() + "\n";
+    assertEquals(expected, files.read(file));
+
+    note.press("note-editor.close");
+    note.run(CommandId.OPEN_DAILY_NOTE);
+    awaitEdited(file);
+    assertEquals(expected, files.read(file));
+  }
+
+  @Test
+  void inADateTreeTheDayIsAHeading() {
+    files.write("journal.org", "* 2020\n");
+    open("* One\n", "[notes.daily]\nmode = \"datetree\"\n");
+    note.run(CommandId.OPEN_DAILY_NOTE);
+    HeadlessFx.waitUntil(
+        "day",
+        () ->
+            note.editor()
+                .passage()
+                .flatMap(Passage::entry)
+                .filter(entry -> entry.title().startsWith(today()))
+                .isPresent());
+    String text = files.read(path("journal.org"));
+    assertTrue(text.startsWith("* 2020\n* " + today().substring(0, 4) + "\n"));
+  }
+
+  @Test
+  void withoutDailyNotesThereIsNoCommandAndNoControl() {
+    open("* One\n", "[notes.daily]\nmode = \"off\"\n");
+    assertFalse(isPresent(CommandId.OPEN_DAILY_NOTE));
+    note.run(CommandId.GO_TODAY);
+    HeadlessFx.awaitLayout(note.scene);
+    assertFalse(NoteWindow.fx(() -> NoteWindow.isInSight(note.workbench.dayNote())));
+    assertFalse(note.says(note.messages.text("notes.day.title")));
+    // It comes with the preference.
+    files.preferences(
+        Stream.of(read(files.preferencesFile()))
+            .findFirst()
+            .orElseThrow()
+            .replace("\"off\"", "\"file-per-day\""));
+    note.session.refresh();
+    HeadlessFx.waitUntil("command", () -> isPresent(CommandId.OPEN_DAILY_NOTE));
+    HeadlessFx.waitUntil("control", () -> note.workbench.dayNote().isVisible());
+  }
+
+  private static String read(Path file) {
+    try {
+      return Files.readString(file);
+    } catch (IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  @Test
+  void theViewOfADayHasItsNote() {
+    files.write("journal/x.org", "x\n");
+    open("* One\n", "");
+    String day = note.session.stateProperty().get().today().toString();
+    note.run(CommandId.GO_TODAY);
+    note.awaitSaid("notes.day.none");
+    assertEquals(
+        note.messages.text("notes.day.create"),
+        NoteWindow.fx(() -> note.workbench.dayNote().open().getText()));
+
+    HeadlessFx.run(() -> note.workbench.dayNote().open().fire());
+    Path file = path("journal/" + day + ".org");
+    awaitEdited(file);
+    note.press("note-editor.close");
+    files.write(
+        file, (files.read(file) + "\nSaw a heron.\n* Later\n").getBytes(StandardCharsets.UTF_8));
+    files.refresh(note.session, file);
+    note.run(CommandId.GO_TODAY);
+    HeadlessFx.waitUntil(
+        "text", () -> note.workbench.dayNote().text().equals("Saw a heron.\n* Later"));
+    // Other pages have no day.
+    note.run(CommandId.SHOW_DIAGNOSTICS);
+    assertFalse(NoteWindow.fx(() -> note.workbench.dayNote().isVisible()));
+  }
+
+  // --- The sidebar -----------------------------------------------------------
+
+  private List<Row> notes() {
+    return NoteWindow.fx(() ->
+        note.workbench.sidebar().rows().stream()
+            .filter(row -> row.key() instanceof SidebarItem.Note)
+            .toList());
+  }
+
+  @Test
+  void theNotesAreListedByTitleAndOpenInTheEditor() {
+    files.write("notes/1.org", "#+title: zinc\n");
+    files.write("notes/deep/2.org", "#+title: Éclair\n");
+    files.write("notes/Dam.org", "No title.\n");
+    open("* One\n", "");
+    assertEquals(List.of("Dam", "Éclair", "zinc"), notes().stream().map(Row::label).toList());
+
+    HeadlessFx.click(
+        NoteWindow.fx(() ->
+            note.scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof javafx.scene.control.ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.label().equals("Éclair"))
+                .findFirst()
+                .orElseThrow()));
+    awaitEdited(path("notes/deep/2.org"));
+  }
+
+  // --- Links to notes --------------------------------------------------------
+
+  private void choose(String typed) {
+    LinkSheet sheet = sheet(".link-sheet", LinkSheet.class);
+    HeadlessFx.run(() -> sheet.field().setText(typed));
+    HeadlessFx.waitUntil("notes", () -> !sheet.isSearching());
+    HeadlessFx.run(() ->
+        sheet
+            .field()
+            .fireEvent(
+                new KeyEvent(
+                    KeyEvent.KEY_PRESSED, "\r", "", KeyCode.ENTER, false, false, false, false)));
+  }
+
+  @Test
+  void anEntryOfAListIsLinkedToANoteAtTheEndOfItsText() {
+    files.write("notes/x.org", ":PROPERTIES:\n:ID: x-1\n:END:\n#+title: Herons\n");
+    open("* One\nWords.\n** Two\n", "[ids]\nlink_with_id = true\n");
+    note.select("One");
+
+    note.run(CommandId.LINK_TO_NOTE);
+    choose("her");
+
+    HeadlessFx.waitUntil("text", () -> note.text().equals("Words.\n[[id:x-1][Herons]]"));
+    note.assertFile("* One\nWords.\n** Two\n");
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    HeadlessFx.waitUntil(
+        "file", () -> files.read(note.file).equals("* One\nWords.\n[[id:x-1][Herons]]\n** Two\n"));
+  }
+
+  @Test
+  void aNewNoteIsMadeForTheSelectedWords() {
+    files.write("notes/x.org", "#+title: Herons\n");
+    open("* One\nSaw storks there.\n", "[ids]\nlink_with_id = true\n");
+    note.edit("One");
+    HeadlessFx.run(() -> {
+      int start = note.text().indexOf("storks");
+      note.control()
+          .select(
+              note.control().document().pointAt(start),
+              note.control().document().pointAt(start + 6));
+    });
+
+    note.run(CommandId.LINK_TO_NOTE);
+    choose("Storks of the river");
+
+    HeadlessFx.waitUntil(
+        "text", () -> note.text().contains("Saw [[id:" + NEW + "][storks]] there."));
+    assertEquals(
+        ID + "#+title: Storks of the river\n", files.read(path("notes/storks-of-the-river.org")));
+    note.assertFile("* One\nSaw storks there.\n");
+  }
+
+  @Test
+  void withoutIdentifiersTheLinkHasThePathOfTheNote() {
+    files.write("notes/x.org", "#+title: Herons\n");
+    open("* One\nWords.\n", "[ids]\nlink_with_id = false\n");
+    note.edit("One");
+    HeadlessFx.run(() -> note.editor().moveTo(note.text().indexOf("Words")));
+    note.run(CommandId.LINK_TO_NOTE);
+    choose("her");
+    HeadlessFx.waitUntil("text", () -> note.text().contains("[[file:notes/x.org][Herons]]Words."));
+  }
+
+  @Test
+  void aNoteThatIsNotMadeIsNotLinked() {
+    open("* One\nWords.\n", "");
+    note.edit("One");
+    note.run(CommandId.LINK_TO_NOTE);
+    choose("Storks");
+    awaitQuestion("notes");
+    note.press("notes.folder.no");
+    HeadlessFx.awaitLayout(note.scene);
+    assertEquals("Words.\n", note.text());
+    assertFalse(Files.exists(path("notes")));
+  }
+
+  // --- What it looks like ----------------------------------------------------
+
+  @ParameterizedTest
+  @EnumSource(Messages.Language.class)
+  void theNotesAreReadable(Messages.Language language) {
+    String name = language.name().toLowerCase(Locale.ROOT);
+    files.write("notes/1.org", "#+title: Herons of the river\n");
+    files.write("notes/2.org", "#+title: Éclairs\n");
+    open("* One\n", "", language);
+    note.run(CommandId.OPEN_DAILY_NOTE);
+    awaitQuestion("journal");
+    HeadlessFx.awaitLayout(note.scene);
+    Snapshots.save("notes-folder-" + name, note.scene);
+    note.press("notes.folder.no");
+    note.run(CommandId.GO_TODAY);
+    note.awaitSaid("notes.day.none");
+    note.run(CommandId.NEW_NOTE);
+    sheet(".note-sheet", NewNoteSheet.class);
+    HeadlessFx.awaitLayout(note.scene);
+    Snapshots.save("notes-new-" + name, note.scene);
+    note.press("note.cancel");
+    Snapshots.save("notes-day-" + name, note.scene);
+    assertEquals(2, notes().size());
+  }
+
+  @Test
+  void nothingOpensForADayThatThePreferencesRefuse() {
+    open("* One\n", "[notes.daily]\ntemplate = [\"* {yyyy}\"]\n");
+    note.run(CommandId.OPEN_DAILY_NOTE);
+    HeadlessFx.waitUntil("refusal", () -> !note.banners().isEmpty());
+    assertEquals(Optional.empty(), NoteWindow.fx(() -> note.editor().passage()));
+  }
+}

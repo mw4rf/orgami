@@ -30,7 +30,7 @@ final class MenuBars {
     Menu file =
         menus.menu(
             "menu.file",
-            List.of(CommandId.CAPTURE, CommandId.CHOOSE_WORKSPACE),
+            List.of(CommandId.CAPTURE, CommandId.NEW_NOTE, CommandId.CHOOSE_WORKSPACE),
             List.of(CommandId.SAVE),
             List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG, CommandId.EXPORT_CALENDAR),
             List.of(CommandId.COPY_REPORT, CommandId.EXPORT_REPORT),
@@ -60,7 +60,8 @@ final class MenuBars {
                     CommandId.TAGS,
                     CommandId.ADD_NOTE,
                     CommandId.CAPTURE_HERE,
-                    CommandId.OPEN_IN_EDITOR),
+                    CommandId.OPEN_IN_EDITOR,
+                    CommandId.LINK_TO_NOTE),
                 List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL),
                 StructureActions.FILING,
                 StructureActions.PLACE,
@@ -91,7 +92,11 @@ final class MenuBars {
                     CommandId.SHOW_LAST_LIST),
                 List.of(CommandId.TOGGLE_CLOSED_ENTRIES),
                 List.of(CommandId.SHOW_REMINDERS),
-                List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
+                List.of(
+                    CommandId.GO_TODAY,
+                    CommandId.GO_BACK,
+                    CommandId.GO_FORWARD,
+                    CommandId.OPEN_DAILY_NOTE),
                 List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
                 List.of(
                     CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),

@@ -71,6 +71,7 @@ import orgami.store.Scheduler;
 import orgami.store.StartUp;
 import orgami.store.WakeUpSource;
 import orgami.store.Workspace;
+import orgami.store.WorkspaceFolder;
 import orgami.store.WorkspaceSettings;
 import orgami.store.WorkspaceSnapshot;
 import orgami.store.WriteCoordinator;
@@ -357,6 +358,18 @@ public final class Session implements AutoCloseable {
     Consumer<ReportOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
     if (!post(() -> exportReportNow(file, replace, content, end))) {
       end.accept(new ReportOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
+    }
+  }
+
+  /**
+   * Creates a folder that the preferences name and that is missing, once the user has agreed.
+   *
+   * @param done called on the JavaFX Application Thread with the end, whatever it is
+   */
+  public void createFolder(Path folder, Consumer<FolderOutcome> done) {
+    Consumer<FolderOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
+    if (!post(() -> createFolderNow(folder, end))) {
+      end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
     }
   }
 
@@ -1014,18 +1027,65 @@ public final class Session implements AutoCloseable {
     return new CalendarOutcome.NotStarted(CalendarOutcome.Reason.DEFECT);
   }
 
-  // --- Reports ----------------------------------------------------------------
+  // --- Reports and folders ----------------------------------------------------
+
+  /** What keeps orgami from writing something else than an Org file. */
+  private Optional<ReportOutcome.Reason> obstacle() {
+    return opened == null || opened.shown == null
+        ? Optional.of(ReportOutcome.Reason.CLOSED)
+        : !opened.writes || latest.hasInvalidPreferences()
+            ? Optional.of(ReportOutcome.Reason.INVALID_PREFERENCES)
+            : opened.preferences.safety().dryRun()
+                ? Optional.of(ReportOutcome.Reason.DRY_RUN)
+                : Optional.empty();
+  }
+
+  private void createFolderNow(Path folder, Consumer<FolderOutcome> end) {
+    Optional<ReportOutcome.Reason> obstacle = obstacle();
+    if (obstacle.isPresent()) {
+      end.accept(new FolderOutcome.NotStarted(obstacle.get()));
+      return;
+    }
+    List<Path> roots = opened.workspace.settings().roots();
+    writer.besides(
+        () -> {
+          CompletableFuture<FolderOutcome> made;
+          try {
+            made = CompletableFuture.supplyAsync(() -> makeFolder(folder, roots), writes);
+          } catch (RejectedExecutionException e) {
+            end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
+            return CompletableFuture.completedFuture(null);
+          }
+          return made.handle((outcome, failure) -> {
+            if (failure != null) {
+              // The message of an exception may hold a path.
+              Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+              LOG.error("The folder was not created: {0}", LogValue.type(cause));
+            }
+            end.accept(
+                failure == null
+                    ? outcome
+                    : new FolderOutcome.NotStarted(ReportOutcome.Reason.DEFECT));
+            return null;
+          });
+        },
+        () -> end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.SYNCHRONISING)));
+  }
+
+  private FolderOutcome makeFolder(Path folder, List<Path> roots) {
+    if (isOwn(folder.resolve("x"))) {
+      return new FolderOutcome.NotStarted(ReportOutcome.Reason.OWN_FOLDER);
+    }
+    return switch (new WorkspaceFolder(roots).create(folder)) {
+      case WorkspaceFolder.Outcome.Present _ -> new FolderOutcome.Present(folder);
+      case WorkspaceFolder.Outcome.Refused(var reason) -> new FolderOutcome.Refused(reason);
+      case WorkspaceFolder.Outcome.Failed _ -> new FolderOutcome.Failed();
+    };
+  }
 
   private void exportReportNow(
       Path file, boolean replace, byte[] content, Consumer<ReportOutcome> end) {
-    Optional<ReportOutcome.Reason> obstacle =
-        opened == null || opened.shown == null
-            ? Optional.of(ReportOutcome.Reason.CLOSED)
-            : !opened.writes || latest.hasInvalidPreferences()
-                ? Optional.of(ReportOutcome.Reason.INVALID_PREFERENCES)
-                : opened.preferences.safety().dryRun()
-                    ? Optional.of(ReportOutcome.Reason.DRY_RUN)
-                    : Optional.empty();
+    Optional<ReportOutcome.Reason> obstacle = obstacle();
     if (obstacle.isPresent()) {
       end.accept(new ReportOutcome.NotStarted(obstacle.get()));
       return;

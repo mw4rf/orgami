@@ -83,6 +83,13 @@ public final class WorkspaceContent {
     return problems;
   }
 
+  /** Whether a file is an archive. */
+  public boolean isArchive(Path file) {
+    FileSnapshot known = files.get(file);
+    return known != null
+        && known.readOnlyReasons().stream().anyMatch(ReadOnlyReason.Archive.class::isInstance);
+  }
+
   /** Returns the index of every file that could be read as an Org file, archives included. */
   public WorkspaceIndex index() {
     return index;

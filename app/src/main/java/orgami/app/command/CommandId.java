@@ -58,6 +58,9 @@ public enum CommandId {
   INSERT_DRAWER(""),
   INSERT_LINK("Cmd-L"),
   FOLLOW_LINK("Cmd-Shift-O"),
+  LINK_TO_NOTE(""),
+  NEW_NOTE(""),
+  OPEN_DAILY_NOTE(""),
   INSERT_PROPERTIES(""),
   INSERT_ROW(""),
   DELETE_ROW(""),
@@ -116,6 +119,7 @@ public enum CommandId {
   public boolean isOptional() {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
+      case LINK_TO_NOTE, NEW_NOTE, OPEN_DAILY_NOTE -> true;
       default -> false;
     };
   }

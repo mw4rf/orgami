@@ -28,6 +28,7 @@ import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.Facet;
+import orgami.engine.notes.Notes;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
@@ -88,6 +89,7 @@ public record SidebarModel(List<SidebarItem> sections) {
     List<SidebarItem> sections = new ArrayList<>();
     maker.add(sections, Section.VIEWS, "sidebar.views", maker.views());
     maker.add(sections, Section.FILES, "sidebar.files", maker.files());
+    maker.add(sections, Section.NOTES, "sidebar.notes", maker.notes());
     maker.add(
         sections,
         Section.CATEGORIES,
@@ -148,6 +150,18 @@ public record SidebarModel(List<SidebarItem> sections) {
               items.add(new SidebarItem(key.apply(name), name, messages.whole(count))));
       items.sort(Comparator.comparing(SidebarItem::label, BY_NAME));
       return items;
+    }
+
+    /** In the order of the engine: without regard to letter case and accents. */
+    private List<SidebarItem> notes() {
+      WorkspaceContent content = state.content();
+      return Notes.list(
+              content.index(),
+              Notes.folders(content.roots(), state.preferences().notes()),
+              content::isArchive)
+          .stream()
+          .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), note.title(), ""))
+          .toList();
     }
 
     // --- Files ---------------------------------------------------------------

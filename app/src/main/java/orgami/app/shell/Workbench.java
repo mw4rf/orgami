@@ -20,6 +20,8 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import orgami.app.calendar.Period;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
@@ -51,6 +53,7 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.views.CalendarPage;
+import orgami.app.views.DayNotePane;
 import orgami.app.views.DayView;
 import orgami.app.views.DiagnosticsPage;
 import orgami.app.views.InspectorPane;
@@ -176,6 +179,11 @@ public final class Workbench {
   private final ReportActions reports;
   private final LinkActions links;
   private final BacklinkActions backlinks;
+  private final NotebookActions notebook;
+  private final DayNotePane dayNote;
+
+  /** The list, below the note of the day when it is that of a day. */
+  private final VBox listPage;
 
   private SessionState state;
   private Place place = new Start();
@@ -240,8 +248,14 @@ public final class Workbench {
     notes.editor().setLinks(links);
     this.backlinks = new BacklinkActions(background, messages, links.workspace(), this::goTo);
     actions.inspector().setBacklinks(backlinks.ofEntry(), backlinks.ofFile());
+    this.notebook =
+        new NotebookActions(
+            window, session, background, messages, actions, links, ready, noteOpener());
+    this.dayNote = new DayNotePane(background, messages, notebook::openDay);
     RowIntent.Handler handler = this::handle;
     this.list = new ListPage(background, messages, handler);
+    this.listPage = new VBox(dayNote, list.node());
+    VBox.setVgrow(list.node(), Priority.ALWAYS);
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
     this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
@@ -531,13 +545,92 @@ public final class Workbench {
                 }));
   }
 
+  private NotebookActions.Opener noteOpener() {
+    return new NotebookActions.Opener() {
+      @Override
+      public void open(Path file) {
+        openWhole(file);
+      }
+
+      @Override
+      public void open(EntryInfo entry) {
+        leaveNote(() ->
+            CaptureForm.follow(new SelectedEntry(entry), state.content())
+                .ifPresent(now -> {
+                  goTo(now.info());
+                  edit(Passage.subtree(now));
+                }));
+      }
+    };
+  }
+
+  /** Opens a file in the editor, once what is typed there is saved. */
+  private void openWhole(Path file) {
+    leaveNote(() -> {
+      openFile(file);
+      state
+          .content()
+          .outline(file)
+          .map(Passage::wholeFile)
+          .ifPresentOrElse(this::edit, () -> refuse(messages.text("notes.not-read")));
+    });
+  }
+
+  private void refuse(String text) {
+    var subject = new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text);
+    window.banners().show(new Banner(Banner.Tone.REFUSAL, subject, text, "", List.of()));
+  }
+
+  /** The notes and the notes of days. */
+  NotebookActions notebook() {
+    return notebook;
+  }
+
+  /** The note of the day that is shown. */
+  DayNotePane dayNote() {
+    return dayNote;
+  }
+
   private void listLinks() {
     backlinks.show(selected.get(), file.get());
   }
 
   // --- The note editor -------------------------------------------------------
 
+  /**
+   * Links the text that is edited to a note. For an entry that is selected elsewhere, its text is
+   * opened first, and the link goes to the end of it: the user sees it there, and saves it.
+   */
+  private void linkToNote() {
+    if (editing.get()) {
+      notes.editor().insertLink(notebook::link);
+      return;
+    }
+    actions.whenSettled(
+        selected.get().getFirst(),
+        entry ->
+            CaptureForm.follow(entry, state.content())
+                .map(Passage::section)
+                .ifPresent(section -> {
+                  edit(section);
+                  notes.editor().moveTo(notes.editor().text().length());
+                  notes.editor().insertLink(notebook::link);
+                }));
+  }
+
   private void implementEditor(Commands commands) {
+    commands.on(
+        CommandId.LINK_TO_NOTE,
+        this::linkToNote,
+        actions
+            .available()
+            .and(ready)
+            .and(
+                Bindings.createBooleanBinding(
+                    () -> editing.get() ? notes.editor().isWritable() : selected.get().size() == 1,
+                    selected,
+                    editing)),
+        messages.text("palette.reason.no-entry"));
     commands.on(
         CommandId.OPEN_IN_EDITOR,
         () -> {
@@ -604,9 +697,7 @@ public final class Workbench {
                                   .filter(one -> one.file() == now.file()))));
       if (file.isEmpty() || entry.isPresent() != target.entry().isPresent()) {
         showPage();
-        String text = messages.text("editor.link.gone");
-        var subject = new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text);
-        window.banners().show(new Banner(Banner.Tone.REFUSAL, subject, text, "", List.of()));
+        refuse(messages.text("editor.link.gone"));
         return;
       }
       if (entry.isPresent()) {
@@ -771,7 +862,7 @@ public final class Workbench {
       return;
     }
     List<EntryRow> rows =
-        shown == list.node()
+        shown == listPage
             ? list.list().selectedRows()
             : shown == outline.node()
                 ? outline.outline().selectedRows()
@@ -794,8 +885,7 @@ public final class Workbench {
   boolean isComplete() {
     return state.phase() instanceof Ready
         && sidebarReady
-        && (shown == list.node()
-                && list.list().statusProperty().get() == AgendaListView.Status.READY
+        && (shown == listPage && list.list().statusProperty().get() == AgendaListView.Status.READY
             || shown == calendar.node()
                 && calendar.statusProperty().get() == CalendarPage.Status.READY
             || shown == outline.node()
@@ -1100,6 +1190,7 @@ public final class Workbench {
     switch (key) {
       case SidebarItem.View(String name) -> go(new View(name));
       case SidebarItem.OrgFile(Path path, _) -> go(new File(path));
+      case SidebarItem.Note(Path path) -> openWhole(path);
       case SidebarItem.BadFolder _ -> go(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
       case SidebarItem.Tag(String name) -> narrow(filter.toggleTag(name));
@@ -1242,7 +1333,7 @@ public final class Workbench {
   }
 
   private void focusContent() {
-    if (shown == list.node()) {
+    if (shown == listPage) {
       list.list().requestFocus();
     } else if (shown == outline.node()) {
       outline.outline().list().requestFocus();
@@ -1261,6 +1352,7 @@ public final class Workbench {
 
   private void showPage() {
     pageSlot.cancel();
+    dayNote.show(place instanceof Day(LocalDate day) ? Optional.of(day) : Optional.empty(), state);
     if (keepsNote() && !(state.phase() instanceof Ready)) {
       // The files are read again; the text waits for them.
       return;
@@ -1320,7 +1412,7 @@ public final class Workbench {
         lastList = place;
         lastPage = place;
         list.show(DayView.request(day, filter, state));
-        show(filtered(new DateWords(messages, state.today()).title(day)), list.node());
+        show(filtered(new DateWords(messages, state.today()).title(day)), listPage);
       }
       case Calendar _ -> {
         lastPage = place;
@@ -1367,7 +1459,7 @@ public final class Workbench {
     lastPage = place;
     window.shownProperty().set(Optional.of(new WindowState.ShownView(view.name())));
     list.show(ListPage.Request.of(view, filter, state));
-    show(filtered(ViewNames.of(view, state.preferences(), messages)), list.node());
+    show(filtered(ViewNames.of(view, state.preferences(), messages)), listPage);
   }
 
   private String filtered(String title) {
@@ -1406,7 +1498,7 @@ public final class Workbench {
       shown = node;
       window.showContent(title, kind, node);
     }
-    listed.set(node == list.node());
+    listed.set(node == listPage);
     searching.set(node == search.node());
     editing.set(node == notes.node());
     outlined.set(node == outline.node() && outline.outline().isVisible());
@@ -1422,6 +1514,7 @@ public final class Workbench {
         case Day(LocalDate chosen) -> day = chosen;
         case Calendar _ -> day = calendar.date();
         case File(Path path) -> {
+          keys.add(new SidebarItem.Note(path));
           for (boolean writable : new boolean[] {true, false}) {
             keys.add(new SidebarItem.OrgFile(path, writable));
           }
@@ -1431,7 +1524,8 @@ public final class Workbench {
                 .content()
                 .problems()
                 .forEach(problem -> keys.add(new SidebarItem.BadFolder(problem.path())));
-        case Start _, Found _, Search _, Editing _, Diagnostics _ -> {}
+        case Editing _ -> notes.file().map(SidebarItem.Note::new).ifPresent(keys::add);
+        case Start _, Found _, Search _, Diagnostics _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

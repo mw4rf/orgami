@@ -34,8 +34,9 @@ public final class LinkSheet extends VBox {
    * A place to link to.
    *
    * @param note where it is
+   * @param candidate nothing for a new place, which is made if it is chosen
    */
-  public record Row(String name, String note, Candidate candidate) {
+  public record Row(String name, String note, Optional<Candidate> candidate) {
     private String spoken() {
       return note.isEmpty() ? name : name + ", " + note;
     }
@@ -43,20 +44,22 @@ public final class LinkSheet extends VBox {
     /** Describes nothing of the content (plan/TESTING.md §7). */
     @Override
     public String toString() {
-      return "Row[" + candidate + "]";
+      return "Row[new=" + candidate.isEmpty() + "]";
     }
   }
 
   /**
    * What the user has chosen.
    *
+   * @param candidate nothing for a new place
+   * @param typed what was looked for: the name of a new place
    * @param shown the text of the link; blank for the name of the place
    */
-  public record Choice(Candidate candidate, String shown) {
+  public record Choice(Optional<Candidate> candidate, String typed, String shown) {
     /** Describes nothing of the content (plan/TESTING.md §7). */
     @Override
     public String toString() {
-      return "Choice[" + candidate + "]";
+      return "Choice[new=" + candidate.isEmpty() + "]";
     }
   }
 
@@ -85,22 +88,42 @@ public final class LinkSheet extends VBox {
    */
   public LinkSheet(
       Messages messages, String selected, Search search, Consumer<Optional<Choice>> answer) {
+    this(
+        messages,
+        messages.text("link.sheet.title"),
+        messages.text("link.sheet.prompt"),
+        selected,
+        search,
+        answer);
+  }
+
+  /**
+   * @param title the question
+   * @param prompt what to type
+   */
+  public LinkSheet(
+      Messages messages,
+      String title,
+      String prompt,
+      String selected,
+      Search search,
+      Consumer<Optional<Choice>> answer) {
     this.messages = messages;
     this.search = search;
     this.answer = answer;
     getStyleClass().addAll("sheet", "link-sheet");
     setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
-    Label heading = new Label(messages.text("link.sheet.title"));
+    Label heading = new Label(title);
     heading.getStyleClass().add("sheet-title");
     heading.setWrapText(true);
-    field.setPromptText(messages.text("link.sheet.prompt"));
-    field.setAccessibleText(messages.text("link.sheet.prompt"));
+    field.setPromptText(prompt);
+    field.setAccessibleText(prompt);
     field.textProperty().addListener((_, _, _) -> find());
 
     none.getStyleClass().add("palette-none");
     none.setWrapText(true);
     list.getStyleClass().addAll("palette-list", "place-list");
-    list.setAccessibleText(messages.text("link.sheet.title"));
+    list.setAccessibleText(title);
     list.setPlaceholder(none);
     list.setFocusTraversable(false);
     list.setCellFactory(_ -> new Cell());
@@ -217,7 +240,7 @@ public final class LinkSheet extends VBox {
     }
     Row row = list.getSelectionModel().getSelectedItem();
     if (row != null) {
-      answer(Optional.of(new Choice(row.candidate(), shown.getText())));
+      answer(Optional.of(new Choice(row.candidate(), field.getText().strip(), shown.getText())));
     }
   }
 
