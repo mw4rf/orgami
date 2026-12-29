@@ -1,0 +1,6 @@
+capture sheet | TextArea.text-area.text-input in .capture-field | only Control-Tab leaves it
+date popover | Button.button.icon-button in .month-header | not reached by the Tab key
+date popover | Days.month-days in .mini-month | not reached by the Tab key
+editor | EditorControl.org-editor in .note-page | only Control-Tab leaves it
+note sheet | TextArea.text-area.text-input in .sheet | only Control-Tab leaves it
+outline | EntryRowNode | its menu does not open with a key

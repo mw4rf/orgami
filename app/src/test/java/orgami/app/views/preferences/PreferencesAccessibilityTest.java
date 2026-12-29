@@ -1,0 +1,54 @@
+package orgami.app.views.preferences;
+
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import javafx.scene.Scene;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import orgami.app.command.Commands;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.AccessibilityAudit;
+import orgami.app.testing.AccessibilityBaseline;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.TestWorkspace;
+
+/** The window of the preferences, as {@code AccessibilityTest} does for the main one. */
+@ExtendWith(HeadlessFx.class)
+class PreferencesAccessibilityTest {
+  @TempDir private Path directory;
+
+  @Test
+  void nothingIsWorseThanRecorded() {
+    AccessibilityAudit audit = new AccessibilityAudit();
+    Messages messages = Messages.load(Language.ENGLISH);
+    try (TestWorkspace files = new TestWorkspace(directory)) {
+      files.withDemo();
+      Session session = files.session(Optional.empty());
+      session.start();
+      TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+      PreferencesWindow window =
+          HeadlessFx.call(() ->
+              new PreferencesWindow(
+                  session, messages, new Commands(messages, Map.of()), (_, _, _, _) -> {}));
+      HeadlessFx.run(window::show);
+      HeadlessFx.show(window.stage(), 860, 900);
+      Scene scene = HeadlessFx.call(window.stage()::getScene);
+      for (Panes pane : Panes.values()) {
+        String name = "preferences " + pane.name().toLowerCase(Locale.ROOT);
+        HeadlessFx.run(() -> window.select(pane));
+        HeadlessFx.awaitLayout(scene);
+        HeadlessFx.run(() -> audit.readNames(name, scene.getRoot()));
+        audit.measure(name, scene, scene::getRoot);
+        audit.walk(name, scene, scene::getRoot);
+        HeadlessFx.waitUntil("written", window::isIdle);
+      }
+    }
+    AccessibilityBaseline.check("preferences", audit);
+  }
+}
