@@ -1,0 +1,226 @@
+package orgami.app.calendar;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import javafx.css.PseudoClass;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Region;
+import orgami.app.calendar.DayArrangement.Lane;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.engine.view.AgendaItem;
+
+/**
+ * A day of a month: its number, and under it a chip for each entry as long as there is room, the
+ * last line being "+N" if there is not. It shows one day after another, and keeps its chips.
+ */
+final class MonthCell extends Region {
+  private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
+  private static final PseudoClass OUTSIDE = PseudoClass.getPseudoClass("outside");
+  private static final PseudoClass CURSOR = PseudoClass.getPseudoClass("cursor");
+  private static final double GAP = 2;
+
+  private final Messages messages;
+  private final Label number = new Label();
+  private final List<EntryChip> chips = new ArrayList<>();
+  private final MoreMark more;
+
+  private MonthDay day;
+  private Lane lane = new Lane(List.of(), List.of());
+  private String shortNumber = "";
+  private String longNumber = "";
+  private double lineHeight;
+
+  /** The place of the day among all the days and entries, for a screen reader. */
+  private int position;
+
+  private boolean cursor;
+  private int bindings;
+
+  MonthCell(Messages messages) {
+    this.messages = messages;
+    this.more = new MoreMark(messages);
+    getStyleClass().add("month-cell");
+    number.getStyleClass().add("cell-number");
+    number.setManaged(false);
+    number.setMouseTransparent(true);
+    more.setVisible(false);
+    setAccessibleRole(AccessibleRole.LIST_ITEM);
+    setAccessibleRoleDescription(messages.text("months.day.role"));
+    // Placed by the grid, and a layout root: a change inside does not lay out the grid.
+    setManaged(false);
+    getChildren().addAll(number, more);
+  }
+
+  /** Returns the height of what is above the entries. */
+  double numberHeight() {
+    return Math.ceil(number.getFont().getSize() * 1.36) + 6;
+  }
+
+  MonthDay day() {
+    return day;
+  }
+
+  void show(MonthDay value, MonthGridModel model) {
+    day = value;
+    Texts texts = Texts.of(value, model, messages);
+    shortNumber = texts.number();
+    longNumber = texts.withMonth();
+    number.setText(shortNumber);
+    pseudoClassStateChanged(TODAY, value.date().equals(model.today()));
+    pseudoClassStateChanged(OUTSIDE, !model.isInMonth(value.date()));
+    setAccessibleText(texts.name());
+    requestLayout();
+  }
+
+  private record Texts(String number, String withMonth, String name) {
+    static Texts of(MonthDay day, MonthGridModel model, Messages messages) {
+      String number = Integer.toString(day.date().getDayOfMonth());
+      return new Texts(
+          number,
+          // Where a month begins, the number alone does not say which one.
+          day.date().getDayOfMonth() == 1
+              ? messages.text(
+                  "date.short",
+                  messages.text("date.first"),
+                  messages.text("month.short." + day.date().getMonthValue()))
+              : number,
+          messages.text(
+              "calendar.day.name",
+              new DateWords(messages, model.today()).title(day.date()),
+              day.items().isEmpty()
+                  ? messages.text("calendar.day.empty")
+                  : messages.count("count.entries", day.items().size())));
+    }
+  }
+
+  /**
+   * Gives a chip to the entries for which there is room. A chip that shows the same already is not
+   * written again.
+   *
+   * @param lines 1 or more
+   * @param first the position of the day; its entries follow
+   * @param styled whether the CSS pass is over: the chips that get another text now would be drawn
+   *     once with the styles of the one before
+   */
+  void fill(int lines, int index, int first, boolean styled) {
+    lane = Lane.of(day.items(), lines);
+    position = first;
+    for (int i = 0; i < lane.shown().size(); i++) {
+      GridItem item = lane.shown().get(i);
+      DayArrangement.Place place =
+          item.reason().kind() == AgendaItem.Kind.DEADLINE
+              ? DayArrangement.Place.DEADLINES
+              : DayArrangement.Place.ALL_DAY;
+      boolean added = i == chips.size();
+      if (added) {
+        EntryChip chip = new EntryChip(messages, true);
+        chips.add(chip);
+        getChildren().add(chip);
+      }
+      EntryChip chip = chips.get(i);
+      if (!added && chip.looksLike(item, place, false, false)) {
+        chip.replace(item);
+      } else {
+        chip.show(item, place, false, false);
+        bindings++;
+        if (styled) {
+          chip.applyCss();
+        }
+      }
+      chip.setVisible(true);
+    }
+    for (int i = lane.shown().size(); i < chips.size(); i++) {
+      chips.get(i).setVisible(false);
+    }
+    more.setVisible(!lane.hidden().isEmpty());
+    if (!lane.hidden().isEmpty()) {
+      more.show(index, lane.hidden());
+    }
+    requestLayout();
+  }
+
+  void setLineHeight(double value) {
+    if (lineHeight != value) {
+      lineHeight = value;
+      requestLayout();
+    }
+  }
+
+  /** Returns how many times a chip was given another text so far. */
+  int bindings() {
+    return bindings;
+  }
+
+  /** Returns how many chips and marks there are, the day itself left out. */
+  int stops() {
+    return lane.lines();
+  }
+
+  /** Returns which line shows or hides an entry, or -1. */
+  int lineOf(GridItem item) {
+    int line = lane.shown().indexOf(item);
+    return line < 0 && lane.hidden().contains(item) ? lane.shown().size() : line;
+  }
+
+  /** Returns where the cursor is when it is on a line. */
+  GridCursor cursorAt(int line) {
+    boolean hidden = line >= lane.shown().size();
+    GridItem item = hidden ? lane.hidden().getFirst() : lane.shown().get(line);
+    return new GridCursor(Optional.of(day.date()), Optional.of(item), hidden);
+  }
+
+  boolean isMore(int line) {
+    return line == lane.shown().size();
+  }
+
+  /** Returns the chip or the "+N" of a line; the day itself for -1. */
+  Node nodeAt(int line) {
+    return line < 0 ? this : isMore(line) ? more : chips.get(line);
+  }
+
+  /** Marks what the cursor is on, if it is on this day. */
+  void mark(GridCursor value) {
+    boolean here = day != null && value.day().filter(day.date()::equals).isPresent();
+    int line = here ? value.item().map(this::lineOf).orElse(-1) : -1;
+    for (int i = 0; i < lane.shown().size(); i++) {
+      chips.get(i).mark(i == line, position + 1 + i);
+    }
+    more.mark(here && line == lane.shown().size(), position + 1 + lane.shown().size());
+    boolean onDay = here && line < 0;
+    if (cursor != onDay) {
+      cursor = onDay;
+      pseudoClassStateChanged(CURSOR, onDay);
+      notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED);
+    }
+  }
+
+  @Override
+  protected void layoutChildren() {
+    double top = numberHeight();
+    double room = getWidth() - 2 * GAP - 1;
+    number.setText(longNumber);
+    if (Math.ceil(number.prefWidth(-1)) > room) {
+      number.setText(shortNumber);
+    }
+    number.resizeRelocate(1 + GAP, 2, Math.min(room, Math.ceil(number.prefWidth(-1))), top - 4);
+    double chipWidth = Math.max(0, room);
+    for (int i = 0; i < lane.shown().size(); i++) {
+      chips.get(i).place(1 + GAP, top + i * lineHeight, chipWidth, lineHeight - 2);
+    }
+    more.resizeRelocate(1 + GAP, top + lane.shown().size() * lineHeight, chipWidth, lineHeight - 2);
+  }
+
+  @Override
+  public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    return switch (attribute) {
+      case INDEX -> position;
+      case SELECTED -> cursor;
+      default -> super.queryAccessibleAttribute(attribute, parameters);
+    };
+  }
+}

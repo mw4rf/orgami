@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.calendar.layout.DayPart;
 import orgami.app.calendar.layout.TimedOccurrence;
@@ -14,22 +13,14 @@ import orgami.app.model.AgendaList;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.ListItem.KeywordMark;
-import orgami.app.model.ListItem.PriorityLabel;
-import orgami.app.model.ListItem.TagMark;
 import orgami.app.model.ViewRows;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
-import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences;
-import orgami.engine.preferences.AgendaPreferences.NamedSpan;
 import orgami.engine.preferences.Preferences;
-import orgami.engine.preferences.ViewPreferences;
-import orgami.engine.preferences.ViewPreferences.NamedGroup;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
-import orgami.engine.view.ViewEvaluator;
 import orgami.engine.view.ViewResult;
 
 /**
@@ -82,16 +73,13 @@ public record TimeGridRequest(
   /** Computes what the grid shows. Not on the JavaFX Application Thread. */
   public TimeGridModel evaluate(Messages messages, EntryColors colors) {
     Background.requireBackground();
+    // One day more on each side: what goes over midnight may begin or end there.
     ViewResult result =
-        new ViewEvaluator(preferences, this::around)
-            .evaluate(filter.in(view(), preferences), files, today);
+        CalendarItems.ask(
+            first.minusDays(1), first.plusDays(days), filter, preferences, files, agenda, today);
     // Without groups and titles, there is a line for each row of the result, in the same order.
     AgendaList list = new ViewRows(preferences, messages, today).of(result);
-    List<AgendaItem> reasons =
-        result.blocks().getFirst().groups().stream()
-            .flatMap(group -> group.rows().stream())
-            .map(row -> row.item().orElseThrow())
-            .toList();
+    List<AgendaItem> reasons = CalendarItems.reasons(result);
     AgendaPreferences hours = preferences.agenda();
     Sorter sorter = new Sorter(messages, colors, hours.defaultEventMinutes(), reasons);
     for (int i = 0; i < reasons.size(); i++) {
@@ -105,30 +93,6 @@ public record TimeGridRequest(
         today);
   }
 
-  /**
-   * The view asks for the lines of today; these days answer. There is one more on each side: what
-   * goes over midnight may begin or end there.
-   */
-  private List<AgendaItem> around(
-      List<FileOutline> all, LocalDate from, LocalDate to, LocalDate now) {
-    return agenda.items(all, first.minusDays(1), first.plusDays(days), now);
-  }
-
-  private static ViewPreferences view() {
-    return new ViewPreferences(
-        "time grid",
-        Optional.empty(),
-        List.of(
-            new ViewPreferences.Block(
-                "",
-                "",
-                Optional.of(NamedSpan.DAY),
-                NamedGroup.NONE,
-                List.of(),
-                List.of(),
-                Optional.empty())));
-  }
-
   /** Describes the period only. */
   @Override
   public String toString() {
@@ -138,7 +102,7 @@ public record TimeGridRequest(
   /** Puts the lines of the agenda in the lanes. */
   private final class Sorter {
     private final Messages messages;
-    private final EntryColors colors;
+    private final CalendarItems items;
     private final int defaultLength;
     private final List<AgendaItem> reasons;
     private final DateWords words;
@@ -148,7 +112,7 @@ public record TimeGridRequest(
 
     Sorter(Messages messages, EntryColors colors, int defaultLength, List<AgendaItem> reasons) {
       this.messages = messages;
-      this.colors = colors;
+      this.items = new CalendarItems(messages, colors, today);
       this.defaultLength = defaultLength;
       this.reasons = reasons;
       this.words = new DateWords(messages, today);
@@ -237,17 +201,19 @@ public record TimeGridRequest(
               reason.time().orElseThrow().start(), Optional.of(last.time().orElseThrow().start()));
       timed.add(
           TimedOccurrence.between(
-              item(rank, row, reason, time, Optional.empty()), start(reason), start(last)));
+              items.item(rank, row, reason, time, time, Optional.empty()),
+              start(reason),
+              start(last)));
     }
 
     private void addTimed(int rank, EntryRow row, AgendaItem reason) {
-      TimeOfDay time = reason.time().orElseThrow();
+      String time = items.time(reason);
       LocalDateTime start = start(reason);
       timed.add(
           new TimedOccurrence<>(
-              item(rank, row, reason, time(reason), Optional.empty()),
+              items.item(rank, row, reason, time, time, Optional.empty()),
               start,
-              time.minutes().map(start::plusMinutes)));
+              reason.time().orElseThrow().minutes().map(start::plusMinutes)));
     }
 
     /**
@@ -269,39 +235,10 @@ public record TimeGridRequest(
       if (day < 0 || day >= days) {
         return;
       }
-      String time =
-          Stream.concat(
-                  reason.time().map(_ -> time(reason)).stream(),
-                  reason.part().stream()
-                      .map(part -> messages.text("calendar.part", part.day(), part.days())))
-              .collect(Collectors.joining(" "));
+      String time = items.withPart(reason.time().map(_ -> items.time(reason)).orElse(""), reason);
       String lead =
           messages.text(lane == deadlines ? "calendar.item.deadline" : "calendar.item.all-day");
-      lane.get(day).add(item(rank, row, reason, time, Optional.of(lead)));
-    }
-
-    private String time(AgendaItem reason) {
-      TimeOfDay time = reason.time().orElseThrow();
-      return words.time(time.start(), time.end());
-    }
-
-    /** Says the day of the item, and not the date written, which may be that of another repeat. */
-    private GridItem item(
-        int rank, EntryRow row, AgendaItem reason, String time, Optional<String> lane) {
-      String description =
-          Stream.of(
-                  row.keyword().map(KeywordMark::word).stream(),
-                  row.priority().map(PriorityLabel::text).stream(),
-                  Stream.of(row.plainTitle()),
-                  lane.stream(),
-                  Stream.of(words.full(reason.day().orElseThrow())),
-                  Stream.of(time),
-                  row.tags().stream().map(TagMark::name),
-                  row.category().stream())
-              .flatMap(texts -> texts)
-              .filter(text -> !text.isEmpty())
-              .collect(Collectors.joining(", "));
-      return new GridItem(rank, row, reason, colors.of(row.entry()), time, description);
+      lane.get(day).add(items.item(rank, row, reason, time, time, Optional.of(lead)));
     }
   }
 }

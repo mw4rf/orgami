@@ -37,6 +37,9 @@ final class EntryChip extends Region {
 
   private final Messages messages;
 
+  /** Whether the time comes first and stays, where the place of the chip does not say it. */
+  private final boolean timeFirst;
+
   /** A node of its own, so that the stylesheet can make the colour pale with an opacity. */
   private final Region background = part("chip-background");
 
@@ -58,7 +61,12 @@ final class EntryChip extends Region {
   private int index;
 
   EntryChip(Messages messages) {
+    this(messages, false);
+  }
+
+  EntryChip(Messages messages, boolean timeFirst) {
     this.messages = messages;
+    this.timeFirst = timeFirst;
     getStyleClass().add("entry-chip");
     setAccessibleRole(AccessibleRole.LIST_ITEM);
     // Placed by the grid, and a layout root: a change inside does not lay out the grid.
@@ -182,24 +190,30 @@ final class EntryChip extends Region {
     double x = LEFT;
     double end = LEFT + Math.max(0, room);
     double line = title.lineHeight();
+    double timeWidth = time.wantedWidth();
+    if (timeFirst && timeWidth > 0) {
+      time.resizeRelocate(x, top, Math.min(timeWidth, end - x), height);
+      x += timeWidth + GAP;
+    }
     double keywordWidth = keyword.wantedWidth();
-    boolean withKeyword = keywordWidth > 0 && room - keywordWidth - GAP > 4 * line;
+    boolean withKeyword = keywordWidth > 0 && end - x - keywordWidth - GAP > 4 * line;
     keyword.setVisible(withKeyword);
     if (withKeyword) {
       keyword.resizeRelocate(x, top, keywordWidth, height);
       x += keywordWidth + GAP;
     }
-    double timeWidth = time.wantedWidth();
     boolean withTime =
-        timeWidth > 0 && end - x - timeWidth - GAP >= Math.min(title.wantedWidth(), 8 * line);
+        timeWidth > 0
+            && (timeFirst || end - x - timeWidth - GAP >= Math.min(title.wantedWidth(), 8 * line));
     time.setVisible(withTime);
-    if (withTime) {
+    if (withTime && !timeFirst) {
       time.resizeRelocate(end - timeWidth, top, timeWidth, height);
       end -= timeWidth + GAP;
     }
     title.setWrapText(false);
     title.setAlignment(Pos.CENTER_LEFT);
-    title.setVisible(end - x > line / 2);
+    // After a time, less than a few letters is only an ellipsis.
+    title.setVisible(end - x > (timeFirst && timeWidth > 0 ? 2 * line : line / 2));
     title.resizeRelocate(x, top, Math.max(0, end - x), height);
   }
 

@@ -1,0 +1,224 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.value.ObservableValue;
+import javafx.css.CssMetaData;
+import javafx.css.Styleable;
+import javafx.css.StyleableProperty;
+import javafx.css.StyleablePropertyFactory;
+import javafx.scene.AccessibleRole;
+import javafx.scene.control.Control;
+import javafx.scene.control.Skin;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.model.EntryMatches;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.RowIntent;
+
+/**
+ * A month as six weeks (plan/UI.md §5). It shows a {@link MonthGridModel}, remembers where the user
+ * is, and hands what the user asks for to a {@link RowIntent.Handler}, as {@link TimeGridView}
+ * does; it changes nothing by itself.
+ *
+ * <p>Keys: the arrows go by day and by week, Home and End to the ends of the week, with Command to
+ * those of the month, Page Up and Down to the same day of the month before or after. Enter goes
+ * from a day to its first entry; there Up and Down go through the entries, Enter opens one, or the
+ * list of the day on a "+N", and Escape goes back to the day.
+ *
+ * <p>The height of an entry comes from the stylesheet: {@code -og-lane-height}.
+ */
+public final class MonthGridView extends Control {
+  private static final StyleablePropertyFactory<MonthGridView> FACTORY =
+      new StyleablePropertyFactory<>(Control.getClassCssMetaData());
+
+  private final Messages messages;
+  private final ReadOnlyObjectWrapper<MonthGridModel> model =
+      new ReadOnlyObjectWrapper<>(this, "model", MonthGridModel.EMPTY);
+  private final ReadOnlyObjectWrapper<GridCursor> cursor =
+      new ReadOnlyObjectWrapper<>(this, "selection", GridCursor.NONE);
+  private final StyleableProperty<Number> laneHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "laneHeight", "-og-lane-height", view -> view.laneHeight, 22);
+  private RowIntent.Handler handler = intent -> {};
+  private Consumer<LocalDate> onOtherMonth = day -> {};
+
+  /** A day of another month, whose model has been asked for. */
+  private Optional<LocalDate> awaited = Optional.empty();
+
+  public MonthGridView(Messages messages) {
+    this.messages = messages;
+    getStyleClass().add("month-grid");
+    setAccessibleRole(AccessibleRole.LIST_VIEW);
+    setAccessibleHelp(messages.text("months.grid.help"));
+    setFocusTraversable(true);
+    describe();
+    // Density and text size may change while the grid is shown.
+    ((ObservableValue<?>) laneHeight).addListener((_, _, _) -> requestLayout());
+  }
+
+  /** Shows a month that is ready, made from the same files as the one it replaces. */
+  public void show(MonthGridModel value) {
+    show(value, EntryMatches.SAME_FILES);
+  }
+
+  /**
+   * Shows a month that is ready. The selected entry stays selected if it is still there. If the
+   * month is the one asked for with {@link #setOnOtherMonth}, the cursor is on the day asked for.
+   *
+   * @param matches says what the entries shown so far are in the new model
+   */
+  public void show(MonthGridModel value, EntryMatches matches) {
+    Optional<LocalDate> arrived = awaited.filter(value::isInMonth);
+    GridCursor moved =
+        arrived.map(GridCursor::on).orElseGet(() -> moved(cursor.get(), value, matches));
+    if (arrived.isPresent()) {
+      awaited = Optional.empty();
+    }
+    model.set(value);
+    cursor.set(moved);
+    describe();
+  }
+
+  /** The same day and entry, else the entry on another day, else the day alone. */
+  private static GridCursor moved(GridCursor before, MonthGridModel after, EntryMatches matches) {
+    Optional<MonthDay> sameDay =
+        before.day().map(after::indexOf).filter(index -> index >= 0).map(after.days()::get);
+    Optional<GridCursor> found =
+        before
+            .item()
+            .flatMap(item ->
+                matches
+                    .now(item.row().entry())
+                    .flatMap(entry ->
+                        Stream.concat(sameDay.stream(), after.days().stream())
+                            .flatMap(day -> find(day, row -> row.entry() == entry, item).stream())
+                            .findFirst()));
+    return found.or(() -> sameDay.map(day -> GridCursor.on(day.date()))).orElse(GridCursor.NONE);
+  }
+
+  /** Finds an item on a day, one that is there for the same reason if there are several. */
+  private static Optional<GridCursor> find(
+      MonthDay day, Predicate<EntryRow> condition, GridItem like) {
+    List<GridItem> found = day.items().stream().filter(item -> condition.test(item.row())).toList();
+    return found.stream()
+        .filter(item -> like != null && item.reason().kind() == like.reason().kind())
+        .findFirst()
+        .or(() -> found.stream().findFirst())
+        .map(item -> GridCursor.on(day.date(), item));
+  }
+
+  public ReadOnlyObjectProperty<MonthGridModel> modelProperty() {
+    return model.getReadOnlyProperty();
+  }
+
+  /** Where the user is. */
+  public ReadOnlyObjectProperty<GridCursor> selectionProperty() {
+    return cursor.getReadOnlyProperty();
+  }
+
+  void moveTo(GridCursor value) {
+    awaited = Optional.empty();
+    cursor.set(value);
+  }
+
+  /** Changes the cursor because what is shown has changed, and not because the user moves it. */
+  void follow(GridCursor value) {
+    cursor.set(value);
+  }
+
+  /** Goes to a day, for which another month is asked for if it is not one of the six weeks. */
+  void moveTo(LocalDate day) {
+    if (model.get().indexOf(day) >= 0) {
+      moveTo(GridCursor.on(day));
+    } else {
+      askFor(day);
+    }
+  }
+
+  /** Asks for the month of a day, also if the day is in sight. */
+  void askFor(LocalDate day) {
+    if (model.get().isInMonth(day)) {
+      moveTo(GridCursor.on(day));
+    } else {
+      awaited = Optional.of(day);
+      onOtherMonth.accept(day);
+    }
+  }
+
+  /** Returns the day from which the keyboard goes on: the one asked for if it is not there yet. */
+  Optional<LocalDate> from() {
+    return awaited.or(() -> cursor.get().day());
+  }
+
+  /** Selects the first entry that a condition accepts. */
+  public boolean select(Predicate<EntryRow> condition) {
+    Optional<GridCursor> found =
+        model.get().days().stream().flatMap(day -> find(day, condition, null).stream()).findFirst();
+    found.ifPresent(this::moveTo);
+    return found.isPresent();
+  }
+
+  /** Goes to a day, without an entry. Does nothing if it is not shown. */
+  public void goTo(LocalDate day) {
+    if (model.get().indexOf(day) >= 0) {
+      moveTo(GridCursor.on(day));
+    }
+  }
+
+  /** Returns the day at a place of the view, if there is one: where a drag would drop an entry. */
+  Optional<LocalDate> dayAt(double x, double y) {
+    return getSkin() instanceof MonthGridSkin skin ? skin.dayAt(x, y) : Optional.empty();
+  }
+
+  public void setHandler(RowIntent.Handler handler) {
+    this.handler = handler;
+  }
+
+  /**
+   * Sets what is told when the keyboard goes to a day of another month: the model of that month is
+   * then expected in {@link #show}, which puts the cursor on the day.
+   */
+  public void setOnOtherMonth(Consumer<LocalDate> action) {
+    onOtherMonth = action;
+  }
+
+  void emit(RowIntent intent) {
+    handler.handle(intent);
+  }
+
+  Messages messages() {
+    return messages;
+  }
+
+  private void describe() {
+    YearMonth month = model.get().month();
+    setAccessibleText(
+        model.get().days().isEmpty()
+            ? messages.text("calendar.grid.name.empty")
+            : messages.text(
+                "months.name", new DateWords(messages, model.get().today()).month(month)));
+  }
+
+  /** Whole pixels, so that lines stay sharp. */
+  double laneHeight() {
+    return Math.max(1, Math.round(laneHeight.getValue().doubleValue()));
+  }
+
+  @Override
+  protected Skin<?> createDefaultSkin() {
+    return new MonthGridSkin(this);
+  }
+
+  @Override
+  protected List<CssMetaData<? extends Styleable, ?>> getControlCssMetaData() {
+    return FACTORY.getCssMetaData();
+  }
+}

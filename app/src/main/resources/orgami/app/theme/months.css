@@ -1,0 +1,91 @@
+/*
+ * The month and the year, over calendar.css, whose chips they use. No colour is written here.
+ */
+
+.month-grid {
+    -og-lane-height: 1.692em;
+    -fx-background-color: -og-surface;
+}
+
+.compact .month-grid {
+    -og-lane-height: 1.538em;
+}
+
+.month-day-name, .week-number {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-faint;
+}
+
+/* ---- Days of a month --------------------------------------------------------------------- */
+
+/* The line is that of the cell above and of the one at the left */
+.month-cell {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 1px 0 0 1px;
+}
+
+.month-cell:outside {
+    -fx-background-color: -og-line, -og-window;
+}
+
+.cell-number {
+    -fx-text-fill: -og-text;
+    -fx-padding: 0 6px 0 6px;
+    -fx-background-radius: 6px;
+}
+
+.month-cell:outside > .cell-number {
+    -fx-text-fill: -og-text-faint;
+}
+
+.month-cell:today > .cell-number {
+    -fx-background-color: -og-accent;
+    -fx-text-fill: -og-text-on-accent;
+    -fx-font-weight: bold;
+}
+
+.month-cell:outside > .entry-chip > .chip-background {
+    -fx-opacity: 0.07;
+}
+
+.month-cell:outside > .entry-chip > .chip-title, .month-cell:outside > .entry-chip > .chip-time {
+    -fx-text-fill: -og-text-faint;
+}
+
+.month-cell:cursor {
+    -fx-background-color: -og-line, -og-selected-inactive;
+}
+
+.month-grid:focused .month-cell:cursor {
+    -fx-background-color: -og-line, -og-selected;
+}
+
+.month-grid:focus-visible .month-cell:cursor {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0, 2px;
+}
+
+/* ---- Entries of a month, as in the time grid --------------------------------------------- */
+
+.month-grid .entry-chip:selected > .chip-background {
+    -fx-opacity: 0.32;
+}
+
+.month-grid:focused .entry-chip:selected {
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.month-grid:focus-visible .entry-chip:selected {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+}
+
+.month-grid:focused .more-mark:selected {
+    -fx-background-color: -og-selected;
+}
+
+.month-grid:focus-visible .more-mark:selected {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: -1px, 1px;
+}

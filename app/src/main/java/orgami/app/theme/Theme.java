@@ -20,9 +20,12 @@ public final class Theme {
   /** Size of the text in pixels when the scale is 1. Every other size is relative to it. */
   static final double FONT_SIZE = 13;
 
-  /** The stylesheet that has the tokens, then that of the calendar, which uses them. */
+  /** The stylesheet that has the tokens, then those of the calendar, which use them. */
   private static final List<String> PATHS =
-      List.of("/orgami/app/theme/orgami.css", "/orgami/app/theme/calendar.css");
+      List.of(
+          "/orgami/app/theme/orgami.css",
+          "/orgami/app/theme/calendar.css",
+          "/orgami/app/theme/months.css");
 
   private Theme() {}
 

@@ -1,0 +1,104 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import orgami.app.i18n.Messages;
+import orgami.app.model.AgendaList;
+import orgami.app.model.Filter;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ViewRows;
+import orgami.app.session.SessionState;
+import orgami.app.work.Background;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.view.AgendaItem;
+import orgami.engine.view.AgendaSource;
+import orgami.engine.view.ViewResult;
+
+/**
+ * Asks for the six weeks of a month. Each day has the lines that the agenda of the engine gives for
+ * it, in its order: scheduled dates, deadlines, timestamps, and every range on each of its days.
+ * The reminders of today, the records of the log and the expressions of the diary are left out, as
+ * in the time grid.
+ *
+ * @param files those that contribute to calendars, in the order of the workspace
+ */
+public record MonthGridRequest(
+    YearMonth month,
+    Filter filter,
+    Preferences preferences,
+    List<FileOutline> files,
+    AgendaSource agenda,
+    LocalDate today) {
+  public MonthGridRequest {
+    files = List.copyOf(files);
+  }
+
+  /** Asks for a month of what a session has open. */
+  public static MonthGridRequest of(YearMonth month, Filter filter, SessionState state) {
+    return new MonthGridRequest(
+        month,
+        filter,
+        state.preferences(),
+        state.content().listedFiles(),
+        state.content().agenda(),
+        state.today());
+  }
+
+  /** Computes what the grid shows. Not on the JavaFX Application Thread. */
+  public MonthGridModel evaluate(Messages messages, EntryColors colors) {
+    Background.requireBackground();
+    LocalDate first =
+        month.atDay(1).with(TemporalAdjusters.previousOrSame(preferences.agenda().weekStart()));
+    int count = MonthGridModel.WEEKS * 7;
+    ViewResult result =
+        CalendarItems.ask(
+            first, first.plusDays(count - 1), filter, preferences, files, agenda, today);
+    // Without groups and titles, there is a line for each row of the result, in the same order.
+    AgendaList list = new ViewRows(preferences, messages, today).of(result);
+    List<AgendaItem> reasons = CalendarItems.reasons(result);
+    CalendarItems texts = new CalendarItems(messages, colors, today);
+    List<List<GridItem>> items =
+        Stream.<List<GridItem>>generate(ArrayList::new).limit(count).toList();
+    for (int i = 0; i < reasons.size(); i++) {
+      AgendaItem reason = reasons.get(i);
+      if (CalendarItems.isOnItsDay(reason)) {
+        int day = (int) (reason.day().orElseThrow().toEpochDay() - first.toEpochDay());
+        items.get(day).add(item(i, (EntryRow) list.items().get(i), reason, texts, messages));
+      }
+    }
+    List<MonthDay> days = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      days.add(new MonthDay(first.plusDays(i), items.get(i)));
+    }
+    return new MonthGridModel(month, days, list, today);
+  }
+
+  /** The chip has the time without its end, for which a day of a month has no room. */
+  private static GridItem item(
+      int rank, EntryRow row, AgendaItem reason, CalendarItems texts, Messages messages) {
+    boolean timed = reason.time().isPresent();
+    Optional<String> lead =
+        reason.kind() == AgendaItem.Kind.DEADLINE
+            ? Optional.of(messages.text("calendar.item.deadline"))
+            : timed ? Optional.empty() : Optional.of(messages.text("calendar.item.all-day"));
+    return texts.item(
+        rank,
+        row,
+        reason,
+        texts.withPart(timed ? texts.start(reason) : "", reason),
+        texts.withPart(timed ? texts.time(reason) : "", reason),
+        lead);
+  }
+
+  /** Describes the period only. */
+  @Override
+  public String toString() {
+    return "MonthGridRequest[month=" + month + "]";
+  }
+}

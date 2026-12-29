@@ -1,0 +1,65 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.scene.control.MenuItem;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.model.ListItem.KeywordMark;
+import orgami.engine.agenda.TimeOfDay;
+import orgami.engine.view.AgendaItem;
+
+/** The lines of the menu that lists the entries of a day. */
+final class EntryMenu {
+  /** Of a title: a menu is as wide as its longest line. */
+  private static final int LONGEST_TITLE = 60;
+
+  private EntryMenu() {}
+
+  /**
+   * @param chosen receives the entry of the line that the user chooses
+   */
+  static List<MenuItem> lines(List<GridItem> items, Messages messages, Consumer<GridItem> chosen) {
+    return items.stream().map(item -> line(item, messages, chosen)).toList();
+  }
+
+  /** There is room for the end of a time here. */
+  private static String time(GridItem item, Messages messages) {
+    Optional<TimeOfDay> range =
+        item.reason()
+            .time()
+            .filter(time -> time.end().isPresent() && item.reason().part().isEmpty());
+    return range
+        .map(time -> new DateWords(messages, LocalDate.EPOCH).time(time.start(), time.end()))
+        .orElseGet(item::time);
+  }
+
+  private static MenuItem line(GridItem item, Messages messages, Consumer<GridItem> chosen) {
+    String title = item.row().plainTitle();
+    if (title.codePointCount(0, title.length()) > LONGEST_TITLE) {
+      title = title.substring(0, title.offsetByCodePoints(0, LONGEST_TITLE)).strip() + "…";
+    }
+    // A menu has no frame around a deadline, so a word says it.
+    String deadline =
+        item.reason().kind() == AgendaItem.Kind.DEADLINE
+            ? messages.text("months.menu.deadline")
+            : "";
+    MenuItem line =
+        new MenuItem(
+            Stream.of(
+                    time(item, messages),
+                    deadline,
+                    item.row().keyword().map(KeywordMark::word).orElse(""),
+                    title)
+                .filter(text -> !text.isEmpty())
+                .collect(Collectors.joining("  ")));
+    // A title may contain an underscore, which is not a mnemonic.
+    line.setMnemonicParsing(false);
+    line.setOnAction(_ -> chosen.accept(item));
+    return line;
+  }
+}
