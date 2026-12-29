@@ -1,0 +1,13 @@
+Zero [1/1]
+- [X] zero [0/1]
+  - [ ] a
+* Walk [0/1]
+- [X] one [0/0]
+** TODO Run [/]
+:PROPERTIES:
+:COOKIE_DATA: todo
+:END:
+- [ ] two [/]
+* Plan [1/1]
+** DONE Swim
+- three [0/0]

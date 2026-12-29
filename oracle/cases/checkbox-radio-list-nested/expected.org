@@ -1,0 +1,6 @@
+* Walk
+- [-] One
+  #+attr_org: :radio t
+  - [X] Child
+  - [ ] Other
+- [X] Two

@@ -777,6 +777,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `cookie-recursive-from-below` | F17 | COOKIE_DATA recursive on the top entry, state changed two levels below: every level up to it is updated. |
 | `cookie-recursive-stops-at-owner` | F17 | The update stops at the entry that holds COOKIE_DATA. |
 | `cookie-unchanged-value-keeps-tags` | F17 | A cookie whose value does not change leaves the headline of the parent alone, badly aligned tags included. |
+| `cookie-command-items` | F17 | org-update-statistics-cookies on an entry with checkboxes: the cookies of the text and of the items too; no box changes. |
+| `cookie-command-all-items` | F17 | With a prefix argument, the cookies of all items and texts of the file, before the first headline too. |
 | `checkbox-check` | F18 | An empty box becomes [X]; there is no cookie. |
 | `checkbox-uncheck` | F18 | [X] becomes [ ]. |
 | `checkbox-partial-to-checked` | F18 | [-] becomes [X]. |
@@ -837,6 +839,35 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `checkbox-before-first-headline` | F18 | A list before the first headline, and a cookie there. |
 | `checkbox-list-indent-offset` | F18 | format.list_indent_offset = 2: toggling a box does not reindent the list. |
 | `checkbox-cookie-realigns-tags` | F18 | A cookie that changes length: the tags of the headline are realigned. |
+| `checkbox-lower-case-x-child` | F18 | [x] on a child counts in the cookies, not as done, and says nothing to the parent. |
+| `checkbox-spaces-after-bullet` | F18 | The bullet of an item whose box changes keeps one space after it; the other items are left as they are. |
+| `checkbox-add-box-counter` | F18 | Prefix C-u after the counter [@3]: no space is added after the box. |
+| `checkbox-add-box-empty-item` | F18 | Prefix C-u on an item without text. |
+| `checkbox-remove-box-spaces` | F18 | Prefix C-u with several spaces around the box. |
+| `checkbox-remove-box-counter` | F18 | Prefix C-u removes the box after the counter [@3]. |
+| `checkbox-remove-box-child` | F18 | Prefix C-u on a child: the parent follows the other children, and the cookies count one box less. |
+| `checkbox-ordered-nested` | F18 | ORDERED: unchecking a child unchecks every box after it, at any level, and the parent follows. |
+| `checkbox-ordered-only-child` | F18 | ORDERED: the only child of an item cannot be unchecked while a later box is checked, as its parent comes before it. |
+| `checkbox-ordered-nil` | F18 | ORDERED: nil does not block. |
+| `checkbox-radio-list-without-box` | F18 | In a radio list every item of the level gets a box, nested items keep theirs. |
+| `checkbox-radio-list-uncheck` | F18 | In a radio list the checked item is unchecked. |
+| `checkbox-radio-list-nested` | F18 | A radio list inside an item: the parent follows its children. |
+| `checkbox-radio-nil` | F18 | :radio nil: an ordinary list. |
+| `checkbox-cookie-in-markup` | F18 | A cookie in bold text, in the description of a link or in a footnote is updated; one in verbatim text or in the target of a link is not. |
+| `checkbox-cookie-in-table` | F18 | A cookie in the cell of a table is not updated. |
+| `checkbox-cookie-in-term` | F18 | A cookie in the term of a description item counts the children of the item. |
+| `checkbox-cookie-in-footnote` | F18 | A cookie in a footnote definition counts the boxes of the whole entry. |
+| `checkbox-cookie-in-containers` | F18 | A cookie in a drawer or in a block counts the boxes that are there; in a verse block there are none. |
+| `checkbox-cookie-of-item-with-block` | F18 | A list in a block of an item, before the other boxes of the list, hides them from the cookies. |
+| `checkbox-cookie-of-item-before-block` | F18 | A list in a block of an item, after the first box of the list, is not counted. |
+| `checkbox-cookie-of-grandparent` | F18 | The cookie of an item counts its children only, and not those of a child without box. |
+| `checkbox-cookie-recursive-items` | F18 | COOKIE_DATA recursive, in any letter case: the cookie of an item counts what is under it at every level. |
+| `checkbox-cookie-todo-items` | F18 | COOKIE_DATA todo: the cookies of the text and of the items are left alone too. |
+| `checkbox-without-box-stale-cookie` | F18 | On an item without box, the cookies of the entry are brought up to date, and a wrong parent box is corrected. |
+| `checkbox-cookie-same-value-realigns` | F18 | The tags of the headline are realigned also when its cookie is right. |
+| `checkbox-file-properties` | F18 | ORDERED and COOKIE_DATA of the drawer before the first headline. |
+| `checkbox-in-item-block` | F18 | A list in a block of an item: the item around the block does not follow it. |
+| `checkbox-on-headline-several-lists` | F18 | On the headline: every list follows, in blocks and drawers of the text too, but not in the drawers directly under the headline. |
 | `cut-middle` | F20 | Without blank lines: the entry with its children, nothing else. |
 | `cut-blank-lines` | F20 | Blank lines after the entry go with it, those before stay. |
 | `cut-last` | F20 | The last entry of a file: the blank line before it stays at the end of the file. |
