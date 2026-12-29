@@ -107,8 +107,12 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 
 ## 5. `app`
 
-- `shell`: application start, window, menus, key bindings, theming, localisation.
-- `model`: observable view models fed by `WorkspaceSnapshot`; no file access.
+- `shell`: application start, window, header, menus, status bar. `command`: registry of
+  commands and shortcuts (a command stays disabled until an action is attached). `i18n`:
+  texts and numbers, French and English. `theme`: stylesheet, icons, tints. `work`:
+  background work in slots where the latest request wins and results arrive on the FX thread.
+- `model`: immutable view models built in the background from the engine's results; no file
+  access, no node.
 - `views`: sidebar, lists, calendar views, inspector, editor, command palette, diagnostics,
   preferences.
 - `controls`: custom controls (`UI.md` §7).
@@ -174,7 +178,15 @@ machine:
 | Structured write, end to end | under 50 ms excluding durability flush |
 | Frame time while scrolling lists and calendar | 16 ms |
 
-Lists and the editor are virtualised. Calendar views render only visible days.
+Lists and the editor are virtualised. Calendar views render only visible days. Lists use
+their own recycled flow (`AgendaListSkin`), not `ListView`: heights depend only on the kind
+of line, so every position is known without a node; one node per visible line, hidden and
+never removed; the title of the group stays at the top. M5-T05, headless and on the software
+pipeline, FX-thread work only, 50,000 rows: median 0.4 to 1.0 ms and 95th percentile under
+2 ms at 47 px per pulse; with the whole viewport replaced at each pulse, median 2.4 to
+5.5 ms, 95th percentile up to 11 ms, 99th percentile and maximum sometimes over the budget
+(cause not looked for). Only the bound of 20 row nodes is asserted. To measure on a lit
+screen at M5-T12.
 
 From M0-T05 (JavaFX 27.0.1.1; to review at each JavaFX upgrade):
 

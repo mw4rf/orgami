@@ -205,8 +205,10 @@ Maven Central and checked against their published SHA-1: AtlantaFX (DEP-006) and
 (DEP-011). Ikonli, ControlsFX, jqwik, Error Prone and tomlj were not executed.
 
 ### DEP-006 — AtlantaFX
-Status: Approved (lead, 2026-12-28), after the trial below. It enters the build with the
-first task that uses it; its look on screen is still to be seen by the owner.
+Status: Approved (lead, 2026-12-28), after the trial below, but **not in the build**: at
+M5-T01 the theme was written over Modena, without it (no catalogue entry, no verification
+metadata, no module in rule A1). Adopting it later needs those three; its look on screen
+has never been seen by the owner.
 Coordinates and version: `io.github.mkpaz:atlantafx-base:3.0.0`, published 2026-09-24,
 962,595 bytes.
 Used by (module, package): `app`, theme package only.

@@ -62,7 +62,9 @@ itself work.
   **Tags** filter the current view.
 - **List view**: rows grouped by day, category, keyword or parent. A row shows the keyword
   badge, priority, title, tags, category, date information and typed properties chosen per
-  list. Rows are virtualised.
+  list. Rows are virtualised. When a list is narrow it leaves out the category first, then
+  the dates, then the columns from the last. Under a day title a row shows the kind of its
+  date and its time, not the day again.
 - **Outline view**: the hierarchy of one file, foldable, honouring `#+STARTUP:` folding.
 - **Search** (`Cmd-F`, `Cmd-K` for the palette): text plus the query language (as built at
   M2-T09). Conditions side by side or joined by `and` must all hold; `or` binds less, `not`
@@ -179,6 +181,9 @@ A mode indicator shows the Vim mode. The limits of each profile are documented.
 - An optional user stylesheet is loaded after the theme; the style classes of entries,
   keywords, tags and calendar elements are documented and stable.
 - Colours for keywords, tags and categories come from preferences, with accessible defaults.
+- As built (M5-T01): the theme is orgami's own stylesheet over Modena (`theme/orgami.css`);
+  no base library is in the build (DEP-006). Colours are `-og-*` tokens defined for both
+  appearances at the top of the stylesheet; no colour is written elsewhere (tested).
 
 ## 10. States to design explicitly
 
@@ -209,6 +214,14 @@ running or failed; no results.
 | `Cmd-Z`, `Cmd-Shift-Z` | Undo, redo |
 | `Cmd-E` | Open in editor |
 | `Cmd-,` | Preferences |
+| `Cmd-O` | Choose the folder |
+| `Cmd-W`, `Cmd-Q`, `Cmd-M` | Close the window, quit, minimise |
+| `Cmd-Alt-Left`, `Cmd-Alt-Right` | Back, forward |
+| `Cmd-Alt-S`, `Cmd-Alt-I` | Show or hide the sidebar, the inspector |
+| `Ctrl-Cmd-F` | Full screen |
+
+The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
+`show-week`). A shortcut needs a modifier unless it is a function key.
 
 ## 13. Presence while running (DEC-033)
 

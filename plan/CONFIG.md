@@ -409,5 +409,9 @@ in the TOML, not a diagnostic of a file. Diagnostics never modify files.
 - Errors beyond the type of each key: an iCalendar output ending in `.org` or
   `.org_archive`; a backup limit below 1; a keyword or a property declared twice (properties
   compare without case); a shortcut key longer than one character; no workspace root.
-- `day_names` other than `en` need locale data that the runtime image may lack: checked at
-  M4, when timestamps are first written.
+- `day_names` other than `en` need locale data that the runtime image lacks
+  (`jdk.localedata`): without it, operations that write a date refuse
+  (`DAY_NAMES_MISSING`). The sample preferences use `en`. To settle at M9 (packaging).
+- `color` is red, orange, yellow, green, teal, blue, purple, pink, brown or gray (synonyms:
+  grey, gold, amber, cyan, turquoise, violet, magenta), which follow the light and dark
+  appearance, or any CSS colour, which does not. Anything else gives the default.
