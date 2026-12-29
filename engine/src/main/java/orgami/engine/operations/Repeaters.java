@@ -309,9 +309,13 @@ final class Repeaters {
   /**
    * Refuses a planning line of which Org and orgami would not see the same items: a word that is
    * not in capitals (plan/DECISIONS.md, DEC-038), a kind that is there twice, a repeater that is in
-   * no single date. Refuses a repeater in a caption too.
+   * no single date. Refuses a repeater in a caption too, and one on the line of half a block.
    */
   private void requireUsualPlaces() {
+    Part own = Part.of(plan.document(), index);
+    stamps.keySet().stream()
+        .filter(place -> plan.isLoneDelimiter(own, place.start()))
+        .forEach(place -> plan.refuse(Refusal.TIMESTAMP_NOT_MOVABLE, place.start()));
     captions.forEach(place -> plan.refuse(Refusal.UNUSUAL_TIMESTAMP, place.start()));
     if (entry.planning().isEmpty()) {
       return;

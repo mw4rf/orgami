@@ -111,6 +111,16 @@ class RepeatingTest {
     assertRefused(Refusal.INVALID_DATE, scheduled("<9999-12-31 Fri +1w>"));
   }
 
+  /** The gate wants the line that opens a block alone unchanged. */
+  @Test
+  void refusesARepeaterOnHalfABlock() {
+    assertRefused(
+        Refusal.TIMESTAMP_NOT_MOVABLE, "* TODO a\n#+begin_example <2024-02-27 Tue +1w>\ntext\n");
+    assertRefused(
+        Refusal.TIMESTAMP_NOT_MOVABLE,
+        scheduled("<2024-02-27 Tue +1w>") + "#+begin_example <2024-02-27 Tue +1w>\n");
+  }
+
   @Test
   void refusesAnUnusualPlanningLine() {
     assertRefused(Refusal.UNUSUAL_PLANNING_LINE, "* TODO a\nscheduled: <2024-02-27 Tue +1w>\n");
