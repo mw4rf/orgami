@@ -220,7 +220,11 @@ form 2.
   operation name, file path, fingerprints before and after, and the inverse replacements.
   The journal contains file text; it stays local and is never logged or transmitted.
 - **Undo** is a new transaction applying the inverse replacements. It passes the same gate,
-  and additionally requires the affected region to still equal the "after" text.
+  and additionally requires the whole file to still equal the "after" content (M3-T07;
+  stricter than the region alone, which M4-T12 may relax to). The undo of a creation is
+  refused: the application deletes no Org file. An undo that would bring back mixed line
+  endings into a file that has become homogeneous is refused by G5. Redo is the undo of the
+  undo.
 - **Recovery at startup**: for each `begin` without `commit`, compare the file with the
   recorded fingerprints. Equal to "before": the write did not happen; record `abort`. Equal to
   the intended "after": record `commit`. Anything else: an external change intervened; report
@@ -229,9 +233,22 @@ form 2.
   of the same file is on record, the content it started from is compared instead of the
   present one. A file that cannot be read or flushed gives no conclusion. An external change
   stays open and is reported at each startup until the user's decision is recorded.
-- Open after M3-T09, given to M3-T07: journal segments are never removed yet; nothing stops
-  a second running instance from recovering over a live transaction (an instance lock in the
-  application directory is needed); retention is implemented but nothing calls it.
+- **Session** (M3-T07): an instance lock (`instance-<10 digits>.lock`: process and start
+  time; one machine only) is taken before the recovery; without it nothing is written.
+  Backups and journal segments are pruned at start and once a day after a write. Segments go
+  oldest first, when older than `backup_keep_days` or beyond 64 MiB in total, never from the
+  first one that holds a transaction without completion or a half-done pair; the size cap
+  can therefore remove recent undo history.
+- The journal also records `unconfirmed` (replaced, not confirmed) and `pair settled` (the
+  user has dealt with a half-done pair).
+- **The coordinator** runs one transaction at a time for the whole workspace, in the order
+  of submission, always from the file as read from disk (S6), never from a displayed
+  snapshot. There is no automatic retry after a change on disk (§10). A new file is created
+  empty and exclusively, then replaced like any other; a crash may leave it empty, which
+  recovery records as "not written". The second member of a pair runs only if the first is
+  committed; between the two the text exists twice, never zero times, and the half-done pair
+  is reported at each start until the user settles it. The policy on other writers (§7) is
+  asked after the gate and before the backup. A dry run writes nothing at all.
 - A "Restore from backup" command lists vault entries with a diff against the current file.
 
 ## 9. Read-only conditions (S12)

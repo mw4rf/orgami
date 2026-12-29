@@ -57,9 +57,15 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   Immutable. A new snapshot replaces the previous one atomically.
 - `WorkspaceSnapshot`: immutable map of all file snapshots plus derived indices handed to
   it by the engine. This is what the UI reads.
-- `WriteCoordinator`: the single writer (SAFETY S11). API:
-  `submit(file, EntryRef, Operation) -> CompletableFuture<WriteResult>` and
-  `dryRun(...) -> Diff`.
+- `WriteCoordinator`: the single writer (SAFETY S11). `submit(WriteRequest) ->
+  CompletableFuture<WriteResult>`, `dryRun(WriteRequest) -> CompletableFuture<Preview>`,
+  `create`, `submitPair`, `undo`, `undoPair`, `started`, `settle`, `shutDown`. A
+  `WriteRequest` has a name, a file, a target (entry, whole file, new file) and an
+  `Operation`: `plan(Base(file, text, entry)) -> Change(EditPlan) | NoChange | Refused(key)`,
+  which must be pure (a pair plans its second member twice). `WritePolicy` may warn or
+  refuse (DEC-030).
+- `EntryRef` and its resolution (`SAFETY.md` §5): `capture`, `resolve(Document) -> Found |
+  NOT_FOUND | DUPLICATE_ID | AMBIGUOUS_PATH | CONTENT_CHANGED`, `encode`, `parse`.
 - `Gate`: checks G1 to G8 (`SAFETY.md` §4). No knowledge of individual operations.
 - `FileOps`: the only interface that touches the file system (read, stat, real path, read link, is
   writable, list, create, create directory, append, set permissions, force, force directory,
@@ -85,7 +91,6 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   views; the agenda comes in through `AgendaSource`).
 - `operations`: one class per operation of `FIDELITY.md`, each a pure function returning an
   `EditPlan`.
-- `EntryRef` and its resolution (`SAFETY.md` §5).
 - `index`: the meaning of each entry (state, priority, own and inherited tags, category,
   properties), ID index, tag and keyword indices, backlinks; rebuilt file by file.
 - `agenda`: occurrence computation (scheduled, deadline with warning period, plain
@@ -208,6 +213,7 @@ both fingerprints and the inverse edits). A new segment starts with each session
 ## 10. Error handling
 
 - `org-core` has no checked failure: parsing is total; formatting helpers validate arguments.
-- `store` returns typed results: `Committed`, `Refused(reason)`, `Conflict`, `ReadOnly`,
-  `IoFailure`. Exceptions do not cross the coordinator boundary.
+- `store` returns typed results: `Written`, `NoChange`, `Refused(reasons)`, `ChangedOnDisk`,
+  `ReplacedNotConfirmed`, `RecoveryPending`; a pair gives `Done`, `NothingDone` or
+  `HalfDone`. Exceptions do not cross the coordinator boundary.
 - The UI shows every refusal with the reason and the affected file; nothing fails silently.

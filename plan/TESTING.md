@@ -114,7 +114,9 @@ Purpose: establish what Emacs writes, instead of guessing.
   tests enumerates a scenario against an invariant; the coordinator's tests reuse it.
 - **Crash matrix**: for each step of the transaction (`SAFETY.md` §3) and each failure mode,
   assert that the target file equals the old or the new content, that recovery classifies
-  the situation correctly, and that no temp file survives recovery.
+  the situation correctly, and that no temp file survives recovery. `SessionTest` applies it
+  to a whole session of the coordinator: a write, a creation and a pair, one failure at most
+  per run, followed by the recovery of the next session.
 - **Interleaving**: a scripted external writer modifies, replaces, deletes or locks the file
   between every pair of steps; assert no lost update and a correct typed result.
 - **Gate**: each check G1 to G8 has tests with plans that are wrong in exactly one way.

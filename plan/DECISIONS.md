@@ -593,5 +593,12 @@ single list; the documents named hold the detail.
     start, demotion of an empty headline. The blank lines that capture deletes are followed
     as Emacs writes them. `FIDELITY.md`.
 
+21. **The coordinator**: one queue for the whole workspace; no automatic retry after a
+    change on disk; undo requires the whole file to equal what the write left; the undo of a
+    creation is refused; journal segments are pruned by age and beyond 64 MiB. `SAFETY.md` §8.
+22. **Emacs locks**: a lock whose process is gone counts for nothing; an auto-save file
+    newer than the file warns and never refuses; orgami takes no lock of its own.
+    `SAFETY.md` §7.
+
 Later decisions of the run are appended here with the next number.
 
