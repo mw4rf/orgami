@@ -1,6 +1,7 @@
 package orgami.app.write;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
 import orgami.engine.operations.NewEntry.PlannedDate;
@@ -18,7 +19,24 @@ import orgami.orgcore.timestamp.Repeater;
  * @param delay the warning period of a deadline, the delay of a scheduled date
  */
 public record DateDraft(
-    LocalDate day, Wanted<Times> time, Wanted<Repeater> repeater, Wanted<Delay> delay) {
+    LocalDate day,
+    Optional<Shift> shift,
+    Wanted<Times> time,
+    Wanted<Repeater> repeater,
+    Wanted<Delay> delay) {
+  /**
+   * How far a date goes from where it is, later or earlier.
+   *
+   * @param amount below zero for earlier
+   * @param unit days, weeks, months or years
+   */
+  public record Shift(int amount, ChronoUnit unit) {
+    /** Returns the new day; past the end of a month, the last day of it. */
+    public LocalDate from(LocalDate day) {
+      return day.plus(amount, unit);
+    }
+  }
+
   /** A time, or a range that may go past midnight, to 25:00. */
   public record Times(ClockTime start, Optional<ClockTime> end) {
     /** Returns those of a date, if it has any. */
@@ -50,10 +68,27 @@ public record DateDraft(
     }
   }
 
+  /** Makes a draft of one day for all. */
+  public DateDraft(
+      LocalDate day, Wanted<Times> time, Wanted<Repeater> repeater, Wanted<Delay> delay) {
+    this(day, Optional.empty(), time, repeater, delay);
+  }
+
+  /** Returns the same with each date moved from where it is, and not on one day. */
+  public DateDraft moving(Shift by) {
+    return new DateDraft(day, Optional.of(by), time, repeater, delay);
+  }
+
+  /** Returns the same on a day. */
+  DateDraft at(LocalDate value) {
+    return new DateDraft(value, time, repeater, delay);
+  }
+
   /**
    * @throws IllegalArgumentException if Org cannot write the year
    */
   public DateDraft {
+    Objects.requireNonNull(shift);
     Objects.requireNonNull(time);
     Objects.requireNonNull(repeater);
     Objects.requireNonNull(delay);

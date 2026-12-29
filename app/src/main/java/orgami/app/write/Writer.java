@@ -6,10 +6,14 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
@@ -25,6 +29,11 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import orgami.app.write.Capture.Ready;
 import orgami.app.write.Capture.Rehearsal;
 import orgami.app.write.Change.Answers;
+import orgami.app.write.EachEntry.Answered;
+import orgami.app.write.EachEntry.Done;
+import orgami.app.write.EachEntry.Left;
+import orgami.app.write.EachEntry.Possible;
+import orgami.app.write.EachEntry.Sifted;
 import orgami.app.write.Outcome.Blocked;
 import orgami.app.write.Outcome.Finished;
 import orgami.app.write.Outcome.GivenUp;
@@ -41,7 +50,6 @@ import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.engine.write.OperationRequests.Pair;
-import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
 import orgami.store.BackupComparison;
 import orgami.store.BackupList;
@@ -81,6 +89,9 @@ public final class Writer {
   private static final int MAX_INCIDENTS = 50;
 
   private static final Concern UNDO = Concern.ofFile("undo");
+
+  /** The text that says why an entry was not tried any more. */
+  private static final String NOT_TRIED = "not-tried";
 
   /** The part of the session that writes needs. */
   public interface Host {
@@ -142,19 +153,13 @@ public final class Writer {
    */
   private record Waiting(Consumer<WriteCoordinator> work, Runnable closed) {}
 
-  /** Changes that were asked for together. */
-  private static final class Batch {
-    private final Deque<Change> changes = new ArrayDeque<>();
+  /** What a change was asked for with. */
+  private static final class Asked {
     private Target target;
     private final int history;
-    private final Consumer<List<Outcome>> done;
-    private final List<Outcome> outcomes = new ArrayList<>();
+    private final Consumer<Outcome> done;
 
-    /** Its writes, in the order in which they were made. */
-    private final List<UndoToken> written = new ArrayList<>();
-
-    Batch(List<Change> changes, Target target, int history, Consumer<List<Outcome>> done) {
-      this.changes.addAll(changes);
+    Asked(Target target, int history, Consumer<Outcome> done) {
       this.target = target;
       this.history = history;
       this.done = done;
@@ -298,32 +303,21 @@ public final class Writer {
     }
   }
 
-  /** Makes a change. */
-  public void submit(Change change, Consumer<Outcome> done) {
-    submit(List.of(change), outcomes -> done.accept(outcomes.getLast()));
-  }
-
   /**
-   * Makes changes one after the other, one write for each. The first one that is not made ends it,
-   * unless the user has only said no for its entry.
+   * Makes a change of one entry, with the questions that it has.
    *
-   * @param done receives what became of those that were tried
+   * @param done receives what became of it
    */
-  public void submit(List<Change> changes, Consumer<List<Outcome>> done) {
-    if (changes.isEmpty()) {
-      done.accept(List.of());
-      return;
-    }
-    List<Change> ordered = inTextOrder(changes);
+  public void submit(Change change, Consumer<Outcome> done) {
     host.post(() -> {
       if (target.isEmpty()) {
-        Outcome closed = new Blocked(changes.getFirst().entry().path(), Obstacle.CLOSED);
-        tell(closed, concern(changes.getFirst()));
-        Platform.runLater(() -> done.accept(List.of(closed)));
+        Outcome closed = new Blocked(change.entry().path(), Obstacle.CLOSED);
+        tell(closed, concern(change));
+        Platform.runLater(() -> done.accept(closed));
         return;
       }
       running++;
-      next(new Batch(ordered, target.get(), history, done));
+      prepare(new Asked(target.get(), history, done), change, Answers.NONE);
     });
   }
 
@@ -454,19 +448,9 @@ public final class Writer {
       boolean asks;
       try {
         OperationRequests requests = target.get().requests();
-        Answers answers = Answers.NONE;
-        Operation operation = change.operation().apply(answers);
-        Optional<Question> question =
-            requests.question(operation, change.entry().file(), change.entry().place());
-        asks = question.isPresent();
-        if (question.filter(Question.MANY_REPETITIONS::equals).isPresent()) {
-          answers = answers.goingFar();
-          operation = change.operation().apply(answers);
-          question = requests.question(operation, change.entry().file(), change.entry().place());
-        }
-        if (question.isPresent()) {
-          operation = change.operation().apply(answers.with(new NoteInput.Text("")));
-        }
+        Set<Question> questions = EnumSet.noneOf(Question.class);
+        Operation operation = assumed(requests, change, questions);
+        asks = !questions.isEmpty();
         request =
             requests.onEntry(
                 operation, file, change.entry().reference(Change.changesIdentifier(operation)));
@@ -483,6 +467,30 @@ public final class Writer {
                           () -> done.accept(new Rehearsed(request.name(), file, preview), asks))),
           () -> Platform.runLater(() -> done.accept(new Blocked(file, Obstacle.CLOSED), false)));
     });
+  }
+
+  /**
+   * Returns the operation of a change as if the user agreed to everything and wrote an empty note.
+   *
+   * @param questions receives what the user will be asked
+   */
+  private static Operation assumed(
+      OperationRequests requests, Change change, Set<Question> questions) {
+    Answers answers = Answers.NONE;
+    Operation operation = change.operation().apply(answers);
+    Optional<Question> question =
+        requests.question(operation, change.entry().file(), change.entry().place());
+    if (question.filter(Question.MANY_REPETITIONS::equals).isPresent()) {
+      questions.add(question.get());
+      answers = answers.goingFar();
+      operation = change.operation().apply(answers);
+      question = requests.question(operation, change.entry().file(), change.entry().place());
+    }
+    if (question.isPresent()) {
+      questions.add(question.get());
+      operation = change.operation().apply(answers.with(new NoteInput.Text("")));
+    }
+    return operation;
   }
 
   private static WriteRequest request(OperationRequests requests, Capture capture) {
@@ -929,9 +937,21 @@ public final class Writer {
     private final Map<Path, Document> written = new HashMap<>();
     private final List<Unit> units = new ArrayList<>();
     private final List<Finished> writes = new ArrayList<>();
+
+    /** For a command that leaves entries out: what each part does to which. */
+    private final Map<Part, List<Answered>> steps = new IdentityHashMap<>();
+
+    private final List<Left> leftOut = new ArrayList<>();
     private String operation = "";
     private int entries;
     private int made;
+    private boolean isUndoable;
+
+    /** Says of the entries of a part that they are as they were. */
+    void leaveOut(Part part, Outcome why) {
+      steps.get(part).forEach(step -> leftOut.add(new Left(step.entry(), why)));
+      left.remove(part);
+    }
 
     Parts(List<Part> parts, boolean overriding, Target target, int history) {
       this.left = new ArrayDeque<>(parts);
@@ -1054,9 +1074,14 @@ public final class Writer {
                     next.run();
                   }
                   case WriteResult.NoChange _ -> next.run();
-                  default ->
+                  default -> {
+                    if (parts.steps.containsKey(part)) {
+                      leaveOut(open, parts, part, finished(first, result), over);
+                    } else {
                       stop.accept(
                           new PairOutcome.NotMade(finished(first, result), Optional.empty()));
+                    }
+                  }
                 }
               }));
       return;
@@ -1108,9 +1133,301 @@ public final class Writer {
             }));
   }
 
+  // --- One change for each of several entries -------------------------------
+
+  /**
+   * Says which changes of several entries can be made, and what they ask, without writing anything:
+   * as if the user agreed to everything and left every note empty. Like {@link #rehearse}, it is no
+   * change on its way.
+   *
+   * @param overriding whether the user has decided against the advice of the policy
+   * @param done called once
+   */
+  public void sift(List<Change> changes, boolean overriding, Consumer<Sifted> done) {
+    host.post(() -> {
+      Consumer<Obstacle> refused =
+          why ->
+              Platform.runLater(() ->
+                  done.accept(
+                      new Sifted(
+                          List.of(),
+                          changes.stream()
+                              .map(change ->
+                                  new Left(change.entry(), new Blocked(change.entry().path(), why)))
+                              .toList())));
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        refused.accept(blocked.get());
+        return;
+      }
+      OperationRequests requests = target.get().requests();
+      Map<Answered, Possible> ready = new IdentityHashMap<>();
+      List<Left> left = new ArrayList<>();
+      Map<Path, List<Answered>> files = new LinkedHashMap<>();
+      for (Change change : inTextOrder(changes)) {
+        SelectedEntry entry = change.entry();
+        try {
+          Set<Question> questions = EnumSet.noneOf(Question.class);
+          Answered step = new Answered(entry, assumed(requests, change, questions));
+          ready.put(step, new Possible(change, questions));
+          files.computeIfAbsent(entry.path(), _ -> new ArrayList<>()).add(step);
+        } catch (RuntimeException e) {
+          left.add(new Left(entry, defect(entry.path(), e)));
+        }
+      }
+      whenOpen(
+          open -> {
+            CompletableFuture<List<Kept>> all = CompletableFuture.completedFuture(List.of());
+            for (List<Answered> steps : files.values()) {
+              all =
+                  all.thenCombine(
+                      sift(open, requests, steps, overriding),
+                      (before, one) -> Stream.concat(before.stream(), Stream.of(one)).toList());
+            }
+            all.thenAccept(kept ->
+                Platform.runLater(() ->
+                    done.accept(
+                        new Sifted(
+                            kept.stream()
+                                .flatMap(one -> one.steps().stream())
+                                .map(ready::get)
+                                .toList(),
+                            Stream.concat(
+                                    left.stream(),
+                                    kept.stream().flatMap(one -> one.left().stream()))
+                                .toList()))));
+          },
+          () -> refused.accept(Obstacle.CLOSED));
+    });
+  }
+
+  /**
+   * What can be made of the changes of one file.
+   *
+   * @param preview what those that can be do together; empty if there is none
+   */
+  private record Kept(List<Answered> steps, List<Left> left, Optional<Rehearsed> preview) {}
+
+  /** Tries all the changes of a file at once, and one by one only if that is not possible. */
+  private static CompletableFuture<Kept> sift(
+      WriteCoordinator open, OperationRequests requests, List<Answered> steps, boolean overriding) {
+    WriteRequest request;
+    try {
+      request = StructureChanges.request(requests, steps);
+    } catch (RuntimeException e) {
+      return CompletableFuture.completedFuture(
+          new Kept(
+              List.of(),
+              left(steps, defect(steps.getFirst().entry().path(), e)),
+              Optional.empty()));
+    }
+    WriteRequest wanted = overriding ? request.overridingPolicy() : request;
+    return open.dryRun(wanted)
+        .thenCompose(preview -> {
+          Rehearsed rehearsed = rehearsed(wanted, preview);
+          List<Finished> refusals = refusals(List.of(wanted), List.of(rehearsed));
+          if (refusals.isEmpty()) {
+            return CompletableFuture.completedFuture(
+                new Kept(steps, List.of(), Optional.of(rehearsed)));
+          }
+          Finished why = refusals.getFirst();
+          if (steps.size() == 1 || !isAboutEntries(why)) {
+            return CompletableFuture.completedFuture(
+                new Kept(List.of(), left(steps, why), Optional.empty()));
+          }
+          CompletableFuture<List<Kept>> each = CompletableFuture.completedFuture(List.of());
+          for (Answered step : steps) {
+            each =
+                each.thenCombine(
+                    sift(open, requests, List.of(step), overriding),
+                    (before, one) -> Stream.concat(before.stream(), Stream.of(one)).toList());
+          }
+          return each.thenCompose(all -> {
+            List<Answered> kept = all.stream().flatMap(one -> one.steps().stream()).toList();
+            List<Left> left = all.stream().flatMap(one -> one.left().stream()).toList();
+            if (kept.isEmpty() || left.isEmpty()) {
+              // Alone each could be changed, and together they cannot.
+              return CompletableFuture.completedFuture(
+                  new Kept(List.of(), left.isEmpty() ? left(steps, why) : left, Optional.empty()));
+            }
+            return sift(open, requests, kept, overriding)
+                .thenApply(rest ->
+                    new Kept(
+                        rest.steps(),
+                        Stream.concat(left.stream(), rest.left().stream()).toList(),
+                        rest.preview()));
+          });
+        });
+  }
+
+  private static List<Left> left(List<Answered> steps, Outcome why) {
+    return steps.stream().map(step -> new Left(step.entry(), why)).toList();
+  }
+
+  /** Whether another entry of the same file may fare better than the one that was refused. */
+  private static boolean isAboutEntries(Finished refused) {
+    return refused.result() instanceof WriteResult.Refused(List<Refusal> reasons)
+        && reasons.stream()
+            .anyMatch(reason ->
+                switch (reason) {
+                  case Refusal.ByOperation _,
+                      Refusal.EntryNotResolved _,
+                      Refusal.ByGate _,
+                      Refusal.PlanDoesNotFit _,
+                      Refusal.WouldBeReadOnly _,
+                      Refusal.Defect _ ->
+                      true;
+                  default -> false;
+                });
+  }
+
+  /**
+   * Makes the changes of several entries, one write for each file, which are undone together. An
+   * entry that cannot be changed is left out, and the others are written: nothing is tried first,
+   * as {@link #sift} has done it. Each file that is refused is looked at again entry by entry.
+   *
+   * @param steps at least one
+   * @param overriding whether the user has decided against the advice of the policy
+   * @param done called once, after the state of the session that has the changes
+   */
+  public void submitEach(List<Answered> steps, boolean overriding, Consumer<Done> done) {
+    host.post(() -> {
+      running++;
+      Consumer<Done> over =
+          outcome -> {
+            outcome.writes().forEach(this::note);
+            outcome.left().stream().map(Left::why).distinct().forEach(this::note);
+            Platform.runLater(() -> done.accept(outcome));
+            ended();
+          };
+      Consumer<Obstacle> refused =
+          why ->
+              over.accept(
+                  new Done(
+                      List.of(),
+                      List.of(),
+                      left(steps, new Blocked(steps.getFirst().entry().path(), why)),
+                      false));
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        refused.accept(blocked.get());
+        return;
+      }
+      Map<Path, List<Answered>> files = new LinkedHashMap<>();
+      steps.forEach(
+          step -> files.computeIfAbsent(step.entry().path(), _ -> new ArrayList<>()).add(step));
+      Target asked = target.get();
+      if (asked.preferences().safety().dryRun()) {
+        whenOpen(
+            open -> {
+              CompletableFuture<Done> all =
+                  CompletableFuture.completedFuture(
+                      new Done(List.of(), List.of(), List.of(), false));
+              for (List<Answered> inFile : files.values()) {
+                all =
+                    all.thenCombine(
+                        sift(open, asked.requests(), inFile, overriding),
+                        (before, one) ->
+                            new Done(
+                                List.of(),
+                                Stream.concat(before.previews().stream(), one.preview().stream())
+                                    .toList(),
+                                Stream.concat(before.left().stream(), one.left().stream()).toList(),
+                                false));
+              }
+              all.thenAccept(outcome -> host.post(() -> over.accept(outcome)));
+            },
+            () -> refused.accept(Obstacle.CLOSED));
+        return;
+      }
+      Map<Part, List<Answered>> parts = new LinkedHashMap<>();
+      files.values().forEach(inFile -> parts.put(StructureChanges.part(inFile), inFile));
+      Parts all = new Parts(List.copyOf(parts.keySet()), overriding, asked, history);
+      all.steps.putAll(parts);
+      all.operation = StructureChanges.kind(steps);
+      toWrite(
+          open -> {
+            // A synchronisation waits for the last part, not for the one under way.
+            CompletableFuture<Void> last = new CompletableFuture<>();
+            writeNext(
+                open,
+                all,
+                outcome -> {
+                  over.accept(done(all, outcome));
+                  last.complete(null);
+                });
+            return last;
+          },
+          refused);
+    });
+  }
+
+  private Done done(Parts parts, PartsOutcome outcome) {
+    Optional<Outcome> cause =
+        switch (outcome) {
+          case PartsOutcome.PartlyMade partly -> Optional.of(partly.cause());
+          case PartsOutcome.NotMade(List<Outcome> causes, _) -> Optional.of(causes.getFirst());
+          case PartsOutcome.Made _, PartsOutcome.Rehearsed _ -> Optional.empty();
+        };
+    // Something in the way of every write came up, such as another folder.
+    cause.ifPresent(why -> List.copyOf(parts.left).forEach(part -> parts.leaveOut(part, why)));
+    if (outcome instanceof PartsOutcome.PartlyMade) {
+      // The other outcomes are told, or have nothing to tell.
+      parts.writes.forEach(this::tellAlone);
+    }
+    return new Done(
+        List.copyOf(parts.writes),
+        List.of(),
+        List.copyOf(parts.leftOut),
+        !parts.units.isEmpty() && parts.isUndoable);
+  }
+
+  /** Leaves out of a part what stands in the way of the rest, and goes on. */
+  private void leaveOut(
+      WriteCoordinator open, Parts parts, Part part, Finished why, Consumer<PartsOutcome> over) {
+    host.rescan();
+    if (why.result() instanceof ReplacedNotConfirmed) {
+      // As for the other commands: nothing more is written after what is not certain.
+      parts.leaveOut(part, why);
+      List.copyOf(parts.left)
+          .forEach(later ->
+              parts.steps.get(later).stream()
+                  .map(step -> Left.of(step.entry(), NOT_TRIED))
+                  .forEach(parts.leftOut::add));
+      parts.left.clear();
+      writeNext(open, parts, over);
+      return;
+    }
+    List<Answered> steps = parts.steps.get(part);
+    boolean changed = why.result() instanceof WriteResult.ChangedOnDisk;
+    if (!changed && (steps.size() == 1 || !isAboutEntries(why))) {
+      parts.leaveOut(part, why);
+      writeNext(open, parts, over);
+      return;
+    }
+    sift(open, parts.target.requests(), steps, parts.overriding)
+        .thenAccept(kept ->
+            host.post(() -> {
+              if (kept.left().isEmpty()) {
+                // Nothing is in the way now: it is not for this command to try for ever.
+                parts.leaveOut(part, why);
+              } else {
+                parts.leftOut.addAll(kept.left());
+                parts.left.remove(part);
+                if (!kept.steps().isEmpty()) {
+                  Part rest = StructureChanges.part(kept.steps());
+                  parts.steps.put(rest, kept.steps());
+                  parts.left.push(rest);
+                }
+              }
+              writeNext(open, parts, over);
+            }));
+  }
+
   /** Remembers what was written as one step, and has the state of the session follow it. */
   private PartsOutcome conclude(Parts parts, Optional<PairOutcome> stopped) {
     boolean undoable = !parts.units.isEmpty() && parts.history == history;
+    parts.isUndoable = undoable;
     if (undoable) {
       last = tokens(parts.units);
       push(undo, new Step(parts.operation, List.copyOf(parts.units)));
@@ -1483,19 +1800,9 @@ public final class Writer {
     }
   }
 
-  private void next(Batch batch) {
-    Change change = batch.changes.poll();
-    if (change == null) {
-      Platform.runLater(() -> batch.done.accept(List.copyOf(batch.outcomes)));
-      ended();
-      return;
-    }
-    prepare(batch, change, Answers.NONE);
-  }
-
   /** Asks what the operation wants to know, one question after the other, then submits it. */
-  private void prepare(Batch batch, Change change, Answers answers) {
-    if (isBlocked(batch, change)) {
+  private void prepare(Asked asked, Change change, Answers answers) {
+    if (isBlocked(asked, change)) {
       return;
     }
     try {
@@ -1503,27 +1810,27 @@ public final class Writer {
       Optional<WriteResult> clock = ClockChanges.obstacle(operation, change.entry());
       if (clock.isPresent()) {
         finish(
-            batch,
+            asked,
             change,
             new Finished(operation.name(), change.entry().path(), clock.get(), Optional.empty()));
         return;
       }
       Optional<Question> question =
-          batch
+          asked
               .target
               .requests()
               .question(operation, change.entry().file(), change.entry().place());
       if (question.isEmpty()) {
-        send(batch, change, operation, Optional.empty(), change.overriding());
+        send(asked, change, operation, Optional.empty(), change.overriding());
       } else {
-        Platform.runLater(() -> ask(batch, change, answers, question.get()));
+        Platform.runLater(() -> ask(asked, change, answers, question.get()));
       }
     } catch (RuntimeException e) {
-      finish(batch, change, defect(change.entry().path(), e));
+      finish(asked, change, defect(change.entry().path(), e));
     }
   }
 
-  private void ask(Batch batch, Change change, Answers answers, Question question) {
+  private void ask(Asked asked, Change change, Answers answers, Question question) {
     switch (question) {
       case MANY_REPETITIONS ->
           prompt.confirm(
@@ -1532,9 +1839,9 @@ public final class Writer {
               yes ->
                   host.post(() -> {
                     if (yes) {
-                      prepare(batch, change, answers.goingFar());
+                      prepare(asked, change, answers.goingFar());
                     } else {
-                      finish(batch, change, new GivenUp(true));
+                      finish(asked, change, new GivenUp(true));
                     }
                   }));
       case NOTE, STATE_NOTE, CLOSING_NOTE, SCHEDULE_NOTE, DEADLINE_NOTE, REFILE_NOTE, CLOCK_NOTE ->
@@ -1544,16 +1851,16 @@ public final class Writer {
               note ->
                   host.post(() -> {
                     if (note.isPresent()) {
-                      sendNote(batch, change, answers.with(note.get()), question, false);
+                      sendNote(asked, change, answers.with(note.get()), question, false);
                     } else {
-                      finish(batch, change, new GivenUp(false));
+                      finish(asked, change, new GivenUp(false));
                     }
                   }));
       // Whoever starts a clock says what becomes of the other: this one has started since.
       case RUNNING_CLOCK ->
           host.post(() ->
               send(
-                  batch,
+                  asked,
                   change,
                   change.operation().apply(answers),
                   Optional.empty(),
@@ -1565,7 +1872,7 @@ public final class Writer {
   private record Typed(Question question, Answers answers, NoteInput.Text text) {}
 
   private void sendNote(
-      Batch batch, Change change, Answers answers, Question question, boolean overriding) {
+      Asked asked, Change change, Answers answers, Question question, boolean overriding) {
     Optional<Typed> typed =
         answers.note() instanceof NoteInput.Text text && !text.text().isBlank()
             ? Optional.of(new Typed(question, answers, text))
@@ -1574,16 +1881,16 @@ public final class Writer {
     try {
       operation = change.operation().apply(answers);
     } catch (RuntimeException e) {
-      end(batch, change, typed, defect(change.entry().path(), e));
+      end(asked, change, typed, defect(change.entry().path(), e));
       return;
     }
-    send(batch, change, operation, typed, overriding);
+    send(asked, change, operation, typed, overriding);
   }
 
   /** Ends a change; one that is refused with a note goes back to the user, note included. */
-  private void end(Batch batch, Change change, Optional<Typed> typed, Outcome outcome) {
+  private void end(Asked asked, Change change, Optional<Typed> typed, Outcome outcome) {
     if (typed.isEmpty() || !outcome.isRefusal()) {
-      finish(batch, change, outcome);
+      finish(asked, change, outcome);
       return;
     }
     settle(outcome);
@@ -1597,15 +1904,15 @@ public final class Writer {
             again ->
                 host.post(() -> {
                   if (again.isEmpty()) {
-                    finish(batch, change, new GivenUp(false));
+                    finish(asked, change, new GivenUp(false));
                     return;
                   }
-                  if (batch.history == history) {
+                  if (asked.history == history) {
                     // The preferences may have been read again since.
-                    target.ifPresent(now -> batch.target = now);
+                    target.ifPresent(now -> asked.target = now);
                   }
                   sendNote(
-                      batch,
+                      asked,
                       onFreshContent(change),
                       note.answers().with(again.get().note()),
                       note.question(),
@@ -1620,50 +1927,50 @@ public final class Writer {
         .orElse(change);
   }
 
-  /** Why a batch cannot go on: the user may have taken long to answer a question. */
-  private Optional<Obstacle> blocking(Batch batch) {
-    return target.filter(now -> now == batch.target).isEmpty()
+  /** Why a change cannot go on: the user may have taken long to answer a question. */
+  private Optional<Obstacle> blocking(Asked asked) {
+    return target.filter(now -> now == asked.target).isEmpty()
         ? Optional.of(Obstacle.CLOSED)
         : obstacle;
   }
 
-  /** Ends a batch that cannot go on. */
-  private boolean isBlocked(Batch batch, Change change) {
-    Optional<Obstacle> blocked = blocking(batch);
-    blocked.ifPresent(reason -> finish(batch, change, new Blocked(change.entry().path(), reason)));
+  /** Ends a change that cannot go on. */
+  private boolean isBlocked(Asked asked, Change change) {
+    Optional<Obstacle> blocked = blocking(asked);
+    blocked.ifPresent(reason -> finish(asked, change, new Blocked(change.entry().path(), reason)));
     return blocked.isPresent();
   }
 
   private void send(
-      Batch batch, Change change, Operation operation, Optional<Typed> typed, boolean overriding) {
+      Asked asked, Change change, Operation operation, Optional<Typed> typed, boolean overriding) {
     Path file = change.entry().path();
-    Optional<Obstacle> blocked = blocking(batch);
+    Optional<Obstacle> blocked = blocking(asked);
     if (blocked.isPresent()) {
-      end(batch, change, typed, new Blocked(file, blocked.get()));
+      end(asked, change, typed, new Blocked(file, blocked.get()));
       return;
     }
     WriteRequest request;
     try {
       WriteRequest plain =
-          batch
+          asked
               .target
               .requests()
               .onEntry(
                   operation, file, change.entry().reference(Change.changesIdentifier(operation)));
       request = overriding ? plain.overridingPolicy() : plain;
     } catch (RuntimeException e) {
-      end(batch, change, typed, defect(change.entry().path(), e));
+      end(asked, change, typed, defect(change.entry().path(), e));
       return;
     }
-    Consumer<Obstacle> refused = why -> end(batch, change, typed, new Blocked(file, why));
-    if (batch.target.preferences().safety().dryRun()) {
+    Consumer<Obstacle> refused = why -> end(asked, change, typed, new Blocked(file, why));
+    if (asked.target.preferences().safety().dryRun()) {
       whenOpen(
           open ->
               open.dryRun(request)
                   .thenAccept(preview ->
                       host.post(() ->
                           end(
-                              batch,
+                              asked,
                               change,
                               typed,
                               new Rehearsed(operation.name(), file, preview)))),
@@ -1675,18 +1982,9 @@ public final class Writer {
             open.submit(request)
                 .thenAccept(result ->
                     host.post(() -> {
-                      record(operation.name(), result, batch.history);
-                      token(result)
-                          .filter(_ -> batch.history == history)
-                          .ifPresent(token -> {
-                            batch.written.add(token);
-                            last = List.copyOf(batch.written);
-                          });
-                      if (result instanceof Written written) {
-                        follow(batch, written.snapshot());
-                      }
+                      record(operation.name(), result, asked.history);
                       end(
-                          batch,
+                          asked,
                           change,
                           typed,
                           Finished.of(operation.name(), file, result, request));
@@ -1704,17 +2002,14 @@ public final class Writer {
         Optional.empty());
   }
 
-  private void finish(Batch batch, Change change, Outcome outcome) {
-    batch.outcomes.add(outcome);
-    if (!outcome.goesOn()) {
-      batch.changes.clear();
-    }
+  private void finish(Asked asked, Change change, Outcome outcome) {
     if (outcome instanceof GivenUp) {
       tell(outcome);
     } else {
       tell(outcome, concern(change));
     }
-    next(batch);
+    Platform.runLater(() -> asked.done.accept(outcome));
+    ended();
   }
 
   private void tell(Outcome outcome) {
@@ -1757,28 +2052,6 @@ public final class Writer {
     }
   }
 
-  /**
-   * Looks for the other entries of a batch in the file that was just written: the write may have
-   * changed what designates them, such as a statistics cookie in the title of their parent. An
-   * entry whose own text is not what was selected stays as it was, and is refused if the store does
-   * not find it.
-   */
-  private static void follow(Batch batch, FileSnapshot written) {
-    if (batch.changes.stream().noneMatch(change -> change.entry().path().equals(written.path()))
-        || !(written.content() instanceof OrgText)) {
-      return;
-    }
-    List<EntryInfo> now = entries(written, batch.target);
-    List<Change> changes = List.copyOf(batch.changes);
-    batch.changes.clear();
-    for (Change change : changes) {
-      SelectedEntry entry = change.entry();
-      int index = entry.path().equals(written.path()) ? entry.index() : now.size();
-      boolean same = index < now.size() && ownText(now.get(index)).equals(ownText(entry.info()));
-      batch.changes.add(same ? change.of(new SelectedEntry(now.get(index))) : change);
-    }
-  }
-
   private List<EntryInfo> entries(FileSnapshot file) {
     return target.map(now -> entries(file, now)).orElse(List.of());
   }
@@ -1789,11 +2062,6 @@ public final class Writer {
             new OrgFile(
                 file.path(), document, new SettingsReader(target.preferences()).settings(document)))
         .entries();
-  }
-
-  private static String ownText(EntryInfo entry) {
-    Span span = entry.entry().ownSpan();
-    return entry.file().document().source().text(span);
   }
 
   // --- Undo ------------------------------------------------------------------

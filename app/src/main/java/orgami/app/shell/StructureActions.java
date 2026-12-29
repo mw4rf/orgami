@@ -84,12 +84,20 @@ final class StructureActions {
   static final List<CommandId> PLACE =
       List.of(CommandId.MOVE_UP, CommandId.MOVE_DOWN, CommandId.PROMOTE, CommandId.DEMOTE);
 
+  /** Those that change what an entry is. */
+  static final List<CommandId> FIELDS =
+      List.of(CommandId.SET_PRIORITY, CommandId.TAGS, CommandId.SET_PROPERTY);
+
+  static final List<CommandId> DATES =
+      List.of(
+          CommandId.SCHEDULE,
+          CommandId.DEADLINE,
+          CommandId.REMOVE_SCHEDULED,
+          CommandId.REMOVE_DEADLINE);
+
   static final List<CommandId> REMOVAL = List.of(CommandId.DELETE_ENTRY);
 
   private static final Log LOG = Log.of(StructureActions.class);
-
-  /** How many entries a question names. */
-  private static final int NAMED = 3;
 
   private final MainWindow window;
   private final Session session;
@@ -154,16 +162,24 @@ final class StructureActions {
         free.and(isRun(_ -> true)),
         "demote",
         among(new Demote(true), Order.FROM_THE_START, _ -> 0));
+    onField(CommandId.SET_STATE, InspectorPane.Field.STATE);
+    onField(CommandId.SET_PRIORITY, InspectorPane.Field.PRIORITY);
+    onField(CommandId.TAGS, InspectorPane.Field.TAGS);
+    onField(CommandId.SET_PROPERTY, InspectorPane.Field.PROPERTY);
+  }
+
+  /** What the inspector changes, for one entry or for several. */
+  private void onField(CommandId id, InspectorPane.Field field) {
     window
         .commands()
         .on(
-            CommandId.TAGS,
-            this::editTags,
+            id,
+            () -> edit(field),
             actions
                 .available()
                 .and(
                     Bindings.createBooleanBinding(
-                        () -> entries().size() == 1 && isWritable(entries().getFirst()), selected)),
+                        () -> entries().stream().anyMatch(this::isWritable), selected)),
             messages.text("palette.reason.no-tags"));
   }
 
@@ -649,30 +665,21 @@ final class StructureActions {
         .isPresent();
   }
 
-  private void editTags() {
+  private void edit(InspectorPane.Field field) {
     InspectorPane inspector = actions.inspector();
     if (!inspector.isInSight()) {
       window.commands().get(CommandId.TOGGLE_INSPECTOR).run();
       // What is not in sight yet cannot have the keyboard.
       window.stage().getScene().getRoot().layout();
     }
-    inspector.editTags();
+    inspector.open(field);
   }
 
   // --- What the window says --------------------------------------------------
 
   /** Returns the titles of the first entries, and how many others there are. */
   private String titles(List<SelectedEntry> entries) {
-    List<String> lines =
-        entries.stream()
-            .limit(NAMED)
-            .map(entry -> entry.info().title())
-            .map(title -> title.isBlank() ? messages.text("clock.untitled") : title)
-            .collect(Collectors.toCollection(ArrayList::new));
-    if (entries.size() > NAMED) {
-      lines.add(messages.count("structure.others", entries.size() - NAMED));
-    }
-    return String.join("\n", lines);
+    return new WriteBanners(messages, this::name, (_, _) -> {}).titles(entries, "\n");
   }
 
   private String name(Path file) {

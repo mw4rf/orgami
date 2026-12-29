@@ -1,6 +1,7 @@
 package orgami.app.controls;
 
 import java.util.function.Consumer;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
@@ -11,6 +12,8 @@ import javafx.scene.layout.VBox;
 /** Asks for a yes or a no. Enter presses the button that has the focus, Escape is no. */
 public final class ConfirmSheet extends VBox {
   private final Button yes;
+  private final Button refuse;
+  private final FlowPane actions;
   private Consumer<Boolean> answer;
 
   /**
@@ -28,9 +31,9 @@ public final class ConfirmSheet extends VBox {
     this.yes.getStyleClass().add("primary-button");
     this.yes.setAccessibleHelp(title + " " + text);
     this.yes.setOnAction(_ -> answer(true));
-    Button refuse = new Button(no);
+    refuse = new Button(no);
     refuse.setOnAction(_ -> answer(false));
-    FlowPane actions = new FlowPane(this.yes, refuse);
+    actions = new FlowPane(this.yes, refuse);
     actions.getStyleClass().add("sheet-actions");
     getChildren()
         .addAll(
@@ -48,10 +51,29 @@ public final class ConfirmSheet extends VBox {
             // With a modifier it is a shortcut of the window, pressed once too often.
             event.consume();
             if (!event.isShortcutDown()) {
-              answer(!refuse.isFocused());
+              actions.getChildren().stream()
+                  .filter(Node::isFocused)
+                  .map(Button.class::cast)
+                  .findFirst()
+                  .orElse(this.yes)
+                  .fire();
             }
           }
         });
+  }
+
+  /**
+   * Offers something else than a yes and a no, between them.
+   *
+   * @param action answers for the sheet
+   */
+  public void setOther(String name, Runnable action) {
+    Button other = new Button(name);
+    other.setOnAction(_ -> {
+      answer = _ -> {};
+      action.run();
+    });
+    actions.getChildren().add(1, other);
   }
 
   private static Label label(String text, String styleClass) {

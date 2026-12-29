@@ -165,4 +165,23 @@ class DateInputTest {
     assertEquals(Optional.empty(), DateInput.time("14"));
     assertEquals(Optional.empty(), DateInput.time(""));
   }
+
+  /** Of several entries each has a date of its own, so that a date that is shown means each. */
+  @ParameterizedTest
+  @CsvSource({
+    "++2d, 2 DAYS",
+    "++2, 2 DAYS",
+    "--1w, -1 WEEKS",
+    "++3m, 3 MONTHS",
+    "--1y, -1 YEARS",
+    "+2d, ''",
+    "2024-03-05, ''",
+    "++1d ++1d, ''",
+    "'', ''",
+  })
+  void aMoveIsRead(String text, String move) {
+    assertEquals(
+        move,
+        DateInput.shift(text).map(shift -> shift.amount() + " " + shift.unit().name()).orElse(""));
+  }
 }

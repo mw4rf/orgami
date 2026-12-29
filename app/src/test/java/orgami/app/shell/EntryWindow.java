@@ -73,6 +73,11 @@ final class EntryWindow {
     return new EntryWindow(files, messages, files.root().resolve("a.org"), view);
   }
 
+  /** Opens the window on the files as they are, with the preferences as they are. */
+  static EntryWindow opened(TestWorkspace files, Messages messages) {
+    return new EntryWindow(files, messages, files.root().resolve("a.org"), "All");
+  }
+
   /** Opens the window on the demonstration files with the preferences of the sample. */
   static EntryWindow demo(TestWorkspace files, Messages messages, String view) {
     files.withDemo();

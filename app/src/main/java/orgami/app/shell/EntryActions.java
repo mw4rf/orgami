@@ -4,8 +4,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +12,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -55,6 +54,7 @@ import orgami.app.write.Concern;
 import orgami.app.write.DateDraft;
 import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
+import orgami.app.write.EachEntry;
 import orgami.app.write.Outcome;
 import orgami.app.write.Prompt;
 import orgami.app.write.SelectedEntry;
@@ -91,6 +91,7 @@ final class EntryActions {
   private final InspectorPane inspector;
   private final EntryDates popover;
   private final Requirements requirements;
+  private final SeveralActions several;
   private DateEditor dates;
   private SessionState state;
   private BiConsumer<Outcome.Finished, Concern> overriding;
@@ -127,6 +128,7 @@ final class EntryActions {
             background,
             messages,
             this::submit,
+            this::change,
             (entries, target, place) -> dates.edit(entries, target, place));
     this.state = state;
     this.popover =
@@ -135,10 +137,47 @@ final class EntryActions {
             messages,
             () -> this.state,
             this::submit,
-            (entry, reason) -> refuse("set-planning-date", entry, reason));
+            (entry, reason) -> refuse("set-planning-date", entry, reason),
+            (entries, command) -> change(entries, command, () -> {}));
     this.refusals = new RefusalFollower(window.banners(), background, state);
     this.dates = popover;
-    this.requirements = new Requirements(messages, writer, () -> this.state, this::open);
+    this.requirements =
+        new Requirements(
+            messages,
+            writer,
+            () -> this.state,
+            entries -> banners.titles(entries, "\n"),
+            this::open);
+    this.several =
+        new SeveralActions(
+            window,
+            writer,
+            background,
+            messages,
+            banners,
+            this,
+            requirements,
+            new SeveralActions.Surroundings() {
+              @Override
+              public SessionState state() {
+                return EntryActions.this.state;
+              }
+
+              @Override
+              public void submit(Change change, Runnable over) {
+                EntryActions.this.submit(change, _ -> over.run());
+              }
+
+              @Override
+              public void told(EachEntry.Done done) {
+                done.previews().forEach(EntryActions.this::tell);
+              }
+
+              @Override
+              public void settled(Concern concern) {
+                EntryActions.this.settled(concern);
+              }
+            });
     writer.setPrompt(
         new Prompt() {
           @Override
@@ -201,7 +240,12 @@ final class EntryActions {
 
   /** Whether the window can take a change now: not while it asks for something. */
   BooleanBinding available() {
-    return window.sheets().openProperty().not().and(popover.openProperty().not());
+    return window
+        .sheets()
+        .openProperty()
+        .not()
+        .and(popover.openProperty().not())
+        .and(several.busyProperty().not());
   }
 
   void inspect(List<SelectedEntry> entries, SessionState state) {
@@ -236,9 +280,9 @@ final class EntryActions {
           toggle(rows.stream().map(EntryRow::entry).toList());
       case RowIntent.ChooseState(EntryRow row) ->
           list.intentSource()
-              .ifPresent(place -> stateMenu(row.entry()).show(place, Side.BOTTOM, 0, 0));
+              .ifPresent(place -> stateMenu(List.of(row.entry())).show(place, Side.BOTTOM, 0, 0));
       case RowIntent.ShowMenu(EntryRow row) ->
-          list.intentSource().ifPresent(place -> showMenu(row.entry(), place));
+          list.intentSource().ifPresent(place -> showMenu(selection(row, list), place));
       case RowIntent.ChangeDate(EntryRow row, DateMark.Kind kind) -> {
         Node place = list.intentSource().orElse(list);
         target(row, kind).ifPresent(target -> editDate(List.of(row.entry()), target, place));
@@ -317,14 +361,14 @@ final class EntryActions {
             .toList();
     if (tasks.size() == 1 && inspector.isShowing(tasks.getFirst())) {
       // It may hold a title that is typed and not committed.
-      inspector.whenSettled(entry -> submit(List.of(Change.state(entry, toggled(entry.info())))));
+      inspector.whenSettled(entry -> submit(Change.state(entry, toggled(entry.info()))));
       return;
     }
-    submit(
-        (open.isEmpty() ? tasks : open)
-            .stream()
-                .map(entry -> Change.state(new SelectedEntry(entry), toggled(entry)))
-                .toList());
+    change(
+        (open.isEmpty() ? tasks : open).stream().map(SelectedEntry::new).toList(),
+        // One that was changed meanwhile may not be a task any more.
+        state(entry -> entry.keyword().flatMap(_ -> toggled(entry))),
+        () -> {});
   }
 
   /** Returns the first done state of the sequence of an open task, the first open one of a done. */
@@ -345,9 +389,9 @@ final class EntryActions {
   /** Asks for a note and adds it to an entry. */
   void addNote(EntryInfo shown) {
     if (inspector.isShowing(shown)) {
-      inspector.whenSettled(entry -> submit(List.of(Change.note(entry))));
+      inspector.whenSettled(entry -> submit(Change.note(entry)));
     } else {
-      submit(List.of(Change.note(new SelectedEntry(shown))));
+      submit(Change.note(new SelectedEntry(shown)));
     }
   }
 
@@ -373,12 +417,9 @@ final class EntryActions {
     EntryInfo info = entry.info();
     TodoKeywords keywords = info.file().settings().keywords();
     submit(
-        List.of(
-            Change.lastState(
-                entry,
-                info.keyword()
-                    .filter(keywords::isDone)
-                    .or(() -> keywords.finished(info.keyword())))));
+        Change.lastState(
+            entry,
+            info.keyword().filter(keywords::isDone).or(() -> keywords.finished(info.keyword()))));
   }
 
   /** Whether the scheduled date or the deadline of an entry repeats. */
@@ -398,11 +439,24 @@ final class EntryActions {
         .anyMatch(repeater -> repeater.interval().amount() > 0);
   }
 
-  /** What can be done with an entry, which is selected. */
+  /** What can be done with an entry, which is the only one that is selected. */
   void showMenu(EntryInfo entry, Node place) {
-    ContextMenu menu = stateMenu(entry);
+    showMenu(List.of(entry), place);
+  }
+
+  /**
+   * What can be done with an entry, or with all those that are selected with it: the commands are
+   * for the same ones.
+   */
+  private void showMenu(List<EntryInfo> selected, Node place) {
+    ContextMenu menu = stateMenu(selected);
     for (List<CommandId> section :
-        List.of(StructureActions.FILING, StructureActions.PLACE, StructureActions.REMOVAL)) {
+        List.of(
+            StructureActions.FIELDS,
+            StructureActions.DATES,
+            StructureActions.FILING,
+            StructureActions.PLACE,
+            StructureActions.REMOVAL)) {
       menu.getItems().add(new SeparatorMenuItem());
       for (CommandId id : section) {
         Command command = window.commands().get(id);
@@ -415,9 +469,20 @@ final class EntryActions {
     menu.show(place, Side.BOTTOM, 0, 0);
   }
 
-  private ContextMenu stateMenu(EntryInfo entry) {
+  private static List<EntryInfo> selection(EntryRow row, AgendaListView list) {
+    List<EntryInfo> selected = list.selectedRows().stream().map(EntryRow::entry).toList();
+    return selected.contains(row.entry()) ? selected : List.of(row.entry());
+  }
+
+  /** The states that one of the entries can have; where a file does not have it, that is said. */
+  private ContextMenu stateMenu(List<EntryInfo> entries) {
     Map<String, Optional<String>> states = new LinkedHashMap<>();
-    InspectorModel.states(entry).stream()
+    entries.stream()
+        .map(EntryInfo::file)
+        .distinct()
+        .map(file -> entries.stream().filter(entry -> entry.file() == file).findFirst())
+        .flatMap(Optional::stream)
+        .flatMap(entry -> InspectorModel.states(entry).stream())
         .map(KeywordMark::word)
         .forEach(word -> states.put(word, Optional.of(word)));
     states.put(messages.text("inspector.state.none"), Optional.empty());
@@ -426,51 +491,59 @@ final class EntryActions {
             .map(state ->
                 new ChoiceButton.Choice(
                     state.getKey(),
-                    entry.keyword().equals(state.getValue()),
-                    () ->
-                        submit(List.of(Change.state(new SelectedEntry(entry), state.getValue())))))
+                    entries.stream().allMatch(entry -> entry.keyword().equals(state.getValue())),
+                    () -> give(entries, state.getValue())))
             .toList());
   }
 
-  void submit(List<Change> changes) {
-    submit(changes, _ -> {});
+  private void give(List<EntryInfo> entries, Optional<String> state) {
+    if (entries.size() == 1) {
+      submit(Change.state(new SelectedEntry(entries.getFirst()), state));
+    } else {
+      change(entries.stream().map(SelectedEntry::new).toList(), state(_ -> state), () -> {});
+    }
   }
 
-  void submit(List<Change> changes, Consumer<List<Outcome>> done) {
+  void submit(Change change) {
+    submit(change, _ -> {});
+  }
+
+  /** Changes one entry; several are for {@link #change}. */
+  void submit(Change change, Consumer<Outcome> done) {
     requirements.complete(
-        changes,
-        (complete, givenUp) ->
-            write(
-                complete,
-                outcomes -> {
-                  List<Outcome> all = new ArrayList<>(outcomes);
-                  all.addAll(Collections.nCopies(givenUp, new Outcome.GivenUp(true)));
-                  done.accept(all);
-                }));
+        change,
+        complete ->
+            complete.ifPresentOrElse(
+                ready -> writer.submit(ready, done), () -> done.accept(new Outcome.GivenUp(true))));
   }
 
-  private void write(List<Change> changes, Consumer<List<Outcome>> done) {
-    writer.submit(
-        changes,
-        outcomes -> {
-          long made = outcomes.stream().filter(Outcome::goesOn).count();
-          if (changes.size() > 1 && made < changes.size()) {
-            String title =
-                messages.text(
-                    "write.stopped.title", messages.whole(made), messages.whole(changes.size()));
-            window
-                .banners()
-                .show(
-                    new Banner(
-                        Banner.Tone.UNCONFIRMED,
-                        new Banner.Subject(
-                            Banner.Subject.Kind.SEVERAL_ENTRIES, Optional.empty(), title),
-                        title,
-                        messages.text("write.stopped.text"),
-                        List.of()));
-          }
-          done.accept(outcomes);
+  /**
+   * Changes entries with one command, however many they are.
+   *
+   * @param over runs once the state of the session has what was done, or if nothing was
+   */
+  void change(List<SelectedEntry> entries, EachEntry.Command command, Runnable over) {
+    several.change(entries, command, over);
+  }
+
+  /** Gives a state to entries; one that has it already is not told of. */
+  static EachEntry.Command state(Function<EntryInfo, Optional<String>> state) {
+    return new EachEntry.Command(
+        "set-state",
+        entry -> {
+          Optional<String> wanted = state.apply(entry.info());
+          return entry.info().keyword().equals(wanted)
+              ? new EachEntry.Same()
+              : new EachEntry.Do(Change.state(entry, wanted));
         });
+  }
+
+  /**
+   * @param rows the list or the outline in sight, if there is one
+   * @param notices opens the list of what is worth knowing
+   */
+  void setSurroundings(Supplier<Optional<AgendaListView>> rows, Runnable notices) {
+    several.setSurroundings(rows, notices);
   }
 
   // --- Undo ------------------------------------------------------------------

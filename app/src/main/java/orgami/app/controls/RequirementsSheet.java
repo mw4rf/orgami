@@ -35,6 +35,8 @@ public final class RequirementsSheet extends VBox {
   private final Label later = text("sheet-text");
   private final Label problem = text("field-problem");
   private final Button accept;
+  private final FlowPane actions;
+  private final Label preview;
   private Consumer<Optional<Map<String, String>>> answer;
   private Consumer<Map<String, String>> onChanged = _ -> {};
 
@@ -75,7 +77,7 @@ public final class RequirementsSheet extends VBox {
       form.getChildren().add(part(name, editor));
     }
     lines = new InsertedLines(messages);
-    Label preview = new Label(messages.text("requires.preview"));
+    preview = new Label(messages.text("requires.preview"));
     preview.getStyleClass().add("field-name");
     form.getChildren().addAll(part(preview, lines), later);
     ScrollPane scroll = new ScrollPane(form);
@@ -90,7 +92,7 @@ public final class RequirementsSheet extends VBox {
     accept.setOnAction(_ -> accept());
     Button cancel = new Button(messages.text("note.cancel"));
     cancel.setOnAction(_ -> answer(Optional.empty()));
-    FlowPane actions = new FlowPane(accept, cancel);
+    actions = new FlowPane(accept, cancel);
     actions.getStyleClass().add("sheet-actions");
     actions.setMinHeight(USE_PREF_SIZE);
     getChildren().addAll(heading, entry, scroll, problem, actions);
@@ -102,6 +104,27 @@ public final class RequirementsSheet extends VBox {
   /** Sets what is told the values so far, by the keys of the properties that have one. */
   public void setOnChanged(Consumer<Map<String, String>> action) {
     onChanged = action;
+  }
+
+  /** Says which of several entries the lines are for. */
+  public void setExample(String title) {
+    preview.setText(messages.text("requires.preview.example", title));
+    preview.setWrapText(true);
+  }
+
+  /**
+   * Offers something else than the values or nothing.
+   *
+   * @param action answers for the sheet
+   */
+  public void setOther(String name, Runnable action) {
+    Button other = new Button(name);
+    other.setOnAction(_ -> {
+      answer = _ -> {};
+      onChanged = _ -> {};
+      action.run();
+    });
+    actions.getChildren().add(1, other);
   }
 
   /** The values that are typed or chosen, by the keys of their properties. */
@@ -164,9 +187,11 @@ public final class RequirementsSheet extends VBox {
     } else if (event.getCode() == KeyCode.ENTER && event.isShortcutDown()) {
       event.consume();
       accept();
-    } else if (event.getCode() == KeyCode.ENTER && accept.isFocused()) {
+    } else if (event.getCode() == KeyCode.ENTER
+        && actions.getChildren().stream().filter(Node::isFocused).findFirst().orElse(null)
+            instanceof Button button) {
       event.consume();
-      accept();
+      button.fire();
     } else if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof TextField) {
       // The field reads its text first, and keeps the keyboard if it is none.
       Platform.runLater(this::next);

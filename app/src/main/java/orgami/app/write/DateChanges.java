@@ -56,6 +56,8 @@ public final class DateChanges {
     /** Org would write the repeater and lose the delay. */
     DELAY_NOT_WRITTEN,
     INVALID_TIME,
+    /** The date is not in the calendar, or would leave it. */
+    NO_SUCH_DAY,
     COOKIE_LOST,
     RANGE_LOST,
     HABIT_LOST;
@@ -94,9 +96,25 @@ public final class DateChanges {
   }
 
   /** Schedules an entry or gives it a deadline. */
-  public static Plan set(SelectedEntry entry, PlanningKeyword which, DateDraft draft) {
+  public static Plan set(SelectedEntry entry, PlanningKeyword which, DateDraft wish) {
     Optional<OrgTimestamp> old = planned(entry, which);
     Optional<DateStamp> stamp = old.flatMap(DateChanges::stamp);
+    DateDraft draft = wish;
+    if (wish.shift().isPresent()) {
+      if (old.isEmpty()) {
+        // There is nothing to move.
+        return new Same();
+      }
+      Optional<LocalDate> day =
+          stamp
+              .flatMap(value -> value.date().toLocalDate())
+              .map(wish.shift().get()::from)
+              .filter(DateDraft::isWritable);
+      if (day.isEmpty()) {
+        return new Impossible(Remark.NO_SUCH_DAY);
+      }
+      draft = wish.at(day.get());
+    }
     Optional<Repeater> oldRepeater = stamp.flatMap(DateStamp::repeater);
     Optional<Delay> oldDelay = stamp.flatMap(DateStamp::delay);
     Optional<Repeater> repeater = draft.repeater().over(oldRepeater);

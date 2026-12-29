@@ -1273,6 +1273,11 @@
     -fx-spacing: 4px;
 }
 
+.tag-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+}
+
 .small-button {
     -fx-padding: 5px;
 }

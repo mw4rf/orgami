@@ -4,11 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -42,12 +40,14 @@ import orgami.app.model.InspectorModel.Property;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.ListItem.TagMark;
 import orgami.app.model.PropertyInput;
+import orgami.app.model.SeveralModel;
 import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
 import orgami.app.theme.Tint;
 import orgami.app.work.Background;
 import orgami.app.write.Change;
 import orgami.app.write.DateEditor;
+import orgami.app.write.EachEntry.Command;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
@@ -70,13 +70,30 @@ public final class InspectorPane extends StackPane {
   /** What separates the tags that are typed at once, as at the prompt of Org. */
   private static final Pattern BETWEEN_TAGS = Pattern.compile("[\\s:,]+");
 
-  /** Makes the changes that the inspector asks for. */
+  /** Makes a change that the inspector asks for. */
   @FunctionalInterface
   public interface Submitter {
     /**
-     * @param done runs once the state of the session has them, or once they are refused
+     * @param done runs once the state of the session has it, or once it is refused
      */
-    void submit(List<Change> changes, Consumer<List<Outcome>> done);
+    void submit(Change change, Consumer<Outcome> done);
+  }
+
+  /** What can be opened from elsewhere. */
+  public enum Field {
+    STATE,
+    PRIORITY,
+    TAGS,
+    PROPERTY
+  }
+
+  /** Changes several entries with one command. */
+  @FunctionalInterface
+  public interface Changer {
+    /**
+     * @param over runs once the state of the session has what was done, or if nothing was
+     */
+    void change(List<SelectedEntry> entries, Command command, Runnable over);
   }
 
   /** What was read for a selection. */
@@ -90,13 +107,13 @@ public final class InspectorPane extends StackPane {
   private record One(InspectorModel model, boolean same) implements Loaded {}
 
   /**
-   * @param states the keywords that every entry accepts
+   * @param same whether they are the entries that are shown already
    */
-  private record Several(List<SelectedEntry> entries, List<String> states, boolean writable)
-      implements Loaded {}
+  private record Several(SeveralModel model, boolean same) implements Loaded {}
 
   private final Messages messages;
   private final Submitter submitter;
+  private final Changer changer;
   private final DateEditor dates;
   private final Background.Slot slot;
   private final Form form;
@@ -106,6 +123,12 @@ public final class InspectorPane extends StackPane {
 
   /** The entry of the form; empty if the form is not shown. */
   private Optional<InspectorModel> model = Optional.empty();
+
+  /** The form of several entries; empty if it is not shown. */
+  private Optional<SeveralForm> several = Optional.empty();
+
+  /** What is to be opened once the selection is shown. */
+  private Optional<Field> opening = Optional.empty();
 
   /** Whether a change of the entry shown is on its way, or the state after it. */
   private boolean busy;
@@ -127,9 +150,14 @@ public final class InspectorPane extends StackPane {
   private final Deque<Consumer<SelectedEntry>> waiting = new ArrayDeque<>();
 
   public InspectorPane(
-      Background background, Messages messages, Submitter submitter, DateEditor dates) {
+      Background background,
+      Messages messages,
+      Submitter submitter,
+      Changer changer,
+      DateEditor dates) {
     this.messages = messages;
     this.submitter = submitter;
+    this.changer = changer;
     this.dates = dates;
     this.slot = background.slot();
     this.form = new Form();
@@ -143,6 +171,9 @@ public final class InspectorPane extends StackPane {
    * @param entries as displayed, possibly from an earlier state
    */
   public void show(List<SelectedEntry> entries, SessionState state) {
+    if (!isSelected(entries)) {
+      opening = Optional.empty();
+    }
     selected = List.copyOf(entries);
     session = state;
     load(false);
@@ -160,9 +191,11 @@ public final class InspectorPane extends StackPane {
 
   /** Returns the field of a planned date, if the form is in sight. */
   public Optional<Node> dateField(PlanningKeyword which) {
-    return model.isPresent() && isInSight()
-        ? Optional.of(which == PlanningKeyword.DEADLINE ? form.deadline : form.scheduled)
-        : Optional.empty();
+    return !isInSight()
+        ? Optional.empty()
+        : model.isPresent()
+            ? Optional.of(which == PlanningKeyword.DEADLINE ? form.deadline : form.scheduled)
+            : several.map(shown -> shown.dateField(which));
   }
 
   /** Whether the pane is shown, whatever it has to show. */
@@ -174,9 +207,32 @@ public final class InspectorPane extends StackPane {
     return inSight;
   }
 
-  /** Puts the keyboard where tags are typed, once the form shows the entry as it is. */
-  public void editTags() {
-    whenSettled(_ -> form.tags.other.field().requestFocus());
+  /** Puts the keyboard in a field, once the form shows what is selected as it is. */
+  public void open(Field field) {
+    opening = Optional.of(field);
+    if (model.isPresent() && isSelected(List.of(model.get().entry()))) {
+      whenSettled(_ -> openWaiting());
+    } else if (several.filter(form -> isSelected(form.model().entries())).isPresent()) {
+      openWaiting();
+    }
+  }
+
+  private void openWaiting() {
+    Optional<Field> field = opening;
+    opening = Optional.empty();
+    field.ifPresent(one -> several.ifPresentOrElse(form -> form.open(one), () -> form.open(one)));
+  }
+
+  private boolean isSelected(List<SelectedEntry> entries) {
+    return selected.stream()
+        .map(SelectedEntry::info)
+        .toList()
+        .equals(entries.stream().map(SelectedEntry::info).toList());
+  }
+
+  /** The form of several entries, as they were read last. */
+  public Optional<SeveralModel> several() {
+    return several.map(SeveralForm::model);
   }
 
   /** Whether the form shows this entry and nothing else. */
@@ -205,9 +261,10 @@ public final class InspectorPane extends StackPane {
     List<SelectedEntry> entries = selected;
     SessionState state = session;
     Optional<InspectorModel> before = model;
+    List<SelectedEntry> former = several.map(form -> form.model().entries()).orElse(List.of());
     settling |= after;
     slot.submit(
-        () -> read(entries, state, before),
+        () -> read(entries, state, before, former),
         loaded -> {
           boolean settled = settling;
           settling = false;
@@ -222,9 +279,13 @@ public final class InspectorPane extends StackPane {
   }
 
   private Loaded read(
-      List<SelectedEntry> entries, SessionState state, Optional<InspectorModel> before) {
+      List<SelectedEntry> entries,
+      SessionState state,
+      Optional<InspectorModel> before,
+      List<SelectedEntry> together) {
     List<EntryInfo> known =
-        Stream.concat(entries.stream(), before.map(InspectorModel::entry).stream())
+        Stream.of(entries.stream(), before.map(InspectorModel::entry).stream(), together.stream())
+            .flatMap(some -> some)
             .map(SelectedEntry::info)
             .toList();
     EntryMatches matches =
@@ -252,26 +313,29 @@ public final class InspectorPane extends StackPane {
               .isPresent();
       return new One(InspectorModel.of(entry, state, messages), same);
     }
-    Set<String> states = new LinkedHashSet<>(states(now.getFirst()));
-    now.forEach(entry -> states.retainAll(states(entry)));
-    boolean writable =
-        !state.hasInvalidPreferences()
-            && now.stream()
-                .map(entry -> state.content().files().get(entry.path()))
-                .allMatch(file -> file != null && file.readOnlyReasons().isEmpty());
-    return new Several(now, List.copyOf(states), writable);
-  }
-
-  private static List<String> states(SelectedEntry entry) {
-    return entry.file().settings().keywords().words();
+    List<EntryInfo> then =
+        together.stream().flatMap(entry -> matches.now(entry.info()).stream()).toList();
+    return new Several(
+        SeveralModel.of(now, state, messages),
+        then.equals(now.stream().map(SelectedEntry::info).toList()));
   }
 
   private void show(Loaded loaded, boolean settled) {
     switch (loaded) {
       case Nothing _ -> showNothing();
-      case Several several -> {
-        leave();
-        getChildren().setAll(new SeveralEntries(several));
+      case Several(SeveralModel read, boolean same) -> {
+        if (!same || several.isEmpty()) {
+          leave();
+          several =
+              Optional.of(
+                  new SeveralForm(
+                      messages,
+                      (entries, command) -> changer.change(entries, command, () -> load(false)),
+                      dates));
+        }
+        several.get().show(read, session.today());
+        getChildren().setAll(several.get());
+        openWaiting();
       }
       case One(InspectorModel read, boolean same) -> {
         if (!same) {
@@ -285,6 +349,9 @@ public final class InspectorPane extends StackPane {
         form.show(read, !busy);
         if (getChildren().size() != 1 || getChildren().getFirst() != form) {
           getChildren().setAll(form);
+        }
+        if (opening.isPresent()) {
+          run(_ -> openWaiting());
         }
         runWaiting();
       }
@@ -325,6 +392,7 @@ public final class InspectorPane extends StackPane {
 
   /** The entry shown so far goes: what the user has asked for it is not lost. */
   private void leave() {
+    several = Optional.empty();
     form.commit();
     model.ifPresent(former -> {
       List<Consumer<SelectedEntry>> left = List.copyOf(waiting);
@@ -362,7 +430,7 @@ public final class InspectorPane extends StackPane {
     busy = true;
     int asked = shown;
     submitter.submit(
-        List.of(change),
+        change,
         _ -> {
           if (asked == shown && model.isPresent()) {
             load(true);
@@ -372,43 +440,6 @@ public final class InspectorPane extends StackPane {
 
   private boolean canEdit(InspectorModel entry) {
     return entry.obstacles().isEmpty() && !session.hasInvalidPreferences();
-  }
-
-  // --- Several entries -------------------------------------------------------
-
-  /** What applies to all the entries that are selected. */
-  private final class SeveralEntries extends VBox {
-    SeveralEntries(Several several) {
-      getStyleClass().add("inspector-form");
-      Label count = new Label(messages.count("inspector.several", several.entries().size()));
-      count.getStyleClass().add("inspector-heading");
-      count.setWrapText(true);
-      ChoiceButton state = new ChoiceButton(messages.text("inspector.state"));
-      state.getStyleClass().add("state-choice");
-      List<Choice> choices = new ArrayList<>();
-      for (String word : several.states()) {
-        choices.add(new Choice(word, false, () -> change(state, several, Optional.of(word))));
-      }
-      choices.add(
-          new Choice(
-              messages.text("inspector.state.none"),
-              false,
-              () -> change(state, several, Optional.empty())));
-      state.show(messages.text("inspector.several.state"), choices);
-      state.setDisable(!several.writable());
-      getChildren().addAll(count, row(messages.text("inspector.state"), state));
-      if (!several.writable()) {
-        getChildren().add(remark(messages.text("inspector.several.read-only")));
-      }
-    }
-
-    private void change(ChoiceButton button, Several several, Optional<String> state) {
-      button.setDisable(true);
-      button.pseudoClassStateChanged(WAITING, true);
-      submitter.submit(
-          several.entries().stream().map(entry -> Change.state(entry, state)).toList(),
-          _ -> load(false));
-    }
   }
 
   // --- One entry -------------------------------------------------------------
@@ -517,6 +548,15 @@ public final class InspectorPane extends StackPane {
       tags.clear();
       showSource(false);
       setVvalue(0);
+    }
+
+    void open(Field field) {
+      switch (field) {
+        case STATE -> SeveralForm.open(state);
+        case PRIORITY -> SeveralForm.open(priority);
+        case TAGS -> tags.other.field().requestFocus();
+        case PROPERTY -> SeveralForm.open(add);
+      }
     }
 
     /** Commits every draft. */

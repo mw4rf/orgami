@@ -29,6 +29,9 @@ class CommandsTest {
   private static final Set<CommandId> WITHOUT_SHORTCUT =
       Set.of(
           CommandId.MARK_DONE_STOP_REPEATING,
+          CommandId.SET_STATE,
+          CommandId.SET_PRIORITY,
+          CommandId.SET_PROPERTY,
           CommandId.REMOVE_SCHEDULED,
           CommandId.REMOVE_DEADLINE,
           CommandId.ADD_NOTE,

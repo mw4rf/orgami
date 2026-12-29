@@ -26,6 +26,7 @@ import orgami.app.model.Banner;
 import orgami.app.model.Followed;
 import orgami.app.theme.Icon;
 import orgami.app.write.Concern;
+import orgami.engine.index.EntryInfo;
 
 /**
  * The banners above the panes, the latest first. Takes no room without any. Used on the JavaFX
@@ -35,47 +36,14 @@ public final class BannerBar extends VBox {
   private static final int MAX_SHOWN = 3;
   private static final Duration READING_TIME = Duration.seconds(8);
 
-  /** A banner in the bar. */
-  private final class Line extends HBox {
-    private final Banner banner;
-    private final Followed followed;
+  /** What a banner says of one change: all of it, or one of its parts. */
+  private record Notice(Banner banner, Followed followed) {
+    Notice(Banner banner) {
+      this(banner, new Followed(banner.subject().concern()));
+    }
 
-    Line(Banner banner) {
-      this.banner = banner;
-      this.followed = new Followed(banner.subject().concern());
-      getStyleClass().addAll("banner", style(banner.tone()));
-      setAccessibleRole(AccessibleRole.TEXT);
-      setAccessibleText(
-          Stream.of(banner.title(), banner.about(), banner.text())
-              .filter(part -> !part.isEmpty())
-              .collect(Collectors.joining(" ")));
-      VBox texts = new VBox(label(banner.title(), "banner-title"));
-      if (!banner.about().isEmpty()) {
-        texts.getChildren().add(label(banner.about(), "banner-about"));
-      }
-      if (!banner.text().isEmpty()) {
-        texts.getChildren().add(label(banner.text(), "banner-text"));
-      }
-      if (!banner.actions().isEmpty()) {
-        FlowPane actions = new FlowPane();
-        actions.getStyleClass().add("banner-actions");
-        for (Banner.Action action : banner.actions()) {
-          Button button = new Button(action.name());
-          button.setOnAction(_ -> {
-            remove(this);
-            action.run().run();
-          });
-          actions.getChildren().add(button);
-        }
-        texts.getChildren().add(actions);
-      }
-      HBox.setHgrow(texts, Priority.ALWAYS);
-      Button close = new Button();
-      close.setGraphic(Icon.CLOSE.node());
-      close.getStyleClass().add("icon-button");
-      close.setAccessibleText(messages.text("banner.close"));
-      close.setOnAction(_ -> remove(this));
-      getChildren().addAll(texts, close);
+    boolean isRefusal() {
+      return banner.tone() == Banner.Tone.REFUSAL;
     }
 
     boolean isAbout(Banner.Subject other) {
@@ -92,12 +60,81 @@ public final class BannerBar extends VBox {
      * different things.
      */
     boolean isAskedAgain(Banner other) {
-      return isRefusal(this)
+      return isRefusal()
           && other.tone() == Banner.Tone.REFUSAL
           && !banner.actions().isEmpty()
           && !other.actions().isEmpty()
           && !other.subject().concern().entries().isEmpty()
           && followed.isOf(other.subject().concern());
+    }
+  }
+
+  /** A banner in the bar. */
+  private final class Line extends HBox {
+    private final Banner banner;
+
+    /** The banner itself, or its parts that are left. */
+    private final List<Notice> notices;
+
+    private final Label text;
+
+    Line(Banner banner) {
+      this.banner = banner;
+      this.notices =
+          each(banner).stream().map(Notice::new).collect(Collectors.toCollection(ArrayList::new));
+      this.text = label(banner.text(), "banner-text");
+      getStyleClass().addAll("banner", style(banner.tone()));
+      setAccessibleRole(AccessibleRole.TEXT);
+      VBox texts = new VBox(label(banner.title(), "banner-title"));
+      if (!banner.about().isEmpty()) {
+        texts.getChildren().add(label(banner.about(), "banner-about"));
+      }
+      if (!banner.text().isEmpty() || banner.parts().isPresent()) {
+        texts.getChildren().add(text);
+      }
+      describe();
+      if (!banner.actions().isEmpty()) {
+        FlowPane actions = new FlowPane();
+        actions.getStyleClass().add("banner-actions");
+        for (Banner.Action action : banner.actions()) {
+          Button button = new Button(action.name());
+          button.setOnAction(_ -> {
+            if (!action.stays()) {
+              remove(this);
+            }
+            action.run().run();
+          });
+          actions.getChildren().add(button);
+        }
+        texts.getChildren().add(actions);
+      }
+      HBox.setHgrow(texts, Priority.ALWAYS);
+      Button close = new Button();
+      close.setGraphic(Icon.CLOSE.node());
+      close.getStyleClass().add("icon-button");
+      close.setAccessibleText(messages.text("banner.close"));
+      close.setOnAction(_ -> remove(this));
+      getChildren().addAll(texts, close);
+    }
+
+    /** Says what there is to say of the parts that are left. */
+    private void describe() {
+      banner
+          .parts()
+          .ifPresent(parts ->
+              text.setText(parts.text().apply(notices.stream().map(Notice::banner).toList())));
+      setAccessibleText(
+          Stream.of(banner.title(), banner.about(), text.getText())
+              .filter(part -> !part.isEmpty())
+              .collect(Collectors.joining(" ")));
+    }
+
+    /** Forgets some of what it says; returns whether that was all. */
+    boolean forget(Predicate<Notice> condition) {
+      if (notices.removeIf(condition) && !notices.isEmpty()) {
+        describe();
+      }
+      return notices.isEmpty();
     }
 
     private static Label label(String text, String styleClass) {
@@ -159,7 +196,10 @@ public final class BannerBar extends VBox {
    * bar has their number.
    */
   public void show(Banner banner) {
-    open.removeIf(line -> line.isAbout(banner.subject()) || line.isAskedAgain(banner));
+    for (Banner one : each(banner)) {
+      open.removeIf(
+          line -> line.forget(notice -> notice.isAbout(one.subject()) || notice.isAskedAgain(one)));
+    }
     Line line = new Line(banner);
     open.addFirst(line);
     while (open.size() > MAX_SHOWN) {
@@ -181,9 +221,35 @@ public final class BannerBar extends VBox {
     }
   }
 
+  private static List<Banner> each(Banner banner) {
+    return banner.parts().map(Banner.Parts::each).orElseGet(() -> List.of(banner));
+  }
+
   /** Returns the entries of what was refused, whether it is shown or not. */
   public List<Followed> followed() {
-    return open.stream().filter(BannerBar::isRefusal).map(line -> line.followed).toList();
+    return open.stream()
+        .flatMap(line -> line.notices.stream())
+        .filter(Notice::isRefusal)
+        .map(Notice::followed)
+        .toList();
+  }
+
+  /** Returns the entries that a banner of several is still about, each as it was found last. */
+  public List<EntryInfo> entries(Banner.Subject subject) {
+    return open.stream()
+        .filter(line -> line.banner.subject() == subject)
+        .flatMap(line -> line.notices.stream())
+        .flatMap(notice -> notice.followed().entries().stream())
+        .map(Followed.One::now)
+        .toList();
+  }
+
+  /** Does what one of the {@link #keptProperty} offers, as its button in the bar would. */
+  public void perform(Banner one, Banner.Action action) {
+    if (!action.stays()) {
+      forget(notice -> notice.banner() == one);
+    }
+    action.run().run();
   }
 
   /**
@@ -192,10 +258,10 @@ public final class BannerBar extends VBox {
    * @param file the one that was changed; a refusal that is about no entry is about its file
    */
   public void clearSettled(Concern made, Optional<Path> file) {
-    removeIf(line ->
-        isRefusal(line)
-            && line.followed.isSettledBy(made)
-            && (!made.entries().isEmpty() || line.banner.subject().file().equals(file)));
+    forget(notice ->
+        notice.isRefusal()
+            && notice.followed().isSettledBy(made)
+            && (!made.entries().isEmpty() || notice.banner().subject().file().equals(file)));
   }
 
   /**
@@ -204,16 +270,12 @@ public final class BannerBar extends VBox {
    * @param text what the file has since
    */
   public void clearGone(Path file, String text) {
-    removeIf(line -> isRefusal(line) && line.followed.isGoneWith(file, text));
+    forget(notice -> notice.isRefusal() && notice.followed().isGoneWith(file, text));
   }
 
   /** Removes a refusal that is said elsewhere. */
   public void withdraw(Concern refused) {
-    removeIf(line -> isRefusal(line) && line.followed.isOf(refused));
-  }
-
-  private static boolean isRefusal(Line line) {
-    return line.banner.tone() == Banner.Tone.REFUSAL;
+    forget(notice -> notice.isRefusal() && notice.followed().isOf(refused));
   }
 
   /** Removes what a part of the application has said, as it is trying again. */
@@ -231,7 +293,10 @@ public final class BannerBar extends VBox {
     return shown().stream().map(line -> line.banner).toList();
   }
 
-  /** What was refused or is not certain and was not closed, shown or not, the latest first. */
+  /**
+   * What was refused or is not certain and was not closed, shown or not, the latest first. A banner
+   * of several entries is there as its parts.
+   */
   public ReadOnlyObjectProperty<List<Banner>> keptProperty() {
     return kept.getReadOnlyProperty();
   }
@@ -244,6 +309,11 @@ public final class BannerBar extends VBox {
     if (open.remove(line)) {
       update();
     }
+  }
+
+  private void forget(Predicate<Notice> condition) {
+    open.removeIf(line -> line.forget(condition));
+    update();
   }
 
   private void removeIf(Predicate<Line> condition) {
@@ -267,7 +337,11 @@ public final class BannerBar extends VBox {
       }
     }
     List<Banner> now =
-        open.stream().map(line -> line.banner).filter(one -> one.tone().isKept()).toList();
+        open.stream()
+            .flatMap(line -> line.notices.stream())
+            .map(Notice::banner)
+            .filter(one -> one.tone().isKept())
+            .toList();
     if (!now.equals(kept.get())) {
       kept.set(now);
     }

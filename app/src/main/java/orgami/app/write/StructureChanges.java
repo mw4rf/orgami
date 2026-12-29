@@ -131,6 +131,44 @@ public final class StructureChanges {
     return parts;
   }
 
+  /**
+   * Returns the changes of entries of one file, each made in its turn, as one part. No entry goes
+   * away, and those above come first: see {@link InTurn}.
+   *
+   * @param steps in the order of the text
+   */
+  static Part part(List<EachEntry.Answered> steps) {
+    Path file = steps.getFirst().entry().path();
+    return new Part(
+        file, steps.size(), Optional.empty(), (requests, _) -> List.of(request(requests, steps)));
+  }
+
+  static WriteRequest request(OperationRequests requests, List<EachEntry.Answered> steps) {
+    Path file = steps.getFirst().entry().path();
+    List<InTurn.Step> inTurn =
+        steps.stream()
+            .map(step ->
+                new InTurn.Step(
+                    Optional.of(step.entry().reference(Change.changesIdentifier(step.operation()))),
+                    step.operation()))
+            .toList();
+    return steps.size() == 1
+        ? request(requests, file, inTurn)
+        : requests.onFile(new InTurn(kind(steps), inTurn), file);
+  }
+
+  /** Returns the name of most of the changes, that of the first ones if several are as many. */
+  static String kind(List<EachEntry.Answered> steps) {
+    Map<String, Integer> names = new LinkedHashMap<>();
+    steps.forEach(step -> names.merge(step.operation().name(), 1, Integer::sum));
+    int most = Collections.max(names.values());
+    return names.entrySet().stream()
+        .filter(name -> name.getValue() == most)
+        .findFirst()
+        .orElseThrow()
+        .getKey();
+  }
+
   /** Deletes entries that are what the user has seen, those that they contain included. */
   public static List<Part> delete(List<SelectedEntry> entries) {
     return each(

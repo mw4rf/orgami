@@ -277,6 +277,8 @@ public final class Workbench {
     window.sidebarGroupsProperty().bind(sidebar.toggledProperty());
     window.setOnDiagnostics(this::showDiagnostics);
     window.banners().setOnMore(this::showDiagnostics);
+    diagnostics.panel().setOnPerform(window.banners()::perform);
+    actions.setSurroundings(this::listInSight, this::showDiagnostics);
     window
         .banners()
         .keptProperty()
@@ -384,7 +386,7 @@ public final class Workbench {
         actions,
         selected.getReadOnlyProperty(),
         editing.not(),
-        () -> shown == calendar.node() ? Optional.empty() : Optional.of(shownList()),
+        this::listInSight,
         this::follow);
 
     commands.on(
@@ -853,6 +855,11 @@ public final class Workbench {
     return shown == outline.node()
         ? outline.outline().list()
         : shown == search.node() ? search.list() : list.list();
+  }
+
+  /** The same, unless the entries are selected in a calendar. */
+  private Optional<AgendaListView> listInSight() {
+    return shown == calendar.node() ? Optional.empty() : Optional.of(shownList());
   }
 
   private void updateSelected() {

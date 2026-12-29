@@ -2,8 +2,10 @@ package orgami.app.views;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BiConsumer;
@@ -15,8 +17,10 @@ import orgami.app.model.Banner.Subject;
 import orgami.app.model.Banner.Tone;
 import orgami.app.model.DiffRows;
 import orgami.app.write.Concern;
+import orgami.app.write.EachEntry.Left;
 import orgami.app.write.Outcome;
 import orgami.app.write.Outcome.Finished;
+import orgami.app.write.SelectedEntry;
 import orgami.store.Assessment;
 import orgami.store.EntryRef;
 import orgami.store.GateFailure;
@@ -31,6 +35,9 @@ import orgami.store.WriteResult;
  * remark says nothing: the change is in sight.
  */
 public final class WriteBanners {
+  /** How many entries are named, and how many reasons. */
+  private static final int NAMED = 3;
+
   private final Messages messages;
   private final Function<Path, String> names;
   private final BiConsumer<Finished, Concern> overriding;
@@ -108,6 +115,74 @@ public final class WriteBanners {
             about(concern),
             reasons,
             overridable ? List.of(anyway((Finished) causes.getFirst(), concern)) : List.of()));
+  }
+
+  /**
+   * Returns what to tell of one of several entries that was left as it was.
+   *
+   * @param concern for that entry alone
+   * @param again tries it again, against the advice of the policy if that is what refused it
+   */
+  public Optional<Banner> left(Left left, Concern concern, Runnable again) {
+    return of(left.why(), concern)
+        .map(banner ->
+            new Banner(
+                banner.tone(),
+                banner.subject(),
+                banner.title(),
+                banner.about(),
+                banner.text(),
+                banner.tone() == Tone.REFUSAL
+                    ? List.of(
+                        new Banner.Action(
+                            messages.text(left.isOverridable() ? "write.anyway" : "several.again"),
+                            again,
+                            true))
+                    : List.of()));
+  }
+
+  /** Returns why some entries were left as they were: those of one reason are named together. */
+  public String reasons(List<Banner> each) {
+    return reasons(
+        each,
+        each.stream().map(one -> one.subject().concern().entries().getFirst().entry()).toList());
+  }
+
+  /**
+   * @param entries what each banner is about
+   */
+  public String reasons(List<Banner> each, List<SelectedEntry> entries) {
+    Map<String, List<SelectedEntry>> reasons = new LinkedHashMap<>();
+    for (int i = 0; i < each.size(); i++) {
+      reasons.computeIfAbsent(each.get(i).text(), _ -> new ArrayList<>()).add(entries.get(i));
+    }
+    List<String> lines =
+        reasons.entrySet().stream()
+            .limit(NAMED)
+            .map(reason ->
+                messages.text(
+                    "write.file-reason", titles(reason.getValue(), ", "), reason.getKey()))
+            .collect(Collectors.toCollection(ArrayList::new));
+    int others = reasons.values().stream().skip(NAMED).mapToInt(List::size).sum();
+    if (others > 0) {
+      lines.add(messages.count("structure.others", others));
+    }
+    return String.join("\n", lines);
+  }
+
+  /** Returns the titles of the first entries, and how many others there are. */
+  public String titles(List<SelectedEntry> entries, String between) {
+    String titles =
+        entries.stream()
+            .limit(NAMED)
+            .map(entry -> entry.info().title())
+            .map(title -> title.isBlank() ? messages.text("clock.untitled") : title)
+            .collect(Collectors.joining(between));
+    return entries.size() <= NAMED
+        ? titles
+        : titles
+            + (between.isBlank() ? between : " ")
+            + messages.count("structure.others", entries.size() - NAMED);
   }
 
   private static Banner withoutActions(Banner banner) {

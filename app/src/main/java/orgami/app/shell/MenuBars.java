@@ -57,7 +57,11 @@ final class MenuBars {
                     CommandId.REMOVE_SCHEDULED,
                     CommandId.REMOVE_DEADLINE),
                 List.of(
+                    CommandId.SET_STATE,
+                    CommandId.SET_PRIORITY,
                     CommandId.TAGS,
+                    CommandId.SET_PROPERTY),
+                List.of(
                     CommandId.ADD_NOTE,
                     CommandId.CAPTURE_HERE,
                     CommandId.OPEN_IN_EDITOR,

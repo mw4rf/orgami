@@ -16,10 +16,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
@@ -1063,17 +1065,12 @@ class DatesTest {
   }
 
   @Test
-  void aDryRunOfTheDateOfSeveralEntriesHasAPageForEach() {
+  void aDryRunOfTheDateOfSeveralEntriesIsOnePageForTheirFile() {
     open(DATED, "safety.dry_run = true");
     Map<Path, String> before = diskWhenOpen();
     scheduleAll();
-    ChangeSheet sheet = awaitChanges(3);
-    assertEquals(List.of(From.LIST.lines, ADDED, ADDED), changed(sheet));
-    assertTrue(
-        fx(() ->
-            all(sheet)
-                .anyMatch(node ->
-                    node instanceof Label label && "Change 1 of 3".equals(label.getText()))));
+    ChangeSheet sheet = awaitChanges(1);
+    assertEquals(List.of(together(List.of(From.LIST.lines, ADDED, ADDED))), changed(sheet));
     Snapshots.save("dates-dry-run", scene);
     assertEquals(List.of(), fx(() -> window.banners().banners()));
     assertEquals(before, files.disk());
@@ -1144,19 +1141,22 @@ class DatesTest {
                     .count()
                 == 4);
     run(CommandId.SHOW_LAST_CHANGE);
-    ChangeSheet sheet = awaitChanges(4);
+    ChangeSheet sheet = awaitChanges(2);
     String about = ": change of a date";
-    assertEquals(
-        List.of("a.org" + about, "a.org" + about, "a.org" + about, "b.org" + about), abouts(sheet));
-    assertEquals(List.of(From.LIST.lines, ADDED, ADDED, ADDED), changed(sheet));
+    assertEquals(List.of("a.org" + about, "b.org" + about), abouts(sheet));
+    assertEquals(List.of(together(List.of(From.LIST.lines, ADDED, ADDED)), ADDED), changed(sheet));
     closeChanges();
 
-    // An undo is of one write, which is then the last change.
+    // An undo is of both writes, which are then the last change.
     run(CommandId.UNDO);
     HeadlessFx.waitUntil("undone", () -> files.read(other).equals("* TODO D\n"));
     HeadlessFx.waitUntil("redo", () -> !window.commands().get(CommandId.REDO).disabled().get());
     run(CommandId.SHOW_LAST_CHANGE);
-    assertEquals(List.of("b.org: undo"), abouts(awaitChanges(1)));
+    assertEquals(Set.of("a.org: undo", "b.org: undo"), new HashSet<>(abouts(awaitChanges(2))));
+  }
+
+  private static List<String> together(List<List<String>> lines) {
+    return lines.stream().flatMap(List::stream).toList();
   }
 
   @Test

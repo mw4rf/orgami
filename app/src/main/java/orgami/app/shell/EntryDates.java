@@ -27,6 +27,7 @@ import orgami.app.write.DateDraft;
 import orgami.app.write.DateDraft.Wanted;
 import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
+import orgami.app.write.EachEntry;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.When;
@@ -43,9 +44,16 @@ final class EntryDates implements DateEditor, DatePicker {
   private final MainWindow window;
   private final Messages messages;
   private final Supplier<SessionState> state;
-  private final Consumer<List<Change>> submitter;
+  private final Consumer<Change> submitter;
   private final BiConsumer<SelectedEntry, String> refuser;
+  private final Several several;
   private final ReadOnlyBooleanWrapper open = new ReadOnlyBooleanWrapper(this, "open");
+
+  /** Changes several entries, each as it is by then. */
+  @FunctionalInterface
+  interface Several {
+    void change(List<SelectedEntry> entries, EachEntry.Command command);
+  }
 
   /**
    * @param refuser says why an entry cannot be changed
@@ -54,13 +62,15 @@ final class EntryDates implements DateEditor, DatePicker {
       MainWindow window,
       Messages messages,
       Supplier<SessionState> state,
-      Consumer<List<Change>> submitter,
-      BiConsumer<SelectedEntry, String> refuser) {
+      Consumer<Change> submitter,
+      BiConsumer<SelectedEntry, String> refuser,
+      Several several) {
     this.window = window;
     this.messages = messages;
     this.state = state;
     this.submitter = submitter;
     this.refuser = refuser;
+    this.several = several;
   }
 
   /** Whether the user is changing a date. */
@@ -128,8 +138,20 @@ final class EntryDates implements DateEditor, DatePicker {
   /** Removes the date of the entries that have it. */
   void remove(List<SelectedEntry> entries, PlanningKeyword which) {
     List<SelectedEntry> dated = entries.stream().filter(entry -> hasDate(entry, which)).toList();
-    if (!isObstructed(dated)) {
-      submitter.accept(dated.stream().map(entry -> DateChanges.remove(entry, which)).toList());
+    if (isObstructed(dated)) {
+      return;
+    }
+    if (dated.size() > 1) {
+      several.change(
+          dated,
+          new EachEntry.Command(
+              "remove-planning-date",
+              entry ->
+                  hasDate(entry, which)
+                      ? new EachEntry.Do(DateChanges.remove(entry, which))
+                      : new EachEntry.Same()));
+    } else {
+      dated.forEach(entry -> submitter.accept(DateChanges.remove(entry, which)));
     }
   }
 
@@ -137,26 +159,27 @@ final class EntryDates implements DateEditor, DatePicker {
     return DateChanges.planned(entry, which).isPresent();
   }
 
-  /** Says why the entries cannot be written, in the words of the inspector. */
+  /**
+   * Says why none of the entries can be written, in the words of the inspector. If only some
+   * cannot, the others can still be changed.
+   */
   private boolean isObstructed(List<SelectedEntry> entries) {
-    SessionState now = state.get();
-    for (SelectedEntry entry : entries) {
-      Optional<String> reason =
-          now.hasInvalidPreferences()
-              ? Optional.of(messages.text("write.blocked.invalid-preferences"))
-              : Optional.ofNullable(now.content().files().get(entry.path())).stream()
-                  .flatMap(file -> file.readOnlyReasons().stream())
-                  .map(one ->
-                      messages.text("write.reason.read-only")
-                          + " "
-                          + ReadOnlyTexts.text(one, messages))
-                  .findFirst();
-      if (reason.isPresent()) {
-        refuser.accept(entry, reason.get());
-        return true;
-      }
+    if (entries.isEmpty() || entries.stream().anyMatch(entry -> obstacle(entry).isEmpty())) {
+      return false;
     }
-    return false;
+    refuser.accept(entries.getFirst(), obstacle(entries.getFirst()).orElseThrow());
+    return true;
+  }
+
+  private Optional<String> obstacle(SelectedEntry entry) {
+    SessionState now = state.get();
+    return now.hasInvalidPreferences()
+        ? Optional.of(messages.text("write.blocked.invalid-preferences"))
+        : Optional.ofNullable(now.content().files().get(entry.path())).stream()
+            .flatMap(file -> file.readOnlyReasons().stream())
+            .map(one ->
+                messages.text("write.reason.read-only") + " " + ReadOnlyTexts.text(one, messages))
+            .findFirst();
   }
 
   private void editPlanned(List<SelectedEntry> entries, PlanningKeyword which, Node place) {
@@ -253,32 +276,56 @@ final class EntryDates implements DateEditor, DatePicker {
     popover.open(place);
   }
 
-  /** What is told of a wish: the first thing that forbids it, else the first that it costs. */
+  /**
+   * What is told of a wish: the first thing that forbids it, else the first that it costs. What
+   * only some of the entries cannot have does not keep the others from it.
+   */
   private Optional<Advice> advice(
       List<SelectedEntry> entries, Function<SelectedEntry, Plan> planner) {
     Optional<Advice> loss = Optional.empty();
+    Optional<String> impossible = Optional.empty();
+    int refused = 0;
+    boolean possible = false;
     for (SelectedEntry entry : entries) {
       switch (planner.apply(entry)) {
         case DateChanges.Impossible(var reason) -> {
-          return Optional.of(new Advice(true, messages.text(reason.key())));
+          impossible = impossible.or(() -> Optional.of(messages.text(reason.key())));
+          refused++;
         }
-        case DateChanges.Do(_, var lost) ->
-            loss = loss.or(() -> lost.map(one -> new Advice(false, messages.text(one.key()))));
+        case DateChanges.Do(_, var lost) -> {
+          loss = loss.or(() -> lost.map(one -> new Advice(false, messages.text(one.key()))));
+          possible = true;
+        }
         case DateChanges.Same _ -> {}
       }
     }
-    return loss;
+    if (impossible.isEmpty()) {
+      return loss;
+    }
+    return Optional.of(
+        possible
+            ? new Advice(
+                false,
+                messages.text(
+                    "several.date.not-all",
+                    messages.whole(refused),
+                    messages.whole(entries.size()),
+                    impossible.get()))
+            : new Advice(true, impossible.get()));
   }
 
   private void submit(List<SelectedEntry> entries, Function<SelectedEntry, Plan> planner) {
-    List<Change> changes =
-        entries.stream()
-            .map(planner)
-            .filter(DateChanges.Do.class::isInstance)
-            .map(plan -> ((DateChanges.Do) plan).change())
-            .toList();
-    if (!changes.isEmpty()) {
-      submitter.accept(changes);
+    if (entries.size() > 1) {
+      several.change(
+          entries,
+          new EachEntry.Command(
+              "set-planning-date", entry -> EachEntry.wish(planner.apply(entry))));
+      return;
+    }
+    for (SelectedEntry entry : entries) {
+      if (planner.apply(entry) instanceof DateChanges.Do(Change change, _)) {
+        submitter.accept(change);
+      }
     }
   }
 }

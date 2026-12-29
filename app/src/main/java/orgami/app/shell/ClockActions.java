@@ -178,9 +178,7 @@ final class ClockActions {
   }
 
   private void change(EntryInfo shown, Function<SelectedEntry, Change> maker) {
-    begin(
-        shown,
-        (found, over) -> actions.submit(List.of(maker.apply(found.entry())), _ -> over.run()));
+    begin(shown, (found, over) -> actions.submit(maker.apply(found.entry()), _ -> over.run()));
   }
 
   // --- Starting --------------------------------------------------------------
@@ -314,9 +312,8 @@ final class ClockActions {
           if (running.file().equals(file)) {
             Change change = new Change(found.entry(), _ -> new ClockIn(answer), overriding);
             actions.submit(
-                List.of(change),
-                outcomes -> {
-                  Outcome outcome = outcomes.getLast();
+                change,
+                outcome -> {
                   if (!keepNote(found.entry(), running, answer, outcome, over)) {
                     over.run();
                   } else {
@@ -411,7 +408,7 @@ final class ClockActions {
   }
 
   private void submit(SelectedEntry entry, ClockIn.Answer answer, Runnable over) {
-    actions.submit(List.of(ClockChanges.in(entry, answer)), _ -> over.run());
+    actions.submit(ClockChanges.in(entry, answer), _ -> over.run());
   }
 
   // --- Against the advice of the policy --------------------------------------

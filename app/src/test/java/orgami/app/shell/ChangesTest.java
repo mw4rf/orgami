@@ -704,23 +704,16 @@ class ChangesTest {
   }
 
   @Test
-  void aNoForOneEntryLeavesThatOneAndGoesOnWithTheOthers() {
+  void severalThatAreFarBehindCanBeLeftOutAndTheOthersAreChanged() {
     String far = "SCHEDULED: <2024-02-10 Sat ++1d>\n";
     open("* TODO A\n" + far + "* TODO B\n* TODO C\n" + far, "log.repeat = \"none\"");
     selectAll();
     HeadlessFx.waitUntil("count", () -> texts().anyMatch("3 selected entries"::equals));
     choose("State", "DONE");
     awaitQuestion();
-    assertTrue(fx(() -> all(question().orElseThrow()).anyMatch(node -> isText(node, "A"))));
-    HeadlessFx.run(button("Change nothing")::fire);
-    HeadlessFx.waitUntil(
-        "the question for C",
-        () ->
-            question().isPresent()
-                && all(question().orElseThrow()).anyMatch(node -> isText(node, "C")));
-    HeadlessFx.awaitLayout(scene);
-    HeadlessFx.run(button("Mark done and move the dates")::fire);
-    awaitFile("* TODO A\n" + far + "* DONE B\n* TODO C\nSCHEDULED: <2024-03-01 Fri ++1d>\n");
+    assertTrue(fx(() -> all(question().orElseThrow()).anyMatch(node -> isText(node, "A\nC"))));
+    HeadlessFx.run(button("Leave these 2 out")::fire);
+    awaitFile("* TODO A\n" + far + "* DONE B\n* TODO C\n" + far);
     HeadlessFx.awaitLayout(scene);
     assertEquals(List.of(), fx(() -> window.banners().banners()));
   }
@@ -1186,7 +1179,7 @@ class ChangesTest {
 
   /** Each child changes the counter in the title of its parent, by which it is found. */
   @Test
-  void severalEntriesAreChangedOneAfterTheOther() {
+  void severalEntriesAreChangedInOneStep() {
     open("* TODO P [0/2]\n** TODO A\n** TODO B\n* TODO C\n", "");
     selectAll();
     HeadlessFx.waitUntil("count", () -> texts().anyMatch("4 selected entries"::equals));
@@ -1194,24 +1187,29 @@ class ChangesTest {
     choose("State", "DONE");
     awaitFile("* DONE P [2/2]\n** DONE A\n** DONE B\n* DONE C\n");
     assertEquals(List.of(), fx(() -> window.banners().banners()));
-    // One write each, so one step each.
     run(CommandId.UNDO);
-    awaitFile("* DONE P [2/2]\n** DONE A\n** DONE B\n* TODO C\n");
+    awaitFile("* TODO P [0/2]\n** TODO A\n** TODO B\n* TODO C\n");
   }
 
   @Test
-  void theFirstRefusalEndsTheChangesOfSeveralEntries() {
+  void anEntryThatAnotherProgramHasChangedIsLeftOut() {
     open("* TODO A\n* TODO B\nText\n* TODO C\n", "");
     selectAll();
     HeadlessFx.waitUntil("count", () -> texts().anyMatch("3 selected entries"::equals));
     files.edit(file, "Text\n", "Other\n");
     choose("State", "DONE");
-    awaitBanner(Banner.Tone.REFUSAL);
+    awaitBefore("1 of 3 entries cannot be changed");
+    HeadlessFx.run(button("Change the other 2")::fire);
     awaitBanner(Banner.Tone.UNCONFIRMED);
-    assertEquals("* DONE A\n* TODO B\nOther\n* TODO C\n", files.read(file));
-    assertTrue(
-        window.banners().banners().stream()
-            .anyMatch(banner -> banner.title().equals("1 of 3 entries were changed")));
+    assertEquals("* DONE A\n* TODO B\nOther\n* DONE C\n", files.read(file));
+    assertEquals(
+        List.of("2 of 3 entries were changed"),
+        fx(() -> window.banners().banners().stream().map(Banner::title).toList()));
+  }
+
+  private void awaitBefore(String title) {
+    HeadlessFx.waitUntil(title, () -> texts().anyMatch(title::equals));
+    HeadlessFx.awaitLayout(scene);
   }
 
   private void selectAll() {

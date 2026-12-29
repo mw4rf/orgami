@@ -30,6 +30,7 @@ public final class PropertyEditor extends HBox {
   private PropertyInput input;
   private Property property;
   private boolean isNew;
+  private Optional<String> prompt = Optional.empty();
 
   /**
    * @param commit receives the text that the file is to have
@@ -72,6 +73,11 @@ public final class PropertyEditor extends HBox {
     return property.definition().type() == TypedProperty.Type.ENUM && !property.definition().open();
   }
 
+  /** Sets what is said in the place of a value, from the next time that it is shown. */
+  public void setPrompt(Optional<String> text) {
+    prompt = text;
+  }
+
   /** Whether this editor is the one that another state of the property needs. */
   public boolean fits(Property other) {
     return other.key().equals(first.key())
@@ -92,6 +98,7 @@ public final class PropertyEditor extends HBox {
     this.isNew = isNew;
     if (field != null) {
       field.show(now.value(), enabled);
+      field.field().setPromptText(prompt.orElseGet(() -> input.example(now)));
     }
     List<Choice> choices =
         now.definition().values().stream()
@@ -99,7 +106,11 @@ public final class PropertyEditor extends HBox {
                 new Choice(value, !isNew && value.equals(now.value()), () -> choose(value)))
             .toList();
     choice.show(
-        field != null ? "" : isNew ? messages.text("inspector.property.choose") : now.value(),
+        field != null
+            ? ""
+            : isNew
+                ? prompt.orElseGet(() -> messages.text("inspector.property.choose"))
+                : now.value(),
         choices);
     choice.pseudoClassStateChanged(WAITING, false);
     choice.setDisable(!enabled);

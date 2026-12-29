@@ -1259,7 +1259,7 @@ class StructureActionsTest {
   }
 
   /** What an operation writes, without the window. */
-  private record PlannedText(Preferences preferences) {
+  record PlannedText(Preferences preferences) {
     OrgFile file(Path path, String text) {
       return new SettingsReader(preferences).read(path, SourceText.of(text));
     }

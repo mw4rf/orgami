@@ -21,12 +21,15 @@ import orgami.store.EntryRef;
  *
  * <p>Every entry is found before the first change, and followed from there: each plan says which
  * entry of the text before it each entry of its result is. An entry that a change takes away or
- * rewrites before its turn is refused, and so is one that contains another one or has two turns, as
- * its turn would then be about something else than what was found. The order is free.
+ * rewrites before its turn is refused, and so is one that has two turns, or that contains another
+ * one if one of the two changes reaches beyond its own entry: its turn would then be about
+ * something else than what was found. The order is free. But a change may rewrite the statistics
+ * cookie in the titles above it: those above have their turn first.
  *
- * @param steps at least one; all are of one kind, which gives this one its name
+ * @param kind the name of one of the steps, which is that of all of them together
+ * @param steps at least one
  */
-public record InTurn(List<Step> steps) implements Operation {
+public record InTurn(String kind, List<Step> steps) implements Operation {
   /**
    * @param entry captured when the user acted; empty for an operation on the file
    */
@@ -47,18 +50,35 @@ public record InTurn(List<Step> steps) implements Operation {
   private static final Pattern BLANK_END = Pattern.compile("(?:\\r?\\n[ \\t]*+)++\\z");
 
   /**
-   * @throws IllegalArgumentException if there is no change, or if they are of several kinds
+   * @throws IllegalArgumentException if no step has the name
    */
   public InTurn {
     steps = List.copyOf(steps);
-    if (steps.stream().map(step -> step.operation().name()).distinct().count() != 1) {
+    if (steps.stream().noneMatch(step -> step.operation().name().equals(kind))) {
+      throw new IllegalArgumentException("not the name of a change");
+    }
+  }
+
+  /**
+   * Changes of one kind, which gives this one its name.
+   *
+   * @throws IllegalArgumentException if there is no change, or if they are of several kinds
+   */
+  public InTurn(List<Step> steps) {
+    this(nameOf(steps), steps);
+  }
+
+  private static String nameOf(List<Step> steps) {
+    List<String> names = steps.stream().map(step -> step.operation().name()).distinct().toList();
+    if (names.size() != 1) {
       throw new IllegalArgumentException("not changes of one kind");
     }
+    return names.getFirst();
   }
 
   @Override
   public String name() {
-    return steps.getFirst().operation().name();
+    return kind;
   }
 
   @Override
@@ -149,7 +169,10 @@ public record InTurn(List<Step> steps) implements Operation {
     return sequence.build();
   }
 
-  /** Whether an entry is that of an earlier step, or if one of the two contains the other. */
+  /**
+   * Whether an entry is that of an earlier step, or if one of the two contains the other and one of
+   * the changes may reach it from there.
+   */
   private boolean isMetBefore(Document document, int[] entries, int step) {
     int entry = entries[step];
     if (entry == NONE) {
@@ -164,11 +187,16 @@ public record InTurn(List<Step> steps) implements Operation {
           return true;
         }
       } else if (other != NONE
+          && !(isWithinEntry(steps.get(step)) && isWithinEntry(steps.get(i)))
           && Math.max(entry, other) < OutlinePaths.subtreeEnd(all, Math.min(entry, other))) {
         return true;
       }
     }
     return false;
+  }
+
+  private static boolean isWithinEntry(Step step) {
+    return step.operation().reach() == Reach.ENTRY;
   }
 
   /** Returns where a change leaves each entry; {@link #NONE} if it takes it away. */

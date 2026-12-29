@@ -5,6 +5,7 @@ import java.time.DateTimeException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import orgami.app.i18n.Messages;
 import orgami.app.write.DateDraft;
+import orgami.app.write.DateDraft.Shift;
 import orgami.app.write.DateDraft.Times;
 import orgami.engine.operations.When;
 import orgami.engine.query.DateExpression;
@@ -131,6 +133,30 @@ public final class DateInput {
       case Typed(Optional<LocalDate> day, _) -> new Typed(day, times);
       case Rejected rejected -> rejected;
     };
+  }
+
+  /** Returns by how much a text moves the date that is shown, as {@code ++2d} does. */
+  public static Optional<Shift> shift(String text) {
+    List<Matcher> moves =
+        Pattern.compile("\\s+")
+            .splitAsStream(plain(text))
+            .map(FROM_SHOWN::matcher)
+            .filter(Matcher::matches)
+            .toList();
+    if (moves.size() != 1) {
+      return Optional.empty();
+    }
+    Matcher move = moves.getFirst();
+    int amount = Integer.parseInt(move.group(2));
+    return Optional.of(
+        new Shift(
+            move.group(1).equals("--") ? -amount : amount,
+            switch (move.group(3)) {
+              case "w" -> ChronoUnit.WEEKS;
+              case "m" -> ChronoUnit.MONTHS;
+              case "y" -> ChronoUnit.YEARS;
+              default -> ChronoUnit.DAYS;
+            }));
   }
 
   /** Reads a time of a field of its own, {@code 9:30}, {@code 14h} or {@code 2pm}. */

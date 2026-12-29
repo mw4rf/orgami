@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import orgami.app.write.Concern;
 
 /**
@@ -15,12 +16,25 @@ import orgami.app.write.Concern;
  *     file; may be empty
  * @param text may be empty
  * @param actions what the user can do about it
+ * @param parts what it says of several entries at once; mostly none
  */
 public record Banner(
-    Tone tone, Subject subject, String title, String about, String text, List<Action> actions) {
+    Tone tone,
+    Subject subject,
+    String title,
+    String about,
+    String text,
+    List<Action> actions,
+    Optional<Parts> parts) {
   public Banner {
     Objects.requireNonNull(subject);
+    Objects.requireNonNull(parts);
     actions = List.copyOf(actions);
+  }
+
+  public Banner(
+      Tone tone, Subject subject, String title, String about, String text, List<Action> actions) {
+    this(tone, subject, title, about, text, actions, Optional.empty());
   }
 
   public Banner(Tone tone, Subject subject, String title, String text, List<Action> actions) {
@@ -97,8 +111,37 @@ public record Banner(
     }
   }
 
-  /** A button. The banner goes when it is pressed. */
-  public record Action(String name, Runnable run) {}
+  /**
+   * A button.
+   *
+   * @param stays whether the banner is still there after it; else it goes
+   */
+  public record Action(String name, Runnable run, boolean stays) {
+    public Action(String name, Runnable run) {
+      this(name, run, false);
+    }
+  }
+
+  /**
+   * What a command on several entries has left, in one banner: a banner for each entry, which is
+   * not in sight. The list of notices has them one by one. Each goes as it would alone, and the
+   * banner goes with the last one.
+   *
+   * @param each at least one
+   * @param text says it of those that are left, in place of the text of the banner
+   */
+  public record Parts(List<Banner> each, Function<List<Banner>, String> text) {
+    public Parts {
+      each = List.copyOf(each);
+      Objects.requireNonNull(text);
+    }
+
+    /** Describes the size only. */
+    @Override
+    public String toString() {
+      return "Parts[" + each.size() + "]";
+    }
+  }
 
   /** Describes the kind only. */
   @Override

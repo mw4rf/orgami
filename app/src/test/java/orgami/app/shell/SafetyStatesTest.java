@@ -547,7 +547,8 @@ class SafetyStatesTest {
 
   @Test
   void theChangesOfSeveralEntriesAreInOneSheet() {
-    openList("* TODO A\n* TODO B\n", "safety.dry_run = true");
+    files.write("b.org", "* TODO B\n");
+    openList("* TODO A\n", "safety.dry_run = true");
     HeadlessFx.run(() -> workbench.list().list().requestFocus());
     HeadlessFx.type(KeyCode.DOWN);
     HeadlessFx.typeShortcut(KeyCode.A);

@@ -33,6 +33,7 @@ import orgami.app.model.DateInput.Rejected;
 import orgami.app.model.DateInput.Typed;
 import orgami.app.model.DateWords;
 import orgami.app.write.DateDraft;
+import orgami.app.write.DateDraft.Shift;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.DateDraft.Wanted;
 import orgami.engine.operations.NewEntry.PlannedDate;
@@ -174,6 +175,11 @@ public final class DateTimePopover extends Region {
   private String endBefore;
   private LocalDate day;
 
+  /** By how much the date of each of several entries moves, in place of the day. */
+  private Optional<Shift> shift = Optional.empty();
+
+  private Optional<Shift> shiftBefore = Optional.empty();
+
   /** Whether the controls are being filled, and not by the user. */
   private boolean filling;
 
@@ -221,7 +227,10 @@ public final class DateTimePopover extends Region {
     Label heading = label(messages.text(request.kind().key()), "date-popover-title");
     Label about = label(request.about(), "date-popover-about");
     typed.setPromptText(
-        messages.text(request.timed() ? "popover.date.prompt" : "popover.date.prompt.day"));
+        messages.text(
+            request.several() && request.removable()
+                ? "popover.date.prompt.several"
+                : request.timed() ? "popover.date.prompt" : "popover.date.prompt.day"));
     typed.setAccessibleText(messages.text("popover.date.typed"));
     start.setAccessibleText(messages.text("popover.date.start"));
     end.setAccessibleText(messages.text("popover.date.end"));
@@ -504,11 +513,16 @@ public final class DateTimePopover extends Region {
    */
   private void type() {
     day = dayBefore;
+    shift = shiftBefore;
     timeChoice = timeBefore;
     start.setText(startBefore);
     end.setText(endBefore);
     if (input.read(typed.getText()) instanceof Typed(var typedDay, var times)) {
-      typedDay.ifPresent(value -> day = value);
+      if (typedDay.isPresent()) {
+        // Each of several entries has a date of its own to count from.
+        shift = request.several() ? DateInput.shift(typed.getText()) : Optional.empty();
+        day = shift.isPresent() ? dayBefore : typedDay.get();
+      }
       if (request.timed()) {
         times.ifPresent(value -> {
           timeChoice = TimeChoice.GIVEN;
@@ -524,6 +538,7 @@ public final class DateTimePopover extends Region {
     if (DateDraft.isWritable(value)) {
       whenUser(() -> {
         day = value;
+        shift = Optional.empty();
         forgetTyped();
       });
     } else {
@@ -538,6 +553,7 @@ public final class DateTimePopover extends Region {
 
   private void remember() {
     dayBefore = day;
+    shiftBefore = shift;
     timeBefore = timeChoice;
     startBefore = start.getText();
     endBefore = end.getText();
@@ -580,9 +596,13 @@ public final class DateTimePopover extends Region {
     if (!repeats || !warns) {
       return new Problem(messages.text("popover.date.problem.number"));
     }
-    return new Read(
+    if (shift.isPresent() && !request.removable()) {
+      return new Problem(messages.text("popover.date.problem.no-date"));
+    }
+    DateDraft draft =
         new DateDraft(
-            day, wantedTime(from, to), repeat.wanted(this::repeater), warning.wanted(this::delay)));
+            day, wantedTime(from, to), repeat.wanted(this::repeater), warning.wanted(this::delay));
+    return new Read(shift.map(draft::moving).orElse(draft));
   }
 
   private Wanted<Times> wantedTime(
@@ -642,7 +662,7 @@ public final class DateTimePopover extends Region {
     switch (now) {
       case Problem(String text) -> reading.setText(text);
       case Read(DateDraft draft) -> {
-        String title = words.title(draft.day());
+        String title = draft.shift().map(this::text).orElseGet(() -> words.title(draft.day()));
         reading.setText(
             given(draft.time())
                 .map(times ->
@@ -673,6 +693,20 @@ public final class DateTimePopover extends Region {
             .filter(text -> !text.isEmpty())
             .reduce((one, other) -> one + ". " + other)
             .orElse(""));
+  }
+
+  private String text(Shift by) {
+    Interval.Unit unit =
+        switch (by.unit()) {
+          case WEEKS -> Interval.Unit.WEEK;
+          case MONTHS -> Interval.Unit.MONTH;
+          case YEARS -> Interval.Unit.YEAR;
+          default -> Interval.Unit.DAY;
+        };
+    return messages.text(
+        by.amount() < 0 ? "popover.date.shift.earlier" : "popover.date.shift.later",
+        messages.whole(Math.abs(by.amount())),
+        unitName(unit));
   }
 
   private void showTimeChoice() {

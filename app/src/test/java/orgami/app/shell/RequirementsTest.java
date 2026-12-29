@@ -713,31 +713,6 @@ class RequirementsTest {
 
   // --- Several entries ---------------------------------------------------------------
 
-  /** As before: one write and one step for each entry; a no concerns one entry. */
-  @Test
-  void severalEntriesAreAskedForOneAfterTheOther() {
-    open("* TODO A\n* TODO B\n* TODO C\n", wanted("DONE", "Effort") + EFFORT);
-    HeadlessFx.run(() -> window.list().requestFocus());
-    HeadlessFx.typeShortcut(KeyCode.A);
-    window.run(CommandId.MARK_DONE);
-    awaitSheet();
-    assertTrue(window.says("A"));
-    window.write("Effort", "1h");
-    accept();
-    HeadlessFx.waitUntil("second", () -> window.says("B"));
-    HeadlessFx.type(KeyCode.ESCAPE);
-    HeadlessFx.waitUntil("third", () -> window.says("C"));
-    HeadlessFx.awaitLayout(window.scene);
-    assertEquals("* TODO A\n* TODO B\n* TODO C\n", files.read(window.file));
-    window.write("Effort", "2h");
-    accept();
-    String first = "* DONE A\n:PROPERTIES:\n:Effort:   1:00\n:END:\n* TODO B\n";
-    window.awaitFile(first + "* DONE C\n:PROPERTIES:\n:Effort:   2:00\n:END:\n");
-    assertEquals(List.of(), fx(() -> window.window.banners().banners()));
-    window.run(CommandId.UNDO);
-    window.awaitFile(first + "* TODO C\n");
-  }
-
   // --- What it looks like ------------------------------------------------------
 
   @ParameterizedTest

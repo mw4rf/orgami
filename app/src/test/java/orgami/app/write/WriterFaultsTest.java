@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +26,7 @@ import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.SetTags;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.store.FaultyDrive;
 import orgami.store.FaultyDrive.Fault;
@@ -128,6 +130,13 @@ class WriterFaultsTest {
                 desk.entries("A2", "B1"), _ -> new ToggleArchiveTag(), Order.FROM_THE_START));
       }
     },
+    /** A change of fields, which leaves out what it cannot change. */
+    TAG_SEVERAL_ENTRIES {
+      @Override
+      Told run(WriterDesk desk) {
+        return Told.of(each(desk, "A2", "A1"));
+      }
+    },
     REFILE_TWO_FILES {
       @Override
       Told run(WriterDesk desk) {
@@ -139,6 +148,14 @@ class WriterFaultsTest {
 
     boolean creates() {
       return this == CAPTURE || this == ARCHIVE;
+    }
+
+    private static EachEntry.Done each(WriterDesk desk, String... titles) {
+      List<EachEntry.Answered> steps =
+          desk.entries(titles).stream()
+              .map(entry -> new EachEntry.Answered(entry, new SetTags(List.of("new"))))
+              .toList();
+      return desk.ask(done -> desk.writer.submitEach(steps, false, done));
     }
 
     private static List<Part> refile(WriterDesk desk, String... titles) {
@@ -221,6 +238,15 @@ class WriterFaultsTest {
         case PartsOutcome.PartlyMade partly ->
             new Told(partly.writes().size(), Optional.empty(), true).then(of(partly.stopped()));
       };
+    }
+
+    /** The entries of a file that was refused, or is not certain, have one reason. */
+    static Told of(EachEntry.Done done) {
+      Told told = new Told(done.writes().size(), Optional.empty(), true);
+      for (Outcome why : done.left().stream().map(EachEntry.Left::why).distinct().toList()) {
+        told = told.then(of(why));
+      }
+      return told;
     }
 
     /** What the listeners were told of an undo. */
@@ -497,6 +523,72 @@ class WriterFaultsTest {
     }
     assertEquals(List.of(), wrong);
     assertTrue(runs > 50, runs + " runs");
+  }
+
+  /**
+   * Of two files each may be refused without the other; but nothing is written after what is not
+   * certain, and it is said of each entry what became of it.
+   */
+  @Test
+  void aFaultInAChangeOfSeveralFilesIsToldForItsEntries() {
+    List<String> wrong = new ArrayList<>();
+    WriterDesk calm = new WriterDesk(FaultyDrive.of(START));
+    int from = calm.drive.calls();
+    assertEquals(List.of(), Command.each(calm, "A2", "B1").left());
+    Map<String, String> changed = calm.drive.texts();
+    int open = 0;
+    int refused = 0;
+    for (int call = from; call < calm.drive.calls(); call++) {
+      for (Fault fault : calm.drive.faults(call)) {
+        WriterDesk desk = new WriterDesk(FaultyDrive.of(START));
+        desk.drive.fail(call, fault);
+        try {
+          EachEntry.Done done = Command.each(desk, "A2", "B1");
+          desk.drive.heal();
+          assertEquals(desk.drive.texts(), desk.shown());
+          assertNothingIsLost(desk);
+          Map<String, EachEntry.Left> left = new TreeMap<>();
+          done.left().forEach(one -> left.put(one.entry().path().getFileName().toString(), one));
+          for (String file : List.of("a.org", "b.org")) {
+            String text = desk.drive.texts().get(file);
+            EachEntry.Left one = left.get(file);
+            if (one == null) {
+              assertEquals(changed.get(file), text);
+            } else if (!one.isOpen()) {
+              assertEquals(START.get(file), text);
+              refused++;
+            } else {
+              assertTrue(text.equals(START.get(file)) || text.equals(changed.get(file)));
+              open++;
+            }
+          }
+          if (left.containsKey("a.org") && left.get("a.org").isOpen()) {
+            assertEquals(START.get("b.org"), desk.drive.texts().get("b.org"));
+            assertFalse(left.get("b.org").isOpen());
+          }
+          boolean known =
+              left.values().stream()
+                  .filter(EachEntry.Left::isOpen)
+                  .map(one -> ((Outcome.Finished) one.why()).result())
+                  .allMatch(result ->
+                      ((WriteResult.ReplacedNotConfirmed) result).holds() == Holds.NEW_CONTENT);
+          assertEquals(desk.canUndo(), done.undoable());
+          // As above: a journal in trouble lets nothing through until the folder is opened again.
+          if (nextChange(desk) instanceof Refusal obstacle) {
+            assertTrue(obstacle instanceof Refusal.WorkspaceReadOnly, obstacle::toString);
+            desk.openAgain();
+          }
+          if (known) {
+            all(desk, true);
+            assertEquals(START, desk.drive.texts());
+          }
+        } catch (AssertionError | RuntimeException e) {
+          wrong.add(fault + " " + desk.drive.describe(call) + ": " + e);
+        }
+      }
+    }
+    assertEquals(List.of(), wrong);
+    assertTrue(open > 0 && refused > 0, open + " not certain, " + refused + " refused");
   }
 
   @ParameterizedTest

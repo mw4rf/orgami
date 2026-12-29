@@ -93,8 +93,14 @@ public record Findings(List<Group> groups) {
    *
    * @param text the title of the entry, or what is wrong
    * @param place the file and the line, or why something was not done
+   * @param banner what was not done, with what the user can do about it
    */
-  public record Finding(Kind kind, String text, String place, Target target) {
+  public record Finding(
+      Kind kind, String text, String place, Target target, Optional<Banner> banner) {
+    public Finding(Kind kind, String text, String place, Target target) {
+      this(kind, text, place, target, Optional.empty());
+    }
+
     /** Describes the place only. */
     @Override
     public String toString() {
@@ -121,6 +127,21 @@ public record Findings(List<Group> groups) {
   /** Returns how many findings there are. */
   public int count() {
     return groups.stream().mapToInt(group -> group.findings().size()).sum();
+  }
+
+  /** Returns where the entry of a refusal is now; empty for several, or if it is gone. */
+  private static OptionalInt place(SessionState state, Banner banner) {
+    List<EntryInfo> entries =
+        banner.subject().concern().entries().stream().map(one -> one.entry().info()).toList();
+    if (entries.size() != 1) {
+      return OptionalInt.empty();
+    }
+    EntryInfo entry = entries.getFirst();
+    return EntryMatches.between(
+            entries, state.content().outline(entry.file().path()).stream().toList())
+        .now(entry)
+        .map(now -> OptionalInt.of(now.entry().span().start()))
+        .orElseGet(OptionalInt::empty);
   }
 
   /**
@@ -170,8 +191,9 @@ public record Findings(List<Group> groups) {
                   .subject()
                   .file()
                   .filter(state.content().files()::containsKey)
-                  .<Target>map(file -> new InFile(file, OptionalInt.empty()))
-                  .orElseGet(Nowhere::new)));
+                  .<Target>map(file -> new InFile(file, place(state, banner)))
+                  .orElseGet(Nowhere::new),
+              Optional.of(banner)));
     }
     for (ScanProblem problem : state.content().problems()) {
       String key =

@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,7 +23,9 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
+import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.tree.Entry;
+import orgami.orgcore.tree.PlanningKeyword;
 import orgami.store.EntryRef;
 
 /** Several entries in one change give the bytes that each of them gives alone, in turn. */
@@ -252,7 +256,7 @@ class InTurnTest {
   @Test
   void anEntryHasOneTurn() {
     OrgFile file = file("* A\n* B\n** Child\n*** Deep\n* C\n");
-    for (Operation operation : List.of(new DeleteSubtree(), new ToggleArchiveTag())) {
+    for (Operation operation : List.of(new DeleteSubtree(), new MoveSubtree(1))) {
       for (int[] entries : new int[][] {{1, 1}, {0, 4, 0}, {1, 2}, {2, 1}, {3, 1}, {1, 4, 3}}) {
         int again = file.document().allEntries().get(entries[entries.length - 1]).span().start();
         assertEquals(
@@ -260,6 +264,190 @@ class InTurnTest {
             each(file, operation, entries).plan(situation(file)));
       }
     }
+  }
+
+  /** One change that stays in its entry does not make up for one that does not. */
+  @Test
+  void anEntryAndOneThatItContainsHaveTheirTurnsIfBothChangesStayInTheirEntry() {
+    OrgFile file = file("* A [0/1]\n** TODO B\n* C\n");
+    Operation tag = new SetTags(List.of("t"));
+    assertEquals(
+        "* A [0/1] :t:\n** TODO B :t:\n* C\n",
+        written(each(file, tag, 0, 1), file, -1).replaceAll(" +:", " :"));
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, 0),
+        each(file, tag, 0, 0).plan(situation(file)));
+    for (List<Operation> two :
+        List.of(List.of(tag, new DeleteSubtree()), List.of(new DeleteSubtree(), tag))) {
+      Operation both =
+          new InTurn(
+              tag.name(),
+              List.of(
+                  new InTurn.Step(Optional.of(ref(file, 0)), two.getFirst()),
+                  new InTurn.Step(Optional.of(ref(file, 1)), two.getLast())));
+      assertEquals(
+          new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, 10), both.plan(situation(file)));
+    }
+    // The counter in a title above changes with the state: that entry has its turn first.
+    Operation done = state(Optional.of("DONE"), new NoteInput.Unasked());
+    assertEquals("* DONE A [1/1]\n** DONE B\n* C\n", written(each(file, done, 0, 1), file, -1));
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, 0),
+        each(file, done, 1, 0).plan(situation(file)));
+  }
+
+  private static SetState state(Optional<String> word, NoteInput note) {
+    return new SetState(word, note, Repetition.CONTINUE_FAR);
+  }
+
+  /** What is done to each of several entries, the same for all or not. */
+  private enum EachKind {
+    STATE((entry, random, note) -> state(Optional.of("DONE"), note)),
+    NO_STATE((entry, random, note) -> state(Optional.empty(), note)),
+    STATE_WITH_PROPERTIES((entry, random, note) ->
+        random.nextBoolean()
+            ? state(Optional.of("DONE"), note)
+            : new SetStateWithProperties(
+                List.of(new SetProperty(PropertyHolder.ENTRY, "Kind", "new")),
+                state(Optional.of("DONE"), note))),
+    TAGS(
+        (entry, random, note) -> new SetTags(random.nextBoolean() ? List.of() : List.of("a", "b"))),
+    PRIORITY((entry, random, note) -> new SetPriority(new SetPriority.Choice.Value('B'))),
+    DATE((entry, random, note) -> date(random, PlanningKeyword.SCHEDULED, note)),
+    DATE_OR_WARNING((entry, random, note) ->
+        entry.planning().flatMap(line -> line.pair(PlanningKeyword.DEADLINE)).isPresent()
+                && random.nextBoolean()
+            ? new SetWarning(PlanningKeyword.DEADLINE, 1 + random.nextInt(5))
+            : date(random, PlanningKeyword.DEADLINE, note)),
+    NO_DATE((entry, random, note) -> new RemoveDate(PlanningKeyword.SCHEDULED, note)),
+    PROPERTY((entry, random, note) ->
+        new SetProperty(PropertyHolder.ENTRY, random.nextBoolean() ? "Kind" : "Size", "3")),
+    NO_PROPERTY((entry, random, note) -> new DeleteProperty(PropertyHolder.ENTRY, "Kind"));
+
+    private interface Maker {
+      Operation make(Entry entry, Random random, NoteInput note);
+    }
+
+    private final Maker maker;
+
+    EachKind(Maker maker) {
+      this.maker = maker;
+    }
+
+    private static SetDate date(Random random, PlanningKeyword which, NoteInput note) {
+      return new SetDate(
+          which,
+          new When(
+              new OrgDate(2024, 3, 1 + random.nextInt(28)), Optional.empty(), Optional.empty()),
+          Optional.empty(),
+          Optional.empty(),
+          note);
+    }
+  }
+
+  /** Entries with a state, a priority, dates, properties, a log and counters, or some of them. */
+  private static String full(Random random) {
+    StringBuilder text = new StringBuilder("#+STARTUP: lognotedone lognotereschedule\n");
+    if (random.nextBoolean()) {
+      text.append("#+STARTUP: lognoteredeadline logdrawer\n");
+    }
+    int level = 0;
+    for (int i = 0; i < 10; i++) {
+      level = 1 + random.nextInt(level + 1);
+      text.append("*".repeat(level)).append(' ');
+      text.append(random.nextInt(3) == 0 ? "" : random.nextBoolean() ? "TODO " : "DONE ");
+      text.append(random.nextInt(4) == 0 ? "[#A] " : "").append('n').append(100 + i);
+      text.append(random.nextInt(3) == 0 ? " [/]" : "");
+      text.append(random.nextInt(4) == 0 ? " :a:old:" : "").append('\n');
+      List<String> dates = new ArrayList<>();
+      if (random.nextInt(3) == 0) {
+        dates.add("SCHEDULED: <2024-01-10 Wed" + (random.nextBoolean() ? " ++1d" : " 10:00") + ">");
+      }
+      if (random.nextInt(3) == 0) {
+        dates.add("DEADLINE: <2024-02-20 Tue" + (random.nextBoolean() ? " +1w" : " -2d") + ">");
+      }
+      text.append(dates.isEmpty() ? "" : String.join(" ", dates) + "\n");
+      if (random.nextInt(3) == 0) {
+        text.append(":PROPERTIES:\n:Kind: old\n:END:\n");
+      }
+      text.append(random.nextInt(3) == 0 ? "- [X] item\n" : "");
+      text.append(random.nextBoolean() ? "Text.\n" : "").append("\n".repeat(random.nextInt(2)));
+    }
+    if (random.nextInt(5) == 0) {
+      text.setLength(text.length() - 1);
+    }
+    return text.toString();
+  }
+
+  /**
+   * Entries may contain each other here, and none moves: its place says which it is. If one cannot
+   * be changed, all together are refused for the reason it has alone.
+   */
+  @ParameterizedTest
+  @EnumSource
+  void changesThatStayInTheirEntriesAreThoseMadeOneAfterTheOther(EachKind kind) {
+    int compared = 0;
+    int nested = 0;
+    for (int seed = 0; seed < 500; seed++) {
+      Random random = new Random(seed);
+      String text = full(random);
+      if (random.nextInt(3) == 0) {
+        text = text.replaceAll("n1[0-9]{2}", "same");
+      }
+      OrgFile file = file(text);
+      List<Entry> all = file.document().allEntries();
+      List<InTurn.Step> steps = new ArrayList<>();
+      Set<Integer> chosen = new TreeSet<>();
+      for (int i = 0; i < 5; i++) {
+        chosen.add(random.nextInt(all.size()));
+      }
+      String expected = text;
+      Optional<Outcome.Refused> refused = Optional.empty();
+      for (int entry : chosen) {
+        long choices = random.nextLong();
+        Operation operation =
+            kind.maker.make(all.get(entry), new Random(choices), new NoteInput.Unasked());
+        // Only an entry that asks for a note takes one. The others do not change that.
+        if (operation.plan(new Situation(file, OptionalInt.of(entry), Preferences.DEFAULTS, NOW))
+            instanceof Outcome.NeedsInput) {
+          operation =
+              kind.maker.make(all.get(entry), new Random(choices), new NoteInput.Text("Why."));
+        }
+        steps.add(new InTurn.Step(Optional.of(ref(file, entry)), operation));
+        if (refused.isEmpty()) {
+          OrgFile now = file(expected);
+          Outcome alone =
+              operation.plan(new Situation(now, OptionalInt.of(entry), Preferences.DEFAULTS, NOW));
+          if (alone instanceof Outcome.Refused(Refusal reason, _)) {
+            refused = Optional.of(new Outcome.Refused(reason, all.get(entry).span().start()));
+          } else {
+            expected = written(operation, now, entry);
+          }
+        }
+      }
+      InTurn together = new InTurn(steps.getLast().operation().name(), steps);
+      assertEquals(steps.getLast().operation().name(), together.name());
+      Outcome outcome = together.plan(situation(file));
+      if (outcome instanceof Outcome.Refused(Refusal reason, _)
+          && reason == Refusal.ENTRY_AMBIGUOUS_PATH) {
+        continue;
+      }
+      if (refused.isPresent()) {
+        assertEquals(refused.get(), outcome, "seed " + seed);
+        continue;
+      }
+      assertEquals(expected, written(together, file, -1), "seed " + seed);
+      compared++;
+      nested +=
+          chosen.stream()
+                  .anyMatch(one ->
+                      chosen.stream()
+                          .anyMatch(
+                              other -> one < other && other < OutlinePaths.subtreeEnd(all, one)))
+              ? 1
+              : 0;
+    }
+    assertTrue(compared > 100 && nested > 50, compared + " " + nested);
   }
 
   @Test
@@ -454,7 +642,7 @@ class InTurnTest {
   }
 
   @Test
-  void theChangesAreOfOneKind() {
+  void theChangesAreOfOneKindOrTheOneToNameIsGiven() {
     OrgFile file = file("* A\n* B\n");
     assertThrows(IllegalArgumentException.class, () -> new InTurn(List.of()));
     assertThrows(
@@ -464,5 +652,11 @@ class InTurnTest {
                 List.of(
                     new InTurn.Step(Optional.of(ref(file, 0)), new DeleteSubtree()),
                     new InTurn.Step(Optional.of(ref(file, 1)), new ToggleArchiveTag()))));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new InTurn(
+                "set-state",
+                List.of(new InTurn.Step(Optional.of(ref(file, 0)), new DeleteSubtree()))));
   }
 }
