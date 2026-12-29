@@ -397,6 +397,10 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `move-minute-range-both` | F07 | The times of both timestamps of a date range, one after the other: each date follows its own time over midnight. |
 | `move-new-end-at-timestamp` | F07 | org-timestamp on a timestamp of the body with a time and no range: an end is added. |
 | `move-new-range-to-midnight` | F07 | org-timestamp on a timestamp of the body: a range that now passes midnight gives 24:30. |
+| `move-day-long-cookies` | F07 | More than 16 characters after the time: S-right does not find the timestamp. |
+| `move-hour-long-cookies` | F07 | The same with S-up on the hour. |
+| `move-day-sixteen-characters` | F07 | Sixteen characters after the time, the most that Emacs finds: the date moves. |
+| `move-new-date-long-cookies` | F07 | org-timestamp in a timestamp with more than 16 characters after the time: it is not found, and the new one is inserted inside it. |
 | `title-accents-crlf` | F08 | Accents, in a CRLF file. |
 | `title-comment` | F08 | COMMENT belongs to the title: the new title replaces it. |
 | `title-cookie-like` | F08 | A new title that starts with a priority cookie. |

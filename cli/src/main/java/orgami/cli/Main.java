@@ -2,10 +2,13 @@ package orgami.cli;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
+import orgami.cli.apply.ApplyCommand;
 import orgami.cli.corpus.CorpusCommand;
 
-/** The command-line tool: {@code corpus <dir>}. */
+/** The command-line tool: {@code corpus <dir>} and {@code apply <dir> <operation> …}. */
 public final class Main {
   private Main() {}
 
@@ -18,11 +21,25 @@ public final class Main {
 
   /** Returns the exit status: 2 when the arguments are wrong. */
   static int run(List<String> arguments, PrintStream out, PrintStream err) {
-    if (arguments.isEmpty() || !arguments.getFirst().equals("corpus")) {
-      err.println("orgami: the only command is corpus");
-      err.println(CorpusCommand.USAGE);
-      return 2;
-    }
-    return CorpusCommand.run(arguments.subList(1, arguments.size()), out, err);
+    String command = arguments.isEmpty() ? "" : arguments.getFirst();
+    List<String> rest = arguments.isEmpty() ? List.of() : arguments.subList(1, arguments.size());
+    return switch (command) {
+      case "corpus" -> CorpusCommand.run(rest, out, err);
+      case "apply" ->
+          ApplyCommand.run(
+              rest,
+              new ApplyCommand.Surroundings(
+                  Path.of("").toAbsolutePath(),
+                  Path.of(System.getProperty("user.home")),
+                  Clock.systemDefaultZone()),
+              out,
+              err);
+      default -> {
+        err.println("orgami: the commands are corpus and apply");
+        err.println(CorpusCommand.USAGE);
+        err.println(ApplyCommand.USAGE);
+        yield 2;
+      }
+    };
   }
 }

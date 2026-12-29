@@ -49,14 +49,6 @@ final class Repeaters {
   private static final Pattern REPEATING =
       Pattern.compile("<\\d{4}-\\d\\d-\\d\\d [^>\\n]*?[.+]?\\+(\\d+)[hdwmy][^>\\n]*>");
 
-  /**
-   * {@code org-ts-regexp3}: with more text after the time, Emacs stops half way (oracle {@code
-   * repeat-long-cookies}).
-   */
-  private static final Pattern CHANGEABLE =
-      Pattern.compile(
-          "<\\d{4}-\\d\\d-\\d\\d(?: *[^\\]+0-9>\\r\\n -]+)?(?: \\d{1,2}:\\d\\d)?[^\\]>\\n]{0,16}>");
-
   private static final String DELAYS = "(?: +--?\\d+[hdwmy])*";
 
   /** One repeater, with or without the end of a habit, and any delays. */
@@ -145,7 +137,7 @@ final class Repeaters {
     requireUsualPlaces();
     stamps.replaceAll((place, text) -> {
       Optional<StampText> old =
-          CHANGEABLE.matcher(text).matches() ? StampText.of(text) : Optional.empty();
+          StampText.isFoundByEmacs(text) ? StampText.of(text) : Optional.empty();
       Matcher cookies = COOKIES.matcher(old.map(StampText::cookies).orElse(""));
       if (!cookies.matches()) {
         plan.refuse(Refusal.UNUSUAL_TIMESTAMP, place.start());

@@ -21,13 +21,11 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.orgcore.edit.EditPlan;
-import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Utf8;
 import orgami.orgcore.tree.Document;
-import orgami.store.Evaluator.Evaluation;
 import orgami.store.JournalRecord.Begin;
 import orgami.store.JournalRecord.PairMember;
 import orgami.store.Operation.Outcome;
@@ -85,6 +83,7 @@ public final class WriteCoordinator {
   private final InstantSource clock;
   private final InstanceLock.Processes processes;
   private final Evaluator evaluator;
+  private final DryRun dryRun;
   private final CompletableFuture<StartUp> started;
 
   private final Object lock = new Object();
@@ -121,6 +120,7 @@ public final class WriteCoordinator {
     this.clock = clock;
     this.processes = processes;
     this.evaluator = new Evaluator(workspace, policy);
+    this.dryRun = new DryRun(evaluator);
     this.started = submit(this::startUp, StartUp::blocked);
   }
 
@@ -160,7 +160,7 @@ public final class WriteCoordinator {
 
   /** Says what a change would do. Reads the file, in its turn, and writes nothing anywhere. */
   public CompletableFuture<Preview> dryRun(WriteRequest request) {
-    return submit(() -> preview(request), reason -> new Preview.Refused(List.of(reason)));
+    return submit(() -> dryRun.of(request), reason -> new Preview.Refused(List.of(reason)));
   }
 
   /**
@@ -500,25 +500,6 @@ public final class WriteCoordinator {
     return removed instanceof Written secondWritten
         ? new PairResult.Done(firstWritten, secondWritten)
         : new PairResult.HalfDone(pair, added, Optional.of(removed));
-  }
-
-  private Preview preview(WriteRequest request) {
-    return switch (evaluator.evaluate(request)) {
-      case Evaluation.Ready(Evaluator.Change change) ->
-          new Preview.Change(
-              LineDiff.between(change.base().text().source(), change.after().source()),
-              change.verdict(),
-              Optional.of(change.policy()));
-      case Evaluation.Nothing nothing -> new Preview.NoChange();
-      case Evaluation.Refused(List<Refusal> reasons, Optional<Evaluator.Rejected> rejected) ->
-          rejected
-              .<Preview>map(change ->
-                  new Preview.Change(
-                      LineDiff.between(change.before(), change.after()),
-                      change.verdict(),
-                      change.policy()))
-              .orElseGet(() -> new Preview.Refused(reasons));
-    };
   }
 
   private boolean settleCase(UUID identifier) {

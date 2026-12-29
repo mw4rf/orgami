@@ -30,6 +30,10 @@ Usage: ./og <command>
   corpus <dir> [--keywords 'A,B|C,D'] [--preferences <file.toml>] [--today YYYY-MM-DD]
                    read-only report on a directory of Org files: integrity, and what the engine
                    finds under the preferences; prints no content
+  apply <dir> <operation> <FILE:LINE | id:ID | FILE> [arguments]
+                   what an operation would change in a directory of Org files; writes nothing
+                   without --write, prints no content without --diff (your own text: for your own
+                   terminal only); apply --help for the operations and their arguments
 EOF
 }
 
@@ -121,6 +125,14 @@ corpus() {
   run_java :cli:run corpus "$directory" "$@"
 }
 
+# Started without Gradle, in the directory of the caller: see installForOg in cli/build.gradle.kts.
+apply_operation() {
+  JAVA_HOME=$("$root/gradlew" -p "$root" --quiet --console=plain :cli:installForOg) ||
+    fail "the command could not be built"
+  export JAVA_HOME
+  exec "$root/cli/build/install/cli/bin/cli" apply "$@"
+}
+
 install_hooks() {
   current=$(git -C "$root" config --local --get core.hooksPath || true)
   case $current in
@@ -171,6 +183,7 @@ case $command in
   package) package_app "$@" ;;
   dist) dist_app "$@" ;;
   corpus) corpus "$@" ;;
+  apply) apply_operation "$@" ;;
   help | -h | --help) usage ;;
   *) usage_error "unknown command: $command" ;;
 esac

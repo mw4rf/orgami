@@ -2,8 +2,6 @@ package orgami.cli.corpus;
 
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -12,10 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
-import orgami.engine.preferences.PreferenceProblem;
+import orgami.cli.CommandFiles;
 import orgami.engine.preferences.Preferences;
-import orgami.engine.preferences.PreferencesReader;
-import orgami.engine.preferences.PreferencesResult;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
@@ -40,6 +36,9 @@ public final class CorpusCommand {
   private static final String KEYWORDS = "--keywords";
   private static final String PREFERENCES = "--preferences";
   private static final String TODAY = "--today";
+
+  /** Relative paths are those of the process. */
+  private static final Path HERE = Path.of("");
 
   private CorpusCommand() {}
 
@@ -70,10 +69,10 @@ public final class CorpusCommand {
           Optional.ofNullable(options.get(KEYWORDS)).map(Keywords::parse).orElse(Keywords.DEFAULTS);
       preferences =
           Optional.ofNullable(options.get(PREFERENCES))
-              .map(CorpusCommand::preferences)
+              .map(file -> CommandFiles.preferences(HERE, file))
               .orElse(Preferences.DEFAULTS);
       today = Optional.ofNullable(options.get(TODAY)).map(CorpusCommand::day);
-      root = directory(arguments.getFirst());
+      root = CommandFiles.directory(HERE, arguments.getFirst());
     } catch (IllegalArgumentException e) {
       err.println("corpus: " + e.getMessage());
       err.println(USAGE);
@@ -111,41 +110,11 @@ public final class CorpusCommand {
     return options;
   }
 
-  /** Says where the first error is and not what it is, since the message quotes the file. */
-  private static Preferences preferences(String argument) {
-    PreferencesResult result;
-    try {
-      result = new PreferencesReader().read(Files.readAllBytes(Path.of(argument)));
-    } catch (InvalidPathException | IOException e) {
-      throw new IllegalArgumentException(
-          "the preferences cannot be read: " + e.getClass().getSimpleName());
-    }
-    if (result.hasErrors()) {
-      PreferenceProblem first = result.errors().getFirst();
-      throw new IllegalArgumentException(
-          "the preferences are invalid at line " + first.line() + ", column " + first.column());
-    }
-    return result.preferences();
-  }
-
   private static LocalDate day(String argument) {
     try {
       return LocalDate.parse(argument);
     } catch (DateTimeParseException e) {
       throw new IllegalArgumentException("not a day: " + argument);
     }
-  }
-
-  /** The directory itself may be a symbolic link. */
-  private static Path directory(String argument) {
-    try {
-      Path path = Path.of(argument);
-      if (Files.isDirectory(path)) {
-        return path.toRealPath();
-      }
-    } catch (InvalidPathException | IOException e) {
-      // Reported below.
-    }
-    throw new IllegalArgumentException("not a directory: " + argument);
   }
 }

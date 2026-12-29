@@ -1,10 +1,10 @@
 package orgami.cli.corpus;
 
 import java.io.PrintStream;
-import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
+import orgami.cli.CommandFiles;
 
 /**
  * Writes the report. The same files give the same text, so two reports can be compared, except for
@@ -94,7 +94,7 @@ final class CorpusReport {
                     + " bytes, "
                     + size.lines()
                     + " lines: "
-                    + printable(size.file())));
+                    + CommandFiles.printable(size.file())));
     print(corpus, engine, failure);
     out.printf(Locale.ROOT, "Decoded and parsed in %.0f ms%n", corpus.nanos / 1e6);
   }
@@ -154,22 +154,6 @@ final class CorpusReport {
   }
 
   private void problem(Corpus.Problem problem) {
-    out.println("  " + printable(problem.file()) + ": " + problem.what());
-  }
-
-  /** Writes a path on one line, with {@code /} on every system. */
-  static String printable(Path path) {
-    StringBuilder text = new StringBuilder();
-    for (Path name : path) {
-      text.append(text.isEmpty() ? "" : "/");
-      for (char c : name.toString().toCharArray()) {
-        if (Character.isISOControl(c)) {
-          text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
-        } else {
-          text.append(c);
-        }
-      }
-    }
-    return text.toString();
+    out.println("  " + CommandFiles.printable(problem.file()) + ": " + problem.what());
   }
 }

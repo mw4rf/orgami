@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.cli.CommandFiles;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
@@ -555,7 +556,7 @@ class CorpusCommandTest {
 
   @Test
   void aPathTakesOneLine() {
-    assertEquals("a\\u000ab/\u00E9.org", CorpusReport.printable(Path.of("a\nb", "\u00E9.org")));
+    assertEquals("a\\u000ab/\u00E9.org", CommandFiles.printable(Path.of("a\nb", "\u00E9.org")));
   }
 
   @Test

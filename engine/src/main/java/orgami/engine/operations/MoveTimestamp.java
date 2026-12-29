@@ -72,7 +72,8 @@ public record MoveTimestamp(int at, String written, DateMove move) implements Op
     List<String> texts = new ArrayList<>();
     List<StampText> parts = new ArrayList<>();
     for (String text : written.split("(?<=[>\\]])--(?=[<\\[])", -1)) {
-      Optional<StampText> part = StampText.of(text);
+      Optional<StampText> part =
+          StampText.isFoundByEmacs(text) ? StampText.of(text) : Optional.empty();
       if (part.isEmpty()) {
         plan.refuse(Refusal.UNUSUAL_TIMESTAMP, offset);
         return Optional.empty();

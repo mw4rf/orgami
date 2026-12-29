@@ -24,6 +24,12 @@ final class F07Cases implements FeatureCases {
   }
 
   @Override
+  public Map<String, Deviation> deviations() {
+    // Emacs does not find the timestamp and inserts the new one inside it.
+    return Map.of("move-new-date-long-cookies", Deviation.refuses(Refusal.UNUSUAL_TIMESTAMP));
+  }
+
+  @Override
   public List<Sample> samples() {
     return List.of(DateSteps::anyMove);
   }

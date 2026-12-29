@@ -30,6 +30,12 @@ record StampText(
               + "(?: +(\\d{1,2}):(\\d\\d)(?:-([012]\\d):([0-5]\\d))?)?"
               + "((?: +[.+]?-?[-+]\\d+[hdwmy](?:/\\d+[hdwmy])?)*)[>\\]]");
 
+  /** {@code org-ts-regexp3}, on the whole of a timestamp. */
+  private static final Pattern FOUND =
+      Pattern.compile(
+          "[<\\[]\\d{4}-\\d\\d-\\d\\d(?: *[^\\]+0-9>\\r\\n -]+)?(?: \\d{1,2}:\\d\\d)?"
+              + "[^\\]>\\n]{0,16}[>\\]]");
+
   /** What {@code org-schedule} and {@code org-deadline} keep of the old timestamp. */
   private static final Pattern KEPT = Pattern.compile("[.+-]+\\d+[hdwmy](?:[/ ][-+]?\\d+[hdwmy])?");
 
@@ -54,6 +60,15 @@ record StampText(
     }
     return Optional.of(
         new StampText(text.startsWith("<"), date.get(), start, time(parts, 6), parts.group(8)));
+  }
+
+  /**
+   * Tells whether the commands of Org that change a timestamp find this one: with more than 16
+   * characters after the time, the end of a range included, they do not (oracle {@code
+   * repeat-long-cookies}, {@code move-day-long-cookies}, {@code move-day-sixteen-characters}).
+   */
+  static boolean isFoundByEmacs(String text) {
+    return FOUND.matcher(text).matches();
   }
 
   static boolean isTimeOfDay(int hour, int minute) {
