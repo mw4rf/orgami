@@ -8,3 +8,30 @@
     -fx-alignment: center-left;
     -fx-spacing: 8px;
 }
+
+/* What links to an entry or to a file, in the inspector. */
+
+.backlinks {
+    -fx-spacing: 8px;
+}
+
+.backlink-rows {
+    -fx-spacing: 2px;
+}
+
+.backlink {
+    -fx-alignment: top-left;
+}
+
+.backlink-lines {
+    -fx-spacing: 2px;
+}
+
+.backlink-name {
+    -fx-text-fill: -og-text;
+}
+
+.backlink-context {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}

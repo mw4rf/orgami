@@ -92,6 +92,11 @@ final class LinkActions implements LinkCommands {
     opener = value;
   }
 
+  /** What the links of the files lead to. */
+  WorkspaceLinks workspace() {
+    return links;
+  }
+
   /** Sets where the new identifiers come from. */
   void setIdentifiers(Supplier<UUID> source) {
     identifiers = source;

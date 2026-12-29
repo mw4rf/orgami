@@ -118,6 +118,11 @@ public final class InspectorPane extends StackPane {
 
   private Consumer<SelectedEntry> onOpenSource = _ -> {};
 
+  /** What links to the file that is shown while no entry is selected. */
+  private Optional<Node> fileLinks = Optional.empty();
+
+  private final ScrollPane linksPage = new ScrollPane();
+
   /** What waits for the state after the change that is on its way. */
   private final Deque<Consumer<SelectedEntry>> waiting = new ArrayDeque<>();
 
@@ -288,7 +293,34 @@ public final class InspectorPane extends StackPane {
 
   private void showNothing() {
     leave();
-    getChildren().setAll(new MessagePane(messages.text("empty.inspector.title"), ""));
+    MessagePane message = new MessagePane(messages.text("empty.inspector.title"), "");
+    getChildren().setAll(message);
+    fileLinks.ifPresent(links -> {
+      message.visibleProperty().bind(links.visibleProperty().not());
+      getChildren().add(linksPage);
+    });
+  }
+
+  /**
+   * Sets the lists of what links here. Each shows itself if it is not empty.
+   *
+   * @param ofEntry a part of the form
+   * @param ofFile shown while no entry is selected
+   */
+  public void setBacklinks(Node ofEntry, Node ofFile) {
+    form.backlinks.getChildren().setAll(ofEntry);
+    form.backlinks.managedProperty().bind(ofEntry.managedProperty());
+    VBox content = new VBox(ofFile);
+    content.getStyleClass().add("inspector-form");
+    linksPage.setContent(content);
+    linksPage.setFitToWidth(true);
+    linksPage.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+    linksPage.getStyleClass().add("page-scroll");
+    linksPage.visibleProperty().bind(ofFile.visibleProperty());
+    fileLinks = Optional.of(ofFile);
+    if (selected.isEmpty()) {
+      showNothing();
+    }
   }
 
   /** The entry shown so far goes: what the user has asked for it is not lost. */
@@ -403,6 +435,7 @@ public final class InspectorPane extends StackPane {
     private final ChoiceButton add = new ChoiceButton(messages.text("inspector.property.add"));
     private final VBox addArea = new VBox(add);
     private final ClockSection clocks = new ClockSection(messages);
+    private final StackPane backlinks = new StackPane();
     private final VBox log = new VBox();
     private final Button addNote = new Button(messages.text("inspector.log.add"));
     private final TextField identifier = new TextField();
@@ -461,6 +494,7 @@ public final class InspectorPane extends StackPane {
               properties,
               addArea,
               clocks,
+              backlinks,
               heading("inspector.log"),
               log,
               addNote,

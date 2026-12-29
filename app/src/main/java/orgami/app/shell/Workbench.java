@@ -29,6 +29,7 @@ import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
+import orgami.app.links.LinkedFrom;
 import orgami.app.model.Banner;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
@@ -174,6 +175,7 @@ public final class Workbench {
   private final NoteActions notes;
   private final ReportActions reports;
   private final LinkActions links;
+  private final BacklinkActions backlinks;
 
   private SessionState state;
   private Place place = new Start();
@@ -236,6 +238,8 @@ public final class Workbench {
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
     notes.editor().setLinks(links);
+    this.backlinks = new BacklinkActions(background, messages, links.workspace(), this::goTo);
+    actions.inspector().setBacklinks(backlinks.ofEntry(), backlinks.ofFile());
     RowIntent.Handler handler = this::handle;
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
@@ -306,6 +310,8 @@ public final class Workbench {
         });
 
     selected.addListener((_, _, _) -> actions.inspect(selectedEntries(), state));
+    selected.addListener((_, _, _) -> listLinks());
+    file.addListener((_, _, _) -> listLinks());
     commands.on(
         CommandId.MARK_DONE,
         this::toggleDone,
@@ -510,6 +516,23 @@ public final class Workbench {
     } else {
       actions.handle(intent, shownList());
     }
+  }
+
+  /** Shows the entry or the file that has a link. What is typed is saved first. */
+  private void goTo(LinkedFrom.Row row) {
+    leaveNote(() ->
+        row.entry()
+            .flatMap(entry -> CaptureForm.follow(new SelectedEntry(entry), state.content()))
+            .ifPresentOrElse(
+                entry -> goTo(entry.info()),
+                () -> {
+                  openFile(row.file());
+                  focusContent();
+                }));
+  }
+
+  private void listLinks() {
+    backlinks.show(selected.get(), file.get());
   }
 
   // --- The note editor -------------------------------------------------------
@@ -806,6 +829,11 @@ public final class Workbench {
     return links;
   }
 
+  /** What links to what is shown. */
+  BacklinkActions backlinks() {
+    return backlinks;
+  }
+
   /** Sets what opens when the user wants to change a date, in place of the popover. */
   public void setDateEditor(DateEditor editor) {
     actions.setDateEditor(editor);
@@ -918,6 +946,7 @@ public final class Workbench {
     showPage();
     actions.inspect(selectedEntries(), after);
     captures.follow(after);
+    backlinks.follow(after.content());
     if (another) {
       focusContent();
     }

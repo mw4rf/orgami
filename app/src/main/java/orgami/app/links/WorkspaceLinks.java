@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
+import orgami.engine.links.Backlinks;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
 
@@ -18,6 +19,13 @@ public final class WorkspaceLinks {
 
   /** The last index that was made. */
   private LinkIndex index = LinkIndex.EMPTY;
+
+  /** What was found last, for the files that do not change. */
+  private Backlinks backlinks = Backlinks.EMPTY;
+
+  private InnerLinks inner = InnerLinks.NONE;
+
+  private record Linked(LinkIndex index, Backlinks backlinks, InnerLinks inner) {}
 
   /** An answer with the index that it was made with. */
   private record Answered<T>(LinkIndex index, T answer) {}
@@ -53,5 +61,41 @@ public final class WorkspaceLinks {
           then.accept(found.answer());
         },
         failed);
+  }
+
+  /**
+   * Finds what links to what in a state of the files. As long as no file has a link to an entry or
+   * to a file, no index is made.
+   *
+   * @param slot drops what was asked for an earlier state
+   */
+  public void find(
+      Background.Slot slot,
+      WorkspaceContent content,
+      Consumer<Backlinks> then,
+      Consumer<Throwable> failed) {
+    LinkIndex before = index;
+    Backlinks known = backlinks;
+    InnerLinks looked = inner;
+    slot.submit(
+        () -> find(content, before, known, looked),
+        found -> {
+          index = found.index();
+          backlinks = found.backlinks();
+          inner = found.inner();
+          then.accept(backlinks);
+        },
+        failed);
+  }
+
+  private Linked find(
+      WorkspaceContent content, LinkIndex before, Backlinks known, InnerLinks looked) {
+    InnerLinks now = looked.update(content.index().files());
+    if (!now.any()) {
+      return new Linked(before, Backlinks.EMPTY, now);
+    }
+    LinkIndex changed =
+        before.workspace() == content.index() ? before : before.update(content.index());
+    return new Linked(changed, known.update(new LinkResolver(changed, content.roots(), home)), now);
   }
 }
