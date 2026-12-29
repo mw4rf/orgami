@@ -157,9 +157,10 @@ final class Metadata {
 
   /**
    * Puts an item at the start of the planning line, which is created if there is none. The first
-   * item of that kind goes away, and those of the other kinds given, with the free text after them
-   * (oracle {@code todo-done-replaces-closed}, {@code schedule-add-to-closed}, {@code
-   * schedule-change-double-spaces}).
+   * item of that kind goes away, and those of the other kinds given (oracle {@code
+   * todo-done-replaces-closed}, {@code schedule-add-to-closed}). Refuses if free text follows one
+   * of them: Emacs removes it with the item (plan/FIDELITY.md, "Where orgami does not follow
+   * Emacs").
    */
   void add(PlanningKeyword what, String stamp, PlanningKeyword... removed) {
     Planning item = new Planning(what, true, stamp);
@@ -376,7 +377,9 @@ final class Metadata {
         Matcher next = ITEM.matcher(rest);
         boolean last = !next.find(item.end());
         int end = last ? rest.length() : next.start();
-        if (dates && !last && !rest.substring(item.end(), end).isBlank()) {
+        // Emacs loses this text (oracle schedule-change-text-between,
+        // schedule-change-double-spaces, todo-hostile-planning-text-reopen).
+        if (!rest.substring(item.end(), end).isBlank()) {
           refuse(Refusal.PLANNING_TEXT_LOST, 0);
         }
         rest = rest.substring(0, item.start()) + rest.substring(end);

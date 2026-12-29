@@ -641,6 +641,11 @@ single list; the documents named hold the detail.
 32. **Emacs is followed where it loses parts of the timestamp that a command replaces**
     (cookies written apart, the second part of a habit's repeater): the timestamp is the
     target of the command. `FIDELITY.md` F05.
+33. **Free text on a planning line is never lost.** Emacs removes, with an item that a
+    command takes out of the planning line, the text that follows it. The first lots refused
+    this between two items for dates only, and followed Emacs after the last item and for
+    states. One rule now: every such command is refused (`PLANNING_TEXT_LOST`), wherever the
+    text is. Two more cases join the deviation table. `FIDELITY.md`.
 
 Later decisions of the run are appended here with the next number.
 

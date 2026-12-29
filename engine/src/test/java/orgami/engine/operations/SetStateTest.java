@@ -64,6 +64,14 @@ class SetStateTest {
   }
 
   @Test
+  void refusesToLoseTextOfThePlanningLine() {
+    String text = "* DONE a\nCLOSED: [2024-01-02 Tue 08:00] at last SCHEDULED: <2024-01-02 Tue>\n";
+    // Without logging, CLOSED stays and nothing is lost.
+    assertEquals(
+        refused(Refusal.PLANNING_TEXT_LOST, 9), outcome(to("TODO"), "log.done = \"time\"", text));
+  }
+
+  @Test
   void theSameStateChangesNothing() {
     assertEquals(NOTHING, outcome(to("TODO"), "", "* TODO a\n"));
     assertEquals(

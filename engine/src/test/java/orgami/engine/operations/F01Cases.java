@@ -56,7 +56,8 @@ final class F01Cases implements FeatureCases {
                 :LOGBOOK:
                 - old
                 """)),
-        entry("todo-done-lower-case-planning", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)));
+        entry("todo-done-lower-case-planning", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)),
+        entry("todo-hostile-planning-text-reopen", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)));
   }
 
   /** A keyword; the empty text is for none. */

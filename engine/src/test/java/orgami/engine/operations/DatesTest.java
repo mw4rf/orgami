@@ -149,6 +149,13 @@ class DatesTest {
             unschedule(),
             "",
             "* a\nDEADLINE: <2024-03-10 Sun> SCHEDULED: <2024-03-01 Fri> after\n"));
+    // After the item that changes, at the end of the line.
+    assertEquals(
+        Refusal.PLANNING_TEXT_LOST,
+        result(
+            schedule(march(5)),
+            "",
+            "* a\nDEADLINE: <2024-03-10 Sun> SCHEDULED: <2024-03-01 Fri> or later\n"));
     assertEquals(
         Refusal.UNUSUAL_TIMESTAMP,
         result(schedule(march(5)), "", "* a\nSCHEDULED: <2024-03-01 Fri 10:00 or later>\n"));

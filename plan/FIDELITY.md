@@ -430,7 +430,7 @@ and the expected files of every case of the table).
 | Case | What Emacs does | What orgami does |
 |---|---|---|
 | `schedule-remove-body`, `deadline-remove-body` | Removing the date also deletes every item of that kind in the body, inside blocks too, and joins the words around it | Removes the item of the planning line only |
-| `schedule-change-text-between` | Setting a date loses free text between two items of the planning line | Refuses (`PLANNING_TEXT_LOST`): the planning line holds text it cannot keep; the user edits the line as text |
+| `schedule-change-text-between`, `schedule-change-double-spaces`, `todo-hostile-planning-text-reopen` | A command that takes an item out of the planning line (a date that is set again, `CLOSED` on reopening) also takes the free text that follows the item, up to the next item or to the end of the line | Refuses (`PLANNING_TEXT_LOST`): the planning line holds text it cannot keep; the user edits the line as text. One rule for the commands of dates and of states (DEC-038 item 33) |
 | `schedule-remove-text-joined` | Removing the date joins the words around it (`beforeafter`) | Refuses (`PLANNING_TEXT_LOST`) |
 | `todo-hostile-logbook-in-block`, `todo-hostile-logbook-unclosed` | A `:LOGBOOK:` line inside a block or without `:END:` receives the new record | Uses its own tree: the record goes to the real logbook or to a new one at the insertion point |
 | `note-drawer-like-line` | A note line reading `:END:` is written inside the logbook and closes it early | Refuses a note with a line that reads as `:END:` (gate G8) |

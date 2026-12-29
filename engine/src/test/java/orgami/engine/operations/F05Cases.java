@@ -29,6 +29,7 @@ final class F05Cases implements FeatureCases {
   @Override
   public Map<String, Deviation> deviations() {
     return Map.ofEntries(
+        entry("schedule-change-double-spaces", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)),
         entry("schedule-change-text-between", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)),
         entry("schedule-remove-text-joined", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)),
         // Emacs has a tab in the lines of the record; Logbook writes spaces at any depth. Goes away
