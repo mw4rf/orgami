@@ -1,0 +1,242 @@
+package orgami.app.model;
+
+import java.nio.file.Path;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.function.Function;
+import orgami.app.i18n.Messages;
+import orgami.app.model.SidebarItem.Area;
+import orgami.app.model.SidebarItem.BadFolder;
+import orgami.app.model.SidebarItem.Category;
+import orgami.app.model.SidebarItem.Directory;
+import orgami.app.model.SidebarItem.Key;
+import orgami.app.model.SidebarItem.OrgFile;
+import orgami.app.model.SidebarItem.Section;
+import orgami.app.model.SidebarItem.Tag;
+import orgami.app.model.SidebarItem.View;
+import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
+import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.Facet;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.preferences.WorkspacePreferences;
+import orgami.engine.view.ViewEvaluator;
+import orgami.engine.view.Views;
+import orgami.store.FileSnapshot;
+import orgami.store.ScanProblem;
+
+/** What the sidebar shows under the month: views, files, categories and tags. Immutable. */
+public record SidebarModel(List<SidebarItem> sections) {
+  public static final SidebarModel EMPTY = new SidebarModel(List.of());
+
+  public SidebarModel {
+    sections = List.copyOf(sections);
+  }
+
+  /**
+   * A line as it is drawn.
+   *
+   * @param open whether the lines under it follow
+   */
+  public record Row(
+      Key key, String label, String count, int depth, boolean expandable, boolean open) {
+    /** Describes the kind only: names come from the files (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Row[" + key.getClass().getSimpleName() + ", depth=" + depth + "]";
+    }
+  }
+
+  /**
+   * Returns the lines that are in sight.
+   *
+   * @param toggled the identifiers of the groups that the user has closed, or opened if they are
+   *     closed at first
+   */
+  public List<Row> rows(Set<String> toggled) {
+    List<Row> rows = new ArrayList<>();
+    sections.forEach(section -> add(section, 0, toggled, rows));
+    return rows;
+  }
+
+  private static void add(SidebarItem item, int depth, Set<String> toggled, List<Row> rows) {
+    boolean expandable = !item.children().isEmpty();
+    boolean open = expandable && item.openAtFirst() != toggled.contains(item.key().id());
+    rows.add(new Row(item.key(), item.label(), item.count(), depth, expandable, open));
+    if (open) {
+      // Titles are no parents: what is under one starts at the margin.
+      int under = item.key() instanceof Section ? 0 : depth + 1;
+      item.children().forEach(child -> add(child, under, toggled, rows));
+    }
+  }
+
+  /** Evaluates every view to count its entries. Not on the JavaFX Application Thread. */
+  public static SidebarModel of(SessionState state, Messages messages) {
+    Background.requireBackground();
+    Maker maker = new Maker(state, messages);
+    List<SidebarItem> sections = new ArrayList<>();
+    maker.add(sections, Section.VIEWS, "sidebar.views", maker.views());
+    maker.add(sections, Section.FILES, "sidebar.files", maker.files());
+    maker.add(
+        sections,
+        Section.CATEGORIES,
+        "sidebar.categories",
+        maker.counted(Facet.CATEGORY, Category::new));
+    maker.add(sections, Section.TAGS, "sidebar.tags", maker.counted(Facet.TAG, Tag::new));
+    return new SidebarModel(sections);
+  }
+
+  /** Returns how many entries a view lists; one in several groups or blocks counts once. */
+  static int count(ViewPreferences view, SessionState state) {
+    WorkspaceContent content = state.content();
+    Set<EntryInfo> entries = Collections.newSetFromMap(new IdentityHashMap<>());
+    new ViewEvaluator(state.preferences(), content.agenda())
+        .evaluate(view, content.listedFiles(), state.today())
+        .blocks()
+        .forEach(block ->
+            block.groups().forEach(group -> group.rows().forEach(row -> entries.add(row.entry()))));
+    return entries.size();
+  }
+
+  /** An accented letter is with the plain one: "écritures" is before "visio". */
+  private static final Comparator<String> BY_NAME =
+      Comparator.comparing(SidebarModel::plain, String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(Comparator.naturalOrder());
+
+  private static String plain(String name) {
+    return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+  }
+
+  private record Maker(SessionState state, Messages messages) {
+    private void add(
+        List<SidebarItem> sections, Section section, String title, List<SidebarItem> items) {
+      if (!items.isEmpty()) {
+        sections.add(new SidebarItem(section, messages.text(title), "", true, items));
+      }
+    }
+
+    private List<SidebarItem> views() {
+      Preferences preferences = state.preferences();
+      return Views.of(preferences).stream()
+          .map(view ->
+              new SidebarItem(
+                  new View(view.name()),
+                  ViewNames.of(view, preferences, messages),
+                  messages.whole(count(view, state))))
+          .toList();
+    }
+
+    /** The counts are those of the queries that the filters make. */
+    private List<SidebarItem> counted(Facet facet, Function<String, Key> key) {
+      List<SidebarItem> items = new ArrayList<>();
+      state
+          .content()
+          .listed()
+          .counts(facet)
+          .forEach((name, count) ->
+              items.add(new SidebarItem(key.apply(name), name, messages.whole(count))));
+      items.sort(Comparator.comparing(SidebarItem::label, BY_NAME));
+      return items;
+    }
+
+    // --- Files ---------------------------------------------------------------
+
+    private List<SidebarItem> files() {
+      WorkspaceContent content = state.content();
+      Map<WorkspacePreferences.Area, List<FileSnapshot>> byArea = new LinkedHashMap<>();
+      state.preferences().workspace().areas().forEach(area -> byArea.put(area, new ArrayList<>()));
+      Map<Path, List<FileSnapshot>> byRoot = new LinkedHashMap<>();
+      content.roots().forEach(root -> byRoot.put(root, new ArrayList<>()));
+      for (FileSnapshot file : content.files().values()) {
+        content
+            .area(file.path())
+            .map(byArea::get)
+            .orElseGet(() -> byRoot.get(content.root(file.path()).orElseThrow()))
+            .add(file);
+      }
+
+      List<SidebarItem> items = new ArrayList<>();
+      for (ScanProblem problem : content.problems()) {
+        items.add(new SidebarItem(new BadFolder(problem.path()), name(problem.path()), ""));
+      }
+      byArea.forEach((area, files) -> {
+        if (!files.isEmpty()) {
+          items.add(
+              new SidebarItem(
+                  new Area(area.name()),
+                  area.name(),
+                  "",
+                  true,
+                  tree(commonDirectory(files), files)));
+        }
+      });
+      byRoot.forEach((root, files) -> {
+        List<SidebarItem> tree = tree(root, files);
+        if (byRoot.size() == 1) {
+          items.addAll(tree);
+        } else if (!files.isEmpty()) {
+          items.add(new SidebarItem(new Directory(root), name(root), "", true, tree));
+        }
+      });
+      return items;
+    }
+
+    /** Returns the directories, then the files, that are in a directory. */
+    private List<SidebarItem> tree(Path directory, List<FileSnapshot> files) {
+      SortedMap<String, List<FileSnapshot>> directories = new TreeMap<>(BY_NAME);
+      List<SidebarItem> here = new ArrayList<>();
+      for (FileSnapshot file : files) {
+        Path relative = directory.relativize(file.path());
+        if (relative.getNameCount() > 1) {
+          directories
+              .computeIfAbsent(relative.getName(0).toString(), _ -> new ArrayList<>())
+              .add(file);
+        } else {
+          here.add(
+              new SidebarItem(
+                  new OrgFile(file.path(), file.writable().isPresent()), name(file.path()), ""));
+        }
+      }
+      here.sort(Comparator.comparing(SidebarItem::label, BY_NAME));
+      List<SidebarItem> items = new ArrayList<>();
+      directories.forEach((name, inside) -> {
+        Path path = directory.resolve(name);
+        items.add(new SidebarItem(new Directory(path), name, "", false, tree(path, inside)));
+      });
+      items.addAll(here);
+      return items;
+    }
+
+    /** The name of an area says already what its only directory is. */
+    private static Path commonDirectory(List<FileSnapshot> files) {
+      Path common = files.getFirst().path().getParent();
+      for (FileSnapshot file : files) {
+        while (!file.path().startsWith(common)) {
+          common = common.getParent();
+        }
+      }
+      return common;
+    }
+
+    private static String name(Path path) {
+      return path.getFileName() == null ? path.toString() : path.getFileName().toString();
+    }
+  }
+
+  /** Describes the size only: names come from the files (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "SidebarModel[sections=" + sections.size() + "]";
+  }
+}

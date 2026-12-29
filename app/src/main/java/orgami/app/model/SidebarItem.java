@@ -1,0 +1,71 @@
+package orgami.app.model;
+
+import java.nio.file.Path;
+import java.util.List;
+
+/**
+ * A line of the sidebar with those under it. Immutable.
+ *
+ * @param count empty if there is nothing to count
+ * @param openAtFirst whether the lines under it are shown until the user closes it
+ */
+public record SidebarItem(
+    Key key, String label, String count, boolean openAtFirst, List<SidebarItem> children) {
+  public SidebarItem {
+    children = List.copyOf(children);
+  }
+
+  SidebarItem(Key key, String label, String count) {
+    this(key, label, count, false, List.of());
+  }
+
+  /** What a line stands for; it is the same in the next state of the files. */
+  public sealed interface Key {
+    /** Returns a text that no other key has, to remember which groups are closed. */
+    default String id() {
+      return switch (this) {
+        case Section section -> "section:" + section.name();
+        case View(String name) -> "view:" + name;
+        case Area(String name) -> "area:" + name;
+        case Directory(Path path) -> "directory:" + path;
+        case OrgFile(Path path, _) -> "file:" + path;
+        case BadFolder(Path path) -> "folder:" + path;
+        case Category(String name) -> "category:" + name;
+        case Tag(String name) -> "tag:" + name;
+      };
+    }
+  }
+
+  /** A title. */
+  public enum Section implements Key {
+    VIEWS,
+    FILES,
+    CATEGORIES,
+    TAGS
+  }
+
+  public record View(String name) implements Key {}
+
+  /** An area of the preferences. */
+  public record Area(String name) implements Key {}
+
+  public record Directory(Path path) implements Key {}
+
+  /**
+   * @param writable whether the application may write to it
+   */
+  public record OrgFile(Path path, boolean writable) implements Key {}
+
+  /** A folder of the workspace that could not be looked into. */
+  public record BadFolder(Path path) implements Key {}
+
+  public record Category(String name) implements Key {}
+
+  public record Tag(String name) implements Key {}
+
+  /** Describes the kind only: names come from the files (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "SidebarItem[" + key.getClass().getSimpleName() + ", " + children.size() + "]";
+  }
+}

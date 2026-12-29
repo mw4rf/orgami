@@ -1,0 +1,260 @@
+package orgami.app.controls;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.css.PseudoClass;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.theme.Icon;
+
+/**
+ * A month in little: today, the day shown, and a dot under the days that have entries. A click on a
+ * day, or Enter, asks for it; the arrows go from day to day, Page Up and Down from month to month.
+ * The days are one stop of the Tab key.
+ */
+public final class MiniMonth extends VBox {
+  private static final int WEEKS = 6;
+  private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
+  private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
+  private static final PseudoClass CURSOR = PseudoClass.getPseudoClass("cursor");
+  private static final PseudoClass OUTSIDE = PseudoClass.getPseudoClass("outside");
+
+  private final Messages messages;
+  private final Label title = new Label();
+  private final Days days = new Days();
+  private final ReadOnlyObjectWrapper<YearMonth> month = new ReadOnlyObjectWrapper<>(this, "month");
+  private Consumer<LocalDate> onDay = day -> {};
+  private LocalDate today;
+  private DayOfWeek weekStart = DayOfWeek.MONDAY;
+  private LocalDate current;
+  private LocalDate cursor;
+  private Set<LocalDate> marked = Set.of();
+
+  public MiniMonth(Messages messages, LocalDate today) {
+    this.messages = messages;
+    this.today = today;
+    this.cursor = today;
+    this.month.set(YearMonth.from(today));
+    getStyleClass().add("mini-month");
+    title.getStyleClass().add("month-title");
+    title.setMaxWidth(Double.MAX_VALUE);
+    title.setMinWidth(0);
+    HBox.setHgrow(title, Priority.ALWAYS);
+    HBox header =
+        new HBox(title, step("month.previous", Icon.BACK, -1), step("month.next", Icon.FORWARD, 1));
+    header.getStyleClass().add("month-header");
+    getChildren().addAll(header, days);
+    show();
+  }
+
+  private Button step(String key, Icon icon, int months) {
+    Button button = new Button(messages.text(key), icon.node());
+    button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    button.setAccessibleText(messages.text(key));
+    button.getStyleClass().add("icon-button");
+    button.setOnAction(_ -> move(cursor.plusMonths(months)));
+    return button;
+  }
+
+  /** The month shown, which the user changes. */
+  public ReadOnlyObjectProperty<YearMonth> monthProperty() {
+    return month.getReadOnlyProperty();
+  }
+
+  public void setOnDay(Consumer<LocalDate> action) {
+    onDay = action;
+  }
+
+  /** Changes the day that is marked as today, and the first day of the weeks. */
+  public void setToday(LocalDate day, DayOfWeek firstOfWeek) {
+    boolean follows = cursor.equals(today);
+    today = day;
+    weekStart = firstOfWeek;
+    if (follows) {
+      cursor = day;
+      month.set(YearMonth.from(day));
+    }
+    show();
+  }
+
+  /** Goes to a day, which gets no other mark. */
+  public void goTo(LocalDate day) {
+    move(day);
+  }
+
+  /** Marks the day that the content shows; null for none. */
+  public void setCurrent(LocalDate day) {
+    current = day;
+    show();
+  }
+
+  /** Puts a dot under these days. Those of another month do no harm. */
+  public void setMarked(Set<LocalDate> value) {
+    marked = Set.copyOf(value);
+    show();
+  }
+
+  /** Returns the first and the last day in sight, some of them in the months around. */
+  public List<LocalDate> range() {
+    LocalDate first = first();
+    return List.of(first, first.plusDays(WEEKS * 7 - 1));
+  }
+
+  private LocalDate first() {
+    return month.get().atDay(1).with(TemporalAdjusters.previousOrSame(weekStart));
+  }
+
+  private void move(LocalDate day) {
+    cursor = day;
+    month.set(YearMonth.from(day));
+    show();
+    days.notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
+  }
+
+  private void show() {
+    DateWords words = new DateWords(messages, today);
+    title.setText(words.month(month.get()));
+    for (int i = 0; i < 7; i++) {
+      days.names.get(i).setText(messages.text("day.initial." + weekStart.plus(i).getValue()));
+    }
+    LocalDate day = first();
+    for (Day cell : days.cells) {
+      cell.show(day);
+      day = day.plusDays(1);
+    }
+    String name = words.title(cursor);
+    days.setAccessibleText(
+        marked.contains(cursor) ? messages.text("month.day-with-entries", name) : name);
+  }
+
+  /** One day. */
+  private final class Day extends StackPane {
+    private final Label number = new Label();
+    private final Circle dot = new Circle(1.75);
+    private LocalDate day;
+
+    Day() {
+      getStyleClass().add("month-day");
+      number.getStyleClass().add("day-number");
+      dot.getStyleClass().add("day-dot");
+      dot.setManaged(false);
+      getChildren().addAll(number, dot);
+      setOnMouseClicked(_ -> {
+        days.requestFocus();
+        move(day);
+        onDay.accept(day);
+      });
+    }
+
+    void show(LocalDate value) {
+      day = value;
+      number.setText(Integer.toString(value.getDayOfMonth()));
+      dot.setVisible(marked.contains(value));
+      pseudoClassStateChanged(TODAY, value.equals(today));
+      pseudoClassStateChanged(CURRENT, value.equals(current));
+      pseudoClassStateChanged(CURSOR, value.equals(cursor));
+      pseudoClassStateChanged(OUTSIDE, !YearMonth.from(value).equals(month.get()));
+    }
+
+    @Override
+    protected void layoutChildren() {
+      super.layoutChildren();
+      dot.relocate(Math.round(getWidth() / 2) - dot.getRadius(), getHeight() - 5);
+    }
+  }
+
+  /** The names of the days of the week, then six weeks, always, so that nothing below moves. */
+  private final class Days extends Region {
+    private final List<Label> names = new ArrayList<>();
+    private final List<Day> cells = new ArrayList<>();
+
+    Days() {
+      getStyleClass().add("month-days");
+      setFocusTraversable(true);
+      setAccessibleRole(AccessibleRole.DATE_PICKER);
+      for (int i = 0; i < 7; i++) {
+        Label name = new Label();
+        name.getStyleClass().add("day-name");
+        names.add(name);
+      }
+      for (int i = 0; i < WEEKS * 7; i++) {
+        cells.add(new Day());
+      }
+      getChildren().addAll(names);
+      getChildren().addAll(cells);
+      setOnKeyPressed(this::keyPressed);
+    }
+
+    private void keyPressed(KeyEvent event) {
+      if (event.isShortcutDown() || event.isAltDown() || event.isControlDown()) {
+        return;
+      }
+      switch (event.getCode()) {
+        case LEFT -> move(cursor.minusDays(1));
+        case RIGHT -> move(cursor.plusDays(1));
+        case UP -> move(cursor.minusDays(7));
+        case DOWN -> move(cursor.plusDays(7));
+        case PAGE_UP -> move(cursor.minusMonths(1));
+        case PAGE_DOWN -> move(cursor.plusMonths(1));
+        case HOME -> move(today);
+        case ENTER, SPACE -> onDay.accept(cursor);
+        default -> {
+          return;
+        }
+      }
+      event.consume();
+    }
+
+    @Override
+    protected void layoutChildren() {
+      double row = rowHeight();
+      for (int i = 0; i < 7; i++) {
+        place(names.get(i), i, 0, row);
+      }
+      for (int i = 0; i < cells.size(); i++) {
+        place(cells.get(i), i % 7, 1 + i / 7, row);
+      }
+    }
+
+    private void place(Node node, int column, int line, double row) {
+      double width = getWidth() / 7;
+      double x = Math.round(column * width);
+      node.resizeRelocate(x, line * row, Math.round((column + 1) * width) - x, row);
+    }
+
+    private double rowHeight() {
+      return Math.ceil(names.getFirst().getFont().getSize() * 2.1);
+    }
+
+    @Override
+    protected double computePrefHeight(double width) {
+      return rowHeight() * (1 + WEEKS);
+    }
+
+    @Override
+    protected double computeMinHeight(double width) {
+      return computePrefHeight(width);
+    }
+  }
+}

@@ -204,6 +204,7 @@
 
 .content-pane .message-pane > .message-text {
     -fx-max-width: 32em;
+    -fx-alignment: center;
     -fx-text-fill: -og-text-secondary;
     -fx-padding: 0 0 8px 0;
 }
@@ -631,4 +632,222 @@
 
 .list-problem > .line-name {
     -fx-text-fill: -og-notice;
+}
+
+/* ---- Sidebar ----------------------------------------------------------------------------- */
+
+.mini-month {
+    -fx-padding: 8px 8px 8px 8px;
+    -fx-spacing: 4px;
+}
+
+.month-header {
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 0 8px;
+}
+
+.month-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.month-header > .icon-button {
+    -fx-padding: 4px;
+}
+
+.day-name, .day-number {
+    -fx-alignment: center;
+    -fx-font-size: 0.846em;
+}
+
+.day-name {
+    -fx-text-fill: -og-text-faint;
+}
+
+.day-number {
+    -fx-text-fill: -og-text;
+}
+
+.month-day {
+    -fx-background-radius: 6px;
+}
+
+.month-day:outside > .day-number {
+    -fx-text-fill: -og-text-faint;
+}
+
+.month-day:hover, .month-day:current {
+    -fx-background-color: -og-control-pressed;
+}
+
+.month-day:current > .day-number {
+    -fx-font-weight: bold;
+}
+
+.month-day:today {
+    -fx-background-color: -og-accent;
+}
+
+.month-day:today > .day-number {
+    -fx-text-fill: -og-text-on-accent;
+    -fx-font-weight: bold;
+}
+
+.day-dot {
+    -fx-fill: -og-accent-text;
+}
+
+.month-day:outside > .day-dot {
+    -fx-fill: -og-text-faint;
+}
+
+.month-day:today > .day-dot {
+    -fx-fill: -og-text-on-accent;
+}
+
+.month-days:focus-visible .month-day:cursor {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+}
+
+.month-days:focus-visible .month-day:cursor:today {
+    -fx-border-color: -og-text;
+}
+
+.sidebar-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-fixed-cell-size: 2.077em;
+}
+
+.sidebar-row {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 8px 0 8px;
+    -fx-background-radius: 6px;
+    -fx-padding: 0 12px 0 10px;
+}
+
+.sidebar-row:filled:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
+.sidebar-row:chosen, .sidebar-row:filled:chosen:hover {
+    -fx-background-color: -og-selected;
+}
+
+.sidebar-row:section:hover {
+    -fx-background-color: transparent;
+}
+
+.sidebar-list:focus-visible .sidebar-row:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 8px 0 8px;
+    -fx-border-radius: 6px;
+}
+
+.sidebar-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+    -og-icon: -og-text-faint;
+}
+
+.sidebar-name {
+    -fx-text-fill: -og-text;
+}
+
+.sidebar-count {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.sidebar-row:chosen .sidebar-count {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.sidebar-row:section .sidebar-name {
+    -fx-font-size: 0.846em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.sidebar-row:problem .sidebar-name {
+    -fx-text-fill: -og-notice;
+}
+
+/* ---- Pages of text ------------------------------------------------------------------------ */
+
+.page-scroll, .page-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.page {
+    -fx-padding: 24px;
+    -fx-spacing: 8px;
+}
+
+.page > .label {
+    -fx-max-width: 44em;
+}
+
+.page > .page-title {
+    -fx-font-size: 1.538em;
+    -fx-text-fill: -og-text;
+    -fx-padding: 0 0 8px 0;
+}
+
+.page > .page-heading {
+    -fx-font-size: 1.077em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-padding: 12px 0 0 0;
+}
+
+.page > .page-text {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.page > .page-detail {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.word-flow {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+}
+
+.word-flow > .word {
+    -fx-background-color: -og-chip;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-text;
+    -fx-padding: 2px 8px 3px 8px;
+}
+
+.page-actions {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+    -fx-padding: 16px 0 0 0;
+}
+
+.progress-bar {
+    -fx-pref-width: 220px;
+    -fx-pref-height: 10px;
+}
+
+.progress-bar > .track {
+    -fx-background-color: -og-chip;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: -og-accent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+    -fx-padding: 5px;
 }
