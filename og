@@ -23,7 +23,8 @@ Usage: ./og <command>
   package measure [runs]
                    startup times of the last app image (default: 10 runs per condition)
   dist             macOS application in dist/, replaced at each run
-  corpus <dir>     read-only integrity report on a directory of Org files
+  corpus <dir> [--keywords 'A,B|C,D']
+                   read-only integrity report on a directory of Org files; prints no content
 EOF
 }
 
@@ -82,8 +83,13 @@ dist_app() {
   gradle --quiet --console=plain :app:dist
 }
 
-not_implemented() {
-  fail "$1: not implemented yet ($2)"
+# The build runs in the root of the repository, so a relative directory is resolved here.
+corpus() {
+  [ $# -gt 0 ] || usage_error "corpus takes a directory"
+  [ -d "$1" ] || usage_error "not a directory: $1"
+  directory=$(CDPATH='' cd -- "$1" && pwd -P)
+  shift
+  run_java :cli:run corpus "$directory" "$@"
 }
 
 install_hooks() {
@@ -130,7 +136,7 @@ case $command in
   run) run_java :app:run "$@" ;;
   package) package_app "$@" ;;
   dist) dist_app "$@" ;;
-  corpus) not_implemented corpus M1-T11 ;;
+  corpus) corpus "$@" ;;
   help | -h | --help) usage ;;
   *) usage_error "unknown command: $command" ;;
 esac

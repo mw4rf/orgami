@@ -39,6 +39,32 @@ class ArchitectureTest {
     }
   }
 
+  /**
+   * The corpus command reads real files, so it must not reach the one class that A4 lets write:
+   * besides the JDK it uses {@code org-core} only, which A5 keeps from any I/O.
+   */
+  @Test
+  void theCorpusCommandCannotReachAFileWriter() {
+    List<ClassReferences> classes =
+        ProductionModule.CLI.classes().stream()
+            .filter(type -> type.className().startsWith("orgami.cli.corpus."))
+            .toList();
+    ClassRule rule =
+        new ClassRule(
+            "A4",
+            "the corpus command only reads, plan/TESTING.md §10",
+            Set.of(ProductionModule.CLI),
+            Set.of(),
+            List.of("orgami.store.*", "orgami.engine.*"),
+            List.of());
+
+    assertFalse(classes.isEmpty(), "no class");
+    for (ClassReferences type : classes) {
+      assertEquals(List.of(), rule.check(ProductionModule.CLI, type));
+    }
+    assertEquals(Set.of("orgami.store/orgami.store.RealFileOps"), ArchitectureRules.FILE_WRITERS);
+  }
+
   // The tests below prove that the one above does not pass on nothing.
 
   @ParameterizedTest
