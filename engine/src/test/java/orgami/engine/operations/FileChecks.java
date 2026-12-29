@@ -229,7 +229,6 @@ final class FileChecks {
       String together) {
     int[] places = IntStream.range(0, file.document().allEntries().size()).toArray();
     OrgFile now = file;
-    boolean sameKeywords = true;
     for (int entry : chosen) {
       int place = places[entry];
       if (place == GONE || kind == Kind.REFILE && places[heading] == GONE) {
@@ -242,23 +241,16 @@ final class FileChecks {
           int[] next = next(plan, now.document().allEntries().size());
           places = Arrays.stream(places).map(one -> one == GONE ? GONE : next[one]).toArray();
           now = Harness.file(preferences, after.text());
-          sameKeywords &= now.settings().syntax().equals(file.settings().syntax());
         }
         case Harness.Result.Unwritten(Outcome.NoChange _) -> {}
         case Harness.Result.Unwritten _, Harness.Result.Stopped _ -> {
-          return sameKeywords
-              ? Verdict.broken("written, but not each in turn")
-              : Verdict.holds("KeywordsChanged");
+          return Verdict.broken("written, but not each in turn");
         }
       }
     }
-    if (now.document().text().equals(together)) {
-      return Verdict.holds("Planned " + kind);
-    }
-    // A keyword line that goes with an entry: those that follow are read as before.
-    return sameKeywords
-        ? Verdict.broken("not what each writes in turn")
-        : Verdict.holds("KeywordsChanged");
+    return now.document().text().equals(together)
+        ? Verdict.holds("Planned " + kind)
+        : Verdict.broken("not what each writes in turn");
   }
 
   /** Where a change that has passed the gate leaves each entry. */

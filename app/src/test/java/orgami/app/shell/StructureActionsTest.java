@@ -1012,6 +1012,24 @@ class StructureActionsTest {
     awaitSelected("D");
   }
 
+  /** Whichever half of the move would be made with other settings, no file is touched. */
+  @ParameterizedTest
+  @ValueSource(strings = {"* A\n#+TODO: X | Y\n* B\n* C\n", "* A\n* B\n#+TODO: X | Y\n* C\n"})
+  void entriesThatChangeTheSettingsAreNotMovedTogether(String text) {
+    Path b = files.write("b.org", "* Plan\n");
+    open(text, WORKSPACE_TARGETS);
+    selectAll("A", "B");
+    at.run(CommandId.REFILE);
+    refileTo("b.org plan");
+    Banner banner = awaitBanner(Banner.Tone.REFUSAL);
+    assertTrue(banner.text().contains(at.messages.text("operation.entries-change-settings")));
+    awaitOver();
+    at.assertFile(text);
+    assertEquals("* Plan\n", files.read(b));
+    awaitAllSelected("A", "B");
+    assertFalse(at.isEnabled(CommandId.UNDO));
+  }
+
   @Test
   void whatIsStoppedOnTheWaySaysWhatWasDone() {
     refuseOnce("b.org", "* A\n* B\n", "a.org");

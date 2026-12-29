@@ -198,6 +198,8 @@ public enum Refusal {
   ENTRY_AMBIGUOUS_PATH,
   /** An entry, or one that it contains, is no longer the text that the user saw. */
   ENTRY_CONTENT_CHANGED,
+  /** The change of one of several entries changes the settings of the file for the next ones. */
+  ENTRIES_CHANGE_SETTINGS,
   /** The entry has no clock line that this version takes for a running clock. */
   NO_RUNNING_CLOCK,
   /** More than one clock runs where one is to be stopped: which one is meant is not known. */

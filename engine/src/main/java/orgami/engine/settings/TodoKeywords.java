@@ -147,6 +147,11 @@ public final class TodoKeywords {
         .orElseThrow();
   }
 
+  /** Whether these are the same sequences with the same settings, as other lines may declare. */
+  boolean isSameAs(TodoKeywords other) {
+    return sequences.equals(other.sequences) && keywords.equals(other.keywords);
+  }
+
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
   @Override
   public String toString() {

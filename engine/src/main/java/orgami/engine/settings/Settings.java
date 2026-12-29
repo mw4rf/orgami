@@ -80,6 +80,24 @@ public record Settings(
     return new SyntaxSettings(words);
   }
 
+  /**
+   * Whether a file with the other settings is read and changed in the same way. Only the places of
+   * the {@code #+SETUPFILE:} lines may differ, as orgami does nothing with them.
+   */
+  public boolean isSameAs(Settings other) {
+    return keywords.isSameAs(other.keywords)
+        && priorities.equals(other.priorities)
+        && tags.equals(other.tags)
+        && title.equals(other.title)
+        && category.equals(other.category)
+        && propertyDefaults.equals(other.propertyDefaults)
+        && properties.equals(other.properties)
+        && folded == other.folded
+        && log.equals(other.log)
+        && archiveLocation.equals(other.archiveLocation)
+        && linkAbbreviations.equals(other.linkAbbreviations);
+  }
+
   /** Describes nothing of the content: it never reaches a log (plan/TESTING.md §7). */
   @Override
   public String toString() {

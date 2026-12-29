@@ -16,9 +16,12 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.Preferences;
@@ -543,6 +546,84 @@ class InTurnTest {
     assertEquals(
         new Outcome.Refused(Refusal.DESTINATION_NOT_FOUND, 8),
         underOneThatLeft("* H\n* H\n* B\n* X\n", 0, 0, 2));
+  }
+
+  private static InTurn removing(OrgFile file, int... entries) {
+    return new InTurn(
+        IntStream.of(entries)
+            .mapToObj(entry ->
+                new InTurn.Step(
+                    Optional.of(ref(file, entry)), Kind.ARCHIVE_REMOVE.maker.apply(file, entry)))
+            .toList());
+  }
+
+  /** The keywords are those of a line in the second entry: without it, the last one is done. */
+  @Test
+  void aStepThatChangesTheKeywordsForTheNextOneIsRefused() {
+    OrgFile file = file("* [/]\n** \n#+TODO:\n** \n** DONE\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRIES_CHANGE_SETTINGS, 6),
+        removing(file, 1, 2).plan(situation(file)));
+    // The line leaves with the last step, as when each is made alone.
+    OrgFile first = file(written(Kind.ARCHIVE_REMOVE.maker.apply(file, 2), file, 2));
+    assertEquals(
+        written(Kind.ARCHIVE_REMOVE.maker.apply(first, 1), first, 1),
+        written(removing(file, 2, 1), file, -1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "#+SEQ_TODO: OPEN | SHUT",
+        "#+TYP_TODO: OPEN | SHUT",
+        "#+TODO: TODO(t) | DONE(d!)",
+        "#+ARCHIVE: ::* Elsewhere",
+        "#+PROPERTY: ARCHIVE ::* Elsewhere",
+        "#+STARTUP: logdone",
+        "#+FILETAGS: :all:",
+        "#+TAGS: { one : two }",
+        "#+CATEGORY: other",
+        "#+PRIORITIES: 1 9 5",
+      })
+  void everyLineOfSettingsCounts(String line) {
+    OrgFile leaving = file("* A\n" + line + "\n* B\n* C\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRIES_CHANGE_SETTINGS, 0),
+        each(leaving, new DeleteSubtree(), 0, 1).plan(situation(leaving)));
+    assertEquals("* C\n", written(each(leaving, new DeleteSubtree(), 1, 0), leaving, -1));
+
+    // The lines that stay are no obstacle to a change.
+    OrgFile staying = file("Before.\n" + line + "\n#+SETUPFILE: x\n* A\n* B\n* C\n");
+    assertEquals(
+        "Before.\n" + line + "\n#+SETUPFILE: x\n* C\n",
+        written(each(staying, new DeleteSubtree(), 0, 1), staying, -1));
+  }
+
+  /** Each step reads this option in the text that it changes: nothing is out of date. */
+  @Test
+  void whatEachStepReadsForItselfIsNoObstacle() {
+    OrgFile file = file("* A\n#+STARTUP: lognoterefile\n* B\n* C\n");
+    assertEquals("* C\n", written(each(file, new DeleteSubtree(), 0, 1), file, -1));
+  }
+
+  @Test
+  void anEntryThatBringsSettingsToAnotherFileIsRefusedUnlessItIsTheLast() {
+    OrgFile file = file("* Plan\n");
+    Operation bringing = adding("* A\n#+TODO: OPEN | SHUT\n");
+    Operation plain = adding("* B\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRIES_CHANGE_SETTINGS, 0),
+        toFirst(file, bringing, plain).plan(situation(file)));
+    assertEquals(
+        "* Plan\n** B\n** A\n#+TODO: OPEN | SHUT\n",
+        written(toFirst(file, plain, bringing), file, -1));
+  }
+
+  private static InTurn toFirst(OrgFile file, Operation... operations) {
+    return new InTurn(
+        Stream.of(operations)
+            .map(operation -> new InTurn.Step(Optional.of(ref(file, 0)), operation))
+            .toList());
   }
 
   private static String ambiguity(Refusal reason) {

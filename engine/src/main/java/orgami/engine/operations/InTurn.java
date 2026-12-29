@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Pattern;
+import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.edit.EditPlan;
 import orgami.orgcore.edit.StructuralDelta;
 import orgami.orgcore.tree.Document;
@@ -25,6 +26,10 @@ import orgami.store.EntryRef;
  * one if one of the two changes reaches beyond its own entry: its turn would then be about
  * something else than what was found. The order is free. But a change may rewrite the statistics
  * cookie in the titles above it: those above have their turn first.
+ *
+ * <p>All of them are made with the settings that the file has at the start. If one adds or takes
+ * away a line that changes these, such as {@code #+TODO:}, none is made, unless it is the last.
+ * What is not in {@link orgami.engine.settings.Settings} is read by each in the text it changes.
  *
  * @param kind the name of one of the steps, which is that of all of them together
  * @param steps at least one
@@ -135,6 +140,7 @@ public record InTurn(String kind, List<Step> steps) implements Operation {
       }
     }
 
+    SettingsReader settings = new SettingsReader(situation.preferences());
     PlanSequence sequence = new PlanSequence(situation);
     for (int i = 0; i < entries.length && !sequence.isRefused(); i++) {
       Operation operation = steps.get(i).operation();
@@ -165,6 +171,11 @@ public record InTurn(String kind, List<Step> steps) implements Operation {
         }
       }
       sequence.add(outcome, starts[i]);
+      if (outcome instanceof Outcome.Planned
+          && i < entries.length - 1
+          && !settings.settings(sequence.document()).isSameAs(situation.file().settings())) {
+        return new Outcome.Refused(Refusal.ENTRIES_CHANGE_SETTINGS, starts[i]);
+      }
     }
     return sequence.build();
   }
