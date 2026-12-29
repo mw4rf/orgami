@@ -12,9 +12,10 @@ public sealed interface PairOutcome {
   record Made() implements PairOutcome {}
 
   /**
-   * Nothing was written.
+   * Nothing was written, or both and the second one is not certain: the listener was then told of
+   * the first.
    *
-   * @param cause what became of the one that was in the way
+   * @param cause what became of the one that was in the way, or that is not certain
    * @param overriding both, to be written against the advice of the policy; empty if something else
    *     is in the way
    */

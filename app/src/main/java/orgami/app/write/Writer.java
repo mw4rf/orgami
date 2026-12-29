@@ -760,14 +760,8 @@ public final class Writer {
     return switch (result) {
       case PairResult.Done(Written first, Written second) -> {
         if (asked == history) {
-          String started = pair.second().name();
           last = List.of(first.undo(), second.undo());
-          push(
-              undo,
-              new Step(
-                  started,
-                  first.undo(),
-                  Optional.of(new Second(pair.first().name(), started, second.undo()))));
+          push(undo, step(pair, first.undo(), second.undo()));
           redo.clear();
           showSteps();
         }
@@ -787,6 +781,20 @@ public final class Writer {
                 .map(_ ->
                     new Pair(pair.first().overridingPolicy(), pair.second().overridingPolicy())));
       }
+      case PairResult.HalfDone(_, Written first, Optional<WriteResult> second)
+          when second.flatMap(Writer::perhaps).isPresent() -> {
+        if (asked == history) {
+          UndoToken ended = perhaps(second.get()).get();
+          last = List.of(first.undo(), ended);
+          push(undo, step(pair, first.undo(), ended));
+          redo.clear();
+          showSteps();
+        }
+        tell(finished(pair.first(), first));
+        host.catchUp();
+        host.rescan();
+        yield new PairOutcome.NotMade(finished(pair.second(), second.get()), Optional.empty());
+      }
       case PairResult.HalfDone half -> {
         // The user is told at once: the next start has nothing to add.
         open.settle(half.pair());
@@ -798,6 +806,22 @@ public final class Writer {
             half.second().map(second -> finished(pair.second(), second)));
       }
     };
+  }
+
+  private static Step step(Pair pair, UndoToken first, UndoToken second) {
+    String started = pair.second().name();
+    return new Step(started, first, Optional.of(new Second(pair.first().name(), started, second)));
+  }
+
+  /**
+   * Returns the second of two writes if it is not certain and may have been made. The first is then
+   * not undone without it: what went from one file to the other would be in none (SAFETY §8).
+   */
+  private static Optional<UndoToken> perhaps(WriteResult second) {
+    return second instanceof ReplacedNotConfirmed open
+            && open.holds() != WriteResult.Holds.OLD_CONTENT
+        ? Optional.of(open.undo())
+        : Optional.empty();
   }
 
   private static Finished finished(WriteRequest request, WriteResult result) {
@@ -1057,6 +1081,18 @@ public final class Writer {
                         new PairOutcome.NotMade(
                             finished(cause == PairResult.Member.FIRST ? first : second, ended),
                             Optional.empty()));
+                case PairResult.HalfDone(_, Written added, Optional<WriteResult> removed)
+                    when removed.flatMap(Writer::perhaps).isPresent() -> {
+                  parts.units.add(
+                      new Unit(
+                          added.undo(),
+                          perhaps(removed.get())
+                              .map(token -> new Second(first.name(), second.name(), token)),
+                          creates));
+                  parts.add(first, added);
+                  stop.accept(
+                      new PairOutcome.NotMade(finished(second, removed.get()), Optional.empty()));
+                }
                 case PairResult.HalfDone half -> {
                   // The user is told at once: the next start has nothing to add.
                   open.settle(half.pair());
@@ -1233,6 +1269,22 @@ public final class Writer {
                           Optional.empty()));
                   over.run();
                 }
+                case PairResult.HalfDone(_, Written undone, Optional<WriteResult> other)
+                    when other.flatMap(Writer::perhaps).isPresent() -> {
+                  back.undone.add(
+                      new Unit(
+                          undone.undo(),
+                          perhaps(other.get())
+                              .map(token -> new Second(last.operation(), last.before(), token)),
+                          false));
+                  back.writes.add(undone(second, undone));
+                  stop(
+                      back,
+                      unit,
+                      Optional.empty(),
+                      new PairOutcome.NotMade(undone(first, other.get()), Optional.empty()));
+                  over.run();
+                }
                 case PairResult.HalfDone half -> {
                   open.settle(half.pair());
                   token(half.first())
@@ -1241,9 +1293,9 @@ public final class Writer {
                   stop(
                       back,
                       unit,
-                      half.second().filter(result -> !mayPass(result)).isEmpty()
-                          ? Optional.of(new Unit(first, Optional.empty(), unit.creates()))
-                          : Optional.empty(),
+                      rest(half)
+                          .map(whole ->
+                              whole ? unit : new Unit(first, Optional.empty(), unit.creates())),
                       new PairOutcome.HalfMade(
                           undone(second, half.first()),
                           half.second().map(result -> undone(first, result))));
@@ -1863,6 +1915,22 @@ public final class Writer {
                           }
                           tell(undone(cause == PairResult.Member.FIRST ? second : first, result));
                         }
+                        case PairResult.HalfDone(_, Written undone, Optional<WriteResult> other)
+                            when other.flatMap(Writer::perhaps).isPresent() -> {
+                          if (asked == history) {
+                            UndoToken token = perhaps(other.get()).get();
+                            this.last = List.of(undone.undo(), token);
+                            push(
+                                to,
+                                new Step(
+                                    step.operation(),
+                                    undone.undo(),
+                                    Optional.of(
+                                        new Second(last.operation(), last.before(), token))));
+                          }
+                          tell(undone(second, undone));
+                          tell(undone(first, other.get()));
+                        }
                         case PairResult.HalfDone half -> {
                           open.settle(half.pair());
                           if (asked == history) {
@@ -1871,9 +1939,9 @@ public final class Writer {
                                   this.last = List.of(token);
                                   push(to, new Step(last.operation(), token));
                                 });
-                            if (half.second().filter(result -> !mayPass(result)).isEmpty()) {
-                              push(from, new Step(last.before(), first));
-                            }
+                            rest(half)
+                                .ifPresent(whole ->
+                                    push(from, whole ? step : new Step(last.before(), first)));
                           }
                           host.catchUp();
                           host.rescan();
@@ -1900,14 +1968,34 @@ public final class Writer {
     return new Finished("undo", token.file(), result, Optional.empty());
   }
 
+  /**
+   * Says what of two writes can still be undone, when the undo of one is not followed by that of
+   * the other: both, the first one only, or nothing. As long as it is not certain that the second
+   * was undone, the first is not undone alone: a text could be in no file.
+   */
+  private static Optional<Boolean> rest(PairResult.HalfDone half) {
+    if (half.second().isEmpty()) {
+      return mayPass(half.first()) ? Optional.of(true) : Optional.empty();
+    }
+    return mayPass(half.second().get()) ? Optional.of(false) : Optional.empty();
+  }
+
   /** Whether the same undo may succeed later. */
   private static boolean mayPass(WriteResult result) {
     return switch (result) {
       case WriteResult.RecoveryPending _ -> true;
+      // It may not have been made; if it was, the next one says so.
+      case ReplacedNotConfirmed open ->
+          switch (open.holds()) {
+            case OLD_CONTENT, UNKNOWN -> true;
+            case NEW_CONTENT, OTHER_CONTENT -> false;
+          };
       case WriteResult.Refused(List<Refusal> reasons) ->
           reasons.stream()
               .allMatch(reason ->
                   reason instanceof Refusal.ByPolicy
+                      || reason instanceof Refusal.ReadOnlyFile
+                      || reason instanceof Refusal.WorkspaceReadOnly
                       || reason instanceof Refusal.WriteFailed
                       || reason == Refusal.Plain.FILE_KEEPS_CHANGING);
       default -> false;

@@ -601,6 +601,7 @@ final class StructureActions {
       PartsOutcome outcome,
       Runnable over) {
     if (!(outcome instanceof PartsOutcome.NotMade(List<Outcome> causes, _))
+        || !causes.stream().allMatch(Outcome::isRefusal)
         || !(note instanceof NoteInput.Text typed)
         || typed.text().isBlank()) {
       return false;
