@@ -39,7 +39,9 @@ public final class WebAddress {
 
   /**
    * Returns the address of a link, with what an address cannot have written as percent signs and
-   * numbers; nothing for another type, or for what is no address.
+   * numbers; nothing for another type, or for what is no address. A name for the site before the
+   * host is refused: {@code good.example@other.example} leads to the second one. The host is in
+   * ASCII, so that letters that look like others are seen.
    *
    * @param path what follows the type and its colon
    */
@@ -53,23 +55,35 @@ public final class WebAddress {
         return Optional.of(new URI(scheme + ":" + encoded(path.strip())));
       }
       Matcher web = WEB.matcher(path.strip());
-      if (!web.matches()) {
+      if (!web.matches() || web.group(1) != null) {
         return Optional.empty();
       }
-      String host = web.group(2);
       URI address =
           new URI(
               scheme
                   + "://"
-                  + encoded(given(web.group(1)))
-                  // An address in numbers is between brackets.
-                  + (host.startsWith("[") ? host : IDN.toASCII(host))
+                  + host(web.group(2))
                   + given(web.group(3))
                   + encoded(given(web.group(4))));
       return Optional.of(address).filter(one -> one.getHost() != null);
     } catch (URISyntaxException | IllegalArgumentException e) {
       return Optional.empty();
     }
+  }
+
+  /** Returns the host that a name for the site comes before, if this is why it is no address. */
+  public static Optional<String> hostAfterName(String type, String path) {
+    Matcher web = WEB.matcher(path.strip());
+    if (type.equalsIgnoreCase(MAIL) || !web.matches() || web.group(1) == null) {
+      return Optional.empty();
+    }
+    return of(type, "//" + web.group(2)).map(URI::getHost);
+  }
+
+  /** Another form of a letter may stand for a mark of an address: this throws then. */
+  private static String host(String written) {
+    // An address in numbers is between brackets.
+    return written.startsWith("[") ? written : IDN.toASCII(written, IDN.USE_STD3_ASCII_RULES);
   }
 
   /** Whether an address is one that {@link #of} returns, as it is. */

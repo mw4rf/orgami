@@ -254,7 +254,7 @@ class NoteLinksTest {
 
     HeadlessFx.waitUntil("opened", () -> !opened.isEmpty());
     assertEquals(List.of(URI.create(address)), opened);
-    assertEquals("", told());
+    awaitTold("editor.link.opened", address);
   }
 
   @ParameterizedTest
@@ -269,6 +269,9 @@ class NoteLinksTest {
     "[[info:org]], editor.link.other-type, info",
     "[[help:car]], editor.link.other-type, help",
     "[[https:nothing]], editor.link.no-address, ",
+    "[[http:///x]], editor.link.no-address, ",
+    "[[FILE://host/path]], editor.link.outside-workspace.named, /host/path",
+    "[[https://good.example@evil.example/][good]], editor.link.name-before-host, evil.example",
     "[[id:nobody]], editor.link.no-such-id, ",
     "[[#nobody]], editor.link.no-such-custom-id, ",
     "[[*Nobody]], editor.link.no-such-heading, ",
@@ -284,6 +287,50 @@ class NoteLinksTest {
     awaitTold(key, type);
     assertTrue(opened.isEmpty());
     assertEquals(note.file, passage().orElseThrow().path());
+  }
+
+  /** What the text of a link says is not where it goes: the sentence has the address itself. */
+  @Test
+  void theHostOfAnAddressIsTold() {
+    open(
+        "* One\n[[https://\u0430pple.example/][https://apple.example/]]"
+            + " [[https://example.org/"
+            + "a".repeat(500)
+            + "][long]]\n",
+        "");
+    caretAt("[[https://\u0430", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.opened", "https://xn--pple-43d.example/");
+
+    caretAt("[[https://example", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    String long160 = ("https://example.org/" + "a".repeat(500)).substring(0, 160);
+    awaitTold("editor.link.opened", long160 + "\u2026");
+    assertEquals(2, opened.size());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[[file:///etc/hosts]]",
+        "[[file:/etc/hosts]]",
+        "[[file://host/etc/hosts]]",
+        "[[/etc/hosts]]",
+        "file:///etc/hosts",
+        "<file:///etc/hosts>"
+      })
+  void aFileOfTheSystemIsRefusedWithItsPath(String link) {
+    open("* One\nSee " + link + " now.\n", "");
+    caretAt(link, 3);
+    note.run(CommandId.FOLLOW_LINK);
+    HeadlessFx.waitUntil(
+        "refused",
+        () ->
+            told().contains("/etc/hosts")
+                && told()
+                    .endsWith(
+                        note.messages.text("editor.link.outside-workspace.named", "").strip()));
+    assertTrue(opened.isEmpty());
   }
 
   @Test
@@ -605,6 +652,48 @@ class NoteLinksTest {
             note.control().document().foldHeaders().stream()
                 .map(note.control().document()::line)
                 .toList()));
+  }
+
+  /** Another program works on the files while the sheet is open. */
+  @Test
+  void anEntryThatIsGoneBeforeTheAnswerGetsNoLink() {
+    open("* One\nSee .\n", "[ids]\nlink_with_id = false\n");
+    caretAt("See ", 4);
+    find("pine");
+    files.write(other, "* Other\n".getBytes(StandardCharsets.UTF_8));
+    files.refresh(note.session, other);
+    choose();
+
+    awaitTold("editor.link.gone");
+    assertEquals("* One\nSee .\n", note.text());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"pine", "b.org"})
+  void aFileThatIsGoneBeforeTheAnswerGetsNoLink(String typed) throws java.io.IOException {
+    open("* One\nSee .\n", "[ids]\nlink_with_id = false\n");
+    caretAt("See ", 4);
+    find(typed);
+    java.nio.file.Files.delete(other);
+    note.session.refresh();
+    HeadlessFx.waitUntil(
+        "gone", () -> note.session.stateProperty().get().content().outline(other).isEmpty());
+    choose();
+
+    awaitTold("editor.link.gone");
+    assertEquals("* One\nSee .\n", note.text());
+  }
+
+  @Test
+  void anEntryThatHasOnlyMovedIsLinked() {
+    open("* One\nSee .\n", "[ids]\nlink_with_id = false\n");
+    caretAt("See ", 4);
+    find("pine");
+    files.write(other, ("* New\nWords.\n" + OTHER).getBytes(StandardCharsets.UTF_8));
+    files.refresh(note.session, other);
+    choose();
+
+    awaitText("* One\nSee [[file:sub/b.org::*Pine][Pine]].\n");
   }
 
   /** Another program has changed the file: where the user wanted the link is not certain. */

@@ -21,6 +21,7 @@ class LinkOpenerTest {
   static List<URI> refused() {
     return List.of(
         URI.create("file:///etc/hosts"),
+        URI.create("file://host/etc/hosts"),
         URI.create("shell:ls"),
         URI.create("elisp:(ding)"),
         URI.create("javascript:alert(1)"),
@@ -36,6 +37,8 @@ class LinkOpenerTest {
         URI.create("http:/a"),
         URI.create("https:///a"),
         URI.create("http://a_b@c@d/"),
+        URI.create("http://example.123/"),
+        URI.create("http://good.example@evil.example/"),
         // Not as WebAddress writes them.
         URI.create("HTTP://example.org/"),
         URI.create("http://example.org/\u00e9"),
@@ -56,7 +59,7 @@ class LinkOpenerTest {
   @ValueSource(
       strings = {
         "http://example.org",
-        "https://a:b@example.org:8080/a%20b?c=d&e=100%#f#g",
+        "https://example.org:8080/a%20b?c=d&e=100%#f#g",
         "https://\u00e9.example.org/\u00e9 \t\n(x)|\"<>\\^`{}",
         "HTTPS://Example.org/",
         "http://[::1]/a",

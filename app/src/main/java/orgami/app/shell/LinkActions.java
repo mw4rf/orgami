@@ -57,6 +57,10 @@ final class LinkActions implements LinkCommands {
   private final MainWindow window;
   private final Session session;
   private final Background background;
+
+  /** How much of an address is shown. */
+  private static final int SHOWN = 160;
+
   private final Messages messages;
   private final EntryActions actions;
   private final Consumer<Found> goTo;
@@ -140,11 +144,27 @@ final class LinkActions implements LinkCommands {
     } else {
       Optional<URI> address = WebAddress.of(type, path);
       if (address.isPresent()) {
+        // Its text may have said something else.
+        tell.accept(messages.text("editor.link.opened", shortened(address.get())));
         opener.open(address.get());
       } else {
-        tell.accept(messages.text("editor.link.no-address"));
+        tell.accept(
+            WebAddress.hostAfterName(type, path)
+                .map(host -> messages.text("editor.link.name-before-host", host))
+                .orElseGet(() -> messages.text("editor.link.no-address")));
       }
     }
+  }
+
+  /** Never without the end of the host, which says where it leads. */
+  private static String shortened(URI address) {
+    String text = address.toString();
+    int host =
+        address.getHost() == null
+            ? 0
+            : text.indexOf(address.getHost()) + address.getHost().length();
+    int length = Math.max(SHOWN, host);
+    return text.length() <= length ? text : text.substring(0, length) + "…";
   }
 
   private String reason(Resolution.Unresolved unresolved) {

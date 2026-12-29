@@ -1,8 +1,11 @@
 package orgami.app.links;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.net.URI;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,7 +17,6 @@ class WebAddressTest {
   @CsvSource({
     "https, //example.org, https://example.org",
     "HTTP, //example.org:8080/a?b=c, http://example.org:8080/a?b=c",
-    "https, //me@example.org/, https://me@example.org/",
     "https, //[::1]:80/x, https://[::1]:80/x",
     "https, //café.example/é#a#b, https://xn--caf-dma.example/%C3%A9#a%23b",
     "https, //example.org/%41%zz[1], https://example.org/%41%25zz%5B1%5D",
@@ -37,6 +39,83 @@ class WebAddressTest {
   })
   void nothingElseIsAnAddress(String type, String path) {
     assertEquals(Optional.empty(), WebAddress.of(type, path));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "file", "shell", "elisp", "docview", "help", "info", "news", "ftp", "tel", "sms",
+        "javascript", "data", "doi", "attachment", "id", "man", "vbscript", "nobody", "", "https:"
+      })
+  void onlyTheWebAndMailAreHandedOver(String type) {
+    for (String one : List.of(type, type.toUpperCase(Locale.ROOT), capital(type))) {
+      assertFalse(WebAddress.isOpened(one), one);
+      for (String path : List.of("//host/path", "///path", "/path", "a@example.org")) {
+        assertEquals(Optional.empty(), WebAddress.of(one, path), one);
+      }
+    }
+  }
+
+  private static String capital(String type) {
+    return type.isEmpty()
+        ? type
+        : type.substring(0, 1).toUpperCase(Locale.ROOT) + type.substring(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "//",
+        "///path",
+        "//:80/",
+        "//@/",
+        "//?q",
+        "//#f",
+        "//./",
+        "//.../",
+        "// /",
+        "//\u00a0/",
+        "//a b/",
+        "//a\\b/",
+        "//good.example\\.evil.example/",
+        "//a\tb/",
+        "//a\u0000b/",
+        "//a\nb/",
+        "//a%2eb/",
+        "//a:b/",
+        "//a_b/",
+        "//-a/",
+        // The last part of a name starts with a letter.
+        "//example.123/",
+        "//1.2.3/",
+        // A letter that stands for a/c: the host would be another one.
+        "//a\u2100.example/",
+        "//good.example@evil.example/",
+        "//a:b@evil.example/",
+        "//@evil.example/",
+        "//a@b@evil.example/",
+        "//good.example\\@evil.example/",
+        "//good.example%2f@evil.example/"
+      })
+  void whatHasNoClearHostIsNoAddress(String path) {
+    assertEquals(Optional.empty(), WebAddress.of("http", path));
+    assertEquals(Optional.empty(), WebAddress.of("https", path));
+  }
+
+  @Test
+  void theHostBehindANameIsTold() {
+    assertEquals(
+        Optional.of("evil.example"),
+        WebAddress.hostAfterName("https", "//good.example:80@evil.example:80/a@b"));
+    assertEquals(Optional.empty(), WebAddress.hostAfterName("https", "//good.example/a@b"));
+    assertEquals(Optional.empty(), WebAddress.hostAfterName("mailto", "a@example.org"));
+    assertEquals(Optional.empty(), WebAddress.hostAfterName("https", "//a@/"));
+  }
+
+  @Test
+  void aVeryLongAddressIsWhole() {
+    String path = "//example.org/" + "a".repeat(100_000);
+    assertEquals("https:" + path, WebAddress.of("https", path).orElseThrow().toString());
   }
 
   @Test
