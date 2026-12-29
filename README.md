@@ -5,7 +5,8 @@ directory of Emacs Org-mode files. The files stay plain `.org` files, edited by 
 orgami side by side.
 
 This is version 1.0.0, for macOS on Apple Silicon. [`CHANGELOG.md`](CHANGELOG.md) says what it does,
-what it does not do yet, and its known limits.
+what it does not do yet, and its known limits. The documentation for its users is in
+[`docs/`](docs/README.md). This page is for those who build it.
 
 ## Prerequisites
 

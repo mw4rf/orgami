@@ -1,0 +1,155 @@
+# Living with Emacs
+
+orgami and Emacs can have the same files open at the same time. Neither knows what the other shows,
+but both look at the file on the disk before they write. This page says what to set, and what you
+will see.
+
+## One setting to make in Emacs
+
+```elisp
+(global-auto-revert-mode 1)
+```
+
+With it, Emacs reads a file again when another program changes it, as long as the buffer has no
+unsaved changes. Without it, Emacs shows the old text until you type in the buffer. It then asks
+"changed on disk; really edit the buffer?".
+
+Save often. A saved file is one that both programs agree on.
+
+## What Emacs shows after orgami wrote
+
+| The buffer in Emacs | What happens |
+|---|---|
+| Has no unsaved changes, with `global-auto-revert-mode` | It shows the new text within a few seconds |
+| Has no unsaved changes, without it | It shows the old text. `M-x revert-buffer` reads the file again |
+| Has unsaved changes | Emacs keeps them. When you save, it says that the file has changed since it was read, and asks. If you answer yes, the change of orgami is lost |
+
+In the last case, answer no. Then compare with `M-x ediff-current-file`, and keep both changes. The
+text that orgami wrote is on the disk until you save over it.
+
+## What orgami shows after Emacs saved
+
+It reads the file again by itself, shortly after you save. If you were changing the same entry,
+orgami refuses its own change and shows the entry as it is now. If its text is open in the note editor
+with changes of yours, you choose: keep both, compare, or take the text of the file. Nothing is
+written until you have chosen.
+
+## Lock files: `emacs.lock_files`
+
+While a buffer has unsaved changes, Emacs keeps a small link beside the file, named `.#` and the
+name of the file. orgami looks for it before each write.
+
+| Value | What orgami does if Emacs has unsaved changes |
+|---|---|
+| `"warn"` (default) | It writes, and tells you: "inbox.org was changed, with a remark" |
+| `"refuse"` | It does not write. The message has a button **Write anyway**, for this change only |
+| `"ignore"` | It does not look |
+
+A lock left by an Emacs that is no longer running on this machine does not count. A lock from
+another machine always counts, because orgami cannot ask that machine.
+
+Choose `"refuse"` if you often leave buffers unsaved. orgami never makes, changes or removes a lock.
+Emacs makes none when `create-lockfiles` is `nil`; orgami can then know nothing of your unsaved
+changes.
+
+## Auto-save files
+
+Emacs also keeps unsaved text in a file named `#inbox.org#`. If that file is more recent than the
+Org file, orgami adds a remark: "Emacs keeps changes that were not saved in a more recent file".
+This is a remark even with `"refuse"`.
+
+It can come from an Emacs that crashed. Deal with it before going on: `M-x recover-file` in Emacs
+gives the text back. Once the Org file is written again, it is the more recent one, and Emacs no
+longer offers to recover the other.
+
+## What orgami writes, and what it never touches
+
+It writes the Org files of your folders, when you change something, and its own files elsewhere. It
+never makes, changes or deletes:
+
+- lock files (`.#name`), auto-save files (`#name#`) and backup files of Emacs (`name~`);
+- `.orgids`, the list of IDs of Emacs, which Emacs makes again by itself;
+- archive files, unless you archive an entry.
+
+For a moment, a file named `.orgami-` and ending in `.tmp` stands beside the Org file during a
+write. Neither Emacs nor Org takes it for an Org file.
+
+## The same text as Emacs
+
+For each change, orgami writes what the command of Org writes, with the same settings: the place of
+`CLOSED:`, the wording of the records, the alignment of the tags. This is tested against Org 9.8.7,
+case by case. Two conditions:
+
+- the preferences must say the same as your Emacs: see
+  [the table of variables](configuration.md#the-org-variables-they-stand-for);
+- hooks and functions of your own are not run. What your `org-after-todo-state-change-hook` or
+  `before-save-hook` does is not done by orgami.
+
+Like Emacs, orgami adds the line break that is missing at the end of a file when it changes that
+file.
+
+## Where orgami does something else
+
+In unusual texts, some Org commands delete or move words around the place that they change. orgami
+does not follow them there. Most often it refuses, and you make the change in Emacs, where you can
+see its effect. These are the cases that you may meet.
+
+**Dates**
+
+- Removing a date removes it from the line of the dates only. Org also removes the words
+  `SCHEDULED:` or `DEADLINE:` and their dates from the text below.
+- If you typed other words on the line of the dates, a change that would lose them is refused.
+- A line of the dates written in small letters (`scheduled:`) is read. Finishing such a task is
+  refused: put the words in capitals first.
+- A repeating date with hours but no time, such as `<2026-03-02 Mon +2h>`, cannot be completed.
+- If a repeating task is ten repetitions late or more, orgami asks before it writes anything.
+
+**Titles and properties**
+
+- A title that Org would read as something else is refused: one that starts with a state or a
+  priority, or ends in `:words:`.
+- Deleting the last property is refused when the line below would then become the dates or the
+  properties of the entry.
+- An entry that has an ID keeps it, even if a second, empty `:ID:` line follows.
+
+**Notes and records**
+
+- A line of a note that looks like a drawer, a block, a keyword line or a clock is refused.
+- A record goes into the real logbook, never into a `:LOGBOOK:` that is part of an example.
+
+**Clocks**
+
+- Clock lines that stand in the text stay there. Org collects them into the logbook at the next
+  clock.
+- Stopping a clock before its start is refused.
+
+**New entries**
+
+- A template whose heading does not exist is refused. Org makes a new heading at the end of the
+  file, which hides a spelling mistake.
+- A folder that does not exist is not made, except that of your notes, and only after a question.
+- `capture.position = "by-date-desc"` has no equivalent in Org.
+- A new ID is in small letters by default. Emacs on macOS often writes capitals: see `ids.case`.
+
+**Archiving and refiling**
+
+- Only the counter of the real parent is brought up to date. In some places Org changes the counter
+  of a neighbour.
+- An entry that goes first at the top level goes before the first heading. Org can put it inside
+  that heading.
+
+**In the note editor**
+
+- Formulas of tables are neither computed nor changed. A command that would have to change them is
+  refused.
+- If a file mixes the line endings of Unix and of Windows, a line that is moved takes the ending of the
+  place where it goes. In Emacs the ending goes with the line.
+- Links open entries, files of your folders, web pages and mail addresses, nothing else. The code of a
+  link is never run.
+- The key map `"emacs"` has the most used keys only: see [Keyboard](keyboard.md#emacs).
+
+## Not in this version yet
+
+- `ids.ensure = "file"`, which is meant to do what a `before-save-hook` with `org-id-get-create`
+  does. It only gives an ID to new entries so far.
+- `#+LINK:` abbreviations, `#+SETUPFILE:` and diary expressions. They are kept as they are.

@@ -121,17 +121,37 @@ final class GeneralityGuard {
     for (String module : modules) {
       Path sources = root.resolve(module).resolve(SOURCES);
       for (Path file : files(sources)) {
-        String path = portable(root.relativize(file));
-        // Bytes that are not UTF-8 are replaced: nothing in such a file is skipped.
-        String content = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-        for (Passage passage : Passage.of(portable(sources.relativize(file)), content)) {
-          for (String text : new TreeSet<>(namesIn(passage, used))) {
-            findings.add(new Finding(path, passage.line(), passage.kind(), names.get(text)));
-          }
-        }
+        scan(root, sources, file, findings, used);
       }
     }
     return new Report(List.copyOf(findings), Set.copyOf(used));
+  }
+
+  /**
+   * Scans some files that belong to no module, such as the documentation.
+   *
+   * @param directory a directory below {@code root} that holds them
+   * @throws IOException if a file cannot be read
+   */
+  Report scanFiles(Path root, Path directory, List<Path> files) throws IOException {
+    List<Finding> findings = new ArrayList<>();
+    Set<String> used = new HashSet<>();
+    for (Path file : files) {
+      scan(root, directory, file, findings, used);
+    }
+    return new Report(List.copyOf(findings), Set.copyOf(used));
+  }
+
+  private void scan(Path root, Path sources, Path file, List<Finding> findings, Set<String> used)
+      throws IOException {
+    String path = portable(root.relativize(file));
+    // Bytes that are not UTF-8 are replaced: nothing in such a file is skipped.
+    String content = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+    for (Passage passage : Passage.of(portable(sources.relativize(file)), content)) {
+      for (String text : new TreeSet<>(namesIn(passage, used))) {
+        findings.add(new Finding(path, passage.line(), passage.kind(), names.get(text)));
+      }
+    }
   }
 
   private List<String> namesIn(Passage passage, Set<String> used) {

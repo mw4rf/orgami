@@ -18,6 +18,10 @@ tasks.test {
     val examples = rootProject.layout.projectDirectory.dir("plan/examples")
     systemProperty("orgami.examples.directory", examples.asFile.path)
     inputs.dir(examples)
+
+    // The documentation for the user, and the source of what it describes (DocumentedPreferencesTest).
+    systemProperty("orgami.repository.directory", rootDir.path)
+    inputs.dir(rootProject.layout.projectDirectory.dir("docs"))
 }
 
 /** Not part of any check; "--args=parallel" shares the files between the processors. */

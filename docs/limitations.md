@@ -1,0 +1,70 @@
+# Limitations
+
+What orgami does not do, on purpose or not yet, and the risks that you should know.
+
+## On purpose
+
+- **No code is run.** orgami does not run Emacs Lisp, source blocks, macros, or the formulas of
+  tables. Dates that Emacs computes, such as `<%%(diary-float t 1 1)>`, are not shown on their days.
+- **Nothing is exported to HTML or PDF.** Use Emacs.
+- **`#+SETUPFILE:` is not followed.** The settings in such a file are not seen. Put them in the
+  preferences or in the Org file.
+- **No tidying.** There is no command to sort entries, align all tags or indent a file again. Each
+  would change text that you did not touch.
+- **No Org file is ever deleted**, not even by an undo.
+- **Archives are read-only** and left out of the agenda. Only the command Archive adds to them.
+- **One orgami writes at a time.** A second one can read.
+
+## Known limits
+
+- The day names in dates are written in English only. See
+  [day names](configuration.md#written-text-format-ids-startup).
+- Files that are not in UTF-8, or larger than 4 MB, are read-only. `workspace.max_file_size_kb` moves the
+  second limit.
+- A file with `#+STARTUP: odd` can be read; changes that would add or move a heading there are
+  refused.
+- Some texts written in an unusual way are refused rather than changed. See
+  [Living with Emacs](emacs.md#where-orgami-does-something-else).
+- Undo is forgotten when orgami quits. See
+  [Backups, undo and recovery](backups-undo-recovery.md).
+- Creating a file cannot be undone: orgami never deletes an Org file.
+- If a file mixes the line endings of Unix and of Windows, both are kept, but some changes are refused.
+- Lines of 100,000 characters or more make the note editor slow.
+- A change of several hundred entries at once can take a few seconds.
+- In a reminder, an entry without an ID is known by its place and title. If you rename it, its reminder
+  goes from the list.
+
+## Risks that remain
+
+They are explained in [Safety](safety.md#what-risk-remains):
+
+- another program can write in the very short time between the last check and the replacement of the
+  file;
+- text that is unsaved in Emacs can conflict with a change made here, and the default is to warn,
+  not to refuse;
+- on network volumes, the system may not keep the last write through a power cut;
+- links and special attributes of a file are not all kept.
+
+Three more:
+
+- **Folders that a service synchronises**, such as Dropbox or iCloud Drive. If two machines change
+  the same file, the service decides what becomes of them, often with a second "conflicted" file.
+  orgami does not see that as a conflict. orgami has not been examined with such folders yet: keep
+  another copy of your files if you use one.
+- **A forced stop in the middle of a command.** If orgami is stopped between two files of one command,
+  the next start may not say that only a part was done. An entry that moves can then be in both files.
+- **Settings that differ from Emacs.** If `preferences.toml` and your Emacs do not say the same,
+  both write valid Org text, but not the same text.
+
+## Not in this version yet
+
+- **The item in the menu bar, the shortcut to capture from any application, and notifications of the
+  system.** Reminders are shown in the window of orgami only.
+- **The note of the day inside the calendar.** It is above the list of the day.
+- **Undo after a restart.** The backups remain.
+- **`#+LINK:` abbreviations.** They are kept as they are.
+- **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
+- **Drawing a range in the calendar with the keyboard**, and dragging text in the note editor.
+- **Automatic updates.**
+- **Linux and Windows.**
+- Some keys of the preferences: see the end of [Configuration](configuration.md#not-in-this-version-yet).

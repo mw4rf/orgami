@@ -1,0 +1,147 @@
+# Using the window
+
+This page goes through the window part by part. All commands are in the menus and in the Command
+Palette (`Cmd-K`), which also says why a command is not available. Their shortcuts are in
+[Keyboard](keyboard.md).
+
+## Lists, files and the inspector
+
+- **The sidebar** has your views, your files, your notes, the categories and the tags.
+- **A list** shows entries. Click an entry to see it in the inspector, on the other side.
+- **A file** is shown as an outline that you can fold.
+- **Search** (`Cmd-F`) takes words and [filters](configuration.md#queries). A search can be saved as a
+  view.
+- **The inspector** changes the state, the priority, the tags, the dates and the properties. It also
+  shows the records and clock times of the entry, and what links to it.
+
+If a state needs values that the entry does not have (`requires` in the preferences), a sheet asks for
+them, and shows the lines to be written. Giving up writes nothing.
+
+Enter, a double click or `Cmd-E` opens an entry, with the entries under it, in the
+[note editor](#the-note-editor).
+
+**Dates** can be typed: `2026-12-02`, `today`, `fri`, `15`, `+3d`, `14:00`, `14:00-15:30`, or a day and
+a time together. `++2d` counts from the date that the entry has. What orgami does not understand is
+refused, never guessed.
+
+**Moving entries.** The Entry menu has **Refile…** (under another heading), **Archive**, **Move Up**,
+**Move Down**, **Promote**, **Demote** and **Delete Entry…**. Each takes along what is under the entry.
+Refile offers the headings of `refile.targets`; without this key, the top headings of the same file.
+
+## Several entries
+
+Select them with Shift and the arrows, or with a click and `Cmd` or Shift. Most commands and the
+inspector then act on all of them.
+
+- Where the entries differ, the inspector says "Several values".
+- `++2d` moves the date of each entry by two days.
+- A tag is added to all, or takes the place of all their tags, as you choose.
+- A question, such as a note or a required value, is asked once for all.
+- Entries that cannot be changed are named before anything is written. You can go on with the others.
+- Commands that move or delete entries are different: they do all or nothing.
+- The whole is one step for Undo.
+
+## The calendar
+
+| Command | Shows |
+|---|---|
+| Show Day, Show Three Days, Show Week | The hours, and above them the deadlines and what has no time |
+| Show Month | Six weeks |
+| Show Year | Twelve months, darker where there is more. A click opens the day |
+| Show List | A continuous list, day by day |
+
+All of them share one date. **Previous**, **Next** and **Go to Today** move it, and so does the small
+month in the sidebar. **Show Last List** goes back to the list that you left.
+
+- **Move an entry**: drag it to another time or day. Times go by 15 minutes, or by 5 with `Alt`.
+- **Change its length**: drag its end.
+- **Make one**: draw on an empty place, or double-click. The sheet of a new entry opens with that date.
+- **Escape** gives up. An entry that cannot be moved says why.
+
+Only the date that is written can be moved, not its repeats. The colours follow the category, the state
+or the tag, as `agenda.color_by` says. **View > Closed Entries in the Calendar** also shows what is
+finished, on the day it was closed.
+
+The next start shows the last view again.
+
+## The note editor
+
+It edits the Org text itself: an entry with what is under it, the text of one entry, or a whole file.
+Titles, dates, links, lists, tables and code have their styles. Drawers are folded at first.
+
+- **Save** with `Cmd-S`. The text is also saved when you go to another application, and when you leave
+  the editor. Under a dry run it is never saved by itself.
+- **Close** or Escape goes back to where you were. With the Vim keys, Escape belongs to the editor.
+- **If the text cannot be saved**, the message gives the line. Your text stays in the editor.
+- **If the file changed meanwhile**, you choose: keep both, compare, or give up your text.
+- **Lists**: Enter goes on with the list, Tab and Shift-Tab change the level, `Cmd-Shift-U` checks a box.
+  Shift-Enter makes a plain new line; that is the way out of a list.
+- **Tables**: Tab and Enter go from cell to cell and align the columns. The Format menu adds and removes
+  rows and columns. Formulas are kept, never computed.
+
+The properties that a state requires are not asked for when you change the state in this text.
+
+## Links
+
+**Insert Link…** (`Cmd-L`) looks for an entry or a file by its title. **Open Link** (`Cmd-Shift-O`)
+follows the link at the caret.
+
+- A link to an entry or to a file of your folders opens it in orgami.
+- Only `http`, `https` and `mailto` links leave orgami. The address that was opened is then shown under
+  the text.
+- Nothing else is opened, and the code in a link is never run.
+
+With `ids.link_with_id = true`, a link uses the ID of the entry, and the entry gets one if it has none.
+Without it, orgami uses the title, as Org does. The inspector lists the places that link to the selected
+entry, or to the file.
+
+## Notes and the note of the day
+
+A note is an Org file in one of the folders of `notes.roots`. **New Note…** asks for a title and makes
+the file. **Link to a Note…** puts a link to a note in the text, and can make the note. No existing file
+is ever replaced.
+
+**Open Today's Note** opens the note of the day, or makes it. The list of a day shows the note of that
+day above the entries, unless `notes.daily.mode` is `"off"`.
+
+If the folder of the notes does not exist, orgami asks before it makes it.
+
+## Reports
+
+A block of a view that has `sum` adds up a property, or the clocked time with `sum = "CLOCKSUM"`, for
+each group. If the block has a `period`, its title offers other periods, for this session only.
+
+**File > Copy Report** puts the totals on the clipboard. **File > Export Report…** saves them as a CSV
+file. These commands are there while such a view is in the preferences. An export never replaces an Org
+file, and is refused under a dry run.
+
+## Reminders
+
+With a `[[reminder]]` rule in the preferences, orgami tells you about an entry before its date. It does so
+in its own window, while it runs: a message, and the number of reminders in the status bar. **View > Show
+Reminders** lists them. Enter goes to the entry, Delete dismisses the reminder. The Org files are not
+touched.
+
+What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
+
+## Notices
+
+**View > Show Notices**, or a click on their number in the status bar, lists what deserves a look:
+refused changes, files that cannot be read or changed, problems of the preferences, and findings in the
+files such as unknown tags, duplicate identifiers or words that look like states. Each kind has an
+explanation. Enter goes to the place.
+
+## With the keyboard and a screen reader
+
+- The lists, the calendar, the inspector and the sheets can be used without a pointer.
+- The menu of the selected entry opens with Shift-F10, or with the menu key of keyboards that have one.
+- In the note editor Tab belongs to the text. Control-Tab leaves it.
+- A screen reader is told the name and the content of the fields, the place in a list, the lines of the
+  note editor, why an entry cannot be moved, and the overdue dates in words.
+
+## Not in this version yet
+
+- The note of the day inside the calendar.
+- Drawing a new entry in the calendar with the keyboard. Use **New Entry…** and type the date.
+- Dragging a selected text in the note editor. Cut and paste.
+- Notifications of the system, an item in the menu bar, and a shortcut to capture from any application.

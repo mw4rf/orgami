@@ -1,0 +1,386 @@
+# Configuration
+
+The preferences are one text file, `preferences.toml`, in the folder of orgami
+([where it is](getting-started.md#where-orgami-keeps-its-own-files)). It is written in
+[TOML](https://toml.io). The window **Preferences…** (`Cmd-,`) edits the same file,
+so you can use either, or both.
+
+- You need no file at all: every key has a default, and the defaults are those of Org.
+- For one Org file, its own lines win: `#+TODO:`, `#+TAGS:`, `#+STARTUP:`, `#+ARCHIVE:` and so on.
+- The file is read again when it changes. `ui.language` and `[shortcuts]` apply at the next start.
+- A key that orgami does not know is ignored with a warning, and kept.
+- A value that is not allowed is an error. orgami then sets the whole file aside without touching
+  it, and Org files are read-only until the error is corrected.
+
+## How to read the tables
+
+`[]` after a name means that there can be several, each in its own table with double brackets.
+`<WORD>`, `<TAG>`, `<KEY>` and `<ACTION>` stand for a name of yours. So `workspace.area[].name` is
+written like this:
+
+```toml
+[[workspace.area]]
+name = "Garden"
+paths = ["garden/**"]
+```
+
+"Not used in this version" marks a key that orgami reads and checks, but that changes nothing yet. If
+your file has one, the list of notices says so. Nothing is wrong, and the file applies.
+
+## Folders: `workspace`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `workspace.roots` | list of folders, `["~/org"]` | The folders that are read, with those inside them. Whole paths, or paths that start with `~/`. The default is never opened: orgami waits until the file names a folder. **Choose Folder…** replaces the whole list |
+| `workspace.include` | list of patterns, `["**/*.org"]` | The files that are read. Patterns are relative to a folder; `**/` also stands for no folder at all |
+| `workspace.exclude` | list of patterns, `["**/.*"]` | The files and folders left out. It wins over the other two lists |
+| `workspace.archives` | list of patterns, `["**/*.org_archive"]` | The files read as archives. They are read-only and never appear in the agenda |
+| `workspace.max_file_size_kb` | whole number, `4096` | A larger file is read-only |
+| `workspace.area[].name` | text, required | The name of a group of files in the sidebar |
+| `workspace.area[].paths` | list of patterns, required | Its files. The first area that matches a file has it |
+| `workspace.area[].agenda` | true or false, `true` | Whether its files count for the views, the dates and the calendar export |
+
+Without areas, all files count for the agenda. So does a file that no area claims.
+
+## Keywords: `todo`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `todo.sequence[].type` | `"sequence"` or `"type"`, `"sequence"` | `"type"` is for kinds of tasks, as `#+TYP_TODO:`: after any of them comes a finished state |
+| `todo.sequence[].active` | list of words, `[]` | The open states, in order |
+| `todo.sequence[].done` | list of words, required | The finished states |
+| `todo.keyword.<WORD>.color` | colour, none | The colour of the keyword |
+| `todo.keyword.<WORD>.log_enter` | `"none"`, `"time"` or `"note"`, `"none"` | What is recorded when a task enters this state, as Org's `!` and `@` |
+| `todo.keyword.<WORD>.log_leave` | the same, `"none"` | What is recorded when it leaves this state, if the next one records nothing |
+| `todo.keyword.<WORD>.key` | one character, none | The letter that chooses this state while the list of states is open |
+| `todo.keyword.<WORD>.requires` | list of properties, `[]` | Properties that must have a value when a task enters this state. orgami asks for those that are missing. Properties with `read_only` are not asked for |
+
+Without any sequence there are `TODO` and `DONE`. A word can be in one sequence only. A file with
+its own keyword lines uses those only.
+
+## Tags and priorities: `tags`, `priorities`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `tags.persistent` | list of tags, `[]` | Tags that are always offered |
+| `tags.inherit` | true or false, `true` | Entries also have the tags of those above them |
+| `tags.exclude_from_inheritance` | list of tags, `[]` | Tags that are never inherited |
+| `tags.column` | whole number, `-77` | Where tags are written on the line. Negative: they end at that column. `0`: one space after the title |
+| `tags.group[].tags` | list of tags, required | Tags that go together. They are offered too |
+| `tags.group[].exclusive` | true or false, `true` | An entry has at most one of them: adding one takes the others off |
+| `tags.key.<TAG>` | one character, none | Not used in this version. Selection key |
+| `tags.color.<TAG>` | colour, none | The colour of the tag |
+| `priorities.highest` | capital letter or number, `"A"` | The highest priority |
+| `priorities.lowest` | the same, `"C"` | The lowest one |
+| `priorities.default` | the same, `"B"` | The one of an entry without priority |
+
+The three priorities are all letters, or all numbers from 0 to 64, written as texts: `"1"`.
+
+A **colour** is `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `brown` or
+`gray`, which follow the light and the dark appearance. Any colour of CSS, such as `"#2f7f5f"`, also
+works, and is then the same in both.
+
+## Records: `log`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `log.done` | `"none"`, `"time"` or `"note"`, `"none"` | When a task is finished: nothing, the line `CLOSED:`, or the line and a note |
+| `log.repeat` | the same, `"time"` | When a repeating task is done and its dates move |
+| `log.reschedule` | the same, `"none"` | When a scheduled date changes |
+| `log.redeadline` | the same, `"none"` | When a deadline changes |
+| `log.into_drawer` | name, `""` | The drawer for these records, usually `"LOGBOOK"`. Empty: in the text of the entry |
+| `log.clock_into_drawer` | true, false or a name, `true` | Where clock times go. `true`: the drawer above, or `LOGBOOK`. `false`: the text of the entry |
+| `log.states_order_reversed` | true or false, `true` | The latest record comes first |
+
+## Written text: `format`, `ids`, `startup`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `format.day_names` | language, `"en"` | The day names in the dates that orgami writes. See the warning below |
+| `format.property_format` | text, `"%-10s %s"` | The layout of a property: `%s` for the name, then for the value |
+| `format.blank_before_new_entry` | `"auto"`, `"always"` or `"never"`, `"auto"` | A blank line before a new entry. `"auto"` does as the entries around it |
+| `format.adapt_indentation` | true or false, `false` | Indent dates, properties and records under their title |
+| `format.list_indent_offset` | whole number, `0` | More indentation for nested lists, in the note editor |
+| `ids.ensure` | `"never"`, `"created"`, `"touched"` or `"file"`, `"never"` | `"never"`: no `:ID:` is added. `"created"`: an entry made with **New Entry…** gets one. `"touched"` and `"file"` are not used in this version, and taken as `"created"` |
+| `ids.case` | `"lower"` or `"upper"`, `"lower"` | The letters of a new ID |
+| `ids.link_with_id` | true or false, `false` | Links to entries use their ID, and an entry without one gets it |
+| `startup.folded` | `"showeverything"` and the words below, `"showeverything"` | How the outline of a file opens |
+
+The words of `startup.folded` are those of `#+STARTUP:`: `overview`, `content`, `show2levels` to
+`show5levels`, `showall`, `showeverything`, `fold` and `nofold`. A file with its own line follows
+that line.
+
+**Day names.** The application has the English names only. With another language, every change that
+writes a date is refused: "The day names of the language of the preferences are not available."
+The preferences get a warning too. Keep `"en"`, even if your Emacs writes other names: Org reads both.
+
+## Typed properties: `property`
+
+In Org, a property is free text. A type gives it an editor and a check in the inspector, and a
+column and a total in the views.
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `property[].key` | name, required | The name in the files. Letter case does not count |
+| `property[].label` | text, the name | The name that is shown |
+| `property[].type` | a type below, `"text"` | What a value looks like |
+| `property[].values` | list of texts | The values of the type `"enum"`: required there, not allowed elsewhere |
+| `property[].inherit` | true or false, `false` | Entries have the value of those above them |
+| `property[].read_only` | true or false, `false` | The inspector shows it and does not edit it |
+
+| Type | Example of a value |
+|---|---|
+| `"text"` | any text of one line |
+| `"integer"` | 12 |
+| `"decimal"` | 12.50 |
+| `"duration"` | 1:30 |
+| `"enum"` | one of `values` |
+| `"date"` | 2026-12-02 |
+| `"url"` | https://example.org |
+| `"uuid"` | an identifier of 36 characters |
+
+A value that does not match its type stays as it is in the file. `Effort` is a duration without
+being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
+
+## Agenda: `agenda`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `agenda.deadline_warning_days` | whole number, `14` | How many days before it a deadline is announced. `0`: never. `-5`: five days for all, whatever a deadline says itself |
+| `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
+| `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
+| `agenda.skip_timestamp_if_done` | true or false, `false` | Hide the other dates of finished tasks |
+| `agenda.week_start` | day in English, `"monday"` | The first day of a week, in the small calendar, in the views and in `this-week` |
+| `agenda.default_event_minutes` | 1 to 1440, `60` | The length of an event without an end, in the calendar and its export |
+| `agenda.color_by` | `"category"`, `"keyword"` or `"tag"`, `"category"` | What gives an entry its colour in the calendar |
+| `agenda.log_mode` | list of `"closed"`, `"clock"`, `"state"`, `[]` | Records that the agenda also shows |
+| `agenda.default_span` | a span below, `"week"` | What the calendar shows at the start, as long as nothing was shown before. Without this key in the file, orgami starts with the first view |
+| `agenda.day_start_hour` | 0 to 23, `7` | The hour at which the calendar opens. The hours before it are shaded |
+| `agenda.day_end_hour` | 1 to 24, `20` | The hours from here on are shaded |
+
+A **span** is `"day"`, `"week"`, `"fortnight"`, `"month"`, `"year"`, or a number of days from today. The
+calendar has no view of a fortnight: it takes the shortest view that is long enough, here the month.
+
+## Views: `view`
+
+A view is a page of the sidebar, made of one or more lists called blocks. Three come with orgami:
+Today, Upcoming and Deadlines. A view of yours with one of these English names replaces it.
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `view[].name` | text, required | The name in the sidebar |
+| `view[].key` | text without space, none | Not used in this version. Selection key |
+| `view[].block[].title` | text, `""` | The title above the list |
+| `view[].block[].query` | query, required without `agenda` | Which entries are listed |
+| `view[].block[].agenda` | a span, none | Show the agenda of these days. `query` then only leaves entries out |
+| `view[].block[].group_by` | see below, `"none"` | How the list is divided |
+| `view[].block[].sort` | list, `[]` | `priority`, `scheduled`, `deadline`, `closed`, `title`, `category`, `keyword` or a declared property. A `-` in front reverses |
+| `view[].block[].columns` | list of properties, `[]` | Declared properties, shown as columns |
+| `view[].block[].sum` | property, none | Add up a property of type integer, decimal or duration, or `"CLOCKSUM"`: the clocked time |
+| `view[].block[].period` | see below, none | Only the entries of these days |
+
+`group_by` is `"day"`, `"month"`, `"category"`, `"keyword"`, `"tag"`, `"parent"`, `"file"`,
+`"none"`, or `"property:"` and the name of a declared property.
+
+A total uses the values written in the entries themselves, not inherited ones. Values that are
+missing or cannot be read are counted beside it.
+
+A `period` is `closed:`, `sched:`, `dead:`, `date:` or `clocked:`, then a [date of the
+queries](#queries) other than `any` and `none`: `"closed:last-month"`. With `clocked:`, only the time
+clocked in the period counts:
+
+```toml
+[[view]]
+name = "Time spent"
+
+  [[view.block]]
+  title = "By category"
+  query = "todo:any or todo:none"
+  period = "clocked:this-month"
+  sum = "CLOCKSUM"
+  group_by = "category"
+```
+
+### Queries
+
+The same language serves the views, the search field and the calendar export. A plain word is
+searched in titles and texts, whatever its letter case. Conditions side by side must all hold, as
+with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value with a space.
+
+| Filter | Finds |
+|---|---|
+| `todo:WAIT`, `todo:any`, `todo:none`, `todo:active`, `todo:done` | A state |
+| `done` | Finished tasks |
+| `tag:garden` | A tag, inherited ones included |
+| `cat:Home` | A category |
+| `prio:A`, `prio:>=B` | A priority |
+| `prop:Effort>=1:30`, `prop:Place~shed` | A property, with `=`, `!=`, `<`, `<=`, `>`, `>=`, or `~` for "contains" |
+| `sched:today`, `dead:<+7d`, `closed:this-week` | A scheduled date, a deadline, a closing date |
+| `date:2026-12` | Any active date |
+| `file:garden` | A file |
+
+A date is a day, a month, a year, `today`, `+7d`, `this-week`, `last-month`, a range such as
+`2026-12-01..2026-12-15`, `any` or `none`. Repetitions are not counted in queries: only the date
+that is written.
+
+## New entries: `capture`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `capture.position` | see below, `"first-child"` | Where a new entry goes among those of its place |
+| `capture.template[].name` | text, required | The name in the list of templates |
+| `capture.template[].key` | text without space, none | Type it in the list of templates to choose this one |
+| `capture.template[].target.file` | path | A file, relative to a folder that is open |
+| `capture.template[].target.datetree` | path | The same, at today's date in a date tree |
+| `capture.template[].target.outline` | list of titles, `[]` | The headings that lead to the place, for `file` and `datetree` |
+| `capture.template[].target.selected` | `true` | Under the selected entry |
+| `capture.template[].target.ask` | `true` | You choose each time |
+| `capture.template[].keyword` | word, none | The state. Without it, a plain heading |
+| `capture.template[].tags` | list of tags, `[]` | The tags |
+| `capture.template[].scheduled` | `"none"`, `"today"` or `"ask"`, `"none"` | The scheduled date. `"ask"` proposes today |
+| `capture.template[].deadline` | the same, `"none"` | The deadline |
+| `capture.template[].properties.<KEY>` | text, none | A property of the new entry |
+| `capture.template[].body` | text, `""` | The text under the title, taken as it is. No placeholder is replaced |
+| `capture.template[].position` | as `capture.position`, that one | The place, for this template |
+
+`target` is required. It has exactly one of `file`, `datetree`, `selected` and `ask`:
+`target = { file = "inbox.org", outline = ["Home"] }`. The headings must exist: orgami does not
+create a heading that may be a mistyped name.
+
+A position is `"first-child"`, `"last-child"`, `"by-date-desc"` or `"ask"`. With `"by-date-desc"` the
+new entry goes among the open ones, from the latest date to the earliest; entries without a date
+come first.
+
+## Moving, archiving and notes: `refile`, `archive`, `notes`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `refile.targets[].scope` | `"workspace"`, required | Refile offers the headings of all the files |
+| `refile.targets[].max_level` | whole number, required | How deep these headings go. Without any target, Refile offers the top headings of the same file |
+| `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
+| `notes.roots` | list of folders, `["notes"]` | The folders of notes, relative to a folder that is open. Empty: no notes |
+| `notes.new_note_template` | list of lines, `["#+title: {title}"]` | The first lines of a new note. `{title}`, `{yyyy}`, `{MM}` and `{dd}` are replaced |
+| `notes.file_id` | true or false, `true` | A new note has an ID |
+| `notes.daily.mode` | `"file-per-day"`, `"datetree"` or `"off"`, `"file-per-day"` | The note of a day: a file, a heading in a date tree, or none |
+| `notes.daily.directory` | folder, `"journal"` | The folder of these files |
+| `notes.daily.file_name` | text, `"{yyyy}-{MM}-{dd}.org"` | The names of these files |
+| `notes.daily.template` | list of lines, `["#+title: {yyyy}-{MM}-{dd}"]` | Their first lines |
+| `notes.daily.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
+
+A line `#+ARCHIVE:` in a file wins over `archive.location`. A template that is empty, or starts with a
+heading, has no place for the ID of the file: with `notes.file_id = true` such a note is refused. See
+[Notes and the note of the day](using.md#notes-and-the-note-of-the-day).
+
+## Reminders, git and calendar: `reminder`, `git`, `ical`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `reminder[].query` | query, required | The entries to be reminded of |
+| `reminder[].before` | list such as `["1d", "2h"]`, `[]` | How long before: `min`, `h`, `d` or `w`. Empty: at the time itself |
+| `reminder[].all_day_at` | time, `"09:00"` | When, for a date without time. Only the `d` and `w` of `before` count for it |
+| `git.enabled` | true or false, `false` | Add the commands Sync and Show Sync Log |
+| `git.repository` | whole path, `"~/org"` | The top folder of the repository |
+| `git.commit_message` | text, `"update"` | The message of the commits |
+| `ical.enabled` | true or false, `false` | Add the command Export Calendar |
+| `ical.output` | whole path, `"~/org/orgami.ics"` | The file that is written. It cannot be an Org file |
+| `ical.include` | query, `"sched:any or dead:any"` | The entries that are exported |
+
+See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
+the window of orgami, while it runs. Without a rule there are none.
+
+## Safety and Emacs: `safety`, `emacs`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `safety.dry_run` | true or false, `false` | Check changes, tell about them, and write no Org file |
+| `safety.backup_keep_days` | whole number, at least 1, `30` | A backup is kept at least that long |
+| `safety.backup_keep_count` | whole number, at least 1, `200` | And at least that many are kept for each file |
+| `emacs.lock_files` | `"warn"`, `"refuse"` or `"ignore"`, `"warn"` | What happens when Emacs has unsaved changes to the file: see [Living with Emacs](emacs.md) |
+
+## Interface: `ui`, `editor`, `diagnostics`, `shortcuts`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `ui.theme` | `"system"`, `"light"` or `"dark"`, `"system"` | The appearance |
+| `ui.language` | `"system"`, `"en"` or `"fr"`, `"system"` | The language of the interface, at the next start |
+| `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
+| `ui.font_scale` | number above 0, `1.0` | The size of the text |
+| `ui.user_stylesheet` | file, `""` | A style sheet of yours, read after that of orgami. A path without `/` or `~/` in front starts at the folder of `preferences.toml` |
+| `ui.menu_bar_item` | true or false, `true` | Not used in this version. Show orgami in the menu bar |
+| `ui.global_capture_shortcut` | shortcut, `""` | Not used in this version. Capture from any application |
+| `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
+| `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
+| `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
+
+## The Org variables they stand for
+
+If you have set one of these variables in Emacs, give the same value to the key. Otherwise Emacs
+and orgami write the same change in two different ways.
+
+| Org variable | Key |
+|---|---|
+| `org-directory`, `org-agenda-files` | `workspace.roots`, `workspace.area` |
+| `org-todo-keywords` | `todo.sequence`; `key`, `log_enter` and `log_leave` of `todo.keyword` |
+| `org-todo-keyword-faces` | `color` of `todo.keyword` |
+| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`. The keys of tags have no equivalent in this version |
+| `org-use-tag-inheritance` | `tags.inherit` |
+| `org-tags-exclude-from-inheritance` | `tags.exclude_from_inheritance` |
+| `org-tags-column` | `tags.column` |
+| `org-priority-highest`, `org-priority-lowest`, `org-priority-default` | `priorities.highest`, `priorities.lowest`, `priorities.default` |
+| `org-log-done` | `log.done` |
+| `org-log-into-drawer` | `log.into_drawer` |
+| `org-log-reschedule`, `org-log-redeadline` | `log.reschedule`, `log.redeadline` |
+| `org-log-repeat` | `log.repeat` |
+| `org-log-states-order-reversed` | `log.states_order_reversed` |
+| `org-clock-into-drawer` | `log.clock_into_drawer` |
+| `org-property-format` | `format.property_format` |
+| `org-adapt-indentation` | `format.adapt_indentation` |
+| `org-blank-before-new-entry` | `format.blank_before_new_entry`, for headings |
+| `org-list-indent-offset` | `format.list_indent_offset` |
+| `org-id-link-to-org-use-id` | `ids.link_with_id` |
+| `org-startup-folded` | `startup.folded` |
+| `org-global-properties`, `org-use-property-inheritance` | `property`, one by one |
+| `org-deadline-warning-days` | `agenda.deadline_warning_days` |
+| `org-agenda-skip-scheduled-if-done`, `org-agenda-skip-deadline-if-done`, `org-agenda-skip-timestamp-if-done` | `agenda.skip_scheduled_if_done`, `agenda.skip_deadline_if_done`, `agenda.skip_timestamp_if_done` |
+| `org-agenda-start-on-weekday` | `agenda.week_start` |
+| `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
+| `org-agenda-log-mode-items` | `agenda.log_mode` |
+| `org-agenda-custom-commands` | `view`, without the keys of the commands |
+| `org-capture-templates` | `capture.template` |
+| `org-refile-targets` | `refile.targets` |
+| `org-archive-location` | `archive.location` |
+
+## The Org variables left at their default
+
+These have no key. orgami does what Org does by default. If your Emacs has another value, the same
+command gives another text there and here.
+
+| Org variable | What orgami assumes |
+|---|---|
+| `org-log-note-headings` | The usual wording of the records |
+| `org-closed-keep-when-no-todo` | When changes of state are recorded, a task that loses its state also loses `CLOSED:` |
+| `org-todo-repeat-to-state` | A repeating task goes back to the first state, or to its property `REPEAT_TO_STATE` |
+| `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies` | A task can be done while tasks or boxes under it are open |
+| `org-provide-todo-statistics`, `org-hierarchical-todo-statistics` | Counters such as `[1/3]` count the direct children that have a keyword |
+| `org-checkbox-hierarchical-statistics` | The same for boxes |
+| `org-priority-start-cycle-with-default` | Raising an entry without priority starts from the default one |
+| `org-clock-out-when-done` | A task that is done stops its clock |
+| `org-clock-rounding-minutes`, `org-clock-out-remove-zero-time-clocks` | Clock times are not rounded, and one of 0:00 is kept |
+| `org-log-refile` | Refiling leaves no record, unless you ask for one in [`./og apply`](command-line.md) |
+| `org-reverse-note-order` | A refiled entry goes last |
+| `org-archive-mark-done`, `org-archive-reversed-order` | Archiving changes no state, and adds at the end |
+| `org-archive-save-context-info` | All the properties `ARCHIVE_…` are added |
+| `org-archive-subtree-add-inherited-tags`, `org-archive-file-header-format` | As Org has them |
+| `org-id-method` | IDs are UUIDs |
+| `org-odd-levels-only` | Every level is used |
+| `org-datetree-add-timestamp` | The headings of a date tree have no timestamp |
+| `org-scheduled-past-days`, `org-deadline-past-days` | An open task that is late stays in the agenda for 10,000 days |
+| `org-extend-today-until` | A day ends at midnight |
+
+## Not in this version yet
+
+These keys are read and checked, and change nothing:
+
+- `ui.menu_bar_item` and `ui.global_capture_shortcut`;
+- the selection keys of tags and of views: `tags.key` and `view[].key`;
+- the values `"touched"` and `"file"` of `ids.ensure`, which do what `"created"` does.

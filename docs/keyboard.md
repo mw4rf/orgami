@@ -1,0 +1,278 @@
+# Keyboard
+
+`Cmd` is the Command key and `Alt` the Option key of a Mac. On other systems, `Cmd` is Control.
+
+## Commands
+
+`Cmd-K` opens the **Command Palette**: type a part of the name of a
+command, and Enter runs it. It also shows the shortcuts, and says why a command is not available.
+
+**File**
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| New Entry… | `Cmd-N` | `capture` |
+| New Note… | none | `new-note` |
+| Choose Folder… | `Cmd-O` | `choose-workspace` |
+| Save | `Cmd-S` | `save` |
+| Copy Report | none | `copy-report` |
+| Export Report… | none | `export-report` |
+| Sync | none | `sync` |
+| Show Sync Log | none | `show-sync-log` |
+| Export Calendar | none | `export-calendar` |
+| Preferences… | `Cmd-,` | `preferences` |
+| Close Window | `Cmd-W` | `close-window` |
+| Quit | `Cmd-Q` | `quit` |
+
+**Edit**
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| Undo | `Cmd-Z` | `undo` |
+| Redo | `Cmd-Shift-Z` | `redo` |
+| Search | `Cmd-F` | `search` |
+| Save Search… | `Cmd-Alt-F` | `save-search` |
+| Command Palette | `Cmd-K` | `palette` |
+
+**Entry**
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| Mark Done | `Cmd-Enter` | `mark-done` |
+| Mark Done and Stop Repeating | none | `mark-done-stop-repeating` |
+| Schedule… | `Cmd-Shift-S` | `schedule` |
+| Set Deadline… | `Cmd-Shift-D` | `deadline` |
+| Remove Scheduled Date | none | `remove-scheduled` |
+| Remove Deadline | none | `remove-deadline` |
+| Change State… | none | `set-state` |
+| Change Priority… | none | `set-priority` |
+| Edit Tags… | `Cmd-Shift-T` | `tags` |
+| Add a Property… | none | `set-property` |
+| Add Note… | none | `add-note` |
+| New Entry Under the Selection… | `Cmd-Shift-N` | `capture-here` |
+| Open in Editor | `Cmd-E` | `open-in-editor` |
+| Link to a Note… | none | `link-to-note` |
+| Clock In | none | `clock-in` |
+| Clock Out | none | `clock-out` |
+| Cancel Clock | none | `clock-cancel` |
+| Refile… | none | `refile` |
+| Archive | none | `archive` |
+| Add or Remove the Archive Tag | none | `toggle-archive-tag` |
+| Move Up | none | `move-up` |
+| Move Down | none | `move-down` |
+| Promote | none | `promote` |
+| Demote | none | `demote` |
+| Delete Entry… | none | `delete-entry` |
+
+**Format**, in the note editor only
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| Check or Uncheck Item | `Cmd-Shift-U` | `toggle-checkbox` |
+| Turn into Heading or Text | `Cmd-Shift-H` | `toggle-heading` |
+| Next State of Heading | `Cmd-Shift-K` | `cycle-state` |
+| Insert Date… | `Cmd-;` | `insert-timestamp` |
+| Insert Drawer… | none | `insert-drawer` |
+| Insert Property Drawer | none | `insert-properties` |
+| Insert Link… | `Cmd-L` | `insert-link` |
+| Open Link | `Cmd-Shift-O` | `follow-link` |
+| Insert Row Above | none | `insert-row` |
+| Delete Row | none | `delete-row` |
+| Insert Column on the Left | none | `insert-column` |
+| Delete Column | none | `delete-column` |
+| Insert Rule Below | none | `insert-rule` |
+
+**View**
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| Show Day | `Cmd-1` | `show-day` |
+| Show Three Days | none | `show-three-days` |
+| Show Week | `Cmd-2` | `show-week` |
+| Show Month | `Cmd-3` | `show-month` |
+| Show Year | `Cmd-4` | `show-year` |
+| Show List | `Cmd-5` | `show-list` |
+| Show Last List | none | `show-last-list` |
+| Closed Entries in the Calendar | none | `toggle-closed-entries` |
+| Show Reminders | none | `show-reminders` |
+| Go to Today | `Cmd-T` | `go-today` |
+| Previous | `Cmd-Alt-Left` | `go-back` |
+| Next | `Cmd-Alt-Right` | `go-forward` |
+| Open Today’s Note | none | `open-daily-note` |
+| Show or Hide Text of Entries | `Cmd-Alt-B` | `body-preview` |
+| Fold All | `Cmd-Alt-Up` | `fold-all` |
+| Unfold All | `Cmd-Alt-Down` | `unfold-all` |
+| Show Notices | none | `show-diagnostics` |
+| Show Last Change | none | `show-last-change` |
+| Show Backups | none | `show-backups` |
+| Show or Hide Sidebar | `Cmd-Alt-S` | `toggle-sidebar` |
+| Show or Hide Inspector | `Cmd-Alt-I` | `toggle-inspector` |
+
+**Window**
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| Minimize | `Cmd-M` | `minimize` |
+| Enter or Leave Full Screen | `Ctrl-Cmd-F` | `full-screen` |
+
+**Help**
+
+| Command | Shortcut | Name in `[shortcuts]` |
+|---|---|---|
+| Copy Diagnostics | none | `copy-diagnostics` |
+
+Some commands are there only while the preferences ask for them: Sync and Show Sync Log with
+`git.enabled = true`, Export Calendar with `ical.enabled = true`, Show Reminders with a reminder rule, the
+two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
+the menu of the application. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
+keys.
+
+### Change a shortcut
+
+In **Preferences… > Shortcuts**, or in `preferences.toml`:
+
+```toml
+[shortcuts]
+"capture" = "Cmd-J"
+"add-note" = "Cmd-Alt-N"
+"show-list" = ""
+```
+
+- The name is that of the last column. An empty text removes the shortcut.
+- A shortcut is one or more of `Cmd`, `Ctrl`, `Alt` (or `Option`) and `Shift`, then one key, joined
+  by hyphens.
+- The key is a letter, a digit, `F1` and the like, one of `, . / ; = - [ ]`, or `Enter`, `Space`,
+  `Tab`, `Escape`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`,
+  `PageDown`.
+- Only a function key can be used without `Cmd`, `Ctrl` or `Alt`.
+- It applies at the next start.
+
+## In lists and outlines
+
+| Key | Effect |
+|---|---|
+| Up, Down | The row above or below |
+| Page Up, Page Down | One page further |
+| Home, End, or `Cmd-Up`, `Cmd-Down` | The first or the last row |
+| Shift with one of these | Extend the selection |
+| `Cmd-A` | Select all |
+| Letters | Go to the entry whose title starts with them |
+| Right, Left (outline) | Unfold, or go into the entry; fold, or go to the entry that contains it |
+| `Alt-Right`, `Alt-Left` (outline) | The same for everything inside the entry |
+| `+`, `-`, `*` (outline) | Unfold, fold, unfold everything inside |
+| Enter | Open the entry in the note editor |
+| Shift-F10, or the menu key | The menu of the selection |
+
+## In the calendar
+
+| Key | Effect |
+|---|---|
+| Left, Right, Up, Down | Hours: another day, another entry. Month and year: another day or week |
+| Home, End | Hours: the first or last entry of the day. Month and year: the ends of the week. List by day: today, then the first or last day |
+| Page Up, Page Down | Hours and list: one page. Month: another month. Year: another year |
+| Enter | Open the entry. In the month: go into the entries of the day; Escape goes back. In the year: show the day |
+| `Alt` with the arrows | Move the entry: by a step or a day in the hours, by a day or a week in the month |
+| `Alt-Shift-Up`, `Alt-Shift-Down` | Hours: move the end of the entry |
+| `+`, `-`, `0`, also with `Cmd` | Hours: higher, lower, as at first |
+| Shift-F10, or the menu key | The menu of the entry |
+
+In the hours, a move is written when you let go of `Alt`. Escape cancels it.
+
+## Elsewhere in the window
+
+| Where | Keys |
+|---|---|
+| Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows |
+| Small month | The arrows change the day, Page Up and Page Down the month, Home goes to today, Enter or Space shows the day |
+| Search field | Enter or Down goes to the results, Escape leaves the search |
+| New entry | `Cmd-Enter` adds the entry, Escape closes the sheet. In the list of templates, type the key of a template |
+| Note | `Cmd-Enter` saves the note, Escape cancels |
+| Reminders | Enter goes to the entry, Delete dismisses the reminder |
+| Values asked for by a state | Enter goes to the next value, `Cmd-Enter` changes the state, Escape gives up |
+| Palette | Up, Down, Page Up and Page Down move, Enter runs, Escape closes |
+| Edge of the sidebar or of the inspector | Left and Right change its width |
+
+## The note editor
+
+`editor.keymap` chooses one of three sets of keys. The shortcuts of the commands work in all of them.
+
+### The keys of Org, in all three
+
+| Keys | On a table | In a list | On a heading |
+|---|---|---|---|
+| Tab, Shift-Tab | Next or previous cell | Level of the item, with what is under it | Tab folds and unfolds |
+| Enter | The row below | A new item | A new line |
+| `Alt-Enter`, `Alt-Shift-Enter` | | A new item, a new item with a box | |
+| `Alt-Up`, `Alt-Down` | Move the row | Move the item | Move the entry |
+| The same with Shift | Delete or insert a row | | |
+| `Ctrl-Alt-Left`, `Ctrl-Alt-Right` | Move the column | Level of the item | Level of the heading |
+| `Ctrl-Alt-Shift-Left`, `Ctrl-Alt-Shift-Right` | Delete or insert a column | Level, with what is under it | Level, with what is under it |
+
+- With the keys `"emacs"` and `"vim"`, the last two rows go without Control: `Alt-Left`, `Alt-Shift-Left`.
+- Shift-Enter is always a plain new line.
+- Tab folds a drawer or a block on its first line. Elsewhere it writes a tab.
+- With the keys `"vim"`, Enter and `Alt-Enter` do this in the insert mode only. In the normal mode, Tab
+  goes from cell to cell and folds, and writes nothing.
+
+### `"macos"`, the default
+
+The usual keys of a text field on a Mac, and those that macOS has from Emacs:
+
+| Keys | Effect |
+|---|---|
+| Arrows; with `Alt`, by word or by line, except where the table above says otherwise; with `Cmd`, to the end of the line or of the text | Move. With Shift, select |
+| `Ctrl-B`, `Ctrl-F`, `Ctrl-P`, `Ctrl-N`, `Ctrl-A`, `Ctrl-E`, `Ctrl-V` | Back, forward, up, down, start of line, end of line, page down |
+| `Ctrl-H`, `Ctrl-D`; Backspace and Delete with `Alt` or `Cmd` | Delete a character; a word, or up to the end of the line |
+| `Ctrl-K`, `Ctrl-Y` | Cut to the end of the line, and put it back. This is apart from the clipboard |
+| `Ctrl-T`, `Ctrl-O` | Exchange two characters; open a line |
+| `Ctrl-Tab`, `Ctrl-Shift-Tab` | Leave the editor, forward or back |
+| `Cmd-X`, `Cmd-C`, `Cmd-V`, `Cmd-A`, `Cmd-Z`, `Cmd-Shift-Z` | As everywhere |
+
+### `"emacs"`
+
+All the keys above, and the following. `C` is Control and `M` is Option. An Option key that is not
+in this table still types its character.
+
+| Keys | Effect |
+|---|---|
+| `M-f`, `M-b`, `M-v` | Word forward, word back, page up |
+| `M-<`, `M->`, `M-{`, `M-}`, `C-Up`, `C-Down` | Start and end of the text; paragraph back and forward |
+| `C-Space`, `C-x C-x` | Set the mark; go back to it |
+| `C-w`, `M-w`, `C-y`, `M-y` | Kill the region, copy it, yank, yank an older one |
+| `M-d`, `M-Backspace`, `M-t` | Kill a word forward or back; exchange two words |
+| `C-s`, `C-r` | Search while you type, forward or back |
+| `C-/`, `C-_`, `C-x u` | Undo |
+| `C-x C-s` | Save |
+| `C-c C-t`, `C-c *` | Next state; turn into a heading or text |
+| `C-c C-c`, `C-c C-x C-b` | Align the table or check the box; check the box |
+| `C-c .`, `C-c !` | Insert a date, an inactive date |
+| `C-c C-l`, `C-c C-o` | Insert a link, open it |
+| `C-c -`, `C-c RET` | A rule in the table, or another bullet; a rule, and go below it |
+| `C-c C-x d` | Insert a drawer |
+| `C-g` | Give up |
+
+### `"vim"`
+
+The editor starts in the normal mode. In the insert mode the keys are those of `"macos"`. Escape,
+`Ctrl-[` or `Ctrl-G` goes back to the normal mode.
+
+| Keys | Effect |
+|---|---|
+| `h` `j` `k` `l`, `w` `b` `e`, `0` `^` `$`, `gg` `G`, `{` `}`, `f` and `t` with a character | Move, with a count if you want |
+| `i` `a` `I` `A` `o` `O` | Insert |
+| `d` `c` `y` with a movement, or doubled for lines | Delete, change, copy |
+| `iw` `aw`, `ip` `ap`, `i"` `a"` after these | A word, a paragraph, a text in quotes |
+| `x` `r` `J` `p` `P` | Delete a character, replace it, join lines, put after or before |
+| `u`, `Ctrl-R`, `.` | Undo, redo, repeat the last change |
+| `v`, `V` | Select characters or lines |
+| `/` `?` `n` `N` | Search |
+| `<<`, `>>` | Change the level |
+| `g x` | Open the link |
+| `:w` | Save. There is no other command after `:` |
+
+## Not in this version yet
+
+- `ui.global_capture_shortcut`, a shortcut that works in every application.
+- Selection keys for tags and views. Those of states and templates work.
+- For Emacs: other commands after `C-x` and `C-c`, and numeric arguments. For Vim: registers, macros,
+  and commands after `:` other than `:w`.

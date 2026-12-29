@@ -148,6 +148,11 @@ tasks.test {
         .withPropertyName("everyKey")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
 
+    // The commands as the user reads about them (DocumentedCommandsTest).
+    inputs.file("../docs/keyboard.md")
+        .withPropertyName("keyboardPage")
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+
     // Last resort: the waits of the tests have their own, shorter limits. The tests take about
     // five minutes when other builds share the machine.
     timeout = Duration.ofMinutes(15)

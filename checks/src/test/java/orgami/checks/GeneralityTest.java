@@ -7,6 +7,7 @@ import static orgami.checks.GeneralityGuard.Where.EVERYWHERE;
 import static orgami.checks.GeneralityGuard.Where.IN_SENTENCES;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import orgami.checks.GeneralityGuard.Allowed;
+import orgami.checks.GeneralityGuard.Finding;
 import orgami.checks.GeneralityGuard.Report;
 
 /**
@@ -106,6 +108,32 @@ class GeneralityTest {
                   .map(Object::toString)
                   .collect(Collectors.joining("\n  ")));
     }
+  }
+
+  /**
+   * The documentation for the user is as general. One page is about the second sample, which is
+   * invented: only the names of the other files are looked for there.
+   */
+  @Test
+  void documentationHasNoNameOfASample() throws IOException {
+    Path root = Repository.root();
+    Path docs = root.resolve("docs");
+    Path example = docs.resolve("adapting.md");
+    List<Path> others;
+    try (Stream<Path> files = Files.walk(docs)) {
+      others = files.filter(Files::isRegularFile).filter(f -> !f.equals(example)).sorted().toList();
+    }
+    List<SampleName> withoutSecond =
+        names.stream().filter(name -> !name.sample().startsWith("the second")).toList();
+    List<Finding> found = new ArrayList<>();
+    found.addAll(new GeneralityGuard(names, ALLOWED).scanFiles(root, docs, others).findings());
+    found.addAll(
+        new GeneralityGuard(withoutSecond, ALLOWED)
+            .scanFiles(root, docs, List.of(example))
+            .findings());
+
+    assertEquals(
+        "", found.stream().map(Object::toString).collect(Collectors.joining("\n")), "DEC-026");
   }
 
   /** An exception that nothing needs would hide a leak to come. */
