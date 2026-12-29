@@ -59,7 +59,8 @@ public final class TypeAhead {
     return text.substring(0, Math.min(text.length(), 2 * typed.length() + 2));
   }
 
-  private static String folded(String text) {
+  /** Returns a text without its accents and in lower case. */
+  public static String folded(String text) {
     boolean plain = text.chars().allMatch(c -> c < 0x80);
     String letters =
         plain

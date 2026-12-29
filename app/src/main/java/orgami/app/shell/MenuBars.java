@@ -2,7 +2,7 @@ package orgami.app.shell;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javafx.scene.Scene;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
@@ -40,7 +40,7 @@ final class MenuBars {
         menus.menu(
             "menu.edit",
             List.of(CommandId.UNDO, CommandId.REDO),
-            List.of(CommandId.SEARCH, CommandId.PALETTE));
+            List.of(CommandId.SEARCH, CommandId.SAVE_SEARCH, CommandId.PALETTE));
     edit.getItems().addAll(2, menus.textItems(scene));
     MenuBar bar =
         new MenuBar(
@@ -93,16 +93,14 @@ final class MenuBars {
    * system themselves, and a second handler could paste twice.
    */
   private List<MenuItem> textItems(Scene scene) {
-    return List.of(
-        new SeparatorMenuItem(),
-        textItem("menu.edit.cut", scene, TextInputControl::cut),
-        textItem("menu.edit.copy", scene, TextInputControl::copy),
-        textItem("menu.edit.paste", scene, TextInputControl::paste),
-        textItem("menu.edit.select-all", scene, TextInputControl::selectAll));
+    return Stream.concat(
+            Stream.of(new SeparatorMenuItem()),
+            Stream.of(TextAction.values()).map(action -> textItem(action, scene)))
+        .toList();
   }
 
-  private MenuItem textItem(String key, Scene scene, Consumer<TextInputControl> action) {
-    MenuItem item = new MenuItem(messages.text(key));
+  private MenuItem textItem(TextAction action, Scene scene) {
+    MenuItem item = new MenuItem(messages.text(action.messageKey()));
     item.disableProperty()
         .bind(
             scene
@@ -113,7 +111,7 @@ final class MenuBars {
         Optional.ofNullable(scene.getFocusOwner())
             .filter(TextInputControl.class::isInstance)
             .map(TextInputControl.class::cast)
-            .ifPresent(action));
+            .ifPresent(action::run));
     return item;
   }
 }

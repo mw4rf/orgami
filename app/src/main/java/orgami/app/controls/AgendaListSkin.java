@@ -388,7 +388,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
           case FAILED -> message("list.failed.title", "list.failed.text");
           case LOADING ->
               list.size() == 0 ? new MessagePane(messages.text("list.loading"), "") : null;
-          case READY -> list.size() == 0 ? message("list.empty.title", "list.empty.text") : null;
+          case READY ->
+              list.size() == 0
+                  ? new MessagePane(messages.text("list.empty.title"), getSkinnable().emptyText())
+                  : null;
         };
     if (message != null) {
       getChildren().add(message);

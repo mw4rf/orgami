@@ -3,6 +3,7 @@ package orgami.app.session;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import orgami.engine.preferences.PreferencesEdit;
 import orgami.engine.preferences.PreferencesEditor;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.ViewPreferences;
 import orgami.store.ApplicationFile;
 
 /** The file {@code preferences.toml} of the application directory. For one thread. */
@@ -87,6 +89,33 @@ final class PreferencesFile {
       }
       case PreferencesEdit.Refused(String reason, _) -> throw new IOException(reason);
     };
+  }
+
+  /**
+   * Adds a view at the end of the file as it is now, and changes nothing else.
+   *
+   * @throws IOException if nothing was written; the message says why and holds no content
+   */
+  Loaded addView(ViewPreferences view) throws IOException {
+    Optional<byte[]> before = file.read();
+    PreferencesResult former =
+        before
+            .map(reader::read)
+            .orElseGet(() -> new PreferencesResult(Preferences.DEFAULTS, List.of()));
+    if (former.hasErrors()) {
+      throw new IOException(file.path() + " has errors");
+    }
+    List<ViewPreferences> wanted = new ArrayList<>(former.preferences().views());
+    wanted.add(view);
+    String text = ViewText.appended(before.map(this::text).orElse(""), view);
+    PreferencesResult result = reader.read(text);
+    if (result.hasErrors() || !result.preferences().views().equals(wanted)) {
+      throw new IOException("the views of " + file.path() + " are written in another way");
+    }
+    byte[] after = text.getBytes(StandardCharsets.UTF_8);
+    file.write(after, before);
+    known = Optional.of(after);
+    return loaded(result, text);
   }
 
   private String text(byte[] content) {

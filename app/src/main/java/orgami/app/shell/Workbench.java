@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -42,6 +43,7 @@ import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
+import orgami.app.views.SearchPage;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
@@ -69,6 +71,18 @@ public final class Workbench {
 
   private record File(Path path) implements Place {}
 
+  /** What a query finds. */
+  private record Search(String text) implements Place {
+    /** The text may come from the files (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Search[length=" + text.length() + "]";
+    }
+  }
+
+  /** Where the user was before a search, to come back to it. */
+  private record Left(Place place, Place lastList, Filter filter) {}
+
   /** What was found in the files when the first folder was chosen. */
   private record Found() implements Place {}
 
@@ -82,6 +96,8 @@ public final class Workbench {
   private final LoadingPage loading;
   private final ListPage list;
   private final OutlinePage outline;
+  private final SearchPage search;
+  private final SearchBox searchBox;
   private final MiniMonth month;
   private final SidebarView sidebar;
   private final Background.Slot sidebarSlot;
@@ -89,6 +105,7 @@ public final class Workbench {
   private final Background.Slot pageSlot;
   private final BooleanProperty ready = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
+  private final BooleanProperty searching = new SimpleBooleanProperty();
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
 
@@ -100,6 +117,12 @@ public final class Workbench {
 
   private Filter filter = Filter.NONE;
   private Node shown;
+
+  /** Null if no search was started. */
+  private Left left;
+
+  /** The view that was saved and is not in the preferences of the state yet, or null. */
+  private String saved;
 
   /** The preferences that the window was built with; null as long as none are read. */
   private Preferences built;
@@ -128,6 +151,8 @@ public final class Workbench {
     this.loading = new LoadingPage(messages);
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
+    this.search = new SearchPage(background, messages, handler);
+    this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
     this.sidebarSlot = background.slot();
@@ -142,18 +167,22 @@ public final class Workbench {
 
     Commands commands = window.commands();
     commands.on(CommandId.CHOOSE_WORKSPACE, this::chooseFolder);
-    commands.on(CommandId.SHOW_LIST, () -> go(lastList), ready);
+    String noFolder = messages.text("palette.reason.no-folder");
+    commands.on(CommandId.SHOW_LIST, () -> go(lastList), ready, noFolder);
     commands.on(
         CommandId.GO_TODAY,
         () -> {
           month.goTo(state.today());
           go(new Day(state.today()));
         },
-        ready);
-    commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined);
-    commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined);
-    commands.on(CommandId.UNFOLD_ALL, outline.outline()::unfoldAll, outlined);
-    for (AgendaListView view : List.of(list.list(), outline.outline().list())) {
+        ready,
+        noFolder);
+    String noOutline = messages.text("palette.reason.no-outline");
+    commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
+    commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
+    commands.on(CommandId.UNFOLD_ALL, outline.outline()::unfoldAll, outlined, noOutline);
+    implementSearch(commands);
+    for (AgendaListView view : List.of(list.list(), outline.outline().list(), search.list())) {
       view.selectionProperty().addListener((_, _, _) -> updateSelected());
       // The same places may hold other entries.
       view.listProperty().addListener((_, _, _) -> updateSelected());
@@ -181,6 +210,11 @@ public final class Workbench {
     return outline;
   }
 
+  /** The results of the search, or of the last one. */
+  public SearchPage search() {
+    return search;
+  }
+
   /**
    * The entries that are selected in what the middle pane shows, from the top, whether it is a list
    * or an outline; each once. After a change of the files they are those of the new state as soon
@@ -194,7 +228,9 @@ public final class Workbench {
     List<EntryRow> rows =
         shown == list.node()
             ? list.list().selectedRows()
-            : shown == outline.node() ? outline.outline().selectedRows() : List.of();
+            : shown == outline.node()
+                ? outline.outline().selectedRows()
+                : shown == search.node() ? search.list().selectedRows() : List.of();
     selected.set(rows.stream().map(EntryRow::entry).distinct().toList());
   }
 
@@ -215,7 +251,7 @@ public final class Workbench {
   /** Whether something of the window could not be made; the log says what. */
   boolean hasFailed() {
     return failures > 0
-        || Stream.of(list.list(), outline.outline().list())
+        || Stream.of(list.list(), outline.outline().list(), search.list())
             .anyMatch(view -> view.statusProperty().get() == AgendaListView.Status.FAILED);
   }
 
@@ -243,6 +279,7 @@ public final class Workbench {
       window.follow(after.preferences().ui());
     }
     showStatus();
+    boolean another = false;
     if (after.phase() instanceof Ready) {
       if (same) {
         return;
@@ -255,7 +292,9 @@ public final class Workbench {
         if (hasNews()) {
           place = new Problems();
         }
+        searchWhatWasTyped();
       }
+      another = takeSaved();
       markMonth();
       countSidebar();
     } else {
@@ -263,6 +302,9 @@ public final class Workbench {
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
     showPage();
+    if (another) {
+      focusContent();
+    }
   }
 
   /** Returns what was shown last; what is not there any more gives way to the first view. */
@@ -388,8 +430,102 @@ public final class Workbench {
     if (!(state.phase() instanceof Ready)) {
       return;
     }
+    saved = null;
+    searchBox.stop();
     place = wanted;
     showPage();
+  }
+
+  // --- Search ----------------------------------------------------------------
+
+  private void implementSearch(Commands commands) {
+    commands.on(
+        CommandId.SAVE_SEARCH,
+        search::startSaving,
+        Bindings.and(searching, search.savableProperty()),
+        messages.text("palette.reason.no-search"));
+    searchBox.setOnTyping(search::cancel);
+    searchBox.setOnSearch(this::search);
+    searchBox.setOnResults(search::focusResults);
+    searchBox.setOnEnd(this::endSearch);
+    searchBox.setOnLeave(this::focusContent);
+    search.setOnParsed(problem -> {
+      if (place instanceof Search) {
+        searchBox.mark(problem);
+      }
+    });
+    search.setOnLeave(commands.get(CommandId.SEARCH)::run);
+    search.setOnSave((view, failed) ->
+        session.saveView(
+            view,
+            problem -> {
+              if (problem.isPresent()) {
+                failed.accept(problem.get());
+              } else {
+                saved = view.name();
+              }
+            }));
+  }
+
+  private void search(String text) {
+    if (state.phase() instanceof Ready) {
+      startSearch();
+      go(new Search(text));
+    }
+  }
+
+  /** A search looks at every entry: the filters of the sidebar may then narrow it. */
+  private void startSearch() {
+    if (!(place instanceof Search)) {
+      left = new Left(place, lastList, filter);
+      filter = Filter.NONE;
+      search.start();
+    }
+  }
+
+  private void endSearch() {
+    if (place instanceof Search) {
+      Left before = left == null ? new Left(new Start(), new Start(), filter) : left;
+      left = null;
+      lastList = before.lastList();
+      filter = before.filter();
+      go(before.place());
+    }
+  }
+
+  /** The field may be used while the files are read, or keep its text for another folder. */
+  private void searchWhatWasTyped() {
+    if (!searchBox.text().isBlank() && !(place instanceof Found || place instanceof Problems)) {
+      if (place instanceof Search) {
+        place = new Start();
+      }
+      startSearch();
+      place = new Search(searchBox.text());
+    }
+  }
+
+  /** Goes to the view that was just saved, if the preferences have it now. */
+  private boolean takeSaved() {
+    if (saved == null || views().stream().noneMatch(view -> view.name().equals(saved))) {
+      return false;
+    }
+    place = new View(saved);
+    saved = null;
+    left = null;
+    // The query of the view has the filters of the search.
+    filter = Filter.NONE;
+    searchBox.stop();
+    return true;
+  }
+
+  private void focusContent() {
+    if (shown == list.node()) {
+      list.list().requestFocus();
+    } else if (shown == outline.node()) {
+      outline.outline().list().requestFocus();
+    } else {
+      window.stage().getScene().getRoot().requestFocus();
+    }
   }
 
   // --- The content -----------------------------------------------------------
@@ -409,7 +545,10 @@ public final class Workbench {
         loading.show(progress);
         show("", null, loading.node());
       }
-      case Ready _ -> showReady();
+      case Ready _ -> {
+        showReady();
+        searchBox.show(place instanceof Search(String text) ? text : "");
+      }
     }
     mark();
   }
@@ -436,6 +575,11 @@ public final class Workbench {
         show(filtered(new DateWords(messages, state.today()).title(day)), list.node());
       }
       case File(Path path) -> showFile(path);
+      case Search(String text) -> {
+        lastList = place;
+        search.show(text, filter, state);
+        show(filtered(messages.text("search.title")), search.node());
+      }
       case Found _ -> {
         SessionState looked = state;
         pageSlot.submit(
@@ -491,6 +635,7 @@ public final class Workbench {
       shown = node;
       window.showContent(title, kind, node);
     }
+    searching.set(node == search.node());
     outlined.set(node == outline.node() && outline.outline().isVisible());
     updateSelected();
   }
@@ -512,7 +657,7 @@ public final class Workbench {
                 .content()
                 .problems()
                 .forEach(problem -> keys.add(new SidebarItem.BadFolder(problem.path())));
-        case Start _, Found _ -> {}
+        case Start _, Found _, Search _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

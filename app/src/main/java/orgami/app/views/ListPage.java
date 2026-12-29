@@ -106,6 +106,39 @@ public final class ListPage {
     load();
   }
 
+  /**
+   * Shows what a changed query of the same page finds. The rows stay until the new ones are ready,
+   * and the entries that are still there stay selected.
+   *
+   * @param wanted its view has as many blocks as the one shown so far
+   */
+  void refine(Request wanted) {
+    if (request == null) {
+      show(wanted);
+      return;
+    }
+    request = wanted;
+    load();
+  }
+
+  /** Drops the list that is on its way. The one in sight stays. */
+  void cancel() {
+    slot.cancel();
+  }
+
+  /** Forgets what was shown. */
+  void clear() {
+    slot.cancel();
+    request = null;
+    list.listProperty().set(AgendaList.EMPTY);
+    list.statusProperty().set(AgendaListView.Status.LOADING);
+  }
+
+  /** Returns the view shown, in the order that the user has given it. */
+  ViewPreferences arranged() {
+    return ordered(request.view(), order);
+  }
+
   /** Orders a block; the criterion that it has already is reversed. */
   private void sort(int block, String criterion) {
     List<String> changed = new ArrayList<>(order);

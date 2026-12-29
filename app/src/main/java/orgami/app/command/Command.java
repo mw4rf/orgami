@@ -17,11 +17,16 @@ public final class Command {
   private final Optional<KeyCombination> shortcut;
   private final BooleanProperty disabled = new SimpleBooleanProperty(true);
   private Runnable action = () -> {};
+  private String reason;
 
-  Command(CommandId id, String title, Optional<KeyCombination> shortcut) {
+  /**
+   * @param reason why it is disabled as long as it has no action
+   */
+  Command(CommandId id, String title, Optional<KeyCombination> shortcut, String reason) {
     this.id = id;
     this.title = title;
     this.shortcut = shortcut;
+    this.reason = reason;
   }
 
   public CommandId id() {
@@ -46,6 +51,11 @@ public final class Command {
     return disabled;
   }
 
+  /** Returns why the command is disabled, if it is and if that is known. */
+  public Optional<String> disabledReason() {
+    return Optional.of(reason).filter(text -> disabled.get() && !text.isEmpty());
+  }
+
   /** Runs the command, unless it is disabled. */
   public void run() {
     if (!disabled.get()) {
@@ -53,8 +63,9 @@ public final class Command {
     }
   }
 
-  void on(Runnable action, ObservableBooleanValue available) {
+  void on(Runnable action, ObservableBooleanValue available, String reason) {
     this.action = action;
+    this.reason = reason;
     disabled.unbind();
     disabled.bind(Bindings.not(available));
   }

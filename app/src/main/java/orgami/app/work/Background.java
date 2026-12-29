@@ -44,7 +44,10 @@ public final class Background {
    * JavaFX Application Thread.
    */
   public final class Slot {
-    private long latest;
+    /**
+     * Written on the JavaFX thread only; read by the work, which is skipped if it waited in vain.
+     */
+    private volatile long latest;
 
     private Slot() {}
 
@@ -53,6 +56,9 @@ public final class Background {
         Callable<T> work, Consumer<? super T> onSuccess, Consumer<Throwable> onFailure) {
       long request = ++latest;
       executor.execute(() -> {
+        if (request != latest) {
+          return;
+        }
         try {
           requireBackground();
           T result = work.call();

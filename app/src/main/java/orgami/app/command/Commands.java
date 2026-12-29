@@ -62,7 +62,10 @@ public final class Commands {
           chosen.containsKey(id)
               ? chosen.get(id)
               : Shortcuts.parse(id.defaultShortcut()).filter(key -> !taken.containsKey(key));
-      commands.put(id, new Command(id, messages.text(id.messageKey()), keys));
+      commands.put(
+          id,
+          new Command(
+              id, messages.text(id.messageKey()), keys, messages.text("palette.reason.missing")));
     }
   }
 
@@ -82,7 +85,16 @@ public final class Commands {
 
   /** Implements a command that is enabled while a condition holds. */
   public void on(CommandId id, Runnable action, ObservableBooleanValue available) {
-    commands.get(id).on(action, available);
+    on(id, action, available, "");
+  }
+
+  /**
+   * Implements a command that is enabled while a condition holds.
+   *
+   * @param reason tells the user what the condition is; may be empty
+   */
+  public void on(CommandId id, Runnable action, ObservableBooleanValue available, String reason) {
+    commands.get(id).on(action, available, reason);
   }
 
   /** Returns the shortcuts of the preferences that do not apply. */

@@ -887,3 +887,133 @@
     -fx-background-radius: 5px;
     -fx-padding: 5px;
 }
+
+/* ---- Search and command palette ----------------------------------------------------------- */
+
+.search-bar {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 6px 12px 6px 16px;
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.search-bar > .label {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.save-problem {
+    -fx-padding: 6px 16px 6px 16px;
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-notice;
+}
+
+.search-bar > .menu-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-text;
+}
+
+.search-bar > .menu-button:hover, .search-bar > .menu-button:showing {
+    -fx-background-color: -og-control-pressed;
+}
+
+.search-bar > .menu-button:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
+
+.search-bar > .menu-button > .label {
+    -fx-padding: 5px 2px 5px 8px;
+}
+
+.search-bar > .menu-button > .arrow-button {
+    -fx-padding: 0 8px 0 4px;
+}
+
+.search-bar > .menu-button > .arrow-button > .arrow {
+    -fx-background-color: -og-text-secondary;
+}
+
+.search-results:stale {
+    -fx-opacity: 0.55;
+}
+
+.query-mark {
+    -fx-background-color: -og-overdue;
+}
+
+.query-problem {
+    -fx-background-color: -og-overdue, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-overdue;
+    -fx-font-size: 0.923em;
+    -fx-padding: 5px 10px 5px 10px;
+}
+
+.palette {
+    -fx-alignment: top-center;
+    -fx-padding: 72px 16px 16px 16px;
+}
+
+.palette-card {
+    -fx-max-width: 560px;
+    -fx-spacing: 8px;
+    -fx-padding: 10px;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 10px, 9px;
+}
+
+.palette-field {
+    -fx-font-size: 1.077em;
+    -fx-padding: 7px 10px 7px 10px;
+}
+
+.palette-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-fixed-cell-size: 2.462em;
+}
+
+.palette-row {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-padding: 0 10px 0 10px;
+}
+
+.palette-row:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.palette-row:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.palette-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.palette-title {
+    -fx-text-fill: -og-text;
+}
+
+.palette-reason, .palette-keys {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.palette-reason, .palette-row:unavailable .palette-title, .palette-row:unavailable .palette-keys {
+    -fx-text-fill: -og-text-faint;
+}
+
+.palette-none {
+    -fx-text-fill: -og-text-secondary;
+}

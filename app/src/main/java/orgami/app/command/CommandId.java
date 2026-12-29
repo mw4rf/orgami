@@ -19,6 +19,7 @@ public enum CommandId {
   UNDO("Cmd-Z"),
   REDO("Cmd-Shift-Z"),
   SEARCH("Cmd-F"),
+  SAVE_SEARCH("Cmd-Alt-F"),
   PALETTE("Cmd-K"),
 
   OPEN_IN_EDITOR("Cmd-E"),

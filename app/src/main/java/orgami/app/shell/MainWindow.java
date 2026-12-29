@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -11,13 +12,18 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.command.PaletteItem;
+import orgami.app.controls.CommandPalette;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
@@ -40,6 +46,8 @@ public final class MainWindow {
   private final StatusBar status;
   private final Commands commands;
   private final Messages messages;
+  private final StackPane overlay = new StackPane();
+  private final CommandPalette palette;
   private final ObjectProperty<Set<String>> sidebarGroups =
       new SimpleObjectProperty<>(this, "sidebarGroups");
   private final ObjectProperty<Optional<WindowState.Shown>> shown =
@@ -81,6 +89,8 @@ public final class MainWindow {
             style == StageStyle.EXTENDED ? header.inTitleBar() : header));
     root.setCenter(panes);
     root.setBottom(status);
+    palette = new CommandPalette(messages, overlay);
+    addOverlay();
     Theme.apply(scene, preferences);
 
     implementCommands();
@@ -210,10 +220,62 @@ public final class MainWindow {
     commands.on(CommandId.CLOSE_WINDOW, stage::close);
     commands.on(CommandId.QUIT, Platform::exit);
     commands.on(
-        CommandId.MINIMIZE, () -> stage.setIconified(true), stage.fullScreenProperty().not());
+        CommandId.MINIMIZE,
+        () -> stage.setIconified(true),
+        stage.fullScreenProperty().not(),
+        messages.text("palette.reason.full-screen"));
     commands.on(CommandId.FULL_SCREEN, () -> stage.setFullScreen(!stage.isFullScreen()));
     commands.on(CommandId.TOGGLE_SIDEBAR, panes::toggleSidebar);
     commands.on(CommandId.TOGGLE_INSPECTOR, panes::toggleInspector);
-    commands.on(CommandId.SEARCH, header.search()::requestFocus);
+    commands.on(
+        CommandId.SEARCH,
+        () -> {
+          header.search().requestFocus();
+          header.search().selectAll();
+        });
+    commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()));
+  }
+
+  // --- Search and palette ----------------------------------------------------
+
+  /** The search field of the header, whose text is that of the page of the search. */
+  TextField searchField() {
+    return header.search();
+  }
+
+  /** What is drawn above everything else, as large as the window; the pointer goes through it. */
+  StackPane overlay() {
+    return overlay;
+  }
+
+  private void addOverlay() {
+    overlay.setPickOnBounds(false);
+    // The border pane places its five parts and leaves this one alone.
+    overlay.setManaged(false);
+    root.getChildren().add(overlay);
+    root.layoutBoundsProperty()
+        .subscribe(bounds -> overlay.resizeRelocate(0, 0, bounds.getWidth(), bounds.getHeight()));
+  }
+
+  /** Everything that the menu bar has: the commands, then the actions of text fields. */
+  List<PaletteItem> paletteItems() {
+    List<PaletteItem> items = new ArrayList<>();
+    commands.all().forEach(command -> items.add(PaletteItem.of(command)));
+    Optional<TextInputControl> field =
+        Optional.ofNullable(scene.getFocusOwner())
+            .filter(TextInputControl.class::isInstance)
+            .map(TextInputControl.class::cast);
+    for (TextAction action : TextAction.values()) {
+      items.add(
+          new PaletteItem(
+              messages.text(action.messageKey()),
+              action.shortcut(),
+              field.isPresent(),
+              field.isPresent()
+                  ? Optional.empty()
+                  : Optional.of(messages.text("palette.reason.text-field")),
+              () -> field.ifPresent(action::run)));
+    }
+    return items;
   }
 }

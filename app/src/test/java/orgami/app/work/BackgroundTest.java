@@ -59,6 +59,21 @@ class BackgroundTest {
   }
 
   @Test
+  void workThatWaitedInVainIsNotDone() {
+    List<Runnable> waiting = new java.util.ArrayList<>();
+    Background.Slot slot = new Background(waiting::add).slot();
+    HeadlessFx.run(() -> {
+      slot.submit(() -> events.add("old"), _ -> {}, events::add);
+      slot.submit(() -> events.add("new"), _ -> {}, events::add);
+    });
+    waiting.forEach(Runnable::run);
+    assertEquals(List.of("new"), events);
+    HeadlessFx.run(slot::cancel);
+    waiting.forEach(Runnable::run);
+    assertEquals(List.of("new"), events);
+  }
+
+  @Test
   void aFailureIsDeliveredToo() {
     HeadlessFx.run(() ->
         Background.standard()

@@ -66,6 +66,7 @@ public final class AgendaListView extends Control {
   private final StyleableProperty<Number> bodyHeight =
       FACTORY.createStyleableNumberProperty(
           this, "bodyHeight", "-og-body-height", view -> view.bodyHeight, 22);
+  private String emptyText;
   private Branches branches;
   private RowIntent.Handler handler = intent -> {};
   private EntryMatches matches = EntryMatches.SAME_FILES;
@@ -73,6 +74,7 @@ public final class AgendaListView extends Control {
 
   public AgendaListView(Messages messages) {
     this.messages = messages;
+    this.emptyText = messages.text("list.empty.text");
     getStyleClass().add("agenda-list");
     setAccessibleRole(AccessibleRole.LIST_VIEW);
     setAccessibleText(messages.text("list.name"));
@@ -165,6 +167,15 @@ public final class AgendaListView extends Control {
 
   public void setHandler(RowIntent.Handler handler) {
     this.handler = handler;
+  }
+
+  /** Changes what is said of an empty list. To be called before the list is shown. */
+  public void setEmptyText(String text) {
+    emptyText = text;
+  }
+
+  String emptyText() {
+    return emptyText;
   }
 
   /** Makes the rows those of a tree, whose order is that of the file. */

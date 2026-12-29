@@ -21,6 +21,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -36,6 +37,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
@@ -54,7 +56,7 @@ import orgami.store.WorkspaceSnapshot;
  * The preferences and the workspace that the application has open. It reads them, follows what
  * other programs change in the files, and publishes each {@link SessionState} to the interface. It
  * never writes an Org file; the only file it writes is {@code preferences.toml}, when the user
- * chooses a folder.
+ * chooses a folder or saves a search.
  *
  * <p>Its methods return at once and may be called on any thread. The work is done by one thread of
  * the session, which hands the reading and the parsing of files to the executor of the {@link
@@ -193,6 +195,26 @@ public final class Session implements AutoCloseable {
   public void open(List<Path> folders) {
     List<Path> roots = folders.stream().map(path -> path.toAbsolutePath().normalize()).toList();
     post(() -> choose(roots));
+  }
+
+  /**
+   * Adds a view to the preferences. A state that has it follows, once the files are read with it.
+   *
+   * @param done receives, on the JavaFX Application Thread, why nothing was written, or nothing
+   */
+  public void saveView(ViewPreferences view, Consumer<Optional<String>> done) {
+    post(() -> {
+      try {
+        PreferencesFile.Loaded loaded = preferencesFile.addView(view);
+        Platform.runLater(() -> done.accept(Optional.empty()));
+        if (opened != null) {
+          apply(loaded);
+        }
+      } catch (IOException e) {
+        LOG.log(Level.WARNING, "A view was not saved: {0}", e.getMessage());
+        Platform.runLater(() -> done.accept(Optional.of(e.getMessage())));
+      }
+    });
   }
 
   /** Looks for changes now, for instance because the window received the focus. */
