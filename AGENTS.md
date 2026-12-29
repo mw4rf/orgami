@@ -40,7 +40,7 @@ is a directory of Emacs Org-mode files. It is written in Java with JavaFX.
 8. **Never show anything on the owner's screen** (owner, 2026-12-28). An agent, lead
    included, never opens a window, an application, a Dock icon, a menu-bar item, a
    notification or a system prompt on the machine it works on. Agents therefore never run
-   `./og run`, `./og package`, `./og package measure` or `./og dist`, never use `open`, never
+   `./og run`, `./og package`, `./og package dmg`, `./og package measure` or `./og dist`, never use `open`, never
    start a packaged application (`./og package link`, which links the image and starts
    nothing, is theirs to run), and start a JavaFX program only on the headless platform
    (`-Dglass.platform=headless -Dprism.order=sw`, which `./og check` and `./og test` set
@@ -113,8 +113,9 @@ Open questions / proposed plan edits
   | `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `all`), or with `--target operations` the operations on generated files through the gate (not in `all`); prints the seed, never the input |
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
-  | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
-  | `./og package link` | link the app image without starting it (the only packaging command for agents) |
+  | `./og package` | app image with its AOT cache, started with and without it (PACKAGING.md) |
+  | `./og package link` | link the app image and check its content without starting it (the only packaging command for agents) |
+  | `./og package dmg [-Porgami.name=value...]` | the app image and its installer; signed for distribution and notarised only when the properties are given |
   | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
   | `./og corpus <dir> [--keywords 'A,B\|C,D'] [--preferences file.toml] [--today YYYY-MM-DD]` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
   | `./og format` | apply the formatter to all Java sources |

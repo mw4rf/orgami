@@ -16,7 +16,7 @@ compile -> jars
         -> AOT training run inside the app image, with its own runtime
         -> AOT cache written into the app image; launcher option added
         -> sign
-        -> jpackage --app-image     installer (.dmg on macOS)
+        -> hdiutil create           installer (.dmg on macOS), ./og package dmg
         -> notarise (only for distribution outside the owner's machines)
 ```
 
@@ -29,7 +29,10 @@ the default.
 runtime, main class in the image, JavaFX native libraries, launcher file and its
 configuration) and signs it ad hoc. The AOT training run, the start checks and the cache
 belong to `appImage` and `packageApp`, which only `./og package` and `./og dist` run. After
-`link` the image has no AOT cache. Agents use `link` to prove that the application still
+`link` the image has no AOT cache. Since M9-T01 `link` also compares `Info.plist`, the
+launcher options, the exact list of modules, the legal notices and the minimum system
+version with what the build expects, and refuses classes of tests or prototypes and any
+file of `fixtures/` or `plan/examples/`. Agents use `link` to prove that the application still
 links; the start half was cut out of the old task and has not been run since, so the owner's
 next `./og dist` is its first test.
 
@@ -66,7 +69,9 @@ of §2: on a machine without the packaging JDK's libraries it is not self-contai
   links four of its libraries (`libfontmanager`, `libjavajpeg`, `liblcms`,
   `libsplashscreen`) against Homebrew libraries under `/opt/homebrew`, so an image built
   with it is not self-contained and is for local use only. Distribution needs a vendor
-  JDK 25 build without such dependencies.
+  JDK 25 build without such dependencies. `orgami.packagingJdk` names the JDK that is
+  packaged; with a signing identity the build refuses an image whose libraries refer to
+  anything outside it.
 
 ## 3. AOT cache
 
@@ -81,16 +86,22 @@ Rules:
    created the image and before the installer is built. A cache is tied to the exact runtime
    and class path it was trained on.
 2. The training run starts the application in a dedicated mode
-   (`--aot-training <workspace>`), which loads `examples/demo.org`, shows each main view once
+   (`--aot-training <directory>`), which loads `examples/demo.org`, shows each main view once
    (list, week, month, inspector, editor), performs one dry-run operation, and exits. It
-   writes nothing outside a temporary directory.
+   writes nothing outside a temporary directory. As built (M9-T02): the build prepares
+   `data/preferences.toml` and `workspace/` in the directory (the demonstration file and a
+   file with dates around today); data, workspace and home are resolved from this directory
+   only; a directory that lacks them is refused. `./og check` makes the same run on the
+   headless platform and fails if the Org files change or if anything is written elsewhere.
 3. The training run uses the same JVM options as the launcher (heap, garbage collector).
    It goes through the native launcher with `-XX:AOTCacheOutput` in `JAVA_TOOL_OPTIONS`; the
    `AOTCache` option is added to the launcher afterwards, because the JVM refuses both
    together. The runtime keeps its `bin/java`, which the JVM starts to write the cache. A
    cache is rejected when the garbage collector, compressed pointers, object headers or the
-   module options differ from training; a different maximum heap is accepted. Fixing heap
-   and collector in the launcher is decided at M9-T02.
+   module options differ from training; a different maximum heap is accepted. The launcher
+   fixes the collector (`-XX:+UseG1GC`); the maximum heap is decided with the figures of
+   M9-T04 (a very large default heap would turn compressed pointers off and make the JVM
+   refuse the cache: not tried).
 4. The launcher configuration gets `java-options=-XX:AOTCache=$APPDIR/<name>.aot`.
 5. A missing or rejected cache does not prevent startup: with the default
    `-XX:AOTMode=auto` the JVM prints `[aot]` messages on standard output and continues
@@ -124,15 +135,20 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 
 ## 5. macOS specifics
 
-- Bundle identifier, name and icon from build properties (DEC-020).
+- Bundle identifier, name and icon from build properties (DEC-020). As built (M9-T01):
+  identifier, copyright and minimum system version are in `gradle.properties`; the icon is
+  `app/packaging/orgami.icns` if it exists. `orgami.signing.identity` and
+  `orgami.signing.notaryProfile` are optional and never in the repository; without them the
+  build signs ad hoc and uses neither keychain nor network. Entitlements for the hardened
+  runtime: `app/packaging/orgami.entitlements`.
 - Signing: ad hoc for local use; Developer ID and notarisation only if the application is
   distributed. Signing happens after the cache is added, since the cache is part of the
   bundle: `jpackage` signs the image itself, adding the cache breaks that seal, and the
   build signs the bundle again (M0-T03).
 - `jpackage` refuses a version whose first number is 0. The build passes `1.x` and restores
   the real version in `Info.plist` and in the launcher configuration.
-- To revisit at M9: `--strip-debug` removes line numbers from stack traces; the defaults
-  `jpackage` writes into `Info.plist` (minimum system version, usage descriptions).
+- Open at M9-T04: `--strip-debug` removes line numbers from stack traces and saves about
+  15 MB; the implementer of M9-T01 recommends keeping the line numbers.
 - Entitlements: none beyond what the JVM needs. The application is not sandboxed in v1; it
   reads and writes the directories the user configures.
 - System integration through JavaFX: system menu bar, appearance, file dialogs.

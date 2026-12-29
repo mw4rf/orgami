@@ -346,7 +346,9 @@ Decision by / date: lead, 2026-12-28.
 ### DEP-012 — tomlj
 Status: In the build since M2-T01 on the lead's provisional choice (DEC-018, DEC-037); the
 owner's confirmation is open. Replacing it means rewriting one class
-(`orgami.engine.toml.tomlj.TomljSyntax`); rule A7 keeps it there.
+(`orgami.engine.toml.tomlj.TomljSyntax`); rule A7 keeps it there. Its notices, and that of
+the ANTLR runtime inside it, are in `app/packaging/legal/`, copied into the bundle and
+checked by `./og package link` (M9-T01).
 Coordinates and version: `org.tomlj:tomlj:2.2.0`, published 2026-09-30, 687 KB.
 Used by (module, package): `engine`, package `orgami.engine.toml.tomlj`, behind
 `orgami.engine.toml.TomlSyntax`; no tomlj type leaves it (rule A7).
