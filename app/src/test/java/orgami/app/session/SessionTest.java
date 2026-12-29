@@ -37,7 +37,11 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
+import orgami.engine.preferences.ViewPreferences;
 import orgami.store.ChangeDetector;
 import orgami.store.ReadOnlyReason;
 import orgami.store.ScanProblem;
@@ -146,6 +150,83 @@ class SessionTest {
     SessionState without =
         TestWorkspace.await(session, state -> state.preferences().equals(Preferences.DEFAULTS));
     assertEquals(before.content().roots(), without.content().roots());
+  }
+
+  private static final PreferencePath FIRST_VIEW = PreferencePath.of("view").item(0);
+
+  private static String view(String name) {
+    return "\n[[view]]\nname = \"" + name + "\"\n\n[[view.block]]\nquery = \"done\"\n";
+  }
+
+  private static PreferencesDocument document(String text) {
+    return PreferencesDocument.of(text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private Session openWithViewOne() {
+    files.write("a.org", "* A\n");
+    files.preferences(view("One"));
+    Session session = files.session(Optional.of(files.root()));
+    session.start();
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+    return session;
+  }
+
+  /** The first view is another one by now: the change would be valid there, and wrong. */
+  @Test
+  void aChangeMadeForAnOlderDocumentIsNotWrittenInTheOneOfNow() {
+    Session session = openWithViewOne();
+    PreferencesDocument seen =
+        HeadlessFx.call(() -> session.documentProperty().get().orElseThrow());
+
+    String byHand = view("Zero") + view("One");
+    files.preferences(byHand);
+    session.refresh();
+    TestWorkspace.await(session, state -> state.preferences().views().size() == 2);
+    assertEquals(
+        Optional.of(document(byHand)), HeadlessFx.call(() -> session.documentProperty().get()));
+
+    List<EditOutcome> outcomes = Collections.synchronizedList(new ArrayList<>());
+    session.edit(
+        seen, List.of(new PreferencesChange.Set(FIRST_VIEW.key("name"), "First")), outcomes::add);
+    HeadlessFx.waitUntil("answer", () -> !outcomes.isEmpty());
+
+    assertEquals(byHand, files.read(files.preferencesFile()));
+    assertEquals(List.of(new EditOutcome.Outdated(document(byHand))), outcomes);
+  }
+
+  @Test
+  void aViewSavedForAnOlderDocumentIsAddedAtTheEndOfTheOneOfNow() {
+    Session session = openWithViewOne();
+    ViewPreferences saved =
+        new ViewPreferences(
+            "Two",
+            Optional.empty(),
+            List.of(
+                new ViewPreferences.Block(
+                    "",
+                    "done",
+                    Optional.empty(),
+                    ViewPreferences.NamedGroup.NONE,
+                    List.of(),
+                    List.of(),
+                    Optional.empty())));
+
+    String byHand = view("Zero") + view("One");
+    List<EditOutcome> first = Collections.synchronizedList(new ArrayList<>());
+    List<Optional<String>> done = Collections.synchronizedList(new ArrayList<>());
+    HeadlessFx.run(() -> {
+      PreferencesDocument seen = session.documentProperty().get().orElseThrow();
+      files.preferences(byHand);
+      // Has the session read the file. The property cannot follow before the end of this action.
+      session.edit(seen, List.of(new PreferencesChange.Remove(FIRST_VIEW)), first::add);
+      session.saveView(saved, done::add);
+      assertEquals(Optional.of(seen), session.documentProperty().get());
+    });
+    HeadlessFx.waitUntil("answer", () -> !done.isEmpty());
+
+    assertEquals(byHand + view("Two"), files.read(files.preferencesFile()));
+    assertEquals(List.of(Optional.empty()), done);
+    assertEquals(List.of(new EditOutcome.Outdated(document(byHand))), first);
   }
 
   @Test

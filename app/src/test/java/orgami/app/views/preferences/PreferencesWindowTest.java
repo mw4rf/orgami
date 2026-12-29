@@ -635,6 +635,36 @@ class PreferencesWindowTest {
     assertEquals(other.replaceFirst("\"none\"", "\"note\""), text());
   }
 
+  /** The session has read the file and the window does not know yet. */
+  @Test
+  void aNameTypedForAnotherViewIsNotGivenToTheOneInItsPlace() {
+    String one = "[[view]]\nname = \"One\"\nblock = [{ query = \"done\" }]\n";
+    files.preferences(one);
+    show();
+    pane(Panes.VIEWS);
+    PreferencePath name = VIEWS.item(0).key("name");
+    String byHand = one.replace("One", "Zero") + "\n" + one;
+
+    HeadlessFx.run(() -> {
+      PreferencesDocument seen = session.documentProperty().get().orElseThrow();
+      files.preferences(byHand);
+      // Has the session read the file. The window cannot follow before the end of this action.
+      session.edit(seen, List.of(new PreferencesChange.Remove(VIEWS.item(0))), _ -> {});
+      TextEditor field = (TextEditor) window.editor(name).orElseThrow();
+      field.input().requestFocus();
+      field.input().setText("First");
+      window.page().requestFocus();
+      assertFalse(window.isIdle());
+    });
+    settle();
+
+    assertEquals(byHand, text());
+    assertTrue(HeadlessFx.call(window::notice).startsWith("The file preferences.toml was changed"));
+    assertEquals(
+        "Zero",
+        HeadlessFx.call(() -> ((TextEditor) window.editor(name).orElseThrow()).input().getText()));
+  }
+
   @Test
   void theWindowFollowsAChangeByHand() {
     files.preferences("[log]\ndone = \"none\"\n");
