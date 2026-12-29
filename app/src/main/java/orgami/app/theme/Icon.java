@@ -1,0 +1,50 @@
+package orgami.app.theme;
+
+import javafx.scene.Node;
+import javafx.scene.layout.Region;
+import javafx.scene.shape.SVGPath;
+
+/** The icons of the interface: lines on a square of 16 units, drawn in {@code -og-icon}. */
+public enum Icon {
+  SIDEBAR("M2.5 3.5h11v9h-11z M6.5 3.5v9"),
+  INSPECTOR("M2.5 3.5h11v9h-11z M9.5 3.5v9"),
+  BACK("M9.5 4L5.5 8l4 4"),
+  FORWARD("M6.5 4l4 4-4 4"),
+  ADD("M8 3.5v9 M3.5 8h9"),
+  SEARCH("M7 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M10 10l3 3"),
+  FOLDER("M2.5 12.5v-9h4l1.5 2h5.5v7z"),
+  SCHEDULED("M3 4.5h10v8.5h-10z M3 7.5h10 M5.5 3v2.5 M10.5 3v2.5"),
+  DEADLINE("M4.5 13.5v-10 M4.5 3.5h7.5l-2 2.75l2 2.75h-7.5"),
+  CHECK("M4.5 8.2l2.4 2.4l4.6-5");
+
+  /** Side of the square on which the paths are drawn. */
+  private static final double SIZE = 16;
+
+  private final String path;
+
+  Icon(String path) {
+    this.path = path;
+  }
+
+  /** Makes a node that shows the icon; the text that explains it belongs to its owner. */
+  public Node node() {
+    SVGPath shape = new SVGPath();
+    shape.setContent(path);
+    shape.getStyleClass().add("icon-shape");
+    shape.setManaged(false);
+    Region box = new IconBox(shape);
+    box.getStyleClass().add("icon");
+    box.setMouseTransparent(true);
+    return box;
+  }
+
+  /** Keeps the drawing at its place in the square, whatever the bounds of its lines. */
+  private static final class IconBox extends Region {
+    IconBox(SVGPath shape) {
+      getChildren().add(shape);
+      setMinSize(SIZE, SIZE);
+      setPrefSize(SIZE, SIZE);
+      setMaxSize(SIZE, SIZE);
+    }
+  }
+}

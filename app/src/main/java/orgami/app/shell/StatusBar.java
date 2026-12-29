@@ -1,0 +1,60 @@
+package orgami.app.shell;
+
+import java.util.Locale;
+import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import orgami.app.i18n.Messages;
+
+/**
+ * The line under the panes: state of the workspace on the left, safety of the files on the right.
+ */
+final class StatusBar extends HBox {
+  private final Messages messages;
+  private final Label workspace = new Label();
+  private final Label diagnostics = new Label();
+  private final Label safety = new Label();
+
+  StatusBar(Messages messages) {
+    this.messages = messages;
+    getStyleClass().add("status-bar");
+    diagnostics.getStyleClass().add("status-notice");
+    safety.getStyleClass().add("status-notice");
+    Region space = new Region();
+    HBox.setHgrow(space, Priority.ALWAYS);
+    // The counts give way before the state of the files does.
+    workspace.setMinWidth(0);
+    diagnostics.setMinWidth(0);
+    safety.setMinWidth(Region.USE_PREF_SIZE);
+    getChildren().addAll(workspace, diagnostics, space, safety);
+    show(WindowStatus.START);
+  }
+
+  void show(WindowStatus status) {
+    int findings = 0;
+    switch (status.workspace()) {
+      case WindowStatus.NoWorkspace _ -> workspace.setText(messages.text("status.workspace.none"));
+      case WindowStatus.Loading _ -> workspace.setText(messages.text("status.workspace.loading"));
+      case WindowStatus.Loaded(int files, int entries, int found) -> {
+        workspace.setText(
+            messages.text(
+                "status.workspace.loaded",
+                messages.count("count.files", files),
+                messages.count("count.entries", entries)));
+        findings = found;
+      }
+    }
+    show(diagnostics, findings > 0, messages.count("count.diagnostics", findings));
+    show(
+        safety,
+        status.safety() != WindowStatus.Safety.NORMAL,
+        messages.text("status.safety." + status.safety().name().toLowerCase(Locale.ROOT)));
+  }
+
+  private static void show(Label label, boolean shown, String text) {
+    label.setText(shown ? text : "");
+    label.setVisible(shown);
+    label.setManaged(shown);
+  }
+}

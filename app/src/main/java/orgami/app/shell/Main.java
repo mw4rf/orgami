@@ -4,7 +4,11 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.List;
 import javafx.application.Platform;
+import orgami.app.command.Commands;
+import orgami.app.i18n.Messages;
+import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
+import orgami.engine.preferences.Preferences;
 
 /**
  * Application entry point.
@@ -44,7 +48,18 @@ public final class Main {
       if (options.smoke()) {
         Thread.currentThread().setUncaughtExceptionHandler((thread, e) -> fail(e));
       }
-      MainWindow window = new MainWindow(options.stageStyle(), SystemMenu.current());
+      // The preferences file is read with the workspace, after the first frame (M5-T02).
+      Preferences preferences = Preferences.DEFAULTS;
+      Messages messages =
+          Messages.load(Messages.Language.of(preferences.ui().language(), SystemLocale.current()));
+      MainWindow window =
+          new MainWindow(
+              options.stageStyle(),
+              SystemMenu.current(),
+              preferences.ui(),
+              messages,
+              new Commands(messages, preferences.shortcuts()),
+              WindowState.DEFAULT);
       if (options.smoke()) {
         SmokeCheck.reportFirstFrame(window.stage());
       }

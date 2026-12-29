@@ -1,0 +1,106 @@
+package orgami.app.command;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.command.Commands.ShortcutProblem;
+import orgami.app.i18n.Messages;
+
+class CommandsTest {
+  private static final Messages MESSAGES = Messages.load(Messages.Language.ENGLISH);
+
+  @Test
+  void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {
+    Commands commands = new Commands(MESSAGES, Map.of());
+    Set<KeyCombination> shortcuts = new HashSet<>();
+
+    assertEquals(CommandId.values().length, commands.all().size());
+    for (Command command : commands.all()) {
+      assertTrue(command.disabled().get(), command.id().action());
+      assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());
+      assertEquals(Optional.of(command.id()), CommandId.of(command.id().action()));
+    }
+  }
+
+  @Test
+  void aCommandRunsWhileItIsAvailable() {
+    Commands commands = new Commands(MESSAGES, Map.of());
+    Command command = commands.get(CommandId.UNDO);
+    AtomicInteger runs = new AtomicInteger();
+    SimpleBooleanProperty available = new SimpleBooleanProperty(false);
+
+    command.run();
+    commands.on(CommandId.UNDO, runs::incrementAndGet, available);
+    command.run();
+    assertEquals(0, runs.get());
+
+    available.set(true);
+    assertFalse(command.disabled().get());
+    command.run();
+    assertEquals(1, runs.get());
+  }
+
+  @Test
+  void preferencesReplaceShortcutsAndTheirMistakesAreReported() {
+    Map<String, String> chosen = new LinkedHashMap<>();
+    chosen.put("capture", "Cmd-Z");
+    chosen.put("palette", "");
+    chosen.put("no-such-action", "Cmd-J");
+    chosen.put("search", "Hyper-J");
+    chosen.put("redo", "Cmd-Z");
+
+    Commands commands = new Commands(MESSAGES, chosen);
+
+    assertEquals(Shortcuts.parse("Cmd-Z"), commands.get(CommandId.CAPTURE).shortcut());
+    // The default of another action gives way.
+    assertEquals(Optional.empty(), commands.get(CommandId.UNDO).shortcut());
+    assertEquals(Optional.empty(), commands.get(CommandId.PALETTE).shortcut());
+    assertEquals(Shortcuts.parse("Cmd-F"), commands.get(CommandId.SEARCH).shortcut());
+    assertEquals(
+        List.of(
+            new ShortcutProblem("no-such-action", ShortcutProblem.Kind.UNKNOWN_ACTION),
+            new ShortcutProblem("search", ShortcutProblem.Kind.INVALID_SHORTCUT),
+            new ShortcutProblem("redo", ShortcutProblem.Kind.CONFLICT)),
+        commands.problems());
+  }
+
+  @Test
+  void shortcutsAreMadeOfKeyCodes() {
+    assertEquals(
+        Optional.of(
+            new KeyCodeCombination(
+                KeyCode.S, KeyCombination.SHORTCUT_DOWN, KeyCombination.SHIFT_DOWN)),
+        Shortcuts.parse("Cmd-Shift-S"));
+    assertEquals(
+        Optional.of(new KeyCodeCombination(KeyCode.COMMA, KeyCombination.SHORTCUT_DOWN)),
+        Shortcuts.parse("cmd-,"));
+    assertEquals(
+        Optional.of(new KeyCodeCombination(KeyCode.MINUS, KeyCombination.CONTROL_DOWN)),
+        Shortcuts.parse("Ctrl--"));
+    assertEquals(
+        Optional.of(new KeyCodeCombination(KeyCode.DIGIT1, KeyCombination.ALT_DOWN)),
+        Shortcuts.parse("Alt-1"));
+    assertEquals(Optional.of(new KeyCodeCombination(KeyCode.F12)), Shortcuts.parse("F12"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "-", "Cmd-", "-S", "Cmd-Cmd-S", "Cmd-Foo", "F99", "é", "Cmd S"})
+  void otherTextsAreNoShortcut(String text) {
+    assertEquals(Optional.empty(), Shortcuts.parse(text));
+  }
+}

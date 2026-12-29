@@ -30,7 +30,7 @@ class SnapshotsTest {
   @Test
   void componentTakesTheStylesheetsOfTheApplication() throws IOException {
     Pane component = HeadlessFx.call(() -> new Pane());
-    HeadlessFx.run(() -> component.getStyleClass().add("navigation-pane"));
+    HeadlessFx.run(() -> component.getStyleClass().add("sidebar-pane"));
 
     Scene scene = Snapshots.show(component, 40, 30);
     Snapshots.Images images = Snapshots.save("test-component", scene);

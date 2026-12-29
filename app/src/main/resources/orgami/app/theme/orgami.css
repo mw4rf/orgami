@@ -1,0 +1,379 @@
+/*
+ * The only stylesheet of orgami, over the one of JavaFX (Modena).
+ *
+ * Tokens. JavaFX looks up colours only, so colours are variables, light first, dark in the media
+ * query below, and nothing after the tokens contains a colour. The other tokens are scales to
+ * choose from:
+ *
+ *   type     caption 0.846em (11), body 1em (13), heading 1.077em (14), title 1.231em (16),
+ *            display 1.538em (20); the size of .root is set by Theme from the preferences
+ *   weight   normal, bold
+ *   spacing  4, 8, 12, 16, 24 px
+ *   radius   6 (controls, rows), 999 (pills). Never 1 to 4: JavaFX draws small radii as paths,
+ *            many times slower; it also cuts a radius to half the smallest side of the node, so
+ *            what is rounded is more than 8 px high (plan/ARCHITECTURE.md section 8)
+ *   sizes    heights that the layout needs are properties of the controls: see .agenda-list
+ */
+.root {
+    /* Surfaces, from the back to the front */
+    -og-window: #f6f6f8;
+    -og-surface: #ffffff;
+    -og-inspector: #fbfbfc;
+    -og-hover: #f3f4f6;
+    -og-selected: #dfe9fb;
+    -og-selected-inactive: #e9e9ed;
+    -og-control: #ffffff;
+    -og-control-raised: #ffffff;
+    -og-control-pressed: #e4e4e9;
+    -og-chip: #eeeef2;
+
+    /* Text and lines */
+    -og-text: #1f2024;
+    -og-text-secondary: #5b5d66;
+    -og-text-faint: #696b75;
+    -og-text-disabled: #9b9da6;
+    -og-text-on-accent: #ffffff;
+    -og-line: #e3e3e8;
+    -og-line-strong: #cfcfd6;
+
+    /* The accent */
+    -og-accent: #2b66cc;
+    -og-accent-pressed: #2152a8;
+    -og-focus: #2b66cc;
+
+    /* Hues for keywords, tags and categories, readable as text on every surface above */
+    -og-red: #bb2f28;
+    -og-orange: #a34f08;
+    -og-yellow: #7d5d00;
+    -og-green: #2a7337;
+    -og-teal: #0d6c76;
+    -og-blue: #245dbd;
+    -og-purple: #7640ad;
+    -og-pink: #a93572;
+    -og-brown: #775437;
+    -og-gray: #5d5f68;
+
+    /* Meanings */
+    -og-overdue: -og-red;
+    -og-late: -og-orange;
+    -og-soon: -og-orange;
+    -og-notice: -og-orange;
+    -og-open: -og-blue;
+    -og-done: -og-gray;
+
+    /* What Modena derives its own colours from */
+    -fx-base: #ececef;
+    -fx-background: -og-surface;
+    -fx-control-inner-background: -og-control;
+    -fx-text-base-color: -og-text;
+    -fx-text-background-color: -og-text;
+    -fx-accent: -og-accent;
+    -fx-focus-color: -og-focus;
+    -fx-faint-focus-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+    .root {
+        -og-window: #232327;
+        -og-surface: #1b1b1e;
+        -og-inspector: #1f1f23;
+        -og-hover: #26262b;
+        -og-selected: #29395a;
+        -og-selected-inactive: #323238;
+        -og-control: #2d2d33;
+        -og-control-raised: #55555f;
+        -og-control-pressed: #45454e;
+        -og-chip: #323238;
+
+        -og-text: #ececf0;
+        -og-text-secondary: #b1b2bb;
+        -og-text-faint: #9d9ea9;
+        -og-text-disabled: #6d6e78;
+        -og-text-on-accent: #ffffff;
+        -og-line: #333339;
+        -og-line-strong: #4a4a53;
+
+        -og-accent: #3a72d8;
+        -og-accent-pressed: #2f60ba;
+        -og-focus: #7aa5f5;
+
+        -og-red: #ff8d84;
+        -og-orange: #f3a962;
+        -og-yellow: #dfc05e;
+        -og-green: #82cd8d;
+        -og-teal: #6fcbd3;
+        -og-blue: #90b7ff;
+        -og-purple: #cba6f6;
+        -og-pink: #f49cc3;
+        -og-brown: #d2ac8a;
+        -og-gray: #aeafb9;
+
+        -fx-base: #3a3a40;
+    }
+}
+
+/* ---- Window ---------------------------------------------------------------------------- */
+
+.root {
+    -fx-background-color: -og-window;
+}
+
+.title-bar, .window-header {
+    -fx-background-color: -og-window;
+}
+
+.window-header {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+    -fx-padding: 8px 12px 8px 12px;
+    -fx-border-color: transparent transparent -og-line transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.header-tools {
+    -fx-alignment: center;
+    -fx-spacing: 12px;
+    -fx-padding: 0 4px 0 0;
+}
+
+.view-title {
+    -fx-font-size: 1.231em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-padding: 0 12px 0 12px;
+}
+
+.sidebar-pane {
+    -fx-background-color: -og-window;
+}
+
+.content-pane {
+    -fx-background-color: -og-surface;
+}
+
+.inspector-pane {
+    -fx-background-color: -og-inspector;
+}
+
+.pane-divider {
+    -fx-background-color: transparent, -og-line;
+    -fx-background-insets: 0, 0 3px 0 3px;
+    -fx-cursor: h-resize;
+}
+
+.pane-divider:focus-visible {
+    -fx-background-color: transparent, -og-focus;
+    -fx-background-insets: 0, 0 2px 0 2px;
+}
+
+.status-bar {
+    -fx-alignment: center-left;
+    -fx-spacing: 16px;
+    -fx-padding: 4px 12px 5px 12px;
+    -fx-background-color: -og-window;
+    -fx-border-color: -og-line transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.status-bar .label {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.status-bar .status-notice {
+    -fx-text-fill: -og-notice;
+}
+
+.message-pane {
+    -fx-alignment: center;
+    -fx-spacing: 8px;
+    -fx-padding: 24px;
+}
+
+.message-pane > .label {
+    -fx-text-alignment: center;
+    -fx-text-fill: -og-text-faint;
+}
+
+.content-pane .message-pane > .message-title {
+    -fx-font-size: 1.538em;
+    -fx-text-fill: -og-text;
+}
+
+.content-pane .message-pane > .message-text {
+    -fx-max-width: 32em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 0 8px 0;
+}
+
+/* ---- Controls -------------------------------------------------------------------------- */
+
+.icon-shape {
+    -fx-fill: transparent;
+    -fx-stroke: -og-icon;
+    -fx-stroke-width: 1.4px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.root {
+    -og-icon: -og-text-secondary;
+}
+
+.button, .toggle-button {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-text;
+    -fx-padding: 5px 12px 5px 12px;
+}
+
+.button:hover, .toggle-button:hover {
+    -fx-background-color: -og-line-strong, -og-hover;
+}
+
+.button:armed, .toggle-button:armed {
+    -fx-background-color: -og-line-strong, -og-control-pressed;
+}
+
+.button:disabled, .toggle-button:disabled {
+    -fx-opacity: 1;
+    -fx-text-fill: -og-text-disabled;
+    -og-icon: -og-text-disabled;
+}
+
+.icon-button, .quiet-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+}
+
+.icon-button {
+    -fx-padding: 6px;
+}
+
+.quiet-button {
+    -fx-padding: 5px 8px 5px 8px;
+}
+
+.icon-button:hover, .quiet-button:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
+.icon-button:armed, .quiet-button:armed {
+    -fx-background-color: -og-line-strong;
+}
+
+.primary-button {
+    -fx-background-color: -og-accent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-text-on-accent;
+    -fx-padding: 7px 16px 7px 16px;
+}
+
+.primary-button:hover, .primary-button:armed {
+    -fx-background-color: -og-accent-pressed;
+}
+
+.primary-button:disabled {
+    -fx-background-color: -og-chip;
+    -fx-text-fill: -og-text-disabled;
+}
+
+.button:focus-visible, .toggle-button:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
+
+.view-switcher {
+    -fx-alignment: center;
+    -fx-background-color: -og-chip;
+    -fx-background-radius: 7px;
+    -fx-padding: 2px;
+}
+
+.view-switcher > .toggle-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5.5px;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 2px 10px 3px 10px;
+}
+
+.view-switcher > .toggle-button:disabled {
+    -fx-text-fill: -og-text-disabled;
+}
+
+.view-switcher > .toggle-button:selected {
+    -fx-background-color: -og-control-raised;
+    -fx-text-fill: -og-text;
+}
+
+.text-field {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-text;
+    -fx-prompt-text-fill: -og-text-faint;
+    -fx-highlight-fill: -og-accent;
+    -fx-highlight-text-fill: -og-text-on-accent;
+    -fx-padding: 5px 8px 5px 8px;
+}
+
+.text-field:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.search-field {
+    -fx-pref-width: 180px;
+    -fx-min-width: 90px;
+}
+
+.tooltip {
+    -fx-background-color: -og-text;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-surface;
+    -fx-font-size: 0.846em;
+    -fx-padding: 4px 8px 4px 8px;
+}
+
+.menu-bar {
+    -fx-background-color: -og-window;
+}
+
+/* Thin, without arrows, over the content */
+.scroll-bar, .scroll-bar > .track, .scroll-bar > .track-background {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 12px;
+    -fx-padding: 2px;
+}
+
+.scroll-bar > .increment-button, .scroll-bar > .decrement-button {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+}
+
+.scroll-bar > .increment-button > .increment-arrow,
+.scroll-bar > .decrement-button > .decrement-arrow {
+    -fx-padding: 0;
+    -fx-shape: null;
+    -fx-background-color: transparent;
+}
+
+.scroll-bar > .thumb {
+    -fx-background-color: -og-line-strong;
+    -fx-background-insets: 0 1px 0 1px;
+    -fx-background-radius: 0;
+}
+
+.scroll-bar:hover > .thumb {
+    -fx-background-color: -og-text-disabled;
+}

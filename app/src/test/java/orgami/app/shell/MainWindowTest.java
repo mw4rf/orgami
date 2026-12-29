@@ -7,112 +7,287 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import javafx.application.ColorScheme;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.SplitPane;
+import javafx.scene.control.Control;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.HeaderBar;
 import javafx.scene.layout.Region;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import orgami.app.command.Command;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.PaneLayout;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
 import orgami.app.testing.DecodedPng;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.engine.preferences.InterfacePreferences;
 
 @ExtendWith(HeadlessFx.class)
 class MainWindowTest {
+  private MainWindow window;
   private Stage stage;
   private Scene scene;
 
-  @BeforeEach
-  void showWindow() {
+  private void show(Messages messages, WindowState state, double width, double height) {
     // The menu of the system is fixed so that the tests see the same window on every host.
-    stage = HeadlessFx.call(() -> new MainWindow(StageStyle.EXTENDED, () -> true).stage());
+    window =
+        HeadlessFx.call(() ->
+            new MainWindow(
+                StageStyle.EXTENDED,
+                () -> false,
+                InterfacePreferences.DEFAULTS,
+                messages,
+                new Commands(messages, Map.of()),
+                state));
+    stage = window.stage();
     scene = HeadlessFx.call(stage::getScene);
-    HeadlessFx.show(stage, 960, 700);
+    HeadlessFx.show(stage, width, height);
+  }
+
+  private void show() {
+    show(Messages.load(Language.ENGLISH), WindowState.DEFAULT, 1000, 700);
+  }
+
+  /** Records how long the window takes; the limit only says that nothing waits for a workspace. */
+  @Test
+  void startsEmptyAtOnce() {
+    long start = System.nanoTime();
+    show();
+    long millis = (System.nanoTime() - start) / 1_000_000;
+
+    System.out.println("MainWindow: built, shown and laid out in " + millis + " ms (headless)");
+    assertTrue(millis < 5_000, millis + " ms");
+    assertEquals(
+        List.of("No folder yet"),
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".content-pane .message-title").stream()
+                .map(node -> ((Labeled) node).getText())
+                .toList()));
+    assertEquals(
+        "root", HeadlessFx.call(() -> scene.getFocusOwner() == scene.getRoot() ? "root" : "other"));
   }
 
   @Test
   void showsThreePanesSideBySide() {
-    List<Bounds> panes =
-        HeadlessFx.call(() ->
-            panes().getItems().stream()
-                .map(pane -> pane.localToScene(pane.getLayoutBounds()))
-                .toList());
+    show();
 
-    assertEquals(3, panes.size());
-    assertEquals(panes.get(0), boundsOf(".navigation-pane"));
-    assertEquals(panes.get(1), boundsOf(".content-pane"));
-    assertEquals(panes.get(2), boundsOf(".detail-pane"));
-    assertTrue(panes.stream().allMatch(b -> b.getWidth() > 0 && b.getHeight() > 0), "" + panes);
-    assertTrue(panes.get(0).getMaxX() <= panes.get(1).getMinX(), "" + panes);
-    assertTrue(panes.get(1).getMaxX() <= panes.get(2).getMinX(), "" + panes);
+    Bounds sidebar = boundsOf(".sidebar-pane");
+    Bounds content = boundsOf(".content-pane");
+    Bounds inspector = boundsOf(".inspector-pane");
+    assertEquals(PaneLayout.DEFAULT.sidebarWidth(), sidebar.getWidth(), 1);
+    assertEquals(PaneLayout.DEFAULT.inspectorWidth(), inspector.getWidth(), 1);
+    assertEquals(sidebar.getMaxX(), content.getMinX(), 0.01);
+    assertEquals(content.getMaxX(), inspector.getMinX(), 0.01);
+    assertEquals(HeadlessFx.call(scene::getWidth), inspector.getMaxX(), 0.01);
   }
 
   @Test
-  void draggingADividerResizesThePanes() {
-    double width = boundsOf(".navigation-pane").getWidth();
+  void dividersResizeThePanesWithThePointerAndTheKeyboard() {
+    show();
+    double width = boundsOf(".sidebar-pane").getWidth();
     double contentRight = boundsOf(".content-pane").getMaxX();
-    Node divider =
-        HeadlessFx.call(() ->
-            scene.getRoot().lookupAll(".split-pane-divider").stream()
-                .min(Comparator.comparingDouble(Node::getLayoutX))
-                .orElseThrow());
+    List<Node> dividers = HeadlessFx.call(() -> divided());
 
-    HeadlessFx.drag(divider, 60, 0);
-
-    assertEquals(width + 60, boundsOf(".navigation-pane").getWidth(), 1);
+    HeadlessFx.drag(dividers.getFirst(), 60, 0);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(width + 60, boundsOf(".sidebar-pane").getWidth(), 1);
     assertEquals(contentRight, boundsOf(".content-pane").getMaxX(), 1);
+
+    double inspector = boundsOf(".inspector-pane").getWidth();
+    HeadlessFx.run(() -> dividers.get(1).requestFocus());
+    HeadlessFx.type(KeyCode.RIGHT);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(inspector - 16, boundsOf(".inspector-pane").getWidth(), 1);
+    assertEquals(
+        inspector - 16,
+        HeadlessFx.call(
+            () -> (double) dividers.get(1).queryAccessibleAttribute(AccessibleAttribute.VALUE)),
+        1);
+    assertEquals(
+        new PaneLayout(true, width + 60, true, inspector - 16),
+        HeadlessFx.call(() -> window.state().panes()));
   }
 
   @Test
-  void shortcutClosesTheWindow() {
-    HeadlessFx.typeShortcut(KeyCode.W);
+  void shortcutsHideAndShowThePanesAndTheStateRemembersIt() {
+    show();
+    HeadlessFx.run(() -> window.commands().get(CommandId.TOGGLE_SIDEBAR).run());
+    HeadlessFx.run(() -> window.commands().get(CommandId.TOGGLE_INSPECTOR).run());
+    HeadlessFx.awaitLayout(scene);
 
+    assertFalse(HeadlessFx.call(() -> scene.lookup(".sidebar-pane").isVisible()));
+    assertFalse(HeadlessFx.call(() -> scene.lookup(".inspector-pane").isVisible()));
+    assertEquals(HeadlessFx.call(scene::getWidth), boundsOf(".content-pane").getWidth(), 0.01);
+
+    WindowState state = HeadlessFx.call(window::state);
+    HeadlessFx.run(stage::close);
+    show(Messages.load(Language.ENGLISH), state, 1000, 700);
+    assertFalse(HeadlessFx.call(() -> scene.lookup(".sidebar-pane").isVisible()));
+
+    HeadlessFx.run(() -> window.commands().get(CommandId.TOGGLE_SIDEBAR).run());
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(PaneLayout.DEFAULT.sidebarWidth(), boundsOf(".sidebar-pane").getWidth(), 1);
+  }
+
+  @Test
+  void aNarrowWindowKeepsItsContentAndItsControls() {
+    show(Messages.load(Language.FRENCH), WindowState.DEFAULT, WindowState.MIN_WIDTH, 420);
+
+    assertTrue(boundsOf(".content-pane").getWidth() >= 400);
+    assertFalse(HeadlessFx.call(() -> scene.lookup(".inspector-pane").isVisible()));
+    double right = HeadlessFx.call(scene::getWidth);
+    for (Bounds bounds :
+        HeadlessFx.call(() ->
+            ((Region) scene.lookup(".window-header"))
+                .getChildrenUnmodifiable().stream()
+                    .filter(Node::isVisible)
+                    .map(node -> node.localToScene(node.getLayoutBounds()))
+                    .toList())) {
+      assertTrue(bounds.getMaxX() <= right, "" + bounds);
+    }
+    Snapshots.save("window-empty-narrow", scene);
+  }
+
+  @Test
+  void shortcutsRunCommands() {
+    show();
+    HeadlessFx.typeShortcut(KeyCode.F);
+    assertTrue(HeadlessFx.call(() -> scene.getFocusOwner() instanceof TextInputControl));
+
+    HeadlessFx.typeShortcut(KeyCode.W);
     assertFalse(HeadlessFx.call(stage::isShowing));
   }
 
   @Test
-  void stylesheetFollowsTheColorScheme() {
-    selectScheme(ColorScheme.LIGHT);
-    assertEquals(List.of(Theme.LIGHT.url()), stylesheets());
-    Background light = navigationBackground();
+  void theFullScreenIsLeftByTheCommandAndNotByEscape() {
+    show();
+    Command fullScreen = window.commands().get(CommandId.FULL_SCREEN);
+
+    HeadlessFx.run(fullScreen::run);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertTrue(HeadlessFx.call(stage::isFullScreen));
+    HeadlessFx.run(fullScreen::run);
+    assertFalse(HeadlessFx.call(stage::isFullScreen));
+  }
+
+  @Test
+  void theMenuBarHasEveryCommandOnceDisabledWhenItDoesNothing() {
+    show();
+    List<MenuItem> items = HeadlessFx.call(this::menuItems);
+
+    for (Command command : HeadlessFx.call(() -> window.commands().all())) {
+      List<MenuItem> found =
+          items.stream().filter(item -> command.title().equals(item.getText())).toList();
+      assertEquals(1, found.size(), command.id().action());
+      assertEquals(command.disabled().get(), found.getFirst().isDisable(), command.id().action());
+      assertEquals(command.shortcut().orElseThrow(), found.getFirst().getAccelerator());
+    }
+    assertTrue(HeadlessFx.call(() -> window.commands().get(CommandId.CAPTURE).disabled().get()));
+  }
+
+  /**
+   * Shows the window in a language of brackets: a text without them does not come from a bundle.
+   */
+  @Test
+  void everyTextComesFromTheMessages() {
+    show(new Messages(Language.ENGLISH, key -> "[" + key + "]"), WindowState.DEFAULT, 1000, 700);
+    HeadlessFx.run(() -> {
+      window.showStatus(
+          new WindowStatus(new WindowStatus.Loaded(3, 2, 1), WindowStatus.Safety.ATTENTION));
+    });
+    HeadlessFx.awaitLayout(scene);
+
+    List<String> texts = HeadlessFx.call(this::texts);
+    assertTrue(texts.size() > 60, "" + texts.size());
+    assertEquals(
+        List.of(),
+        texts.stream().filter(text -> !text.isEmpty() && !text.startsWith("[")).toList());
+  }
+
+  @Test
+  void everyControlIsReachedByTheTabKeyAndHasAName() {
+    show();
+    HeadlessFx.type(KeyCode.TAB);
+    Set<Node> visited = new HashSet<>();
+    Node focused = HeadlessFx.call(scene::getFocusOwner);
+    while (visited.add(focused)) {
+      Node control = focused;
+      if (control != scene.getRoot()) {
+        assertTrue(HeadlessFx.call(() -> isNamed(control)), "no name: " + control);
+        assertTrue(HeadlessFx.call(control::isFocusVisible), "no ring: " + control);
+      }
+      HeadlessFx.type(KeyCode.TAB);
+      focused = HeadlessFx.call(scene::getFocusOwner);
+    }
+
+    Set<Node> controls =
+        HeadlessFx.call(() ->
+            new HashSet<>(
+                all(scene.getRoot())
+                    .filter(node -> node.isFocusTraversable() && !node.isDisabled())
+                    .filter(node -> !(node instanceof MenuBar))
+                    .toList()));
+    assertTrue(controls.size() >= 5, "" + controls);
+    controls.removeAll(visited);
+    assertEquals(Set.of(), controls);
+  }
+
+  @Test
+  void changingTheAppearanceRestylesTheWindow() {
+    show();
+    List<String> stylesheets = HeadlessFx.call(() -> List.copyOf(scene.getStylesheets()));
+    Background light = sidebarBackground();
 
     selectScheme(ColorScheme.DARK);
-    assertEquals(List.of(Theme.DARK.url()), stylesheets());
-    assertNotEquals(light, navigationBackground());
+    assertNotEquals(light, sidebarBackground());
 
     selectScheme(ColorScheme.LIGHT);
-    assertEquals(List.of(Theme.LIGHT.url()), stylesheets());
-    assertEquals(light, navigationBackground());
+    assertEquals(light, sidebarBackground());
+    assertEquals(stylesheets, HeadlessFx.call(() -> List.copyOf(scene.getStylesheets())));
   }
 
   @Test
   void extendedStyleFallsBackToDecoratedWhereUnsupported() {
     // The headless platform has no extended windows, whatever the host.
     assertFalse(HeadlessFx.call(() -> Platform.isSupported(ConditionalFeature.EXTENDED_WINDOW)));
+    show();
 
     assertEquals(StageStyle.DECORATED, HeadlessFx.call(stage::getStyle));
     assertTrue(
-        HeadlessFx.call(
-            () -> scene.getRoot().lookupAll("*").stream().noneMatch(HeaderBar.class::isInstance)),
+        HeadlessFx.call(() -> all(scene.getRoot()).noneMatch(HeaderBar.class::isInstance)),
         "header bar in a decorated window");
   }
 
   @Test
   void rendersInBothAppearances() throws IOException {
-    Snapshots.Images images = Snapshots.save("main-window", scene);
+    show();
+    Snapshots.Images images = Snapshots.save("window-empty", scene);
 
     DecodedPng light = DecodedPng.decode(Files.readAllBytes(images.light()));
     DecodedPng dark = DecodedPng.decode(Files.readAllBytes(images.dark()));
@@ -124,8 +299,10 @@ class MainWindowTest {
     assertFalse(Arrays.equals(light.argb(), dark.argb()), "same image in light and dark");
   }
 
-  private SplitPane panes() {
-    return (SplitPane) scene.lookup(".split-pane");
+  private List<Node> divided() {
+    return scene.getRoot().lookupAll(".pane-divider").stream()
+        .sorted((a, b) -> Double.compare(a.getLayoutX(), b.getLayoutX()))
+        .toList();
   }
 
   private Bounds boundsOf(String selector) {
@@ -140,11 +317,53 @@ class MainWindowTest {
     HeadlessFx.awaitLayout(scene);
   }
 
-  private List<String> stylesheets() {
-    return HeadlessFx.call(() -> List.copyOf(scene.getStylesheets()));
+  private Background sidebarBackground() {
+    return HeadlessFx.call(() -> ((Region) scene.lookup(".sidebar-pane")).getBackground());
   }
 
-  private Background navigationBackground() {
-    return HeadlessFx.call(() -> ((Region) scene.lookup(".navigation-pane")).getBackground());
+  private static boolean isNamed(Node node) {
+    Object text = node.queryAccessibleAttribute(AccessibleAttribute.TEXT);
+    return node.getAccessibleText() != null || text != null && !text.toString().isBlank();
+  }
+
+  private List<MenuItem> menuItems() {
+    return ((MenuBar) scene.lookup(".menu-bar"))
+        .getMenus().stream()
+            .flatMap(menu -> Stream.concat(Stream.of(menu), menu.getItems().stream()))
+            .filter(item -> !(item instanceof SeparatorMenuItem))
+            .toList();
+  }
+
+  /** Everything that a user reads or hears in the window. */
+  private List<String> texts() {
+    List<String> texts = new ArrayList<>();
+    texts.add(stage.getTitle());
+    menuItems().forEach(item -> texts.add(item.getText()));
+    all(scene.getRoot())
+        .forEach(node -> {
+          if (node.getAccessibleText() != null) {
+            texts.add(node.getAccessibleText());
+          }
+          if (node instanceof Labeled labeled) {
+            texts.add(labeled.getText());
+          }
+          if (node instanceof Text text) {
+            texts.add(text.getText());
+          }
+          if (node instanceof TextInputControl input) {
+            texts.add(input.getPromptText());
+          }
+          if (node instanceof Control control && control.getTooltip() != null) {
+            texts.add(control.getTooltip().getText());
+          }
+        });
+    return texts;
+  }
+
+  private static Stream<Node> all(Node node) {
+    return node instanceof Parent parent
+        ? Stream.concat(
+            Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(MainWindowTest::all))
+        : Stream.of(node);
   }
 }

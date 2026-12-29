@@ -1,0 +1,92 @@
+package orgami.app.command;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.scene.input.KeyCombination;
+import orgami.app.i18n.Messages;
+
+/**
+ * The registry of commands: one for each {@link CommandId}, whether it is implemented or not. The
+ * menu bar, the buttons of the header and the command palette all show what is here, and nothing
+ * else declares a shortcut of the application.
+ */
+public final class Commands {
+  /** An entry of {@code [shortcuts]} that does not apply. */
+  public record ShortcutProblem(String action, Kind kind) {
+    /** What is wrong with it. */
+    public enum Kind {
+      UNKNOWN_ACTION,
+      INVALID_SHORTCUT,
+      /** Another action of the preferences has the same shortcut and keeps it. */
+      CONFLICT
+    }
+  }
+
+  private final Map<CommandId, Command> commands = new EnumMap<>(CommandId.class);
+  private final List<ShortcutProblem> problems = new ArrayList<>();
+
+  /**
+   * Makes the registry, with every command disabled.
+   *
+   * @param shortcuts those of the preferences by name of action; an empty text removes the shortcut
+   *     of an action. A default shortcut that the preferences give to another action is lost.
+   */
+  public Commands(Messages messages, Map<String, String> shortcuts) {
+    Map<CommandId, Optional<KeyCombination>> chosen = new EnumMap<>(CommandId.class);
+    Map<KeyCombination, CommandId> taken = new HashMap<>();
+    shortcuts.forEach((action, text) -> {
+      Optional<CommandId> id = CommandId.of(action);
+      Optional<KeyCombination> keys = Shortcuts.parse(text);
+      if (id.isEmpty()) {
+        problems.add(new ShortcutProblem(action, ShortcutProblem.Kind.UNKNOWN_ACTION));
+      } else if (text.isEmpty()) {
+        chosen.put(id.get(), Optional.empty());
+      } else if (keys.isEmpty()) {
+        problems.add(new ShortcutProblem(action, ShortcutProblem.Kind.INVALID_SHORTCUT));
+      } else if (taken.putIfAbsent(keys.get(), id.get()) != null) {
+        problems.add(new ShortcutProblem(action, ShortcutProblem.Kind.CONFLICT));
+      } else {
+        chosen.put(id.get(), keys);
+      }
+    });
+    for (CommandId id : CommandId.values()) {
+      Optional<KeyCombination> keys =
+          chosen.containsKey(id)
+              ? chosen.get(id)
+              : Shortcuts.parse(id.defaultShortcut()).filter(key -> !taken.containsKey(key));
+      commands.put(id, new Command(id, messages.text(id.messageKey()), keys));
+    }
+  }
+
+  /** Returns every command, in the order of {@link CommandId}. */
+  public Collection<Command> all() {
+    return Collections.unmodifiableCollection(commands.values());
+  }
+
+  public Command get(CommandId id) {
+    return commands.get(id);
+  }
+
+  /** Implements a command. */
+  public void on(CommandId id, Runnable action) {
+    on(id, action, new SimpleBooleanProperty(true));
+  }
+
+  /** Implements a command that is enabled while a condition holds. */
+  public void on(CommandId id, Runnable action, ObservableBooleanValue available) {
+    commands.get(id).on(action, available);
+  }
+
+  /** Returns the shortcuts of the preferences that do not apply. */
+  public List<ShortcutProblem> problems() {
+    return List.copyOf(problems);
+  }
+}

@@ -1,0 +1,69 @@
+package orgami.app.command;
+
+import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * Everything the application can be asked to do. The name of an action in the preferences ({@code
+ * [shortcuts]}) is that of the constant in lower case, with hyphens; the key of its text is that
+ * name after {@code command.}
+ */
+public enum CommandId {
+  CAPTURE("Cmd-N"),
+  CHOOSE_WORKSPACE("Cmd-O"),
+  PREFERENCES("Cmd-,"),
+  CLOSE_WINDOW("Cmd-W"),
+  QUIT("Cmd-Q"),
+
+  UNDO("Cmd-Z"),
+  REDO("Cmd-Shift-Z"),
+  SEARCH("Cmd-F"),
+  PALETTE("Cmd-K"),
+
+  OPEN_IN_EDITOR("Cmd-E"),
+  MARK_DONE("Cmd-Enter"),
+  SCHEDULE("Cmd-Shift-S"),
+  DEADLINE("Cmd-Shift-D"),
+  TAGS("Cmd-Shift-T"),
+
+  SHOW_DAY("Cmd-1"),
+  SHOW_WEEK("Cmd-2"),
+  SHOW_MONTH("Cmd-3"),
+  SHOW_YEAR("Cmd-4"),
+  SHOW_LIST("Cmd-5"),
+  GO_TODAY("Cmd-T"),
+  GO_BACK("Cmd-Alt-Left"),
+  GO_FORWARD("Cmd-Alt-Right"),
+  TOGGLE_SIDEBAR("Cmd-Alt-S"),
+  TOGGLE_INSPECTOR("Cmd-Alt-I"),
+
+  MINIMIZE("Cmd-M"),
+  FULL_SCREEN("Ctrl-Cmd-F");
+
+  private final String defaultShortcut;
+
+  CommandId(String defaultShortcut) {
+    this.defaultShortcut = defaultShortcut;
+  }
+
+  /** Returns the name in the preferences, such as {@code mark-done}. */
+  public String action() {
+    return name().toLowerCase(Locale.ROOT).replace('_', '-');
+  }
+
+  /** Returns the key of the name shown to the user. */
+  public String messageKey() {
+    return "command." + action();
+  }
+
+  /** Returns the shortcut that applies when the preferences give none. */
+  public String defaultShortcut() {
+    return defaultShortcut;
+  }
+
+  /** Returns the command that a name of the preferences designates. */
+  public static Optional<CommandId> of(String action) {
+    return Stream.of(values()).filter(id -> id.action().equals(action)).findFirst();
+  }
+}

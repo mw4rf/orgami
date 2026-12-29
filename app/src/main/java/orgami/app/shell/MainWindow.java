@@ -1,34 +1,50 @@
 package orgami.app.shell;
 
-import java.util.Locale;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.control.Menu;
-import javafx.scene.control.MenuBar;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.SplitPane;
+import javafx.scene.control.Button;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HeaderBar;
-import javafx.scene.layout.HeaderDragType;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import orgami.app.command.Command;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.MessagePane;
+import orgami.app.controls.ThreePanes;
+import orgami.app.i18n.Messages;
 import orgami.app.platform.SystemMenu;
+import orgami.app.theme.Theme;
+import orgami.engine.preferences.InterfacePreferences;
 
-/** The main window: navigation, content and detail panes, with placeholder content. */
-final class MainWindow {
-  private static final String TITLE = "orgami";
-
+/**
+ * The main window: menu bar, header, three panes and status bar (plan/UI.md §3). It starts empty
+ * and complete, without a workspace; others then put their views in its panes. Used on the JavaFX
+ * Application Thread.
+ */
+public final class MainWindow {
   private final Stage stage = new Stage();
   private final Scene scene;
+  private final BorderPane root = new BorderPane();
+  private final ThreePanes panes;
+  private final WindowHeader header;
+  private final StatusBar status;
+  private final Commands commands;
+  private final Messages messages;
 
-  /** Builds the window without showing it. Runs on the JavaFX Application Thread. */
-  MainWindow(StageStyle requestedStyle, SystemMenu systemMenu) {
+  /** Builds the window without showing it. */
+  public MainWindow(
+      StageStyle requestedStyle,
+      SystemMenu systemMenu,
+      InterfacePreferences preferences,
+      Messages messages,
+      Commands commands,
+      WindowState state) {
+    this.messages = messages;
+    this.commands = commands;
     // JavaFX would downgrade an unsupported style silently and leave our header bar in place.
     StageStyle style =
         requestedStyle == StageStyle.EXTENDED
@@ -36,73 +52,99 @@ final class MainWindow {
             ? StageStyle.DECORATED
             : requestedStyle;
 
-    VBox top = new VBox(menuBar(systemMenu));
-    if (style == StageStyle.EXTENDED) {
-      top.getChildren().addFirst(headerBar());
-    }
-    BorderPane root = new BorderPane(panes());
-    root.setTop(top);
+    header = new WindowHeader(commands, messages);
+    panes =
+        new ThreePanes(
+            messages.text("window.sidebar-width"), messages.text("window.inspector-width"));
+    panes.layoutProperty().set(state.panes());
+    status = new StatusBar(messages);
+    scene = new Scene(root, state.width(), state.height());
+    root.setTop(
+        new VBox(
+            MenuBars.of(commands, messages, systemMenu, scene),
+            style == StageStyle.EXTENDED ? header.inTitleBar() : header));
+    root.setCenter(panes);
+    root.setBottom(status);
+    Theme.apply(scene, preferences);
 
-    scene = new Scene(root, 1200, 760);
-    // The scene preference follows the system unless it is overridden.
-    scene.getPreferences().colorSchemeProperty().subscribe(scheme -> apply(Theme.of(scheme)));
+    implementCommands();
+    showNoWorkspace();
 
     stage.initStyle(style);
-    stage.setTitle(TITLE);
-    stage.setMinWidth(640);
-    stage.setMinHeight(400);
+    stage.setTitle(messages.text("app.name"));
+    stage.setMinWidth(WindowState.MIN_WIDTH);
+    stage.setMinHeight(WindowState.MIN_HEIGHT);
     stage.setScene(scene);
+    stage.setFullScreen(state.fullScreen());
+    // Escape closes popovers and leaves fields; only the command leaves the full screen.
+    stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
+    stage.setFullScreenExitHint("");
+    // Else the first control has the focus ring before a key is pressed.
+    root.requestFocus();
   }
 
-  Stage stage() {
+  public Stage stage() {
     return stage;
   }
 
-  private void apply(Theme theme) {
-    scene.getStylesheets().setAll(theme.url());
+  public Commands commands() {
+    return commands;
   }
 
-  private static HeaderBar headerBar() {
-    Label title = new Label(TITLE);
-    HeaderBar.setDragType(title, HeaderDragType.DRAGGABLE);
-    HeaderBar headerBar = new HeaderBar(null, title, null);
-    headerBar.getStyleClass().add("header-bar");
-    return headerBar;
+  /** Returns what to give to the next window to make it look like this one. */
+  public WindowState state() {
+    return new WindowState(
+        scene.getWidth(), scene.getHeight(), stage.isFullScreen(), panes.layoutProperty().get());
   }
 
-  private MenuBar menuBar(SystemMenu systemMenu) {
-    MenuItem close = new MenuItem("Close Window");
-    close.setAccelerator(KeyCombination.valueOf("Shortcut+W"));
-    close.setOnAction(event -> stage.close());
-    Menu file = new Menu("File", null, close);
-    if (!systemMenu.providesQuit()) {
-      MenuItem quit = new MenuItem("Quit");
-      quit.setAccelerator(KeyCombination.valueOf("Shortcut+Q"));
-      quit.setOnAction(event -> Platform.exit());
-      file.getItems().add(quit);
-    }
-    MenuBar menuBar = new MenuBar(file);
-    // Ignored on systems without a system menu bar.
-    menuBar.setUseSystemMenuBar(true);
-    return menuBar;
+  /**
+   * Shows a view in the middle pane.
+   *
+   * @param kind the command that shows this kind of view, marked in the header
+   */
+  public void showContent(String title, CommandId kind, Node content) {
+    header.titleProperty().set(title);
+    header.select(kind);
+    panes.setContent(content);
   }
 
-  private static SplitPane panes() {
-    Node navigation = pane("Navigation", 160);
-    Node content = pane("Content", 280);
-    Node detail = pane("Detail", 180);
-    SplitPane panes = new SplitPane(navigation, content, detail);
-    panes.setDividerPositions(0.2, 0.76);
-    // Resizing the window resizes the content; the side panes keep their width.
-    SplitPane.setResizableWithParent(navigation, false);
-    SplitPane.setResizableWithParent(detail, false);
-    return panes;
+  public void showSidebar(Node sidebar) {
+    panes.setSidebar(sidebar);
   }
 
-  private static Node pane(String name, double minWidth) {
-    StackPane pane = new StackPane(new Label(name));
-    pane.getStyleClass().add(name.toLowerCase(Locale.ROOT) + "-pane");
-    pane.setMinWidth(minWidth);
-    return pane;
+  public void showInspector(Node inspector) {
+    panes.setInspector(inspector);
+  }
+
+  public void showStatus(WindowStatus value) {
+    status.show(value);
+  }
+
+  /** Shows the window without workspace. */
+  private void showNoWorkspace() {
+    Command choose = commands.get(CommandId.CHOOSE_WORKSPACE);
+    Button button = new Button(choose.title());
+    button.getStyleClass().add("primary-button");
+    button.disableProperty().bind(choose.disabled());
+    button.setOnAction(event -> choose.run());
+    header.titleProperty().set("");
+    header.select(null);
+    panes.setContent(
+        new MessagePane(
+            messages.text("empty.workspace.title"), messages.text("empty.workspace.text"), button));
+    panes.setSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
+    panes.setInspector(new MessagePane(messages.text("empty.inspector.title"), ""));
+    status.show(WindowStatus.START);
+  }
+
+  private void implementCommands() {
+    commands.on(CommandId.CLOSE_WINDOW, stage::close);
+    commands.on(CommandId.QUIT, Platform::exit);
+    commands.on(
+        CommandId.MINIMIZE, () -> stage.setIconified(true), stage.fullScreenProperty().not());
+    commands.on(CommandId.FULL_SCREEN, () -> stage.setFullScreen(!stage.isFullScreen()));
+    commands.on(CommandId.TOGGLE_SIDEBAR, panes::toggleSidebar);
+    commands.on(CommandId.TOGGLE_INSPECTOR, panes::toggleInspector);
+    commands.on(CommandId.SEARCH, header.search()::requestFocus);
   }
 }

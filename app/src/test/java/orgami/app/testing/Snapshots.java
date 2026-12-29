@@ -2,7 +2,6 @@ package orgami.app.testing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -16,6 +15,8 @@ import javafx.scene.Scene;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.stage.Stage;
+import orgami.app.theme.Theme;
+import orgami.engine.preferences.InterfacePreferences;
 
 /**
  * Renders the interface to PNG files, in light and in dark appearance, without showing it. The
@@ -28,7 +29,7 @@ import javafx.stage.Stage;
  * Snapshots.save("main-window", HeadlessFx.call(stage::getScene));
  * }</pre>
  *
- * <p>For a component on its own, which gets the stylesheets of the application:
+ * <p>For a component on its own, which gets the stylesheet of the application:
  *
  * <pre>{@code
  * Scene scene = Snapshots.show(HeadlessFx.call(() -> new MonthView(model)), 800, 600);
@@ -61,17 +62,14 @@ public final class Snapshots {
   public record Images(Path light, Path dark) {}
 
   /**
-   * Shows a component on the headless screen, in a scene that takes the stylesheets of the
+   * Shows a component on the headless screen, in a scene that takes the stylesheet of the
    * application and follows the colour scheme as its main window does.
    */
   public static Scene show(Parent component, double width, double height) {
     Stage stage =
         HeadlessFx.call(() -> {
           Scene scene = new Scene(component, width, height);
-          scene
-              .getPreferences()
-              .colorSchemeProperty()
-              .subscribe(scheme -> scene.getStylesheets().setAll(stylesheet(scheme)));
+          Theme.apply(scene, InterfacePreferences.DEFAULTS);
           Stage window = new Stage();
           window.setScene(scene);
           return window;
@@ -156,15 +154,6 @@ public final class Snapshots {
       throw new IllegalArgumentException("Empty or outside the scene: " + node);
     }
     return new Rectangle2D(left, top, right - left, bottom - top);
-  }
-
-  private static String stylesheet(ColorScheme scheme) {
-    String path = "/orgami/app/shell/" + suffix(scheme) + ".css";
-    URL url = Snapshots.class.getResource(path);
-    if (url == null) {
-      throw new IllegalStateException("Missing stylesheet " + path);
-    }
-    return url.toExternalForm();
   }
 
   private static String suffix(ColorScheme scheme) {

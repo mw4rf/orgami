@@ -75,7 +75,7 @@ public final class TimeGridSpike {
 
   static String stylesheet(ColorScheme scheme) {
     String name = scheme == ColorScheme.DARK ? "dark" : "light";
-    URL url = TimeGridSpike.class.getResource("/orgami/app/shell/" + name + ".css");
+    URL url = TimeGridSpike.class.getResource("/orgami/app/spike/" + name + ".css");
     if (url == null) {
       throw new IllegalStateException("Missing stylesheet " + name);
     }

@@ -113,7 +113,7 @@ public final class NoteEditorSpike {
 
   private static String themeStyles(ColorScheme scheme) {
     return resource(
-        "/orgami/app/shell/" + (scheme == ColorScheme.DARK ? "dark" : "light") + ".css");
+        "/orgami/app/spike/" + (scheme == ColorScheme.DARK ? "dark" : "light") + ".css");
   }
 
   private static String resource(String path) {
