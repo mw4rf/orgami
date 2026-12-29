@@ -6,20 +6,51 @@ import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Container;
 import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.Entry;
 
 /**
  * A text between two headlines, on which the commands for lists work: an entry without its child
- * entries, or what is before the first headline.
- *
- * @param entry its place in {@code allEntries}; empty for the text before the first headline
+ * entries, or what is before the first headline. Immutable.
  */
-record Part(Document document, OptionalInt entry) {
+final class Part {
+  private final Document document;
+  private final OptionalInt entry;
+  private final Span span;
+  private final Optional<Container> section;
+
+  private Part(Document document, OptionalInt entry, Span span, Optional<Container> section) {
+    this.document = document;
+    this.entry = entry;
+    this.span = span;
+    this.section = section;
+  }
+
   static Part of(Document document, int entry) {
-    return new Part(document, OptionalInt.of(entry));
+    Entry node = document.allEntries().get(entry);
+    return new Part(
+        document, OptionalInt.of(entry), node.ownSpan(), node.section().map(Container.class::cast));
   }
 
   static Part beforeFirstHeadline(Document document) {
-    return new Part(document, OptionalInt.empty());
+    int start = document.byteOrderMark().isPresent() ? 1 : 0;
+    int end =
+        document.entries().isEmpty()
+            ? document.source().length()
+            : document.entries().getFirst().span().start();
+    return new Part(
+        document,
+        OptionalInt.empty(),
+        new Span(start, Math.max(start, end)),
+        document.zerothSection().map(Container.class::cast));
+  }
+
+  Document document() {
+    return document;
+  }
+
+  /** Returns its place in {@code allEntries}; empty for the text before the first headline. */
+  OptionalInt entry() {
+    return entry;
   }
 
   SourceText source() {
@@ -28,37 +59,26 @@ record Part(Document document, OptionalInt entry) {
 
   /** Returns the text with its headline; a byte order mark is left out. */
   Span span() {
-    if (entry.isPresent()) {
-      return document.allEntries().get(entry.getAsInt()).ownSpan();
-    }
-    int start = document.byteOrderMark().isPresent() ? 1 : 0;
-    int end =
-        document.entries().isEmpty()
-            ? source().length()
-            : document.entries().getFirst().span().start();
-    return new Span(start, Math.max(start, end));
+    return span;
   }
 
   /** Returns the elements: what follows the metadata of an entry. */
   Optional<Container> section() {
-    return entry.isPresent()
-        ? document.allEntries().get(entry.getAsInt()).section().map(Container.class::cast)
-        : document.zerothSection().map(Container.class::cast);
+    return section;
   }
 
   int firstLine() {
-    return source().positionAt(span().start()).line();
+    return source().positionAt(span.start()).line();
   }
 
   /** Returns the line after the last one. */
   int endLine() {
-    Span span = span();
     return span.isEmpty() ? firstLine() : source().positionAt(span.end() - 1).line() + 1;
   }
 
   /** Returns the offset of a line, after a byte order mark. */
   int lineStart(int line) {
-    return Math.max(source().lineStart(line), span().start());
+    return Math.max(source().lineStart(line), span.start());
   }
 
   /** Returns a line without its ending. */

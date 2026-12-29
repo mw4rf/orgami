@@ -30,8 +30,10 @@ final class EmacsList {
   /** A list, those nested in its items included, with every place where an item may end. */
   record Reading(List<Line> items, List<Ending> endings) {}
 
+  /** The start of the line of an item; whatever follows the blank is its text. */
   private static final Pattern ITEM =
-      Pattern.compile("[ \\t]*(?:[-+]|[0-9]+[.)]|(?<=[ \\t])\\*)(?:[ \\t].*|)", Pattern.DOTALL);
+      Pattern.compile("[ \\t]*(?:[-+]|[0-9]+[.)]|(?<=[ \\t])\\*)(?:[ \\t]|\\z)");
+
   private static final Pattern DRAWER_END =
       Pattern.compile("[ \\t]*:END:.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern BLOCK_BEGIN =
@@ -47,6 +49,10 @@ final class EmacsList {
 
   private final int first;
   private final List<String> lines = new ArrayList<>();
+
+  /** The place in each line of the first character that is no blank, or its length. */
+  private final List<Integer> starts = new ArrayList<>();
+
   private final List<Integer> columns = new ArrayList<>();
 
   EmacsList(Part part) {
@@ -58,19 +64,36 @@ final class EmacsList {
       while (at < text.length() && OrgCharacters.isBlank(text.charAt(at))) {
         at++;
       }
-      columns.add(DisplayWidth.column(text.substring(0, at)));
+      starts.add(at);
+      columns.add(column(text, at));
     }
+  }
+
+  /** Returns the column of a place in a line that has only blanks before it. */
+  static int column(String line, int start) {
+    return line.lastIndexOf('\t', start - 1) < 0
+        ? start
+        : DisplayWidth.column(line.substring(0, start));
   }
 
   /** The lines from {@code start} to before {@code end} in which a list is looked for. */
   private record Context(int start, int end, boolean literal, boolean enclosed) {}
 
+  /** Returns whether a line is one of a block or a drawer, which start with a certain sign. */
   private boolean is(Pattern pattern, int line) {
-    return pattern.matcher(lines.get(line)).matches();
+    String text = lines.get(line);
+    int start = starts.get(line);
+    return start < text.length()
+        && (text.charAt(start) == '#' || text.charAt(start) == ':')
+        && pattern.matcher(text).matches();
+  }
+
+  private boolean startsItem(int line) {
+    return ITEM.matcher(lines.get(line)).lookingAt();
   }
 
   private boolean isBlank(int line) {
-    return lines.get(line).chars().allMatch(c -> OrgCharacters.isBlank((char) c));
+    return starts.get(line) == lines.get(line).length();
   }
 
   private boolean isTwoBlanks(int line) {
@@ -142,7 +165,7 @@ final class EmacsList {
 
   /** Returns whether a line has the shape of an item, in a place where Org looks for some. */
   boolean isItem(int line) {
-    return is(ITEM, line - first) && !context(line - first).literal();
+    return startsItem(line - first) && !context(line - first).literal();
   }
 
   /** Returns the items of the list that has one on a line, those nested in others included. */
@@ -154,7 +177,7 @@ final class EmacsList {
   Reading read(int line) {
     int from = line - first;
     Context context = context(from);
-    if (context.literal() || !is(ITEM, from)) {
+    if (context.literal() || !startsItem(from)) {
       return new Reading(List.of(), List.of());
     }
     Deque<Ending> endings = new ArrayDeque<>();
@@ -164,7 +187,7 @@ final class EmacsList {
     int at = from;
     while (true) {
       if (at <= context.start()) {
-        if (is(ITEM, at)) {
+        if (startsItem(at)) {
           top = at;
           found.push(at);
         }
@@ -173,7 +196,7 @@ final class EmacsList {
       if (isTwoBlanks(at)) {
         break;
       }
-      if (is(ITEM, at)) {
+      if (startsItem(at)) {
         found.push(at);
         endings.push(new Ending(columns.get(at), at + first, false));
         if (columns.get(at) < least) {
@@ -200,7 +223,7 @@ final class EmacsList {
     List<Ending> places = new ArrayList<>(endings);
     at = from + 1;
     while (at < context.end() && !isTwoBlanks(at)) {
-      if (is(ITEM, at)) {
+      if (startsItem(at)) {
         items.add(at);
         places.add(new Ending(columns.get(at), at + first, false));
       } else if (!isBlank(at)) {
@@ -244,7 +267,7 @@ final class EmacsList {
     int at = from;
     int least = Integer.MAX_VALUE;
     if (!after) {
-      if (is(ITEM, at)) {
+      if (startsItem(at)) {
         return OptionalInt.of(line);
       }
       if (!isBlank(at)) {
@@ -266,7 +289,7 @@ final class EmacsList {
     }
     while (true) {
       boolean blank = at == lines.size() || isBlank(at);
-      if (!blank && is(ITEM, at) && columns.get(at) < least) {
+      if (!blank && startsItem(at) && columns.get(at) < least) {
         return OptionalInt.of(at + first);
       }
       if (at <= context.start() || blank && isTwoEnded(at, ended)) {
@@ -333,17 +356,12 @@ final class EmacsList {
       } else if (column > levels.peek().column()) {
         levels.push(new Level(column, items.get(i - 1).line()));
       } else if (column < levels.peek().column()) {
-        if (levels.stream().anyMatch(level -> level.column() == column)) {
-          while (levels.peek().column() != column) {
-            levels.pop();
-          }
-        } else {
-          while (!levels.isEmpty() && levels.peek().column() > column) {
-            levels.pop();
-          }
-          if (levels.isEmpty()) {
-            levels.push(new Level(column, -1));
-          }
+        // Each level is to the right of those under it in the stack.
+        while (!levels.isEmpty() && levels.peek().column() > column) {
+          levels.pop();
+        }
+        if (levels.isEmpty()) {
+          levels.push(new Level(column, -1));
         }
       }
       parents.add(levels.peek().origin());

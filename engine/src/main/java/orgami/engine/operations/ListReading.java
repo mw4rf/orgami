@@ -75,24 +75,23 @@ public record ListReading(List<Item> items, List<Ending> endings) {
   public static Optional<ListReading> of(Document document, int offset) {
     Part part = partAt(document, offset);
     int line = document.source().positionAt(offset).line();
-    EmacsList reader = new EmacsList(part);
-    if (Checklists.of(part).itemAt(line).filter(item -> isSure(part, reader, item)).isEmpty()) {
+    Checklists lists = Checklists.of(part);
+    Optional<Checklists.Item> item = lists.itemAt(line);
+    if (item.isEmpty()) {
       return Optional.empty();
     }
-    EmacsList.Reading reading = reader.read(line);
+    EmacsList.Reading reading = new EmacsList(part).read(line);
+    if (!lists.isReadAs(reading.items(), item.get()) || ToggleCheckbox.hasLatexAbove(part, line)) {
+      return Optional.empty();
+    }
     return Optional.of(
         new ListReading(
             reading.items().stream()
-                .map(item -> new Item(part.lineStart(item.line()), item.column()))
+                .map(one -> new Item(part.lineStart(one.line()), one.column()))
                 .toList(),
             reading.endings().stream()
                 .map(end -> new Ending(end.column(), offset(document.source(), end)))
                 .toList()));
-  }
-
-  private static boolean isSure(Part part, EmacsList reader, Checklists.Item item) {
-    return Checklists.of(part).isReadBy(reader, item)
-        && !ToggleCheckbox.hasLatexAbove(part, item.line());
   }
 
   private static int offset(SourceText source, EmacsList.Ending ending) {

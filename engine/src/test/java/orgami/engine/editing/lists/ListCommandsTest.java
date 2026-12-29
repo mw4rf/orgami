@@ -1,5 +1,6 @@
 package orgami.engine.editing.lists;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.editing.lists.ListRefusal.ByCommand;
 import orgami.engine.editing.lists.ListRefusal.ByOperation;
+import orgami.engine.operations.ListReading;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.ToggleCheckbox.Change;
 import orgami.engine.preferences.Preferences;
@@ -211,5 +213,14 @@ class ListCommandsTest {
     assertFalse(
         ListCommands.moveItemDown(input("- secret|\n- other\n")).toString().contains("secret"));
     assertTrue(input.toString().contains("9"));
+  }
+
+  /**
+   * An item to the left of the first one starts a level, and one farther to the right is under it.
+   */
+  @Test
+  void parentsWhereTheFirstItemIsNotTheLeftmost() {
+    assertArrayEquals(
+        new int[] {-1, 0, -1, 2, -1, -1}, ListReading.parents(new int[] {4, 6, 1, 3, 2, 1}));
   }
 }

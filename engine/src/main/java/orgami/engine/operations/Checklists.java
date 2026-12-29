@@ -2,6 +2,7 @@ package orgami.engine.operations;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
@@ -72,7 +73,9 @@ final class Checklists {
       this.outermost = outermost;
       int start = node.span().start();
       this.line = source.positionAt(start).line();
-      this.column = DisplayWidth.column(source.text().substring(start, node.bullet().start()));
+      this.column =
+          EmacsList.column(
+              source.text(new Span(start, node.bullet().end())), node.bullet().start() - start);
       this.counterEnd = node.counter().map(Span::end).orElse(node.bullet().end());
       this.box = box(source, line, counterEnd);
       this.before = box.map(span -> source.charAt(span.start() + 1)).orElse(NONE);
@@ -127,7 +130,10 @@ final class Checklists {
 
   private final Part part;
   private final List<Item> items = new ArrayList<>();
+
+  /** Filled when it is asked for the first time. */
   private final Map<ListItem, Item> byNode = new IdentityHashMap<>();
+
   private final List<List<Item>> structures = new ArrayList<>();
   private boolean listsTouch;
 
@@ -143,14 +149,18 @@ final class Checklists {
 
   private final class Reader implements NodeVisitor {
     private final Deque<Container> open = new ArrayDeque<>();
+
+    /** The open items, the innermost one first. */
+    private final Deque<Item> above = new ArrayDeque<>();
+
     private final Deque<PlainList> lists = new ArrayDeque<>();
     private final Deque<Integer> numbers = new ArrayDeque<>();
 
     @Override
     public boolean enter(Node node) {
       if (node instanceof PlainList list) {
-        if (open.peek() instanceof ListItem above) {
-          numbers.push(byNode.get(above).structure);
+        if (open.peek() instanceof ListItem) {
+          numbers.push(above.peek().structure);
         } else {
           numbers.push(structures.size());
           structures.add(new ArrayList<>());
@@ -168,7 +178,7 @@ final class Checklists {
     private void add(ListItem node) {
       // The list is on top; an item under it is the parent, unless a block is between them.
       Container list = open.pop();
-      Item parent = open.peek() instanceof ListItem above ? byNode.get(above) : null;
+      Item parent = open.peek() instanceof ListItem ? above.peek() : null;
       open.push(list);
       int structure = numbers.peek();
       Item item =
@@ -181,7 +191,7 @@ final class Checklists {
               lists.peek(),
               lists.peekLast());
       items.add(item);
-      byNode.put(node, item);
+      above.push(item);
       if (parent != null) {
         parent.children.add(item);
       }
@@ -194,6 +204,8 @@ final class Checklists {
       if (container instanceof PlainList) {
         lists.pop();
         numbers.pop();
+      } else if (container instanceof ListItem) {
+        above.pop();
       }
       List<? extends Node> children = container.children();
       for (int i = 0; i + 1 < children.size(); i++) {
@@ -223,6 +235,9 @@ final class Checklists {
   }
 
   Item item(ListItem node) {
+    if (byNode.isEmpty()) {
+      items.forEach(item -> byNode.put(item.node, item));
+    }
     return byNode.get(node);
   }
 
@@ -270,8 +285,12 @@ final class Checklists {
 
   /** Returns whether Org finds the same items and parents when it reads the list of an item. */
   boolean isReadBy(EmacsList reader, Item item) {
+    return isReadAs(reader.structure(item.line), item);
+  }
+
+  /** Returns the same for the items that Org finds. */
+  boolean isReadAs(List<EmacsList.Line> lines, Item item) {
     List<Item> structure = structure(item);
-    List<EmacsList.Line> lines = reader.structure(item.line);
     return lines.equals(
             structure.stream().map(one -> new EmacsList.Line(one.line, one.column)).toList())
         && parentLines(structure).equals(EmacsList.parents(lines));
@@ -315,15 +334,28 @@ final class Checklists {
    * them, and in an ordered list nothing is checked after an empty box.
    *
    * @param states the box of each item in text order, changed here
-   * @param parents the place of the item above each one, or -1
+   * @param parents the place of the item above each one, which comes before it, or -1
    * @return the place of the empty box because of which others were unchecked, if any
    */
   static OptionalInt agree(char[] states, int[] columns, int[] parents, boolean ordered) {
+    // The first item under each one, and the next one under the same.
+    int[] children = new int[states.length];
+    int[] next = new int[states.length];
+    Arrays.fill(children, -1);
+    for (int item = states.length - 1; item >= 0; item--) {
+      int parent = parents[item];
+      if (parent >= 0) {
+        next[item] = children[parent];
+        children[parent] = item;
+      } else {
+        next[item] = -1;
+      }
+    }
     IntStream.range(0, states.length)
         .boxed()
         .sorted(Comparator.comparingInt((Integer item) -> columns[item]).reversed())
         .filter(item -> states[item] != NONE)
-        .forEach(item -> follow(states, parents, item));
+        .forEach(item -> follow(states, children, next, item));
     if (!ordered) {
       return OptionalInt.empty();
     }
@@ -346,16 +378,14 @@ final class Checklists {
     return at;
   }
 
-  private static void follow(char[] states, int[] parents, int item) {
+  private static void follow(char[] states, int[] children, int[] next, int item) {
     boolean empty = false;
     boolean checked = false;
     boolean partial = false;
-    for (int child = item + 1; child < states.length; child++) {
-      if (parents[child] == item) {
-        empty |= states[child] == EMPTY;
-        checked |= states[child] == CHECKED;
-        partial |= states[child] == PARTIAL;
-      }
+    for (int child = children[item]; child >= 0; child = next[child]) {
+      empty |= states[child] == EMPTY;
+      checked |= states[child] == CHECKED;
+      partial |= states[child] == PARTIAL;
     }
     if (partial || empty && checked) {
       states[item] = PARTIAL;
