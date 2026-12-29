@@ -301,6 +301,9 @@ no backup, no write.
   it has its own journal record. It never rides inside another operation's plan.
 - Keep a file open across transactions, or keep offsets across transactions.
 - Retry a refused write automatically.
+- Log or copy into the diagnostics any text of a file, title, tag, keyword, property, name
+  given in the preferences, path, or message of an exception. `orgami.store.Log` takes only
+  literals and `LogValue`s; `LogGuard` lists the reviewed uses of `LogValue.key` (M9-T09).
 
 Besides Org files, orgami writes only its own files: those of its data directory
 (`ApplicationFile`), and files it makes for other programs at a place the user chose, such

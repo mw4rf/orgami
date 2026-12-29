@@ -218,7 +218,7 @@ preferences.toml
 state.toml            window size and place, panes, sidebar groups, last view or file, recent capture places; safe to delete
 backups/              vault (SAFETY §8)
 journal/              append-only segments
-logs/                 no file content
+logs/                 orgami.log, then orgami.1.log to orgami.4.log; no file content
 ```
 
 Nothing is written next to the Org files except the transient temp file of a transaction,
@@ -232,6 +232,17 @@ of the content>.bak`; the sequence orders backups even if the clock goes back. J
 payload, and the payload (version, type, transaction, time; a `begin` adds operation, path,
 both fingerprints and the inverse edits). A new segment starts with each session and after
 1 MiB; nothing is appended after a torn record.
+
+Log (M9-T09). `orgami.store.LogFile` appends whole lines through `FileOps`, on the thread
+`orgami-log`. Before a line would make `orgami.log` larger than 1 MB, each file takes the
+next name and the fifth is replaced. The log is not flushed to the drive. A failure is said
+once on the console and stops nothing. Lines come from `orgami.store.Log`: a literal message
+and `LogValue`s. A path is only shown as the first 12 hexadecimal digits of the SHA-256 that
+names its backup folder; whoever can guess the path can confirm it. An exception that nobody
+catches is logged with its classes and places in the program, not its message; the console
+gets all of it. The log never uses standard output, which the start checks and the
+measurement read. An entry is one line of at most 8,000 characters: a longer one is cut
+between two characters, and a line break is written as a space.
 
 ## 10. Error handling
 

@@ -128,8 +128,9 @@ Open questions / proposed plan edits
 - Decisions: a decision that constrains future work is recorded in `plan/DECISIONS.md` as
   `DEC-NNN` in the same commit as the code that depends on it.
 - Tests are written with the change. A bug fix starts with a failing test.
-- Logging uses `System.Logger`. Log messages never contain Org file content: only paths,
-  offsets, counts, hashes and operation names.
+- Logging uses `orgami.store.Log`: a literal message and `LogValue`s. Log messages never
+  contain Org file content, a path or the message of an exception: only codes, offsets,
+  counts, durations, classes, hashes and operation names.
 - Public API of `org-core`, `store` and `engine` carries Javadoc stating invariants.
 
 ## 5. Definition of done

@@ -195,8 +195,10 @@ Open points:
 - Three patterns of A3 have no sample of their own (`Lookup#defineHiddenClass*`,
   `defineClass`, `unreflect*`): removing one fails no test.
 
-Not automated: no logging call whose arguments are document text (convention: document text
-types do not implement `toString` with content).
+Automated (M9-T09): `LogGuard` checks that every log line is a literal with typed values, and
+`LogContentTest` and `DiagnosticActionsTest` look for the words of a marked workspace and of
+the second sample in the log and in the diagnostics. Not automated: what is printed to the
+console without the log, and what a reviewed `LogValue.key` holds at run time.
 
 ## 8. UI tests
 

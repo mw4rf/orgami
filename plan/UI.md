@@ -444,8 +444,14 @@ A move by keys in the time grid is written when Alt is released; Escape cancels 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
 `show-week`). A shortcut needs a modifier unless it is a function key. `add-note`,
 `mark-done-stop-repeating`, `clock-in`, `clock-out`, `clock-cancel`,
-`remove-scheduled` and `remove-deadline` have no default shortcut; neither have `sync`,
-`show-sync-log` and `export-calendar`, which exist only while their preference is on.
+`remove-scheduled`, `remove-deadline` and `copy-diagnostics` have no default shortcut;
+neither have `sync`, `show-sync-log` and `export-calendar`, which exist only while their
+preference is on.
+
+Help > Copy Diagnostics puts plain English text on the clipboard and says so in the status
+bar: versions, language and theme, which sections of the preferences differ from the
+defaults, counts, the last 50 refusals and failures, the last synchronisations and the last
+200 lines of the log. Nothing is sent.
 
 ## 13. Presence while running (DEC-033)
 
