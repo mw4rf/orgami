@@ -160,7 +160,8 @@ class PreferencesReaderTest {
                 0,
                 24,
                 5,
-                EnumSet.of(LogRecordKind.CLOSED, LogRecordKind.STATE)),
+                EnumSet.of(LogRecordKind.CLOSED, LogRecordKind.STATE),
+                AgendaPreferences.ColorBy.TAG),
             List.of(
                 new ViewPreferences(
                     "Plants",

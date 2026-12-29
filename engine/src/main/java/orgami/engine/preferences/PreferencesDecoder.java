@@ -381,7 +381,8 @@ final class PreferencesDecoder {
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),
             in.whole("day_end_hour", defaults.dayEndHour(), 1, 24),
             in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440),
-            Set.copyOf(in.words("log_mode", LogRecordKind.values())));
+            Set.copyOf(in.words("log_mode", LogRecordKind.values())),
+            in.word("color_by", defaults.colorBy(), AgendaPreferences.ColorBy.values()));
     if (read.dayStartHour() >= read.dayEndHour()) {
       in.error(
           in.has("day_end_hour") ? "day_end_hour" : "day_start_hour",

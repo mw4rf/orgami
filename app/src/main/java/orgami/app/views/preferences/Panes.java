@@ -406,6 +406,11 @@ enum Panes {
             Field.flag("agenda.skip_scheduled_if_done", defaults.skipScheduledIfDone()),
             Field.flag("agenda.skip_deadline_if_done", defaults.skipDeadlineIfDone()),
             Field.flag("agenda.skip_timestamp_if_done", defaults.skipTimestampIfDone()),
+            Field.choice(
+                "agenda.color_by",
+                "color-by",
+                AgendaPreferences.ColorBy.values(),
+                defaults.colorBy()),
             Field.of(
                 "agenda.log_mode",
                 new Field.Checks("log-mode", Field.words(LogRecordKind.values())),

@@ -247,7 +247,7 @@ public final class CalendarPage {
       period = Period.of(Kind.WEEK, date, state.preferences().agenda().weekStart());
     }
     Period wanted = period;
-    EntryColors colors = EntryColors.byCategory();
+    EntryColors colors = EntryColors.of(state.preferences());
     status.set(Status.LOADING);
     if (pane.getChildren().isEmpty()) {
       put(new MessagePane(messages.text("list.loading"), ""));

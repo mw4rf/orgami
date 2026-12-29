@@ -95,6 +95,7 @@ day_start_hour = 0
 day_end_hour = 24
 default_event_minutes = 5
 log_mode = ["closed", "state"]
+color_by = "tag"
 
 [[view]]
 name = "Plants"

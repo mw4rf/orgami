@@ -71,6 +71,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
 import orgami.app.work.Background;
+import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
 
@@ -774,6 +775,27 @@ class CalendarWindowTest {
     files.refresh(session, file);
     HeadlessFx.waitUntil("day", () -> current().equals("1"));
     assertEquals(List.of("Run"), selected());
+  }
+
+  /** The colours are those of the preferences, also of those that change now. */
+  @ParameterizedTest
+  @CsvSource({"SHOW_WEEK, 'Week 9, February 2024'", "SHOW_MONTH, February 2024"})
+  void anEntryHasTheColourThatThePreferencesSay(CommandId view, String title) {
+    String colors = "\ntodo.keyword.TODO.color = \"pink\"\ntags.color.water = \"teal\"\n";
+    open(
+        "* TODO Walk :water:\nSCHEDULED: <2024-02-29 Thu 10:00-11:00>\n",
+        "agenda.color_by = \"keyword\"" + colors);
+    run(view);
+    awaitCalendar(title);
+    assertTrue(chip("Walk").getStyleClass().contains("tint-pink"));
+
+    settings("agenda.color_by = \"tag\"" + colors);
+    session.refresh();
+    TestWorkspace.await(
+        session, state -> state.preferences().agenda().colorBy() == AgendaPreferences.ColorBy.TAG);
+    HeadlessFx.waitUntil("tag", () -> calendar().selectedNode().lookupAll(".tint-teal").size() > 0);
+    assertTrue(chip("Walk").getStyleClass().contains("tint-teal"));
+    assertEquals(title, title());
   }
 
   /** What is in sight stays until the rest is there, and only the last wish counts. */

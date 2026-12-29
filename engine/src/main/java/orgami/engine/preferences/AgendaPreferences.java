@@ -17,6 +17,7 @@ import java.util.Set;
  * @param defaultEventMinutes displayed length of a time without range
  * @param logMode the records listed with the dates, as {@code org-agenda-log-mode-items} when log
  *     mode is on; none when it is off, as Org starts
+ * @param colorBy what gives an entry its colour in the calendar
  */
 public record AgendaPreferences(
     int deadlineWarningDays,
@@ -28,10 +29,21 @@ public record AgendaPreferences(
     int dayStartHour,
     int dayEndHour,
     int defaultEventMinutes,
-    Set<LogRecordKind> logMode) {
+    Set<LogRecordKind> logMode,
+    ColorBy colorBy) {
   public static final AgendaPreferences DEFAULTS =
       new AgendaPreferences(
-          14, false, false, false, DayOfWeek.MONDAY, NamedSpan.WEEK, 7, 20, 60, Set.of());
+          14,
+          false,
+          false,
+          false,
+          DayOfWeek.MONDAY,
+          NamedSpan.WEEK,
+          7,
+          20,
+          60,
+          Set.of(),
+          ColorBy.CATEGORY);
 
   public AgendaPreferences {
     logMode = Set.copyOf(logMode);
@@ -49,7 +61,26 @@ public record AgendaPreferences(
         dayStartHour,
         dayEndHour,
         defaultEventMinutes,
-        kinds);
+        kinds,
+        colorBy);
+  }
+
+  /** What gives an entry its colour in the calendar. */
+  public enum ColorBy implements PreferenceWord {
+    CATEGORY("category"),
+    KEYWORD("keyword"),
+    TAG("tag");
+
+    private final String word;
+
+    ColorBy(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
   }
 
   /** The period an agenda shows. */

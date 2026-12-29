@@ -65,6 +65,7 @@ agenda.default_span = "x"           | 1:23: agenda.default_span: expected "day",
 view = [{ name = "V", block = [{ query = "q", group_by = "x" }] }] | 1:58: view[0].block[0].group_by: expected "day", "month", "category", "keyword", "tag", "parent", "file", "none" or "property:KEY", found the text "x"
 view = [{ name = "V", block = [{ query = "q", group_by = "property:" }] }] | 1:58: view[0].block[0].group_by: expected "day", "month", "category", "keyword", "tag", "parent", "file", "none" or "property:KEY", found the text "property:"
 view = [{ name = "V", block = [{ agenda = "x" }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found the text "x"
+agenda.color_by = "x"               | 1:19: agenda.color_by: expected "category", "keyword" or "tag", found the text "x"
 agenda.log_mode = ["clock", "x"]    | 1:29: agenda.log_mode[1]: expected "closed", "clock" or "state", found the text "x"
 capture.position = "x"              | 1:20: capture.position: expected "first-child", "last-child", "by-date-desc" or "ask", found the text "x"
 notes.daily.mode = "x"              | 1:20: notes.daily.mode: expected "file-per-day", "datetree" or "off", found the text "x"
