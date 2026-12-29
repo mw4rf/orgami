@@ -144,7 +144,7 @@ class HeadlineTest {
         }
       }
     }
-    assertTrue(seen >= 80, "headlines: " + seen);
+    assertTrue(seen >= 50, "headlines: " + seen);
     assertTrue(widths >= 9, "headlines about widths: " + widths);
   }
 

@@ -100,11 +100,31 @@ class PlanningAndLogTest {
         .flatMap(one -> tests(CASES.get(one.getKey()), one.getValue()));
   }
 
+  private static final List<String> NOTES =
+      List.of(
+          "note-adapt-indentation",
+          "note-before-other-drawer",
+          "note-body-records-oldest-first",
+          "note-cancelled",
+          "note-comment-line",
+          "note-crlf",
+          "note-empty",
+          "note-existing",
+          "note-existing-clock",
+          "note-existing-clock-oldest-first",
+          "note-existing-indented",
+          "note-existing-lower-case",
+          "note-existing-oldest-first",
+          "note-headline-like-line",
+          "note-lines",
+          "note-new",
+          "note-no-final-newline",
+          "note-two-logbooks");
+
   @TestFactory
   Stream<DynamicTest> writesNotesAsEmacs() {
-    return CASES.values().stream()
-        .filter(one -> one.feature().equals("F15"))
-        .filter(one -> !OperationRegistry.DEVIATIONS.containsKey(one.name()))
+    return NOTES.stream()
+        .map(CASES::get)
         .flatMap(one -> tests(one, new Noted(one.steps().getFirst().note())));
   }
 
