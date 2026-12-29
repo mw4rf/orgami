@@ -203,7 +203,8 @@ public final class Session implements AutoCloseable {
                 opened.detector.rescan();
               }
             }
-          });
+          },
+          () -> clock().instant());
 
   private final Synchronisation synchronisation;
   private final CompletableFuture<Void> closed = new CompletableFuture<>();

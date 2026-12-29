@@ -1,0 +1,188 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState;
+import orgami.app.testing.EventfulSession;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.SampleWords;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.work.Background;
+import orgami.engine.preferences.InterfacePreferences;
+
+/** The diagnostics on the clipboard, which is that of the headless platform. */
+@ExtendWith(HeadlessFx.class)
+class DiagnosticActionsTest {
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private EventfulSession eventful;
+  private MainWindow window;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    eventful = new EventfulSession(files);
+  }
+
+  @AfterEach
+  void close() {
+    HeadlessFx.run(() -> {
+      Clipboard.getSystemClipboard().setContent(new ClipboardContent());
+      if (window != null) {
+        window.stage().close();
+      }
+    });
+    files.close();
+    eventful.close();
+  }
+
+  private void show(Session session, Messages messages) {
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> true,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              WindowState.DEFAULT);
+      new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+      window.stage().show();
+    });
+  }
+
+  private String copied(String said) {
+    HeadlessFx.run(() -> window.commands().get(CommandId.COPY_DIAGNOSTICS).run());
+    Scene scene = window.stage().getScene();
+    HeadlessFx.waitUntil(
+        "copied", () -> ((Label) scene.lookup(".diagnostics-status")).getText().equals(said));
+    return HeadlessFx.call(() -> Clipboard.getSystemClipboard().getString());
+  }
+
+  private static void assertHas(String text, String... lines) {
+    List<String> all = text.lines().toList();
+    for (String line : lines) {
+      assertTrue(all.contains(line), () -> "no line " + line + " in\n" + text);
+    }
+  }
+
+  @Test
+  void theTextOfAMarkedWorkspaceHasItsCountsAndNoMark() {
+    eventful.withMarkedWorkspace().run("zqx first", "ZQXDONE");
+    show(eventful.session(), Messages.load(Language.ENGLISH));
+    String text = copied("Diagnostics copied to the clipboard");
+
+    assertFalse(text.toLowerCase(Locale.ROOT).contains(EventfulSession.MARKER), text);
+    assertFalse(text.contains(directory.toString()), text);
+    SessionState state = HeadlessFx.call(() -> eventful.session().stateProperty().get());
+    assertHas(
+        text,
+        "language: english",
+        "files: 2",
+        // The three of the first file, the one that the conflict has added, and the other file.
+        "entries: 5",
+        "folders: 1",
+        "files.unreadable: 0",
+        "files.read-only: 0",
+        "files.in-conflict: 0",
+        "todo: changed sequences=1 keywords=2",
+        "property: changed properties=1",
+        "view: changed views=1",
+        "capture: changed position=FIRST_CHILD templates=1",
+        "git: changed enabled=true repository=SET commit_message=SET",
+        "emacs: default lock_files=WARN",
+        "editor: default keymap=MACOS");
+    long findings =
+        text.lines()
+            .filter(line -> line.startsWith("findings."))
+            .mapToLong(line -> Long.parseLong(line.substring(line.indexOf(": ") + 2)))
+            .sum();
+    assertTrue(findings > 0, text);
+    assertEquals(state.content().diagnostics().size(), findings);
+
+    String refusals = text.substring(text.indexOf("[refusals"), text.indexOf("[synchronisations]"));
+    for (String expected :
+        List.of(
+            " set-title: EntryNotResolved NOT_FOUND",
+            " set-title: ByPolicy test.held",
+            // A save of the note editor.
+            " edit-body: ByPolicy test.held",
+            " set-title: CHANGED_ON_DISK",
+            " ?: java.lang.IllegalStateException")) {
+      assertTrue(refusals.contains(expected), text);
+    }
+    assertEquals(5, refusals.lines().filter(line -> line.startsWith("20")).count(), text);
+    assertTrue(text.contains(": FAILED at status: GIT_NOT_FOUND"), text);
+    assertTrue(
+        text.substring(text.indexOf("[log]")).contains("refused, file untouched: ByPolicy"), text);
+  }
+
+  @Test
+  void theTextOfTheSecondSampleHasNoneOfItsNames() {
+    eventful.withSecondSample().run("Hedge trimmer cuts out", "MENDED");
+    show(eventful.session(), Messages.load(Language.ENGLISH));
+    String text = copied("Diagnostics copied to the clipboard");
+
+    SessionState state = HeadlessFx.call(() -> eventful.session().stateProperty().get());
+    assertEquals(Set.of(), SampleWords.in(text, SampleWords.of(state)));
+    assertFalse(text.contains(directory.toString()), text);
+    assertHas(
+        text,
+        "files: " + state.content().files().size(),
+        "entries: " + state.content().entryCount(),
+        "files.read-only.Archive: 1");
+  }
+
+  @Test
+  void theCommandIsInTheHelpMenuAndSpeaksFrench() {
+    Session session = files.session(Optional.empty());
+    show(session, Messages.load(Language.FRENCH));
+    HeadlessFx.run(() -> {
+      Menu help = ((MenuBar) window.stage().getScene().lookup(".menu-bar")).getMenus().getLast();
+      assertEquals("Aide", help.getText());
+      assertEquals(
+          List.of("Copier le diagnostic"),
+          help.getItems().stream().map(MenuItem::getText).toList());
+      assertEquals(Optional.empty(), window.commands().get(CommandId.COPY_DIAGNOSTICS).shortcut());
+    });
+    String text = copied("Diagnostic copié dans le presse-papiers");
+    assertHas(text, "language: french", "todo: default sequences=1 keywords=2", "files: 0");
+  }
+
+  /** Only the last ones are kept, however many there are. */
+  @Test
+  void theRefusalsAreFiftyAtMost() {
+    Session session = files.session(Optional.empty());
+    for (int i = 0; i < 60; i++) {
+      session.writer().submitPair(directory.resolve("a.org"), _ -> null, _ -> {});
+    }
+    HeadlessFx.waitUntil("refused", () -> session.writer().incidents().size() == 50);
+    assertEquals("NOT_TRIED CLOSED", session.writer().incidents().getLast().code().toString());
+  }
+}

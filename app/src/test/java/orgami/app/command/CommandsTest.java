@@ -40,6 +40,7 @@ class CommandsTest {
           || command.id() == CommandId.CLOCK_IN
           || command.id() == CommandId.CLOCK_OUT
           || command.id() == CommandId.CLOCK_CANCEL
+          || command.id() == CommandId.COPY_DIAGNOSTICS
           || command.id().isOptional()) {
         assertEquals(Optional.empty(), command.shortcut());
       } else {

@@ -286,6 +286,7 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
 
+    new DiagnosticActions(window, session, background, messages);
     new CalendarActions(window, session, messages, ready);
     new SyncActions(window, session, messages, ready);
     new ClockActions(

@@ -98,6 +98,7 @@ public final class LogFile implements Log.Sink, AutoCloseable {
    * Returns the last lines, the latest last, once those logged before are written. A file that
    * cannot be read counts as empty.
    */
+  @Override
   public CompletableFuture<List<String>> tail(int count) {
     try {
       return CompletableFuture.supplyAsync(() -> read(count), thread);

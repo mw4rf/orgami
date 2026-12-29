@@ -15,6 +15,7 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 import java.util.stream.Stream;
+import orgami.app.note.Passage;
 import orgami.app.session.CalendarOutcome;
 import orgami.app.session.Session;
 import orgami.app.write.Change;
@@ -181,6 +182,17 @@ public final class EventfulSession implements AutoCloseable {
     policy.set((_, _) ->
         new WritePolicy.Answer.Refuse(new WritePolicy.Reason("test.held", "held by zqxperson")));
     expect(false, submit(Change.title(entry(title), "zqx never")));
+    // As the note editor does.
+    Passage passage = Passage.section(entry(title));
+    expect(
+        false,
+        ask(answer ->
+            session
+                .writer()
+                .save(
+                    passage.path(),
+                    requests -> passage.request(requests, passage.text() + "zqx typed\n"),
+                    answer)));
     policy.set((_, _) ->
         new WritePolicy.Answer.Warn(new WritePolicy.Reason("test.open", "opened by zqxperson")));
     expect(true, submit(Change.property(entry(title), "Zqxkey", "zqx other")));

@@ -55,7 +55,9 @@ public enum CommandId {
   TOGGLE_INSPECTOR("Cmd-Alt-I"),
 
   MINIMIZE("Cmd-M"),
-  FULL_SCREEN("Ctrl-Cmd-F");
+  FULL_SCREEN("Ctrl-Cmd-F"),
+
+  COPY_DIAGNOSTICS("");
 
   private final String defaultShortcut;
 

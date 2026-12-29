@@ -1,0 +1,209 @@
+package orgami.app.model;
+
+import java.util.List;
+import java.util.stream.Stream;
+import orgami.app.model.DiagnosticFacts.Fact;
+import orgami.engine.preferences.Preferences;
+import orgami.store.LogValue;
+
+/**
+ * What the preferences are like, without what the user has written in them: whether each section is
+ * that of orgami, how many things it has, and the values that are words of orgami itself. Names,
+ * queries and texts are only counted; a path is there or not.
+ */
+public final class SettingsSummary {
+  private static final Preferences STANDARD = Preferences.DEFAULTS;
+
+  /**
+   * A section of the preferences.
+   *
+   * @param name as in the preferences file
+   */
+  public record Section(String name, boolean isDefault, List<Fact> facts) {
+    public Section {
+      facts = List.copyOf(facts);
+    }
+  }
+
+  private enum Given {
+    DEFAULT,
+    SET
+  }
+
+  private SettingsSummary() {}
+
+  /** Returns every section, in the order of {@link Preferences}. */
+  public static List<Section> of(Preferences given) {
+    return List.of(
+        section(
+            "workspace",
+            given.workspace(),
+            STANDARD.workspace(),
+            count("roots", given.workspace().roots()),
+            given("roots_path", given.workspace().roots(), STANDARD.workspace().roots()),
+            count("areas", given.workspace().areas()),
+            count("include", given.workspace().include()),
+            count("exclude", given.workspace().exclude()),
+            count("archives", given.workspace().archives())),
+        section(
+            "todo",
+            given.todo(),
+            STANDARD.todo(),
+            count("sequences", given.todo().sequences()),
+            Fact.of(
+                "keywords",
+                given.todo().sequences().stream()
+                    .mapToInt(sequence -> sequence.active().size() + sequence.done().size())
+                    .sum())),
+        section(
+            "tags",
+            given.tags(),
+            STANDARD.tags(),
+            Fact.of(
+                "tags",
+                Stream.concat(
+                        given.tags().persistent().stream(),
+                        given.tags().groups().stream().flatMap(group -> group.tags().stream()))
+                    .distinct()
+                    .count()),
+            count("groups", given.tags().groups()),
+            flag("inherit", given.tags().inherit())),
+        section("priorities", given.priorities(), STANDARD.priorities()),
+        section(
+            "log",
+            given.log(),
+            STANDARD.log(),
+            code("done", given.log().done()),
+            given("into_drawer", given.log().intoDrawer(), STANDARD.log().intoDrawer()),
+            code("reschedule", given.log().reschedule()),
+            code("redeadline", given.log().redeadline()),
+            code("repeat", given.log().repeat()),
+            flag("states_order_reversed", given.log().statesOrderReversed())),
+        section(
+            "format",
+            given.format(),
+            STANDARD.format(),
+            code("blank_before_new_entry", given.format().blankBeforeNewEntry()),
+            flag("adapt_indentation", given.format().adaptIndentation())),
+        section(
+            "ids",
+            given.ids(),
+            STANDARD.ids(),
+            code("ensure", given.ids().ensure()),
+            code("case", given.ids().letterCase()),
+            flag("link_with_id", given.ids().linkWithId())),
+        section(
+            "startup",
+            given.startup(),
+            STANDARD.startup(),
+            code("folded", given.startup().folded())),
+        section(
+            "property",
+            given.properties(),
+            STANDARD.properties(),
+            count("properties", given.properties())),
+        section(
+            "agenda",
+            given.agenda(),
+            STANDARD.agenda(),
+            flag("skip_scheduled_if_done", given.agenda().skipScheduledIfDone()),
+            flag("skip_deadline_if_done", given.agenda().skipDeadlineIfDone()),
+            flag("skip_timestamp_if_done", given.agenda().skipTimestampIfDone())),
+        section("view", given.views(), STANDARD.views(), count("views", given.views())),
+        section(
+            "capture",
+            given.capture(),
+            STANDARD.capture(),
+            code("position", given.capture().position()),
+            count("templates", given.capture().templates())),
+        section(
+            "refile",
+            given.refile(),
+            STANDARD.refile(),
+            count("targets", given.refile().targets())),
+        section(
+            "archive",
+            given.archive(),
+            STANDARD.archive(),
+            given("location", given.archive().location(), STANDARD.archive().location())),
+        section(
+            "notes",
+            given.notes(),
+            STANDARD.notes(),
+            count("roots", given.notes().roots()),
+            flag("file_id", given.notes().fileId()),
+            code("daily", given.notes().daily().mode())),
+        section(
+            "reminder",
+            given.reminders(),
+            STANDARD.reminders(),
+            count("reminders", given.reminders())),
+        section(
+            "git",
+            given.git(),
+            STANDARD.git(),
+            flag("enabled", given.git().enabled()),
+            given("repository", given.git().repository(), STANDARD.git().repository()),
+            given("commit_message", given.git().commitMessage(), STANDARD.git().commitMessage())),
+        section(
+            "ical",
+            given.ical(),
+            STANDARD.ical(),
+            flag("enabled", given.ical().enabled()),
+            given("output", given.ical().output(), STANDARD.ical().output()),
+            given("include", given.ical().include(), STANDARD.ical().include())),
+        section(
+            "safety", given.safety(), STANDARD.safety(), flag("dry_run", given.safety().dryRun())),
+        section(
+            "emacs",
+            given.emacs(),
+            STANDARD.emacs(),
+            code("lock_files", given.emacs().lockFiles())),
+        section(
+            "ui",
+            given.ui(),
+            STANDARD.ui(),
+            code("theme", given.ui().theme()),
+            given("user_stylesheet", given.ui().userStylesheet(), STANDARD.ui().userStylesheet()),
+            code("language", given.ui().language()),
+            code("density", given.ui().density()),
+            flag("menu_bar_item", given.ui().menuBarItem()),
+            given(
+                "global_capture_shortcut",
+                given.ui().globalCaptureShortcut(),
+                STANDARD.ui().globalCaptureShortcut())),
+        section(
+            "editor", given.editor(), STANDARD.editor(), code("keymap", given.editor().keymap())),
+        section(
+            "diagnostics",
+            given.diagnostics(),
+            STANDARD.diagnostics(),
+            count("not_keywords", given.diagnostics().notKeywords())),
+        section(
+            "shortcuts",
+            given.shortcuts(),
+            STANDARD.shortcuts(),
+            Fact.of("shortcuts", given.shortcuts().size())));
+  }
+
+  private static <T> Section section(String name, T given, T standard, Fact... facts) {
+    return new Section(name, given.equals(standard), List.of(facts));
+  }
+
+  private static Fact count(String name, List<?> things) {
+    return Fact.of(name, things.size());
+  }
+
+  private static Fact flag(String name, boolean value) {
+    return new Fact(name, LogValue.flag(value));
+  }
+
+  private static Fact code(String name, Enum<?> value) {
+    return new Fact(name, LogValue.code(value));
+  }
+
+  /** Says whether something was chosen, and never what. */
+  private static <T> Fact given(String name, T value, T standard) {
+    return code(name, value.equals(standard) ? Given.DEFAULT : Given.SET);
+  }
+}

@@ -32,6 +32,9 @@ class LogGuardTest {
           new Key("RefusalCodes.java", "reason.key()", "checked by WritePolicy; a constant"),
           new Key("RefusalCodes.java", "exception", "name of a class"),
           new Key("RefusalCodes.java", "reason.getClass().getSimpleName()", "name of a class"),
+          new Key("Incident.java", "finished.operation()", "name of an operation; a constant"),
+          new Key("Incident.java", "rehearsed.operation()", "name of an operation; a constant"),
+          new Key("Incident.java", "\"\"", "no operation"),
           new Key("GitProcess.java", "arguments.getFirst()", "command or option of git"));
 
   @TempDir private Path directory;

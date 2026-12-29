@@ -1,6 +1,7 @@
 package orgami.app.write;
 
 import java.nio.file.Path;
+import java.time.InstantSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -62,6 +63,8 @@ public final class Writer {
 
   /** Older writes can still be undone from their backups. */
   private static final int MAX_UNDO = 200;
+
+  private static final int MAX_INCIDENTS = 50;
 
   /** The part of the session that writes needs. */
   public interface Host {
@@ -125,6 +128,11 @@ public final class Writer {
   }
 
   private final Host host;
+  private final InstantSource clock;
+
+  /** The latest last. Guarded by itself, as both threads use it. */
+  private final Deque<Incident> incidents = new ArrayDeque<>();
+
   private final ReadOnlyObjectWrapper<Optional<String>> undoable =
       new ReadOnlyObjectWrapper<>(this, "undoable", Optional.empty());
   private final ReadOnlyObjectWrapper<Optional<String>> redoable =
@@ -170,8 +178,12 @@ public final class Writer {
   /** Undos and redos that wait: which write they are about is not known before the others end. */
   private final Deque<Runnable> afterwards = new ArrayDeque<>();
 
-  public Writer(Host host) {
+  /**
+   * @param clock says when something went wrong
+   */
+  public Writer(Host host, InstantSource clock) {
     this.host = host;
+    this.clock = clock;
   }
 
   // --- For the interface -----------------------------------------------------
@@ -194,6 +206,40 @@ public final class Writer {
   /** The name of the operation that {@link #redo} would make again; empty if there is none. */
   public ReadOnlyObjectProperty<Optional<String>> redoableProperty() {
     return redoable.getReadOnlyProperty();
+  }
+
+  /**
+   * What was refused or failed since the application started, the latest last; the oldest are
+   * forgotten. It is kept in memory only. For any thread.
+   */
+  public List<Incident> incidents() {
+    synchronized (incidents) {
+      return List.copyOf(incidents);
+    }
+  }
+
+  private void note(Outcome outcome) {
+    Incident.of(clock.instant(), outcome)
+        .ifPresent(incident -> {
+          synchronized (incidents) {
+            incidents.add(incident);
+            if (incidents.size() > MAX_INCIDENTS) {
+              incidents.remove();
+            }
+          }
+        });
+  }
+
+  private void note(PairOutcome outcome) {
+    switch (outcome) {
+      // The listener is told of each, and so are the incidents.
+      case PairOutcome.Made _ -> {}
+      case PairOutcome.NotMade(Outcome cause, _) -> note(cause);
+      case PairOutcome.HalfMade(Finished first, Optional<Finished> second) -> {
+        note(first);
+        second.ifPresent(this::note);
+      }
+    }
   }
 
   /** Makes a change. */
@@ -454,7 +500,8 @@ public final class Writer {
     });
   }
 
-  private static void answer(Consumer<PairOutcome> done, PairOutcome outcome) {
+  private void answer(Consumer<PairOutcome> done, PairOutcome outcome) {
+    note(outcome);
     Platform.runLater(() -> done.accept(outcome));
   }
 
@@ -796,8 +843,9 @@ public final class Writer {
     Platform.runLater(() -> listener.accept(outcome));
   }
 
-  /** Has the session look at what a change has left. */
+  /** Has the session look at what a change has left, and keeps what went wrong. */
   private void settle(Outcome outcome) {
+    note(outcome);
     if (outcome instanceof Finished finished) {
       host.catchUp();
       if (!finished.goesOn()) {
@@ -963,6 +1011,7 @@ public final class Writer {
                               new PairOutcome.HalfMade(
                                   undone(second, half.first()),
                                   half.second().map(result -> undone(first, result)));
+                          note(outcome);
                           Platform.runLater(() -> onHalfUndone.accept(outcome));
                         }
                       }

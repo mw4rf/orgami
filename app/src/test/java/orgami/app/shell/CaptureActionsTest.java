@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.InstantSource;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
@@ -100,7 +101,8 @@ class CaptureActionsTest {
 
               @Override
               public void rescan() {}
-            });
+            },
+            InstantSource.system());
     prepareWriter();
     HeadlessFx.run(() -> {
       window =

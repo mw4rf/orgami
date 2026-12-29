@@ -1,7 +1,9 @@
 package orgami.store;
 
 import java.lang.System.Logger.Level;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -22,6 +24,11 @@ public final class Log {
      * @param source name of the class that logs
      */
     void accept(Level level, String source, String message);
+
+    /** Returns the last lines that it still has, the latest last, away from the caller's thread. */
+    default CompletableFuture<List<String>> tail(int count) {
+      return CompletableFuture.completedFuture(List.of());
+    }
   }
 
   private static final AtomicReference<Optional<Sink>> SINK =
@@ -43,6 +50,13 @@ public final class Log {
   /** Sets where the lines go besides the console, in place of what was set before. */
   public static void sendTo(Optional<Sink> sink) {
     SINK.set(sink);
+  }
+
+  /** Returns the last lines that the sink still has, the latest last; none if there is no sink. */
+  public static CompletableFuture<List<String>> tail(int count) {
+    return SINK.get()
+        .map(sink -> sink.tail(count))
+        .orElseGet(() -> CompletableFuture.completedFuture(List.of()));
   }
 
   /** A defect. */
