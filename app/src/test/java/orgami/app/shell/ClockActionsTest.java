@@ -333,8 +333,8 @@ class ClockActionsTest {
   }
 
   private long running() {
-    return Stream.of(files.root().toFile().listFiles())
-        .flatMap(one -> files.read(one.toPath()).lines())
+    return files.orgFiles().stream()
+        .flatMap(one -> files.read(one).lines())
         .filter(line -> line.strip().matches("CLOCK: \\[[^]]*]"))
         .count();
   }

@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -104,6 +105,18 @@ public final class TestWorkspace implements AutoCloseable {
   public String read(Path file) {
     try {
       return Files.readString(file);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /**
+   * The Org files directly in {@link #root}. While the application writes, the folder also has a
+   * file of the write, which may be gone when it is read.
+   */
+  public List<Path> orgFiles() {
+    try (Stream<Path> all = Files.list(root())) {
+      return all.filter(file -> file.toString().endsWith(".org")).sorted().toList();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
