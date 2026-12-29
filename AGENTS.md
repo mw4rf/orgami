@@ -116,6 +116,7 @@ Open questions / proposed plan edits
   | `./og package` | app image with its AOT cache, started with and without it (PACKAGING.md) |
   | `./og package link` | link the app image and check its content without starting it (the only packaging command for agents) |
   | `./og package dmg [-Porgami.name=value...]` | the app image and its installer; signed for distribution and notarised only when the properties are given |
+  | `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory of the last app image, on generated files; opens many windows, owner only |
   | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
   | `./og corpus <dir> [--keywords 'A,B\|C,D'] [--preferences file.toml] [--today YYYY-MM-DD]` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
   | `./og apply <dir> <operation> <FILE:LINE \| id:ID \| FILE> [arguments] [--preferences FILE] [--now YYYY-MM-DDTHH:MM] [--write --data DIR] [--despite-lock] [--diff]` | what an operation would change in a directory of Org files; writes nothing without `--write`, prints no content without `--diff`, which is never used on real data in a transcript; `./og apply --help` lists the operations |

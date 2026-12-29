@@ -131,7 +131,14 @@ processes per condition, conditions alternating, files already in the file cache
 | Application image, with cache | 311.5 ms (300 to 320) |
 
 The display was off and the session locked during these runs: the owner reruns
-`./og package measure` with the display on, and those figures replace the table. The first
+`./og package measure` with the display on, and those figures replace the table. As built
+(M9-T04): each run is a new process, the conditions alternate, one run of each is discarded;
+figures are median (minimum to maximum). First frame: from process start to the first
+rendered frame of a start that opens a workspace (the baseline above is an empty window
+without a session, and is not comparable). Workspace loaded: from process start to the
+rendered first list. Memory: resident size given by `ps -o rss=`, 5 s after that; it
+includes pages shared with other processes. The build makes both workspaces: "Generated"
+has 200 files and 200,000 lines, "Sample" is that of the training run. The first
 start of a newly copied bundle takes about 0.8 s with the cache. M9 sets the final target.
 **Provisional** target: first frame under one second with the cache on Apple Silicon. The application also starts with an empty window immediately and
 loads the workspace in the background (`ARCHITECTURE.md` §6).

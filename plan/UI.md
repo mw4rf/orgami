@@ -167,6 +167,17 @@ Rules:
 - A repeat has a small sign and a paler bar, in the time grid and in the month, and its
   description names the date it repeats. A repeating deadline, which has no bar, has a
   dashed frame. Where a chip has not room for both, the keyword stays and the sign goes.
+- Timeline: a heading for each day that has entries, and for today; the heading of the
+  first day in sight stays at the top. A line has the time with its end, or "All day",
+  "Deadline" or "Closed", then the chip. Its lines and their order are those of the month.
+  It opens at today with 60 days on each side and asks for more near an end; where there is
+  nothing more it goes on only when the user does.
+- Timeline, keyboard: Up and Down by entry, Page Up and Down by page, Home and End to today,
+  then to the first and last day loaded (with Command, at once), Enter opens the entry.
+- Log overlay: off by default, one toggle for all the calendar views, independent of
+  `agenda.log_mode`. An entry is on the day of its `CLOSED` date, at its time or in the
+  all-day lane, with a check mark and a faint frame, and counts in the year. An entry
+  planned and closed on the same day is there twice, as in Org's log. It cannot be moved.
 - Colour comes from category by default, from keyword or tag by preference.
 - "Today" and "now" indicators; week numbers; first day of week from settings.
 
