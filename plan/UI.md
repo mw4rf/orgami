@@ -439,6 +439,14 @@ conflict in the editor; external change reloaded; diagnostics present; Git opera
 running or failed (a write asked for meanwhile is refused with the reason and can be asked
 for again; a failure says what to do); no results.
 
+As built (M5-T15), for the structure of entries: an entry in two files after a half-done
+move (which file has the copy, why, and whether Undo removes it); a command stopped on the
+way (files done, files not done, why, and whether Undo takes back what was done); a deletion
+(how many entries, and how many under them, asked once); a first archiving into a new file
+(Undo cannot take it back). A dry run of a command shows each write as a page of one sheet,
+in the order of writing. A command on entries waits for the one before it; while the note
+editor has the keyboard the structure commands of the window are disabled.
+
 ## 11. Accessibility and localisation
 
 - Full keyboard operation, visible focus, sufficient contrast in both themes, accessible
@@ -488,7 +496,8 @@ The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-do
 `mark-done-stop-repeating`, `clock-in`, `clock-out`, `clock-cancel`,
 `remove-scheduled`, `remove-deadline`, `copy-diagnostics`, `insert-drawer`,
 `insert-properties`, `insert-row`, `delete-row`, `insert-column`, `delete-column`,
-`insert-rule`, `copy-report` and `export-report` have no default shortcut;
+`insert-rule`, `copy-report`, `export-report`, `refile`, `archive`, `toggle-archive-tag`,
+`move-up`, `move-down`, `promote`, `demote` and `delete-entry` have no default shortcut;
 neither have `sync`, `show-sync-log`, `export-calendar` and `show-reminders`, which exist
 only while their preference is on.
 

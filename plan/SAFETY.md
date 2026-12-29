@@ -94,6 +94,15 @@ and never loses it: the destination is written and committed first, the source s
 journal records the pair; recovery reports a half-done pair and completes nothing by itself
 (§8: no file is modified during recovery without the user's decision).
 
+As built (M5-T15): in the window one command is one undo step, however many files it writes.
+Each file is written once, or once per pair for a move to another file. If there are several
+parts, every write is tried first without writing, and one refusal stops all of them. If a
+write is refused later, what was written stays, is said file by file, and Undo takes it
+back. Undo goes from the last write to the first, and for a pair takes back the removal
+before the addition, so the text is never in no file. If the step created a file, its undo
+is refused as a whole. A synchronisation waits for the last write. A deletion is refused if
+the entry, or anything under it, is not what the user was shown.
+
 A transaction left without completion is examined by the recovery before its file is read
 again for a write; if no conclusion is possible, the write is refused (M3-T09: the journal
 refuses to begin over an unsettled transaction of the same file).

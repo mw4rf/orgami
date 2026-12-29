@@ -735,6 +735,11 @@ single list; the documents named hold the detail.
     a count and a list, behind `ReminderNotifier`, whose native implementation waits for
     the owner's checklist (DEC-033). A reminder not dismissed is not listed again at the
     next start, and going to its entry does not dismiss it.
+54. **A command on several entries is one undo step** (M5-T15), across files too; a refile
+    from several files is one journal pair per source file, not one large write to the
+    destination. Move, promote and demote take only neighbours of one level. An entry whose
+    ancestor is selected goes with it. Recent refile targets are kept in memory only.
+    Without `refile.targets`, entries are offered the first level of their own files.
 
 Later decisions of the run are appended here with the next number.
 
