@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Random;
+import javafx.event.ActionEvent;
+import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -127,6 +129,58 @@ class BacklinksPanelTest {
     awaitRows(ofEntry(), 0);
     assertFalse(NoteWindow.fx(() -> ofEntry().isVisible()));
     assertFalse(note.says("Linked from"));
+  }
+
+  /** The list is one part of the form among others: a value that is changed there leaves it. */
+  @Test
+  void itStandsBelowTypedAndInheritedValues() {
+    note =
+        new NoteWindow(
+            files,
+            """
+            * Wood
+            :PROPERTIES:
+            :Region: north
+            :END:
+            ** Oak
+            :PROPERTIES:
+            :ID: oak-1
+            :Effort: 1:30
+            :END:
+            """
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            """
+            [[property]]
+            key = "Effort"
+            type = "duration"
+            [[property]]
+            key = "Region"
+            type = "text"
+            inherit = true
+            """,
+            Messages.Language.ENGLISH);
+    note.select("Oak");
+    awaitRows(ofEntry(), 2);
+    assertTrue(note.says(note.messages.text("property.from", "Wood")));
+    Snapshots.save("backlinks-properties", note.scene);
+
+    TextField effort =
+        NoteWindow.fx(() ->
+            note.scene.getRoot().lookupAll(".text-field").stream()
+                .map(TextField.class::cast)
+                .filter(field -> field.getText().equals("1:30"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.run(() -> {
+      effort.requestFocus();
+      effort.setText("2h");
+      effort.fireEvent(new ActionEvent());
+    });
+    HeadlessFx.waitUntil(
+        "written", () -> files.read(note.file).matches("(?s).*:Effort: +2:00\n.*"));
+    HeadlessFx.waitUntil("links", () -> note.workbench.backlinks().found(content()).isPresent());
+    awaitRows(ofEntry(), 2);
+    assertTrue(NoteWindow.fx(() -> ofEntry().isVisible()));
   }
 
   @Test
