@@ -31,12 +31,21 @@ final class OperationRegistry {
   }
 
   /** The operations of plan/FIDELITY.md of which every case is replayed. */
-  static final Set<String> IMPLEMENTED = Set.of();
+  static final Set<String> IMPLEMENTED =
+      Set.of(
+          "F01", // SetState
+          "F17"); // UpdateCookies, and SetState on the entries above
 
   /** The commands of Emacs that the cases call. */
-  static final Map<String, Translation> COMMANDS = Map.of();
+  static final Map<String, Translation> COMMANDS =
+      Map.ofEntries(
+          entry("org-todo", (step, _, _) -> new SetState(word(step.text(0)), step.note())),
+          entry("org-update-statistics-cookies", (step, _, _) -> new UpdateCookies(step.has(0))));
 
-  static final List<Sample> SAMPLES = List.of();
+  static final List<Sample> SAMPLES =
+      List.of(
+          (random, file, _) -> new SetState(anyState(random, file), anyNote(random)),
+          (random, _, _) -> new UpdateCookies(random.nextInt(4) == 0));
 
   /** Cases of an implemented operation that are not replayed, with the reason. */
   static final Map<String, String> NOT_REPLAYED = Map.of();
@@ -56,8 +65,34 @@ final class OperationRegistry {
           entry("schedule-remove-body", Deviation.later()),
           entry("deadline-remove-body", Deviation.later()),
           entry("schedule-change-text-between", Deviation.later()),
-          entry("todo-hostile-logbook-in-block", Deviation.later()),
-          entry("todo-hostile-logbook-unclosed", Deviation.later()),
+          entry(
+              "todo-hostile-logbook-in-block",
+              Deviation.writes(
+                  "sample-preferences",
+                  """
+                  #+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+                  * HOLD Walk
+                  :LOGBOOK:
+                  - State "HOLD"       from "TODO"       [2024-02-29 Thu 14:05]
+                  :END:
+                  #+begin_example
+                  :LOGBOOK:
+                  :END:
+                  #+end_example
+                  """)),
+          entry(
+              "todo-hostile-logbook-unclosed",
+              Deviation.writes(
+                  "sample-preferences",
+                  """
+                  #+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+                  * HOLD Walk
+                  :LOGBOOK:
+                  - State "HOLD"       from "TODO"       [2024-02-29 Thu 14:05]
+                  :END:
+                  :LOGBOOK:
+                  - old
+                  """)),
           entry("note-drawer-like-line", Deviation.later()),
           entry("repeat-hour-without-time", Deviation.later()),
           entry("repeat-many-steps-refused", Deviation.later()));
@@ -81,5 +116,28 @@ final class OperationRegistry {
     static Deviation refuses(Refusal reason) {
       return new Deviation(Map.of(), Optional.of(reason), true);
     }
+  }
+
+  /** A keyword; the empty text is for none. */
+  private static Optional<String> word(String text) {
+    return Optional.of(text).filter(one -> !one.isEmpty());
+  }
+
+  private static Optional<String> anyState(Random random, OrgFile file) {
+    List<String> words = file.settings().keywords().words();
+    return random.nextInt(5) == 0 || words.isEmpty()
+        ? Optional.empty()
+        : Optional.of(random.nextInt(20) == 0 ? "NONE" : words.get(random.nextInt(words.size())));
+  }
+
+  static NoteInput anyNote(Random random) {
+    String[] notes = {
+      "", "one", "\n# one\n\n  two \n", ":END:", "#+begin_src x\n* a\n#+end_src", "é\n#+x: y"
+    };
+    return switch (random.nextInt(4)) {
+      case 0 -> new NoteInput.Text(notes[random.nextInt(notes.length)]);
+      case 1 -> new NoteInput.Cancelled();
+      default -> new NoteInput.Unasked();
+    };
   }
 }
