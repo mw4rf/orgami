@@ -98,6 +98,16 @@ class RestorationTest {
   }
 
   @Test
+  void finalNewlineAloneIsNoChangeOfAnEntry() {
+    Document now = Change.parse("* a\n* b\nx\n");
+    Document then = Change.parse("* a\n* b\nx");
+    int end = now.text().length();
+    StructuralDelta delta =
+        Restoration.plan(now, then, List.of(new TextEdit(end - 1, end, ""))).expectedDelta();
+    assertEquals(List.of(), delta.entries());
+  }
+
+  @Test
   void editsOfTheJournalBecomeEditsOfTheText() {
     String text = "é😀a\nbé\n";
     List<TextEdit> edits =

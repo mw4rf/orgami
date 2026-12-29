@@ -11,22 +11,63 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Mutation testing of the write gate (plan/TESTING.md §6), by hand and by program. From the root of
- * the repository:
+ * Mutation testing of the write gate and of the coordinator (plan/TESTING.md §6), by hand and by
+ * program. From the root of the repository:
  *
- * <pre>java store/src/test/mutation/MutateGate.java [--update] [name...]</pre>
+ * <pre>java store/src/test/mutation/MutateGate.java [--coordinator] [--update] [name...]</pre>
  *
- * <p>{@code gate-mutants.txt} lists the mutants. Each replaces a string that must occur exactly
- * once in one file. The program applies one at a time, runs the tests of the gate and of the edits,
- * and restores the file. A mutant is killed when a test fails. When it does not compile the entry
- * is wrong, and it counts as not killed. The exit code is 0 only if every mutant is killed. With
- * {@code --update}, the list then names the test that killed each.
+ * <p>{@code gate-mutants.txt} lists the mutants, or {@code coordinator-mutants.txt} with {@code
+ * --coordinator}. Each replaces a string that must occur exactly once in one file. The program
+ * applies one at a time, runs the tests of the subject, and restores the file. A mutant is killed
+ * when a test fails. When it does not compile the entry is wrong, and it counts as not killed. The
+ * exit code is 0 only if every mutant is killed. With {@code --update}, the list then names the
+ * test that killed each.
  *
  * <p>It changes the sources while it runs: nothing else may build in this working tree. It does not
  * start if they differ from the last commit; if it is interrupted, {@code git checkout} them.
  */
 final class MutateGate {
-  private static final Path LIST = Path.of("store/src/test/mutation/gate-mutants.txt");
+  /** What is mutated: the list of the mutants, and the tests that must kill them. */
+  private enum Subject {
+    GATE(
+        "gate-mutants.txt",
+        ":org-core:test",
+        "--tests",
+        "orgami.orgcore.edit.*",
+        ":store:test",
+        "--tests",
+        "orgami.store.Gate*",
+        "--tests",
+        "orgami.store.PlanBytes*"),
+    COORDINATOR(
+        "coordinator-mutants.txt",
+        ":store:test",
+        "--tests",
+        "orgami.store.WriteCoordinatorTest",
+        "--tests",
+        "orgami.store.SessionTest",
+        "--tests",
+        "orgami.store.External*",
+        "--tests",
+        "orgami.store.EmacsPolicyTest",
+        "--tests",
+        "orgami.store.EntryRefTest",
+        "--tests",
+        "orgami.store.InstanceLockTest",
+        "--tests",
+        "orgami.store.LogTest",
+        "--tests",
+        "orgami.store.RestorationTest");
+
+    final Path list;
+    final List<String> tests;
+
+    Subject(String list, String... tests) {
+      this.list = Path.of("store/src/test/mutation").resolve(list);
+      this.tests = List.of(tests);
+    }
+  }
+
   private static final List<String> SOURCES =
       List.of("store/src/main/java", "org-core/src/main/java");
   private static final List<Path> RESULTS =
@@ -43,8 +84,10 @@ final class MutateGate {
 
   public static void main(String[] arguments) throws Exception {
     boolean update = Arrays.asList(arguments).contains("--update");
-    List<String> names = Stream.of(arguments).filter(one -> !one.equals("--update")).toList();
-    List<String> lines = new ArrayList<>(Files.readAllLines(LIST));
+    Subject subject =
+        Arrays.asList(arguments).contains("--coordinator") ? Subject.COORDINATOR : Subject.GATE;
+    List<String> names = Stream.of(arguments).filter(one -> !one.startsWith("--")).toList();
+    List<String> lines = new ArrayList<>(Files.readAllLines(subject.list));
     List<Mutant> mutants =
         parse(lines).stream().filter(one -> names.isEmpty() || names.contains(one.name)).toList();
     requireCommitted();
@@ -56,7 +99,7 @@ final class MutateGate {
       }
     }
     long started = System.nanoTime();
-    if (!runTests().passed) {
+    if (!runTests(subject).passed) {
       throw new IllegalStateException("the tests fail without any mutant");
     }
 
@@ -66,7 +109,7 @@ final class MutateGate {
       Run run;
       try {
         Files.writeString(one.file, original.replace(one.old, one.now));
-        run = runTests();
+        run = runTests(subject);
       } finally {
         Files.writeString(one.file, original);
       }
@@ -76,9 +119,10 @@ final class MutateGate {
         alive.add(one.name);
       }
       lines.set(one.killedByLine, "killed by " + describe(run.failed));
-    }
-    if (update) {
-      Files.writeString(LIST, String.join("\n", lines) + "\n");
+      if (update) {
+        // Each time: a pass is long, and what it has found is not lost if it stops.
+        Files.writeString(subject.list, String.join("\n", lines) + "\n");
+      }
     }
     requireCommitted();
     System.out.println(mutants.size() + " mutants, not killed: " + alive);
@@ -128,34 +172,24 @@ final class MutateGate {
     }
   }
 
-  private static Run runTests() throws Exception {
+  private static Run runTests(Subject subject) throws Exception {
     for (Path directory : RESULTS) {
       for (Path report : reports(directory)) {
         Files.delete(report);
       }
     }
-    ProcessBuilder builder =
-        new ProcessBuilder(
-            "./gradlew",
-            "--console=plain",
-            "--continue",
-            ":org-core:test",
-            "--tests",
-            "orgami.orgcore.edit.*",
-            ":store:test",
-            "--tests",
-            "orgami.store.Gate*",
-            "--tests",
-            "orgami.store.PlanBytes*");
+    List<String> command = new ArrayList<>(List.of("./gradlew", "--console=plain", "--continue"));
+    command.addAll(subject.tests);
+    ProcessBuilder builder = new ProcessBuilder(command);
     // Nothing may appear on the screen (AGENTS.md §2 rule 8).
     builder.environment().put("JAVA_TOOL_OPTIONS", "-Dglass.platform=headless -Dprism.order=sw");
     Process process =
         builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
     process.getOutputStream().close();
-    if (!process.waitFor(5, TimeUnit.MINUTES)) {
+    if (!process.waitFor(20, TimeUnit.MINUTES)) {
       // The daemon may still be building: going on would mix two mutants.
       process.destroy();
-      throw new IllegalStateException("no end after five minutes; look at the last mutant");
+      throw new IllegalStateException("no end after twenty minutes; look at the last mutant");
     }
     List<String> failed = new ArrayList<>();
     for (Path directory : RESULTS) {

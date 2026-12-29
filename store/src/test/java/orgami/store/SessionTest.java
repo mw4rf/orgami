@@ -464,6 +464,52 @@ class SessionTest {
   }
 
   @Test
+  void creationThatCannotBeginLeavesNoTrace() throws FileOpsException {
+    boolean[] unwell = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call ->
+                unwell[0] && call.kind() == Kind.STAT && call.path().equals(CREATED)
+                    ? Action.FAIL_WITHOUT_EFFECT
+                    : Action.PASS);
+    Desk desk = new Desk(ops, 1);
+    int before = ops.calls().size();
+    assertEquals(
+        Refusal.Plain.FILE_EXISTS, only(await(desk.coordinator.create("new", FILE, "* a\n"))));
+    unwell[0] = true;
+    assertEquals(
+        Refusal.Step.LOCATE,
+        assertInstanceOf(
+                Refusal.WriteFailed.class,
+                only(await(desk.coordinator.create("new", CREATED, "* a\n"))))
+            .step());
+    assertTrue(
+        ops.calls().subList(before, ops.calls().size()).stream()
+            .noneMatch(call -> call.kind().mutates()));
+  }
+
+  @Test
+  void emptyFileOfAFailedCreationIsNamedIfItMayBeThere() throws FileOpsException {
+    for (Action action : List.of(Action.FAIL_WITHOUT_EFFECT, Action.FAIL_AFTER_EFFECT)) {
+      MemoryFileOps drive = Desk.drive();
+      FaultyFileOps ops =
+          new FaultyFileOps(
+              drive,
+              FaultyFileOps.when(
+                  call -> call.kind() == Kind.CREATE && call.path().equals(CREATED), action));
+      Refusal.WriteFailed failed =
+          assertInstanceOf(
+              Refusal.WriteFailed.class,
+              only(await(new Desk(ops, 1).coordinator.create("n", CREATED, "* a\n"))));
+      assertEquals(Refusal.Step.CREATE, failed.step());
+      assertEquals(
+          action == Action.FAIL_AFTER_EFFECT ? Optional.of(CREATED) : Optional.empty(),
+          failed.leftover());
+    }
+  }
+
+  @Test
   void creationThatFailsLeavesNoFile() throws FileOpsException {
     FaultyFileOps ops =
         new FaultyFileOps(
@@ -516,6 +562,16 @@ class SessionTest {
         Member.SECOND,
         assertInstanceOf(NothingDone.class, await(desk.coordinator.submitPair(adding(), refused)))
             .cause());
+    WriteRequest defect =
+        WriteRequest.wholeFile(
+            "defect",
+            FILE,
+            base -> {
+              throw new IllegalStateException();
+            });
+    NothingDone broken =
+        assertInstanceOf(NothingDone.class, await(desk.coordinator.submitPair(adding(), defect)));
+    assertEquals(Member.SECOND, broken.cause());
     // Otherwise the text would be removed without having been added.
     assertEquals(
         Member.FIRST,

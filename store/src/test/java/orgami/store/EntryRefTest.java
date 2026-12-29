@@ -241,4 +241,12 @@ class EntryRefTest {
     }
     assertTrue(tried > 1_000, "tried: " + tried);
   }
+
+  @Test
+  void keyOfTheIdentifierMayBeInAnyCase() {
+    Document document = Change.parse("* a\n:properties:\n:id: one\n:end:\n");
+    EntryRef ref = EntryRef.capture(document, 0);
+    assertEquals(new EntryRef(new GateTarget.Reference.ById("one")), ref);
+    assertEquals(new EntryRef.Resolution.Found(0), ref.resolve(document));
+  }
 }

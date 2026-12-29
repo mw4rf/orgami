@@ -126,7 +126,7 @@ final class Restoration {
     int bytes = 0;
     int units = 0;
     for (ByteEdit edit : edits) {
-      int start = units + units(content, bytes, edit.start());
+      int start = edit.start();
       int end = start + units(content, edit.start(), edit.end());
       result.add(new TextEdit(start, end, new String(edit.replacement(), StandardCharsets.UTF_8)));
       bytes = edit.end();

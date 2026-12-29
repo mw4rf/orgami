@@ -86,7 +86,9 @@ class InstanceLockTest {
     for (String content : List.of("", "12", "12 34", "x y\n")) {
       memory.putFile(APPLICATION.resolve("instance-0000000007.lock"), WriteSequence.bytes(content));
       assertEquals(new Held(OptionalLong.empty()), acquire(1));
-      now = now.plus(InstanceLock.GRACE).plusMillis(1);
+      now = now.plus(InstanceLock.GRACE);
+      assertEquals(new Held(OptionalLong.empty()), acquire(1));
+      now = now.plusMillis(1);
       Taken taken = assertInstanceOf(Taken.class, acquire(1));
       assertEquals(
           List.of(APPLICATION.resolve("instance-0000000008.lock")), memory.list(APPLICATION));
@@ -130,6 +132,69 @@ class InstanceLockTest {
       }
     }
     assertTrue(both > 8, "interleaved: " + both);
+  }
+
+  /**
+   * The number is no protection by itself: while one instance is about to take the next number, the
+   * stale lock it saw may go, and its name be taken again.
+   */
+  @Test
+  void otherLockTakenSinceTheFirstLookIsSeen() throws FileOpsException {
+    Path stale = APPLICATION.resolve("instance-0000000001.lock");
+    memory.putFile(stale, WriteSequence.bytes("999 1\n"));
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              if (call.kind() == Kind.CREATE) {
+                try {
+                  memory.delete(stale);
+                  assertInstanceOf(Taken.class, acquire(2));
+                } catch (FileOpsException e) {
+                  throw new AssertionError(e);
+                }
+              }
+              return Action.PASS;
+            });
+    assertEquals(new Held(OptionalLong.of(2)), acquire(ops, 1));
+    assertEquals(List.of(stale), memory.list(APPLICATION));
+  }
+
+  @Test
+  void staleLockIsNotRemovedBeforeTheNewOneIsThere() throws FileOpsException {
+    memory.putFile(APPLICATION.resolve("instance-0000000001.lock"), WriteSequence.bytes("999 1\n"));
+    FaultyFileOps ops = new FaultyFileOps(memory, call -> Action.PASS);
+    acquire(ops, 1);
+    List<Kind> changes =
+        ops.calls().stream().map(FaultyFileOps.Call::kind).filter(kind -> kind.mutates()).toList();
+    assertEquals(List.of(Kind.CREATE, Kind.APPEND, Kind.DELETE), changes);
+  }
+
+  @Test
+  void heldLockIsNotAnsweredByAnother() throws FileOpsException {
+    acquire(1);
+    FaultyFileOps ops = new FaultyFileOps(memory, call -> Action.PASS);
+    assertInstanceOf(Held.class, acquire(ops, 2));
+    assertTrue(ops.calls().stream().noneMatch(call -> call.kind().mutates()));
+  }
+
+  @Test
+  void releasingTwiceDoesNotReleaseTheNextInstance() throws FileOpsException {
+    Taken first = assertInstanceOf(Taken.class, acquire(1));
+    first.lock().release();
+    acquire(2);
+    first.lock().release();
+    assertEquals(new Held(OptionalLong.of(2)), acquire(3));
+  }
+
+  @Test
+  void startTimesMayDifferByLessThanTwoSeconds() throws FileOpsException {
+    acquire(1);
+    Instant start = running.get(1L);
+    running.put(1L, start.plusMillis(1_999));
+    assertEquals(new Held(OptionalLong.of(1)), acquire(2));
+    running.put(1L, start.plusSeconds(2));
+    assertInstanceOf(Taken.class, acquire(2));
   }
 
   @Test

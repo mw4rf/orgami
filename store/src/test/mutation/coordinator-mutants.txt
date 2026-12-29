@@ -1,0 +1,642 @@
+Mutants of the write coordinator: MutateGate.java --coordinator applies them; its head describes
+the format and the run. "\n" in a string stands for a newline of the source, "\\" for a backslash.
+
+mutant any-path-is-taken in store/src/main/java/orgami/store/Evaluator.java
+- if (!scanner.takes(request.file()))
++ if (false)
+killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe and 1 more
+
+mutant empty-plan-goes-to-the-gate in store/src/main/java/orgami/store/Evaluator.java
+- if (plan.edits().isEmpty())
++ if (false)
+killed by WriteCoordinatorTest.planThatChangesNoTextIsNoChange
+
+mutant plan-defect-not-looked-at in store/src/main/java/orgami/store/Evaluator.java
+- if (defect.isPresent())
++ if (false)
+killed by LogTest.noLineHoldsContentOrTheNameOfAHolder and 2 more
+
+mutant same-text-is-written in store/src/main/java/orgami/store/Evaluator.java
+- if (after.equals(text.source()))
++ if (false)
+killed by WriteCoordinatorTest.planThatChangesNoTextIsNoChange
+
+mutant policy-refusal-not-heeded in store/src/main/java/orgami/store/Evaluator.java
+- if (!request.overridesPolicy())
++ if (false)
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride and 3 more
+
+mutant override-has-no-effect in store/src/main/java/orgami/store/Evaluator.java
+- if (!request.overridesPolicy())
++ if (true)
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride and 1 more
+
+mutant override-forgets-the-reasons in store/src/main/java/orgami/store/Evaluator.java
+- answer = new Answer.Warn(reasons);
++ answer = new Answer.Allow();
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride and 1 more
+
+mutant read-only-reasons-not-looked-at in store/src/main/java/orgami/store/Evaluator.java
+- if (!refusals.isEmpty())
++ if (false)
+killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe and 2 more
+
+mutant every-reason-waived-for-an-archive in store/src/main/java/orgami/store/Evaluator.java
+- !(archive && reason instanceof ReadOnlyReason.Archive)
++ !archive
+killed by SessionTest.archiveIsWrittenByTheArchiveOperationOnly
+
+mutant archive-waived-for-everyone in store/src/main/java/orgami/store/Evaluator.java
+- !(archive && reason instanceof ReadOnlyReason.Archive)
++ !(reason instanceof ReadOnlyReason.Archive)
+killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe and 1 more
+
+mutant archive-never-waived in store/src/main/java/orgami/store/Evaluator.java
+- !(archive && reason instanceof ReadOnlyReason.Archive)
++ true
+killed by SessionTest.archiveIsWrittenByTheArchiveOperationOnly
+
+mutant whole-file-always-an-archive in store/src/main/java/orgami/store/Evaluator.java
+- request.target() instanceof WriteTarget.WholeFile(boolean yes) && yes
++ true
+killed by WriteCoordinatorTest.everyRefusalLeavesTheDriveAlone
+
+mutant new-file-always-an-archive in store/src/main/java/orgami/store/Evaluator.java
+- request.target() instanceof WriteTarget.NewFile(boolean yes) && yes
++ true
+killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe
+
+mutant new-file-never-an-archive in store/src/main/java/orgami/store/Evaluator.java
+- request.target() instanceof WriteTarget.NewFile(boolean yes) && yes
++ false
+killed by SessionTest.archiveIsWrittenByTheArchiveOperationOnly
+
+mutant new-file-may-exist in store/src/main/java/orgami/store/Evaluator.java
+-       throw new Ended(Refusal.Plain.FILE_EXISTS);\n
++ 
+killed by SessionTest.creationThatCannotBeginLeavesNoTrace
+
+mutant unknown-state-counts-as-absent in store/src/main/java/orgami/store/Evaluator.java
+-       if (e.kind() != FileOpsException.Kind.NOT_FOUND) {\n        throw new Ended(located(e));
++       if (false) {\n        throw new Ended(located(e));
+killed by SessionTest.creationThatCannotBeginLeavesNoTrace
+
+mutant reasons-not-to-create-not-looked-at in store/src/main/java/orgami/store/Evaluator.java
+-     refuse(loader.reasonsNotToCreate(file, real), archive);\n
++ 
+killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe
+
+mutant directory-not-found-has-no-name in store/src/main/java/orgami/store/Evaluator.java
+- e.kind() == FileOpsException.Kind.NOT_FOUND\n              ? Refusal.Plain.DIRECTORY_NOT_FOUND\n              : located(e)
++ located(e)
+killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe
+
+mutant result-may-be-read-only in store/src/main/java/orgami/store/Evaluator.java
+- if (read.readOnlyReason().isPresent())
++ if (false)
+killed by WriteCoordinatorTest.everyRefusalLeavesTheDriveAlone
+
+mutant gate-target-is-the-whole-file in store/src/main/java/orgami/store/Evaluator.java
+- new Located(entry, ref.reference(), extent)
++ new GateTarget.WholeFile()
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride and 49 more
+
+mutant gate-extent-is-the-subtree in store/src/main/java/orgami/store/Evaluator.java
+- new Located(entry, ref.reference(), extent)
++ new Located(entry, ref.reference(), GateTarget.Extent.SUBTREE)
+killed by WriteCoordinatorTest.requestForAnEntryDoesNotReachItsChildren
+
+mutant defect-of-foreign-code-escapes in store/src/main/java/orgami/store/Evaluator.java
+- return Evaluation.Refused.because(new Refusal.Defect(e.getClass().getName()));
++ throw e;
+killed by SessionTest.obstacleToEitherChangeStopsBoth
+
+mutant refused-change-is-not-shown in store/src/main/java/orgami/store/Evaluator.java
+- new Refusal.ByPolicy(reasons)), Optional.of(rejected)
++ new Refusal.ByPolicy(reasons)), Optional.empty()
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride
+
+mutant gate-refusal-is-not-shown in store/src/main/java/orgami/store/Evaluator.java
+- new Evaluation.Refused(reasons, Optional.of(rejected))
++ new Evaluation.Refused(reasons, Optional.empty())
+killed by WriteCoordinatorTest.dryRunShowsTheChangeAndWritesNothingAnywhere
+
+mutant obstacle-not-looked-at in store/src/main/java/orgami/store/Transactions.java
+- if (obstacle().isPresent()) {\n      return new Attempt
++ if (false) {\n      return new Attempt
+killed by WriteCoordinatorTest.readOnlyWorkspaceSaysSoFirst
+
+mutant recovery-not-first in store/src/main/java/orgami/store/Transactions.java
+- Optional<WriteResult> unsettled = settle(request.file());
++ Optional<WriteResult> unsettled = Optional.empty();
+killed by LogTest.noLineHoldsContentOrTheNameOfAHolder and 4 more
+
+mutant undetermined-is-no-matter in store/src/main/java/orgami/store/Transactions.java
+- return Optional.of(new RecoveryPending(reason));
++ return Optional.empty();
+killed by LogTest.noLineHoldsContentOrTheNameOfAHolder and 1 more
+
+mutant foreign-change-after-a-write-not-told in store/src/main/java/orgami/store/Transactions.java
+-                 .add(new WritePolicy.Reason(CHANGED_ELSEWHERE, real.toString()));
++                 .remove(new WritePolicy.Reason(CHANGED_ELSEWHERE, real.toString()));
+killed by WriteCoordinatorTest.foreignChangeAfterAnUnconfirmedWriteIsToldWithTheNextOne
+
+mutant refusal-during-the-recovery-not-heeded in store/src/main/java/orgami/store/Transactions.java
+- return obstacle().map(Refused::because);
++ return Optional.empty();
+killed by WriteCoordinatorTest.conclusionThatCannotBeRecordedMakesTheWorkspaceReadOnly
+
+mutant missing-file-has-no-real-path in store/src/main/java/orgami/store/Transactions.java
+- if (e.kind() != FileOpsException.Kind.NOT_FOUND || path.getParent() == null) {
++ if (true) {
+killed by SessionTest.archiveIsWrittenByTheArchiveOperationOnly
+
+mutant backup-is-of-the-new-content in store/src/main/java/orgami/store/Transactions.java
+- vault.store(base.real(), before)
++ vault.store(base.real(), change.content())
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride and 89 more
+
+mutant creation-not-recorded-as-such in store/src/main/java/orgami/store/Transactions.java
+-             base.isNew(),\n            pair
++             false,\n            pair
+killed by SessionTest.fileIsCreatedWholeAndPublished and 1 more
+
+mutant pair-not-recorded in store/src/main/java/orgami/store/Transactions.java
+-             base.isNew(),\n            pair
++             base.isNew(),\n            Optional.empty()
+killed by SessionTest.anyCrashOfAPairLeavesTheTextOnceOrTwiceAndTwiceIsReported and 1 more
+
+mutant name-not-recorded in store/src/main/java/orgami/store/Transactions.java
+-             request.name(),\n            change.content()
++             "write",\n            change.content()
+killed by WriteCoordinatorTest.changeIsWrittenAndPublishedWithoutBeingTakenForAForeignOne
+
+mutant existing-file-has-no-name-of-its-own in store/src/main/java/orgami/store/Transactions.java
+- return e.kind() == FileOpsException.Kind.ALREADY_EXISTS\n              ?
++ return false\n              ?
+killed by SessionTest.fileThatAnotherProgramCreatesMeanwhileIsKept
+
+mutant created-file-never-reported-as-left in store/src/main/java/orgami/store/Transactions.java
+- exists() ? Optional.of(real) : Optional.empty()
++ Optional.empty()
+killed by SessionTest.emptyFileOfAFailedCreationIsNamedIfItMayBeThere
+
+mutant created-file-always-reported-as-left in store/src/main/java/orgami/store/Transactions.java
+- exists() ? Optional.of(real) : Optional.empty()
++ Optional.of(real)
+killed by SessionTest.emptyFileOfAFailedCreationIsNamedIfItMayBeThere
+
+mutant no-recheck in store/src/main/java/orgami/store/Transactions.java
+- if (found != Recheck.Result.UNCHANGED)
++ if (false)
+killed by ExternalChangeTest.saveInTwoPartsIsLostOnlyIfTheWholeWriteFitsInBetween and 28 more
+
+mutant recheck-lets-a-changed-file-pass in store/src/main/java/orgami/store/Transactions.java
+- if (found != Recheck.Result.UNCHANGED)
++ if (found == Recheck.Result.UNKNOWN || found == Recheck.Result.GONE)
+killed by ExternalChangeTest.saveInTwoPartsIsLostOnlyIfTheWholeWriteFitsInBetween and 23 more
+
+mutant recheck-lets-an-unknown-state-pass in store/src/main/java/orgami/store/Transactions.java
+- if (found != Recheck.Result.UNCHANGED)
++ if (found == Recheck.Result.CHANGED || found == Recheck.Result.GONE)
+killed by WriteCoordinatorTest.failureBeforeTheReplaceIsARefusalWithItsStep
+
+mutant recheck-lets-a-missing-file-pass in store/src/main/java/orgami/store/Transactions.java
+- if (found != Recheck.Result.UNCHANGED)
++ if (found == Recheck.Result.CHANGED || found == Recheck.Result.UNKNOWN)
+killed by ExternalChangeTest.[5] MOVE_AWAY and 4 more
+
+mutant temp-file-not-discarded in store/src/main/java/orgami/store/Transactions.java
+- Optional<Path> leftover = prepared.discard();
++ Optional<Path> leftover = Optional.empty();
+killed by ExternalChangeTest.linkSentElsewhereIsLostNowhere and 26 more
+
+mutant unknown-state-reported-as-a-change in store/src/main/java/orgami/store/Transactions.java
+- if (found == Recheck.Result.UNKNOWN)
++ if (false)
+killed by SessionTest.anyCrashOfAWriteLeavesTheOldOrTheNewContentAndTheJournalSaysWhich and 2 more
+
+mutant change-not-recorded-as-an-abort in store/src/main/java/orgami/store/Transactions.java
+-         abort();\n        return new ChangedOnDisk(reload());
++         return new ChangedOnDisk(reload());
+killed by WriteCoordinatorTest.recheckComesAfterTheLastFlushAndIsNotTriedAgain
+
+mutant changed-file-not-read-again in store/src/main/java/orgami/store/Transactions.java
+- return new ChangedOnDisk(reload());
++ return new ChangedOnDisk(Optional.empty());
+killed by WriteCoordinatorTest.recheckComesAfterTheLastFlushAndIsNotTriedAgain and 1 more
+
+mutant defect-of-the-replace-is-a-refusal in store/src/main/java/orgami/store/Transactions.java
+-       replacing = true;\n
++ 
+killed by SessionTest.defectDuringAWriteIsLeftToTheRecovery
+
+mutant failed-commit-record-is-a-success in store/src/main/java/orgami/store/Transactions.java
+- refused -> notConfirmed(WriteResult.Step.RECORD, refused.reason(), reload())
++ refused -> written()
+killed by WriteCoordinatorTest.whatFailsAfterTheReplaceIsNeverARefusal
+
+mutant unconfirmed-not-recorded in store/src/main/java/orgami/store/Transactions.java
+-           journal.unconfirmed(transaction);\n
++ 
+killed by WriteCoordinatorTest.unconfirmedWriteIsOnRecordAsSuch
+
+mutant unconfirmed-recorded-as-an-abort in store/src/main/java/orgami/store/Transactions.java
+- journal.unconfirmed(transaction);
++ journal.abort(transaction);
+killed by LogTest.noLineHoldsContentOrTheNameOfAHolder and 8 more
+
+mutant unconfirmed-recorded-as-a-commit in store/src/main/java/orgami/store/Transactions.java
+- journal.unconfirmed(transaction);
++ journal.commit(transaction);
+killed by LogTest.noLineHoldsContentOrTheNameOfAHolder and 9 more
+
+mutant abort-not-recorded in store/src/main/java/orgami/store/Transactions.java
+-       journal.abort(transaction);\n
++ 
+killed by WriteCoordinatorTest.recheckComesAfterTheLastFlushAndIsNotTriedAgain
+
+mutant empty-file-of-a-creation-stays in store/src/main/java/orgami/store/Transactions.java
+-       reserved.ifPresent(this::removeReserved);\n
++ 
+killed by SessionTest.creationThatFailsLeavesNoFile
+
+mutant file-of-another-removed in store/src/main/java/orgami/store/Transactions.java
+- if (ops.stat(real).equals(made))
++ if (true)
+killed by SessionTest.fileThatAnotherProgramCreatesMeanwhileIsKept
+
+mutant reload-not-published in store/src/main/java/orgami/store/Transactions.java
+-       snapshot.ifPresent(workspace::add);\n
++ 
+killed by SessionTest.fileIsCreatedWholeAndPublished and 4 more
+
+mutant warnings-of-the-policy-lost in store/src/main/java/orgami/store/Transactions.java
+-         warnings.addAll(reasons);\n
++ 
+killed by EmacsPolicyTest.lockRefusesAndTheUserMayOverride and 4 more
+
+mutant earlier-change-told-each-time in store/src/main/java/orgami/store/Transactions.java
+- untold.remove(real)
++ untold.get(real)
+killed by WriteCoordinatorTest.foreignChangeAfterAnUnconfirmedWriteIsToldWithTheNextOne
+
+mutant new-content-not-recognised in store/src/main/java/orgami/store/Transactions.java
+- if (found.equals(change.after().fingerprint()))
++ if (false)
+killed by WriteCoordinatorTest.whatFailsAfterTheReplaceIsNeverARefusal
+
+mutant old-content-not-recognised in store/src/main/java/orgami/store/Transactions.java
+- found.equals(change.base().text().fingerprint())\n                ?
++ false\n                ?
+killed by WriteCoordinatorTest.oldContentAfterAReplaceIsRecognised
+
+mutant details-of-the-reasons-logged in store/src/main/java/orgami/store/Transactions.java
+- ", " + reason.key()
++ ", " + reason
+killed by LogTest.noLineHoldsContentOrTheNameOfAHolder
+
+mutant recheck-without-the-links in store/src/main/java/orgami/store/Recheck.java
+- return real.equals(replaced)
++ return true
+killed by ExternalChangeTest.recheckComparesTheFileToReplaceAndTheOneThatWasRead
+
+mutant recheck-without-the-base-path in store/src/main/java/orgami/store/Recheck.java
+- && base.realPath().equals(Optional.of(real))
++ 
+killed by ExternalChangeTest.recheckComparesTheFileToReplaceAndTheOneThatWasRead
+
+mutant recheck-without-the-description in store/src/main/java/orgami/store/Recheck.java
+- && base.stat().equals(Optional.of(ops.stat(real)))
++ 
+killed by ExternalChangeTest.nothingComesBetweenTheRecheckAndTheMove and 14 more
+
+mutant recheck-without-the-content in store/src/main/java/orgami/store/Recheck.java
+- present.equals(base.content().fingerprint())
++ present.isPresent()
+killed by ExternalChangeTest.[11] IN_PLACE_SAME_SIZE_AND_TIME and 1 more
+
+mutant recheck-looks-once-only in store/src/main/java/orgami/store/Recheck.java
+- && looksTheSame(ops, base, replaced)\n
++ \n
+killed by ExternalChangeTest.nothingComesBetweenTheRecheckAndTheMove and 4 more
+
+mutant recheck-does-not-look-before in store/src/main/java/orgami/store/Recheck.java
+- if (!looksTheSame(ops, base, replaced))
++ if (false)
+killed by ExternalChangeTest.nothingComesBetweenTheRecheckAndTheMove and 2 more
+
+mutant missing-file-is-unknown in store/src/main/java/orgami/store/Recheck.java
+- e.kind() == FileOpsException.Kind.NOT_FOUND ? Result.GONE : Result.UNKNOWN
++ Result.UNKNOWN
+killed by ExternalChangeTest.[5] MOVE_AWAY and 5 more
+
+mutant regions-of-the-old-parts in store/src/main/java/orgami/store/Restoration.java
+- Region.covering(now.parts(), edit.span())
++ Region.covering(then.parts(), edit.span())
+killed by RestorationTest.planPassesTheGate and 5 more
+
+mutant zeroth-section-never-claimed in store/src/main/java/orgami/store/Restoration.java
+- isSameText(now.parts().zerothSection(), then.parts().zerothSection())
++ true
+killed by RestorationTest.planPassesTheGate and 2 more
+
+mutant zeroth-section-always-claimed in store/src/main/java/orgami/store/Restoration.java
+- isSameText(now.parts().zerothSection(), then.parts().zerothSection())
++ false
+killed by RestorationTest.planPassesTheGate and 9 more
+
+mutant no-common-start in store/src/main/java/orgami/store/Restoration.java
+- while (first < shortest && isSame(first, first))
++ while (first < 0 && isSame(first, first))
+killed by RestorationTest.untouchedEntriesAreNotClaimed
+
+mutant no-common-end in store/src/main/java/orgami/store/Restoration.java
+- while (last < shortest - first && isSame(
++ while (false && isSame(
+killed by RestorationTest.untouchedEntriesAreNotClaimed
+
+mutant common-end-overlaps-the-start in store/src/main/java/orgami/store/Restoration.java
+- last < shortest - first
++ last < shortest
+killed by RestorationTest.planPassesTheGate and 2 more
+
+mutant one-added-too-few in store/src/main/java/orgami/store/Restoration.java
+- subList(first, then.count() - last)
++ subList(first, Math.max(first, then.count() - last - 1))
+killed by RestorationTest.planPassesTheGate and 9 more
+
+mutant one-removed-too-few in store/src/main/java/orgami/store/Restoration.java
+- entry < now.count() - last;
++ entry < now.count() - last - 1;
+killed by RestorationTest.planPassesTheGate and 5 more
+
+mutant added-at-the-start in store/src/main/java/orgami/store/Restoration.java
+- new Added(first, outline)
++ new Added(0, outline)
+killed by RestorationTest.planPassesTheGate and 2 more
+
+mutant texts-not-compared in store/src/main/java/orgami/store/Restoration.java
+-         && isSameText(now.parts().entry(nowEntry), then.parts().entry(thenEntry))
++ 
+killed by RestorationTest.planPassesTheGate and 3 more
+
+mutant final-newline-counts-as-a-change in store/src/main/java/orgami/store/Restoration.java
+- finalNewline != FinalNewline.KEPT\n
++ false\n
+killed by RestorationTest.finalNewlineAloneIsNoChangeOfAnEntry
+
+mutant final-newline-ignored-everywhere in store/src/main/java/orgami/store/Restoration.java
+-             && now.isLast(nowPart)\n            && then.isLast(thenPart)\n
++ 
+killed by RestorationTest.planPassesTheGate
+
+mutant bytes-taken-for-units in store/src/main/java/orgami/store/Restoration.java
+- int start = units + units(content, bytes, edit.start());
++ int start = edit.start();
+killed by NOTHING
+
+mutant end-in-bytes in store/src/main/java/orgami/store/Restoration.java
+- int end = start + units(content, edit.start(), edit.end());
++ int end = start + edit.end() - edit.start();
+killed by NOTHING
+
+mutant position-not-advanced in store/src/main/java/orgami/store/Restoration.java
+-       units = end;\n
++       units = start;\n
+killed by NOTHING
+
+mutant holder-not-looked-at-first in store/src/main/java/orgami/store/InstanceLock.java
+-       if (holder.isPresent()) {\n        return holder.get();\n      }\n    }\n    long number
++     }\n    long number
+killed by NOTHING
+
+mutant no-second-look in store/src/main/java/orgami/store/InstanceLock.java
+-           if (holder.isPresent()) {\n            ops.delete(lock);
++           if (false) {\n            ops.delete(lock);
+killed by NOTHING
+
+mutant own-lock-stays-after-the-second-look in store/src/main/java/orgami/store/InstanceLock.java
+-             ops.delete(lock);\n            return holder.get();
++             return holder.get();
+killed by NOTHING
+
+mutant number-not-advanced in store/src/main/java/orgami/store/InstanceLock.java
+- number(before.getLast()) + 1
++ number(before.getLast())
+killed by NOTHING
+
+mutant name-taken-is-an-error in store/src/main/java/orgami/store/InstanceLock.java
+- if (e.kind() == FileOpsException.Kind.ALREADY_EXISTS)
++ if (false)
+killed by NOTHING
+
+mutant lock-stays-after-a-failure in store/src/main/java/orgami/store/InstanceLock.java
+-       try {\n        ops.delete(lock);\n      } catch (FileOpsException again) {
++       try {\n        ops.stat(lock);\n      } catch (FileOpsException again) {
+killed by NOTHING
+
+mutant stale-locks-stay in store/src/main/java/orgami/store/InstanceLock.java
+-     before.forEach(this::remove);\n
++ 
+killed by NOTHING
+
+mutant stale-locks-removed-too-early in store/src/main/java/orgami/store/InstanceLock.java
+-     try {\n      ops.create(lock);
++     before.forEach(this::remove);\n    try {\n      ops.create(lock);
+killed by NOTHING
+
+mutant released-twice in store/src/main/java/orgami/store/InstanceLock.java
+-       mine = null;\n
++ 
+killed by NOTHING
+
+mutant unreadable-lock-never-stale in store/src/main/java/orgami/store/InstanceLock.java
+- age.compareTo(GRACE) > 0
++ false
+killed by NOTHING
+
+mutant unreadable-lock-always-stale in store/src/main/java/orgami/store/InstanceLock.java
+- age.compareTo(GRACE) > 0
++ true
+killed by NOTHING
+
+mutant grace-includes-its-end in store/src/main/java/orgami/store/InstanceLock.java
+- age.compareTo(GRACE) > 0
++ age.compareTo(GRACE) >= 0
+killed by NOTHING
+
+mutant start-time-not-compared in store/src/main/java/orgami/store/InstanceLock.java
+- .filter(running -> isSame(running, content.group(2)))\n
++ \n
+killed by NOTHING
+
+mutant unknown-start-is-another-process in store/src/main/java/orgami/store/InstanceLock.java
+- if (start.equals("-") || running.started().isEmpty()) {\n      return true;
++ if (start.equals("-") || running.started().isEmpty()) {\n      return false;
+killed by NOTHING
+
+mutant start-times-must-be-equal in store/src/main/java/orgami/store/InstanceLock.java
+- apart.compareTo(SAME_START) < 0
++ apart.isZero()
+killed by NOTHING
+
+mutant start-times-may-be-further-apart in store/src/main/java/orgami/store/InstanceLock.java
+- apart.compareTo(SAME_START) < 0
++ apart.compareTo(SAME_START) <= 0
+killed by NOTHING
+
+mutant emacs-warnings-dropped in store/src/main/java/orgami/store/EmacsPolicy.java
+- warnings.isEmpty() ? new Answer.Allow() : new Answer.Warn(reasons(warnings))
++ new Answer.Allow()
+killed by NOTHING
+
+mutant emacs-refusal-is-a-warning in store/src/main/java/orgami/store/EmacsPolicy.java
+- new Answer.Refuse(reasons(signs))
++ new Answer.Warn(reasons(signs))
+killed by NOTHING
+
+mutant emacs-first-reason-only in store/src/main/java/orgami/store/EmacsPolicy.java
+- return signs.stream().map
++ return signs.stream().limit(1).map
+killed by NOTHING
+
+mutant emacs-lock-under-another-key in store/src/main/java/orgami/store/EmacsPolicy.java
+- new Reason(LOCKED, 
++ new Reason(AUTO_SAVED, 
+killed by NOTHING
+
+mutant emacs-holder-dropped in store/src/main/java/orgami/store/EmacsPolicy.java
+- new Reason(LOCKED, locked.lock().toString(), Optional.of(sign))
++ new Reason(LOCKED, locked.lock().toString())
+killed by NOTHING
+
+mutant shared-identifier-captured in store/src/main/java/orgami/store/EntryRef.java
+- holders(entries, id).size() == 1
++ true
+killed by NOTHING
+
+mutant shared-identifier-resolved in store/src/main/java/orgami/store/EntryRef.java
+- case 1 -> new Resolution.Found(candidates.getFirst());\n      default -> several;
++ default -> new Resolution.Found(candidates.getFirst());
+killed by NOTHING
+
+mutant changed-content-resolved in store/src/main/java/orgami/store/EntryRef.java
+- ? Resolution.Failure.CONTENT_CHANGED
++ ? found
+killed by NOTHING
+
+mutant path-is-the-last-title in store/src/main/java/orgami/store/EntryRef.java
+- path(entries, i).equals(path) && ordinal(entries, i) == ordinal
++ ordinal(entries, i) == ordinal
+killed by NOTHING
+
+mutant ordinal-not-compared in store/src/main/java/orgami/store/EntryRef.java
+- path(entries, i).equals(path) && ordinal(entries, i) == ordinal
++ path(entries, i).equals(path)
+killed by NOTHING
+
+mutant key-of-the-identifier-in-one-case in store/src/main/java/orgami/store/EntryRef.java
+-         .filter(property -> property.key().equalsIgnoreCase(ID) && !property.value().isBlank())
++         .filter(property -> property.key().equals(ID) && !property.value().isBlank())
+killed by NOTHING
+
+mutant blank-identifier-counts in store/src/main/java/orgami/store/EntryRef.java
+- property.key().equalsIgnoreCase(ID) && !property.value().isBlank()
++ property.key().equalsIgnoreCase(ID)
+killed by NOTHING
+
+mutant sibling-taken-for-a-parent in store/src/main/java/orgami/store/EntryRef.java
+- entries.get(parent).level() >= entries.get(entry).level()
++ entries.get(parent).level() > entries.get(entry).level()
+killed by NOTHING
+
+mutant ordinal-counts-cousins in store/src/main/java/orgami/store/EntryRef.java
+-             .filter(i -> parent(entries, i) == parent)\n
++ 
+killed by NOTHING
+
+mutant ordinal-counts-every-title in store/src/main/java/orgami/store/EntryRef.java
+-             .filter(i -> entries.get(i).title().equals(entries.get(entry).title()))\n
++ 
+killed by NOTHING
+
+mutant second-change-not-tried-first in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (impediment.isPresent())
++ if (false)
+killed by NOTHING
+
+mutant pair-on-one-file in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (firstFile.equals(secondFile))
++ if (false)
+killed by NOTHING
+
+mutant second-change-after-an-uncertain-first in store/src/main/java/orgami/store/WriteCoordinator.java
+-     if (added instanceof ReplacedNotConfirmed) {\n      return new PairResult.HalfDone(pair, added, Optional.empty());\n    }\n
++ 
+killed by NOTHING
+
+mutant pair-members-exchanged in store/src/main/java/orgami/store/WriteCoordinator.java
+- new PairMember(pair, true, secondFile)
++ new PairMember(pair, false, secondFile)
+killed by NOTHING
+
+mutant undo-of-an-unwritten-change in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (!transaction.committed())
++ if (false)
+killed by NOTHING
+
+mutant undo-of-a-creation in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (begin.creation())
++ if (false)
+killed by NOTHING
+
+mutant undo-of-another-file in store/src/main/java/orgami/store/WriteCoordinator.java
+-           || !found.get().begin().file().equals(transactions.realPath(base.file()))
++ 
+killed by NOTHING
+
+mutant undo-of-a-pair-in-the-same-order in store/src/main/java/orgami/store/WriteCoordinator.java
+- submitPair(undoing(second), undoing(first))
++ submitPair(undoing(first), undoing(second))
+killed by NOTHING
+
+mutant creation-without-a-final-newline in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (!text.isEmpty() && !text.endsWith("\\n"))
++ if (false)
+killed by NOTHING
+
+mutant obstacle-of-the-start-not-heeded in store/src/main/java/orgami/store/WriteCoordinator.java
+-           obstacle = Optional.of(new Refusal.OtherInstance(process));\n          LOG.log(Level.WARNING, "another instance is running: nothing will be written");\n          return StartUp.blocked(obstacle.get());
++           return StartUp.blocked(new Refusal.OtherInstance(process));
+killed by NOTHING
+
+mutant lock-not-released in store/src/main/java/orgami/store/WriteCoordinator.java
+-               instance.ifPresent(InstanceLock::release);\n
++ 
+killed by NOTHING
+
+mutant open-after-the-end in store/src/main/java/orgami/store/WriteCoordinator.java
+-       closed = true;\n
++ 
+killed by NOTHING
+
+mutant chores-before-writes in store/src/main/java/orgami/store/WriteCoordinator.java
+- next = jobs.isEmpty() ? chores.remove() : jobs.remove().run();
++ next = chores.isEmpty() ? jobs.remove().run() : chores.remove();
+killed by NOTHING
+
+mutant chores-after-the-end in store/src/main/java/orgami/store/WriteCoordinator.java
+-                 chores.clear();\n              }
++               }
+killed by NOTHING
+
+mutant maintenance-after-each-write in store/src/main/java/orgami/store/WriteCoordinator.java
+- compareTo(MAINTENANCE) < 0
++ compareTo(MAINTENANCE) > 0
+killed by NOTHING
+
+mutant any-case-can-be-settled in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (journal.isLeftOpen(identifier)\n        &&
++ if (
+killed by NOTHING
