@@ -118,10 +118,10 @@ class CoordinatorTest {
 
   @Test
   void refusalsHaveStableKeys() {
-    String text = "* TODO a\nSCHEDULED: <2024-02-29 Thu +1w>\n";
+    String text = "* TODO a\nSCHEDULED: <2024-02-29 Thu +2h>\n";
     try (Session session = Session.of(directory, Preferences.DEFAULTS, text)) {
       Map<String, String> before = Session.tree(directory);
-      assertEquals(refusedBy("operation.repeating-entry"), session.write(to("DONE"), 0));
+      assertEquals(refusedBy("operation.time-missing"), session.write(to("DONE"), 0));
       assertEquals(refusedBy("operation.unknown-state"), session.write(to("NONE"), 0));
       assertEquals(before, Session.tree(directory));
     }

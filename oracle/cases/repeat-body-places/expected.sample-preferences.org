@@ -1,0 +1,24 @@
+* TODO Walk
+SCHEDULED: <2024-03-05 Tue +1w>
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-29 Thu 14:05]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO"       [2024-02-29 Thu 14:05]
+:END:
+- one <2024-03-06 Wed +1w>
+- <2024-03-06 Wed +1w> :: term
+| <2024-03-06 Wed +1w> | *<2024-03-06 Wed +1w>* |
+Range <2024-03-06 Wed +1w>--<2024-03-07 Thu +1w>, <2024-02-28 Wed>--<2024-03-07 Thu +1w>.
+Verbatim =<2024-02-28 Wed +1w>= and [[file:a.org][<2024-02-28 Wed +1w>]].
+# <2024-02-28 Wed +1w>
+: <2024-02-28 Wed +1w>
+:NOTES:
+Drawer <2024-03-06 Wed +1w>
+:END:
+#+begin_quote
+Quote <2024-03-06 Wed +1w>
+#+end_quote
+#+title: <2024-02-28 Wed +1w>
+
+[fn:1] Foot <2024-03-06 Wed +1w>

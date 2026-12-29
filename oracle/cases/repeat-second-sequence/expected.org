@@ -1,0 +1,8 @@
+#+TODO: TODO | DONE
+#+TODO: OPEN LATER | SHUT
+* OPEN Walk
+SCHEDULED: <2024-03-05 Tue +1w>
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-29 Thu 14:05]
+:END:
+- State "DONE"       from "LATER"      [2024-02-29 Thu 14:05]

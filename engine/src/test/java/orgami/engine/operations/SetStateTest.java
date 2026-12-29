@@ -35,17 +35,6 @@ class SetStateTest {
     assertEquals(refused(Refusal.UNKNOWN_STATE, 0), outcome(to("NONE"), "", "* TODO a\n"));
   }
 
-  /** The step that moves the dates is F02. */
-  @Test
-  void refusesToCompleteWhatRepeats() {
-    String planned = "* TODO a\nSCHEDULED: <2024-02-29 Thu +1w>\n";
-    assertEquals(refused(Refusal.REPEATING_ENTRY, 0), outcome(to("DONE"), "", planned));
-    assertEquals(
-        refused(Refusal.REPEATING_ENTRY, 0),
-        outcome(to("DONE"), "", "* TODO a\n<2024-02-29 Thu 10:00 .+2d>\n"));
-    assertEquals(NOTHING, outcome(to("DONE"), "", planned.replace("TODO", "DONE")));
-  }
-
   @Test
   void asksForTheNoteThatIsWanted() {
     String keywords = "#+TODO: TODO WAIT(w@) | DONE(d@)\n* TODO a\n";

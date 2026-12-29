@@ -111,10 +111,23 @@ interface FeatureCases {
    *
    * @param texts the texts by profile, then by file; what is absent is as Emacs left it
    * @param refusal the reason, if it refuses
+   * @param question what it asks, if it writes nothing before the answer
    * @param written whether the operation of the case exists
    */
   record Deviation(
-      Map<String, Map<String, String>> texts, Optional<Refusal> refusal, boolean written) {
+      Map<String, Map<String, String>> texts,
+      Optional<Refusal> refusal,
+      Optional<Outcome.Question> question,
+      boolean written) {
+    Deviation(Map<String, Map<String, String>> texts, Optional<Refusal> refusal, boolean written) {
+      this(texts, refusal, Optional.empty(), written);
+    }
+
+    /** Returns whether the files stay as they are. */
+    boolean writesNothing() {
+      return refusal.isPresent() || question.isPresent();
+    }
+
     /** Only for {@link PendingCases}. */
     static Deviation later() {
       return new Deviation(Map.of(), Optional.empty(), false);
@@ -130,6 +143,10 @@ interface FeatureCases {
 
     static Deviation refuses(Refusal reason) {
       return new Deviation(Map.of(), Optional.of(reason), true);
+    }
+
+    static Deviation asks(Outcome.Question question) {
+      return new Deviation(Map.of(), Optional.empty(), Optional.of(question), true);
     }
   }
 }

@@ -14,9 +14,6 @@ final class PendingCases {
 
   static final Map<String, Deviation> DEVIATIONS =
       Map.ofEntries(
-          // F02
-          entry("repeat-hour-without-time", Deviation.later()),
-          entry("repeat-many-steps-refused", Deviation.later()),
           // F15
           entry("note-drawer-like-line", Deviation.later()));
 }

@@ -1,0 +1,5 @@
+* DONE Walk
+SCHEDULED: <2024-02-27 Tue +0w>
+#+begin_example
+<2024-02-28 Wed +0w>
+#+end_example

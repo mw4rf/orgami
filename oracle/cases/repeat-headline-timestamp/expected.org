@@ -1,0 +1,5 @@
+* TODO Walk <2024-03-06 Wed 09:00 +1w>                                     :a:
+:PROPERTIES:
+:LAST_REPEAT: [2024-02-29 Thu 14:05]
+:END:
+- State "DONE"       from "TODO"       [2024-02-29 Thu 14:05]

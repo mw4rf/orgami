@@ -34,6 +34,9 @@ record LogRules(
     Map<String, LogMode> leave,
     Optional<String> drawer,
     boolean newestFirst) {
+  /** The property that replaces the settings of the file. */
+  static final String LOGGING = "LOGGING";
+
   private static final String STANDARD_DRAWER = "LOGBOOK";
 
   /** {@code org-extract-log-state-settings}: a keyword with its key and marks. */
@@ -48,7 +51,7 @@ record LogRules(
     Map<String, LogMode> enter = new HashMap<>();
     Map<String, LogMode> leave = new HashMap<>();
 
-    Optional<String> own = InheritedText.of(entry, "LOGGING");
+    Optional<String> own = InheritedText.of(entry, LOGGING);
     if (own.isEmpty()) {
       for (String word : keywords.words()) {
         put(enter, word, keywords.settings(word).logEnter());

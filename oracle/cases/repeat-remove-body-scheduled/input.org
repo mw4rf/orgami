@@ -1,0 +1,6 @@
+* TODO Walk
+SCHEDULED: <2024-02-27 Tue> DEADLINE: <2024-03-03 Sun +1m>
+Text SCHEDULED: <2024-02-26 Mon> more
+#+begin_example
+SCHEDULED: <2024-02-26 Mon>
+#+end_example

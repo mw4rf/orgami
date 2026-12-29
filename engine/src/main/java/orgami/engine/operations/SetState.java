@@ -1,38 +1,51 @@
 package orgami.engine.operations;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.index.PropertyValue;
 import orgami.engine.preferences.LogMode;
+import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.timestamp.DateStamp;
+import orgami.orgcore.tree.Clock;
 import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.orgcore.tree.Trees;
 
 /**
  * Gives an entry a state, or none (plan/FIDELITY.md, F01), as {@code org-todo} does: the keyword,
  * the {@code CLOSED} item, the record of the change, the place of the tags, and the statistics
  * cookies above the entry (F17).
  *
- * <p>A task that repeats cannot be completed here yet: that is F02.
+ * <p>A task that repeats and is completed goes on instead (F02), as {@code org-auto-repeat-maybe}
+ * makes it: its dates move, it gets the state that follows, {@code LAST_REPEAT} and a record.
  *
  * @param state the new keyword; empty to remove the one there is
  * @param note for a change that wants one
+ * @param repetition what a repeater does
  */
-public record SetState(Optional<String> state, NoteInput note) implements Operation {
-  /** The repeater that {@code org-auto-repeat-maybe} looks for, anywhere in the entry. */
-  private static final Pattern REPEATS =
-      Pattern.compile("<\\d{4}-\\d\\d-\\d\\d[^>\\n]*?\\+0*[1-9][0-9]*[hdwmy]");
+public record SetState(Optional<String> state, NoteInput note, Repetition repetition)
+    implements Operation {
+  private static final String LAST_REPEAT = "LAST_REPEAT";
+  private static final String REPEAT_TO_STATE = "REPEAT_TO_STATE";
 
   public SetState {
     Objects.requireNonNull(state);
     Objects.requireNonNull(note);
+    Objects.requireNonNull(repetition);
+  }
+
+  /** An entry that repeats goes on, after a question if a date is far behind. */
+  public SetState(Optional<String> state, NoteInput note) {
+    this(state, note, Repetition.CONTINUE);
   }
 
   @Override
@@ -58,21 +71,39 @@ public record SetState(Optional<String> state, NoteInput note) implements Operat
     if (state.isPresent() && !keywords.contains(state.get())) {
       plan.refuse(Refusal.UNKNOWN_STATE, entry.entry().span().start());
     }
-    if (completes && REPEATS.matcher(source.text(entry.entry().ownSpan())).find()) {
-      plan.refuse(Refusal.REPEATING_ENTRY, entry.entry().span().start());
+    Stamps stamps = new Stamps(situation.preferences().format());
+    Repeaters repeaters = new Repeaters(plan, target, entry);
+    boolean repeats = completes && repetition != Repetition.END && repeaters.repeat();
+    if (repeats) {
+      if (!stamps.canWriteDayNames()) {
+        plan.refuse(Refusal.DAY_NAMES_MISSING, entry.entry().span().start());
+      }
+      repeaters.move(situation.now(), stamps);
+    } else if (repetition == Repetition.END) {
+      repeaters.end();
     }
     if (plan.isRefused()) {
       return plan.build();
     }
+    if (repeats && repeaters.areManySteps() && repetition == Repetition.CONTINUE) {
+      return new Outcome.NeedsInput(Outcome.Question.MANY_REPETITIONS);
+    }
+    boolean restamps = repeats || repetition == Repetition.END;
+    // Emacs sets the state, then the one that follows.
+    List<Optional<String>> states =
+        repeats ? List.of(state, following(entry, keywords)) : List.of(state);
 
-    rewriteHeadline(situation, plan);
+    rewriteHeadline(situation, plan, states, repeaters, restamps);
 
     LogRules rules = LogRules.of(entry);
-    Stamps stamps = new Stamps(situation.preferences().format());
     DateStamp now = stamps.inactive(situation.now());
     Metadata metadata =
         new Metadata(plan, target, situation.preferences().format().adaptIndentation());
+    if (repetition == Repetition.END) {
+      repeaters.inPlanning(metadata);
+    }
     LogMode recorded = LogMode.NONE;
+    Outcome.Question question = Outcome.Question.STATE_NOTE;
     String heading = "";
     if (rules.followsStates()) {
       boolean opens = state.isPresent() && !isDone && (old.isEmpty() || wasDone);
@@ -88,23 +119,57 @@ public record SetState(Optional<String> state, NoteInput note) implements Operat
         heading = LogText.state(old, state, now);
       } else if (completes && rules.done() == LogMode.NOTE) {
         recorded = LogMode.NOTE;
+        question = Outcome.Question.CLOSING_NOTE;
         heading = LogText.closing(now);
       }
       boolean writesDate = recorded != LogMode.NONE || completes && rules.done() != LogMode.NONE;
       if (writesDate && !stamps.canWriteDayNames()) {
         plan.refuse(Refusal.DAY_NAMES_MISSING, entry.entry().span().start());
       }
-      metadata.write();
+    }
+    if (repeats) {
+      Optional<String> next = states.getLast();
+      // Org forgets the marks of the file for the way back, not those of the property (oracle
+      // repeat-mark-on-todo, repeat-logging-property).
+      LogMode back =
+          next.isPresent() && InheritedText.of(entry, LogRules.LOGGING).isPresent()
+              ? rules.ofChange(state, next)
+              : LogMode.NONE;
+      if (back != LogMode.NONE) {
+        recorded = back;
+        question = Outcome.Question.STATE_NOTE;
+        heading = LogText.state(state, next, now);
+      }
+      if (recorded == LogMode.NONE) {
+        recorded = rules.repeat();
+        // No keyword is quoted here (oracle repeat-from-no-keyword).
+        heading = LogText.state(Optional.of(old.orElse("")), state, now);
+      } else if (rules.repeat() == LogMode.NOTE) {
+        recorded = LogMode.NOTE;
+      }
+      metadata.remove(PlanningKeyword.CLOSED);
+      repeaters.removeOtherSchedule(metadata);
+      repeaters.inPlanning(metadata);
+    }
+    metadata.write();
+    if (repeats && !plan.isRefused()) {
+      if (rules.repeat() != LogMode.NONE || hasClock(source, entry.entry())) {
+        PropertyDrawer drawer =
+            PropertyDrawer.ofEntry(plan, target, metadata, situation.preferences().format());
+        drawer.set(LAST_REPEAT, now.format());
+        drawer.write();
+      }
+    }
+    if (restamps && !plan.isRefused()) {
+      repeaters.inProperties();
+      repeaters.inBody();
     }
 
     if (recorded != LogMode.NOTE && note instanceof NoteInput.Text) {
       plan.refuse(Refusal.NOTE_NOT_EXPECTED, entry.entry().span().start());
     }
     if (!plan.isRefused() && recorded == LogMode.NOTE && note instanceof NoteInput.Unasked) {
-      return new Outcome.NeedsInput(
-          rules.ofChange(old, state) == LogMode.NOTE
-              ? Outcome.Question.STATE_NOTE
-              : Outcome.Question.CLOSING_NOTE);
+      return new Outcome.NeedsInput(question);
     }
     boolean cancelled = recorded == LogMode.NOTE && note instanceof NoteInput.Cancelled;
     if (recorded != LogMode.NONE && !cancelled) {
@@ -118,13 +183,54 @@ public record SetState(Optional<String> state, NoteInput note) implements Operat
       return plan.isRefused() ? plan.build() : new Outcome.NoChange();
     }
     Statistics statistics = new Statistics(outline);
-    statistics.setState(target, state);
-    updateAbove(situation, plan, statistics.above(target));
+    List<Map<Integer, Statistics.Count>> counts = new ArrayList<>();
+    for (Optional<String> one : states) {
+      statistics.setState(target, one);
+      counts.add(statistics.above(target));
+    }
+    updateAbove(situation, plan, counts);
     return plan.build();
   }
 
+  /**
+   * Returns the state of a repeating entry after its completion: the one that its property names,
+   * the old one in a set of types, the first of the sequence, or none if it had none (oracle {@code
+   * repeat-to-*}, {@code repeat-type-keywords}, {@code repeat-from-no-keyword}).
+   */
+  private static Optional<String> following(EntryInfo entry, TodoKeywords keywords) {
+    Optional<String> old = entry.keyword();
+    return entry
+        .property(REPEAT_TO_STATE)
+        .map(PropertyValue::text)
+        .filter(keywords::contains)
+        .or(() ->
+            old.flatMap(word ->
+                keywords.sequences().stream()
+                    .filter(sequence -> sequence.words().contains(word))
+                    .findFirst()
+                    .map(sequence ->
+                        sequence.type() == SequenceType.TYPE
+                            ? word
+                            : sequence.words().getFirst())));
+  }
+
+  /** Returns whether there is a clock line, its word in capitals, as this command looks for it. */
+  private static boolean hasClock(SourceText source, Entry entry) {
+    return entry
+        .section()
+        .map(section -> Trees.all(section, Clock.class))
+        .orElse(List.of())
+        .stream()
+        .anyMatch(clock -> source.text(clock.span()).stripLeading().startsWith("CLOCK:"));
+  }
+
   /** The word {@code COMMENT} is not there while the tags are placed (oracle todo-commented). */
-  private void rewriteHeadline(Situation situation, PlanBuilder plan) {
+  private static void rewriteHeadline(
+      Situation situation,
+      PlanBuilder plan,
+      List<Optional<String>> states,
+      Repeaters repeaters,
+      boolean restamps) {
     int target = situation.target();
     Document document = situation.file().document();
     SyntaxSettings syntax = situation.file().settings().syntax();
@@ -133,28 +239,51 @@ public record SetState(Optional<String> state, NoteInput note) implements Operat
       plan.refuse(Refusal.TAB_BEFORE_KEYWORD, document.allEntries().get(target).span().start());
       return;
     }
-    Headline changed =
-        line.withoutComment().withKeyword(state).aligned(situation.preferences().tags().column());
-    plan.outline(target, outline -> outline.withKeyword(state));
+    Headline changed = line.withoutComment();
+    // Repeaters end before the state changes, and move after it: then the tags stay where they are.
+    boolean before = restamps && states.size() == 1;
+    changed = before ? repeaters.inTitle(changed) : changed;
+    for (Optional<String> state : states) {
+      changed = changed.withKeyword(state).aligned(situation.preferences().tags().column());
+    }
+    changed = restamps && !before ? repeaters.inTitle(changed) : changed;
+    String title = repeaters.title();
+    plan.outline(
+        target,
+        outline ->
+            outline.withKeyword(states.getLast()).withTitle(restamps ? title : outline.title()));
     plan.headline(target, line.line().commented() ? changed.withComment() : changed);
   }
 
   /** Fills the cookies above; the tags of a headline move only if a cookie changes. */
   static void updateAbove(
       Situation situation, PlanBuilder plan, Map<Integer, Statistics.Count> counts) {
+    updateAbove(situation, plan, List.of(counts));
+  }
+
+  /**
+   * Fills the cookies above, once for each state that the entry goes through: a cookie that changes
+   * and changes back moves the tags (oracle repeat-parent-cookie-tags).
+   */
+  private static void updateAbove(
+      Situation situation, PlanBuilder plan, List<Map<Integer, Statistics.Count>> steps) {
     Document document = situation.file().document();
-    counts.forEach((ancestor, count) -> {
+    for (int ancestor : steps.getFirst().keySet()) {
       Headline line =
           Headline.of(
               document.source(),
               document.allEntries().get(ancestor),
               situation.file().settings().syntax());
-      Headline filled = filled(line, count, situation);
-      if (filled != line) {
-        plan.outline(ancestor, outline -> outline.withTitle(filled.title()));
+      Headline filled = line;
+      for (Map<Integer, Statistics.Count> counts : steps) {
+        filled = filled(filled, counts.get(ancestor), situation);
+      }
+      if (!filled.text().equals(line.text())) {
+        String title = filled.title();
+        plan.outline(ancestor, outline -> outline.withTitle(title));
         plan.headline(ancestor, filled);
       }
-    });
+    }
   }
 
   /** Returns the line itself if its cookies already are right. */

@@ -6,7 +6,7 @@ import java.util.Locale;
 public enum Refusal {
   /** The file does not declare this keyword. */
   UNKNOWN_STATE,
-  /** The entry repeats: its dates would have to move. */
+  /** The entry repeats, and archiving it would complete it: see {@link SetState} for that. */
   REPEATING_ENTRY,
   /** A note was given and nothing records it: it would be lost. */
   NOTE_NOT_EXPECTED,

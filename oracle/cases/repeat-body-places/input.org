@@ -1,0 +1,18 @@
+* TODO Walk
+SCHEDULED: <2024-02-27 Tue +1w>
+- one <2024-02-28 Wed +1w>
+- <2024-02-28 Wed +1w> :: term
+| <2024-02-28 Wed +1w> | *<2024-02-28 Wed +1w>* |
+Range <2024-02-28 Wed +1w>--<2024-02-29 Thu +1w>, <2024-02-28 Wed>--<2024-02-29 Thu +1w>.
+Verbatim =<2024-02-28 Wed +1w>= and [[file:a.org][<2024-02-28 Wed +1w>]].
+# <2024-02-28 Wed +1w>
+: <2024-02-28 Wed +1w>
+:NOTES:
+Drawer <2024-02-28 Wed +1w>
+:END:
+#+begin_quote
+Quote <2024-02-28 Wed +1w>
+#+end_quote
+#+title: <2024-02-28 Wed +1w>
+
+[fn:1] Foot <2024-02-28 Wed +1w>

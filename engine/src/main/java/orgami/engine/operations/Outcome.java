@@ -58,6 +58,11 @@ public sealed interface Outcome {
     /** The note of a new or removed deadline, as {@code log.redeadline = "note"} wants it. */
     DEADLINE_NOTE,
     /** The note of a refiled entry, as {@code #+STARTUP: lognoterefile} wants it. */
-    REFILE_NOTE
+    REFILE_NOTE,
+    /**
+     * Whether an entry that repeats is to go on although a date is ten steps or more behind: yes is
+     * {@link Repetition#CONTINUE_FAR}, no is to leave the entry as it is.
+     */
+    MANY_REPETITIONS
   }
 }

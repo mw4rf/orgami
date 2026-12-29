@@ -70,7 +70,7 @@ class OracleReplayTest {
   /** Returns every file as orgami must leave it: as Emacs did, but for the deviations. */
   static Map<String, String> expected(OperationCase one, String profile) {
     Deviation own = OperationRegistry.DEVIATIONS.get(one.name());
-    if (own != null && own.refusal().isPresent()) {
+    if (own != null && own.writesNothing()) {
       return one.files();
     }
     Map<String, String> files = one.expectedFiles(profile);
@@ -185,6 +185,8 @@ class OracleReplayTest {
       assertEquals(
           own.refusal().get(),
           assertInstanceOf(Outcome.Refused.class, end.last().orElseThrow()).reason());
+    } else if (own != null && own.question().isPresent()) {
+      assertEquals(new Outcome.NeedsInput(own.question().get()), end.last().orElseThrow());
     } else if (run.one().steps().getLast().fails().isPresent()) {
       assertInstanceOf(Outcome.Refused.class, end.last().orElseThrow());
     } else {

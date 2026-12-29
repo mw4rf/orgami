@@ -1,0 +1,6 @@
+* DONE Walk <2024-02-28 Wed +0w>
+CLOSED: [2024-02-29 Thu 14:05] SCHEDULED: <2024-02-27 Tue .+0d/4d> DEADLINE: <2024-03-03 Sun ++0m -3d>
+:PROPERTIES:
+:Next:     <2024-02-28 Wed +0w>
+:END:
+Text <2024-02-28 Wed 10:00-11:00 +0h>, [2024-02-28 Wed +1w].

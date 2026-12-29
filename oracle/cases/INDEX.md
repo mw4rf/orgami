@@ -118,6 +118,39 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `repeat-year` | F02 | +1y from 29 February. |
 | `repeat-zero` | F02 | +0d is no repeater: the entry is done and keeps CLOSED. |
 | `repeat-lower-case-planning` | F02 | A repeater after scheduled: only works when log.done writes CLOSED above it, as under the sample preferences; under Org's defaults the entry stays done and the date does not move. |
+| `repeat-headline-timestamp` | F02 | A repeater in the title: its timestamp moves too; the tags are placed before, not after. |
+| `repeat-property-timestamp` | F02 | A timestamp with a repeater in the property drawer moves too. |
+| `repeat-body-places` | F02 | Where a timestamp of the body moves: items, terms, tables, ranges, drawers, quotes and footnotes; not in verbatim text, links, comments and keyword lines. |
+| `repeat-caption` | F02 | A timestamp with a repeater in a caption moves. |
+| `repeat-zero-first` | F02 | The first repeater of the entry is +0w and another one is not: the entry does not repeat. |
+| `repeat-zero-second` | F02 | A repeater of zero after another one: +0d stays, .+0d goes to today. |
+| `repeat-parent-cookie-tags` | F02 | The cookie of the parent is right before and after: its tags are placed all the same. |
+| `repeat-logging-property` | F02 | A LOGGING property with a mark on TODO: the only record is that of the way back. |
+| `repeat-logging-property-off` | F02 | LOGGING: nil, no record and no LAST_REPEAT. |
+| `repeat-mark-log-repeat-none` | F02 | A mark @ on DONE and log.repeat = none: the record of the mark is written. |
+| `repeat-mark-log-repeat-note` | F02 | A mark ! on DONE and log.repeat = note: the record has a text. |
+| `repeat-log-repeat-note-cancelled` | F02 | log.repeat = note, cancelled: all but the record. |
+| `repeat-remove-body-scheduled` | F02 | The SCHEDULED item without repeater is removed when another timestamp repeats, and with it those of the body, blocks included. |
+| `repeat-planning-line-removed` | F02 | A repeater in the body and a SCHEDULED item without: the planning line goes away. |
+| `repeat-adapt-indentation` | F02 | Indented text: the new drawer and the record have the indentation of the planning line. |
+| `repeat-adapt-indentation-body-only` | F02 | Indented text, no planning line, and log.done = time: no line remains of the CLOSED item. |
+| `repeat-closed-before` | F02 | A CLOSED item of an entry that is open goes away. |
+| `repeat-commented` | F02 | A commented entry. |
+| `repeat-to-done-state` | F02 | REPEAT_TO_STATE is a done state: the entry stays done, without CLOSED, and its dates move. |
+| `repeat-to-state-not-inherited` | F02 | REPEAT_TO_STATE of the parent, without inheritance. |
+| `repeat-second-sequence` | F02 | Two sequences: back to the first keyword of the one of the old state. |
+| `repeat-nine-steps` | F02 | Nine steps of ++1d are enough: no question. |
+| `repeat-ten-steps` | F02 | Ten steps of ++1d are needed: Emacs asks before the tenth. |
+| `repeat-cancel-places` | F02 | org-todo with prefix argument -1: every repeater of the entry becomes +0, in the title and in properties too. |
+| `repeat-cancel-in-block` | F02 | org-todo with prefix argument -1: the repeater of a text in a block becomes +0 too. |
+| `repeat-cookies-as-written` | F02 | A warning before the repeater, two spaces between them, no day name: the cookies stay as they are, the day name is written. |
+| `repeat-hour-range` | F02 | Repeaters by the hour on a range of times: both ends move, but .+2h from another day loses the end. |
+| `repeat-hour-range-near` | F02 | .+2h on a range near now: both ends move; an end whose minute would pass two hours, or go back more than one, is lost. |
+| `repeat-long-cookies` | F02 | More than 16 characters after the time: Emacs resets the entry, then does not find the timestamp. |
+| `repeat-blank-lines` | F02 | Blank lines after the planning line: the drawer goes before them, a record of the body after them. |
+| `repeat-dot-plus-month` | F02 | .+1m from 31 January: the month after today overflows. |
+| `repeat-last-repeat-lower-case` | F02 | An existing :last_repeat: is written again in capitals. |
+| `repeat-log-repeat-none-clock-child` | F02 | log.repeat = none and a clock line in a child: no LAST_REPEAT. |
 | `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
 | `priority-add-comment` | F03 | The cookie goes before COMMENT. |
 | `priority-add-comment-tags` | F03 | The tags of a COMMENT entry are aligned with COMMENT in the line. |

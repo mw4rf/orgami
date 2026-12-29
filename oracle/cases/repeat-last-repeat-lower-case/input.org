@@ -1,0 +1,5 @@
+* TODO Walk
+SCHEDULED: <2024-02-27 Tue +1w>
+:PROPERTIES:
+:last_repeat: [2024-02-20 Tue 08:00]
+:END:

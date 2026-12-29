@@ -1,0 +1,5 @@
+* TODO Walk
+SCHEDULED: <2024-03-05 Tue +1w>
+:PROPERTIES:
+:LOGGING:  nil
+:END:

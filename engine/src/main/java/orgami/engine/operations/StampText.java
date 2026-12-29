@@ -120,14 +120,14 @@ record StampText(
    * midnight, the end is folded into the hours of a day (oracle {@code move-hour-past-midnight},
    * {@code move-hour-end-past-midnight}).
    */
-  StampText later(int minutes) {
+  StampText later(long minutes) {
     ClockTime old = start.orElseThrow();
     LocalDateTime moved = date.atTime(old.hour(), old.minute()).plusMinutes(minutes);
     return at(
         moved.toLocalDate(),
         Optional.of(new ClockTime(moved.getHour(), moved.getMinute())),
         end.map(time -> {
-          int folded = Math.floorMod((long) time.toMinutes() + minutes, MINUTES_OF_DAY);
+          int folded = Math.floorMod(time.toMinutes() + minutes, MINUTES_OF_DAY);
           return new ClockTime(folded / 60, folded % 60);
         }));
   }

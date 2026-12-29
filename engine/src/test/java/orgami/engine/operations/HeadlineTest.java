@@ -116,14 +116,16 @@ class HeadlineTest {
   void placesTagsAsEmacs() {
     int seen = 0;
     int widths = 0;
-    // The tags of these headlines were placed while COMMENT was not there.
-    Set<String> commented = Set.of("todo-commented");
+    // The tags of these headlines were placed while COMMENT was not there, or before a time of the
+    // title got its second digit.
+    Set<String> placedBefore =
+        Set.of("todo-commented", "repeat-commented", "repeat-headline-timestamp");
     for (OperationCase one : CASES.values()) {
       if (!ALIGNING.contains(one.feature())) {
         continue;
       }
       for (String profile : one.profiles()) {
-        if (commented.contains(one.name()) || one.unchanged()) {
+        if (placedBefore.contains(one.name()) || one.unchanged()) {
           continue;
         }
         Preferences preferences = Profiles.preferences(profile, one.settings());

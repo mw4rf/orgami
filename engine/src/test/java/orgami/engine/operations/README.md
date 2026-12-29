@@ -50,7 +50,7 @@ For F05, say:
      fails until it is in `notReplayed()`.
    - `samples()`: the operation with random arguments, wrong ones included.
    - `deviations()`: the entries of `PendingCases` that are yours, moved here, with
-     `Deviation.refuses(reason)` or `Deviation.writes(profile, text)`.
+     `Deviation.refuses(reason)`, `Deviation.asks(question)` or `Deviation.writes(profile, text)`.
    - `notReplayed()`: cases that cannot be replayed, with the reason. Empty is the aim.
    - `writtenBeforeFailure()`: only what `failuresLeaveTheFileOrAreDeviations` names.
 2. Remove those entries from `PendingCases`.
@@ -124,6 +124,7 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 | `LogRules`, `LogText` | what is recorded for this entry; the lines of a record |
 | `Stamps` | timestamps; ask `canWriteDayNames()` first |
 | `StampText` | a timestamp of the file taken apart, its cookies kept as written: to move it |
+| `Repeaters` | the active timestamps of an entry with a repeater: `move` or `end`, then each part of the entry takes its own |
 | `DateRecord` | the records of a changed or removed date |
 | `Statistics` | counts for the cookies above; `SetState.updateAbove` writes them |
 | `HeadingPlace` | a new heading at a place, with the blank lines that each command of Emacs writes or deletes around it: `capture`, `createHeading` (date trees), `insertAfter`, `insertAbove`, `insertBelow`, then `write` |

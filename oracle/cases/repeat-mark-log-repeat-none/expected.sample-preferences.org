@@ -1,0 +1,7 @@
+#+TODO: TODO | DONE(d@)
+* TODO Walk
+SCHEDULED: <2024-03-05 Tue +1w>
+:LOGBOOK:
+- State "DONE"       from "TODO"       [2024-02-29 Thu 14:05] \\
+  Fine.
+:END:

@@ -17,7 +17,7 @@ final class F01Cases implements FeatureCases {
 
   @Override
   public Map<String, Translation> commands() {
-    return Map.of("org-todo", (step, _, _) -> new SetState(word(step.text(0)), step.note()));
+    return Map.of("org-todo", F02Cases::completed);
   }
 
   @Override
@@ -60,12 +60,7 @@ final class F01Cases implements FeatureCases {
         entry("todo-hostile-planning-text-reopen", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)));
   }
 
-  /** A keyword; the empty text is for none. */
-  private static Optional<String> word(String text) {
-    return Optional.of(text).filter(one -> !one.isEmpty());
-  }
-
-  private static Optional<String> anyState(Random random, OrgFile file) {
+  static Optional<String> anyState(Random random, OrgFile file) {
     List<String> words = file.settings().keywords().words();
     return random.nextInt(5) == 0 || words.isEmpty()
         ? Optional.empty()
