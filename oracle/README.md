@@ -442,6 +442,41 @@ Not dumped: titles, the text of the line, its category, tags and priority (join 
 All runs share one Emacs process. Each starts from Org's initial settings, sets its own clock and
 zone, and gives the same dump as when it runs alone.
 
+## Beside an edited file
+
+What Emacs leaves next to a file it edits, for `plan/SAFETY.md` §7. The tests of the harness called
+`beside` establish it with the default options, in batch mode. "Source" marks what batch mode cannot
+show: it was read in the sources of Emacs, not observed.
+
+| Fact | Found by |
+|---|---|
+| The lock of `f.org` is `.#f.org`, a link that leads nowhere and holds `USER@HOST.PID:BOOT`. It is beside the real file, also when the file is visited through a link. | `beside-lock` |
+| It exists from the first change of the buffer until the buffer is saved, killed or marked unmodified. Visiting takes no lock. | `beside-lock` |
+| On a file system without links it is a regular file with the same content. Emacs reads both forms alike. | writing: source, `create_lock_file` in `filelock.c`; reading: `beside-lock-of-another` |
+| `lock-file-name-transforms`, nil by default, puts locks elsewhere; `create-lockfiles` at nil makes none. | source, `make-lock-file-name` in `files.el`, `lock_file` in `filelock.c` |
+| The auto-save file is `#f.org#`, beside the name visited: beside the link, not the real file. A save deletes it, killing the buffer does not. | `beside-auto-save` |
+| It is written after 300 events or 30 seconds of rest. | source, `read_char` in `keyboard.c`; the test calls `do-auto-save` |
+| `recover-file` refuses an auto-save file that is not strictly more recent than the file. Visiting proposes it under the same condition. | `beside-auto-save`; visiting: source, `after-find-file` in `files.el` |
+| The first save of a session renames the file to `f.org~` and writes a new file. For a moment no file has the name. | `beside-saves` |
+| Later saves write into the same file, which is empty or incomplete meanwhile. So does the first one when `backup-inhibited` is set, as for a file under version control. | `beside-saves`; incomplete: source, `write_region` in `fileio.c`; version control: source, `vc-refresh-state` in `vc-hooks.el` |
+| With `file-precious-flag`, nil by default, every save renames a new file over the old one. | `beside-saves` |
+| When another program replaced the file, Emacs asks before it saves a changed buffer, and at the first change of an unchanged one. It keeps its lock. | `beside-replaced-file` |
+
+What Emacs makes of a lock it did not take, the machine being `oracle.invalid`
+(`beside-lock-of-another`):
+
+| Lock | Emacs |
+|---|---|
+| another machine, whatever the process | alive: asks before the first change |
+| this machine, process that runs, start time of the machine absent or right to one second | alive |
+| this machine, process that runs, another start time | abandoned: takes the lock without a question |
+| this machine, no such process | abandoned |
+| any other content | goes on without a lock and says nothing |
+| empty regular file | deletes it |
+
+The host is what follows the last `@`, the process what follows the last `.`; U+F022 may stand for the
+colon.
+
 ## Adding a setting
 
 Fill in the row of the variable in `orgami-oracle-settings` (`lisp/orgami-oracle-settings.el`):

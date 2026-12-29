@@ -19,6 +19,7 @@ final class FaultyFileOps implements FileOps {
     READ,
     STAT,
     REAL_PATH,
+    READ_LINK,
     IS_WRITABLE,
     LIST,
     CREATE,
@@ -34,7 +35,7 @@ final class FaultyFileOps implements FileOps {
     boolean mutates() {
       return switch (this) {
         case CREATE, CREATE_DIRECTORY, APPEND, SET_PERMISSIONS, MOVE, DELETE -> true;
-        case READ, STAT, REAL_PATH, IS_WRITABLE, LIST, FORCE, FORCE_DIRECTORY -> false;
+        case READ, STAT, REAL_PATH, READ_LINK, IS_WRITABLE, LIST, FORCE, FORCE_DIRECTORY -> false;
       };
     }
   }
@@ -179,6 +180,11 @@ final class FaultyFileOps implements FileOps {
   @Override
   public Path realPath(Path path) throws FileOpsException {
     return get(Kind.REAL_PATH, path, () -> delegate.realPath(path));
+  }
+
+  @Override
+  public String readLink(Path link) throws FileOpsException {
+    return get(Kind.READ_LINK, link, () -> delegate.readLink(link));
   }
 
   @Override

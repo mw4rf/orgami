@@ -256,6 +256,20 @@ abstract class FileOpsContract {
   }
 
   @Test
+  void readLinkGivesWhatTheLinkHoldsAndFollowsNothing() throws Exception {
+    Path lock = directory.resolve(".#file.org");
+    Path chain = directory.resolve("chain");
+    putLink(lock, Path.of("user@host.1234:567"));
+    putLink(chain, Path.of("../a/./b"));
+
+    assertEquals("user@host.1234:567", ops.readLink(lock));
+    assertEquals("../a/./b", ops.readLink(chain));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.readLink(file("file", "x")));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.readLink(directory));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.readLink(directory.resolve("absent")));
+  }
+
+  @Test
   void linksAreFollowedToTheRealFile() throws Exception {
     ops.createDirectory(directory.resolve("real"));
     Path file = file("real/file", "x");

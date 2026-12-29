@@ -32,6 +32,12 @@ interface FileOps {
   Path realPath(Path path) throws FileOpsException;
 
   /**
+   * Returns what a symbolic link holds, as it was written: a path, or anything else, since the
+   * target need not exist. Follows nothing. Fails on what is not a link.
+   */
+  String readLink(Path link) throws FileOpsException;
+
+  /**
    * Tells whether the system would let this process write to the file, links followed. False when
    * the file does not exist or when the answer cannot be obtained.
    */

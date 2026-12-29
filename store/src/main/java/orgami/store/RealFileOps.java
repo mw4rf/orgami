@@ -74,6 +74,11 @@ final class RealFileOps implements FileOps {
   }
 
   @Override
+  public String readLink(Path link) throws FileOpsException {
+    return call("read link", link, () -> Files.readSymbolicLink(link).toString());
+  }
+
+  @Override
   public boolean isWritable(Path path) {
     return Files.isWritable(path);
   }

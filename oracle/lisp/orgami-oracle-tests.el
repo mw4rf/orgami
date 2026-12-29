@@ -432,6 +432,216 @@ position = \"last-child\"")
     (should-error (orgami-oracle--call 'org-add-note nil)))
   (when (get-buffer "*Org Note*") (kill-buffer "*Org Note*")))
 
+;; What Emacs leaves next to a file it edits (README.md, "Beside an edited file"). The harness turns
+;; these files off for the cases; the tests below give them back the defaults of Emacs.
+
+(defmacro orgami-oracle-tests--beside (&rest body)
+  "Run BODY in a new directory holding f.org, with the files Emacs makes beside an edited one."
+  (declare (indent 0) (debug t))
+  `(let* ((default-directory
+           (file-name-as-directory
+            (make-temp-file (expand-file-name "beside-" orgami-oracle-root) t)))
+          (create-lockfiles t)
+          (auto-save-default t)
+          (auto-save-list-file-name nil)
+          (make-backup-files t)
+          (inhibit-message t))
+     (unwind-protect
+         (progn (write-region "one\n" nil "f.org" nil 'silent) ,@body)
+       (dolist (buffer (buffer-list))
+         (when (string-prefix-p default-directory (or (buffer-file-name buffer) ""))
+           (with-current-buffer buffer (set-buffer-modified-p nil))
+           (kill-buffer buffer)))
+       (delete-directory default-directory t))))
+
+(defmacro orgami-oracle-tests--visiting (file &rest body)
+  "Visit FILE and run BODY in its buffer, without changing the current directory."
+  (declare (indent 1) (debug t))
+  `(let ((place default-directory))
+     (with-current-buffer (find-file-noselect ,file)
+       (setq default-directory place)
+       (goto-char (point-max))
+       ,@body)))
+
+(defun orgami-oracle-tests--names (&optional directory)
+  "Return the names in DIRECTORY, by default the current one."
+  (directory-files (or directory default-directory) nil directory-files-no-dot-files-regexp))
+
+(defun orgami-oracle-tests--inode (file)
+  "Return the inode of FILE."
+  (file-attribute-inode-number (file-attributes file)))
+
+(ert-deftest orgami-oracle-beside-defaults ()
+  "The tests below bind the options that the harness changed to these values."
+  (dolist (expected '((create-lockfiles . t) (lock-file-name-transforms . nil)
+                      (auto-save-default . t) (auto-save-interval . 300) (auto-save-timeout . 30)
+                      (delete-auto-save-files . t) (kill-buffer-delete-auto-save-files . nil)
+                      (make-backup-files . t) (vc-make-backup-files . nil)
+                      (backup-by-copying . nil) (backup-by-copying-when-linked . nil)
+                      (backup-by-copying-when-mismatch . t) (file-precious-flag . nil)))
+    (should (equal (cons (car expected) (eval (car (get (car expected) 'standard-value)) t))
+                   expected))))
+
+(ert-deftest orgami-oracle-beside-lock ()
+  "The lock is a link beside the real file, from the first change to the save or the kill."
+  (orgami-oracle-tests--beside
+    (make-directory "links")
+    (make-symbolic-link "../f.org" "links/l.org")
+    (orgami-oracle-tests--visiting "links/l.org"
+      (should-not (file-symlink-p ".#f.org"))
+      (dolist (release (list #'save-buffer (lambda () (set-buffer-modified-p nil)) #'kill-buffer))
+        (insert "two\n")
+        (should (string-match-p (format "\\`oracle@oracle\\.invalid\\.%d:[1-9][0-9]+\\'" (emacs-pid))
+                                (file-symlink-p ".#f.org")))
+        (should (eq (file-locked-p "f.org") t))
+        (should (equal (orgami-oracle-tests--names "links") '("l.org")))
+        (funcall release)
+        (should-not (file-symlink-p ".#f.org"))))))
+
+(ert-deftest orgami-oracle-beside-lock-of-another ()
+  "When Emacs takes a lock for alive, for abandoned, or for no lock it knows."
+  (orgami-oracle-tests--beside
+    (orgami-oracle-tests--visiting "f.org"
+      (insert "two\n")
+      (let ((boot (string-to-number (cadr (split-string (file-symlink-p ".#f.org") ":")))))
+        (set-buffer-modified-p nil)
+        ;; Process 1 always runs and is not ours; no process has the number 99999999.
+        (dolist (case `((other "ann@elsewhere.99999999:1")
+                        (other "ann@elsewhere.99999999")
+                        (other "ann@@elsewhere.lan.12:1")
+                        (other "@.12:1")
+                        (other ,(format "ann@oracle.invalid.1:%d" boot))
+                        (other ,(format "ann@oracle.invalid.1:%d" (1+ boot)))
+                        (other "ann@oracle.invalid.1")
+                        (other ,(format "ann@oracle.invalid.1\uf022%d" boot))
+                        (abandoned ,(format "ann@oracle.invalid.1:%d" (+ boot 100)))
+                        (abandoned "ann@oracle.invalid.99999999:1")
+                        (abandoned "ann@oracle.invalid.99999999")
+                        (abandoned "ann@oracle.invalid.-5")
+                        (unknown "ann")
+                        (unknown "ann@oracle")
+                        (unknown "ann@oracle.invalid")
+                        (unknown "ann@oracle.invalid.12x")
+                        (unknown "ann@oracle.invalid.12:")
+                        (unknown "ann@oracle.invalid.12:1 ")))
+          (pcase-let ((`(,kind ,content) case))
+            (dolist (form '(link file))
+              (if (eq form 'link)
+                  (make-symbolic-link content ".#f.org")
+                (let ((coding-system-for-write 'utf-8-unix))
+                  (write-region content nil ".#f.org" nil 'silent nil 'excl)))
+              (ert-info ((format "%s %S" form case))
+                (pcase kind
+                  ('other
+                   (should (stringp (file-locked-p "f.org")))
+                   (should-error (insert "x") :type 'file-locked)
+                   (should-not (buffer-modified-p))
+                   (delete-file ".#f.org"))
+                  ('abandoned
+                   ;; Editing takes the lock over without a question.
+                   (insert "x")
+                   (should (eq (file-locked-p "f.org") t))
+                   (set-buffer-modified-p nil))
+                  ('unknown
+                   ;; Editing goes on without a lock and without a word.
+                   (should-error (file-locked-p "f.org"))
+                   (insert "x")
+                   (set-buffer-modified-p nil)
+                   (should (file-attributes ".#f.org"))
+                   (delete-file ".#f.org")))
+                (should-not (file-attributes ".#f.org"))))))
+        ;; Only a regular file can be empty.
+        (write-region "" nil ".#f.org" nil 'silent)
+        (should-not (file-locked-p "f.org"))
+        (should-not (file-attributes ".#f.org"))))))
+
+(ert-deftest orgami-oracle-beside-auto-save ()
+  "The auto-save file is beside the name visited, and only counts while newer than the file."
+  (orgami-oracle-tests--beside
+    (make-directory "links")
+    (make-symbolic-link "../f.org" "links/l.org")
+    (orgami-oracle-tests--visiting "links/l.org"
+      ;; `after-find-file' does this, except in batch mode.
+      (auto-save-mode 1)
+      (insert "two\n")
+      (should (equal (orgami-oracle-tests--names "links") '("l.org")))
+      (do-auto-save t)
+      (should (equal (orgami-oracle-tests--names "links") '("#l.org#" "l.org")))
+      (should (equal (orgami-oracle-tests--names) '(".#f.org" "f.org" "links")))
+      (save-buffer)
+      (should (equal (orgami-oracle-tests--names "links") '("l.org")))
+      ;; Killing the buffer gives the lock back and leaves the auto-save file.
+      (insert "three\n")
+      (do-auto-save t)
+      (kill-buffer))
+    (should (equal (orgami-oracle-tests--names "links") '("#l.org#" "l.org")))
+    (should-not (file-symlink-p ".#f.org"))
+    ;; `recover-file' refuses once the file is as recent, for instance written by orgami.
+    (let ((written (file-attribute-modification-time (file-attributes "links/#l.org#"))))
+      (dolist (seconds '(0 1))
+        (set-file-times "f.org" (time-add written seconds))
+        (should (string-match-p "not current"
+                                (error-message-string
+                                 (should-error (recover-file "links/l.org") :type 'user-error))))))))
+
+(ert-deftest orgami-oracle-beside-saves ()
+  "A save writes in place, except the first of a session, which renames the file to its backup."
+  (orgami-oracle-tests--beside
+    (let ((first (orgami-oracle-tests--inode "f.org"))
+          present)
+      (orgami-oracle-tests--visiting "f.org"
+        (add-hook 'write-region-annotate-functions
+                  (lambda (&rest _) (push (file-exists-p "f.org") present) nil) nil t)
+        (insert "two\n")
+        (save-buffer)
+        (should (equal (orgami-oracle-tests--names) '("f.org" "f.org~")))
+        (should (equal (orgami-oracle-tests--inode "f.org~") first))
+        (let ((second (orgami-oracle-tests--inode "f.org")))
+          (should-not (equal second first))
+          (insert "three\n")
+          (save-buffer)
+          (should (equal (orgami-oracle-tests--inode "f.org") second))
+          (should (equal (orgami-oracle-tests--inode "f.org~") first))
+          ;; Before the first save writes, no file has the name.
+          (should (equal present '(t nil)))
+          (setq-local file-precious-flag t)
+          (insert "four\n")
+          (save-buffer)
+          (should-not (equal (orgami-oracle-tests--inode "f.org") second)))
+        (kill-buffer)))
+    (delete-file "f.org~")
+    ;; `vc-refresh-state' sets this variable for a file under version control.
+    (let ((before (orgami-oracle-tests--inode "f.org")))
+      (orgami-oracle-tests--visiting "f.org"
+        (setq-local backup-inhibited t)
+        (insert "five\n")
+        (save-buffer))
+      (should (equal (orgami-oracle-tests--names) '("f.org")))
+      (should (equal (orgami-oracle-tests--inode "f.org") before)))))
+
+(ert-deftest orgami-oracle-beside-replaced-file ()
+  "Emacs notices that another program replaced the file: at the save, or at the first change."
+  (orgami-oracle-tests--beside
+    (cl-flet ((replace-file (text)
+                (write-region text nil "new" nil 'silent)
+                (set-file-times "new" (time-add nil 5))
+                (rename-file "new" "f.org" t)))
+      (orgami-oracle-tests--visiting "f.org"
+        (insert "two\n")
+        (replace-file "other\n")
+        (should-not (verify-visited-file-modtime))
+        (should (file-symlink-p ".#f.org"))
+        (let (question)
+          (cl-letf (((symbol-function 'yes-or-no-p)
+                     (lambda (prompt) (setq question prompt) nil)))
+            (should-error (save-buffer) :type 'user-error))
+          (should (string-match-p "has changed since visited or saved" question)))
+        (revert-buffer t t)
+        (replace-file "another\n")
+        ;; Batch mode cannot ask the question that a session asks here.
+        (should (equal (error-message-string (should-error (insert "x")))
+                       "Cannot resolve conflict in batch mode"))))))
+
 ;; Frozen last too.
 (ert-deftest orgami-oracle-zz-letter-case-in-the-agenda ()
   "The agenda binds `case-fold-search' to nil: an item in lower case is on no day.

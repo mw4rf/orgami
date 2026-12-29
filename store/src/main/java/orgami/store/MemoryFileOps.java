@@ -304,6 +304,15 @@ final class MemoryFileOps implements FileOps {
   }
 
   @Override
+  public synchronized String readLink(Path link) throws FileOpsException {
+    Node node = find("read link", link, false);
+    if (node.type != FileStat.Type.SYMBOLIC_LINK) {
+      throw other("read link", link, "not a symbolic link");
+    }
+    return node.linkTarget.toString();
+  }
+
+  @Override
   public synchronized boolean isWritable(Path path) {
     try {
       return find("stat", path, true).permissions.contains(PosixFilePermission.OWNER_WRITE);
