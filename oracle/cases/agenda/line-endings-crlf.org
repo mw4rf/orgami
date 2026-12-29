@@ -1,0 +1,15 @@
+* TODO Scheduled :tag:
+SCHEDULED: <2024-02-14 Wed>
+* DONE Closed
+CLOSED: [2024-02-14 Wed 10:00]
+* Range 9:30
+<2024-02-13 Tue>--<2024-02-15 Thu>
+* Line
+%%(diary-float t 3 2) Line
+* Source
+#+begin_src text
+<2024-02-13 Tue>--<2024-02-15 Thu>
+#+end_src
+# <2024-02-13 Tue>--<2024-02-15 Thu>
+* Time at 9:30
+<2024-02-14 Wed>

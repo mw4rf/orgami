@@ -10,7 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,7 +91,7 @@ class AgendaDumpsTest {
             AGENDA
                 + "log-mode: closed\nsetting: org-a t\n"
                 + DAY
-                + "item: scheduled-reminder entry=1 line=2 date=2024-02-12 days=2 time=10:00"
+                + "item: scheduled-reminder entry=1 line=2 date=2024-02-12 days=2 time=25:30"
                 + " minutes=-60 keyword=A state=done diary=yes\n"
                 + "item: range entry=3 line=4 part=2/3\n");
 
@@ -118,7 +117,7 @@ class AgendaDumpsTest {
                             Optional.of(LocalDate.of(2024, 2, 12)),
                             Optional.of(2),
                             Optional.empty(),
-                            Optional.of(LocalTime.of(10, 0)),
+                            Optional.of("25:30"),
                             Optional.of(-60),
                             Optional.of("A"),
                             true,
@@ -169,7 +168,8 @@ class AgendaDumpsTest {
         DAY + "item: range entry=1 line=1 line=2\n",
         DAY + "item: range entry=1 line=1 unknown=1\n",
         DAY + "item: range entry=1 line=1 word\n",
-        DAY + "item: range entry=1 line=1 time=25:00\n",
+        DAY + "item: range entry=1 line=1 time=30:00\n",
+        DAY + "item: range entry=1 line=1 time=9:00\n",
         "setting: org-a\n",
       })
   void refusesUnknownItems(String text) {
@@ -225,7 +225,7 @@ class AgendaDumpsTest {
         assertEquals(
             headlines.stream().filter(line -> line <= item.line()).reduce((a, b) -> b),
             Optional.of(item.entry()));
-        assertTrue(lines[item.line() - 1].matches(".*(<|\\[\\d{4}-|%%\\().*"), "a timestamp");
+        assertTrue(lines[item.line() - 1].matches("(?s).*(<|\\[\\d{4}-|%%\\().*"), "a timestamp");
         item.distance()
             .ifPresent(distance -> {
               assertEquals(today, day.date(), "reminders are for today");

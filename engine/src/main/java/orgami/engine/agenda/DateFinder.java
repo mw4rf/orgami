@@ -1,0 +1,326 @@
+package orgami.engine.agenda;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import orgami.engine.agenda.DateSource.Log;
+import orgami.engine.agenda.DateSource.Plain;
+import orgami.engine.agenda.DateSource.Planned;
+import orgami.engine.agenda.DateSource.Range;
+import orgami.engine.agenda.UnevaluatedDate.Place;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.DiarySexp;
+import orgami.orgcore.timestamp.OrgTimestamp;
+import orgami.orgcore.tree.PlanningKeyword;
+import orgami.orgcore.tree.PlanningLine;
+
+/**
+ * Finds the dates of a file as the agenda of Emacs does, which searches the lines of the file and
+ * then looks at what they are. The kinds of dates have different rules, all of them established by
+ * the oracle ({@code agenda/several-timestamps.org}, {@code agenda/timestamp-*.org}, {@code
+ * agenda/log-records.org}):
+ *
+ * <ul>
+ *   <li>a timestamp must be one for Org, outside the planning line and outside any range;
+ *   <li>a range counts everywhere but in comment lines and in source blocks, and one, two or three
+ *       dashes make it. When another timestamp with a day name comes before it on the line, Emacs
+ *       takes the range to start there, and so does this class;
+ *   <li>a log record counts like a range, in the planning line or not.
+ * </ul>
+ */
+final class DateFinder {
+  private static final String DATE = "[0-9]{4}-[0-9]{2}-[0-9]{2}(?: [^\\n]*?)?";
+  private static final Pattern ACTIVE_RANGE =
+      Pattern.compile("<(" + DATE + ")>--?-?<(" + DATE + ")>");
+  private static final Pattern ANY_RANGE =
+      Pattern.compile("[<\\[]" + DATE + "[>\\]]--?-?[<\\[]" + DATE + "[>\\]]");
+  private static final Pattern PLANNING_START =
+      Pattern.compile("[ \\t]*(?:SCHEDULED|DEADLINE|CLOSED):", Pattern.CASE_INSENSITIVE);
+  private static final Pattern COMMENT = Pattern.compile("[ \\t]*#(?: |$)");
+  private static final Pattern TIME = Pattern.compile(" ([012]?[0-9]:[0-9]{2})");
+  private static final String DIARY = "%%(";
+  private static final String CLOSED = "CLOSED:";
+  private static final String CLOCK = "CLOCK:";
+  private static final String STATE = "State \"";
+
+  private final SourceText source;
+  private final String text;
+  private final LogRecords logRecords;
+
+  private final List<DateSource> deadlines = new ArrayList<>();
+  private final List<DateSource> logs = new ArrayList<>();
+  private final List<DateSource> scheduled = new ArrayList<>();
+  private final List<DateSource> ranges = new ArrayList<>();
+  private final List<DateSource> plain = new ArrayList<>();
+  private final List<UnevaluatedDate> diaryDeadlines = new ArrayList<>();
+  private final List<UnevaluatedDate> diaryScheduled = new ArrayList<>();
+  private final List<UnevaluatedDate> diaryPlain = new ArrayList<>();
+  private final List<UnevaluatedDate> diaryLines = new ArrayList<>();
+
+  DateFinder(FileOutline outline) {
+    this.source = outline.file().document().source();
+    this.text = source.text();
+    this.logRecords = new LogRecords(outline.file().settings().keywords().words());
+    for (EntryInfo entry : outline.entries()) {
+      if (!entry.hidden()) {
+        new Reader(entry).read();
+      }
+    }
+  }
+
+  List<DateSource> sources() {
+    return joined(List.of(deadlines, logs, scheduled, ranges, plain));
+  }
+
+  List<UnevaluatedDate> unevaluated() {
+    return joined(List.of(diaryDeadlines, diaryScheduled, diaryPlain, diaryLines));
+  }
+
+  private static <T> List<T> joined(List<List<T>> lists) {
+    return lists.stream().flatMap(Collection::stream).collect(Collectors.toUnmodifiableList());
+  }
+
+  /** Reads one entry, without its children. */
+  private final class Reader {
+    private final EntryInfo info;
+    private final Span span;
+    private DatedEntry dated;
+
+    private Reader(EntryInfo info) {
+      this.info = info;
+      this.span = info.entry().ownSpan();
+    }
+
+    /** Made only for the entries that have a date. */
+    private DatedEntry dated() {
+      if (dated == null) {
+        dated = DatedEntry.of(info);
+      }
+      return dated;
+    }
+
+    private void read() {
+      info.entry().planning().ifPresent(this::readPlanning);
+      int[] places = places();
+      if (places.length == 0) {
+        return;
+      }
+      DateContexts contexts = new DateContexts(source, info.entry(), places);
+      int next = 0;
+      while (next < places.length) {
+        int line = source.positionAt(places[next]).line();
+        int end = next;
+        while (end < places.length && places[end] < source.lineEnd(line)) {
+          end++;
+        }
+        readLine(line, places, next, end, contexts);
+        next = end;
+      }
+    }
+
+    private void readPlanning(PlanningLine line) {
+      readPlanned(line, PlanningKeyword.DEADLINE);
+      readPlanned(line, PlanningKeyword.SCHEDULED);
+    }
+
+    /** The agenda does not see a keyword in lower case (oracle {@code agenda/letter-case.org}). */
+    private void readPlanned(PlanningLine line, PlanningKeyword keyword) {
+      line.pair(keyword)
+          .filter(pair -> source.text(pair.span()).contains(keyword.name() + ":"))
+          .flatMap(pair -> pair.timestamp())
+          .filter(timestamp -> timestamp.value().active())
+          .ifPresent(timestamp -> addPlanned(keyword, timestamp.span(), timestamp.value()));
+    }
+
+    private void addPlanned(PlanningKeyword keyword, Span place, OrgTimestamp value) {
+      boolean deadline = keyword == PlanningKeyword.DEADLINE;
+      if (value instanceof DiarySexp) {
+        (deadline ? diaryDeadlines : diaryScheduled)
+            .add(new UnevaluatedDate(info, deadline ? Place.DEADLINE : Place.SCHEDULED, place));
+        return;
+      }
+      String content = text.substring(place.start() + 1, place.end() - 1);
+      DateText date = DateText.read(content).orElseThrow();
+      Matcher time = TIME.matcher(content);
+      String timed = time.find() ? content.substring(time.start(1)) + " " : "";
+      (deadline ? deadlines : scheduled)
+          .add(
+              new Planned(
+                  dated(),
+                  place,
+                  deadline,
+                  date.dayWithTime(),
+                  Cookies.delayDays(content),
+                  TimeText.find(timed, dated().timeText())));
+    }
+
+    /** Returns the offsets at which a date, an expression or a log record may start. */
+    private int[] places() {
+      IntStream.Builder found = IntStream.builder();
+      for (int at = next("<", span.start()); at >= 0; at = next("<", at + 1)) {
+        if (isDate(at) || text.startsWith(DIARY, at + 1)) {
+          found.add(at);
+        }
+      }
+      for (String mark : List.of(DIARY, CLOSED, CLOCK, STATE)) {
+        for (int at = next(mark, span.start()); at >= 0; at = next(mark, at + 1)) {
+          found.add(at);
+        }
+      }
+      return found.build().sorted().distinct().toArray();
+    }
+
+    private int next(String mark, int from) {
+      return text.indexOf(mark, from, span.end());
+    }
+
+    private boolean isDate(int at) {
+      return at + 11 <= span.end()
+          && isDigit(at + 1)
+          && isDigit(at + 2)
+          && isDigit(at + 3)
+          && isDigit(at + 4)
+          && text.charAt(at + 5) == '-'
+          && isDigit(at + 6)
+          && isDigit(at + 7)
+          && text.charAt(at + 8) == '-'
+          && isDigit(at + 9)
+          && isDigit(at + 10);
+    }
+
+    private boolean isDigit(int at) {
+      return text.charAt(at) >= '0' && text.charAt(at) <= '9';
+    }
+
+    private void readLine(int number, int[] places, int from, int to, DateContexts contexts) {
+      int start = source.lineStart(number);
+      String line = text.substring(start, source.lineContentEnd(number));
+      if (contexts.isInSourceBlock(places[from]) || COMMENT.matcher(line).lookingAt()) {
+        return;
+      }
+      logRecords
+          .find(line)
+          .forEach(record ->
+              logs.add(
+                  new Log(
+                      dated(),
+                      new Span(start + record.start(), start + record.end()),
+                      record.kind(),
+                      record.day(),
+                      record.time())));
+      Matcher range = ACTIVE_RANGE.matcher(line);
+      while (range.find()) {
+        addRange(new Span(start + range.start(), start + range.end()), range);
+      }
+      if (line.startsWith(DIARY) || line.startsWith("&" + DIARY)) {
+        // Nothing else on the line is a timestamp.
+        diaryLines.add(
+            new UnevaluatedDate(info, Place.LINE, new Span(start, start + line.length())));
+      } else if (!isPlanning(number, line)) {
+        for (int i = from; i < to; i++) {
+          if (text.charAt(places[i]) == '<'
+              && contexts.isTimestamp(places[i])
+              && !isInRange(line, places[i] - start)) {
+            addPlain(places[i], start + line.length());
+          }
+        }
+      }
+    }
+
+    private void addRange(Span place, Matcher range) {
+      DateText first = DateText.read(range.group(1)).orElseThrow();
+      DateText last = DateText.read(range.group(2)).orElseThrow();
+      String firstText = "<" + range.group(1) + ">";
+      String lastText = "<" + range.group(2) + ">";
+      String headline = dated().timeText();
+      boolean sameDay = first.dayWithTime() == last.dayWithTime();
+      ranges.add(
+          new Range(
+              dated(),
+              place,
+              first.dayWithTime(),
+              last.dayWithTime(),
+              TimeText.find(sameDay ? firstText + "--" + lastText : firstText, headline),
+              TimeText.find(lastText, headline)));
+    }
+
+    private void addPlain(int place, int lineEnd) {
+      int end = place + 1;
+      while (end < lineEnd && text.charAt(end) != '>' && text.charAt(end) != ']') {
+        end++;
+      }
+      if (text.startsWith("%", place + 1)) {
+        int close = text.indexOf('>', place, lineEnd);
+        if (close >= 0) {
+          diaryPlain.add(new UnevaluatedDate(info, Place.TIMESTAMP, new Span(place, close + 1)));
+        }
+        return;
+      }
+      if (end == lineEnd) {
+        return;
+      }
+      Span stamp = new Span(place, end + 1);
+      String content = source.text(stamp);
+      DateText date = DateText.read(content.substring(1)).orElseThrow();
+      plain.add(
+          new Plain(
+              dated(),
+              stamp,
+              date.inCalendar() ? Optional.of(LocalDate.ofEpochDay(date.day())) : Optional.empty(),
+              TimeText.find(content, dated().timeText())));
+    }
+
+    /** The line after the headline, if it starts with a planning keyword in any letter case. */
+    private boolean isPlanning(int number, String line) {
+      return number == info.line() + 1 && PLANNING_START.matcher(line).lookingAt();
+    }
+  }
+
+  /**
+   * Returns whether Emacs takes a timestamp for a part of a range. It tries a range at the bracket
+   * of the timestamp and at the bracket before it.
+   */
+  private static boolean isInRange(String line, int at) {
+    if (!line.contains("-<") && !line.contains("-[")) {
+      return false;
+    }
+    int first = groupStart(line, at + 1);
+    return reaches(line, first, at) || reaches(line, groupStart(line, groupEnd(line, first)), at);
+  }
+
+  /** Returns the end of the last run of brackets before an offset, or 0. */
+  private static int groupEnd(String line, int offset) {
+    int at = offset;
+    while (at > 0 && !isOpening(line.charAt(at - 1))) {
+      at--;
+    }
+    return at;
+  }
+
+  /** Returns the start of the run of brackets that ends at an offset. */
+  private static int groupStart(String line, int offset) {
+    int at = offset;
+    while (at > 0 && isOpening(line.charAt(at - 1))) {
+      at--;
+    }
+    return at;
+  }
+
+  private static boolean isOpening(char c) {
+    return c == '<' || c == '[';
+  }
+
+  private static boolean reaches(String line, int from, int at) {
+    Matcher range = ANY_RANGE.matcher(line).region(from, line.length());
+    return range.lookingAt() && range.end() > at;
+  }
+}

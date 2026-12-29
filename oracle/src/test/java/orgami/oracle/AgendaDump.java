@@ -2,7 +2,6 @@ package orgami.oracle;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -59,6 +58,10 @@ public record AgendaDump(
     RANGE,
     /** On the date of a {@code CLOSED} record, in log mode. */
     CLOSED,
+    /** On the date of a {@code CLOCK} record, in log mode. */
+    CLOCK,
+    /** On the date of a change of state, in log mode. */
+    STATE,
     /** A line {@code %%(…)}, which orgami does not evaluate. */
     SEXP;
 
@@ -78,7 +81,8 @@ public record AgendaDump(
    * @param distance for a reminder, a warning or an overdue deadline, number of days between today
    *     and {@code date}, positive
    * @param part for a range of several days, which day it is, such as {@code 2/3}
-   * @param time time of day, taken from the timestamp or else from the title
+   * @param time time of day, taken from the timestamp or else from the title; its hour may be 24 to
+   *     29, for the night after the day
    * @param minutes length when an end is given; negative when the end is before the start
    * @param keyword TODO keyword of the entry; absent for log records and sexp lines
    * @param done whether the keyword is a done one
@@ -91,7 +95,7 @@ public record AgendaDump(
       Optional<LocalDate> date,
       Optional<Integer> distance,
       Optional<String> part,
-      Optional<LocalTime> time,
+      Optional<String> time,
       Optional<Integer> minutes,
       Optional<String> keyword,
       boolean done,
@@ -166,12 +170,19 @@ public record AgendaDump(
                 Optional.ofNullable(values.remove("date")).map(LocalDate::parse),
                 Optional.ofNullable(values.remove("days")).map(Integer::valueOf),
                 Optional.ofNullable(values.remove("part")),
-                Optional.ofNullable(values.remove("time")).map(LocalTime::parse),
+                Optional.ofNullable(values.remove("time")).map(AgendaDump::time),
                 Optional.ofNullable(values.remove("minutes")).map(Integer::valueOf),
                 Optional.ofNullable(values.remove("keyword")),
                 "done".equals(values.remove("state")),
                 "yes".equals(values.remove("diary"))));
     reader.require(values.isEmpty(), "unknown value");
     return item;
+  }
+
+  private static String time(String value) {
+    if (!value.matches("[0-2][0-9]:[0-5][0-9]")) {
+      throw new IllegalArgumentException("not a time");
+    }
+    return value;
   }
 }

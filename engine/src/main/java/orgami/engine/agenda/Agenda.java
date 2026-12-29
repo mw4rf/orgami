@@ -1,0 +1,280 @@
+package orgami.engine.agenda;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.IntStream;
+import orgami.engine.agenda.DateSource.Log;
+import orgami.engine.agenda.DateSource.Plain;
+import orgami.engine.agenda.DateSource.Planned;
+import orgami.engine.agenda.DateSource.Range;
+import orgami.engine.preferences.AgendaPreferences;
+
+/**
+ * What the agenda of Emacs lists for a period (plan/ORG-FORMAT.md §9). Every rule here is one that
+ * a dump of {@code oracle/cases/agenda} shows. Immutable.
+ *
+ * @param days every day of the period, in order, also those without occurrence
+ * @param unevaluated the diary expressions of the files, which would be on days that only Emacs
+ *     knows
+ */
+public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
+  /** Emacs stops reminding after that many days ({@code org-scheduled-past-days} and the like). */
+  private static final long PAST_DAYS = 10_000;
+
+  /** An entry that waits is more urgent than its priority, by this and the days since its date. */
+  private static final long SCHEDULED_URGENCY = 99;
+
+  private static final long LOG_URGENCY = 100_000;
+
+  public Agenda {
+    days = List.copyOf(days);
+    unevaluated = List.copyOf(unevaluated);
+  }
+
+  /**
+   * Returns the agenda of some files. A pure function: the present is an argument, and there is no
+   * time zone.
+   *
+   * @param files in the order in which occurrences that are equal otherwise are listed
+   * @param today the only day with reminders and warnings
+   * @param log the records to list, none unless log mode is on
+   */
+  public static Agenda of(
+      List<AgendaFile> files,
+      AgendaPeriod period,
+      LocalDate today,
+      AgendaPreferences preferences,
+      Set<LogRecordKind> log) {
+    Builder builder = new Builder(period, today, preferences, log);
+    for (AgendaFile file : files) {
+      file.sources().forEach(builder::add);
+    }
+    return new Agenda(
+        builder.days(),
+        files.stream()
+            .map(AgendaFile::unevaluated)
+            .flatMap(Collection::stream)
+            .filter(builder::isShown)
+            .toList());
+  }
+
+  private static final class Builder {
+    private final LocalDate first;
+    private final long start;
+    private final long end;
+    private final long today;
+    private final AgendaPreferences preferences;
+    private final Set<LogRecordKind> log;
+    private final List<List<Occurrence>> days;
+
+    private Builder(
+        AgendaPeriod period,
+        LocalDate today,
+        AgendaPreferences preferences,
+        Set<LogRecordKind> log) {
+      this.first = period.first();
+      this.start = first.toEpochDay();
+      this.end = start + period.days();
+      this.today = today.toEpochDay();
+      this.preferences = preferences;
+      this.log = Set.copyOf(log);
+      this.days =
+          IntStream.range(0, period.days())
+              .<List<Occurrence>>mapToObj(_ -> new ArrayList<>())
+              .toList();
+    }
+
+    private List<AgendaDay> days() {
+      List<AgendaDay> found = new ArrayList<>();
+      for (List<Occurrence> occurrences : days) {
+        occurrences.sort(Occurrence.EMACS_ORDER);
+        found.add(new AgendaDay(first.plusDays(found.size()), occurrences));
+      }
+      return found;
+    }
+
+    private void add(DateSource source) {
+      switch (source) {
+        case Planned planned when planned.deadline() -> addDeadline(planned);
+        case Planned planned -> addScheduled(planned);
+        case Plain plain -> addPlain(plain);
+        case Range range -> addRange(range);
+        case Log record -> {
+          if (log.contains(record.kind()) && isInPeriod(record.day())) {
+            put(
+                record,
+                record.day(),
+                kind(record.kind()),
+                Optional.empty(),
+                record.time(),
+                Optional.empty(),
+                LOG_URGENCY);
+          }
+        }
+      }
+    }
+
+    /** A done entry is on the date itself only, and not even there if the preferences say so. */
+    private void addScheduled(Planned planned) {
+      long day = planned.day();
+      if (planned.entry().done()) {
+        if (!preferences.skipScheduledIfDone() && isInPeriod(day)) {
+          addScheduled(planned, day, OccurrenceKind.SCHEDULED);
+        }
+        return;
+      }
+      if (isInPeriod(day)) {
+        addScheduled(planned, day, OccurrenceKind.SCHEDULED);
+      }
+      if (isInPeriod(today) && day < today) {
+        addScheduled(planned, today, OccurrenceKind.SCHEDULED_REMINDER);
+      }
+    }
+
+    private void addScheduled(Planned planned, long day, OccurrenceKind kind) {
+      long waited = day - planned.day();
+      if (waited < planned.cookie().orElse(0) || waited > PAST_DAYS) {
+        return;
+      }
+      putPlanned(planned, day, kind, planned.entry().priority() + SCHEDULED_URGENCY + waited);
+    }
+
+    private void addDeadline(Planned planned) {
+      long day = planned.day();
+      if (planned.entry().done()) {
+        if (!preferences.skipDeadlineIfDone() && isInPeriod(day)) {
+          putPlanned(planned, day, OccurrenceKind.DEADLINE, deadlineUrgency(planned, day));
+        }
+        return;
+      }
+      if (isInPeriod(day)) {
+        putPlanned(planned, day, OccurrenceKind.DEADLINE, deadlineUrgency(planned, day));
+      }
+      long left = day - today;
+      if (isInPeriod(today) && left != 0 && left <= warningDays(planned) && -left <= PAST_DAYS) {
+        OccurrenceKind kind =
+            left > 0 ? OccurrenceKind.DEADLINE_WARNING : OccurrenceKind.DEADLINE_OVERDUE;
+        putPlanned(planned, today, kind, deadlineUrgency(planned, today));
+      }
+    }
+
+    private long deadlineUrgency(Planned planned, long day) {
+      return planned.entry().priority() + (day == today ? today - planned.day() : 0);
+    }
+
+    /** A period that is not positive replaces the one of the timestamp, too. */
+    private long warningDays(Planned planned) {
+      int standard = preferences.deadlineWarningDays();
+      return standard <= 0 ? -(long) standard : planned.cookie().orElse(standard);
+    }
+
+    private void putPlanned(Planned planned, long day, OccurrenceKind kind, long urgency) {
+      put(
+          planned,
+          day,
+          kind,
+          Optional.of(LocalDate.ofEpochDay(planned.day())),
+          kind.isReminder() ? Optional.empty() : planned.time(),
+          Optional.empty(),
+          urgency);
+    }
+
+    private void addPlain(Plain plain) {
+      if (isSkipped(plain)) {
+        return;
+      }
+      plain
+          .written()
+          .filter(date -> isInPeriod(date.toEpochDay()))
+          .ifPresent(date -> putPlain(plain, date.toEpochDay(), date));
+    }
+
+    private void putPlain(Plain plain, long day, LocalDate date) {
+      put(
+          plain,
+          day,
+          OccurrenceKind.TIMESTAMP,
+          Optional.of(date),
+          plain.time(),
+          Optional.empty(),
+          plain.entry().priority());
+    }
+
+    private void addRange(Range range) {
+      if (isSkipped(range)) {
+        return;
+      }
+      long length = range.last() - range.first() + 1;
+      for (long day = Math.max(start, range.first()); day < end && day <= range.last(); day++) {
+        Optional<TimeOfDay> time =
+            day == range.first()
+                ? range.firstTime()
+                : day == range.last() ? range.lastTime() : Optional.empty();
+        put(
+            range,
+            day,
+            OccurrenceKind.RANGE,
+            Optional.empty(),
+            time,
+            length == 1
+                ? Optional.empty()
+                : Optional.of(new RangePart((int) (day - range.first() + 1), (int) length)),
+            range.entry().priority());
+      }
+    }
+
+    private boolean isSkipped(DateSource source) {
+      return preferences.skipTimestampIfDone() && source.entry().done();
+    }
+
+    private boolean isShown(UnevaluatedDate date) {
+      boolean skipped =
+          switch (date.place()) {
+            case SCHEDULED -> preferences.skipScheduledIfDone();
+            case DEADLINE -> preferences.skipDeadlineIfDone();
+            case TIMESTAMP -> preferences.skipTimestampIfDone();
+            case LINE -> false;
+          };
+      return !skipped || !DatedEntry.isDone(date.entry());
+    }
+
+    private boolean isInPeriod(long day) {
+      return start <= day && day < end;
+    }
+
+    private void put(
+        DateSource source,
+        long day,
+        OccurrenceKind kind,
+        Optional<LocalDate> date,
+        Optional<TimeOfDay> time,
+        Optional<RangePart> part,
+        long urgency) {
+      int distance = kind.isReminder() ? (int) Math.abs(day - date.orElseThrow().toEpochDay()) : 0;
+      days.get((int) (day - start))
+          .add(
+              new Occurrence(
+                  source.entry().info(),
+                  LocalDate.ofEpochDay(day),
+                  kind,
+                  source.span(),
+                  date,
+                  time,
+                  distance,
+                  part,
+                  urgency));
+    }
+
+    private static OccurrenceKind kind(LogRecordKind kind) {
+      return switch (kind) {
+        case CLOSED -> OccurrenceKind.CLOSED;
+        case CLOCK -> OccurrenceKind.CLOCK;
+        case STATE -> OccurrenceKind.STATE;
+      };
+    }
+  }
+}

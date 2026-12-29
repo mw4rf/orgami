@@ -1,0 +1,51 @@
+#+PRIORITIES: 1 5 3
+* TODO [#5] Timestamp, low
+<2024-02-14 Wed>
+* TODO Timestamp, default
+<2024-02-14 Wed>
+* TODO [#1] Timestamp, high
+<2024-02-14 Wed>
+* TODO [#1] Scheduled, high
+SCHEDULED: <2024-02-14 Wed>
+* TODO Scheduled, default
+SCHEDULED: <2024-02-14 Wed>
+* TODO [#5] Scheduled, low
+SCHEDULED: <2024-02-14 Wed>
+* TODO [#1] Reminder, high
+SCHEDULED: <2024-02-13 Tue>
+* TODO [#5] Reminder, low, a thousand days
+SCHEDULED: <2021-05-20 Thu>
+* TODO Deadline, default
+DEADLINE: <2024-02-14 Wed>
+* TODO [#1] Deadline, high
+DEADLINE: <2024-02-14 Wed>
+* TODO Overdue by a hundred days
+DEADLINE: <2023-11-06 Mon>
+* TODO Overdue by ninety-eight days
+DEADLINE: <2023-11-08 Wed>
+* TODO [#1] Warning, high
+DEADLINE: <2024-02-20 Tue>
+* TODO Warning, default
+DEADLINE: <2024-02-15 Thu>
+* TODO [#5] Timed, low
+<2024-02-14 Wed 10:00>
+* TODO [#1] Timed, high
+<2024-02-14 Wed 10:00>
+* TODO Timed, scheduled
+SCHEDULED: <2024-02-14 Wed 10:00>
+* TODO Timed, midnight
+<2024-02-14 Wed 00:00>
+* TODO [#2] Range
+<2024-02-13 Tue>--<2024-02-15 Thu>
+* TODO Repeated weekly
+SCHEDULED: <2024-01-18 Thu +1w>
+* TODO Repeated daily
+SCHEDULED: <2024-02-13 Tue +1d>
+* TODO Scheduled on Thursday
+SCHEDULED: <2024-02-15 Thu>
+* TODO [#1] Closed in the middle
+CLOSED: [2024-02-14 Wed]
+* TODO [#2] Cookie [#1] twice
+<2024-02-15 Thu>
+* TODO Words before [#1] a cookie
+<2024-02-15 Thu>

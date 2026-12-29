@@ -7,6 +7,7 @@ module orgami.engine {
   requires orgami.store;
   requires org.tomlj;
 
+  exports orgami.engine.agenda;
   exports orgami.engine.diagnostics;
   exports orgami.engine.index;
   exports orgami.engine.preferences;

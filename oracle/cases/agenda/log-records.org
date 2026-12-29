@@ -1,0 +1,49 @@
+* DONE [#A] State changes and clocks
+CLOSED: [2024-02-14 Wed 11:00]
+:LOGBOOK:
+- State "DONE"       from "TODO"       [2024-02-14 Wed 11:00]
+- State "WAIT"       from "TODO"       [2024-02-14 Wed 08:00] \\
+  A note.
+- State "TODO"       from              [2024-02-13 Tue 09:00]
+- Note taken on [2024-02-14 Wed 10:00] \\
+  Text.
+- Rescheduled from "[2024-02-15 Thu]" on [2024-02-14 Wed 12:00]
+- Not scheduled, was "[2024-02-15 Thu]" on [2024-02-14 Wed 12:30]
+CLOCK: [2024-02-14 Wed 14:00]--[2024-02-14 Wed 15:30] =>  1:30
+CLOCK: [2024-02-14 Wed 23:00]--[2024-02-15 Thu 01:00] =>  2:00
+CLOCK: [2024-02-14 Wed 16:00]
+:END:
+<2024-02-14 Wed 13:00>
+* TODO Records outside of a drawer, 5:30 in the title
+- State "DONE" from "TODO" [2024-02-14 Wed]
+  - State "TODO" from "DONE" [2024-02-14 Wed 07:00]
++ State "DONE" from "TODO" [2024-02-14 Wed 07:10]
+State "DONE" from "TODO" [2024-02-14 Wed 07:20]
+clock: [2024-02-14 Wed 07:30]--[2024-02-14 Wed 07:40] =>  0:10
+  CLOCK: [2024-02-14 Wed 07:45]--[2024-02-14 Wed 07:50] =>  0:05
+CLOCK: =>  0:30
+Text CLOSED: [2024-02-14 Wed 07:55] text
+UNCLOSED: [2024-02-14 Wed 07:56]
+CLOSED:[2024-02-14 Wed 07:57]
+* TODO Other places
+#+begin_example
+CLOSED: [2024-02-14 Wed 06:00]
+#+end_example
+#+begin_src text
+CLOSED: [2024-02-14 Wed 06:10]
+#+end_src
+# CLOSED: [2024-02-14 Wed 06:20]
+=CLOSED: [2024-02-14 Wed 06:30]=
+* TODO Two dates on a line
+- State "DONE" from "TODO" [2024-02-13 Tue 04:00] [2024-02-14 Wed 04:10]
+* DONE Closed with a range of hours
+CLOSED: [2024-02-14 Wed 09:00-10:00]
+* DONE Closed with an active date
+CLOSED: <2024-02-14 Wed 09:00>
+* DONE Closed and scheduled the same day
+CLOSED: [2024-02-14 Wed 09:20] SCHEDULED: <2024-02-14 Wed>
+* TODO Keyword of another file
+- State "OTHER" from "TODO" [2024-02-14 Wed 03:00]
+- State "DONE and more" from "TODO" [2024-02-14 Wed 03:10]
+* COMMENT Commented
+CLOSED: [2024-02-14 Wed 02:00]

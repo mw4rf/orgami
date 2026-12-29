@@ -1,0 +1,84 @@
+* Verse block
+#+begin_verse
+<2024-02-14 Wed>
+#+end_verse
+* Center block
+#+begin_center
+<2024-02-14 Wed>
+#+end_center
+* Special block
+#+begin_note
+<2024-02-14 Wed>
+#+end_note
+* Export block
+#+begin_export html
+<2024-02-14 Wed>
+#+end_export
+* Dynamic block
+#+BEGIN: clocktable
+<2024-02-14 Wed>
+#+END:
+* Bold *<2024-02-14 Wed>* in the title
+* Nested markup
+*bold /italic <2024-02-14 Wed>/*
+* Verbatim in the title =<2024-02-14 Wed>=
+* Term of a description
+- <2024-02-14 Wed> :: description
+* Nested item
+- item
+  - nested <2024-02-14 Wed>
+* Footnote in the text
+Text[fn:: note <2024-02-14 Wed>].
+* Footnote definition
+[fn:1] <2024-02-14 Wed>
+* Target
+<<<2024-02-14 Wed>>>
+* Stray property drawer
+Text.
+:PROPERTIES:
+:When: <2024-02-14 Wed>
+:END:
+* Range in a property
+:PROPERTIES:
+:When: <2024-02-13 Tue>--<2024-02-15 Thu>
+:END:
+* Range in verbatim
+=<2024-02-13 Tue>--<2024-02-15 Thu>=
+* Range in a comment block
+#+begin_comment
+<2024-02-13 Tue>--<2024-02-15 Thu>
+#+end_comment
+* Range in fixed width
+: <2024-02-13 Tue>--<2024-02-15 Thu>
+* Range in a keyword line
+#+CAPTION: <2024-02-13 Tue>--<2024-02-15 Thu>
+* Range in a link
+[[https://example.org][<2024-02-13 Tue>--<2024-02-15 Thu>]]
+* Range in a table
+| <2024-02-13 Tue>--<2024-02-15 Thu> | <2024-02-14 Wed> |
+* Table rule and text
+|---+---|
+| a | <2024-02-14 Wed> |
+* Source block in a quote block
+#+begin_quote
+#+begin_src text
+<2024-02-13 Tue>--<2024-02-15 Thu>
+#+end_src
+#+end_quote
+* Indented source block
+  #+BEGIN_SRC text
+  <2024-02-13 Tue>--<2024-02-15 Thu>
+  #+END_SRC
+* Source block that does not end
+#+begin_src text
+<2024-02-14 Wed>
+* Indented comment
+  # <2024-02-14 Wed>
+* Number sign without a space
+#<2024-02-14 Wed>
+* Macro argument
+{{{name(<2024-02-14 Wed>)}}}
+* In the header of a source block
+#+begin_src text <2024-02-13 Tue>--<2024-02-15 Thu>
+text
+#+end_src

@@ -1,0 +1,35 @@
+# Written by ./og oracle --update. Do not edit.
+source: line-endings-crlf.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: line-endings-crlf
+priority: 1000
+tags: :tag:
+
+entry: 3
+keyword: DONE
+state: done
+category: line-endings-crlf
+priority: 1000
+
+entry: 5
+category: line-endings-crlf
+priority: 1000
+
+entry: 7
+category: line-endings-crlf
+priority: 1000
+
+entry: 9
+category: line-endings-crlf
+priority: 1000
+
+entry: 14
+category: line-endings-crlf
+priority: 1000

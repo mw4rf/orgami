@@ -1,0 +1,51 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-places.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: diary-places
+priority: 1000
+
+entry: 3
+category: diary-places
+priority: 1000
+
+entry: 5
+category: diary-places
+priority: 1000
+
+entry: 7
+keyword: DONE
+state: done
+category: diary-places
+priority: 1000
+
+entry: 9
+category: diary-places
+priority: 1000
+
+entry: 16
+category: diary-places
+priority: 1000
+
+entry: 18
+category: diary-places
+priority: 1000
+
+entry: 20
+category: diary-places
+priority: 1000
+commented: yes
+
+entry: 22
+category: diary-places
+priority: 1000
+
+entry: 24
+keyword: DONE
+state: done
+category: diary-places
+priority: 1000

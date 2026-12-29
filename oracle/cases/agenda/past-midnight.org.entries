@@ -1,0 +1,36 @@
+# Written by ./og oracle --update. Do not edit.
+source: past-midnight.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: past-midnight
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: past-midnight
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: past-midnight
+priority: 1000
+
+entry: 7
+category: past-midnight
+priority: 1000
+
+entry: 9
+category: past-midnight
+priority: 1000
+
+entry: 11
+category: past-midnight
+priority: 1000

@@ -1,0 +1,12 @@
+# Written by ./og oracle --update. Do not edit.
+source: log-records.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-13
+days: 3
+
+day: 2024-02-14
+item: timestamp entry=1 line=16 date=2024-02-14 time=13:00 keyword=DONE state=done
+item: scheduled entry=43 line=44 date=2024-02-14 keyword=DONE state=done

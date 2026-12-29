@@ -1,0 +1,166 @@
+# Written by ./og oracle --update. Do not edit.
+source: title-times.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+file-tags: :6am:
+
+entry: 2
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 4
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 6
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 8
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 10
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 12
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 14
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 16
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 18
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 20
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 22
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 24
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 26
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 28
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 30
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 32
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 34
+category: title-times
+priority: 1000
+tags: :5am:
+inherited-tags: :6am:
+
+entry: 36
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 38
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 40
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 42
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 44
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 46
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 48
+keyword: TODO
+state: active
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 50
+category: title-times
+priority: 1000
+inherited-tags: :6am:
+
+entry: 52
+category: title-times
+priority: 1000
+inherited-tags: :6am:

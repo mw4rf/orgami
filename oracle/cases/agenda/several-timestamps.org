@@ -1,0 +1,47 @@
+* TODO Three timestamps in the body
+First <2024-02-14 Wed 09:00> then <2024-02-15 Thu>.
+
+Another paragraph <2024-02-14 Wed>.
+* Title and body <2024-02-14 Wed 12:00>
+<2024-02-14 Wed 11:00>
+* The same timestamp twice
+<2024-02-14 Wed> <2024-02-14 Wed>
+* One dash
+<2024-02-13 Tue>-<2024-02-15 Thu>
+* Three dashes
+<2024-02-13 Tue>---<2024-02-15 Thu>
+* Four dashes
+<2024-02-13 Tue>----<2024-02-15 Thu>
+* Without day names
+<2024-02-13>--<2024-02-15>
+* A timestamp before a range
+<2024-02-12 Mon> and <2024-02-14 Wed>--<2024-02-15 Thu>
+* A timestamp without day name before a range
+<2024-02-12> and <2024-02-14 Wed>--<2024-02-15 Thu>
+* A timestamp after a range
+<2024-02-13 Tue>--<2024-02-14 Wed> and <2024-02-15 Thu>
+* A timestamp two lines before a range
+<2024-02-14 Wed>
+<2024-02-14 Wed>--<2024-02-15 Thu>
+* Three joined dates
+<2024-02-13 Tue>--<2024-02-14 Wed>--<2024-02-15 Thu>
+* A timestamp before an inactive range
+<2024-02-14 Wed> and [2024-02-13 Tue]--[2024-02-15 Thu]
+* A range that starts inactive
+[2024-02-13 Tue]--<2024-02-15 Thu>
+* A range that ends inactive
+<2024-02-13 Tue>--[2024-02-15 Thu]
+* A timed timestamp before a range
+<2024-02-13 Tue 08:00> and <2024-02-13 Tue 17:00>--<2024-02-15 Thu 18:00>
+* Two ranges on a line
+<2024-02-12 Mon>--<2024-02-13 Tue> <2024-02-14 Wed>--<2024-02-15 Thu>
+* A cookie before a range [1/2]
+[1/2] <2024-02-14 Wed>--<2024-02-15 Thu>
+* TODO A range within a day, other day names
+<2024-02-14 Wed 10:00>--<2024-02-14 mer. 12:00>
+* A range within a day, one-digit hour
+<2024-02-14 Wed 9:00>--<2024-02-14 Wed 12:00>
+* A range within a day, without times
+<2024-02-14 Wed>--<2024-02-14 Wed>
+* Closed with a square bracket
+<2024-02-14 Wed]

@@ -1,0 +1,12 @@
+* TODO Scheduled at 24:00
+SCHEDULED: <2024-02-14 Wed 24:00>
+* TODO Scheduled yesterday at 24:00
+SCHEDULED: <2024-02-13 Tue 24:00>
+* TODO Deadline at 99:00
+DEADLINE: <2024-02-11 Sun 99:00>
+* Range from 24:30
+<2024-02-13 Tue 24:30>--<2024-02-15 Thu 25:00>
+* Range within a day, past midnight
+<2024-02-14 Wed 22:00>--<2024-02-14 Wed 26:00>
+* Hours past midnight
+<2024-02-14 Wed 22:00-26:00>

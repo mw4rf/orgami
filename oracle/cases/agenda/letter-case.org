@@ -1,0 +1,22 @@
+* TODO [#c] Lower-case priority C
+<2024-02-14 Wed>
+* TODO [#C] Priority C
+<2024-02-14 Wed>
+* TODO No priority
+<2024-02-14 Wed>
+* TODO [#a] Lower-case priority A
+<2024-02-14 Wed>
+* TODO [#A] Priority A
+<2024-02-14 Wed>
+* TODO Lower-case scheduled
+scheduled: <2024-02-14 Wed>
+* TODO Lower-case deadline
+deadline: <2024-02-14 Wed>
+* TODO Scheduled yesterday in lower case
+Scheduled: <2024-02-13 Tue>
+* TODO Deadline tomorrow in lower case
+Deadline: <2024-02-15 Thu>
+* DONE Lower-case closed
+closed: [2024-02-14 Wed 09:00]
+* TODO Lower-case comment comment
+<2024-02-14 Wed>

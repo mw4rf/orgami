@@ -1,0 +1,25 @@
+* Before and after an ordinary timestamp
+<%%(diary-float t 3 2)> <2024-02-14 Wed 10:00>
+* With a time
+<%%(diary-float t 3 2) 11:00>
+* In verbatim
+=<%%(diary-float t 3 2)>=
+* DONE Line, done
+%%(diary-float t 3 2) Done
+* Lines in an example block and a source block
+#+begin_example
+%%(diary-float t 3 2) Example
+#+end_example
+#+begin_src text
+%%(diary-float t 3 2) Source
+#+end_src
+* Indented line
+ %%(diary-float t 3 2) Indented
+* Line with a mark
+&%%(diary-float t 3 2) Marked
+* COMMENT Commented
+%%(diary-float t 3 2) Commented
+* Line with a timestamp
+%%(diary-float t 3 2) Text <2024-02-14 Wed>
+* DONE Scheduled, done
+SCHEDULED: <%%(diary-float t 3 2)>

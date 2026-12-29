@@ -79,4 +79,33 @@
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
  (:source "log-mode.org" :profile org-defaults :log (closed)
   :now "2024-02-14 10:00" :first "2024-02-12" :days 3)
+
+ ;; Added with the agenda engine (M2-T07, M2-T08)
+ (:source "fixtures/synthetic/timestamp-forms.org" :profile org-defaults
+  :now "2026-12-20 10:00" :first "2026-11-28" :days 40)
+ (:source "deadlines.org" :name "warning-negative" :profile org-defaults
+  :settings "agenda.deadline_warning_days = -5"
+  :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
+ (:source "several-timestamps.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "timestamp-elements.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "title-times.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "sorting.org" :profile org-defaults :log (closed)
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 4)
+ (:source "letter-case.org" :profile org-defaults :log (closed)
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "log-records.org" :profile org-defaults :log (closed clock state)
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "log-records.org" :name "without-log" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "diary-places.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "past-midnight.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 6)
+ (:source "line-endings-crlf.org" :profile org-defaults :log (closed)
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "line-endings-mixed.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
 )

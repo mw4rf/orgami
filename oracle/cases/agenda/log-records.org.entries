@@ -1,0 +1,59 @@
+# Written by ./og oracle --update. Do not edit.
+source: log-records.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: DONE
+state: done
+category: log-records
+priority: 2000
+
+entry: 17
+keyword: TODO
+state: active
+category: log-records
+priority: 1000
+
+entry: 28
+keyword: TODO
+state: active
+category: log-records
+priority: 1000
+
+entry: 37
+keyword: TODO
+state: active
+category: log-records
+priority: 1000
+
+entry: 39
+keyword: DONE
+state: done
+category: log-records
+priority: 1000
+
+entry: 41
+keyword: DONE
+state: done
+category: log-records
+priority: 1000
+
+entry: 43
+keyword: DONE
+state: done
+category: log-records
+priority: 1000
+
+entry: 45
+keyword: TODO
+state: active
+category: log-records
+priority: 1000
+
+entry: 48
+category: log-records
+priority: 1000
+commented: yes

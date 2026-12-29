@@ -1,0 +1,17 @@
+# Written by ./og oracle --update. Do not edit.
+source: letter-case.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-13
+days: 3
+log-mode: closed
+
+day: 2024-02-14
+item: timestamp entry=9 line=10 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=1 line=2 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=5 line=6 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=7 line=8 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=21 line=22 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-02-14 keyword=TODO state=active

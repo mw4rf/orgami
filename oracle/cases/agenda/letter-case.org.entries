@@ -1,0 +1,72 @@
+# Written by ./og oracle --update. Do not edit.
+source: letter-case.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 3
+keyword: TODO
+state: active
+category: letter-case
+priority: 0
+
+entry: 5
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 7
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: letter-case
+priority: 2000
+
+entry: 11
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 13
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 15
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 17
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000
+
+entry: 19
+keyword: DONE
+state: done
+category: letter-case
+priority: 1000
+
+entry: 21
+keyword: TODO
+state: active
+category: letter-case
+priority: 1000

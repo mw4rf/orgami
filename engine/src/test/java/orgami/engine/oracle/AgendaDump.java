@@ -1,0 +1,129 @@
+package orgami.engine.oracle;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+
+/**
+ * What the agenda of Emacs lists for some days of one file: a dump {@code *.agenda} of {@code
+ * oracle/cases/agenda}, in the format of {@code oracle/README.md}. As in {@link EntriesDump} it is
+ * kept as lines, so that nothing in a dump can be overlooked.
+ *
+ * @param reading the file and the settings of the run
+ * @param days the lines {@code day:} and {@code item:}, without the empty lines between days
+ */
+public record AgendaDump(EntriesDump reading, List<String> days) {
+  private static final Path DIRECTORY =
+      Path.of(Objects.requireNonNull(System.getProperty("orgami.agenda.directory")));
+  private static final String EXTENSION = ".agenda";
+
+  /** Returns the dump of each {@code *.agenda} file. */
+  public static List<AgendaDump> all() {
+    try (Stream<Path> files = Files.walk(DIRECTORY)) {
+      return files
+          .map(file -> DIRECTORY.relativize(file).toString().replace('\\', '/'))
+          .filter(file -> file.endsWith(EXTENSION))
+          .sorted()
+          .map(AgendaDump::read)
+          .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  public static AgendaDump read(String name) {
+    List<String> header = new ArrayList<>();
+    List<String> days = new ArrayList<>();
+    for (String line : text(name).split("\n")) {
+      if (line.startsWith("day:") || line.startsWith("item:")) {
+        days.add(line);
+      } else if (!line.isEmpty() && !line.startsWith("#")) {
+        header.add(line);
+      }
+    }
+    String source = EntriesDump.field(header, "source").orElseThrow();
+    String suffix = name.substring(source.length(), name.length() - EXTENSION.length());
+    EntriesDump reading =
+        new EntriesDump(
+            name, source, settings(source, suffix), Optional.empty(), header, List.of());
+    return new AgendaDump(reading, List.copyOf(days));
+  }
+
+  public OrgFile file() {
+    return reading.file();
+  }
+
+  public Preferences preferences() {
+    return reading.preferences();
+  }
+
+  public LocalDate today() {
+    return LocalDate.parse(field("now").substring(0, 10));
+  }
+
+  public LocalDate first() {
+    return LocalDate.parse(field("first"));
+  }
+
+  public int length() {
+    return Integer.parseInt(field("days"));
+  }
+
+  /** Returns the kinds of log records asked for, none when log mode is off. */
+  public List<String> logMode() {
+    return EntriesDump.field(reading.header(), "log-mode")
+        .map(kinds -> List.of(kinds.split(" ")))
+        .orElse(List.of());
+  }
+
+  private String field(String name) {
+    return EntriesDump.field(reading.header(), name).orElseThrow();
+  }
+
+  @Override
+  public String toString() {
+    return reading.name();
+  }
+
+  /** Returns the settings of the form of {@code runs.el} that gives a dump. */
+  private static String settings(String source, String suffix) {
+    String name = suffix.isEmpty() ? "" : suffix.substring(1);
+    List<String> forms =
+        Arrays.stream(text("runs.el").split("(?m)^ \\(:source "))
+            .skip(1)
+            .filter(form -> form.startsWith("\"" + source + "\"") && form.contains(":now "))
+            .filter(form -> string(form, ":name").orElse("").equals(name))
+            .toList();
+    if (forms.size() != 1) {
+      throw new IllegalStateException(forms.size() + " runs for " + source + suffix);
+    }
+    return string(forms.getFirst(), ":settings").orElse("");
+  }
+
+  private static Optional<String> string(String form, String key) {
+    Matcher value = Pattern.compile(key + "\\s+\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(form);
+    return value.find()
+        ? Optional.of(value.group(1).replace("\\n", "\n").replace("\\\"", "\""))
+        : Optional.empty();
+  }
+
+  private static String text(String name) {
+    try {
+      return Files.readString(DIRECTORY.resolve(name));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+}

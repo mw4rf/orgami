@@ -292,7 +292,7 @@ To add a source:
     :now "2024-02-14 10:00"                ; frozen time; "today" comes from it
     :first "2024-02-10" :days 14
     :zone "CET-1CEST,M3.5.0,M10.5.0/3"     ; optional POSIX rule, UTC by default
-    :log (closed))                         ; optional: log mode; only `closed' is supported
+    :log (closed))                         ; optional: log mode; closed, clock, state
    ```
 
    `:properties ("Owner" "Effort")` replaces, for a run of the entries, the properties to dump; by
@@ -374,16 +374,16 @@ agenda buffer, not from its text.
 | `deadline-warning`, `deadline-overdue` | today: before, after the deadline |
 | `timestamp` | an active timestamp that is not in the planning line, or its repeat |
 | `range` | a day between two active timestamps joined by `--` |
-| `closed` | log mode |
+| `closed`, `clock`, `state` | log mode: `CLOSED: [`, `CLOCK: [`, `- State "DONE" … [` |
 | `sexp` | a `%%(…)` line |
 
 | Value | Meaning |
 |---|---|
 | `entry`, `line` | line of the headline, line of the timestamp |
-| `date` | date written in the timestamp, even when the day is a repeat |
+| `date` | date written in the timestamp, even when the day is a repeat; digits that make no date give the one they overflow to |
 | `days` | distance from today of a reminder, a warning or an overdue deadline |
 | `part` | which day of a range of several days |
-| `time`, `minutes` | time of day and length; see `timestamps.org` for a time in the title |
+| `time`, `minutes` | time of day and length; see `timestamps.org` and `title-times.org` for a time in the title. The hour may be 24 or more |
 | `keyword`, `state` | as in the entries |
 | `diary=yes` | the date comes from a diary sexp, which orgami does not evaluate (`plan/PLAN.md` §4) |
 
