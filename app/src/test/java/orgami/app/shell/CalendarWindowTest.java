@@ -840,6 +840,51 @@ class CalendarWindowTest {
     assertEquals(other, files.read(file));
   }
 
+  /** Another program has made the same move, and the session does not know it yet. */
+  @ParameterizedTest
+  @EnumSource(
+      value = Kind.class,
+      names = {"WEEK", "MONTH"})
+  void aMoveThatChangesNothingWaitsForNothingAndSaysNothing(Kind kind) {
+    String text =
+        "* TODO Walk\nSCHEDULED: <2024-02-28 Wed 10:00-12:00>\n:PROPERTIES:\n:ID: walk\n:END:\n";
+    String moved = text.replace("28 Wed", "29 Thu");
+    open(text, "");
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "chips", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
+    Node chip = chip("Walk");
+    double day =
+        kind == Kind.WEEK ? dayWidth() : fx(() -> chip.getParent().getLayoutBounds()).getWidth();
+    double left = leftOf(chip);
+    files.write("a.org", moved);
+
+    HeadlessFx.drag(chip, day, 0);
+    HeadlessFx.waitUntil("nothing waits", () -> !hasGhost());
+    assertEquals(left, leftOf(chip("Walk")), 1);
+    assertEquals("", notice());
+    assertEquals(List.of(), banners());
+    assertEquals(List.of(), session.writer().incidents());
+    assertTrue(fx(() -> window.commands().get(CommandId.UNDO).disabled().get()));
+    assertEquals(moved, files.read(file));
+
+    files.refresh(session, file);
+    HeadlessFx.waitUntil("the day of the entry", () -> current().equals("29"));
+    assertEquals(left + day, leftOf(chip("Walk")), 1);
+    assertFalse(fx(this::hasGhost));
+    assertEquals(List.of("Walk"), selected());
+  }
+
+  private double leftOf(Node chip) {
+    return fx(() -> chip.localToScene(chip.getLayoutBounds()).getMinX());
+  }
+
+  /** Whether an entry is drawn where it was dropped, until the file has it there. */
+  private boolean hasGhost() {
+    return all(calendar().node())
+        .anyMatch(node -> node.getStyleClass().contains("chip-ghost") && isInSight(node));
+  }
+
   /** What the gate refuses is said where the user looks, and in the banner of every change. */
   @Test
   void aRefusedDragSaysWhyInTheGridAndInABanner() {
