@@ -62,6 +62,25 @@ final class Stamps {
         "");
   }
 
+  /**
+   * Returns cookies as they are written in a timestamp: {@code +1w -2d} (oracle {@code
+   * schedule-change-both-cookies}).
+   */
+  static String cookies(Optional<Repeater> repeater, Optional<Delay> delay) {
+    DateStamp any =
+        new DateStamp(
+            true,
+            new OrgDate(0, 0, 0),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.empty(),
+            repeater,
+            delay,
+            "");
+    String text = any.format();
+    return text.substring("<0000-00-00".length(), text.length() - 1).strip();
+  }
+
   private static String name(DayOfWeek day, Locale language) {
     return day.getDisplayName(TextStyle.SHORT, language);
   }

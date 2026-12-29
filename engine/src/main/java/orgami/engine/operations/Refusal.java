@@ -33,6 +33,8 @@ public enum Refusal {
   UNUSUAL_PLANNING_LINE,
   /** The planning line would be read as another one than the one meant. */
   PLANNING_READ_DIFFERENTLY,
+  /** The planning line holds text that the change would remove, or join to other words. */
+  PLANNING_TEXT_LOST,
   /** Without the planning line, the text below it would become one. */
   TEXT_BECOMES_PLANNING,
   /** The name is empty, has white space in it, or is the one that ends a drawer. */
@@ -78,6 +80,20 @@ public enum Refusal {
   CARRIAGE_RETURN,
   /** The Java runtime does not have the day names of the language of the preferences. */
   DAY_NAMES_MISSING,
+  /** The date asked for is not in the calendar, or has not four digits for the year. */
+  INVALID_DATE,
+  /** The time asked for is not one of a day, or the end does not come after a start. */
+  INVALID_TIME,
+  /** The entry has no date of the kind that is to be changed. */
+  DATE_MISSING,
+  /** The timestamp has no time of day, or no end, that could be moved. */
+  TIME_MISSING,
+  /** There is another text where the timestamp to move should be. */
+  TIMESTAMP_NOT_FOUND,
+  /** The timestamp belongs to a clock line, a property or a keyword line. */
+  TIMESTAMP_NOT_MOVABLE,
+  /** The timestamp has a part that Org does not read, and that the change would lose. */
+  UNUSUAL_TIMESTAMP,
   /** The name of the drawer for records is not one that a drawer can have. */
   INVALID_DRAWER_NAME,
   /**

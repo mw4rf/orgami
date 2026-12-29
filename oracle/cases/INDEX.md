@@ -76,6 +76,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-unknown-state` | F01 | A state that the file does not know is refused and nothing is written. |
 | `todo-done-lower-case-planning` | F01 | org-todo compares case: it does not see scheduled: as a planning line and puts CLOSED on a line of its own above, which makes the old line body text. |
 | `todo-reopen-lower-case-closed` | F01 | org-todo does not remove a lower-case closed:. |
+| `todo-done-indented-deep` | F01 | format.adapt_indentation = true under a title of level 9: a new line at column 10. |
 | `repeat-body-only` | F02 | No planning line, a repeater in the body: the entry repeats. |
 | `repeat-body-timestamps` | F02 | Timestamps of the body: active ones with a repeater move too, inactive ones, those in blocks and those of children do not. |
 | `repeat-cancel-repeater` | F02 | org-todo with prefix argument -1: the repeater becomes +0 and the entry is closed for good. |
@@ -248,6 +249,24 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `schedule-lower-case-remove-body` | F05 | Removing the date also deletes the items of the body, in either case, and joins the words around them. |
 | `schedule-mixed-case-change` | F05 | Scheduled: with one capital is read and replaced too. |
 | `schedule-lower-case-closed` | F05 | Setting a date removes a lower-case closed:. |
+| `schedule-change-keeps-delay` | F05 | Date given: a delay without repeater is kept. |
+| `schedule-change-both-cookies` | F05 | Date given: a repeater and a delay in the new timestamp are both written, and the old cookies go. |
+| `schedule-change-delay` | F05 | Date given: a delay in the new timestamp replaces the old repeater too. |
+| `schedule-change-delay-first` | F05 | Date given: cookies written delay first keep their order. |
+| `schedule-log-note-cancelled` | F05 | Date given: log = note, note cancelled: the date changes and nothing is recorded. |
+| `schedule-same-date-not-first` | F05 | Date given: the date it already has, behind another item: the item goes first and there is no record. |
+| `schedule-hostile-two-repeaters` | F05 | Date given: two SCHEDULED items with cookies: the first is replaced and gets the cookies of the last. |
+| `schedule-remove-two-items` | F05 | Removal: two SCHEDULED items on the line: both go, and the record gives the date of the last. |
+| `schedule-remove-between-others` | F05 | Removal: between two items with one space on each side, no space is left. |
+| `schedule-remove-text-after` | F05 | Removal: text after the only item stays and becomes the first line of the body, under the record. |
+| `schedule-remove-text-joined` | F05 | Removal: the words before and after the item are joined. |
+| `schedule-delay-prompt` | F05 | Two prefix arguments: the cookie is written behind a repeater of the form .+2d/4d, in place and without a record. |
+| `schedule-delay-prompt-replaces` | F05 | Two prefix arguments: an old cookie goes and the new one is last. |
+| `schedule-change-habit-delay` | F05 | Date given: a delay after a repeater of the form .+2d/4d is lost. |
+| `schedule-change-cookies-apart` | F05 | Date given: a delay two spaces after the repeater is lost. |
+| `schedule-indented-deep` | F05 | Date given: format.adapt_indentation = true under a title of level 9: a new line at column 10. |
+| `schedule-indented-tab-stop` | F05 | Date given: format.adapt_indentation = true under a title of level 7: a new line at column 8. |
+| `schedule-log-indented-deep` | F05 | Date given: format.adapt_indentation = true under a title of level 9: the record of the change. |
 | `deadline-add` | F06 | Date given: a planning line is created under the headline. |
 | `deadline-add-to-closed` | F06 | Date given: CLOSED is removed when a date is set, even on a done entry. |
 | `deadline-change-keeps-warning` | F06 | Date given: repeater and warning cookie are kept. |
@@ -267,6 +286,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `deadline-lower-case-repeater` | F06 | The repeater of a lower-case item is kept. |
 | `deadline-lower-case-in-body` | F06 | A lower-case item in the body is not the planning line and stays; nothing is recorded. |
 | `deadline-lower-case-remove-body` | F06 | Removing the date also deletes the items of the body, in either case, and joins the words around them. |
+| `deadline-change-keeps-warning-only` | F06 | Date given: a warning without repeater is kept. |
+| `deadline-startup-logredeadline` | F06 | Date given: #+STARTUP: logredeadline. |
 | `move-crlf` | F07 | A CRLF file. |
 | `move-day-body` | F07 | A timestamp of the body moves in the same way; several days at once. |
 | `move-day-double-delay` | F07 | A cookie --2d is kept when the user moves the date. |
@@ -292,6 +313,13 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `move-new-date-at-timestamp` | F07 | org-timestamp on a timestamp of the body: a date typed over the proposal drops the range and keeps the repeater. |
 | `move-new-range-at-timestamp` | F07 | org-timestamp on a timestamp of the body: a new day with a new range. |
 | `move-schedule-range` | F07 | A drag to another day, start and duration, with org-schedule and its prompt: new range, repeater kept, record written. |
+| `move-hour-end-past-midnight` | F07 | The end alone passes midnight: it is folded into 0-23 and comes before the start. |
+| `move-hour-back-past-midnight` | F07 | S-down on the hour, before midnight: the start goes to the day before, the end is folded. |
+| `move-day-habit` | F07 | A repeater of the form .+2d/4d and the delay after it are kept. |
+| `move-day-range-both` | F07 | Both timestamps of a date range, one after the other: the whole range moves. |
+| `move-new-range-past-midnight` | F07 | org-timestamp on a timestamp of the body: a range typed as 23:00+2 gives 25:00. |
+| `move-new-time-at-timestamp` | F07 | org-timestamp on a timestamp of the body without a time: a time is added. |
+| `move-new-date-habit` | F07 | org-timestamp on a timestamp with .+2d/4d -1d: a typed date loses the end of the cookies. |
 | `title-accents-crlf` | F08 | Accents, in a CRLF file. |
 | `title-comment` | F08 | COMMENT belongs to the title: the new title replaces it. |
 | `title-cookie-like` | F08 | A new title that starts with a priority cookie. |
