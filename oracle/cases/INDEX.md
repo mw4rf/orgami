@@ -343,6 +343,35 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `id-force` | F10 | With a prefix argument, a new ID replaces the old one in place. |
 | `id-not-inherited` | F10 | The ID of the parent does not count. |
 | `id-upper-case` | F10 | The identifier is written as the generator gives it: on macOS uuidgen gives capitals and Org keeps them. |
+| `promote-subtree` | F13 | Every headline of the subtree gets one star less, the tags of each are realigned, text and properties are untouched. |
+| `demote-subtree` | F13 | Every headline of the subtree gets one star more, the tags of each are realigned, text and properties are untouched. |
+| `promote-entry-only` | F13 | The headline alone gets one star less; its children keep their level. |
+| `demote-entry-only` | F13 | The headline alone gets one star more; its children keep their level. |
+| `promote-subtree-aligned-tags` | F13 | Tags that were aligned stay at the same column under Org's defaults; with column 0 they are brought back to one space. |
+| `demote-subtree-aligned-tags` | F13 | Tags that were aligned stay at the same column under Org's defaults; with column 0 they are brought back to one space. |
+| `promote-subtree-top-level` | F13 | Refused at level 1; nothing is written. |
+| `promote-entry-top-level` | F13 | The entry alone is refused at level 1 as well. |
+| `promote-subtree-adapt-indentation` | F13 | format.adapt_indentation = true: planning line, drawer and text lose one space where all the lines of the text have one to lose, and the property lines are rewritten in the property format. |
+| `demote-subtree-adapt-indentation` | F13 | format.adapt_indentation = true: planning line and text gain one space, a line without indentation and a block included. |
+| `demote-subtree-indented-body` | F13 | format.adapt_indentation = false: an indented body stays as it is. |
+| `demote-subtree-odd-levels` | F13 | #+STARTUP: odd: two stars at a time. |
+| `promote-subtree-odd-levels` | F13 | #+STARTUP: odd: two stars at a time. |
+| `demote-subtree-skipped-level` | F13 | A child that skips a level keeps the difference. |
+| `promote-subtree-skipped-level` | F13 | A child that skips a level keeps the difference. |
+| `promote-subtree-becomes-parent` | F13 | The siblings that follow become children of the promoted entry. |
+| `promote-subtree-parent-cookie` | F13 | The statistics cookie of the old parent is not updated. |
+| `demote-subtree-previous-cookie` | F13 | The statistics cookie of the new parent is not updated. |
+| `demote-subtree-spaces` | F13 | Spaces after the stars and after the tags stay. |
+| `demote-subtree-tabs` | F13 | A star followed by a tab is no headline; a tab before the tags stays with tags column 0. |
+| `demote-subtree-crlf` | F13 | CRLF line endings. |
+| `promote-subtree-crlf` | F13 | CRLF line endings. |
+| `demote-subtree-no-final-newline` | F13 | The missing final newline is added. |
+| `demote-subtree-byte-order-mark` | F13 | The byte order mark stays first. |
+| `demote-subtree-block` | F13 | Look-alikes in a block are left alone; a star at the start of a line of a drawer is the headline of another entry. |
+| `promote-subtree-commented` | F13 | A COMMENT entry with a keyword. |
+| `demote-subtree-empty-headline` | F13 | A headline without title at the end: Emacs reports an error, but after having changed every headline. |
+| `demote-subtree-one-empty-child` | F13 | A child without title in the middle is demoted like the others. |
+| `demote-empty-headline-only` | F13 | An entry without title keeps the space after its stars. |
 | `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
 | `note-before-other-drawer` | F15 | A body that starts with another drawer: the new logbook goes above it. |
 | `note-body-records-oldest-first` | F15 | Without drawer, states_order_reversed = false: after the State records, before the other items. |

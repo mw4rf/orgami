@@ -1,0 +1,9 @@
+* Plan
+** TODO [#A] Walk :a:
+:PROPERTIES:
+:ID: x
+:END:
+  Text ** not a star.
+*** Child :b:
+**** Deep
+** Next
