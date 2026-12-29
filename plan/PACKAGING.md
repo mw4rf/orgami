@@ -162,8 +162,56 @@ kept and a wrong value falls back to its default.
 ## 7. Linux and Windows (after v1)
 
 `jpackage` produces `.deb`/`.rpm` and `.msi`/`.exe` from the same pipeline; each system needs
-its own build host. Platform services are isolated in `app.platform` (DEC-003). Checklist in
-`M9.md`.
+its own build host. Platform services are isolated in `app.platform` (DEC-003).
+
+Checklist (M9-T10; nothing of it is implemented). Estimates are working days for one
+implementer with the lead's review, per system where both are named; they assume version 1
+on macOS is finished. Items marked **Verify** rest on what the documentation of the tool
+says and were not tried.
+
+Platform services (`app.platform` and the bindings):
+
+| Item | What is to do | Estimate |
+|---|---|---|
+| `DataDirectory` | Linux: the XDG directories (`XDG_CONFIG_HOME` for the preferences, `XDG_DATA_HOME` for backups, `XDG_STATE_HOME` for the journal and the log), today one directory under `~/.local/share`. Windows: `%APPDATA%` and `%LOCALAPPDATA%`. A move of existing data is not needed: no version exists there. | 0.5 |
+| `SystemMenu` | A menu bar inside the window; `Ctrl` in place of `Cmd` in the default shortcuts and in what the shortcut pane shows; the places of Preferences, About and Quit that each system expects; mnemonics on Windows. | 2 |
+| Shortcuts | A table of defaults per system. `Ctrl-Alt` combinations collide with `AltGr` on many keyboards; the Emacs key map of the editor (DEC-032) wants `Ctrl` for itself, which collides with the system's `Ctrl` shortcuts: a decision for the owner. | 2 |
+| `FolderChooser`, `SystemLocale` | The JavaFX dialogs are native on both; check the portal dialog under Flatpak-like confinement. First day of the week and 12/24 hours from the system. | 1 |
+| File watching | The FSEvents binding (DEC-024) is macOS only. Linux: inotify through `WatchService`, one watch per directory, the limit `max_user_watches`, no events on network and some FUSE volumes. Windows: `WatchService` with the file-tree modifier. Both: the periodic rescan that already exists stays the safety net; events lost on overflow must lead to a rescan. | 3 |
+| Presence (DEC-033) | Notifications: the `org.freedesktop.Notifications` D-Bus service on Linux; toast notifications on Windows, which need an application user model identifier and a Start-menu shortcut (**Verify**). Menu-bar item: a tray icon on Windows; on Linux the status-notifier protocol, absent from a default GNOME: probably dropped there with a DEC entry. Global shortcut: `RegisterHotKey` on Windows; under Wayland only through the desktop portal (**Verify**). Each needs a native binding with the Foreign Function API, as on macOS. | 6 to 8 |
+| Appearance | Light and dark and the accent colour from `Platform.Preferences` (**Verify** on GTK); window decorations; fractional scaling on Windows (125 %, 150 %) and its effect on hairlines, icons and the calendar grid; every snapshot so far was taken with macOS metrics. | 3 |
+| Fonts | The interface uses the system font; the editor needs a monospaced one. Fallback for emoji and CJK differs per system; text measured in tests (truncation, column widths, snapshots) depends on it: pin the test fonts or keep one snapshot set per system. | 2 |
+| Input methods | IBus and Fcitx under X11 and Wayland, the Windows IME, dead keys: the manual checklist of M8-T01b again, on each system. | 2 |
+| Accessibility | Windows: the checklist of M9-T06 with Narrator and NVDA. Linux: JavaFX has no bridge to the accessibility service of the desktop (**Verify** for JavaFX 27); recorded as a limitation if so. | 2 |
+
+File-system semantics to verify again (`store`; every item ends with the fault-injection and
+crash tests of `TESTING.md` §6 run on the real file systems: ext4, btrfs and XFS; NTFS and
+exFAT):
+
+| Item | What is to do | Estimate |
+|---|---|---|
+| Permissions | `RealFileOps` needs POSIX permissions: on NTFS the calls throw. The private files (journal, backups, lock) and "the temp file has the target's permissions" need the equivalent with access-control lists, or a stated weaker promise. | 3 |
+| Atomic replace (S8) | On Windows a rename over a file fails while another program holds it open without sharing deletion: Emacs, an indexer, an antivirus, a cloud client. Decide between refusing (the present rule: no automatic retry) and a bounded retry; check that readers see the old or the new file and never a missing one. On Linux check the rename and directory flush on each file system. | 4 |
+| Flushing (S9) | Linux: `FileChannel.force` is `fsync`; durability of a rename needs the flush of the directory, which the code does. Windows: a directory cannot be opened as a channel, so `forceDirectory` has no equivalent: state what S9 promises there. Drives that lie about flushing: document. | 2 |
+| File identity and change detection | `FileStat` uses the file key, which is null on Windows; time stamps have 2 s resolution on exFAT and FAT. Names: NTFS and APFS ignore letter case by default, ext4 does not; no system but macOS folds Unicode composition. Every comparison of paths (workspace membership, the export file, links to files, the Git runner's list) must be reviewed. | 3 |
+| Links and placeholders | Symbolic links are refused or resolved by stated rules; Windows adds junctions and the placeholders of cloud clients ("files on demand"), which read as files and download when opened. The questions of M3-T06 (cloud folders) again for OneDrive and Dropbox on Windows. | 2 |
+| Locks | `InstanceLock`: file locks are mandatory on Windows and advisory elsewhere; on network volumes neither is reliable. Emacs: its lock `.#name` is a symbolic link on POSIX and a regular file on Windows (**Verify**); `EmacsPolicy` must read both. | 1.5 |
+| Paths | Drive letters, UNC paths, backslashes in preferences, the 260-character limit, reserved names (`CON`, `NUL`), names ending in a dot or a blank: the rule for the file name of a note, the export path, `file:` links (Org writes `file:c:/…`), `~`. | 2 |
+| Git runner | Find `git.exe` (Git for Windows), the search path of a program started from the desktop on each system, the credential helpers, ending the whole process tree on a time-out, `core.autocrlf` (which rewrites files on checkout: orgami keeps line endings byte for byte and must say so). | 2 |
+
+Packaging:
+
+| Item | What is to do | Estimate |
+|---|---|---|
+| Runtime image | The JavaFX artifacts of the system; the macOS bindings left out; the list of `--enable-native-access`. Linux on x86-64 and on AArch64 are two builds. | 1 |
+| Linux installer | `.deb` and `.rpm` need `dpkg-deb` and `rpmbuild` on the build host; desktop entry, icon set, dependencies on GTK 3, the oldest glibc to support; X11 and Wayland (**Verify** what JavaFX 27 does under Wayland). No AppImage or Flatpak from `jpackage`. | 3 |
+| Windows installer | `.msi` needs the WiX toolset on the build host (**Verify** the version `jpackage` 25 accepts); per-user installation; a stable upgrade identifier; the icon; Authenticode signing, without which SmartScreen warns. | 3 |
+| AOT cache | One cache per system, processor and JDK build; the training run works on the headless platform; the cache must be made at build time, since the installed directory is not writable. | 1 per system |
+| Budgets | Startup, memory and frame budgets measured again: the renderer is Direct3D on Windows and OpenGL on Linux, software in most virtual machines. | 1 per system |
+| Build and tests | `./og` and `oracle/run.sh` are POSIX shell: on Windows they need Git Bash, or the checks get a Gradle-only entry. The oracle need not run on each system: what Emacs writes does not depend on it. `./og check` on a build host of each system before any release (DEC-031: no hosted CI). | 2 |
+
+Sum: about 30 days for Windows and 25 for Linux, of which 10 are common; the file-system
+items come first, since they decide whether the safety promises can be kept at all.
 
 ## 8. Native image: kept possible, not delivered
 
