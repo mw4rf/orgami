@@ -355,6 +355,7 @@ and the expected files of every case of the table).
 | `repeat-many-steps-refused` | Answering "no" leaves the date moved nine steps | Asks before writing; "no" writes nothing |
 | `schedule-lower-case-remove-body`, `deadline-lower-case-remove-body` | Removing the date also removes the words and the dates of the body (`Text scheduled: <…> and SCHEDULED: <…> more.` becomes `Textandmore.`) | Removes the planning item only |
 | `todo-done-lower-case-planning` | `CLOSED:` goes on a line of its own above a lower-case `scheduled:` line, which becomes body text | Adds `CLOSED:` to the existing planning line |
+| `capture-new-file-in-new-directory`, `archive-location-missing-directory` | Creates the missing directory, then the file | Refuses: the directory does not exist (the store creates no directory for an Org file) |
 | `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Treats the item as if it were in capitals |
 | `refile-top-level-first-steals-children`, `refile-file-top-level-first-steals-children` | An entry refiled first at the top level lands inside the first entry and takes its children | Inserts it before the first headline |
 | `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next` | Updates the cookie of the entry that follows the archived one's place, not of its parent | Updates the real parent only |

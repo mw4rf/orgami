@@ -160,6 +160,12 @@ are never reused across transactions.
 Duplicate IDs inside a workspace are reported by diagnostics; operations on such entries use
 form 2.
 
+A reference covers the entry's own text, not the entries it contains. An operation that
+removes a subtree after it was copied elsewhere (refile across files, archive) therefore
+holds the very text that the first half added and refuses when the subtree it finds differs:
+otherwise a child edited between the user's action and the write would be deleted without
+having been copied (M4-T12, rule of the test package's `README.md`).
+
 ## 6. Files on disk
 
 - The temp file is created in the target's directory, with the target's permissions, under a

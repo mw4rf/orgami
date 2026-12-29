@@ -612,5 +612,14 @@ single list; the documents named hold the detail.
     `jdk.localedata` in the runtime image: until M9 settles it, operations refuse to write
     such a date. Nine shortcuts added to `UI.md` §12.
 
+26. **No directory is created for an Org file**: where Emacs creates a missing directory
+    (capture into a new file there, an archive location there), orgami refuses; the user
+    creates the directory. A recorded deviation (`capture-new-file-in-new-directory`,
+    `archive-location-missing-directory`).
+27. **Moves hold their text**: the half that removes a subtree carries the text that the
+    other half added and refuses if it differs. `SAFETY.md` §5.
+28. **Undo, as built**: the whole file must be unchanged, so several changes to one file are
+    undone latest first. `M4.md`, M4-T12.
+
 Later decisions of the run are appended here with the next number.
 
