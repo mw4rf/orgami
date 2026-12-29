@@ -14,7 +14,8 @@ Usage: ./og <command>
   hooks install    install the pre-push hook that runs ./og check
   oracle [--update]
                    compare the expectations with what Emacs writes, or replace them
-  fuzz [minutes]   round-trip and edit fuzzing
+  fuzz [--minutes N] [--seed S] [--target parser|inline|timestamp|codec|all]
+                   round-trip and tiling fuzzing (default: 10 minutes on all)
   bench            performance benchmarks
   run [args]       run the application; --smoke checks the first frame and exits
   package          macOS app image with its AOT cache, started once with and once without it
@@ -43,8 +44,10 @@ gradle() {
 
 # Gradle takes the application arguments as one string and splits it itself. It knows quotes but no
 # escape character, so an argument containing both kinds of quotes cannot be passed.
-run_app() {
-  [ $# -gt 0 ] || gradle --quiet --console=plain :app:run
+run_java() {
+  task=$1
+  shift
+  [ $# -gt 0 ] || gradle --quiet --console=plain "$task"
   line=
   for arg in "$@"; do
     case $arg in
@@ -53,7 +56,7 @@ run_app() {
       *) line="$line \"$arg\"" ;;
     esac
   done
-  gradle --quiet --console=plain :app:run --args="$line"
+  gradle --quiet --console=plain "$task" --args="$line"
 }
 
 package_app() {
@@ -119,9 +122,9 @@ case $command in
     install_hooks
     ;;
   oracle) exec "$root/oracle/run.sh" "$@" ;;
-  fuzz) not_implemented fuzz M1-T09 ;;
+  fuzz) run_java :org-core:fuzz "$@" ;;
   bench) not_implemented bench M1-T10 ;;
-  run) run_app "$@" ;;
+  run) run_java :app:run "$@" ;;
   package) package_app "$@" ;;
   dist) dist_app "$@" ;;
   corpus) not_implemented corpus M1-T11 ;;

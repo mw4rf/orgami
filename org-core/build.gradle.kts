@@ -6,3 +6,17 @@ tasks.test {
     systemProperty("orgami.syntax.directory", syntaxCases.asFile.path)
     inputs.dir(syntaxCases)
 }
+
+/** Runs a tool that lives with the tests of this module and shares their generators. */
+fun registerTool(name: String, main: String, about: String) =
+    tasks.register<JavaExec>(name) {
+        group = "verification"
+        description = about
+        classpath = sourceSets.test.get().runtimeClasspath
+        mainClass = main
+    }
+
+registerTool("fuzz", "orgami.orgcore.fuzz.FuzzMain", "Round-trip and tiling fuzzing (./og fuzz)")
+    .configure {
+        systemProperty("orgami.fuzz.directory", layout.buildDirectory.dir("fuzz").get().asFile.path)
+    }
