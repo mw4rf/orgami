@@ -74,7 +74,10 @@ requires = []                       # properties asked for when entering this st
   lines only, all of them.
 - `requires` only drives the interface: the state change and the property values are
   written as one transaction. A file edited elsewhere without those properties is displayed
-  as found.
+  as found. A value that is blank, or inherited by a property without `inherit = true`,
+  counts as missing. A property with `read_only = true` is not asked for and does not
+  prevent the state. The state that an entry already has asks for nothing. A change of
+  state made in the text of the note editor asks for nothing either.
 - Words that look like keywords but are declared nowhere are reported by diagnostics, never
   altered.
 
@@ -177,6 +180,9 @@ Rules settled at M2-T05: an undeclared property with a `NAME_ALL` list is an enu
 `NAME_ALL` wins over the values of the preferences, and `:ETC` leaves the list open. A
 duration is written `H:MM`, never in days. An unchanged value keeps its text. `Effort` is a
 duration and `LAST_REPEAT` a date without declaration.
+
+As built (M7-T01): a uuid is never changed in the inspector. A date is typed as in the date
+popover, without a time.
 
 ## 7. Agenda, queries and views
 

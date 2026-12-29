@@ -98,6 +98,11 @@ itself work.
   title or of its words, a part, or letters in order, without regard to case or accents; an
   action that is not available is shown with its reason. As built at M5-T10 the palette lists
   actions only; views, files and entries by name are a later task.
+- As built (M7-T01), a property column shows its value by type: a web address without its
+  scheme, numbers aligned. Its width follows its content, from 3 to 14 em; the tooltip and
+  the accessible text have the full value. A value that does not match its type is shown
+  as text with a notice. The total of a property that is shown as a column stands under
+  that column, written as its values are.
 
 ## 5. Calendar views (in-house)
 
@@ -276,6 +281,13 @@ Rules:
   written, a banner says that no clock runs, and why. The inspector lists the clock lines
   of the entry, its own time, and the time with the entries under it. An entry is not
   archived while its clock, or that of an entry under it, runs.
+- **Properties** (M7-T01, M7-T03): each has an editor by its type. An inherited value says
+  where it is from; changing it writes on the entry shown, and it cannot be deleted from
+  there. A state that requires values the entry lacks opens a sheet with their editors and
+  the lines that will be written. The order of the questions is: required values, many
+  repetitions, note. Giving up at any of them writes nothing for that entry. With several
+  entries, each is asked for in turn, before the first write. Values typed for a change
+  that was not made come back for the same entry and state only, until they are written.
 
 ## 7. Custom controls
 
@@ -500,6 +512,9 @@ The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-do
 `move-up`, `move-down`, `promote`, `demote` and `delete-entry` have no default shortcut;
 neither have `sync`, `show-sync-log`, `export-calendar` and `show-reminders`, which exist
 only while their preference is on.
+
+In the sheet of required values: Enter goes to the next value, then to the button;
+`Cmd-Enter` changes the state; Escape gives up.
 
 Help > Copy Diagnostics puts plain English text on the clipboard and says so in the status
 bar: versions, language and theme, which sections of the preferences differ from the

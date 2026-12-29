@@ -61,6 +61,10 @@ Replace, insert or remove the keyword of the headline.
 - The target state must be a keyword valid for the file (`#+TODO:` overrides preferences).
 - Triggers F17 on the parent's statistics cookie.
 - When the entry has a repeater and the new state is done: F02 applies instead.
+- With required properties (M7-T03), the result is that of `org-set-property`, once for
+  each, then `org-todo`, in one write. The properties come first because `org-todo` reads
+  some of them (`LOGGING`, `REPEAT_TO_STATE`), and `LAST_REPEAT` goes after them (oracle
+  `state-with-properties-*`).
 
 ## F02 — Complete a repeating entry · `org-todo` with repeater
 

@@ -95,7 +95,10 @@ journal records the pair; recovery reports a half-done pair and completes nothin
 (§8: no file is modified during recovery without the user's decision).
 
 As built (M5-T15): in the window one command is one undo step, however many files it writes.
-Each file is written once, or once per pair for a move to another file. If there are several
+Each file is written once, or once per pair for a move to another file. Several entries of a
+file are found before the first change and followed through each plan to their turn,
+whatever the order; one that is taken away or rewritten before its turn, or that contains
+another one, refuses the whole. If there are several
 parts, every write is tried first without writing, and one refusal stops all of them. If a
 write is refused later, what was written stays, is said file by file, and Undo takes it
 back. Undo goes from the last write to the first, and for a pair takes back the removal

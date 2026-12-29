@@ -740,6 +740,11 @@ single list; the documents named hold the detail.
     destination. Move, promote and demote take only neighbours of one level. An entry whose
     ancestor is selected goes with it. Recent refile targets are kept in memory only.
     Without `refile.targets`, entries are offered the first level of their own files.
+55. **Required values are a matter of the window only** (M7-T03): a required property that
+    is read-only is not asked for and does not prevent the state; a missing uuid is asked
+    for as text and not generated; `ID` may be required; a change of state typed or made by
+    a command in the note editor asks for nothing, as a file edited elsewhere. Provisional:
+    the owner may want the editor to ask.
 
 Later decisions of the run are appended here with the next number.
 
