@@ -371,8 +371,11 @@ any syntax it does not know.
   that questions are asked as in a session.
 - **Alignment of tags.** The buffer is fontified before each command, as on screen: Org aligns tags
   to the displayed column, and the hidden part of a link takes no room.
-- **Output.** The buffer is written as the command left it, without the changes that saving would
-  add. In Org mode a save adds a final newline when there is none; the expectations do not have it.
+- **Output.** The result is the file after `save-buffer`. Without any configuration
+  `require-final-newline` is nil, but Org mode, like every text mode, sets it to
+  `mode-require-final-newline`, t by default: saving adds a final newline to a text that has none.
+  Nothing else is added: no save hook is active. A command that changes nothing leaves the buffer
+  unmodified, so nothing is written, and a missing final newline stays missing.
 - **Parallel runs.** Cases run in up to eight Emacs processes at once, each with its own home.
 
 Known limits: Lisp preloaded in Emacs stays native, so a preloaded function that reads the clock

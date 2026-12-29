@@ -31,7 +31,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-hostile-logbook-in-block` | F01 | A LOGBOOK inside a block: Emacs does not take it for the logbook, but writes the new drawer inside the block, under that line. |
 | `todo-hostile-logbook-of-child` | F01 | The LOGBOOK of a child is not that of the entry. |
 | `todo-hostile-logbook-unclosed` | F01 | A :LOGBOOK: line without :END: is text, yet the new drawer goes under it instead of above. |
-| `todo-hostile-no-final-newline` | F01 | The headline is the last line and has no newline: none is added at the end. |
+| `todo-hostile-no-final-newline` | F01 | The headline is the last line and has no newline: saving adds one. |
 | `todo-hostile-no-final-newline-body` | F01 | The body has no final newline. |
 | `todo-hostile-planning-text` | F01 | Free text on the planning line: kept when CLOSED is added. |
 | `todo-hostile-planning-text-reopen` | F01 | Free text after CLOSED is removed with it, up to the next item. |
@@ -54,7 +54,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-mark-next-entry-follows` | F01 | The next headline follows directly: drawer or record goes between. |
 | `todo-mark-note` | F01 | A mark @ asks for a note: first line ends with two backslashes, text indented by two. |
 | `todo-mark-note-cancelled` | F01 | Cancelling the note (C-c C-k): the state changes and no record is written. |
-| `todo-mark-note-empty` | F01 | A note left empty: the record is written without backslashes. Without drawer, the last line of the file has no newline any more. |
+| `todo-mark-note-empty` | F01 | A note left empty: the record is written without backslashes. |
 | `todo-mark-note-lines` | F01 | A note of several lines, one of them blank, one indented. |
 | `todo-mark-time` | F01 | A mark ! on entering: record State "NEW" from "OLD", padding to 12 columns; in the drawer or in the body. |
 | `todo-mark-time-from-none` | F01 | Record when the entry had no keyword: from is followed by blanks only. |
@@ -269,6 +269,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `title-priority-in-title` | F08 | A priority cookie inside the title is replaced with it. |
 | `title-replace` | F08 | Keyword, priority and tags stay; the tags are realigned. |
 | `title-same` | F08 | The same title: nothing is written, not even the alignment. |
+| `title-same-no-final-newline` | F08 | The same title, no final newline: nothing is written, so none is added. |
 | `title-spaces-before` | F08 | Extra spaces between keyword and title stay. |
 | `title-tags-like` | F08 | A new title that ends with a tag group: it becomes the tags, and is aligned as such. |
 | `title-tags-like-before-tags` | F08 | A new title that ends with a tag group, before existing tags. |

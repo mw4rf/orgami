@@ -322,11 +322,14 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
     (dolist (step (plist-get case :steps))
       (orgami-oracle--run-step step (plist-get case :target)))
     (when (funcall ids-left) (error "Not used: %S" (funcall ids-left)))
-    ;; Not `save-buffer', whose hooks and `require-final-newline' would add their own changes.
+    ;; The result is the file that a user gets.  In Org mode, saving adds a final newline when there
+    ;; is none (`require-final-newline'); a buffer that the commands left unmodified is not written.
     (let ((output (expand-file-name (format "out/raw/%s/%s.org" name profile) orgami-oracle-root))
-          (coding-system-for-write buffer-file-coding-system))
+          (make-backup-files nil))
       (make-directory (file-name-directory output) t)
-      (org-with-wide-buffer (write-region (point-min) (point-max) output nil 'silent))
+      (save-buffer)
+      (when (buffer-modified-p) (error "The buffer was not saved"))
+      (copy-file input output)
       ;; A command that does nothing is more often a mistake in the case than a finding.  The key does
       ;; not require it, since a command may do nothing under one profile only.
       (when (and (not (plist-get case :unchanged))
