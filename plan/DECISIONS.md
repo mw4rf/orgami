@@ -707,6 +707,10 @@ single list; the documents named hold the detail.
     may prefer files only.
 47. **A date set on several entries keeps what each has** (M5-T08) for the time, the
     repeater and the warning, unless the user gives one for all or removes it.
+48. **A move by keys in the time grid is one write**, made when Alt is released (M6-T03),
+    so that it leaves one record. **A planned date of an entry with `CLOSED` is not
+    draggable**: `SetDate`, like Emacs, would remove `CLOSED`, which is more than the date
+    dragged.
 
 Later decisions of the run are appended here with the next number.
 

@@ -152,6 +152,14 @@ Rules:
 - Drag to another day or time, and resize, perform F07. During the drag the chip follows the
   pointer; on drop the write runs; the chip settles where the new snapshot places it or
   returns with an explanation.
+- The time that results from a drag snaps to 15 minutes, to 5 with Alt; less than half a
+  step leaves it as it is. A move keeps the length; a range is never made shorter than a
+  step. In the lanes only the day changes, and nothing goes from a lane to the hours.
+- What cannot be moved says why at the bottom of the grid and to a screen reader. A dropped
+  entry looks pending until the days shown come from the file that has it; until then it
+  cannot be moved again.
+- A repeat has a small sign and a paler bar, in the time grid and in the month, and its
+  description names the date it repeats.
 - Colour comes from category by default, from keyword or tag by preference.
 - "Today" and "now" indicators; week numbers; first day of week from settings.
 
@@ -316,6 +324,11 @@ running or failed; no results.
 | `Ctrl-Cmd-F` | Full screen |
 | `Cmd-Alt-B` | Show or hide the text of entries (outline) |
 | `Cmd-Alt-Up`, `Cmd-Alt-Down` | Fold all, unfold all (outline) |
+| `Alt-Up`, `Alt-Down` | Move the entry by a step (time grid) |
+| `Alt-Left`, `Alt-Right` | Move the entry by a day (time grid) |
+| `Alt-Shift-Up`, `Alt-Shift-Down` | Move its end by a step (time grid) |
+
+A move by keys in the time grid is written when Alt is released; Escape cancels it.
 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
 `show-week`). A shortcut needs a modifier unless it is a function key. `add-note`,

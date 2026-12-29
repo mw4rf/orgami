@@ -195,6 +195,15 @@ whole range and cookies more than one space apart; `MoveTimestamp` refuses times
 property drawers, keyword lines and clock lines; the start of a range may move past its
 end.
 
+In the calendar (M6-T03), a scheduled date or a deadline is changed with `SetDate` and its
+record (`move-schedule-keeps-length`, `move-schedule-end`, `move-deadline-keeps-time`). A
+timestamp of the text moves by days or minutes; when its old or new end is past midnight the
+range is written again with an hour of 24 or more (`move-new-range-to-midnight`); a time
+without range gets one when its end is moved (`move-new-end-at-timestamp`). Both timestamps
+of a range of dates move together (`move-day-range-both`, `move-minute-range-both`).
+orgami's own choice: a planned date of an entry with `CLOSED` is not draggable, because
+setting it would remove `CLOSED`.
+
 ## F08 — Edit the title
 
 Replace the title span. Keyword, priority and tags are kept and the tags realigned; white
