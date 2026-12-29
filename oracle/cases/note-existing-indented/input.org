@@ -1,0 +1,5 @@
+** TODO Walk
+   :LOGBOOK:
+   - Note taken on [2024-01-02 Tue 08:00] \\
+     Old
+   :END:

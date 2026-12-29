@@ -1,0 +1,4 @@
+* TODO Walk
+:LOGBOOK:
+CLOCK: [2024-01-02 Tue 08:00]--[2024-01-02 Tue 08:30] =>  0:30
+:END:

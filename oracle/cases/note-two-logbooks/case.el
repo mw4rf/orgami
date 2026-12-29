@@ -1,0 +1,6 @@
+;; F15. Two logbooks: the first one is used.
+(:time "2024-02-29 14:05"
+ :target "Walk"
+ :command org-add-note
+ :note "Rain is forecast."
+ :profiles (org-defaults sample-preferences))

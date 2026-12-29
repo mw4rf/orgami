@@ -323,6 +323,25 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `id-force` | F10 | With a prefix argument, a new ID replaces the old one in place. |
 | `id-not-inherited` | F10 | The ID of the parent does not count. |
 | `id-upper-case` | F10 | The identifier is written as the generator gives it: on macOS uuidgen gives capitals and Org keeps them. |
+| `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
+| `note-before-other-drawer` | F15 | A body that starts with another drawer: the new logbook goes above it. |
+| `note-body-records-oldest-first` | F15 | Without drawer, states_order_reversed = false: after the State records, before the other items. |
+| `note-cancelled` | F15 | A cancelled note: nothing is written. |
+| `note-comment-line` | F15 | A first line that starts with a hash and a space is dropped, as the instructions of the note buffer are. |
+| `note-crlf` | F15 | A CRLF file. |
+| `note-drawer-like-line` | F15 | A line :END: in the note closes the drawer too early. |
+| `note-empty` | F15 | An empty note: the heading of the record alone. |
+| `note-existing` | F15 | At the top of an existing logbook. |
+| `note-existing-clock` | F15 | A logbook that starts with a clock line. |
+| `note-existing-clock-oldest-first` | F15 | The same with states_order_reversed = false. |
+| `note-existing-indented` | F15 | An indented logbook gives its indentation to the record. |
+| `note-existing-lower-case` | F15 | A logbook written in lower case. |
+| `note-existing-oldest-first` | F15 | states_order_reversed = false: at the end of the logbook. |
+| `note-headline-like-line` | F15 | A line of the note that starts with a star is indented like the others and is no headline. |
+| `note-lines` | F15 | Several lines, a blank one, a list and an indented line. |
+| `note-new` | F15 | New logbook under the headline, or a record in the body. |
+| `note-no-final-newline` | F15 | The headline ends the file without newline. |
+| `note-two-logbooks` | F15 | Two logbooks: the first one is used. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
