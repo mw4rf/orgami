@@ -3,6 +3,7 @@ package orgami.engine.operations;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import orgami.engine.preferences.LogMode;
 import orgami.orgcore.edit.EntryOutline;
 import orgami.orgcore.tree.Document;
@@ -41,6 +42,13 @@ public record Refile(Optional<EntryRef> heading, RefilePlace place, LogMode log,
 
   @Override
   public Outcome plan(Situation situation) {
+    return plan(situation, _ -> {});
+  }
+
+  /**
+   * @param moved receives where the entries that do not move then are
+   */
+  Outcome plan(Situation situation, Consumer<EntryShift> moved) {
     int target = situation.target();
     Document document = situation.file().document();
     List<Entry> entries = document.allEntries();
@@ -56,12 +64,14 @@ public record Refile(Optional<EntryRef> heading, RefilePlace place, LogMode log,
       }
       parent = Optional.of(found);
     }
-    MovedSubtree moved = MovedSubtree.of(situation.file(), target);
+    MovedSubtree text = MovedSubtree.of(situation.file(), target);
     int position = RefilePosition.of(document, parent, place, target);
-    return switch (new RefileText(situation, parent, log, note).of(moved)) {
+    int end = OutlinePaths.subtreeEnd(entries, target);
+    moved.accept(new EntryShift(target, end, position, end - target));
+    return switch (new RefileText(situation, parent, log, note).of(text)) {
       case RefileText.Result.Obstacle(Outcome outcome) -> outcome;
       case RefileText.Result.Text(List<String> lines, List<EntryOutline> outlines) ->
-          new SubtreePlan(document, target).move(position, moved, lines, outlines);
+          new SubtreePlan(document, target).move(position, text, lines, outlines);
     };
   }
 }

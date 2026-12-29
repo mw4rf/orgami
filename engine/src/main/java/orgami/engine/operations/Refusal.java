@@ -1,6 +1,7 @@
 package orgami.engine.operations;
 
 import java.util.Locale;
+import orgami.store.EntryRef;
 
 /** Why an {@link Operation} is not possible. */
 public enum Refusal {
@@ -189,6 +190,14 @@ public enum Refusal {
   DESTINATION_NOT_FOUND,
   /** The entry, or one that it contains, is no longer the text that was copied elsewhere. */
   ENTRY_CHANGED_SINCE_COPY,
+  /** One of several entries is no longer in the file. */
+  ENTRY_NOT_FOUND,
+  /** Several entries of the file have the identifier of one that is meant. */
+  ENTRY_DUPLICATE_ID,
+  /** Several entries of the file look like one that is meant. */
+  ENTRY_AMBIGUOUS_PATH,
+  /** An entry, or one that it contains, is no longer the text that the user saw. */
+  ENTRY_CONTENT_CHANGED,
   /** The entry has no clock line that this version takes for a running clock. */
   NO_RUNNING_CLOCK,
   /** More than one clock runs where one is to be stopped: which one is meant is not known. */
@@ -200,6 +209,16 @@ public enum Refusal {
    * something else, or has a part that Org indents in a way that this version does not follow.
    */
   UNUSUAL_INDENTATION;
+
+  /** Returns why an entry that is not found again cannot be changed. */
+  static Refusal of(EntryRef.Resolution.Failure failure) {
+    return switch (failure) {
+      case NOT_FOUND -> ENTRY_NOT_FOUND;
+      case DUPLICATE_ID -> ENTRY_DUPLICATE_ID;
+      case AMBIGUOUS_PATH -> ENTRY_AMBIGUOUS_PATH;
+      case CONTENT_CHANGED -> ENTRY_CONTENT_CHANGED;
+    };
+  }
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {

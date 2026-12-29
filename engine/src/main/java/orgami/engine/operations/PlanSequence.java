@@ -25,6 +25,11 @@ final class PlanSequence {
         situation.file(), OptionalInt.of(entry), situation.preferences(), situation.now());
   }
 
+  /** Returns the file as the changes so far leave it. */
+  Situation whole() {
+    return situation;
+  }
+
   Document document() {
     return situation.file().document();
   }

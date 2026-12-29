@@ -1,0 +1,294 @@
+package orgami.engine.operations;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Random;
+import java.util.function.BiFunction;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.LogMode;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+import orgami.orgcore.tree.Entry;
+import orgami.store.EntryRef;
+
+/** Several entries in one change give the bytes that each of them gives alone, in turn. */
+class InTurnTest {
+  private static final LocalDateTime NOW = LocalDateTime.of(2024, 2, 29, 14, 5);
+  private static final Path HOME = Path.of("/home/someone");
+
+  /** What is done with each entry. */
+  private enum Kind {
+    DELETE(true, (file, entry) -> new DeleteSubtree()),
+    REFILE_REMOVE(true, (file, entry) -> new RefileRemove(MovedSubtree.of(file, entry))),
+    ARCHIVE_REMOVE(
+        true,
+        (file, entry) ->
+            new RemoveArchived(
+                file.document().source().text(SubtreeRemoval.span(file.document(), entry)))),
+    TAG(false, (file, entry) -> new ToggleArchiveTag()),
+    ARCHIVE(false, (file, entry) -> new ArchiveInFile(HOME, ArchiveRules.DEFAULTS)),
+    REFILE(false, null);
+
+    private final boolean fromTheEnd;
+    private final BiFunction<OrgFile, Integer, Operation> maker;
+
+    Kind(boolean fromTheEnd, BiFunction<OrgFile, Integer, Operation> maker) {
+      this.fromTheEnd = fromTheEnd;
+      this.maker = maker;
+    }
+  }
+
+  private static OrgFile file(String text) {
+    return Harness.file(Preferences.DEFAULTS, text);
+  }
+
+  private static String written(Operation operation, OrgFile file, int entry) {
+    return switch (Harness.run(operation, file, entry, Preferences.DEFAULTS, NOW)) {
+      case Harness.Result.Written written -> written.after().text();
+      case Harness.Result.Unwritten(Outcome outcome) -> {
+        assertInstanceOf(Outcome.NoChange.class, outcome);
+        yield file.document().text();
+      }
+      case Harness.Result.Stopped stopped -> throw new AssertionError(stopped.failures());
+    };
+  }
+
+  private static EntryRef ref(OrgFile file, int entry) {
+    return EntryRef.capture(file.document(), entry);
+  }
+
+  private static Refile under(OrgFile file, int heading) {
+    return new Refile(
+        Optional.of(ref(file, heading)), RefilePlace.LAST, LogMode.NONE, new NoteInput.Unasked());
+  }
+
+  private static String title(OrgFile file, int entry) {
+    return FileOutline.of(file).entries().get(entry).title();
+  }
+
+  private static int place(OrgFile file, String title) {
+    for (int i = 0; i < file.document().allEntries().size(); i++) {
+      if (title(file, i).equals(title)) {
+        return i;
+      }
+    }
+    throw new AssertionError("gone");
+  }
+
+  /** Every title is there once. Some have a cookie, which changes when a child goes away. */
+  private static String text(Random random) {
+    StringBuilder text = new StringBuilder(random.nextBoolean() ? "Before.\n" : "");
+    text.append("#+ARCHIVE: ::* Finished\n");
+    int level = 0;
+    int finished = random.nextInt(12);
+    for (int i = 0; i < 12; i++) {
+      level = 1 + random.nextInt(level + 1);
+      if (i == finished && random.nextInt(4) > 0) {
+        text.append("* Finished\n");
+        level = 1;
+        continue;
+      }
+      String keyword = random.nextInt(3) == 0 ? "TODO " : random.nextInt(3) == 0 ? "DONE " : "";
+      text.append("*".repeat(level)).append(' ').append(keyword);
+      text.append("n").append(100 + i);
+      text.append(random.nextInt(4) == 0 ? " [/]" : "").append("\n".repeat(1 + random.nextInt(2)));
+      if (random.nextBoolean()) {
+        text.append("Text.\n");
+      }
+    }
+    if (random.nextInt(5) == 0) {
+      text.setLength(text.length() - 1);
+    }
+    return text.toString();
+  }
+
+  /** Entries that do not contain each other, from the start. */
+  private static List<Integer> choice(OrgFile file, Random random) {
+    List<Entry> all = file.document().allEntries();
+    List<Integer> chosen = new ArrayList<>();
+    for (int i = 0; i < all.size(); ) {
+      if (random.nextInt(3) == 0 && !title(file, i).equals("Finished")) {
+        chosen.add(i);
+        i = OutlinePaths.subtreeEnd(all, i);
+      } else {
+        i++;
+      }
+    }
+    return chosen;
+  }
+
+  private static boolean isWithin(OrgFile file, int entry, List<Integer> containers) {
+    return containers.stream()
+        .anyMatch(one ->
+            one <= entry && entry < OutlinePaths.subtreeEnd(file.document().allEntries(), one));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aChangeOfSeveralIsTheChangesOneAfterTheOther(Kind kind) {
+    int compared = 0;
+    int twins = 0;
+    for (int seed = 0; seed < 600; seed++) {
+      Random random = new Random(seed);
+      String text = text(random);
+      OrgFile file = file(text);
+      List<Integer> chosen = choice(file, random);
+      int heading = random.nextInt(file.document().allEntries().size());
+      if (chosen.size() < 2
+          || kind == Kind.REFILE && isWithin(file, heading, chosen)
+          || kind == Kind.ARCHIVE && contains(file, chosen, "Finished")) {
+        continue;
+      }
+      if (kind.fromTheEnd) {
+        Collections.reverse(chosen);
+      }
+      String expected = text;
+      for (int entry : chosen) {
+        OrgFile now = file(expected);
+        int place = place(now, title(file, entry));
+        Operation alone =
+            kind == Kind.REFILE
+                ? under(now, place(now, title(file, heading)))
+                : kind.maker.apply(now, place);
+        expected = written(alone, now, place);
+      }
+      assertEquals(expected, together(kind, file, chosen, heading), "seed " + seed);
+      compared++;
+
+      // Entries that look the same are not taken for each other.
+      String same = text.replaceAll("n1[0-9]{2}", "same");
+      OrgFile alike = file(same);
+      Operation operation = inTurn(kind, alike, chosen, heading);
+      if (operation.plan(situation(alike)) instanceof Outcome.Refused refused) {
+        assertEquals(Refusal.ENTRY_AMBIGUOUS_PATH.name(), ambiguity(refused.reason()));
+      } else {
+        assertEquals(
+            expected.replaceAll("n1[0-9]{2}", "same"), written(operation, alike, -1), "" + seed);
+        twins++;
+      }
+    }
+    assertTrue(compared > 100 && twins > 20, compared + " " + twins);
+  }
+
+  private static String ambiguity(Refusal reason) {
+    return reason == Refusal.DESTINATION_NOT_FOUND
+        ? Refusal.ENTRY_AMBIGUOUS_PATH.name()
+        : reason.name();
+  }
+
+  private static boolean contains(OrgFile file, List<Integer> chosen, String title) {
+    for (int i = 0; i < file.document().allEntries().size(); i++) {
+      if (title(file, i).equals(title) && isWithin(file, i, chosen)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static Situation situation(OrgFile file) {
+    return new Situation(file, OptionalInt.empty(), Preferences.DEFAULTS, NOW);
+  }
+
+  private static InTurn inTurn(Kind kind, OrgFile file, List<Integer> chosen, int heading) {
+    return new InTurn(
+        chosen.stream()
+            .map(entry ->
+                new InTurn.Step(
+                    Optional.of(ref(file, entry)),
+                    kind == Kind.REFILE ? under(file, heading) : kind.maker.apply(file, entry)))
+            .toList());
+  }
+
+  private static String together(Kind kind, OrgFile file, List<Integer> chosen, int heading) {
+    return written(inTurn(kind, file, chosen, heading), file, -1);
+  }
+
+  private static InTurn each(OrgFile file, Operation operation, int... entries) {
+    List<InTurn.Step> steps = new ArrayList<>();
+    for (int entry : entries) {
+      steps.add(new InTurn.Step(Optional.of(ref(file, entry)), operation));
+    }
+    return new InTurn(steps);
+  }
+
+  @Test
+  void siblingsKeepTheirOrderWhenTheyMoveTogether() {
+    OrgFile file = file("* A\n* B\n** Child\n* C\n* D\n");
+    assertEquals(
+        "* A\n* D\n* B\n** Child\n* C\n", written(each(file, new MoveSubtree(1), 3, 1), file, -1));
+    assertEquals(
+        "* B\n** Child\n* C\n* A\n* D\n", written(each(file, new MoveSubtree(-1), 1, 3), file, -1));
+    OrgFile deep = file("* A\n** B\n*** Child\n** C\n* D\n");
+    assertEquals(
+        "* A\n* B\n** Child\n* C\n* D\n", written(each(deep, new Promote(true), 1, 3), deep, -1));
+    assertEquals(
+        "* A\n*** B\n**** Child\n*** C\n* D\n",
+        written(each(deep, new Demote(true), 1, 3), deep, -1));
+  }
+
+  @Test
+  void oneThatIsNotPossibleStopsAllOfThem() {
+    OrgFile file = file("* A\n** B\n* C\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.FIRST_LEVEL, 9),
+        each(file, new Promote(true), 1, 2).plan(situation(file)));
+
+    InTurn delete = each(file, new DeleteSubtree(), 2, 0);
+    OrgFile changed = file("* A\nWritten since.\n** B\n* C\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, 0), delete.plan(situation(changed)));
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_NOT_FOUND, 0), delete.plan(situation(file("* A\n"))));
+  }
+
+  @Test
+  void whatIsUnderAnEntryIsPartOfWhatWasSeen() {
+    OrgFile file = file("* A\n** B\n* C\n");
+    Operation delete = new Unchanged(MovedSubtree.of(file, 0), new DeleteSubtree());
+    assertEquals("* C\n", written(delete, file, 0));
+    OrgFile changed = file("* A\n** B\n** New\n* C\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_CONTENT_CHANGED, 0),
+        delete.plan(new Situation(changed, OptionalInt.of(0), Preferences.DEFAULTS, NOW)));
+    assertEquals("delete-subtree", delete.name());
+    assertEquals(Operation.Reach.SUBTREE, delete.reach());
+  }
+
+  @Test
+  void aNoteIsAskedForBeforeAnythingElse() {
+    OrgFile file = file("#+STARTUP: lognoterefile\n* A\n* B\n* C\n");
+    assertEquals(
+        new Outcome.NeedsInput(Outcome.Question.REFILE_NOTE),
+        new InTurn(
+                List.of(
+                    new InTurn.Step(Optional.of(ref(file, 0)), under(file, 2)),
+                    new InTurn.Step(Optional.of(ref(file, 1)), under(file, 2))))
+            .plan(situation(file)));
+  }
+
+  @Test
+  void theChangesAreOfOneKind() {
+    OrgFile file = file("* A\n* B\n");
+    assertThrows(IllegalArgumentException.class, () -> new InTurn(List.of()));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new InTurn(
+                List.of(
+                    new InTurn.Step(Optional.of(ref(file, 0)), new DeleteSubtree()),
+                    new InTurn.Step(Optional.of(ref(file, 1)), new ToggleArchiveTag()))));
+  }
+}
