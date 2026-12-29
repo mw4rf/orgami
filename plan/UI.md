@@ -60,6 +60,11 @@ itself work.
 - The system menu bar is used on macOS, with the standard application, Edit, View and
   Window menus.
 
+As built (M8-T06, M8-T07): the sidebar has a group Notes after Files, by title; none without
+a notes folder. The inspector lists what links to the entry, or to the file when no entry is
+selected. The list of a day has the note of that day above it, unless `notes.daily.mode` is
+`off`.
+
 ## 4. Navigation and lists
 
 - **Views** are named pages made of blocks, each a query with grouping, sorting, columns
@@ -469,6 +474,17 @@ As built (M8-T11). The behaviour tables are `MacTableTest`, `EmacsTableTest` and
   and quotes stay on one line. `cc` keeps no indentation. The empty line after the last
   line break takes text but is not a line for `G` and `dd`. `:w` saves; there is no other
   command line.
+
+As built (M8-T04), links in the editor: only http, https and mailto links leave orgami; code
+in a link is never run. The address that is opened is said under the text, its host in
+ASCII, shortened to 160 characters but never before the end of the host. A web address with
+a name before its host is refused, and so is a mail address that asks for a file to be
+attached. A link that needs an identifier is inserted only once the identifier is written,
+and only if its place is still certain. A refused identifier has the banner of any refused
+change; when it is written from its banner, the user is told to insert the link again.
+Insert Link is `Cmd-L` (Emacs `C-c C-l`); Open Link is `Cmd-Shift-O` (Emacs `C-c C-o`, Vim
+`g x`). New Note, Open Today's Note and Link to a Note have no default shortcut. While text
+is composed these commands do nothing.
 
 ## 9. Theming
 

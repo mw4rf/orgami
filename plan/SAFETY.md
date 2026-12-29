@@ -102,7 +102,9 @@ another one, refuses the whole. If there are several
 parts, every write is tried first without writing, and one refusal stops all of them. If a
 write is refused later, what was written stays, is said file by file, and Undo takes it
 back. Undo goes from the last write to the first, and for a pair takes back the removal
-before the addition, so the text is never in no file. If the step created a file, its undo
+before the addition, so the text is never in no file. A pair whose second write is not
+certain is one step: neither half is undone alone unless it is certain that the other was
+not made (M9-T05). If the step created a file, its undo
 is refused as a whole. A synchronisation waits for the last write. A deletion is refused if
 the entry, or anything under it, is not what the user was shown.
 
@@ -351,6 +353,14 @@ where they really are, symbolic links and orgami's data directory are refused. A
 link to an Org file is refused by identity when that file is loaded; otherwise only the
 chosen name is replaced and the Org file keeps its bytes. Nothing is exported under a dry
 run, during a synchronisation or with preferences that are not valid.
+
+orgami creates no folder in a workspace, except one that the preferences name for notes at
+that moment, once the user has agreed (`WorkspaceFolder`, M8-T07): below an existing root,
+never through a link that leads outside, never among the files of orgami, only the missing
+elements of that path, never in a dry run. Nothing is replaced or deleted. A note is made
+only in a folder whose name was flushed, also if an earlier attempt or another program has
+made the folder. The system opener checks each address again (http, https or mailto, as
+`WebAddress` makes it); `OtherProgramGuard` lists the files that may start another program.
 
 ## 11. Proof obligations (tests that guard the invariants)
 

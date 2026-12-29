@@ -346,7 +346,8 @@ Rules (M8-T07):
 - `file_id` applies to daily files too. A template that is empty or starts with a headline
   has no place for the identifier of the file, and is refused with `file_id = true`.
 - An existing daily note is looked for in every workspace root; a new one goes into the
-  first. Folders of `notes.roots` outside the workspace are ignored.
+  first. Folders of `notes.roots` outside the workspace are ignored. A missing folder is
+  created only after a question.
 - A link without `id:` is written as Emacs does: `#custom-id` if there is one, then
   `*Title`, then an identifier that is there.
 
