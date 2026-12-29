@@ -131,6 +131,12 @@ public final class CaptureSheet extends VBox {
   /** The text that the template gave: it goes with it as long as the user has not touched it. */
   private String givenBody = "";
 
+  /**
+   * Whether the entry has a scheduled date from elsewhere: the field is there whatever the
+   * template.
+   */
+  private boolean dated;
+
   /** While the sheet changes its own fields, nobody is told. */
   private boolean filling;
 
@@ -233,6 +239,13 @@ public final class CaptureSheet extends VBox {
   public void show(Context now) {
     context = now;
     fill();
+  }
+
+  /** Takes the date at which the user wants the entry; it can be changed like one that is typed. */
+  public void schedule(PlannedDate date) {
+    dated = true;
+    fill();
+    scheduled.take(Optional.of(date));
   }
 
   /** Returns what the user has said so far; nothing as long as a date of a field is none. */
@@ -402,16 +415,19 @@ public final class CaptureSheet extends VBox {
     if (!own) {
       body.setText(givenBody);
     }
-    scheduled.restart();
+    if (!dated) {
+      scheduled.restart();
+    }
     deadline.restart();
     filling = false;
     fill();
     owner.changed();
   }
 
-  /** The template, or what "under the selected entry" makes of it. */
+  /** The template with what does not depend on it: the selected entry and the date. */
   private Template effective() {
-    return context.here() ? CaptureForm.underSelected(template) : template;
+    Template placed = context.here() ? CaptureForm.underSelected(template) : template;
+    return dated ? CaptureForm.askingWhen(placed) : placed;
   }
 
   private boolean asks(Asked what) {

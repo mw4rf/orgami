@@ -182,4 +182,31 @@ class SlotTest {
       assertTrue(resized.equals(slot) || now >= step && now < 24 * 60, () -> slot + " " + resized);
     }
   }
+
+  @ParameterizedTest
+  @CsvSource({
+    // The step under the pointer at first is always in it.
+    "600, 600, 15, 10:00-10:15",
+    "607, 612, 15, 10:00-10:15",
+    "607, 660, 15, 10:00-11:00",
+    "607, 667, 15, 10:00-11:00",
+    "607, 668, 15, 10:00-11:15",
+    "607, 540, 15, 9:00-10:15",
+    "607, 640, 5, 10:05-10:40",
+    // It does not leave the day.
+    "600, 1440, 15, 10:00-24:00",
+    "1440, 1440, 15, 23:45-24:00",
+    "20, 0, 15, 0:00-0:30",
+  })
+  void aRangeIsDrawnInWholeSteps(double from, double to, int step, String range) {
+    Slot drawn = Slot.drawn(DAY, from, to, step);
+    assertEquals(slot(range), drawn);
+    assertEquals(Optional.empty(), drawn.when().defect());
+  }
+
+  @Test
+  void aTimeIsTheStartOfItsStep() {
+    assertEquals(slot("9:15"), Slot.at(DAY, 9 * 60 + 29, Slot.STEP));
+    assertEquals(Optional.empty(), Slot.at(DAY, 9 * 60, Slot.STEP).when().end());
+  }
 }

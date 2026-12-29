@@ -26,6 +26,7 @@ import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
+import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.preferences.IdPreferences;
 import orgami.store.GateVerdict;
 import orgami.store.Preview;
@@ -137,6 +138,15 @@ final class CaptureActions {
    * @param here whether the entry goes under the one that is selected
    */
   void start(boolean here) {
+    start(here, Optional.empty());
+  }
+
+  /** Opens the sheet for an entry at a date. What was typed before stays, but for its date. */
+  void start(PlannedDate date) {
+    start(false, Optional.of(date));
+  }
+
+  private void start(boolean here, Optional<PlannedDate> date) {
     if (open) {
       return;
     }
@@ -148,6 +158,7 @@ final class CaptureActions {
     } else {
       sheet.show(context());
     }
+    date.ifPresent(sheet::schedule);
     open();
     lookForPlaces();
   }

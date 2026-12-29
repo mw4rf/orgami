@@ -22,6 +22,8 @@ import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
+import orgami.engine.operations.When;
+import orgami.orgcore.timestamp.OrgDate;
 
 /**
  * A month as six weeks (plan/UI.md §5). It shows a {@link MonthGridModel}, remembers where the user
@@ -32,6 +34,8 @@ import orgami.app.model.RowIntent;
  * those of the month, Page Up and Down to the same day of the month before or after. Enter goes
  * from a day to its first entry; there Up and Down go through the entries, Enter opens one, or the
  * list of the day on a "+N", and Escape goes back to the day.
+ *
+ * <p>With {@link #setOnCreate}, a double click on an empty place of a day asks for a new entry.
  *
  * <p>The height of an entry comes from the stylesheet: {@code -og-lane-height}.
  */
@@ -49,6 +53,7 @@ public final class MonthGridView extends Control {
           this, "laneHeight", "-og-lane-height", view -> view.laneHeight, 22);
   private RowIntent.Handler handler = intent -> {};
   private Consumer<LocalDate> onOtherMonth = day -> {};
+  private Consumer<When> onCreate = date -> {};
 
   /** A day of another month, whose model has been asked for. */
   private Optional<LocalDate> awaited = Optional.empty();
@@ -188,6 +193,15 @@ public final class MonthGridView extends Control {
    */
   public void setOnOtherMonth(Consumer<LocalDate> action) {
     onOtherMonth = action;
+  }
+
+  /** Sets what is told when the user asks for a new entry on a day. */
+  public void setOnCreate(Consumer<When> action) {
+    onCreate = action;
+  }
+
+  void create(LocalDate day) {
+    onCreate.accept(When.day(OrgDate.of(day)));
   }
 
   void emit(RowIntent intent) {

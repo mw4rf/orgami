@@ -190,6 +190,17 @@
     -fx-opacity: 0.6;
 }
 
+/* The range of a new entry, while it is drawn */
+.drawn-range {
+    -fx-alignment: top-left;
+    -fx-padding: 2px 6px 0 6px;
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text;
+    -fx-background-color: -og-accent, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px, 3px;
+}
+
 .grid-notice {
     -fx-padding: 6px 12px 7px 12px;
     -fx-font-size: 0.923em;

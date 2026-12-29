@@ -53,7 +53,9 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
+import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.ClockTime;
+import orgami.orgcore.timestamp.OrgDate;
 
 /**
  * Draws a {@link TimeGridView} with one node for each entry in sight.
@@ -93,6 +95,13 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       double x,
       double y,
       double minute) {}
+
+  /**
+   * A press on an empty place of the hours, from which a range may be drawn.
+   *
+   * @param minute the minute of that day under the pointer
+   */
+  private record Blank(LocalDate day, double x, double y, double minute) {}
 
   /** Lines of a lane, the one of "+N" included. */
   private static final int LANE_LINES = 4;
@@ -160,6 +169,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private final List<EntryChip> laneGhosts = new ArrayList<>();
   private final Label notice = new Label();
+
+  /** The range that is drawn for a new entry. */
+  private final Label drawing = new Label();
+
   private final AnimationTimer scroller =
       new AnimationTimer() {
         @Override
@@ -203,6 +216,13 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private Press press;
 
   private Press grip;
+
+  /** Where the pointer was pressed on an empty place, as long as it is held. */
+  private Blank blank;
+
+  /** What is drawn from there; null before the pointer has moved. */
+  private Slot drawn;
+
   private double pointerX;
   private double pointerY;
 
@@ -247,6 +267,12 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     notice.setMouseTransparent(true);
     notice.setManaged(false);
     notice.setVisible(false);
+    drawing.getStyleClass().add("drawn-range");
+    drawing.setMouseTransparent(true);
+    drawing.setManaged(false);
+    drawing.setVisible(false);
+    drawing.setViewOrder(-0.5);
+    hours.getChildren().add(drawing);
     getChildren().setAll(todayColumn, headings, lanes, lanesLine, viewport, scrollBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
@@ -404,6 +430,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     if (current.contains(Change.ARRANGEMENT) || current.contains(Change.GESTURE)) {
       placeGhosts(styled);
+      placeDrawing();
       placeNotice();
     }
     markCursor();
@@ -715,6 +742,32 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     hideFrom(laneGhosts, inLanes);
   }
 
+  private void placeDrawing() {
+    int day = drawn == null ? -1 : dayOf(blank.day());
+    drawing.setVisible(day >= 0);
+    if (day < 0) {
+      return;
+    }
+    When when = drawn.when();
+    DateWords words = new DateWords(messages, model.today());
+    ClockTime start = when.start().orElseThrow();
+    double room = Math.max(1, geometry.width(day) - 2 * CHIP_GAP - 1);
+    drawing.setText(words.time(start, when.end()));
+    if (drawing.prefWidth(-1) > room) {
+      drawing.setText(
+          words.time(start, Optional.empty())
+              + "\n"
+              + words.time(when.end().orElseThrow(), Optional.empty()));
+    }
+    double y = geometry.y(start.toMinutes());
+    drawing.resizeRelocate(
+        geometry.x(day) + CHIP_GAP + 1, y + 1, room, geometry.y(drawn.endMinutes()) - y - 1);
+  }
+
+  private int dayOf(LocalDate date) {
+    return model.days().stream().map(GridDay::date).toList().indexOf(date);
+  }
+
   private EntryChip ghost(List<EntryChip> ghosts, int index, Pane parent) {
     if (index == ghosts.size()) {
       EntryChip chip = new EntryChip(messages);
@@ -931,7 +984,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     // Until the next pulse, keys and clicks find no days rather than those of the last model.
     arrangements = List.of();
     press = null;
-    if (!gestures.isHolding()) {
+    if (!gestures.isHolding() && (drawn == null || dayOf(blank.day()) < 0)) {
       release();
     }
     menu.hide();
@@ -1042,7 +1095,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void keyPressed(KeyEvent event) {
     if (event.getCode() == KeyCode.ESCAPE) {
-      boolean held = press != null || gestures.isHolding();
+      boolean held = press != null || blank != null || gestures.isHolding();
       release();
       gestures.cancel();
       if (gestures.clearNotice() || held) {
@@ -1062,8 +1115,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       moveByKey(event);
       return;
     }
-    if (gestures.isHolding()) {
-      // The pointer holds an entry, which stays selected.
+    if (gestures.isHolding() || drawn != null) {
+      // The pointer holds an entry, which stays selected, or draws one.
       event.consume();
       return;
     }
@@ -1186,13 +1239,14 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private void pressed(MouseEvent event) {
     getSkinnable().requestFocus();
     menu.hide();
-    if (gestures.isHolding() && !gestures.isHoldingWithKeys()) {
-      // Another button, while an entry is dragged.
+    if (drawn != null || gestures.isHolding() && !gestures.isHoldingWithKeys()) {
+      // Another button, while an entry is dragged or drawn.
       return;
     }
     gestures.cancel();
     gestures.clearNotice();
     press = null;
+    blank = null;
     if (event.getButton() != MouseButton.PRIMARY
         || arrangements.isEmpty()
         // The names of the hours and the scroll bar belong to no day.
@@ -1219,7 +1273,14 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
           .moveTo(new GridCursor(Optional.of(day), Optional.of(mark.items().getFirst()), true));
     } else {
       getSkinnable().moveTo(GridCursor.on(day));
+      if (isInHours(event) && getSkinnable().onCreate().isPresent()) {
+        blank = new Blank(day, event.getX(), event.getY(), minuteAt(event.getY()));
+      }
     }
+  }
+
+  private boolean isInHours(MouseEvent event) {
+    return event.getY() >= top && event.getY() < top + viewHeight;
   }
 
   private void clicked(MouseEvent event) {
@@ -1234,7 +1295,20 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       getSkinnable().emit(new RowIntent.Open(chip.item().row()));
     } else if (mark != null) {
       showHidden(mark);
+    } else if (chip == null
+        && event.getClickCount() == 2
+        && event.getX() >= gutter
+        && event.getX() < geometry.right()) {
+      LocalDate day = model.days().get(geometry.dayAt(event.getX())).date();
+      create(
+          isInHours(event)
+              ? Slot.at(day, minuteAt(event.getY()), Slot.STEP).when()
+              : When.day(OrgDate.of(day)));
     }
+  }
+
+  private void create(When when) {
+    getSkinnable().onCreate().ifPresent(action -> action.accept(when));
   }
 
   /** The edges that resize an entry show it. */
@@ -1278,11 +1352,28 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       press = null;
       gestures.take(grip.item(), grip.place(), grip.day(), grip.part(), false);
     }
+    if (blank != null
+        && drawn == null
+        && Math.hypot(pointerX - blank.x(), pointerY - blank.y()) >= DRAG_START) {
+      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), Slot.STEP);
+      changed(Change.GESTURE);
+    }
     followPointer();
   }
 
   /** Puts what the pointer holds where the pointer is now, also after the grid has scrolled. */
   private void followPointer() {
+    if (drawn != null && !arrangements.isEmpty()) {
+      Slot now =
+          Slot.drawn(
+              blank.day(), blank.minute(), minuteAt(pointerY), fine ? Slot.FINE_STEP : Slot.STEP);
+      if (!now.equals(drawn)) {
+        drawn = now;
+        changed(Change.GESTURE);
+      }
+      scrollIf(scrollPace() != 0);
+      return;
+    }
     if (!gestures.isHolding() || gestures.isHoldingWithKeys() || arrangements.isEmpty()) {
       return;
     }
@@ -1293,7 +1384,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     } else {
       gestures.drag(day, minuteAt(pointerY) - grip.minute(), fine);
     }
-    boolean atTheEdge = gestures.isHoldingTime() && scrollPace() != 0;
+    scrollIf(gestures.isHoldingTime() && scrollPace() != 0);
+  }
+
+  private void scrollIf(boolean atTheEdge) {
     if (atTheEdge && !scrolling) {
       scrolledAt = 0;
       scroller.start();
@@ -1321,8 +1415,11 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void released(MouseEvent event) {
     if (event.getButton() == MouseButton.PRIMARY) {
+      Slot range = drawn;
       release();
-      if (!gestures.isHoldingWithKeys()) {
+      if (range != null) {
+        create(range.when());
+      } else if (!gestures.isHoldingWithKeys()) {
         gestures.drop();
       }
     }
@@ -1331,6 +1428,11 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   /** Forgets the pointer. */
   private void release() {
     press = null;
+    blank = null;
+    if (drawn != null) {
+      drawn = null;
+      changed(Change.GESTURE);
+    }
     scroller.stop();
     scrolling = false;
   }

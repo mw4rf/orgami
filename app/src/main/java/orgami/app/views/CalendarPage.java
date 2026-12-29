@@ -35,6 +35,7 @@ import orgami.app.model.RowIntent;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
+import orgami.engine.operations.When;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -149,6 +150,12 @@ public final class CalendarPage {
   /** Sets what is told when the user asks to open a day of the year. */
   public void setOnDay(Consumer<LocalDate> action) {
     year.setOnDay(action);
+  }
+
+  /** Sets what is told of the date of a new entry that the user asks for at an empty place. */
+  public void setOnCreate(Consumer<When> action) {
+    grid.setOnCreate(action);
+    month.setOnCreate(action);
   }
 
   // --- Where the user is -----------------------------------------------------

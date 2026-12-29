@@ -66,6 +66,7 @@ import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
@@ -399,6 +400,11 @@ public final class Workbench {
       }
     });
     calendar.setOnPeriod(this::showPage);
+    calendar.setOnCreate(when -> {
+      if (!window.commands().get(CommandId.CAPTURE).disabled().get()) {
+        captures.start(PlannedDate.of(when));
+      }
+    });
     calendar.setOnDay(day -> {
       calendar.go(Period.Kind.DAY, day);
       goAndFocus(new Calendar());

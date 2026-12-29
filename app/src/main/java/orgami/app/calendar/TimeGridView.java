@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -24,6 +25,7 @@ import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
+import orgami.engine.operations.When;
 
 /**
  * One to seven days side by side (plan/UI.md §5): the hours, and above them a lane for whole days
@@ -33,6 +35,10 @@ import orgami.app.model.RowIntent;
  * <p>With {@link CalendarChanges}, an entry can be dragged to another time or day, and its start
  * and end apart; the date that puts it there changes when it is dropped, and it looks pending until
  * {@link #show} is given the days of the file as it is then.
+ *
+ * <p>With {@link #setOnCreate}, a drag on an empty place of the hours draws the range of a new
+ * entry, a double click there gives its time, and one above the hours its day; Escape drops the
+ * range.
  *
  * <p>Keys: Left and Right go from day to day, Up and Down through the entries of the day, Home and
  * End to its first and last one, with Command to the first and last day; Page Up and Down scroll;
@@ -76,6 +82,7 @@ public final class TimeGridView extends Control {
           this, "laneHeight", "-og-lane-height", view -> view.laneHeight, 22);
   private final DateGestures gestures;
   private RowIntent.Handler handler = intent -> {};
+  private Optional<Consumer<When>> onCreate = Optional.empty();
   private boolean following;
 
   /**
@@ -222,6 +229,15 @@ public final class TimeGridView extends Control {
   /** Lets the user move and resize entries; before that, nothing can be dragged. */
   public void setDateChanges(CalendarChanges changes) {
     gestures.setChanges(changes);
+  }
+
+  /** Lets the user ask for a new entry at an empty place, and sets what is told of its date. */
+  public void setOnCreate(Consumer<When> action) {
+    onCreate = Optional.of(action);
+  }
+
+  Optional<Consumer<When>> onCreate() {
+    return onCreate;
   }
 
   DateGestures gestures() {

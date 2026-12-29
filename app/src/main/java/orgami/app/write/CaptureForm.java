@@ -125,6 +125,21 @@ public record CaptureForm(
         template.position());
   }
 
+  /** Returns a template that asks for the scheduled date, whatever its own. */
+  public static Template askingWhen(Template template) {
+    return new Template(
+        template.name(),
+        template.key(),
+        template.target(),
+        template.keyword(),
+        template.tags(),
+        DateChoice.ASK,
+        template.deadline(),
+        template.properties(),
+        template.body(),
+        template.position());
+  }
+
   /** Reads the form against the files as they are known. */
   public Reading read(SessionState state, TypedDates dates) {
     boolean asked = template.target() instanceof CapturePreferences.Target.Asked;

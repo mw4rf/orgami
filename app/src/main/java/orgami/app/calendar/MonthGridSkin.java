@@ -340,6 +340,10 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       getSkinnable().emit(new RowIntent.Open(chip.item().row()));
     } else if (ancestor(event, MoreMark.class) != null) {
       showAll(ancestor(event, MonthCell.class));
+    } else if (chip == null
+        && event.getClickCount() == 2
+        && ancestor(event, MonthCell.class) instanceof MonthCell cell) {
+      getSkinnable().create(cell.day().date());
     }
   }
 

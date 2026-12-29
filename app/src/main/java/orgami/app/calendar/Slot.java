@@ -4,6 +4,10 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import orgami.app.calendar.layout.DayPart;
+import orgami.engine.operations.When;
+import orgami.orgcore.timestamp.ClockTime;
+import orgami.orgcore.timestamp.OrgDate;
 
 /**
  * When something is in the calendar, and where a drag or a key takes it. A day has 24 hours. What
@@ -22,6 +26,28 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
 
   static Slot day(LocalDate day) {
     return new Slot(day.atStartOfDay(), Optional.empty());
+  }
+
+  /**
+   * Returns the range that is drawn on an empty place of a day. It has whole steps, among them the
+   * one in which the drawing began, and does not leave the day, but may end with it.
+   *
+   * @param from the minute of the day where it began
+   * @param to the minute where it is now, before or after
+   */
+  static Slot drawn(LocalDate day, double from, double to, int step) {
+    long steps = DayPart.DAY_MINUTES / step;
+    long first = Math.min((long) (from / step), steps - 1);
+    long now = Math.clamp(Math.round(to / step), 0, steps);
+    LocalDateTime midnight = day.atStartOfDay();
+    return new Slot(
+        midnight.plusMinutes(Math.min(first, now) * step),
+        Optional.of(midnight.plusMinutes(Math.max(first + 1, now) * step)));
+  }
+
+  /** Returns the time, without end, at which the step of a minute of a day starts. */
+  static Slot at(LocalDate day, double minute, int step) {
+    return new Slot(drawn(day, minute, minute, step).start, Optional.empty());
   }
 
   Slot plusDays(long days) {
@@ -173,6 +199,18 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
   /** Whether the end is written with an hour of the day of the start. */
   boolean endsBeforeMidnight() {
     return end.filter(time -> !time.toLocalDate().equals(start.toLocalDate())).isEmpty();
+  }
+
+  /** Returns the date and time to write. Midnight at the end of the day is the hour 24. */
+  When when() {
+    return new When(
+        OrgDate.of(start.toLocalDate()),
+        Optional.of(clock(minuteOfDay(start))),
+        end.map(_ -> clock(endMinutes())));
+  }
+
+  private static ClockTime clock(int minutes) {
+    return new ClockTime(minutes / 60, minutes % 60);
   }
 
   /** Returns the minutes of the end from the midnight before the start. */

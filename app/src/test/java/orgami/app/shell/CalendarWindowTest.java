@@ -17,7 +17,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,9 +27,14 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
+import javafx.event.Event;
+import javafx.event.EventType;
+import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -41,6 +48,9 @@ import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
 import javafx.scene.robot.Robot;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
@@ -52,6 +62,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.calendar.Period.Kind;
+import orgami.app.calendar.TimeGridView;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -70,10 +81,13 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
+import orgami.app.views.CaptureSheet;
 import orgami.app.work.Background;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
+import orgami.orgcore.edit.LineDiff;
+import orgami.orgcore.tree.PlanningKeyword;
 
 /** The calendar views in the window. The day is Thursday 29 February 2024, at 14:05. */
 @ExtendWith(HeadlessFx.class)
@@ -872,6 +886,288 @@ class CalendarWindowTest {
     HeadlessFx.waitUntil("search", () -> !title().startsWith("Week"));
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitCalendar("Week 9, February 2024 · House");
+  }
+
+  // --- A new entry -----------------------------------------------------------
+
+  /** Returns the place in the scene of a time of a day of the grid. */
+  private Point2D place(int day, double hour) {
+    return fx(() -> {
+      TimeGridView grid = calendar().grid();
+      List<Node> lines =
+          grid.lookupAll(".hour-line").stream()
+              .sorted(Comparator.comparing(Node::getLayoutY))
+              .toList();
+      double top = lines.getFirst().localToScene(0, 0).getY();
+      double height = lines.get(2).getLayoutY() - lines.get(1).getLayoutY();
+      Node heading =
+          grid.lookupAll(".day-heading").stream()
+              .filter(Node::isVisible)
+              .sorted(Comparator.comparing(Node::getLayoutX))
+              .skip(day)
+              .findFirst()
+              .orElseThrow();
+      return new Point2D(
+          heading.localToScene(heading.getLayoutBounds()).getCenterX(), top + hour * height);
+    });
+  }
+
+  /** As in {@link HeadlessFx#drag}: the robot reports no button down while dragging. */
+  private void mouse(
+      EventType<MouseEvent> type, Node target, Point2D at, int clicks, boolean still) {
+    on(() -> {
+      Point2D screen = scene.getRoot().localToScreen(at);
+      Event.fireEvent(
+          target,
+          new MouseEvent(
+              type,
+              at.getX(),
+              at.getY(),
+              screen.getX(),
+              screen.getY(),
+              MouseButton.PRIMARY,
+              clicks,
+              false,
+              false,
+              false,
+              false,
+              type != MouseEvent.MOUSE_RELEASED,
+              false,
+              false,
+              true,
+              false,
+              still,
+              new PickResult(target, at.getX(), at.getY())));
+    });
+  }
+
+  private void draw(Point2D from, Point2D to) {
+    mouse(MouseEvent.MOUSE_PRESSED, calendar().grid(), from, 1, true);
+    mouse(MouseEvent.MOUSE_DRAGGED, calendar().grid(), from.midpoint(to), 1, false);
+    mouse(MouseEvent.MOUSE_DRAGGED, calendar().grid(), to, 1, false);
+  }
+
+  private void drop(Point2D at) {
+    mouse(MouseEvent.MOUSE_RELEASED, calendar().grid(), at, 1, false);
+  }
+
+  /** The time of the range that is drawn, empty if there is none. */
+  private String drawing() {
+    return fx(() -> {
+      Labeled range = (Labeled) calendar().grid().lookup(".drawn-range");
+      // In a narrow day, the end is under the start.
+      return range.isVisible() ? range.getText().replace("\n", "–") : "";
+    });
+  }
+
+  private CaptureSheet awaitSheet() {
+    HeadlessFx.waitUntil("sheet", () -> window.sheets().openProperty().get());
+    HeadlessFx.awaitLayout(scene);
+    return fx(() -> workbench.captures().sheet());
+  }
+
+  private boolean hasSheet() {
+    return fx(() -> window.sheets().openProperty().get());
+  }
+
+  private String scheduled(CaptureSheet sheet) {
+    return fx(() -> {
+      TextField field = sheet.date(PlanningKeyword.SCHEDULED);
+      return isInSight(field) ? field.getText() : "";
+    });
+  }
+
+  /** Types a title, waits for the lines that the entry adds, and has it written. */
+  private String write(CaptureSheet sheet, String title) {
+    String before = files.read(file);
+    on(() -> sheet.title().setText(title));
+    HeadlessFx.waitUntil(
+        "lines",
+        () -> sheet.lines().lines().stream().anyMatch(line -> line.text().contains(title)));
+    List<LineDiff.Line> shown = fx(() -> sheet.lines().lines());
+    HeadlessFx.typeShortcut(KeyCode.ENTER);
+    HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
+    String after = files.read(file);
+
+    // What the sheet has shown is what the file has more, and the rest is as it was.
+    List<String> lines = new ArrayList<>(List.of(after.split("(?<=\n)")));
+    List<LineDiff.Line> added =
+        shown.stream().filter(line -> line.kind() == LineDiff.Kind.ADDED).toList();
+    assertTrue(shown.stream().noneMatch(line -> line.kind() == LineDiff.Kind.REMOVED));
+    for (LineDiff.Line line : added.reversed()) {
+      assertEquals(line.text(), lines.remove(line.number()));
+    }
+    assertEquals(before, String.join("", lines));
+    return added.stream().map(LineDiff.Line::text).collect(Collectors.joining());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"9, 10.5", "10.4, 9"})
+  void aRangeDrawnInTheWeekIsThatOfTheNewEntry(double from, double to) {
+    openWeek("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    draw(place(4, from + 0.05), place(4, to));
+    assertEquals("9:00–10:30", drawing());
+    // Both are where they are among the hours: a banner may move the whole grid.
+    Bounds drawn = fx(() -> calendar().grid().lookup(".drawn-range").getBoundsInParent());
+    if (from < to) {
+      Snapshots.save("window-drawing-en", scene);
+    }
+    drop(place(4, to));
+    assertEquals("", drawing());
+
+    CaptureSheet sheet = awaitSheet();
+    assertEquals("2024-03-01 09:00-10:30", scheduled(sheet));
+    assertEquals("", fx(() -> sheet.title().getText()));
+    String added = write(sheet, "Beans");
+    assertTrue(added.contains("* Beans\nSCHEDULED: <2024-03-01 Fri 09:00-10:30>\n"), added);
+
+    HeadlessFx.waitUntil("entry", () -> hasInWeek("Beans"));
+    Node entry = chip("Beans");
+    Bounds chip = fx(entry::getBoundsInParent);
+    assertEquals(drawn.getMinX(), chip.getMinX(), 1);
+    assertEquals(drawn.getMinY(), chip.getMinY(), 1);
+    assertEquals(drawn.getMaxY(), chip.getMaxY(), 1);
+    assertEquals("Week 9, February 2024", title());
+
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> !files.read(file).contains("Beans"));
+  }
+
+  private boolean hasInWeek(String title) {
+    return calendar().grid().modelProperty().get().rows().items().stream()
+        .anyMatch(row -> row instanceof EntryRow entry && entry.plainTitle().equals(title));
+  }
+
+  @Test
+  void escapeWhileDrawingMakesNothing() {
+    String text = "* Walk\n<2024-02-29 Thu 10:00-12:00>\n";
+    openWeek(text, "");
+    draw(place(1, 9), place(1, 11));
+    assertEquals("9:00–11:00", drawing());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals("", drawing());
+    mouse(MouseEvent.MOUSE_DRAGGED, calendar().grid(), place(1, 12), 1, false);
+    assertEquals("", drawing());
+    drop(place(1, 12));
+    assertFalse(hasSheet());
+
+    // A click alone goes to the day.
+    mouse(MouseEvent.MOUSE_PRESSED, calendar().grid(), place(2, 9), 1, true);
+    drop(place(2, 9));
+    mouse(MouseEvent.MOUSE_CLICKED, calendar().grid(), place(2, 9), 1, true);
+    assertFalse(hasSheet());
+    assertEquals("28", current());
+    assertEquals(text, files.read(file));
+  }
+
+  @Test
+  void aRangeIsDrawnBeyondTheHoursInSightAndUpToMidnight() {
+    openWeek("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    ScrollBar bar = fx(() -> (ScrollBar) calendar().grid().lookup(".scroll-bar"));
+    Point2D from = place(3, 15);
+    Point2D below = new Point2D(from.getX(), 790);
+    draw(from, below);
+    HeadlessFx.waitUntil("end of the day", () -> bar.getValue() >= bar.getMax());
+    HeadlessFx.waitUntil("range", () -> drawing().equals("15:00–24:00"));
+    // The files change meanwhile: the range is still held.
+    files.edit(file, "Walk", "Swim");
+    files.refresh(session, file);
+    HeadlessFx.waitUntil("entry", () -> hasInWeek("Swim"));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals("15:00–24:00", drawing());
+    drop(below);
+
+    CaptureSheet sheet = awaitSheet();
+    assertEquals("2024-02-29 15:00-24:00", scheduled(sheet));
+    assertTrue(write(sheet, "Party").contains("SCHEDULED: <2024-02-29 Thu 15:00-24:00>\n"));
+  }
+
+  @Test
+  void aDoubleClickInTheWeekGivesTheTimeOrTheDay() {
+    openWeek("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    mouse(MouseEvent.MOUSE_CLICKED, calendar().grid(), place(4, 9.4), 2, true);
+    CaptureSheet sheet = awaitSheet();
+    assertEquals("2024-03-01 09:15", scheduled(sheet));
+    on(() -> sheet.title().setText("Kept"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
+
+    // What was typed is there again, at the date that is asked for now.
+    Node heading =
+        fx(() ->
+            calendar().grid().lookupAll(".day-heading").stream()
+                .filter(Node::isVisible)
+                .min(Comparator.comparing(Node::getLayoutX))
+                .orElseThrow());
+    Bounds bounds = fx(() -> heading.localToScene(heading.getLayoutBounds()));
+    mouse(
+        MouseEvent.MOUSE_CLICKED,
+        calendar().grid(),
+        new Point2D(bounds.getCenterX(), bounds.getCenterY()),
+        2,
+        true);
+    assertSame(sheet, awaitSheet());
+    assertEquals("2024-02-26", scheduled(sheet));
+    assertEquals("Kept", fx(() -> sheet.title().getText()));
+  }
+
+  @Test
+  void aDoubleClickOnADayOfTheMonthMakesAnEntryOfThatDay() {
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar("February 2024");
+    Node cell =
+        fx(() ->
+            all(calendar().month())
+                .filter(node -> node.getClass().getSimpleName().equals("MonthCell"))
+                .skip(15)
+                .findFirst()
+                .orElseThrow());
+    Bounds bounds = fx(() -> cell.localToScene(cell.getLayoutBounds()));
+    Point2D at = new Point2D(bounds.getCenterX(), bounds.getMaxY() - 5);
+    mouse(MouseEvent.MOUSE_PRESSED, cell, at, 1, true);
+    mouse(MouseEvent.MOUSE_CLICKED, cell, at, 1, true);
+    assertFalse(hasSheet());
+    mouse(MouseEvent.MOUSE_CLICKED, cell, at, 2, true);
+
+    CaptureSheet sheet = awaitSheet();
+    assertEquals("2024-02-13", scheduled(sheet));
+    assertTrue(write(sheet, "Beans").contains("* Beans\nSCHEDULED: <2024-02-13 Tue>\n"));
+    HeadlessFx.waitUntil(
+        "entry",
+        () ->
+            calendar().month().modelProperty().get().days().get(15).items().stream()
+                .anyMatch(item -> item.row().plainTitle().equals("Beans")));
+    assertEquals("13", current());
+  }
+
+  /** The date of the calendar holds whatever a template says of dates; the user may change it. */
+  @Test
+  void theDateOfTheCalendarGoesWithEveryTemplate() {
+    openWeek(
+        "* Walk\n<2024-02-29 Thu 10:00-12:00>\n",
+        """
+        [[capture.template]]
+        name = "Now"
+        key = "n"
+        target = { file = "a.org", outline = ["Walk"] }
+        keyword = "TODO"
+        scheduled = "today"
+        """);
+    draw(place(0, 9), place(0, 10));
+    drop(place(0, 10));
+    CaptureSheet sheet = awaitSheet();
+    on(() -> sheet.templates().requestFocus());
+    HeadlessFx.type(KeyCode.N);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals("2024-02-26 09:00-10:00", scheduled(sheet));
+    String added = write(sheet, "Beans");
+    assertTrue(added.contains("** TODO Beans\nSCHEDULED: <2024-02-26 Mon 09:00-10:00>\n"), added);
+
+    // The next capture that is not from the calendar has none of it.
+    run(CommandId.CAPTURE);
+    assertEquals("", scheduled(awaitSheet()));
   }
 
   // --- The next window -------------------------------------------------------
