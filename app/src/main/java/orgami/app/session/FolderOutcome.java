@@ -11,6 +11,9 @@ public sealed interface FolderOutcome {
   /** Nothing was looked at. */
   record NotStarted(ReportOutcome.Reason reason) implements FolderOutcome {}
 
+  /** The preferences do not name it, or not any more: nothing was looked at. */
+  record NotNamed() implements FolderOutcome {}
+
   /** The rules of {@link WorkspaceFolder} forbid it: nothing was created. */
   record Refused(WorkspaceFolder.Reason reason) implements FolderOutcome {}
 

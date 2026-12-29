@@ -6,12 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.store.WorkspaceFolder;
@@ -19,6 +24,8 @@ import orgami.store.WorkspaceFolder;
 /** What keeps the session from creating a folder, whoever asks. */
 @ExtendWith(HeadlessFx.class)
 class FolderSessionTest {
+  private static final LocalDate DAY = LocalDate.of(2026, 12, 2);
+
   @TempDir private Path directory;
   private TestWorkspace files;
 
@@ -40,15 +47,17 @@ class FolderSessionTest {
 
   private static FolderOutcome create(Session session, Path folder) {
     AtomicReference<FolderOutcome> end = new AtomicReference<>();
-    session.createFolder(folder, end::set);
+    session.createFolder(folder, DAY, end::set);
     HeadlessFx.waitUntil("end", () -> end.get() != null);
     return end.get();
   }
 
   @Test
-  void aFolderOfTheWorkspaceIsCreated() {
-    Path folder = files.root().resolve("a/notes");
-    assertEquals(new FolderOutcome.Present(folder), create(open(""), folder));
+  void aFolderThatIsNamedIsCreatedWithWhatIsMissingOnTheWay() {
+    Path folder = files.root().resolve("a/b/notes");
+    assertEquals(
+        new FolderOutcome.Present(folder),
+        create(open("[notes]\nroots = [\"a/b/notes\"]\n"), folder));
     assertTrue(Files.isDirectory(folder));
   }
 
@@ -62,11 +71,45 @@ class FolderSessionTest {
   }
 
   @Test
-  void aFolderElsewhereIsRefused() {
+  void aFolderOutsideIsRefusedAlsoIfItIsNamed() {
     Path folder = directory.resolve("elsewhere");
     assertEquals(
         new FolderOutcome.Refused(WorkspaceFolder.Reason.OUTSIDE_WORKSPACE),
-        create(open(""), folder));
+        create(open("[notes.daily]\ndirectory = \"../elsewhere\"\n"), folder));
+    assertFalse(Files.exists(folder));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"a/b/other", "a/b", "a", "a/b/notes/deeper", "log/deeper", "A/b/notes", "2026"})
+  void aFolderThatIsNotNamedIsRefused(String name) {
+    Session session =
+        open("[notes]\nroots = [\"a/b/notes\"]\n[notes.daily]\ndirectory = \"log\"\n");
+    assertEquals(new FolderOutcome.NotNamed(), create(session, files.root().resolve(name)));
+    for (String none : List.of("a", "log", "2026")) {
+      assertFalse(Files.exists(files.root().resolve(none)));
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "'mode = \"file-per-day\"',                                   journal",
+    "'mode = \"datetree\"\ndatetree_file = \"desk/log/d.org\"',   desk/log",
+    "'file_name = \"{yyyy}/{MM}/{dd}.org\"',                       journal/2026/12"
+  })
+  void theFolderOfTheNoteOfADayIsNamed(String settings, String name) {
+    Path folder = files.root().resolve(name);
+    assertEquals(
+        new FolderOutcome.Present(folder),
+        create(open("[notes.daily]\n" + settings + "\n"), folder));
+    assertTrue(Files.isDirectory(folder));
+  }
+
+  @Test
+  void withoutDailyNotesTheirFolderIsNotNamed() {
+    Path folder = files.root().resolve("journal");
+    assertEquals(
+        new FolderOutcome.NotNamed(), create(open("[notes.daily]\nmode = \"off\"\n"), folder));
     assertFalse(Files.exists(folder));
   }
 

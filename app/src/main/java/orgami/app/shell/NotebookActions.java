@@ -194,7 +194,13 @@ final class NotebookActions {
         planned -> {
           switch (planned) {
             case NewNote.Planned(Path file, var operation) ->
-                write(file, operation, true, () -> then.accept(file), () -> refused.accept(""));
+                write(
+                    file,
+                    operation,
+                    true,
+                    now.today(),
+                    () -> then.accept(file),
+                    () -> refused.accept(""));
             case NewNote.Refused(var reason) ->
                 refused.accept(messages.text("notes.refused", reason(reason)));
           }
@@ -207,7 +213,12 @@ final class NotebookActions {
    * @param failed runs if nothing is written, once the user knows why
    */
   private void write(
-      Path file, Operation operation, boolean newFile, Runnable then, Runnable failed) {
+      Path file,
+      Operation operation,
+      boolean newFile,
+      LocalDate day,
+      Runnable then,
+      Runnable failed) {
     submit(
         file,
         operation,
@@ -218,6 +229,7 @@ final class NotebookActions {
           } else if (hasNoFolder(outcome)) {
             askFolder(
                 file.getParent(),
+                day,
                 () ->
                     submit(
                         file,
@@ -260,7 +272,7 @@ final class NotebookActions {
         && reasons.contains(Refusal.Plain.DIRECTORY_NOT_FOUND);
   }
 
-  private void askFolder(Path folder, Runnable then, Runnable failed) {
+  private void askFolder(Path folder, LocalDate day, Runnable then, Runnable failed) {
     String name = name(folder, state().content());
     actions.<Boolean>open(
         yes -> {
@@ -270,6 +282,7 @@ final class NotebookActions {
           }
           session.createFolder(
               folder,
+              day,
               outcome -> {
                 if (outcome instanceof FolderOutcome.Present) {
                   then.run();
@@ -293,6 +306,7 @@ final class NotebookActions {
     return switch (outcome) {
       case FolderOutcome.Present _ -> "";
       case FolderOutcome.NotStarted(var reason) -> word(reason);
+      case FolderOutcome.NotNamed() -> messages.text("notes.folder.reason.not-named");
       case FolderOutcome.Refused(var reason) -> word(reason);
       case FolderOutcome.Failed() -> messages.text("notes.folder.reason.failed");
     };
@@ -329,7 +343,7 @@ final class NotebookActions {
                 refuse(messages.text("notes.refused", reason(reason)));
             case DailyNote.Missing(Path file, Operation operation, boolean newFile) -> {
               if (creates) {
-                write(file, operation, newFile, () -> openDay(day, false), () -> {});
+                write(file, operation, newFile, day, () -> openDay(day, false), () -> {});
               } else {
                 refuse(messages.text("notes.not-read"));
               }

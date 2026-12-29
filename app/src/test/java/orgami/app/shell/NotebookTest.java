@@ -215,6 +215,32 @@ class NotebookTest {
     assertTrue(before.size() > 0);
   }
 
+  /** The preferences are another file than when the question came, which stays open. */
+  @Test
+  void aFolderThatIsNotNamedAnyMoreIsNotMade() {
+    open("* One\n", "[notes]\nroots = [\"first\"]\n");
+    create("Walk");
+    awaitQuestion("first");
+    files.preferences(read(files.preferencesFile()).replace("first", "second"));
+    note.session.refresh();
+    HeadlessFx.waitUntil(
+        "preferences",
+        () ->
+            note.session
+                .stateProperty()
+                .get()
+                .preferences()
+                .notes()
+                .roots()
+                .equals(List.of("second")));
+    note.press("notes.folder.yes");
+
+    note.awaitSaid(
+        "notes.folder.failed", "first", note.messages.text("notes.folder.reason.not-named"));
+    assertFalse(Files.exists(path("first")));
+    assertFalse(Files.exists(path("second")));
+  }
+
   @Test
   void aDryRunMakesNoFolderAndAsksNothing() {
     open("* One\n", "[safety]\ndry_run = true\n");

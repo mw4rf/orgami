@@ -362,13 +362,16 @@ public final class Session implements AutoCloseable {
   }
 
   /**
-   * Creates a folder that the preferences name and that is missing, once the user has agreed.
+   * Creates a folder for notes that is missing, once the user has agreed, with what is missing on
+   * the way to it. The preferences must name it at the moment of the creation, whatever they said
+   * when the user was asked.
    *
+   * @param day the day that a daily note is for: the name of its file may have folders
    * @param done called on the JavaFX Application Thread with the end, whatever it is
    */
-  public void createFolder(Path folder, Consumer<FolderOutcome> done) {
+  public void createFolder(Path folder, LocalDate day, Consumer<FolderOutcome> done) {
     Consumer<FolderOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
-    if (!post(() -> createFolderNow(folder, end))) {
+    if (!post(() -> createFolderNow(folder, day, end))) {
       end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
     }
   }
@@ -1040,13 +1043,17 @@ public final class Session implements AutoCloseable {
                 : Optional.empty();
   }
 
-  private void createFolderNow(Path folder, Consumer<FolderOutcome> end) {
+  private void createFolderNow(Path folder, LocalDate day, Consumer<FolderOutcome> end) {
     Optional<ReportOutcome.Reason> obstacle = obstacle();
     if (obstacle.isPresent()) {
       end.accept(new FolderOutcome.NotStarted(obstacle.get()));
       return;
     }
     List<Path> roots = opened.workspace.settings().roots();
+    if (!NoteFolders.named(roots, opened.preferences.notes(), day).contains(folder)) {
+      end.accept(new FolderOutcome.NotNamed());
+      return;
+    }
     writer.besides(
         () -> {
           CompletableFuture<FolderOutcome> made;
