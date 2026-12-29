@@ -10,9 +10,13 @@ import orgami.orgcore.edit.EditPlan;
  * A change of one file as the {@link WriteCoordinator} sees it: a function from what the file holds
  * to a plan. The store knows no operation (plan/ARCHITECTURE.md §1).
  *
- * <p>It is called on the thread of the coordinator, once per write, with the file as just read. It
- * does no I/O and keeps nothing: what it returns is applied to this text and no other. An exception
- * is a defect and refuses the write.
+ * <p>It is called on the thread of the coordinator, with the file as just read. It must be pure:
+ * the same base gives the same outcome, it does no I/O, reads no clock and keeps nothing. For it
+ * may be called more often than there are writes: {@link WriteCoordinator#submitPair} plans the
+ * second change of a pair twice, once to know that it is possible before the first is made and once
+ * to make it, and a dry run plans as well. A time or a new identifier is chosen before the
+ * operation is submitted. What it returns is applied to this text and no other. An exception is a
+ * defect and refuses the write.
  */
 @FunctionalInterface
 public interface Operation {

@@ -506,6 +506,33 @@ class SessionTest {
     assertEquals(List.of(), start(new Desk(memory, 2)).halfPairs());
   }
 
+  /** Hence the rule that an operation is pure ({@link Operation}). */
+  @Test
+  void secondChangeOfAPairIsPlannedTwiceAndTheFirstOnce() throws FileOpsException {
+    List<String> planned = new ArrayList<>();
+    WriteRequest first =
+        WriteRequest.wholeFile(
+            "refile-add",
+            OTHER,
+            base -> {
+              planned.add("first");
+              return Desk.entry(MOVED).plan(base);
+            });
+    WriteRequest second =
+        WriteRequest.entry(
+            "refile-remove",
+            FILE,
+            Desk.ref(OLD, 1),
+            Extent.SUBTREE,
+            base -> {
+              planned.add("second");
+              return Desk.removal().plan(base);
+            });
+    Desk desk = new Desk(memory, 1);
+    assertInstanceOf(Done.class, await(desk.coordinator.submitPair(first, second)));
+    assertEquals(List.of("second", "first", "second"), planned);
+  }
+
   @Test
   void obstacleToEitherChangeStopsBoth() throws FileOpsException {
     Desk desk = new Desk(memory, 1);
