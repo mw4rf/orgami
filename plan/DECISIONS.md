@@ -745,6 +745,12 @@ single list; the documents named hold the detail.
     for as text and not generated; `ID` may be required; a change of state typed or made by
     a command in the note editor asks for nothing, as a file edited elsewhere. Provisional:
     the owner may want the editor to ask.
+56. **In a file with both line endings the breaks stay where they are** (M8-T12): a line
+    that a command of the editor moves or rewrites ends as the line that stood there before,
+    not as it did itself, because the write gate refuses a move that carries its ending; a
+    new line ends as the line it is made from. A command that changes hidden text opens the
+    fold. Provisional, both: Emacs carries the ending with the line, and the owner may
+    prefer a fold to stay closed.
 
 Later decisions of the run are appended here with the next number.
 

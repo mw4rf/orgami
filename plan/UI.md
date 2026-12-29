@@ -336,10 +336,25 @@ testable without a workspace.
   sheets do not), never moves the caret and does not repeat a refused text. While the editor
   has the keyboard, undo is its own and never reaches the files; elsewhere it undoes the
   save. A refusal names its line.
+- As built (M8-T12), robustness:
+  - Line endings: a new or pasted line ends as the line it goes in. In a file with both
+    endings, a command leaves the breaks where they are: lines that it moves or rewrites end
+    as those there before, and a line more ends as the one above. This is unlike Emacs,
+    where the ending goes with the line (decision 56 of DEC-038, provisional).
+  - A lone `\r` is a character. It is cut and pasted as it is inside orgami, and goes only
+    when it is deleted. An edit that would put a line feed right after it is not made, and
+    the line under the text says so. Another change of its line is refused at save.
+  - Undo: to undo a text that was taken from the file asks, as for any two texts, before a
+    save writes the older one.
+  - Folds: hidden lines that are copied or removed with a selection are said. A command that
+    changes hidden text opens the fold (the owner may reverse this).
+  - Input methods: while text is composed, its keys start no command. Text composed while a
+    command asks goes in the text, and the answer is then not used.
+  - Long lines: at most 500 styled ranges per line. Lines of 100,000 characters and more go
+    over the frame budget.
 - As built (M8-T01), the control itself:
-  - A new or pasted line break is `\r\n` only if every line break of the text is, `\n`
-    otherwise (the rule of the operations, `FIDELITY.md`). `\r\n` is one line break; a lone
-    `\r` is a visible sign in its line. The clipboard gets `\n`.
+  - `\r\n` is one line break; a lone `\r` is a visible sign in its line. The clipboard gets
+    `\n`. For the ending of new lines see "As built (M8-T12)" below.
   - Undo: a run of typing is cut at the next word after 20 characters, a run of deletions
     at 1,000; Enter, paste and cut are steps of their own; undo restores the selection. The
     history keeps 16 million characters, and always the last step.
