@@ -3,9 +3,11 @@
 // it one, because jlink links no automatic module.
 @SuppressWarnings("requires-automatic")
 module orgami.engine {
-  requires orgami.orgcore;
+  requires transitive orgami.orgcore;
   requires orgami.store;
   requires org.tomlj;
 
+  exports orgami.engine.diagnostics;
   exports orgami.engine.preferences;
+  exports orgami.engine.settings;
 }
