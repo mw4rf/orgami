@@ -754,3 +754,15 @@ single list; the documents named hold the detail.
 
 Later decisions of the run are appended here with the next number.
 
+## DEC-039 — Test runs stay in proportion
+
+Status: Accepted (owner, 2026-12-29).
+
+The owner refused a 24-hour fuzzing run before release: orgami is a desktop application for
+notes and an agenda, and its checks must stay in proportion to that. The release fuzzing is
+one hour in all (`TESTING.md` §11, `RELEASE-SAFETY.md`), the same as before a milestone
+closes. No task, brief or release criterion may ask for a test run of many hours; the
+mutation passes of the gate and the coordinator (about 50 minutes each) are not repeated
+for the release unless the owner asks. The safety rules themselves (`SAFETY.md`) do not
+change: every write still goes through the gate.
+

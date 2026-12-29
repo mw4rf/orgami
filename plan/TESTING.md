@@ -269,9 +269,9 @@ The owner runs it on the real directory at M1, M3, M4 and before release
   run inside `./og check`; their files are drawn from the oracle cases, so a lot that adds
   cases can expose an older defect.
 - Before a milestone closes: one hour.
-- Before release (set at M9-T05, see `RELEASE-SAFETY.md`): `--target all --minutes 720`, then
-  `--target operations --minutes 720`, on the released commit, with a new seed that is
-  noted: 24 hours in all.
+- Before release (DEC-039, see `RELEASE-SAFETY.md`): `--target all --minutes 30`, then
+  `--target operations --minutes 30`, on the released commit, with a new seed that is
+  noted: one hour in all, as before a milestone closes. No test run lasts a day.
 
 ## 12. Local gates (no hosted CI, DEC-031)
 
