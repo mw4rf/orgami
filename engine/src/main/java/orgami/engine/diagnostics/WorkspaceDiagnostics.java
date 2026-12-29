@@ -12,6 +12,8 @@ import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.IdHolder;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
 
 /**
  * The diagnostics of a set of files. Immutable. What concerns one file is kept with it, so that
@@ -21,22 +23,28 @@ public final class WorkspaceDiagnostics {
   /** What was found in one file; the candidates depend on the other files. */
   private record Examined(
       FileIndex file, List<Diagnostic> found, Map<String, List<Diagnostic>> candidates) {
-    private static Examined of(FileIndex file) {
+    private static Examined of(FileIndex file, Preferences preferences) {
       return new Examined(
-          file, FileDiagnostics.of(file.outline()), UndeclaredKeywords.candidates(file.outline()));
+          file,
+          FileDiagnostics.of(file.outline(), preferences),
+          UndeclaredKeywords.candidates(file.outline(), preferences.diagnostics().notKeywords()));
     }
   }
 
+  private final Preferences preferences;
   private final Map<Path, Examined> files;
   private final List<Diagnostic> all;
 
-  private WorkspaceDiagnostics(WorkspaceIndex index, Map<Path, Examined> previous) {
+  private WorkspaceDiagnostics(
+      WorkspaceIndex index, Preferences preferences, Map<Path, Examined> previous) {
+    this.preferences = preferences;
     this.files = new HashMap<>();
     List<Diagnostic> found = new ArrayList<>();
     for (FileIndex file : index.files()) {
       Path path = file.outline().file().path();
       Examined known = previous.get(path);
-      Examined examined = known != null && known.file() == file ? known : Examined.of(file);
+      Examined examined =
+          known != null && known.file() == file ? known : Examined.of(file, preferences);
       files.put(path, examined);
       found.addAll(examined.found());
     }
@@ -46,7 +54,8 @@ public final class WorkspaceDiagnostics {
     words.forEach(found::addAll);
     for (List<IdHolder> holders : index.duplicateIds().values()) {
       for (IdHolder holder : holders) {
-        found.add(new Diagnostic(Kind.DUPLICATE_ID, holder.file(), holder.span()));
+        OrgFile file = files.get(holder.file()).file().outline().file();
+        found.add(Diagnostic.at(Kind.DUPLICATE_ID, file, holder.span()));
       }
     }
     found.sort(
@@ -56,13 +65,19 @@ public final class WorkspaceDiagnostics {
     this.all = Collections.unmodifiableList(found);
   }
 
-  public static WorkspaceDiagnostics of(WorkspaceIndex index) {
-    return new WorkspaceDiagnostics(index, Map.of());
+  /**
+   * @param preferences those under which the files were indexed
+   */
+  public static WorkspaceDiagnostics of(WorkspaceIndex index, Preferences preferences) {
+    return new WorkspaceDiagnostics(index, preferences, Map.of());
   }
 
-  /** Returns the diagnostics of another state of the files, reading only those that changed. */
+  /**
+   * Returns the diagnostics of another state of the files under the same preferences, reading only
+   * those that changed.
+   */
   public WorkspaceDiagnostics update(WorkspaceIndex index) {
-    return new WorkspaceDiagnostics(index, files);
+    return new WorkspaceDiagnostics(index, preferences, files);
   }
 
   /** Returns every diagnostic, in the order of the paths, then of the text. */

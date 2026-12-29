@@ -3,10 +3,13 @@ package orgami.engine.diagnostics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 
 class PropertyDiagnosticsTest {
@@ -50,21 +53,21 @@ class PropertyDiagnosticsTest {
             :END:
             """);
 
-    List<Diagnostic> found = FileDiagnostics.of(FileOutline.of(file));
+    List<Diagnostic> found = FileDiagnostics.of(FileOutline.of(file), Preferences.DEFAULTS);
 
     assertEquals(
-        List.of("two", "soon", "1"),
+        List.of("file", "two", "soon", "1"),
         found.stream().map(d -> file.document().source().text(d.span())).toList());
     assertEquals(
-        List.of(Kind.INVALID_PROPERTY, Kind.INVALID_PROPERTY, Kind.INVALID_PROPERTY),
-        found.stream().map(Diagnostic::kind).toList());
+        Set.of(Kind.INVALID_PROPERTY),
+        found.stream().map(Diagnostic::kind).collect(Collectors.toSet()));
   }
 
   @Test
   void theDemoFileHasNoInvalidProperty() {
     assertEquals(
         List.of(),
-        FileDiagnostics.of(FileOutline.of(Files.demo())).stream()
+        FileDiagnostics.of(FileOutline.of(Files.demo()), Preferences.DEFAULTS).stream()
             .filter(diagnostic -> diagnostic.kind() == Kind.INVALID_PROPERTY)
             .toList());
   }

@@ -1,0 +1,45 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/diagnostics.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+offered-tags: known
+
+entry: 13
+category: diagnostics
+priority: 1000
+tags: :known:
+
+entry: 14
+category: diagnostics
+priority: 1000
+tags: :known:unknown:
+
+entry: 15
+category: diagnostics
+priority: 1000
+
+entry: 16
+category: diagnostics
+priority: 1000
+
+entry: 17
+category: diagnostics
+priority: 1000
+
+entry: 22
+category: diagnostics
+priority: 1000
+
+entry: 28
+category: diagnostics
+priority: 1000
+
+entry: 34
+category: diagnostics
+priority: 1000
+
+entry: 38
+category: diagnostics
+priority: 1000

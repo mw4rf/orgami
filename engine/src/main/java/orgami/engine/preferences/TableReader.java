@@ -274,12 +274,27 @@ final class TableReader {
 
   /** Reports the items of a list that {@code message} finds wrong; an empty one is right. */
   void warnItems(String key, Function<String, Optional<String>> message) {
+    checkItems(key, message, problems::warning);
+  }
+
+  /** As {@link #warnItems}; blank texts are left to the rule that reads the list. */
+  void errorItems(String key, Function<String, Optional<String>> message) {
+    checkItems(
+        key, text -> text.isBlank() ? Optional.empty() : message.apply(text), problems::error);
+  }
+
+  /** Reports a problem at a place. */
+  private interface Report {
+    void add(SourcePosition position, PreferencePath path, String message);
+  }
+
+  private void checkItems(String key, Function<String, Optional<String>> message, Report report) {
     if (node(key).orElse(null) instanceof TomlNode.Sequence(_, List<TomlNode> items)) {
       for (int i = 0; i < items.size(); i++) {
         TomlNode item = items.get(i);
         PreferencePath at = path.key(key).item(i);
         if (item.plain() instanceof String text) {
-          message.apply(text).ifPresent(found -> problems.warning(item.position(), at, found));
+          message.apply(text).ifPresent(found -> report.add(item.position(), at, found));
         }
       }
     }

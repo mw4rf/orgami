@@ -2,41 +2,114 @@ package orgami.engine.diagnostics;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.index.InlineTimestamps;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.PropertyLine;
+import orgami.orgcore.inline.InlineTimestamp;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.Paragraph;
+import orgami.orgcore.tree.TimestampNode;
+import orgami.orgcore.tree.Trees;
 
 /** The diagnostics that need one file only. */
 public final class FileDiagnostics {
   private FileDiagnostics() {}
 
   /** Returns what there is to say about a file, kind by kind, each in text order. */
-  public static List<Diagnostic> of(FileOutline outline) {
+  public static List<Diagnostic> of(FileOutline outline, Preferences preferences) {
     OrgFile file = outline.file();
     List<Diagnostic> found = new ArrayList<>();
     for (Span value : file.settings().setupFiles()) {
-      found.add(new Diagnostic(Kind.SETUP_FILE_IGNORED, file.path(), value));
+      found.add(Diagnostic.at(Kind.SETUP_FILE_IGNORED, file, value));
     }
+    found.addAll(invalidFileProperties(outline));
     for (EntryInfo entry : outline.entries()) {
       for (String key : entry.propertyKeys()) {
         if (!isValid(entry, key)) {
           found.add(
-              new Diagnostic(
-                  Kind.INVALID_PROPERTY, file.path(), entry.propertyPlace(key).orElseThrow()));
+              Diagnostic.at(Kind.INVALID_PROPERTY, file, entry.propertyPlace(key).orElseThrow()));
         }
       }
     }
     found.addAll(unknownTags(outline));
+    found.addAll(planningInBody(file));
+    found.addAll(dayNames(outline, preferences));
     return Collections.unmodifiableList(found);
+  }
+
+  /** Checks the drawer before the first headline and the {@code #+PROPERTY:} lines. */
+  private static List<Diagnostic> invalidFileProperties(FileOutline outline) {
+    OrgFile file = outline.file();
+    List<Diagnostic> found = new ArrayList<>();
+    for (String key : outline.propertyKeys()) {
+      if (!isValid(outline, key, outline.property(key).orElse(""))) {
+        found.add(
+            Diagnostic.at(Kind.INVALID_PROPERTY, file, outline.propertyPlace(key).orElseThrow()));
+      }
+    }
+    // A line "KEY+" adds to the value, so what counts is the value up to there.
+    Map<String, String> values = new HashMap<>();
+    for (PropertyLine line : PropertyLine.all(file.document())) {
+      String value =
+          line.appended()
+              ? values.merge(line.key(), line.value(), (old, more) -> old + " " + more)
+              : line.value();
+      values.put(line.key(), value);
+      if (!isValid(outline, line.key(), value)) {
+        found.add(Diagnostic.at(Kind.INVALID_PROPERTY, file, line.place()));
+      }
+    }
+    return found;
+  }
+
+  private static boolean isValid(FileOutline outline, String key, String value) {
+    return value.isEmpty()
+        || value.equals("nil")
+        || PropertyDefinition.of(outline, key).parse(value).isPresent();
+  }
+
+  private static List<Diagnostic> planningInBody(OrgFile file) {
+    return Trees.all(file.document(), Paragraph.class).stream()
+        .flatMap(paragraph -> PlanningInBody.of(file.document().source(), paragraph).stream())
+        .map(line -> Diagnostic.at(Kind.PLANNING_IN_BODY, file, line))
+        .toList();
+  }
+
+  /** Looks at planning and clock lines, and where the agenda reads timestamps. */
+  private static List<Diagnostic> dayNames(FileOutline outline, Preferences preferences) {
+    OrgFile file = outline.file();
+    SourceText source = file.document().source();
+    DayNames names = new DayNames(preferences.format().dayNames());
+    List<Span> wrong = new ArrayList<>();
+    for (TimestampNode node : Trees.all(file.document(), TimestampNode.class)) {
+      wrong.addAll(names.wrong(source, node.span(), node.value()));
+    }
+    List<InlineTimestamp> inline = new ArrayList<>();
+    file.document()
+        .zerothSection()
+        .ifPresent(section -> inline.addAll(InlineTimestamps.in(source, section)));
+    outline.entries().forEach(entry -> inline.addAll(InlineTimestamps.of(entry)));
+    for (InlineTimestamp stamp : inline) {
+      wrong.addAll(names.wrong(source, stamp.span(), stamp.value()));
+    }
+    return wrong.stream()
+        .sorted(Comparator.comparingInt(Span::start))
+        .map(name -> Diagnostic.at(Kind.DAY_NAME_MISMATCH, file, name))
+        .toList();
   }
 
   /** An empty value is not yet a value, so there is nothing to say about it. */
@@ -62,7 +135,7 @@ public final class FileDiagnostics {
     return outline.entries().stream()
         .flatMap(entry -> entry.entry().headline().tagSpans(source).stream())
         .filter(tag -> !tag.isEmpty() && !known.contains(source.text(tag)))
-        .map(tag -> new Diagnostic(Kind.UNKNOWN_TAG, file.path(), tag))
+        .map(tag -> Diagnostic.at(Kind.UNKNOWN_TAG, file, tag))
         .toList();
   }
 }

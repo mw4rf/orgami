@@ -16,7 +16,8 @@ import orgami.orgcore.tree.HeadlineLine;
 /**
  * Finds the words that are probably task keywords and are declared nowhere: the first word of a
  * headline, in capitals, with at least three letters, on two headlines of the workspace or more.
- * Nothing treats them as keywords (DEC-009).
+ * Nothing treats them as keywords (DEC-009). The preferences can say that a word is none, which
+ * dismisses it.
  */
 public final class UndeclaredKeywords {
   private static final int FEWEST_LETTERS = 3;
@@ -27,17 +28,21 @@ public final class UndeclaredKeywords {
   /**
    * Returns the words of one file that could be reported, with their places in text order. Whether
    * they are depends on the other files.
+   *
+   * @param dismissed the words that are not to be reported, as written in the headlines
    */
-  public static Map<String, List<Diagnostic>> candidates(FileOutline outline) {
+  public static Map<String, List<Diagnostic>> candidates(
+      FileOutline outline, Collection<String> dismissed) {
     SourceText source = outline.file().document().source();
     Map<String, List<Diagnostic>> found = new TreeMap<>();
     for (EntryInfo entry : outline.entries()) {
       firstWord(entry.entry().headline(), source)
           .filter(word -> looksLikeKeyword(source.text(word)))
+          .filter(word -> !dismissed.contains(source.text(word)))
           .ifPresent(word ->
               found
                   .computeIfAbsent(source.text(word), _ -> new ArrayList<>())
-                  .add(new Diagnostic(Kind.PROBABLE_KEYWORD, outline.file().path(), word)));
+                  .add(Diagnostic.at(Kind.PROBABLE_KEYWORD, outline.file(), word)));
     }
     return found;
   }

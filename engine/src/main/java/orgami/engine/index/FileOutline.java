@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.text.Span;
@@ -50,7 +51,17 @@ public final class FileOutline {
     return context.properties().value(Settings.propertyKey(name));
   }
 
-  /** Returns where that value is, as {@link EntryInfo#propertyPlace} does. */
+  /** Returns the names of the properties of that drawer, in upper case, in text order. */
+  public Set<String> propertyKeys() {
+    return context.properties().keys();
+  }
+
+  /** Returns the value that the whole file gives to its entries, if they inherit the property. */
+  public Optional<String> inheritedProperty(String name) {
+    return LocalProperties.meaning(context.literal(Settings.propertyKey(name)));
+  }
+
+  /** Returns where the value of {@link #property} is, as {@link EntryInfo#propertyPlace} does. */
   public Optional<Span> propertyPlace(String name) {
     return context.properties().place(Settings.propertyKey(name));
   }

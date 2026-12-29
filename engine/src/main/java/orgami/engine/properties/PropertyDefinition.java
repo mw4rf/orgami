@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
@@ -50,13 +51,20 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
 
   /** Returns the definition of a property for an entry; letter case does not matter in the name. */
   public static PropertyDefinition of(EntryInfo entry, String name) {
-    Optional<TypedProperty> declared = entry.file().settings().property(name);
-    List<String> listed =
-        entry
-            .inheritedProperty(name + VALUES_SUFFIX)
-            .map(PropertyValue::text)
-            .map(PropertyDefinition::readList)
-            .orElse(List.of());
+    return of(
+        entry.file().settings(),
+        name,
+        entry.inheritedProperty(name + VALUES_SUFFIX).map(PropertyValue::text));
+  }
+
+  /** Returns the definition of a property for a file as a whole. */
+  public static PropertyDefinition of(FileOutline file, String name) {
+    return of(file.file().settings(), name, file.inheritedProperty(name + VALUES_SUFFIX));
+  }
+
+  private static PropertyDefinition of(Settings settings, String name, Optional<String> list) {
+    Optional<TypedProperty> declared = settings.property(name);
+    List<String> listed = list.map(PropertyDefinition::readList).orElse(List.of());
     boolean open = listed.contains(OPEN_MARK);
     List<String> values = listed.stream().filter(value -> !value.equals(OPEN_MARK)).toList();
     Type type =

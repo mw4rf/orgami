@@ -1,0 +1,20 @@
+# Preferences for diagnostics.org.
+
+[diagnostics]
+not_keywords = ["NASA"]
+
+[[property]]
+key = "Hours"
+type = "decimal"
+
+[[property]]
+key = "Pages"
+type = "integer"
+
+[[property]]
+key = "Depth"
+type = "integer"
+
+[[property]]
+key = "Length"
+type = "duration"

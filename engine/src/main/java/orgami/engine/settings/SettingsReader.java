@@ -13,7 +13,6 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.parser.SyntaxSettings;
-import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.Document;
 
@@ -83,7 +82,7 @@ public final class SettingsReader {
         tags(lines, startup),
         titles.isEmpty() ? Optional.empty() : Optional.of(String.join(" ", titles)),
         lines.values("CATEGORY").reversed().stream().findFirst(),
-        propertyDefaults(lines),
+        propertyDefaults(PropertyLine.all(document.source(), lines)),
         preferences.properties(),
         startup.folded(),
         startup.log(),
@@ -156,27 +155,13 @@ public final class SettingsReader {
         offered.groups());
   }
 
-  private static Map<String, String> propertyDefaults(KeywordLines lines) {
+  private static Map<String, String> propertyDefaults(List<PropertyLine> lines) {
     Map<String, String> defaults = new LinkedHashMap<>();
-    for (String line : lines.values("PROPERTY")) {
-      int keyEnd = 0;
-      while (keyEnd < line.length() && !OrgCharacters.isWhitespace(line.charAt(keyEnd))) {
-        keyEnd++;
-      }
-      int valueStart = keyEnd;
-      while (valueStart < line.length() && OrgCharacters.isBlank(line.charAt(valueStart))) {
-        valueStart++;
-      }
-      if (keyEnd == 0 || valueStart == keyEnd) {
-        continue;
-      }
-      String value = line.substring(valueStart);
-      boolean appended = keyEnd > 1 && line.charAt(keyEnd - 1) == '+';
-      String key = Settings.propertyKey(line.substring(0, appended ? keyEnd - 1 : keyEnd));
-      if (appended) {
-        defaults.merge(key, value, (old, more) -> old + " " + more);
+    for (PropertyLine line : lines) {
+      if (line.appended()) {
+        defaults.merge(line.key(), line.value(), (old, more) -> old + " " + more);
       } else {
-        defaults.put(key, value);
+        defaults.put(line.key(), line.value());
       }
     }
     return defaults;

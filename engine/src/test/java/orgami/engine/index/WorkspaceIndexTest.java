@@ -25,6 +25,7 @@ import orgami.engine.Files;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
+import orgami.engine.preferences.Preferences;
 
 class WorkspaceIndexTest {
   private static final String ONE =
@@ -174,7 +175,7 @@ class WorkspaceIndexTest {
     Random random = new Random(seed);
     Map<String, String> texts = new HashMap<>();
     WorkspaceIndex index = WorkspaceIndex.EMPTY;
-    WorkspaceDiagnostics diagnostics = WorkspaceDiagnostics.of(index);
+    WorkspaceDiagnostics diagnostics = WorkspaceDiagnostics.of(index, Preferences.DEFAULTS);
     for (int step = 0; step < 60; step++) {
       String path = "f" + random.nextInt(6) + ".org";
       Map<Path, FileIndex> before = new HashMap<>();
@@ -190,7 +191,7 @@ class WorkspaceIndexTest {
 
       WorkspaceIndex rebuilt = index(texts);
       assertEquals(content(rebuilt), content(index));
-      assertEquals(WorkspaceDiagnostics.of(rebuilt).all(), diagnostics.all());
+      assertEquals(WorkspaceDiagnostics.of(rebuilt, Preferences.DEFAULTS).all(), diagnostics.all());
       before.remove(Path.of(path));
       for (Map.Entry<Path, FileIndex> other : before.entrySet()) {
         assertSame(other.getValue(), index.file(other.getKey()).orElseThrow());
@@ -316,7 +317,7 @@ class WorkspaceIndexTest {
   }
 
   private static List<Diagnostic> diagnostics(WorkspaceIndex index, Kind kind) {
-    return WorkspaceDiagnostics.of(index).all().stream()
+    return WorkspaceDiagnostics.of(index, Preferences.DEFAULTS).all().stream()
         .filter(diagnostic -> diagnostic.kind() == kind)
         .toList();
   }

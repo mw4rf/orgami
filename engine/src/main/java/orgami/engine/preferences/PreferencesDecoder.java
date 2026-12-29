@@ -1,5 +1,8 @@
 package orgami.engine.preferences;
 
+import java.nio.file.FileSystems;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -69,6 +72,7 @@ final class PreferencesDecoder {
             emacs(section(root, "emacs")),
             userInterface(section(root, "ui")),
             editor(section(root, "editor")),
+            diagnostics(section(root, "diagnostics")),
             root.textByKey("shortcuts", TextRule.NOT_BLANK, TextRule.ANY));
     sections.forEach(TableReader::reportUnknownKeys);
     root.reportUnknownKeys();
@@ -86,6 +90,10 @@ final class PreferencesDecoder {
   private static WorkspacePreferences workspace(TableReader in) {
     WorkspacePreferences defaults = WorkspacePreferences.DEFAULTS;
     in.checkNotEmpty("roots");
+    in.errorItems("roots", PreferencesDecoder::rootProblem);
+    for (String key : List.of("include", "exclude", "archives")) {
+      in.errorItems(key, PreferencesDecoder::globProblem);
+    }
     return new WorkspacePreferences(
         in.texts("roots", defaults.roots(), TextRule.NOT_BLANK),
         in.texts("include", defaults.include(), TextRule.NOT_BLANK),
@@ -95,11 +103,43 @@ final class PreferencesDecoder {
         in.tables(
             "area",
             defaults.areas(),
-            area ->
-                new WorkspacePreferences.Area(
-                    area.required("name", TextRule.NOT_BLANK),
-                    area.requiredTexts("paths", TextRule.NOT_BLANK),
-                    area.flag("agenda", true))));
+            area -> {
+              area.errorItems("paths", PreferencesDecoder::globProblem);
+              return new WorkspacePreferences.Area(
+                  area.required("name", TextRule.NOT_BLANK),
+                  area.requiredTexts("paths", TextRule.NOT_BLANK),
+                  area.flag("agenda", true));
+            }));
+  }
+
+  /** A relative root would depend on the directory in which the application starts. */
+  private static Optional<String> rootProblem(String root) {
+    boolean absolute;
+    try {
+      absolute = root.equals("~") || root.startsWith("~/") || Path.of(root).isAbsolute();
+    } catch (InvalidPathException e) {
+      absolute = false;
+    }
+    return absolute
+        ? Optional.empty()
+        : Optional.of(
+            "expected an absolute path, or one that starts with ~/, found the text "
+                + TableReader.quoted(root));
+  }
+
+  /** The store reads patterns the same way, but refuses the workspace without saying where. */
+  private static Optional<String> globProblem(String pattern) {
+    try {
+      FileSystems.getDefault().getPathMatcher("glob:" + pattern);
+      return Optional.empty();
+    } catch (IllegalArgumentException e) {
+      return Optional.of("not a glob pattern: " + TableReader.quoted(pattern));
+    }
+  }
+
+  private static DiagnosticPreferences diagnostics(TableReader in) {
+    return new DiagnosticPreferences(
+        in.texts("not_keywords", DiagnosticPreferences.DEFAULTS.notKeywords(), TextRule.KEYWORD));
   }
 
   private TodoPreferences todo(TableReader in) {

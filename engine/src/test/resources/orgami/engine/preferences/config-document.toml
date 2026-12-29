@@ -196,5 +196,8 @@ global_capture_shortcut = ""        # empty = none
 [editor]
 keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
 
+[diagnostics]
+not_keywords = []                   # words in capitals that are not task keywords, e.g. acronyms
+
 [shortcuts]                         # action name -> key; overrides defaults of UI.md §12
 "capture" = "Cmd-N"

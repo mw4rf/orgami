@@ -1,0 +1,49 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/diagnostics.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 13
+title: HOLD A word in capitals
+tags: :known:
+
+headline: 1
+line: 14
+title: HOLD The same word again
+tags: :known:unknown:
+
+headline: 1
+line: 15
+title: NASA An acronym that the preferences dismiss
+
+headline: 1
+line: 16
+title: NASA Twice
+
+headline: 1
+line: 17
+title: Invalid value
+properties: Hours Pages
+
+headline: 1
+line: 22
+title: Day names
+DEADLINE: <2026-12-03 Thu>
+SCHEDULED: <2026-12-02 Tue>
+
+headline: 1
+line: 28
+title: Planning in the body
+SCHEDULED: <2026-12-08 Tue>
+
+headline: 1
+line: 34
+title: One identifier
+properties: ID
+
+headline: 1
+line: 38
+title: The same identifier
+properties: ID

@@ -192,6 +192,9 @@ global_capture_shortcut = "Cmd-Shift-N"
 [editor]
 keymap = "vim"
 
+[diagnostics]
+not_keywords = ["GARDEN", "ÉTÉ"]
+
 [shortcuts]
 "capture" = "Cmd-J"
 "go to today" = "Cmd-0"

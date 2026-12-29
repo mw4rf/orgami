@@ -66,6 +66,7 @@ class PreferencesReaderTest {
     Preferences shown = reader.read(Texts.bytes(Texts.CONFIG_DOCUMENT)).preferences();
     Preferences defaults = Preferences.DEFAULTS;
 
+    assertEquals(defaults.diagnostics(), shown.diagnostics());
     assertEquals(defaults.workspace().roots(), shown.workspace().roots());
     assertEquals(defaults.workspace().include(), shown.workspace().include());
     assertEquals(defaults.workspace().exclude(), shown.workspace().exclude());
@@ -217,6 +218,7 @@ class PreferencesReaderTest {
                 false,
                 Optional.of("Cmd-Shift-N")),
             new EditorPreferences(EditorPreferences.Keymap.VIM),
+            new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));
 
     assertEquals(expected, reader.read(Texts.bytes(Texts.EVERY_KEY)).preferences());

@@ -1,0 +1,41 @@
+:PROPERTIES:
+:Hours: many
+:Pages: 12
+:END:
+#+TITLE: What the diagnostics report
+#+SETUPFILE: no-such-file.org
+#+TAGS: known
+#+PROPERTY: Depth deep
+#+PROPERTY: Length 1h
+#+PROPERTY: Length+ 30min
+#+PROPERTY: Length+ soon
+
+* HOLD A word in capitals                                            :known:
+* HOLD The same word again                                   :known:unknown:
+* NASA An acronym that the preferences dismiss
+* NASA Twice
+* Invalid value
+:PROPERTIES:
+:Hours: two
+:Pages: 12
+:END:
+* Day names
+SCHEDULED: <2026-12-02 Tue> DEADLINE: <2026-12-03 Thu>
+:LOGBOOK:
+CLOCK: [2026-12-07 Mon 10:00]--[2026-12-07 Tue 11:00] =>  1:00
+:END:
+Été 😀 – <2026-12-04 Ven>--<2026-12-05 SAT>, [2026-12-06 dim.], <2026-02-30 Mon>.
+* Planning in the body
+SCHEDULED: <2026-12-08 Tue>
+Some text.
+  DEADLINE: <2026-12-09 Wed> after it  
+CLOSED: no date
+- SCHEDULED: <2026-12-10 Thu>
+* One identifier
+:PROPERTIES:
+:ID: 11111111-2222-4333-8444-555555555555
+:END:
+* The same identifier
+:PROPERTIES:
+:ID: 11111111-2222-4333-8444-555555555555
+:END:

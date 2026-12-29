@@ -45,6 +45,7 @@ class UndeclaredKeywordsTest {
                 * ÉTÉ :tag:
                 * A-B_C1 x
                 * WAIT\tx
+                * DISMISSED x
                 """)
             .keySet());
   }
@@ -55,11 +56,12 @@ class UndeclaredKeywordsTest {
     assertEquals(
         Set.of("ALBA", "CNALBA", "CPH"),
         UndeclaredKeywords.repeated(
-                List.of(UndeclaredKeywords.candidates(FileOutline.of(Files.demo()))))
+                List.of(UndeclaredKeywords.candidates(FileOutline.of(Files.demo()), List.of())))
             .keySet());
   }
 
   private static Map<String, List<Diagnostic>> candidates(String path, String text) {
-    return UndeclaredKeywords.candidates(FileOutline.of(Files.file(path, "", text)));
+    return UndeclaredKeywords.candidates(
+        FileOutline.of(Files.file(path, "", text)), List.of("DISMISSED"));
   }
 }

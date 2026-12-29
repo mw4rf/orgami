@@ -233,9 +233,9 @@ class SettingsReaderTest {
     int start = text.indexOf('~');
     assertEquals(
         List.of(
-            new Diagnostic(
-                Kind.SETUP_FILE_IGNORED, FILE, new Span(start, text.indexOf("\n#+SETUP")))),
-        FileDiagnostics.of(FileOutline.of(file)));
+            Diagnostic.at(
+                Kind.SETUP_FILE_IGNORED, file, new Span(start, text.indexOf("\n#+SETUP")))),
+        FileDiagnostics.of(FileOutline.of(file), Preferences.DEFAULTS));
     assertEquals(List.of("TODO", "DONE"), file.settings().keywords().words());
   }
 

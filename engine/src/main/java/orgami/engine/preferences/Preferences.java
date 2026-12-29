@@ -35,6 +35,7 @@ public record Preferences(
     EmacsPreferences emacs,
     InterfacePreferences ui,
     EditorPreferences editor,
+    DiagnosticPreferences diagnostics,
     Map<String, String> shortcuts) {
   /** What applies without a preferences file: the defaults of Org wherever Org has one. */
   public static final Preferences DEFAULTS =
@@ -61,6 +62,7 @@ public record Preferences(
           EmacsPreferences.DEFAULTS,
           InterfacePreferences.DEFAULTS,
           EditorPreferences.DEFAULTS,
+          DiagnosticPreferences.DEFAULTS,
           Map.of());
 
   public Preferences {

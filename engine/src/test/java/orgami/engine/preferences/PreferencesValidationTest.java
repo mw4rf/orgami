@@ -101,6 +101,13 @@ format.property_format = "%s"       | 1:26: format.property_format: expected a f
 format.property_format = "%d %s"    | 1:26: format.property_format: expected a format with %s for the key and %s for the value, found the text "%d %s"
 format.list_indent_offset = -1      | 1:29: format.list_indent_offset: expected a whole number, at least 0, found -1
 workspace.max_file_size_kb = 0      | 1:30: workspace.max_file_size_kb: expected a whole number, at least 1, found 0
+workspace.roots = ["org"]           | 1:20: workspace.roots[0]: expected an absolute path, or one that starts with ~/, found the text "org"
+workspace.roots = ["~/a", "~b"]     | 1:27: workspace.roots[1]: expected an absolute path, or one that starts with ~/, found the text "~b"
+workspace.include = ["*.org", "{a"] | 1:31: workspace.include[1]: not a glob pattern: "{a"
+workspace.exclude = ["[a"]          | 1:22: workspace.exclude[0]: not a glob pattern: "[a"
+workspace.archives = ["[a"]         | 1:23: workspace.archives[0]: not a glob pattern: "[a"
+[[workspace.area]]/name = "a"/paths = ["{a"] | 3:10: workspace.area[0].paths[0]: not a glob pattern: "{a"
+diagnostics.not_keywords = ["a b"]  | 1:29: diagnostics.not_keywords[0]: expected a word without space, parenthesis or bar, found the text "a b"
 workspace.roots = [" "]             | 1:20: workspace.roots[0]: expected a text that is not empty, found the text " "
 agenda.default_span = 0             | 1:23: agenda.default_span: expected a whole number, at least 1, found 0
 agenda.day_start_hour = 24          | 1:25: agenda.day_start_hour: expected a whole number from 0 to 23, found 24

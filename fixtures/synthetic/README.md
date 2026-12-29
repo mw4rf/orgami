@@ -16,6 +16,7 @@ Small Org files written for the tests.
 | `byte-order-mark.org` | starts with a UTF-8 byte order mark |
 | `comments-fixed-width-rules.org` | comments, fixed-width lines, horizontal rules, and lines almost like them |
 | `crlf-line-endings.org` | every line ends with `\r\n` |
+| `diagnostics.org` | one line at least for each diagnostic; its preferences are in `diagnostics.toml` |
 | `footnote-definitions.org` | footnote definitions and what ends them |
 | `headline-inside-block-and-drawer.org` | headline-like lines between `#+begin_` and `#+end_`, and in a drawer |
 | `keyword-lines.org` | settings of the file, before and after a headline |
