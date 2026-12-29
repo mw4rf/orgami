@@ -1,0 +1,85 @@
+package orgami.engine.operations;
+
+import static java.util.Map.entry;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import orgami.engine.settings.OrgFile;
+
+/** F01: {@link SetState}. */
+final class F01Cases implements FeatureCases {
+  @Override
+  public String feature() {
+    return "F01";
+  }
+
+  @Override
+  public Map<String, Translation> commands() {
+    return Map.of("org-todo", (step, _, _) -> new SetState(word(step.text(0)), step.note()));
+  }
+
+  @Override
+  public List<Sample> samples() {
+    return List.of((random, file, _) -> new SetState(anyState(random, file), anyNote(random)));
+  }
+
+  @Override
+  public Map<String, Deviation> deviations() {
+    return Map.ofEntries(
+        entry(
+            "todo-hostile-logbook-in-block",
+            Deviation.writes(
+                "sample-preferences",
+                """
+                #+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+                * HOLD Walk
+                :LOGBOOK:
+                - State "HOLD"       from "TODO"       [2024-02-29 Thu 14:05]
+                :END:
+                #+begin_example
+                :LOGBOOK:
+                :END:
+                #+end_example
+                """)),
+        entry(
+            "todo-hostile-logbook-unclosed",
+            Deviation.writes(
+                "sample-preferences",
+                """
+                #+TODO: TODO(t) WAIT(w@/!) HOLD(h!) | DONE(d!) DROP(c@)
+                * HOLD Walk
+                :LOGBOOK:
+                - State "HOLD"       from "TODO"       [2024-02-29 Thu 14:05]
+                :END:
+                :LOGBOOK:
+                - old
+                """)),
+        entry("todo-done-lower-case-planning", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)),
+        entry("todo-reopen-lower-case-closed", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)));
+  }
+
+  /** A keyword; the empty text is for none. */
+  private static Optional<String> word(String text) {
+    return Optional.of(text).filter(one -> !one.isEmpty());
+  }
+
+  private static Optional<String> anyState(Random random, OrgFile file) {
+    List<String> words = file.settings().keywords().words();
+    return random.nextInt(5) == 0 || words.isEmpty()
+        ? Optional.empty()
+        : Optional.of(random.nextInt(20) == 0 ? "NONE" : words.get(random.nextInt(words.size())));
+  }
+
+  static NoteInput anyNote(Random random) {
+    String[] notes = {
+      "", "one", "\n# one\n\n  two \n", ":END:", "#+begin_src x\n* a\n#+end_src", "é\n#+x: y"
+    };
+    return switch (random.nextInt(4)) {
+      case 0 -> new NoteInput.Text(notes[random.nextInt(notes.length)]);
+      case 1 -> new NoteInput.Cancelled();
+      default -> new NoteInput.Unasked();
+    };
+  }
+}

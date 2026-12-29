@@ -100,7 +100,7 @@ class GeneratedFilesTest {
         ambiguous++;
         continue;
       }
-      for (OperationRegistry.Sample sample : samples()) {
+      for (FeatureCases.Sample sample : samples()) {
         runs++;
         Operation operation = sample.of(random, file, entry);
         Harness.Result result;
@@ -134,7 +134,7 @@ class GeneratedFilesTest {
     assertTrue(written > runs / 4, written + " plans of " + runs);
   }
 
-  private static List<OperationRegistry.Sample> samples() {
+  private static List<FeatureCases.Sample> samples() {
     return java.util.stream.Stream.concat(
             OperationRegistry.SAMPLES.stream(),
             java.util.stream.Stream.of(

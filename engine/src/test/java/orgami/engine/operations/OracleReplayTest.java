@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
-import orgami.engine.operations.OperationRegistry.Deviation;
+import orgami.engine.operations.FeatureCases.Deviation;
 
 /**
  * The operations do what Emacs did, byte for byte (plan/TESTING.md §3): on the cases themselves, on
@@ -85,6 +85,24 @@ class OracleReplayTest {
           deviation.written(),
           name);
     });
+  }
+
+  /** A feature speaks of its own cases, so that two of them never edit one file. */
+  @Test
+  void featuresRegisterTheirOwnCases() {
+    List<String> order = OperationRegistry.FEATURES.stream().map(FeatureCases::feature).toList();
+    assertEquals(order.stream().distinct().sorted().toList(), order);
+    for (FeatureCases feature : OperationRegistry.FEATURES) {
+      Stream.of(
+              feature.deviations().keySet(),
+              feature.notReplayed().keySet(),
+              feature.writtenBeforeFailure())
+          .flatMap(names -> names.stream())
+          .forEach(name -> {
+            assertTrue(CASES.containsKey(name), name);
+            assertEquals(feature.feature(), CASES.get(name).feature(), name);
+          });
+    }
   }
 
   /** An implemented operation replays all its cases; for the others the number is shown. */

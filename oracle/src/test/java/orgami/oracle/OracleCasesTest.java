@@ -9,37 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
-/** Compares orgami with the committed expectations. Needs no Emacs. */
+/** Checks the committed cases themselves; the engine replays them. Needs no Emacs. */
 class OracleCasesTest {
-  /** {@code org-tags-column} under each profile, until orgami reads preferences (DEC-018). */
-  private static final Map<String, Integer> TAGS_COLUMN =
-      Map.of("org-defaults", -77, "sample-preferences", 0);
-
-  @ParameterizedTest
-  @ValueSource(strings = {"org-defaults", "sample-preferences"})
-  void finishesTaskAndLogsTime(String profile) throws IOException {
-    OracleCase oracleCase =
-        new OracleCase(OracleFiles.directory().resolve("cases/todo-done-log-time"));
-    assertEquals("org-todo", oracleCase.command());
-    assertTrue(oracleCase.profiles().contains(profile));
-
-    String actual =
-        SetTodoStateStub.apply(
-            oracleCase.input(),
-            oracleCase.target().orElseThrow(),
-            (String) oracleCase.arguments().getFirst(),
-            oracleCase.time(),
-            TAGS_COLUMN.get(profile));
-
-    assertEquals(oracleCase.expected(profile), actual);
-  }
-
   @Test
   void findsCases() throws IOException {
     assertFalse(OracleFiles.cases().isEmpty());
