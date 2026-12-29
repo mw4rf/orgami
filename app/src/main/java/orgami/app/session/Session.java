@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -290,6 +291,20 @@ public final class Session implements AutoCloseable {
     opened = new Opened(roots, known.preferences());
     publish(known.with(new Loading(0, 0), WorkspaceContent.EMPTY));
     opened.detector.start();
+    // The detector keeps trying and tells nobody.
+    Opened current = opened;
+    current
+        .workspace
+        .refresh()
+        .whenComplete((_, failure) -> {
+          if (failure != null) {
+            post(() -> {
+              if (current == opened) {
+                fail(failure instanceof CompletionException ? failure.getCause() : failure);
+              }
+            });
+          }
+        });
   }
 
   private void showProgress(Opened from) {
@@ -306,7 +321,14 @@ public final class Session implements AutoCloseable {
       return;
     }
     try {
-      publish(latest.with(new Ready(), content(from, snapshot)));
+      WorkspaceContent content = content(from, snapshot);
+      publish(
+          latest
+              .with(new Ready(), content)
+              .with(
+                  latest.problems().stream()
+                      .filter(problem -> problem.kind() != Kind.DEFECT)
+                      .toList()));
     } catch (RuntimeException e) {
       // Its message may hold content.
       LOG.log(Level.ERROR, "The files could not be indexed: {0}", e.getClass().getName());
@@ -404,11 +426,26 @@ public final class Session implements AutoCloseable {
   }
 
   /** What this thread throws would vanish. */
-  private static void guarded(Runnable work) {
+  private void guarded(Runnable work) {
     try {
       work.run();
     } catch (RuntimeException e) {
-      LOG.log(Level.ERROR, "The session failed: {0}", e.getClass().getName());
+      fail(e);
+    }
+  }
+
+  /**
+   * The window comes with the first state and waits for the files, so a failure before they are
+   * read has to be a state too.
+   */
+  private void fail(Throwable cause) {
+    // Its message may hold content.
+    LOG.log(Level.ERROR, "The session failed: {0}", cause.getClass().getName());
+    if (!(latest.phase() instanceof Ready)) {
+      publish(
+          latest
+              .with(new NoWorkspace())
+              .with(List.of(new SessionProblem(Kind.DEFECT, cause.getClass().getSimpleName()))));
     }
   }
 }

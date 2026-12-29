@@ -140,7 +140,8 @@ public final class TestWorkspace implements AutoCloseable {
   }
 
   public static SessionState await(Session session, Predicate<SessionState> condition) {
-    HeadlessFx.waitUntil("state", () -> condition.test(session.stateProperty().get()));
+    HeadlessFx.waitUntil(
+        "state", Duration.ofMinutes(1), () -> condition.test(session.stateProperty().get()));
     return HeadlessFx.call(() -> session.stateProperty().get());
   }
 

@@ -27,6 +27,7 @@ import orgami.app.model.TitleRun.Style;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.theme.Tint;
+import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
@@ -104,6 +105,34 @@ class ViewRowsTest {
             .toList(),
         names);
     assertTrue(names.containsAll(List.of("audience", "None")), names.toString());
+  }
+
+  @Test
+  void monthsAndPropertiesNameTheirGroups() {
+    FileOutline file =
+        SampleAgenda.outline(
+            SampleAgenda.preferences(),
+            """
+            * TODO a
+            DEADLINE: <2027-02-14 Sun>
+            :PROPERTIES:
+            :Client: Dupont
+            :END:
+            * TODO b
+            """);
+    assertEquals(
+        List.of("February 2027", "No date"),
+        groups(SampleAgenda.view("todo:any", NamedGroup.MONTH), file));
+    assertEquals(
+        List.of("Dupont", "None"),
+        groups(SampleAgenda.view("todo:any", new ViewPreferences.PropertyGroup("client")), file));
+  }
+
+  private List<String> groups(ViewPreferences view, FileOutline file) {
+    return rows.of(SampleAgenda.evaluate(view, file)).items().stream()
+        .filter(GroupTitle.class::isInstance)
+        .map(item -> ((GroupTitle) item).name())
+        .toList();
   }
 
   @Test

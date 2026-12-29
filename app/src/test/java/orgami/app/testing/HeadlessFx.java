@@ -152,10 +152,15 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
 
   /** Waits until a condition, evaluated on the JavaFX Application Thread, holds. */
   public static void waitUntil(String description, BooleanSupplier condition) {
+    waitUntil(description, TIMEOUT, condition);
+  }
+
+  /** Does the same for what may take longer on a busy machine. */
+  public static void waitUntil(String description, Duration timeout, BooleanSupplier condition) {
     long start = System.nanoTime();
     while (!call(condition::getAsBoolean)) {
-      if (System.nanoTime() - start > TIMEOUT.toNanos()) {
-        throw new AssertionError("Not true after " + TIMEOUT + ": " + description);
+      if (System.nanoTime() - start > timeout.toNanos()) {
+        throw new AssertionError("Not true after " + timeout + ": " + description);
       }
       try {
         Thread.sleep(10);

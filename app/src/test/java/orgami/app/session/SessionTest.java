@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
@@ -168,6 +169,33 @@ class SessionTest {
 
     assertEquals(List.of(), state.problems());
     assertArrayEquals(before, Files.readAllBytes(files.preferencesFile()));
+  }
+
+  /** A defect may not leave the user with a window that loads for ever, or with none. */
+  @Test
+  void aFailureBeforeTheFilesAreReadIsAStateToo() {
+    files.withDemo();
+    Executor pool = files.loader;
+    AtomicBoolean broken = new AtomicBoolean(true);
+    files.loader =
+        work -> {
+          if (broken.get()) {
+            throw new IllegalStateException("expected by the test");
+          }
+          pool.execute(work);
+        };
+    Session session = files.session(Optional.empty());
+    session.start();
+    SessionState state = TestWorkspace.await(session, now -> now.phase() instanceof NoWorkspace);
+
+    assertEquals(
+        List.of(new SessionProblem(SessionProblem.Kind.DEFECT, "IllegalStateException")),
+        state.problems());
+
+    broken.set(false);
+    session.retry();
+    state = TestWorkspace.await(session, now -> now.phase() instanceof Ready);
+    assertEquals(List.of(), state.problems());
   }
 
   // --- Folders and files -----------------------------------------------------

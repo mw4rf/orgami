@@ -1,7 +1,6 @@
 package orgami.app.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.Optional;
@@ -16,7 +15,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.TestWorkspace;
 
-/** Prints how long it takes to open a workspace; the limits only catch a change of scale. */
+/** Prints how long it takes to open a workspace; the wait for a state is the only limit. */
 @ExtendWith(HeadlessFx.class)
 class LoadTimeTest {
   private static final int FILES = 200;
@@ -57,12 +56,8 @@ class LoadTimeTest {
       long start = System.nanoTime();
       session.start();
       SessionState state = TestWorkspace.await(session, now -> now.phase() instanceof Ready);
-      long millis =
-          print(
-              name + ", " + state.content().entryCount() + " entries",
-              "opened, round " + round,
-              start);
-      assertTrue(millis < 60_000);
+      print(
+          name + ", " + state.content().entryCount() + " entries", "opened, round " + round, start);
 
       start = System.nanoTime();
       SidebarModel.of(state, Messages.load(Language.ENGLISH));
@@ -71,9 +66,8 @@ class LoadTimeTest {
     return session;
   }
 
-  private static long print(String workspace, String what, long start) {
+  private static void print(String workspace, String what, long start) {
     long millis = (System.nanoTime() - start) / 1_000_000;
     System.out.println("Session: " + workspace + ", " + what + ": " + millis + " ms");
-    return millis;
   }
 }
