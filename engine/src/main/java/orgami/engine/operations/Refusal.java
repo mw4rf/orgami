@@ -77,7 +77,17 @@ public enum Refusal {
   /** The text of the entry has statistics cookies too, which this version does not update. */
   COOKIES_IN_BODY,
   /** A line of a block looks like a checkbox: Org would count checkboxes, and not find it. */
-  CHECKBOX_IN_LITERAL_TEXT;
+  CHECKBOX_IN_LITERAL_TEXT,
+  /** More entries are to be removed than there are siblings of one level. */
+  TOO_FEW_SIBLINGS,
+  /** The file that is to be created has text already. */
+  FILE_HAS_TEXT,
+  /** The name of the new file does not end in {@code .org}. */
+  NOT_AN_ORG_NAME,
+  /** The text of the new file does not end with a newline, or there is none. */
+  NO_FINAL_NEWLINE,
+  /** The text of the new file has a carriage return, a mark, or half a drawer or block. */
+  UNUSUAL_NEW_TEXT;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {
