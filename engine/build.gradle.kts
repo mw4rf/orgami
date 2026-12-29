@@ -1,7 +1,7 @@
 dependencies {
-    // Its types are in the API: documents come in, entries and spans go out.
+    // Their types are in the API: documents come in, entries, spans and write requests go out.
     api(project(":org-core"))
-    implementation(project(":store"))
+    api(project(":store"))
     implementation(libs.tomlj)
 }
 

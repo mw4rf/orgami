@@ -49,7 +49,7 @@ class OracleReplayTest {
     return runs;
   }
 
-  private static String expected(OperationCase one, String profile) {
+  static String expected(OperationCase one, String profile) {
     Deviation own = OperationRegistry.DEVIATIONS.get(one.name());
     if (own == null) {
       return one.expected(profile);

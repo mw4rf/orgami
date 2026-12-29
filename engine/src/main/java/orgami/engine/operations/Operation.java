@@ -18,6 +18,16 @@ public interface Operation {
     WHOLE_FILE
   }
 
+  /**
+   * Returns the name of this kind of change in the journal and the log: a verb and its object, such
+   * as {@code set-state}, in lower-case letters and hyphens.
+   *
+   * <p>It is a constant. It never depends on the arguments, which hold text of the user, and never
+   * changes once released, since old journals have it. A record must therefore have no component
+   * called {@code name}: its value would become the name of the operation.
+   */
+  String name();
+
   /** Returns what the gate may let this operation change. */
   default Reach reach() {
     return Reach.ENTRY;

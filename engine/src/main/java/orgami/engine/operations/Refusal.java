@@ -36,8 +36,8 @@ public enum Refusal {
   /** A line of a block looks like a checkbox: Org would count checkboxes, and not find it. */
   CHECKBOX_IN_LITERAL_TEXT;
 
-  /** Returns the key of the message for the user, such as {@code refusal.unknown-state}. */
+  /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {
-    return "refusal." + name().toLowerCase(Locale.ROOT).replace('_', '-');
+    return "operation." + name().toLowerCase(Locale.ROOT).replace('_', '-');
   }
 }

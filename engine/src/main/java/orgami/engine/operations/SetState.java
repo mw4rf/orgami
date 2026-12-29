@@ -36,6 +36,11 @@ public record SetState(Optional<String> state, NoteInput note) implements Operat
   }
 
   @Override
+  public String name() {
+    return "set-state";
+  }
+
+  @Override
   public Outcome plan(Situation situation) {
     int target = situation.target();
     Document document = situation.file().document();

@@ -36,6 +36,11 @@ public record UpdateCookies(boolean everywhere) implements Operation {
       Pattern.compile("(?m)^[ \\t]*(?:[-+*]|[0-9]+[.)]) \\[[- Xx]\\]");
 
   @Override
+  public String name() {
+    return "update-cookies";
+  }
+
+  @Override
   public Reach reach() {
     return everywhere ? Reach.WHOLE_FILE : Reach.ENTRY;
   }

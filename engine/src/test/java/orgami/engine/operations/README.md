@@ -7,6 +7,8 @@ through the real gate and compare the bytes with what Emacs wrote (`oracle/cases
 
 A public record in `orgami.engine.operations` that implements `Operation`:
 
+- `name()` is a constant for the journal, verb and object: `"set-state"`. It never holds an argument
+  and never changes. So no component of the record may be called `name`.
 - `Situation` gives `file()`, `target()`, `preferences()` and `now()`. Never read a clock, a zone or
   a locale.
 - `reach()` is `ENTRY`; override it if the plan changes a `SUBTREE` or the `WHOLE_FILE`.

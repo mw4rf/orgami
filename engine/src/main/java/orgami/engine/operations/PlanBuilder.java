@@ -221,8 +221,14 @@ final class PlanBuilder {
       edits.add(TextEdit.insert(source.length(), lineEnding));
       allowed.add(Region.endOfFile(source.length()));
     }
-    return new Outcome.Planned(
-        new EditPlan(edits, allowed, delta(unfinished ? FinalNewline.ADDED : FinalNewline.KEPT)));
+    EditPlan plan =
+        new EditPlan(edits, allowed, delta(unfinished ? FinalNewline.ADDED : FinalNewline.KEPT));
+    if (source.lineEndings().style() == LineEndings.Style.MIXED
+        && plan.apply(source).text().lineEndings().style() != LineEndings.Style.MIXED) {
+      // The last line of its kind goes away: the carriage returns of all the others change meaning.
+      return new Outcome.Refused(Refusal.CARRIAGE_RETURN, ordered.getFirst().start());
+    }
+    return new Outcome.Planned(plan);
   }
 
   /** Returns whether the last line goes away, so that the text ends with the line before it. */

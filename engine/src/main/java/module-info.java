@@ -4,7 +4,7 @@
 @SuppressWarnings("requires-automatic")
 module orgami.engine {
   requires transitive orgami.orgcore;
-  requires orgami.store;
+  requires transitive orgami.store;
   requires org.tomlj;
 
   exports orgami.engine.agenda;
@@ -17,4 +17,5 @@ module orgami.engine {
   exports orgami.engine.report;
   exports orgami.engine.settings;
   exports orgami.engine.view;
+  exports orgami.engine.write;
 }

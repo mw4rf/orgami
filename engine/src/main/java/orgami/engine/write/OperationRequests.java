@@ -1,0 +1,147 @@
+package orgami.engine.write;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import orgami.engine.operations.Operation;
+import orgami.engine.operations.Outcome;
+import orgami.engine.operations.Situation;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.Settings;
+import orgami.engine.settings.SettingsReader;
+import orgami.orgcore.tree.Document;
+import orgami.store.EntryRef;
+import orgami.store.GateTarget.Extent;
+import orgami.store.Operation.Base;
+import orgami.store.WriteCoordinator;
+import orgami.store.WriteRequest;
+import orgami.store.WriteTarget;
+
+/**
+ * Makes the requests that carry an {@link Operation} to the {@link WriteCoordinator}.
+ *
+ * <p>The operation is planned on the file as the coordinator reads it, never on what is displayed.
+ * The entry is found there again by its {@link EntryRef}.
+ *
+ * <p>The workspace of the coordinator must parse its files with {@link SettingsReader#syntax} and
+ * the same preferences. When they change, make another object of this class. A request that was
+ * made with others is refused if the file would be read differently.
+ *
+ * <p>Immutable; it may be used by several threads if the clock may.
+ */
+public final class OperationRequests {
+  /**
+   * The operation wants an answer. Ask {@link #question} first; the file may have changed since.
+   */
+  public static final String NEEDS_INPUT = "operation.needs-input";
+
+  /** The coordinator has read the file with other task keywords than the preferences give. */
+  public static final String SETTINGS_CHANGED = "operation.settings-changed";
+
+  private static final String ENTRY = "operation.entry-";
+
+  private final Preferences preferences;
+  private final SettingsReader reader;
+  private final Clock clock;
+
+  /**
+   * @param clock gives the time that operations record, in the time zone of the user
+   */
+  public OperationRequests(Preferences preferences, Clock clock) {
+    this.preferences = Objects.requireNonNull(preferences);
+    this.reader = new SettingsReader(preferences);
+    this.clock = Objects.requireNonNull(clock);
+  }
+
+  /**
+   * Returns what the user must answer before the operation can be submitted; empty if nothing.
+   * Writes nothing and may be called on any thread. The answer goes into another operation, such as
+   * one with a note.
+   *
+   * @param file as displayed
+   * @param entry its place in {@code Document.allEntries}; empty for the file itself
+   */
+  public Optional<Outcome.Question> question(Operation operation, OrgFile file, OptionalInt entry) {
+    return operation.plan(new Situation(file, entry, preferences, now()))
+            instanceof Outcome.NeedsInput(Outcome.Question question)
+        ? Optional.of(question)
+        : Optional.empty();
+  }
+
+  /**
+   * Makes the request of an operation on an entry. The clock is read here, once: the same request
+   * always gives the same plan for the same text, and records the same time if it is submitted
+   * again.
+   *
+   * @param file absolute path, as in the workspace
+   * @param entry captured when the user acted
+   */
+  public WriteRequest onEntry(Operation operation, Path file, EntryRef entry) {
+    Objects.requireNonNull(entry);
+    WriteTarget target =
+        switch (operation.reach()) {
+          case ENTRY -> new WriteTarget.Entry(entry, Extent.ENTRY);
+          case SUBTREE -> new WriteTarget.Entry(entry, Extent.SUBTREE);
+          case WHOLE_FILE -> new WriteTarget.WholeFile(false);
+        };
+    return request(operation, file, target, Optional.of(entry));
+  }
+
+  /**
+   * Makes the request of an operation on a file, without any entry.
+   *
+   * @throws IllegalArgumentException if the operation reaches an entry only
+   */
+  public WriteRequest onFile(Operation operation, Path file) {
+    if (operation.reach() != Operation.Reach.WHOLE_FILE) {
+      throw new IllegalArgumentException(operation.name() + " needs an entry");
+    }
+    return request(operation, file, new WriteTarget.WholeFile(false), Optional.empty());
+  }
+
+  private WriteRequest request(
+      Operation operation, Path file, WriteTarget target, Optional<EntryRef> entry) {
+    LocalDateTime now = now();
+    return new WriteRequest(
+        operation.name(), file, target, base -> plan(operation, base, entry, now), false);
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now(clock);
+  }
+
+  private orgami.store.Operation.Outcome plan(
+      Operation operation, Base base, Optional<EntryRef> ref, LocalDateTime now) {
+    Document document = base.text().document();
+    Settings settings = reader.settings(document);
+    if (!settings.syntax().equals(base.text().settings())) {
+      return refused(SETTINGS_CHANGED);
+    }
+    OptionalInt entry = base.entry();
+    if (entry.isEmpty() && ref.isPresent()) {
+      // The store looks for no entry when the whole file may change; the operation has one.
+      switch (ref.get().resolve(document)) {
+        case EntryRef.Resolution.Found(int found) -> entry = OptionalInt.of(found);
+        case EntryRef.Resolution.Failure failure -> {
+          return refused(ENTRY + failure.name().toLowerCase(Locale.ROOT).replace('_', '-'));
+        }
+      }
+    }
+    OrgFile file = new OrgFile(base.file(), document, settings);
+    return switch (operation.plan(new Situation(file, entry, preferences, now))) {
+      case Outcome.Planned planned -> new orgami.store.Operation.Outcome.Change(planned.plan());
+      case Outcome.NoChange _ -> new orgami.store.Operation.Outcome.NoChange();
+      case Outcome.NeedsInput _ -> refused(NEEDS_INPUT);
+      case Outcome.Refused refused -> refused(refused.reason().key());
+    };
+  }
+
+  private static orgami.store.Operation.Outcome refused(String key) {
+    return new orgami.store.Operation.Outcome.Refused(key);
+  }
+}

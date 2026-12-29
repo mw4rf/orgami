@@ -23,6 +23,11 @@ final class SampleOperations {
   /** Adds a letter before the title. */
   record Tick() implements Operation {
     @Override
+    public String name() {
+      return "sample-tick";
+    }
+
+    @Override
     public Outcome plan(Situation situation) {
       int target = situation.target();
       PlanBuilder plan = new PlanBuilder(situation.file().document());
@@ -41,6 +46,11 @@ final class SampleOperations {
 
   /** Puts a deadline on the planning line. */
   record Date() implements Operation {
+    @Override
+    public String name() {
+      return "sample-date";
+    }
+
     @Override
     public Outcome plan(Situation situation) {
       PlanBuilder plan = new PlanBuilder(situation.file().document());
@@ -72,6 +82,11 @@ final class SampleOperations {
 
   /** Writes its plan by hand, as no operation should. */
   record Wrong(Fault fault) implements Operation {
+    @Override
+    public String name() {
+      return "sample-wrong";
+    }
+
     @Override
     public Outcome plan(Situation situation) {
       Document document = situation.file().document();

@@ -31,6 +31,11 @@ class PlanningAndLogTest {
   /** A date on the planning line, as {@code org-schedule} and {@code org-deadline} write it. */
   private record Dated(PlanningKeyword what, Optional<Integer> day) implements Operation {
     @Override
+    public String name() {
+      return "set-date";
+    }
+
+    @Override
     public Outcome plan(Situation situation) {
       PlanBuilder plan = new PlanBuilder(situation.file().document());
       FormatPreferences format = situation.preferences().format();
@@ -55,6 +60,11 @@ class PlanningAndLogTest {
 
   /** A note, as {@code org-add-note} writes it. */
   private record Noted(NoteInput note) implements Operation {
+    @Override
+    public String name() {
+      return "add-note";
+    }
+
     @Override
     public Outcome plan(Situation situation) {
       if (!(note instanceof NoteInput.Text(String text))) {
