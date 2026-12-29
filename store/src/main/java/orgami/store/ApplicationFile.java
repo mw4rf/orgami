@@ -131,8 +131,13 @@ public final class ApplicationFile {
   /** Makes a directory of the application and those above it, as far as they are missing. */
   static void createDirectories(FileOps ops, Path directory) throws FileOpsException {
     Deque<Path> missing = new ArrayDeque<>();
-    for (Path at = directory; at != null && !exists(ops, at); at = at.getParent()) {
+    Path at = directory;
+    for (; at != null && !exists(ops, at); at = at.getParent()) {
       missing.push(at);
+    }
+    if (at != null && at.getParent() != null) {
+      // The attempt that made it may have stopped or failed before it was flushed.
+      ops.forceDirectory(at.getParent());
     }
     for (Path one : missing) {
       ops.createDirectory(one);
