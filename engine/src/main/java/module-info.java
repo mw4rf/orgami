@@ -16,6 +16,7 @@ module orgami.engine {
   exports orgami.engine.query;
   exports orgami.engine.report;
   exports orgami.engine.settings;
+  exports orgami.engine.sync;
   exports orgami.engine.view;
   exports orgami.engine.write;
 }

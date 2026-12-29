@@ -1,0 +1,105 @@
+package orgami.engine.sync;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Synchronises a repository with its remote: status, pull, add, commit, push, up to the first
+ * failure. It runs when it is called, never by itself (DEC-036).
+ *
+ * <p>Invariants:
+ *
+ * <ul>
+ *   <li>No conflict is resolved, no push is forced, no history is rewritten unless the user's own
+ *       configuration makes {@code git pull} rebase commits that were not pushed. No command
+ *       discards or sets aside a change, and none changes the configuration of git.
+ *   <li>Only files of the workspace are added and committed: those it would load from the
+ *       repository, archives included. Every other change of the repository stays as it is, staged
+ *       or not, and is counted in {@link SyncResult#leftAlone}. What git ignores stays ignored.
+ *   <li>Nothing is added or committed while a file is in conflict or a merge is not concluded.
+ *   <li>One run at a time for a repository: a second one is refused, not queued. This holds for the
+ *       runs of one instance, so an application has one.
+ * </ul>
+ *
+ * <p>A run changes Org files beside the store, as another program does (plan/SAFETY.md §7). The
+ * caller holds the writes of the store with a {@link SyncListener} and lets the store look again
+ * after the run, whatever its result.
+ */
+public final class GitSync {
+  /**
+   * How long one git command may take.
+   *
+   * @param local for a command that stays on this machine; hooks and signatures count
+   * @param network for a pull or a push
+   */
+  public record Limits(Duration local, Duration network) {
+    public static final Limits DEFAULT = new Limits(Duration.ofMinutes(1), Duration.ofMinutes(3));
+
+    public Limits {
+      if (!local.isPositive() || !network.isPositive()) {
+        throw new IllegalArgumentException("not a time limit");
+      }
+    }
+  }
+
+  private final ProcessStarter starter;
+  private final Limits limits;
+
+  /** Real paths. */
+  private final Set<Path> running = ConcurrentHashMap.newKeySet();
+
+  public GitSync() {
+    this(ProcessStarter.SYSTEM, Limits.DEFAULT);
+  }
+
+  public GitSync(ProcessStarter starter, Limits limits) {
+    this.starter = Objects.requireNonNull(starter);
+    this.limits = Objects.requireNonNull(limits);
+  }
+
+  /**
+   * Runs the whole sequence and returns when it is over, so never call it on the thread of the
+   * interface. Failures are results, not exceptions. Interrupting the thread ends git and gives
+   * {@link SyncFailure#INTERRUPTED}; the interruption is still set on return.
+   */
+  public SyncResult run(SyncRequest request, SyncListener listener) {
+    Path real;
+    try {
+      real = request.repository().toRealPath();
+    } catch (IOException e) {
+      return refused(SyncFailure.NO_DIRECTORY);
+    }
+    if (!Files.isDirectory(real)) {
+      return refused(SyncFailure.NO_DIRECTORY);
+    }
+    if (!running.add(real)) {
+      return refused(SyncFailure.ALREADY_RUNNING);
+    }
+    try {
+      listener.began(request.repository());
+      try {
+        return new SyncRun(new GitProcess(starter, real), limits, request, real, listener).run();
+      } finally {
+        listener.ended(request.repository());
+      }
+    } finally {
+      running.remove(real);
+    }
+  }
+
+  private static SyncResult refused(SyncFailure reason) {
+    return new SyncResult(
+        List.of(new StepResult.Failed(SyncStep.STATUS, reason, OptionalInt.empty(), List.of())),
+        List.of(),
+        0,
+        List.of(),
+        0);
+  }
+}

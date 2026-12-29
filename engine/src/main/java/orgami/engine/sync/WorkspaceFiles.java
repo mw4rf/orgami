@@ -1,0 +1,80 @@
+package orgami.engine.sync;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import orgami.store.PathPatterns;
+import orgami.store.WorkspaceSettings;
+
+/**
+ * Which paths of a repository are files of the workspace, by name: the ones that match {@code
+ * include} or {@code archives} under a root, unless they or a directory above them match {@code
+ * exclude}. Links to the roots are resolved, since git names files by their real place. A file that
+ * the workspace reaches only through a link further down is not recognised, and is left alone.
+ */
+final class WorkspaceFiles {
+  private final Path repository;
+  private final Path realRepository;
+  private final PathPatterns include;
+  private final PathPatterns exclude;
+  private final PathPatterns archives;
+
+  /** The roots by their real path. */
+  private final Map<Path, Path> roots = new LinkedHashMap<>();
+
+  WorkspaceFiles(Path repository, Path realRepository, WorkspaceSettings settings) {
+    this.repository = repository;
+    this.realRepository = realRepository;
+    include = new PathPatterns(settings.include());
+    exclude = new PathPatterns(settings.exclude());
+    archives = new PathPatterns(settings.archives());
+    for (Path root : settings.roots()) {
+      try {
+        Path real = root.toRealPath();
+        if (real.startsWith(realRepository) || realRepository.startsWith(real)) {
+          roots.putIfAbsent(real, root);
+        }
+      } catch (IOException e) {
+        // A root that is not there has no file.
+      }
+    }
+  }
+
+  /** Whether the repository can hold no file of the workspace at all. */
+  boolean isEmpty() {
+    return roots.isEmpty();
+  }
+
+  /** The name that the workspace gives to a path of git, if it is one of its files. */
+  Optional<Path> inWorkspace(String gitPath) {
+    Path file = realRepository.resolve(gitPath);
+    for (Map.Entry<Path, Path> root : roots.entrySet()) {
+      if (file.startsWith(root.getKey()) && !file.equals(root.getKey())) {
+        Path relative = root.getKey().relativize(file);
+        if (takes(relative)) {
+          return Optional.of(root.getValue().resolve(relative));
+        }
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** A name for any path of git: the one of the workspace, or else one under the repository. */
+  Path name(String gitPath) {
+    return inWorkspace(gitPath).orElseGet(() -> repository.resolve(gitPath));
+  }
+
+  private boolean takes(Path relative) {
+    for (int length = 1; length <= relative.getNameCount(); length++) {
+      if (exclude.match(relative.subpath(0, length))) {
+        return false;
+      }
+    }
+    // The transient file of a write (plan/SAFETY.md §6), whatever the patterns say.
+    String name = relative.getFileName().toString();
+    return !(name.startsWith(".orgami-") && name.endsWith(".tmp"))
+        && (include.match(relative) || archives.match(relative));
+  }
+}

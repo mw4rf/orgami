@@ -1,0 +1,58 @@
+package orgami.engine.sync;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * What a synchronisation did. Whatever it says, the files on disk are what counts: the caller lets
+ * the store look again after every run.
+ *
+ * @param steps in order; the last one is the failure, if there is one
+ * @param changedFiles the files of the workspace that the pull changed, created or removed, named
+ *     as the workspace names them; also set when the pull failed, a conflict for example
+ * @param otherChangedFiles how many files outside the workspace the pull changed
+ * @param conflictedFiles every file in conflict, in the workspace or not
+ * @param leftAlone how many changed files of the repository were not committed because they do not
+ *     belong to the workspace
+ */
+public record SyncResult(
+    List<StepResult> steps,
+    List<Path> changedFiles,
+    int otherChangedFiles,
+    List<Path> conflictedFiles,
+    int leftAlone) {
+  public SyncResult {
+    steps = List.copyOf(steps);
+    changedFiles = List.copyOf(changedFiles);
+    conflictedFiles = List.copyOf(conflictedFiles);
+  }
+
+  /** The sequence as a whole. */
+  public enum Outcome {
+    /** Both sides already were the same. */
+    NOTHING_TO_DO,
+    /** Something was pulled, committed or pushed, and both sides are the same. */
+    SYNCHRONISED,
+    /** A step failed; the ones before it did their work. */
+    FAILED
+  }
+
+  public Outcome outcome() {
+    if (failure().isPresent()) {
+      return Outcome.FAILED;
+    }
+    boolean changed =
+        steps.stream()
+            .anyMatch(step -> step instanceof StepResult.Done && step.step() != SyncStep.STATUS);
+    return changed ? Outcome.SYNCHRONISED : Outcome.NOTHING_TO_DO;
+  }
+
+  /** The step that failed. */
+  public Optional<StepResult.Failed> failure() {
+    return steps.stream()
+        .filter(StepResult.Failed.class::isInstance)
+        .map(StepResult.Failed.class::cast)
+        .findFirst();
+  }
+}

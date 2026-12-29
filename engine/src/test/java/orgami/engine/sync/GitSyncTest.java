@@ -1,0 +1,571 @@
+package orgami.engine.sync;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The synchronisation with the real git, on repositories of the test. */
+class GitSyncTest {
+  private static final String MESSAGE = "update --all # 'é'";
+
+  private Repositories repositories;
+  private Path here;
+  private Path there;
+
+  @BeforeEach
+  void create(@TempDir Path temporary) throws IOException {
+    repositories = new Repositories(temporary);
+    here = repositories.here;
+    there = repositories.there;
+  }
+
+  @Test
+  void commitsAndPushesTheFilesOfTheWorkspace() throws IOException {
+    Repositories.write(here, "agenda.org", "* Changed\n");
+    Repositories.write(here, "notes/a [b] *.org", "* New\n");
+    Repositories.write(here, "agenda.org_archive", "* Old\n");
+    String configuration = Repositories.read(here, ".git/config");
+
+    SyncResult result = sync();
+
+    assertEquals(
+        List.of(
+            new StepResult.Done(SyncStep.STATUS, 3),
+            new StepResult.NothingToDo(SyncStep.PULL),
+            new StepResult.Done(SyncStep.ADD, 3),
+            new StepResult.Done(SyncStep.COMMIT, 3),
+            new StepResult.Done(SyncStep.PUSH, 1)),
+        result.steps());
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(MESSAGE, repositories.git(here, "log", "-1", "--format=%B"));
+    assertEquals("", repositories.git(here, "status", "--porcelain"));
+    assertEquals(configuration, Repositories.read(here, ".git/config"));
+    repositories.git(there, "pull", "--quiet");
+    assertEquals("* Changed\n", Repositories.read(there, "agenda.org"));
+    assertEquals("* New\n", Repositories.read(there, "notes/a [b] *.org"));
+    assertEquals("* Old\n", Repositories.read(there, "agenda.org_archive"));
+  }
+
+  @Test
+  void hasNothingToDoWhenBothSidesAreTheSame() throws IOException {
+    String before = head(here);
+
+    SyncResult result = sync();
+
+    assertEquals(SyncResult.Outcome.NOTHING_TO_DO, result.outcome());
+    assertEquals(
+        List.of(
+            new StepResult.NothingToDo(SyncStep.STATUS),
+            new StepResult.NothingToDo(SyncStep.PULL),
+            new StepResult.NothingToDo(SyncStep.ADD),
+            new StepResult.NothingToDo(SyncStep.COMMIT),
+            new StepResult.NothingToDo(SyncStep.PUSH)),
+        result.steps());
+    assertEquals(before, head(here));
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("commit")));
+  }
+
+  @Test
+  void pushesACommitMadeByHand() throws IOException {
+    repositories.commitHere("agenda.org", "* Mine\n");
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, sync().outcome());
+
+    assertEquals(head(here), head(repositories.remote));
+  }
+
+  @Test
+  void fastForwardsAndNamesTheFilesThatChanged() throws IOException {
+    repositories.pushFromThere("agenda.org", "* Theirs\n");
+    repositories.pushFromThere("notes/new.org", "* New\n");
+    repositories.pushFromThere("readme.txt", "two\n");
+    Repositories.write(here, "mine.org", "* Mine\n");
+
+    SyncResult result = sync();
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(
+        List.of(here.resolve("agenda.org"), here.resolve("notes/new.org")), result.changedFiles());
+    assertEquals(1, result.otherChangedFiles());
+    assertEquals("* Theirs\n", Repositories.read(here, "agenda.org"));
+    assertEquals(head(here), head(repositories.remote));
+  }
+
+  @Test
+  void namesTheFilesThatThePullRemoved() throws IOException {
+    repositories.git(there, "rm", "--quiet", "agenda.org");
+    repositories.git(there, "commit", "--quiet", "-m", "remove");
+    repositories.git(there, "push", "--quiet");
+
+    assertEquals(List.of(here.resolve("agenda.org")), sync().changedFiles());
+  }
+
+  @Test
+  void mergesWhenGitIsToldTo() throws IOException {
+    repositories.pushFromThere("theirs.org", "* Theirs\n");
+    repositories.commitHere("mine.org", "* Mine\n");
+    repositories.git(here, "config", "pull.rebase", "false");
+
+    SyncResult result = sync();
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(List.of(here.resolve("theirs.org")), result.changedFiles());
+    assertEquals("1", repositories.git(here, "rev-list", "--count", "--merges", "HEAD"));
+    assertEquals(head(here), head(repositories.remote));
+  }
+
+  @Test
+  void doesNotChooseHowToJoinTwoHistories() throws IOException {
+    repositories.pushFromThere("theirs.org", "* Theirs\n");
+    repositories.commitHere("mine.org", "* Mine\n");
+    String before = head(here);
+
+    assertFailure(sync(), SyncStep.PULL, SyncFailure.DIVERGED);
+
+    assertEquals(before, head(here));
+  }
+
+  @Test
+  void stopsAtAConflictAndLeavesItToTheUser() throws IOException {
+    repositories.pushFromThere("agenda.org", "* Theirs\n");
+    repositories.commitHere("agenda.org", "* Mine\n");
+    repositories.git(here, "config", "pull.rebase", "false");
+    Repositories.write(here, "other.org", "* Not committed\n");
+    String before = head(here);
+    String remote = head(repositories.remote);
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.PULL, SyncFailure.CONFLICT);
+    assertEquals(OptionalInt.of(1), result.failure().orElseThrow().exitCode());
+    assertEquals(List.of(here.resolve("agenda.org")), result.conflictedFiles());
+    assertEquals(List.of(here.resolve("agenda.org")), result.changedFiles());
+    assertEquals(before, head(here));
+    assertEquals(remote, head(repositories.remote));
+    String marked = Repositories.read(here, "agenda.org");
+    assertTrue(marked.contains("<<<<<<<"));
+
+    // It stays as it is until the user has concluded the merge.
+    assertFailure(sync(), SyncStep.STATUS, SyncFailure.CONFLICT);
+    assertEquals(marked, Repositories.read(here, "agenda.org"));
+    Repositories.write(here, "agenda.org", "* Both\n");
+    repositories.git(here, "add", "agenda.org");
+    assertFailure(sync(), SyncStep.STATUS, SyncFailure.UNFINISHED_OPERATION);
+    repositories.git(here, "commit", "--quiet", "-m", "merge");
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, sync().outcome());
+  }
+
+  @Test
+  void stopsAtAConflictOfARebase() throws IOException {
+    repositories.pushFromThere("agenda.org", "* Theirs\n");
+    repositories.commitHere("agenda.org", "* Mine\n");
+    repositories.git(here, "config", "pull.rebase", "true");
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.PULL, SyncFailure.CONFLICT);
+    assertEquals(List.of(here.resolve("agenda.org")), result.changedFiles());
+  }
+
+  /** Git reports success here, with its marks in the file: they must never be committed. */
+  @Test
+  void stopsWhenGitCannotPutBackWhatItSetAside() throws IOException {
+    repositories.pushFromThere("agenda.org", "* Theirs\n");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    repositories.git(here, "config", "pull.rebase", "true");
+    repositories.git(here, "config", "rebase.autoStash", "true");
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.PULL, SyncFailure.CONFLICT);
+    assertEquals(head(repositories.remote), head(here));
+  }
+
+  @Test
+  void doesNotPullOverChangesThatAreNotCommitted() throws IOException {
+    repositories.pushFromThere("agenda.org", "* Theirs\n");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.PULL, SyncFailure.LOCAL_CHANGES_IN_THE_WAY);
+    assertEquals("* Mine\n", Repositories.read(here, "agenda.org"));
+    assertEquals(List.of(), result.changedFiles());
+  }
+
+  @Test
+  void leavesEveryOtherChangeAlone() throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    // For git, a pattern that the excluded files match.
+    Repositories.write(here, "*.org", "* Star\n");
+    Repositories.write(here, "readme.txt", "staged\n");
+    repositories.git(here, "add", "readme.txt");
+    Repositories.write(here, "untracked.txt", "x\n");
+    Repositories.write(here, "private/secret.org", "* Excluded\n");
+    Repositories.write(here, ".hidden/a.org", "* Excluded\n");
+    Repositories.write(here, "ignored.org", "* Ignored\n");
+    Repositories.write(here, ".git/info/exclude", "ignored.org\n");
+
+    SyncResult result = sync();
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(4, result.leftAlone());
+    assertEquals(
+        "*.org\nagenda.org", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
+    assertEquals("readme.txt", repositories.git(here, "diff", "--cached", "--name-only"));
+  }
+
+  @Test
+  void commitsRemovalsStagedOrNot() throws IOException {
+    repositories.commitHere("second.org", "* Second\n");
+    repositories.git(here, "push", "--quiet");
+    repositories.git(here, "rm", "--quiet", "agenda.org");
+    Files.delete(here.resolve("second.org"));
+
+    SyncResult result = sync();
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertTrue(result.steps().contains(new StepResult.Done(SyncStep.ADD, 1)));
+    assertTrue(result.steps().contains(new StepResult.Done(SyncStep.COMMIT, 2)));
+    assertEquals("readme.txt", repositories.git(here, "ls-tree", "--name-only", "HEAD"));
+  }
+
+  @Test
+  void namesFilesAsTheWorkspaceDoesThroughALink() throws IOException {
+    Path link = Files.createSymbolicLink(repositories.directory.resolve("link"), here);
+    repositories.pushFromThere("agenda.org", "* Theirs\n");
+    Repositories.write(here, "mine.org", "* Mine\n");
+
+    SyncResult result = run(link, link, SyncListener.NONE);
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(List.of(link.resolve("agenda.org")), result.changedFiles());
+    assertTrue(result.steps().contains(new StepResult.Done(SyncStep.COMMIT, 1)));
+  }
+
+  @Test
+  void commitsOnlyBelowTheRootsOfTheWorkspace() throws IOException {
+    Repositories.write(here, "org/in.org", "* In\n");
+    Repositories.write(here, "out.org", "* Out\n");
+
+    SyncResult result = run(here, here.resolve("org"), SyncListener.NONE);
+
+    assertEquals(1, result.leftAlone());
+    assertEquals("?? out.org", repositories.git(here, "status", "--porcelain"));
+  }
+
+  @Test
+  void saysThatGitIsMissing() {
+    GitSync sync =
+        new GitSync(
+            description -> {
+              throw new IOException("error=2, No such file or directory");
+            },
+            GitSync.Limits.DEFAULT);
+
+    assertFailure(
+        sync.run(request(here, here), SyncListener.NONE),
+        SyncStep.STATUS,
+        SyncFailure.GIT_NOT_FOUND);
+  }
+
+  @Test
+  void refusesADirectoryThatIsNotTheRepository() throws IOException {
+    Path directory = repositories.directory;
+    Path plain = Files.createDirectory(directory.resolve("plain"));
+    Path inside = Files.createDirectory(here.resolve("inside"));
+    Path missing = directory.resolve("missing");
+
+    assertFailure(sync(plain), SyncStep.STATUS, SyncFailure.NOT_A_REPOSITORY);
+    assertFailure(sync(repositories.remote), SyncStep.STATUS, SyncFailure.NOT_A_REPOSITORY);
+    assertFailure(sync(inside), SyncStep.STATUS, SyncFailure.INSIDE_ANOTHER_REPOSITORY);
+    assertFailure(sync(missing), SyncStep.STATUS, SyncFailure.NO_DIRECTORY);
+    assertFailure(
+        run(here, plain, SyncListener.NONE), SyncStep.STATUS, SyncFailure.OUTSIDE_WORKSPACE);
+  }
+
+  @Test
+  void refusesABranchWithoutCounterpart() throws IOException {
+    repositories.git(here, "checkout", "--quiet", "-b", "topic");
+    assertFailure(sync(), SyncStep.STATUS, SyncFailure.NO_UPSTREAM);
+    repositories.git(here, "remote", "remove", "origin");
+    assertFailure(sync(), SyncStep.STATUS, SyncFailure.NO_REMOTE);
+    repositories.git(here, "checkout", "--quiet", "--detach");
+    assertFailure(sync(), SyncStep.STATUS, SyncFailure.NO_BRANCH);
+  }
+
+  @Test
+  void refusesAPushThatTheConfigurationForces() throws IOException {
+    repositories.git(here, "config", "remote.origin.push", "+refs/heads/*:refs/heads/*");
+
+    assertFailure(sync(), SyncStep.STATUS, SyncFailure.FORCED_PUSH_CONFIGURED);
+  }
+
+  @Test
+  void saysThatTheRemoteCannotBeReached() throws IOException {
+    repositories.git(here, "remote", "set-url", "origin", repositories.directory + "/gone.git");
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.PULL, SyncFailure.REMOTE_UNREACHABLE);
+    assertFalse(result.failure().orElseThrow().messages().isEmpty());
+  }
+
+  /** The server asks for a password, and there is no terminal to type it in. */
+  @Test
+  void doesNotWaitForAPassword() throws IOException {
+    try (ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+      Thread.ofPlatform().daemon().start(() -> askForPassword(server));
+      // No helper of the machine is asked.
+      repositories.git(here, "config", "credential.helper", "");
+      repositories.git(
+          here, "remote", "set-url", "origin", "http://127.0.0.1:" + server.getLocalPort() + "/x");
+
+      assertFailure(sync(), SyncStep.PULL, SyncFailure.AUTHENTICATION);
+    }
+  }
+
+  private static void askForPassword(ServerSocket server) {
+    while (true) {
+      try (Socket socket = server.accept()) {
+        byte[] request = new byte[8192];
+        if (socket.getInputStream().read(request) > 0) {
+          socket
+              .getOutputStream()
+              .write(
+                  ("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\n"
+                          + "Content-Length: 0\r\nConnection: close\r\n\r\n")
+                      .getBytes(StandardCharsets.US_ASCII));
+        }
+      } catch (IOException e) {
+        return;
+      }
+    }
+  }
+
+  @Test
+  void saysThatSshRefusesTheUser() throws IOException {
+    repositories.git(here, "remote", "set-url", "origin", "ssh://git@example.invalid/x");
+    repositories.git(
+        here,
+        "config",
+        "core.sshCommand",
+        "sh -c 'echo \"git@example.invalid: Permission denied (publickey).\" >&2; exit 255' --");
+
+    assertFailure(sync(), SyncStep.PULL, SyncFailure.AUTHENTICATION);
+  }
+
+  @Test
+  void saysThatSomebodyPushedInBetween() throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result =
+        run(
+            here,
+            here,
+            new SyncListener() {
+              @Override
+              public void stepBegan(SyncStep step) {
+                if (step == SyncStep.PUSH) {
+                  try {
+                    repositories.pushFromThere("theirs.org", "* Theirs\n");
+                  } catch (IOException e) {
+                    throw new AssertionError(e);
+                  }
+                }
+              }
+            });
+
+    assertFailure(result, SyncStep.PUSH, SyncFailure.PUSH_REJECTED);
+    assertEquals(head(there), head(repositories.remote));
+  }
+
+  @Test
+  void saysThatTheRemoteRefusesThePush() throws IOException {
+    repositories.hook(repositories.remote, "pre-receive", "echo SECRET >&2; exit 1");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.PUSH, SyncFailure.PUSH_REFUSED_BY_REMOTE);
+    assertFalse(result.toString().contains("SECRET"));
+  }
+
+  @Test
+  void keepsNothingOfWhatAHookShows() throws IOException {
+    repositories.hook(here.resolve(".git"), "pre-commit", "echo 'fatal: SECRET' >&2; exit 1");
+    Repositories.write(here, "agenda.org", "* SECRET\n");
+
+    SyncResult result = sync();
+
+    assertFailure(result, SyncStep.COMMIT, SyncFailure.COMMIT_REFUSED);
+    assertFalse(result.toString().contains("SECRET"));
+  }
+
+  @Test
+  void saysThatGitDoesNotKnowTheUser() throws IOException {
+    repositories.git(here, "config", "--unset", "user.name");
+    repositories.git(here, "config", "--unset", "user.email");
+    repositories.git(here, "config", "user.useConfigOnly", "true");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    assertFailure(sync(), SyncStep.COMMIT, SyncFailure.IDENTITY_MISSING);
+  }
+
+  @Test
+  void saysThatAnotherGitHoldsTheLock() throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    Files.createFile(here.resolve(".git/index.lock"));
+
+    SyncFailure reason = sync().failure().orElseThrow().reason();
+
+    assertEquals(SyncFailure.LOCKED, reason);
+    assertTrue(Files.exists(here.resolve(".git/index.lock")));
+  }
+
+  @Test
+  void endsGitWhenItTakesTooLong() throws IOException {
+    repositories.hook(here.resolve(".git"), "pre-commit", "sleep 60");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    GitSync sync =
+        new GitSync(
+            repositories::start, new GitSync.Limits(Duration.ofSeconds(3), Duration.ofSeconds(30)));
+    long start = System.nanoTime();
+
+    SyncResult result = sync.run(request(here, here), SyncListener.NONE);
+
+    assertFailure(result, SyncStep.COMMIT, SyncFailure.TIMEOUT);
+    assertTrue(System.nanoTime() - start < Duration.ofSeconds(40).toNanos());
+    assertFalse(Files.exists(here.resolve(".git/index.lock")));
+  }
+
+  @Test
+  void endsGitWhenTheThreadIsInterrupted() throws IOException {
+    SyncResult result =
+        run(
+            here,
+            here,
+            new SyncListener() {
+              @Override
+              public void stepBegan(SyncStep step) {
+                if (step == SyncStep.PULL) {
+                  Thread.currentThread().interrupt();
+                }
+              }
+            });
+
+    assertTrue(Thread.interrupted());
+    assertFailure(result, SyncStep.PULL, SyncFailure.INTERRUPTED);
+  }
+
+  @Test
+  void enclosesEveryProcessAndRefusesASecondRun() {
+    List<String> events = new ArrayList<>();
+    AtomicReference<SyncResult> second = new AtomicReference<>();
+    GitSync sync =
+        new GitSync(
+            description -> {
+              events.add("git");
+              return repositories.start(description);
+            },
+            GitSync.Limits.DEFAULT);
+
+    sync.run(
+        request(here, here),
+        new SyncListener() {
+          @Override
+          public void began(Path repository) {
+            events.add("began");
+            second.set(sync.run(request(here, here), SyncListener.NONE));
+          }
+
+          @Override
+          public void ended(Path repository) {
+            events.add("ended");
+          }
+        });
+
+    assertFailure(second.get(), SyncStep.STATUS, SyncFailure.ALREADY_RUNNING);
+    assertEquals("began", events.getFirst());
+    assertEquals("ended", events.getLast());
+    assertEquals(1, events.stream().filter("ended"::equals).count());
+    assertEquals(
+        SyncResult.Outcome.NOTHING_TO_DO,
+        sync.run(request(here, here), SyncListener.NONE).outcome());
+  }
+
+  @Test
+  void startsNothingWhenTheListenerFails() {
+    GitSync sync = new GitSync(repositories::start, GitSync.Limits.DEFAULT);
+    SyncListener failing =
+        new SyncListener() {
+          @Override
+          public void began(Path repository) {
+            throw new IllegalStateException("x");
+          }
+        };
+
+    assertThrows(IllegalStateException.class, () -> sync.run(request(here, here), failing));
+
+    assertEquals(List.of(), repositories.commands);
+    assertEquals(
+        SyncResult.Outcome.NOTHING_TO_DO,
+        sync.run(request(here, here), SyncListener.NONE).outcome());
+  }
+
+  @Test
+  void refusesAnUnusableRequest() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new SyncRequest(Path.of("here"), MESSAGE, Repositories.workspace(here)));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new SyncRequest(here, " ", Repositories.workspace(here)));
+  }
+
+  private SyncResult sync() {
+    return sync(here);
+  }
+
+  private SyncResult sync(Path repository) {
+    return run(repository, repository, SyncListener.NONE);
+  }
+
+  private SyncResult run(Path repository, Path root, SyncListener listener) {
+    return new GitSync(repositories::start, GitSync.Limits.DEFAULT)
+        .run(request(repository, root), listener);
+  }
+
+  private static SyncRequest request(Path repository, Path root) {
+    return new SyncRequest(repository, MESSAGE, Repositories.workspace(root));
+  }
+
+  private String head(Path repository) throws IOException {
+    return repositories.git(repository, "rev-parse", "HEAD");
+  }
+
+  private static void assertFailure(SyncResult result, SyncStep step, SyncFailure reason) {
+    StepResult.Failed failure = result.failure().orElseThrow(() -> new AssertionError(result));
+    assertEquals(reason, failure.reason(), result::toString);
+    assertEquals(step, failure.step());
+    assertEquals(failure, result.steps().getLast());
+    assertEquals(SyncResult.Outcome.FAILED, result.outcome());
+  }
+}
