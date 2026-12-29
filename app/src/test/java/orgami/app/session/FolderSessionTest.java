@@ -63,6 +63,22 @@ class FolderSessionTest {
   }
 
   @Test
+  void toKeepAFolderCreatesNone() throws IOException {
+    Path folder = files.root().resolve("notes");
+    Session session = open("[notes]\nroots = [\"notes\"]\n");
+    AtomicReference<FolderOutcome> end = new AtomicReference<>();
+    session.keepFolder(folder, DAY, end::set);
+    HeadlessFx.waitUntil("end", () -> end.get() != null);
+    assertEquals(new FolderOutcome.Missing(), end.getAndSet(null));
+    assertFalse(Files.exists(folder));
+
+    Files.createDirectory(folder);
+    session.keepFolder(folder, DAY, end::set);
+    HeadlessFx.waitUntil("end", () -> end.get() != null);
+    assertEquals(new FolderOutcome.Present(folder), end.get());
+  }
+
+  @Test
   void aDryRunCreatesNothing() {
     Path folder = files.root().resolve("notes");
     assertEquals(

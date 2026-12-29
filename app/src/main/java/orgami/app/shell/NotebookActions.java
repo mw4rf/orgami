@@ -153,6 +153,15 @@ final class NotebookActions {
     window.banners().show(new Banner(tone, subject, text, "", List.of()));
   }
 
+  /** Says why a note has no folder, until it is written after all. */
+  private void refuse(Path file, String operation, String text) {
+    tell(
+        Banner.Tone.REFUSAL,
+        new Banner.Subject(
+            Banner.Subject.Kind.NOTE, Optional.of(file), text, Concern.ofFile(operation)),
+        text);
+  }
+
   /** Says that a note is there and cannot be shown. */
   void tellNotRead(Path file) {
     tell(
@@ -237,6 +246,34 @@ final class NotebookActions {
       LocalDate day,
       Runnable then,
       Runnable failed) {
+    if (!newFile) {
+      writeInFolder(file, operation, false, day, then, failed);
+      return;
+    }
+    // An attempt to create the folder may have failed halfway: a power loss would take the note
+    // too.
+    session.keepFolder(
+        file.getParent(),
+        day,
+        kept -> {
+          if (kept instanceof FolderOutcome.Failed) {
+            String name = name(file.getParent(), state().content());
+            refuse(file, operation.name(), messages.text("notes.folder.not-kept", name));
+            failed.run();
+          } else {
+            // Whatever else is wrong with the folder, the write says it.
+            writeInFolder(file, operation, true, day, then, failed);
+          }
+        });
+  }
+
+  private void writeInFolder(
+      Path file,
+      Operation operation,
+      boolean newFile,
+      LocalDate day,
+      Runnable then,
+      Runnable failed) {
     submit(
         file,
         operation,
@@ -313,16 +350,8 @@ final class NotebookActions {
                 if (outcome instanceof FolderOutcome.Present) {
                   then.run();
                 } else {
-                  String text = messages.text("notes.folder.failed", name, reason(outcome));
-                  // It goes once the note is written after all.
-                  tell(
-                      Banner.Tone.REFUSAL,
-                      new Banner.Subject(
-                          Banner.Subject.Kind.NOTE,
-                          Optional.of(file),
-                          text,
-                          Concern.ofFile(operation)),
-                      text);
+                  refuse(
+                      file, operation, messages.text("notes.folder.failed", name, reason(outcome)));
                   failed.run();
                 }
               });
@@ -339,7 +368,7 @@ final class NotebookActions {
 
   private String reason(FolderOutcome outcome) {
     return switch (outcome) {
-      case FolderOutcome.Present _ -> "";
+      case FolderOutcome.Present _, FolderOutcome.Missing _ -> "";
       case FolderOutcome.NotStarted(var reason) -> word(reason);
       case FolderOutcome.NotNamed() -> messages.text("notes.folder.reason.not-named");
       case FolderOutcome.Refused(var reason) -> word(reason);

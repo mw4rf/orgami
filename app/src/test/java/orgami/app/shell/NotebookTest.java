@@ -104,6 +104,27 @@ class NotebookTest {
     return NoteWindow.fx(() -> note.window.commands().get(id).present().get());
   }
 
+  /** The folder above cannot be flushed: a note that is said to be written might be lost. */
+  @Test
+  void noNoteIsMadeInAFolderThatTheDiskMayNotKeep() throws IOException {
+    Path above = Files.createDirectories(path("my/notes")).getParent();
+    open("* One\n", "[notes]\nroots = [\"my/notes\"]\n");
+    var before = Files.getPosixFilePermissions(above);
+    Files.setPosixFilePermissions(
+        above, java.nio.file.attribute.PosixFilePermissions.fromString("-wx------"));
+    try {
+      create("Walk");
+      note.awaitSaid("notes.folder.not-kept", "my/notes");
+    } finally {
+      Files.setPosixFilePermissions(above, before);
+    }
+    assertFalse(Files.exists(path("my/notes/walk.org")));
+
+    create("Walk");
+    awaitEdited(path("my/notes/walk.org"));
+    HeadlessFx.waitUntil("settled", () -> note.banners().isEmpty());
+  }
+
   /** What was written with a remark of the policy is there, and the remark is told. */
   @Test
   void aRemarkOnANewNoteIsTold() {

@@ -20,6 +20,11 @@ import java.util.Optional;
  * replaces by a link between that look and the next step is not noticed until the end, when the
  * place of the new folder is looked at again.
  *
+ * <p>A folder is said to be present only once its name is on the drive, also if an earlier attempt
+ * or another program has made it: what is written in it would be lost with it otherwise. Of the
+ * folders that are found, only the last one can be missing on the drive because of an attempt of
+ * orgami, as each is flushed before the next is made.
+ *
  * <p>For one thread at a time.
  */
 public final class WorkspaceFolder {
@@ -38,7 +43,8 @@ public final class WorkspaceFolder {
     /**
      * The file system failed.
      *
-     * @param made how many folders were created before
+     * @param made how many folders were created, the one included whose name may not be on the
+     *     drive
      */
     record Failed(String message, int made) implements Outcome {}
   }
@@ -76,7 +82,27 @@ public final class WorkspaceFolder {
 
   /** Creates a folder, given by its absolute path, if it is missing. */
   public Outcome create(Path folder) {
-    Outcome outcome = attempt(folder);
+    Outcome outcome = attempt(folder, true).orElseThrow();
+    log(folder, outcome);
+    return outcome;
+  }
+
+  /**
+   * Has a folder that is there kept by the drive, before a file is made in it. Creates nothing. A
+   * root is as the user has it.
+   *
+   * @return nothing if the folder is missing
+   */
+  public Optional<Outcome> keep(Path folder) {
+    if (roots.contains(folder)) {
+      return Optional.of(new Outcome.Present(0));
+    }
+    Optional<Outcome> outcome = attempt(folder, false);
+    outcome.ifPresent(end -> log(folder, end));
+    return outcome;
+  }
+
+  private static void log(Path folder, Outcome outcome) {
     switch (outcome) {
       case Outcome.Present(int made) ->
           LOG.debug("folder: {0} present, {1} made", LogValue.hash(folder), LogValue.number(made));
@@ -85,15 +111,15 @@ public final class WorkspaceFolder {
       case Outcome.Failed(_, int made) ->
           LOG.warning("folder: {0} failed, {1} made", LogValue.hash(folder), LogValue.number(made));
     }
-    return outcome;
   }
 
-  private Outcome attempt(Path folder) {
+  /** Returns nothing if a folder is missing that is not to be made. */
+  private Optional<Outcome> attempt(Path folder, boolean makes) {
     Optional<Path> root =
         roots.stream().filter(one -> folder.startsWith(one) && !folder.equals(one)).findFirst();
     // Below a link, ".." is not what it seems.
     if (root.isEmpty() || !folder.equals(folder.normalize())) {
-      return new Outcome.Refused(Reason.OUTSIDE_WORKSPACE);
+      return Optional.of(new Outcome.Refused(Reason.OUTSIDE_WORKSPACE));
     }
     int made = 0;
     try {
@@ -103,36 +129,54 @@ public final class WorkspaceFolder {
       }
       Optional<Path> start = realPath(root.get());
       if (start.isEmpty()) {
-        return new Outcome.Refused(Reason.ROOT_NOT_FOUND);
+        return Optional.of(new Outcome.Refused(Reason.ROOT_NOT_FOUND));
       }
       Path at = start.get();
+      // Where the last folder that was found has its name; null if orgami has just flushed it.
+      Path found = null;
       for (Path name : root.get().relativize(folder)) {
         Path next = at.resolve(name);
         Look look = look(next, real);
+        boolean mine = false;
         for (int i = 0; look instanceof Look.Missing && i < ATTEMPTS; i++) {
-          if (make(next)) {
+          if (!makes) {
+            return Optional.empty();
+          }
+          if (found != null) {
+            ops.forceDirectory(found);
+            found = null;
+          }
+          mine = make(next);
+          if (mine) {
             made++;
+            ops.forceDirectory(at);
           }
           // If another program was faster, what it made may be anything.
           look = look(next, real);
         }
         switch (look) {
-          case Look.There(Path place) -> at = place;
+          case Look.There(Path place) -> {
+            found = mine ? null : at;
+            at = place;
+          }
           case Look.InTheWay(Reason reason) -> {
-            return made == 0
-                ? new Outcome.Refused(reason)
-                : new Outcome.Failed(changed(next), made);
+            return Optional.of(
+                made == 0 ? new Outcome.Refused(reason) : new Outcome.Failed(changed(next), made));
           }
           case Look.Missing _ -> {
-            return new Outcome.Failed(changed(next), made);
+            return Optional.of(new Outcome.Failed(changed(next), made));
           }
         }
       }
-      return ops.realPath(at).equals(at)
-          ? new Outcome.Present(made)
-          : new Outcome.Failed(changed(at), made);
+      if (found != null) {
+        ops.forceDirectory(found);
+      }
+      return Optional.of(
+          ops.realPath(at).equals(at)
+              ? new Outcome.Present(made)
+              : new Outcome.Failed(changed(at), made));
     } catch (FileOpsException e) {
-      return new Outcome.Failed(e.getMessage(), made);
+      return Optional.of(new Outcome.Failed(e.getMessage(), made));
     }
   }
 
@@ -189,7 +233,6 @@ public final class WorkspaceFolder {
       }
       throw e;
     }
-    ops.forceDirectory(folder.getParent());
     return true;
   }
 

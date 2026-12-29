@@ -17,6 +17,9 @@ public sealed interface FolderOutcome {
   /** The rules of {@link WorkspaceFolder} forbid it: nothing was created. */
   record Refused(WorkspaceFolder.Reason reason) implements FolderOutcome {}
 
+  /** It is not there, and was not to be created. */
+  record Missing() implements FolderOutcome {}
+
   /** The file system failed. Folders on the way may have been created. */
   record Failed() implements FolderOutcome {}
 }

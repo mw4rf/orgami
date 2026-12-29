@@ -371,8 +371,20 @@ public final class Session implements AutoCloseable {
    * @param done called on the JavaFX Application Thread with the end, whatever it is
    */
   public void createFolder(Path folder, LocalDate day, Consumer<FolderOutcome> done) {
+    folder(folder, day, true, done);
+  }
+
+  /**
+   * Has a folder for notes that is there kept by the drive, before a note is made in it: an attempt
+   * to create it may have failed halfway. As {@link #createFolder}, but creates nothing.
+   */
+  public void keepFolder(Path folder, LocalDate day, Consumer<FolderOutcome> done) {
+    folder(folder, day, false, done);
+  }
+
+  private void folder(Path folder, LocalDate day, boolean creates, Consumer<FolderOutcome> done) {
     Consumer<FolderOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
-    if (!post(() -> createFolderNow(folder, day, end))) {
+    if (!post(() -> folderNow(folder, day, creates, end))) {
       end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
     }
   }
@@ -1044,7 +1056,7 @@ public final class Session implements AutoCloseable {
                 : Optional.empty();
   }
 
-  private void createFolderNow(Path folder, LocalDate day, Consumer<FolderOutcome> end) {
+  private void folderNow(Path folder, LocalDate day, boolean creates, Consumer<FolderOutcome> end) {
     Optional<ReportOutcome.Reason> obstacle = obstacle();
     if (obstacle.isPresent()) {
       end.accept(new FolderOutcome.NotStarted(obstacle.get()));
@@ -1059,7 +1071,7 @@ public final class Session implements AutoCloseable {
         () -> {
           CompletableFuture<FolderOutcome> made;
           try {
-            made = CompletableFuture.supplyAsync(() -> makeFolder(folder, roots), writes);
+            made = CompletableFuture.supplyAsync(() -> makeFolder(folder, roots, creates), writes);
           } catch (RejectedExecutionException e) {
             end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
             return CompletableFuture.completedFuture(null);
@@ -1097,11 +1109,17 @@ public final class Session implements AutoCloseable {
     return false;
   }
 
-  private FolderOutcome makeFolder(Path folder, List<Path> roots) {
+  private FolderOutcome makeFolder(Path folder, List<Path> roots, boolean creates) {
     if (isInOwnFolder(folder)) {
       return new FolderOutcome.NotStarted(ReportOutcome.Reason.OWN_FOLDER);
     }
-    return switch (new WorkspaceFolder(roots).create(folder)) {
+    WorkspaceFolder store = new WorkspaceFolder(roots);
+    Optional<WorkspaceFolder.Outcome> end =
+        creates ? Optional.of(store.create(folder)) : store.keep(folder);
+    if (end.isEmpty()) {
+      return new FolderOutcome.Missing();
+    }
+    return switch (end.get()) {
       case WorkspaceFolder.Outcome.Present _ -> new FolderOutcome.Present(folder);
       case WorkspaceFolder.Outcome.Refused(var reason) -> new FolderOutcome.Refused(reason);
       case WorkspaceFolder.Outcome.Failed _ -> new FolderOutcome.Failed();

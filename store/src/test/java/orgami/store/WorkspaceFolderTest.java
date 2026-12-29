@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.store.FaultyFileOps.Action;
 import orgami.store.FaultyFileOps.Kind;
@@ -279,5 +280,116 @@ class WorkspaceFolderTest {
     for (String name : List.of("a/b/notes", "a/b", "a")) {
       Files.deleteIfExists(root.resolve(name));
     }
+  }
+
+  // --- Loss of power -----------------------------------------------------------
+
+  private static final Path DESK = Path.of("/desk");
+
+  /** How the second attempt goes about the folder. */
+  private enum Second {
+    CREATE,
+    /** As the window does: it looks after a folder that is there, and creates one that is not. */
+    KEEP
+  }
+
+  /** Whatever goes wrong before, a note that is said to be written is there, in its folder. */
+  @ParameterizedTest
+  @CsvSource({
+    "notes, '', CREATE",
+    "notes, '', KEEP",
+    "a/b/notes, '', CREATE",
+    "a/b/notes, '', KEEP",
+    "a/b/notes, a, CREATE",
+    "a/b/notes, a, KEEP"
+  })
+  void aNoteThatIsWrittenAfterASecondAttemptLasts(String name, String there, Second second)
+      throws FileOpsException {
+    Path folder = DESK.resolve(name);
+    Path note = folder.resolve("x.org");
+    CrashMatrix.Counts counts =
+        CrashMatrix.check(
+            () -> {
+              MemoryFileOps drive = new MemoryFileOps(WriteSequence.CLOCK);
+              drive.putDirectory(DESK.resolve(there));
+              return drive;
+            },
+            ops -> {
+              new WorkspaceFolder(ops, List.of(DESK)).create(folder);
+              return secondAttempt(ops, folder, note, second);
+            },
+            (run, drive, powerLost) -> {
+              if (run.result().orElse(false)) {
+                assertEquals("* X\n", WriteSequence.text(drive, note));
+              } else if (!powerLost) {
+                // The program has stopped, or has said that it failed: the next session tries.
+                assertTrue(secondAttempt(drive, folder, note, second), "another attempt");
+                for (MemoryFileOps survivor : drive.afterPowerLoss()) {
+                  assertEquals("* X\n", WriteSequence.text(survivor, note), "written, then lost");
+                }
+              }
+            },
+            2);
+    assertTrue(counts.stopped() > 10, counts::toString);
+  }
+
+  /** Returns whether the note is said to be written. */
+  private static boolean secondAttempt(FileOps ops, Path folder, Path note, Second second) {
+    WorkspaceFolder store = new WorkspaceFolder(ops, List.of(DESK));
+    Outcome outcome =
+        second == Second.CREATE
+            ? store.create(folder)
+            : store.keep(folder).orElseGet(() -> store.create(folder));
+    if (!(outcome instanceof Outcome.Present)) {
+      return false;
+    }
+    try {
+      if (WriteSequence.text(ops, note).equals("* X\n")) {
+        // The attempt that wrote it did not say so: that is for the recovery.
+        ops.forceDirectory(folder);
+        return true;
+      }
+    } catch (FileOpsException e) {
+      // It is not there.
+    }
+    return new AtomicReplace(ops).prepareNew(note, WriteSequence.bytes("* X\n"))
+            instanceof AtomicReplace.Prepared prepared
+        && prepared.commit() instanceof ReplaceOutcome.Replaced;
+  }
+
+  @Test
+  void aFolderWhoseFlushFailsIsCounted() throws FileOpsException {
+    MemoryFileOps drive = new MemoryFileOps(WriteSequence.CLOCK);
+    drive.putDirectory(DESK);
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            drive,
+            FaultyFileOps.when(
+                call -> call.kind() == Kind.FORCE_DIRECTORY, Action.FAIL_WITHOUT_EFFECT));
+    WorkspaceFolder store = new WorkspaceFolder(ops, List.of(DESK));
+    for (int made : List.of(1, 0)) {
+      Outcome outcome = store.create(DESK.resolve("notes"));
+      assertEquals(made, assertInstanceOf(Outcome.Failed.class, outcome).made());
+    }
+  }
+
+  /** One flush for a folder that is there, however deep, and none for a root. */
+  @Test
+  void toKeepAFolderMakesNothingAndCostsOneFlush() throws FileOpsException {
+    MemoryFileOps drive = new MemoryFileOps(WriteSequence.CLOCK);
+    drive.putDirectory(DESK.resolve("a/b"));
+    FaultyFileOps ops = new FaultyFileOps(drive, _ -> Action.PASS);
+    WorkspaceFolder store = new WorkspaceFolder(ops, List.of(DESK));
+    assertEquals(java.util.Optional.empty(), store.keep(DESK.resolve("a/b/c")));
+    assertEquals(java.util.Optional.of(new Outcome.Present(0)), store.keep(DESK));
+    assertTrue(ops.calls().stream().noneMatch(call -> call.kind() == Kind.FORCE_DIRECTORY));
+    assertEquals(java.util.Optional.of(new Outcome.Present(0)), store.keep(DESK.resolve("a/b")));
+    assertEquals(
+        List.of(DESK.resolve("a")),
+        ops.calls().stream()
+            .filter(call -> call.kind() == Kind.FORCE_DIRECTORY)
+            .map(call -> call.path())
+            .toList());
+    assertTrue(ops.calls().stream().noneMatch(call -> call.kind().mutates()));
   }
 }
