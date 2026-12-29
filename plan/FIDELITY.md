@@ -492,7 +492,8 @@ opened on a subtree. The declared region is exactly that span. The editor's text
 source; what it saves is what the user typed, with the line-ending style of the file.
 The gate refuses a save whose text changes the outline outside the region (for instance a
 new headline of a higher level than the edited entry) unless the editor was opened on the
-whole file.
+whole file. As built (M8-T01c): the whole file, after a byte order mark, is a fourth extent,
+where headlines may be of any level; the other refusals apply.
 
 As built (`ReplaceBody`): the text starts after the headline, the planning line, the
 property drawer and a log drawer directly below them, and ends at the next headline or at

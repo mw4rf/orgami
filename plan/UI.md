@@ -295,6 +295,15 @@ testable without a workspace.
   uses the configured template (F21). In the day view, the day's note can be shown beside
   the agenda.
 - Save is explicit and automatic on focus loss; conflict handling per `SAFETY.md` §7.
+- As built (M8-T01c, M8-T03): `Cmd-E` opens the selected entry with its children, or the
+  whole file in an outline without selection; the inspector opens the entry's own text.
+  Escape, when the key map has no use for it, and Close save and go back. Leaving (close,
+  another entry, the window, quitting) saves first and asks "back to the text / discard"
+  only when the save is refused, in conflict or under a dry run. The save by itself happens
+  when the main window loses the focus (the Preferences window counts; menus, popovers and
+  sheets do not), never moves the caret and does not repeat a refused text. While the editor
+  has the keyboard, undo is its own and never reaches the files; elsewhere it undoes the
+  save. A refusal names its line.
 - As built (M8-T01), the control itself:
   - A new or pasted line break is `\r\n` only if every line break of the text is, `\n`
     otherwise (the rule of the operations, `FIDELITY.md`). `\r\n` is one line break; a lone
@@ -417,6 +426,7 @@ for again; a failure says what to do); no results.
 | `Cmd-Shift-T` | Tags |
 | `Cmd-Z`, `Cmd-Shift-Z` | Undo, redo |
 | `Cmd-E` | Open in editor |
+| `Cmd-S` | Save (note editor) |
 | `Cmd-,` | Preferences |
 | `Cmd-O` | Choose the folder |
 | `Cmd-W`, `Cmd-Q`, `Cmd-M` | Close the window, quit, minimise |

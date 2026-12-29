@@ -214,7 +214,15 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 - **External change while the editor holds text.** The note editor remembers the hash of the
   section it loaded. On save, if the section on disk is unchanged, the splice applies even
   when other parts of the file changed. If the section itself changed, the user chooses:
-  keep theirs as a copy below, discard, or compare.
+  keep theirs as a copy below, discard, or compare. As built (M8-T03): nothing is written
+  until the user has chosen. Keep both gives the text of the file, a blank line, the typed
+  text, the child entries of the file, then the typed child entries that are not there
+  already; it goes into the editor as one step and through the ordinary save; it is refused
+  if an `ID` would be there twice, and is not offered for a whole file or the text before
+  the first headline (the `#+` lines would be there twice). An entry that is gone or
+  uncertain is never written: its text goes to the clipboard or is given up. A change
+  around the text that is only found at save time gets one more try on the new state. Saves
+  made by themselves never happen under a dry run.
 - **Reload.** When a fingerprint changes, the file is reparsed and views update. Selection
   and scroll position are restored through entry references.
 - Recommended Emacs setting, stated in the user documentation: `global-auto-revert-mode`.
