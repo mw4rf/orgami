@@ -47,40 +47,38 @@ class ExternalChangeTest {
 
   private static final Set<PosixFilePermission> MODE = PosixFilePermissions.fromString("rw-r--r--");
 
-  /** The calls of a write that nothing disturbs. */
-  private static final List<Kind> CALLS =
-      List.of(
-          // FileLoader.
-          Kind.REAL_PATH,
-          Kind.STAT,
-          Kind.READ,
-          Kind.REAL_PATH,
-          Kind.STAT,
-          Kind.REAL_PATH,
-          Kind.IS_WRITABLE,
-          Kind.IS_WRITABLE,
-          // AtomicReplace.prepare.
-          Kind.REAL_PATH,
-          Kind.STAT,
-          Kind.IS_WRITABLE,
-          Kind.CREATE,
-          Kind.APPEND,
-          Kind.SET_PERMISSIONS,
-          Kind.FORCE,
-          // Recheck.
-          Kind.REAL_PATH,
-          Kind.STAT,
-          Kind.READ,
-          Kind.REAL_PATH,
-          Kind.STAT,
-          // AtomicReplace.Prepared.commit.
-          Kind.MOVE,
-          Kind.FORCE_DIRECTORY,
-          Kind.READ);
+  /** The end of the calls before the move: those of the recheck, which nothing separates. */
+  private static final List<Kind> LAST_LOOK =
+      List.of(Kind.REAL_PATH, Kind.STAT, Kind.READ, Kind.REAL_PATH, Kind.STAT);
 
-  private static final int RECHECK = 15;
-  private static final int RECHECK_READ = 17;
-  private static final int MOVE = 20;
+  /**
+   * The calls of a write that nothing disturbs, from the reading of the file to the journal, by the
+   * coordinator itself. {@link WriteCoordinatorTest} states them one by one.
+   */
+  private static final List<Call> CALLS = undisturbed();
+
+  private static final int MOVE =
+      IntStream.range(0, CALLS.size())
+          .filter(i ->
+              CALLS.get(i).kind() == Kind.MOVE
+                  && CALLS.get(i).path().startsWith(new MemoryWorld().root()))
+          .findFirst()
+          .orElseThrow();
+  private static final int RECHECK = MOVE - LAST_LOOK.size();
+  private static final int RECHECK_READ = RECHECK + 2;
+
+  private static List<Call> undisturbed() {
+    try {
+      MemoryWorld world = scene(new MemoryWorld());
+      FaultyFileOps ops = new FaultyFileOps(world.ops(), call -> Action.PASS);
+      WriteCoordinator coordinator = coordinator(ops, world);
+      int start = ops.calls().size();
+      assertEquals(End.REPLACED, write(coordinator, world.file()));
+      return ops.calls().subList(start, ops.calls().size());
+    } catch (FileOpsException e) {
+      throw new AssertionError(e);
+    }
+  }
 
   /** A file system where another program can do what {@link FileOps} cannot. */
   private interface World {
@@ -88,6 +86,10 @@ class ExternalChangeTest {
 
     /** The only root of the workspace; holds the files below. */
     Path root();
+
+    default Path application() {
+      return root().resolveSibling(root().getFileName() + "-app");
+    }
 
     void rewriteInPlace(Path file, String content) throws FileOpsException;
 
@@ -293,40 +295,45 @@ class ExternalChangeTest {
 
     /** The calls just before which a change of this kind is lost. */
     Set<Integer> window() {
-      return this == IN_PLACE_SAME_SIZE_AND_TIME ? Set.of(18, 19, MOVE) : Set.of(MOVE);
+      return this == IN_PLACE_SAME_SIZE_AND_TIME
+          ? Set.of(RECHECK_READ + 1, RECHECK_READ + 2, MOVE)
+          : Set.of(MOVE);
     }
   }
 
   /** How our write ended. */
   private enum End {
-    NOT_READ,
-    NOT_PREPARED,
+    REFUSED,
     STOPPED_BY_RECHECK,
     REPLACED,
-    NOT_CONFIRMED,
-    NOT_REPLACED
+    NOT_CONFIRMED
   }
 
-  /** The steps of plan/SAFETY.md §3 that protect the changes of others, in their order. */
-  private static End write(FileOps ops, WorkspaceSettings settings, Path path) {
-    LoadResult read =
-        new FileLoader(ops, settings, SyntaxResolver.DEFAULTS).load(path, Optional.empty());
-    if (!(read instanceof LoadResult.Loaded(FileSnapshot base)) || base.writable().isEmpty()) {
-      return End.NOT_READ;
-    }
-    byte[] content = bytes(base.writable().get().source().text() + OURS);
-    if (!(new AtomicReplace(ops).prepare(base.realPath().orElseThrow(), content)
-        instanceof AtomicReplace.Prepared prepared)) {
-      return End.NOT_PREPARED;
-    }
-    if (Recheck.of(ops, base, prepared.file()) != Recheck.Result.UNCHANGED) {
-      assertEquals(Optional.empty(), prepared.discard());
-      return End.STOPPED_BY_RECHECK;
-    }
-    return switch (prepared.commit()) {
-      case ReplaceOutcome.Replaced() -> End.REPLACED;
-      case ReplaceOutcome.Unconfirmed unconfirmed -> End.NOT_CONFIRMED;
-      case ReplaceOutcome.NotReplaced refused -> End.NOT_REPLACED;
+  private static WriteCoordinator coordinator(FileOps ops, World world) {
+    Workspace workspace =
+        new Workspace(ops, settings(world), SyntaxResolver.DEFAULTS, Runnable::run);
+    WriteCoordinator coordinator =
+        new WriteCoordinator(
+            workspace,
+            world.application(),
+            Desk.RETENTION,
+            WritePolicy.ALWAYS,
+            Runnable::run,
+            Instant::now,
+            new Desk.Session(1));
+    assertEquals(Optional.empty(), coordinator.started().join().obstacle());
+    return coordinator;
+  }
+
+  private static End write(WriteCoordinator coordinator, Path path) {
+    WriteResult result =
+        coordinator.submit(WriteRequest.wholeFile("add", path, Desk.entry(OURS))).join();
+    return switch (result) {
+      case WriteResult.Refused refused -> End.REFUSED;
+      case WriteResult.ChangedOnDisk changed -> End.STOPPED_BY_RECHECK;
+      case WriteResult.Written written -> End.REPLACED;
+      case WriteResult.ReplacedNotConfirmed open -> End.NOT_CONFIRMED;
+      default -> throw new AssertionError(result);
     };
   }
 
@@ -370,16 +377,19 @@ class ExternalChangeTest {
   private static Outcome run(World world, Path path, Deed deed, int moment)
       throws FileOpsException {
     View[] theirs = new View[1];
+    int[] start = {Integer.MAX_VALUE};
     FaultyFileOps ops =
         new FaultyFileOps(
             world.ops(),
             call -> {
-              if (call.index() == moment) {
+              if (call.index() - start[0] == moment) {
                 theirs[0] = act(world, path, deed);
               }
               return Action.PASS;
             });
-    End end = write(ops, settings(world), path);
+    WriteCoordinator coordinator = coordinator(ops, world);
+    start[0] = ops.calls().size();
+    End end = write(coordinator, path);
     if (theirs[0] == null) {
       theirs[0] = act(world, path, deed);
     }
@@ -409,14 +419,9 @@ class ExternalChangeTest {
   // In memory: every moment.
 
   @Test
-  void undisturbedWriteMakesTheExpectedCalls() throws FileOpsException {
-    MemoryWorld world = scene(new MemoryWorld());
-    FaultyFileOps ops = new FaultyFileOps(world.ops(), call -> Action.PASS);
-
-    assertEquals(End.REPLACED, write(ops, settings(world), world.file()));
-
-    assertEquals(CALLS, ops.calls().stream().map(Call::kind).toList());
-    assertEquals(BASE + OURS, text(world.ops(), world.file()));
+  void nothingComesBetweenTheRecheckAndTheMove() {
+    assertEquals(LAST_LOOK, CALLS.subList(RECHECK, MOVE).stream().map(Call::kind).toList());
+    assertEquals(Kind.FORCE, CALLS.get(RECHECK - 1).kind());
   }
 
   @ParameterizedTest
@@ -492,7 +497,7 @@ class ExternalChangeTest {
   @EnumSource
   void changeMadeAfterTheWriteIsNoticed(Script script) throws FileOpsException {
     MemoryWorld world = scene(new MemoryWorld());
-    assertEquals(End.REPLACED, write(world.ops(), settings(world), world.file()));
+    assertEquals(End.REPLACED, write(coordinator(world.ops(), world), world.file()));
     Workspace workspace =
         new Workspace(world.ops(), settings(world), SyntaxResolver.DEFAULTS, Runnable::run);
     workspace.refresh().join();

@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import orgami.orgcore.edit.EditDefect;
@@ -44,7 +45,15 @@ public sealed interface Refusal {
   record ByOperation(String key) implements Refusal {}
 
   /** The policy refuses; {@link WriteRequest#overridingPolicy} writes all the same. */
-  record ByPolicy(WritePolicy.Reason reason) implements Refusal {}
+  record ByPolicy(List<WritePolicy.Reason> reasons) implements Refusal {
+    public ByPolicy {
+      reasons = List.copyOf(reasons);
+    }
+
+    public ByPolicy(WritePolicy.Reason reason) {
+      this(List.of(reason));
+    }
+  }
 
   /** The plan cannot be applied: a defect of the operation. */
   record PlanDoesNotFit(EditDefect defect) implements Refusal {}

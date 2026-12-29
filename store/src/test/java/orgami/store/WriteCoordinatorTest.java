@@ -202,6 +202,8 @@ class WriteCoordinatorTest {
             "REAL_PATH file",
             "STAT file",
             "READ file",
+            "REAL_PATH file",
+            "STAT file",
             // 12 REPLACE
             "MOVE temp file",
             "FORCE_DIRECTORY org",
@@ -401,9 +403,9 @@ class WriteCoordinatorTest {
         new ReadOnlyReason.NotLossless(ReadOnlyReason.Check.SETTINGS),
         onlyRefusal(Refusal.WouldBeReadOnly.class, desk.write(addLine("bad settings"))).reason());
     assertEquals(
-        LOCKED,
+        List.of(LOCKED),
         onlyRefusal(Refusal.ByPolicy.class, desk.write(addLine(OTHER, OTHER_OLD, 0, "x")))
-            .reason());
+            .reasons());
 
     assertNoMutationSince(calls);
     assertEquals(OLD, text(memory, FILE));
