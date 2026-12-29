@@ -30,8 +30,8 @@ import orgami.app.model.RowIntent;
  * and one for deadlines. It shows a {@link TimeGridModel}, remembers where the user is, and hands
  * what the user asks for to a {@link RowIntent.Handler}; it changes nothing by itself.
  *
- * <p>With {@link DateChanges}, an entry can be dragged to another time or day, and its start and
- * end apart; the date that puts it there changes when it is dropped, and it looks pending until
+ * <p>With {@link CalendarChanges}, an entry can be dragged to another time or day, and its start
+ * and end apart; the date that puts it there changes when it is dropped, and it looks pending until
  * {@link #show} is given the days of the file as it is then.
  *
  * <p>Keys: Left and Right go from day to day, Up and Down through the entries of the day, Home and
@@ -220,7 +220,7 @@ public final class TimeGridView extends Control {
   }
 
   /** Lets the user move and resize entries; before that, nothing can be dragged. */
-  public void setDateChanges(DateChanges changes) {
+  public void setDateChanges(CalendarChanges changes) {
     gestures.setChanges(changes);
   }
 

@@ -64,6 +64,7 @@ public enum CommandId {
   INSERT_RULE(""),
 
   SHOW_DAY("Cmd-1"),
+  SHOW_THREE_DAYS(""),
   SHOW_WEEK("Cmd-2"),
   SHOW_MONTH("Cmd-3"),
   SHOW_YEAR("Cmd-4"),

@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
+import orgami.app.calendar.Period;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
@@ -45,6 +47,7 @@ import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
+import orgami.app.views.CalendarPage;
 import orgami.app.views.DayView;
 import orgami.app.views.DiagnosticsPage;
 import orgami.app.views.InspectorPane;
@@ -53,6 +56,7 @@ import orgami.app.views.LoadingPage;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
 import orgami.app.views.SearchPage;
+import orgami.app.views.WriterChanges;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
 import orgami.app.write.CaptureForm;
@@ -93,7 +97,11 @@ public final class Workbench {
 
   private record View(String name) implements Place {}
 
+  /** The list of a day. */
   private record Day(LocalDate day) implements Place {}
+
+  /** The calendar, which keeps how much it shows and the date. */
+  private record Calendar() implements Place {}
 
   private record File(Path path) implements Place {}
 
@@ -107,7 +115,7 @@ public final class Workbench {
   }
 
   /** Where the user was before a search, to come back to it. */
-  private record Left(Place place, Place lastList, Filter filter) {}
+  private record Left(Place place, Place lastList, Place lastPage, Filter filter) {}
 
   /** What was found in the files when the first folder was chosen. */
   private record Found() implements Place {}
@@ -130,6 +138,7 @@ public final class Workbench {
   private final OutlinePage outline;
   private final SearchPage search;
   private final DiagnosticsPage diagnostics;
+  private final CalendarPage calendar;
   private final SearchBox searchBox;
   private final MiniMonth month;
   private final SidebarView sidebar;
@@ -141,6 +150,10 @@ public final class Workbench {
   private final BooleanProperty outlined = new SimpleBooleanProperty();
   private final BooleanProperty searching = new SimpleBooleanProperty();
   private final BooleanProperty editing = new SimpleBooleanProperty();
+
+  /** Whether the page has a period before and after. */
+  private final BooleanProperty dated = new SimpleBooleanProperty();
+
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
 
@@ -156,8 +169,11 @@ public final class Workbench {
   private SessionState state;
   private Place place = new Start();
 
-  /** The view or the day that the filters apply to, to come back to it. */
+  /** The list that was shown last, to come back to it. */
   private Place lastList = new Start();
+
+  /** The list or the calendar that the filters apply to, to come back to it. */
+  private Place lastPage = new Start();
 
   private Filter filter = Filter.NONE;
   private Node shown;
@@ -214,6 +230,14 @@ public final class Workbench {
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
     this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
+    this.calendar =
+        new CalendarPage(
+            background,
+            messages,
+            state.today(),
+            () -> LocalDateTime.now(session.clock()),
+            new WriterChanges(session.writer(), () -> state, messages),
+            handler);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -235,7 +259,7 @@ public final class Workbench {
         });
     window.setOnSettingsNotice(() -> go(new Problems()));
     sidebar.setOnChoose(this::choose);
-    month.setOnDay(day -> go(new Day(day)));
+    month.setOnDay(this::goToDay);
     month.monthProperty().addListener((_, _, _) -> markMonth());
 
     Commands commands = window.commands();
@@ -247,15 +271,9 @@ public final class Workbench {
         messages.text("palette.reason.sheet"));
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
-    commands.on(CommandId.SHOW_LIST, () -> go(lastList), ready, noFolder);
-    commands.on(
-        CommandId.GO_TODAY,
-        () -> {
-          month.goTo(state.today());
-          go(new Day(state.today()));
-        },
-        ready,
-        noFolder);
+    commands.on(CommandId.SHOW_LIST, () -> goAndFocus(lastList), ready, noFolder);
+    commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
+    implementCalendar(commands);
     String noOutline = messages.text("palette.reason.no-outline");
     commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
     commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
@@ -356,6 +374,87 @@ public final class Workbench {
   /** Shows the outline of a file. */
   void openFile(Path file) {
     go(new File(file));
+  }
+
+  private void implementCalendar(Commands commands) {
+    String noFolder = messages.text("palette.reason.no-folder");
+    for (Period.Kind kind : Period.Kind.values()) {
+      commands.on(
+          command(kind),
+          () ->
+              leaveNote(() -> {
+                calendar.go(kind, place instanceof Day(LocalDate day) ? day : calendar.date());
+                goAndFocus(new Calendar());
+              }),
+          ready,
+          noFolder);
+    }
+    String noPeriod = messages.text("palette.reason.no-period");
+    commands.on(CommandId.GO_BACK, () -> step(-1), dated, noPeriod);
+    commands.on(CommandId.GO_FORWARD, () -> step(1), dated, noPeriod);
+    calendar.setOnSelection(this::updateSelected);
+    calendar.setOnDate(() -> {
+      if (place instanceof Calendar) {
+        followCalendar();
+      }
+    });
+    calendar.setOnPeriod(this::showPage);
+    calendar.setOnDay(day -> {
+      calendar.go(Period.Kind.DAY, day);
+      goAndFocus(new Calendar());
+    });
+  }
+
+  private static CommandId command(Period.Kind kind) {
+    return switch (kind) {
+      case DAY -> CommandId.SHOW_DAY;
+      case THREE_DAYS -> CommandId.SHOW_THREE_DAYS;
+      case WEEK -> CommandId.SHOW_WEEK;
+      case MONTH -> CommandId.SHOW_MONTH;
+      case YEAR -> CommandId.SHOW_YEAR;
+    };
+  }
+
+  /** Goes to a day in the calendar if it is shown, else to the list of the day. */
+  private void goToDay(LocalDate day) {
+    leaveNote(() -> showDay(day));
+  }
+
+  private void showDay(LocalDate day) {
+    if (place instanceof Calendar) {
+      calendar.go(calendar.kind(), day);
+      go(place);
+    } else {
+      month.goTo(day);
+      go(new Day(day));
+    }
+  }
+
+  private void step(int periods) {
+    if (place instanceof Day(LocalDate day)) {
+      goToDay(day.plusDays(periods));
+    } else {
+      calendar.step(periods);
+      go(place);
+    }
+  }
+
+  private void goAndFocus(Place wanted) {
+    leaveNote(() -> {
+      go(wanted);
+      focusContent();
+    });
+  }
+
+  /** The month of the sidebar and the next window have the date of the calendar. */
+  private void followCalendar() {
+    month.goTo(calendar.date());
+    month.setCurrent(calendar.date());
+    window
+        .shownProperty()
+        .set(
+            Optional.of(
+                new WindowState.ShownCalendar(calendar.kind(), calendar.date(), state.today())));
   }
 
   /** Shows the file of an entry, with the entry selected. */
@@ -461,6 +560,8 @@ public final class Workbench {
   private void toggleDone() {
     if (editing.get()) {
       actions.toggle(selected.get());
+    } else if (shown == calendar.node()) {
+      actions.handle(new RowIntent.ToggleDone(calendar.selectedRows()), list.list());
     } else {
       shownList().toggleSelectedDone();
     }
@@ -468,7 +569,11 @@ public final class Workbench {
 
   /** What a popover about the selection is shown beside. */
   private Node row() {
-    return editing.get() ? notes.node() : shownList().leadRow().orElse(shownList());
+    return editing.get()
+        ? notes.node()
+        : shown == calendar.node()
+            ? calendar.selectedNode()
+            : shownList().leadRow().orElse(shownList());
   }
 
   private void implementDates(Commands commands) {
@@ -516,6 +621,11 @@ public final class Workbench {
     return outline;
   }
 
+  /** The days, the month or the year that are shown, or were last. */
+  public CalendarPage calendar() {
+    return calendar;
+  }
+
   /** The results of the search, or of the last one. */
   public SearchPage search() {
     return search;
@@ -552,7 +662,9 @@ public final class Workbench {
             ? list.list().selectedRows()
             : shown == outline.node()
                 ? outline.outline().selectedRows()
-                : shown == search.node() ? search.list().selectedRows() : List.of();
+                : shown == search.node()
+                    ? search.list().selectedRows()
+                    : shown == calendar.node() ? calendar.selectedRows() : List.of();
     selected.set(rows.stream().map(EntryRow::entry).distinct().toList());
     List<Path> of = selected.get().stream().map(entry -> entry.file().path()).distinct().toList();
     file.set(
@@ -571,6 +683,8 @@ public final class Workbench {
         && sidebarReady
         && (shown == list.node()
                 && list.list().statusProperty().get() == AgendaListView.Status.READY
+            || shown == calendar.node()
+                && calendar.statusProperty().get() == CalendarPage.Status.READY
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }
@@ -578,6 +692,7 @@ public final class Workbench {
   /** Whether something of the window could not be made; the log says what. */
   boolean hasFailed() {
     return failures > 0
+        || calendar.statusProperty().get() == CalendarPage.Status.FAILED
         || Stream.of(list.list(), outline.outline().list(), search.list())
             .anyMatch(view -> view.statusProperty().get() == AgendaListView.Status.FAILED);
   }
@@ -674,13 +789,21 @@ public final class Workbench {
       }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
       if (opening && !keepsNote()) {
+        calendar.go(calendar.kind(), after.today());
         place = after.firstLaunch() ? new Found() : remembered();
         lastList = place instanceof View ? place : new Start();
+        lastPage = place instanceof Calendar ? place : lastList;
         filter = Filter.NONE;
         if (hasNews()) {
           place = new Problems();
         }
         searchWhatWasTyped();
+      }
+      if (!opening
+          && !before.today().equals(after.today())
+          && calendar.date().equals(before.today())) {
+        // A calendar that is on today stays there, as the month does.
+        calendar.go(calendar.kind(), after.today());
       }
       another = takeSaved();
       markMonth();
@@ -711,6 +834,10 @@ public final class Workbench {
     return switch (last.orElse(null)) {
       case WindowState.ShownView(String name) -> new View(name);
       case WindowState.ShownFile(Path path) -> new File(path);
+      case WindowState.ShownCalendar around -> {
+        calendar.go(around.kind(), around.dateOn(state.today()));
+        yield new Calendar();
+      }
       case null -> new Start();
     };
   }
@@ -854,7 +981,7 @@ public final class Workbench {
 
   private void narrow(Filter value) {
     filter = value;
-    go(lastList);
+    go(lastPage);
   }
 
   private void go(Place wanted) {
@@ -941,7 +1068,7 @@ public final class Workbench {
   /** A search looks at every entry: the filters of the sidebar may then narrow it. */
   private void startSearch() {
     if (!(place instanceof Search)) {
-      left = new Left(place, lastList, filter);
+      left = new Left(place, lastList, lastPage, filter);
       filter = Filter.NONE;
       search.start();
     }
@@ -949,9 +1076,10 @@ public final class Workbench {
 
   private void endSearch() {
     if (place instanceof Search) {
-      Left before = left == null ? new Left(new Start(), new Start(), filter) : left;
+      Left before = left == null ? new Left(new Start(), new Start(), new Start(), filter) : left;
       left = null;
       lastList = before.lastList();
+      lastPage = before.lastPage();
       filter = before.filter();
       go(before.place());
     }
@@ -993,6 +1121,8 @@ public final class Workbench {
       notes.editor().requestFocus();
     } else if (shown == diagnostics.node()) {
       diagnostics.panel().requestFocus();
+    } else if (shown == calendar.node()) {
+      calendar.requestFocus();
     } else {
       window.stage().getScene().getRoot().requestFocus();
     }
@@ -1005,6 +1135,9 @@ public final class Workbench {
     if (keepsNote() && !(state.phase() instanceof Ready)) {
       // The files are read again; the text waits for them.
       return;
+    }
+    if (!(place instanceof Calendar)) {
+      calendar.cancel();
     }
     switch (state.phase()) {
       case Starting _ -> {}
@@ -1024,6 +1157,10 @@ public final class Workbench {
         searchBox.show(place instanceof Search(String text) ? text : "");
       }
     }
+    dated.set(
+        state.phase() instanceof Ready
+            && !state.content().files().isEmpty()
+            && (place instanceof Calendar || place instanceof Day));
     mark();
   }
 
@@ -1053,12 +1190,20 @@ public final class Workbench {
                   .orElse(views().getFirst()));
       case Day(LocalDate day) -> {
         lastList = place;
+        lastPage = place;
         list.show(DayView.request(day, filter, state));
         show(filtered(new DateWords(messages, state.today()).title(day)), list.node());
+      }
+      case Calendar _ -> {
+        lastPage = place;
+        calendar.show(filter, state);
+        followCalendar();
+        show(filtered(calendar.title(state.today())), command(calendar.kind()), calendar.node());
       }
       case File(Path path) -> showFile(path);
       case Search(String text) -> {
         lastList = place;
+        lastPage = place;
         search.show(text, filter, state);
         show(filtered(messages.text("search.title")), search.node());
       }
@@ -1081,7 +1226,7 @@ public final class Workbench {
   }
 
   private Place afterProblems() {
-    return state.firstLaunch() ? new Found() : lastList;
+    return state.firstLaunch() ? new Found() : lastPage;
   }
 
   private List<ViewPreferences> views() {
@@ -1091,6 +1236,7 @@ public final class Workbench {
   private void showView(ViewPreferences view) {
     place = new View(view.name());
     lastList = place;
+    lastPage = place;
     window.shownProperty().set(Optional.of(new WindowState.ShownView(view.name())));
     list.show(ListPage.Request.of(view, filter, state));
     show(filtered(ViewNames.of(view, state.preferences(), messages)), list.node());
@@ -1104,7 +1250,7 @@ public final class Workbench {
   private void showFile(Path path) {
     FileSnapshot file = state.content().files().get(path);
     if (file == null) {
-      go(lastList);
+      go(lastPage);
       return;
     }
     window.shownProperty().set(Optional.of(new WindowState.ShownFile(path)));
@@ -1137,6 +1283,7 @@ public final class Workbench {
       switch (place) {
         case View(String name) -> keys.add(new SidebarItem.View(name));
         case Day(LocalDate chosen) -> day = chosen;
+        case Calendar _ -> day = calendar.date();
         case File(Path path) -> {
           for (boolean writable : new boolean[] {true, false}) {
             keys.add(new SidebarItem.OrgFile(path, writable));

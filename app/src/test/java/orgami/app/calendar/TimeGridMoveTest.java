@@ -60,6 +60,7 @@ import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.views.WriterChanges;
 import orgami.app.write.Change;
 import orgami.store.WritePolicy;
 

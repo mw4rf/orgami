@@ -1,0 +1,97 @@
+package orgami.app.calendar;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.calendar.Period.Kind;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+
+class PeriodTest {
+  private static final LocalDate TODAY = LocalDate.of(2024, 2, 29);
+
+  private static Period of(Kind kind, String day) {
+    return Period.of(kind, LocalDate.parse(day), DayOfWeek.MONDAY);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "DAY, 2024-03-06, 2024-03-06, 2024-03-06",
+    "THREE_DAYS, 2024-03-06, 2024-03-06, 2024-03-08",
+    "WEEK, 2024-03-06, 2024-03-04, 2024-03-10",
+    "WEEK, 2024-03-04, 2024-03-04, 2024-03-10",
+    "MONTH, 2024-02-29, 2024-02-01, 2024-02-29",
+    "YEAR, 2024-03-06, 2024-01-01, 2024-12-31"
+  })
+  void aPeriodHasItsDaysAndNoOther(Kind kind, String day, LocalDate first, LocalDate last) {
+    Period period = of(kind, day);
+
+    assertEquals(first, period.first());
+    assertEquals(last, period.last());
+    assertTrue(period.contains(first) && period.contains(last));
+    assertFalse(period.contains(first.minusDays(1)) || period.contains(last.plusDays(1)));
+    assertEquals(last.plusDays(1), period.plus(1).first());
+    assertEquals(first.minusDays(1), period.plus(-1).last());
+  }
+
+  @Test
+  void aWeekBeginsWithTheDayOfThePreferences() {
+    assertEquals(
+        LocalDate.of(2024, 3, 3),
+        Period.of(Kind.WEEK, LocalDate.of(2024, 3, 6), DayOfWeek.SUNDAY).first());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "DAY, 2024-02-29, 1, 2024-03-01",
+    "THREE_DAYS, 2024-02-29, -1, 2024-02-26",
+    "WEEK, 2024-02-29, 1, 2024-03-07",
+    "MONTH, 2024-01-31, 1, 2024-02-29",
+    "MONTH, 2024-03-31, -1, 2024-02-29",
+    "YEAR, 2024-02-29, 1, 2025-02-28"
+  })
+  void theNextPeriodIsEnteredAtTheSamePlace(Kind kind, String day, int by, LocalDate expected) {
+    Period period = of(kind, day);
+    assertEquals(expected, period.plus(by).like(LocalDate.parse(day), period));
+  }
+
+  /** A month shows days of its neighbours, on which the user may be. */
+  @Test
+  void theMonthAfterIsThatOfTheMonthShownAndNotOfTheDay() {
+    Period march = of(Kind.MONTH, "2024-03-10");
+    assertEquals(LocalDate.of(2024, 4, 29), march.plus(1).like(TODAY, march));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = ';',
+      value = {
+        "DAY; 2024-02-29; Today, Thursday 29 February 2024; Aujourd’hui, jeudi 29 février 2024",
+        "THREE_DAYS; 2024-02-28; 28 Feb – 1 Mar 2024; 28 févr. – 1 mars 2024",
+        "THREE_DAYS; 2024-12-30; 30 Dec 2024 – 1 Jan 2025; 30 déc. 2024 – 1 janv. 2025",
+        "WEEK; 2024-03-06; Week 10, March 2024; Semaine 10, mars 2024",
+        "WEEK; 2024-02-29; Week 9, February 2024; Semaine 9, février 2024",
+        "WEEK; 2024-12-30; Week 1, January 2025; Semaine 1, janvier 2025",
+        "MONTH; 2024-03-06; March 2024; Mars 2024",
+        "YEAR; 2024-03-06; 2024; 2024"
+      })
+  void aPeriodHasItsTitle(Kind kind, String day, String english, String french) {
+    assertEquals(english, of(kind, day).title(Messages.load(Language.ENGLISH), TODAY));
+    assertEquals(french, of(kind, day).title(Messages.load(Language.FRENCH), TODAY));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aKindIsFoundByItsWord(Kind kind) {
+    assertEquals(Optional.of(kind), Kind.of(kind.word()));
+    assertEquals(Optional.empty(), Kind.of(kind.name()));
+  }
+}

@@ -9,7 +9,7 @@ import orgami.app.write.SelectedEntry;
  * What a calendar needs from outside to change the dates that it shows, on the JavaFX Application
  * Thread. Behind it is the {@link orgami.app.write.Writer}; a calendar makes no write by itself.
  */
-public interface DateChanges {
+public interface CalendarChanges {
   /**
    * Returns why nothing of an entry can be changed now, in words for the user: its file is
    * read-only, or writes are stopped. Empty if it can. It is asked before a drag starts and when an

@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
@@ -16,11 +18,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 import orgami.app.session.Environment;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
+import orgami.app.shell.WindowState.ShownCalendar;
 import orgami.app.shell.WindowState.ShownFile;
 import orgami.app.shell.WindowState.ShownView;
 import orgami.engine.preferences.PreferencePath;
@@ -54,6 +58,9 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath INSPECTOR_WIDTH = PreferencePath.of("inspector", "width");
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
+  private static final PreferencePath CALENDAR = PreferencePath.of("last", "calendar");
+  private static final PreferencePath DATE = PreferencePath.of("last", "date");
+  private static final PreferencePath CALENDAR_SEEN = PreferencePath.of("last", "seen");
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
 
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
@@ -112,7 +119,7 @@ final class StateFile implements AutoCloseable {
             flag(document, INSPECTOR).orElse(panes.inspectorShown()),
             number(document, INSPECTOR_WIDTH).orElse(panes.inspectorWidth())),
         Set.copyOf(texts(document, GROUPS)),
-        shownFile.or(() -> text(document, VIEW).map(ShownView::new)),
+        calendar(document).or(() -> shownFile).or(() -> text(document, VIEW).map(ShownView::new)),
         texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList());
   }
 
@@ -148,6 +155,21 @@ final class StateFile implements AutoCloseable {
     try {
       return Optional.of(Instant.parse(text));
     } catch (DateTimeParseException e) {
+      return Optional.empty();
+    }
+  }
+
+  private static Optional<Shown> calendar(StateDocument document) {
+    LocalDate seen = date(document, CALENDAR_SEEN).orElse(LocalDate.MIN);
+    return text(document, CALENDAR)
+        .flatMap(Period.Kind::of)
+        .map(kind -> new ShownCalendar(kind, date(document, DATE).orElse(seen), seen));
+  }
+
+  private static Optional<LocalDate> date(StateDocument document, PreferencePath path) {
+    try {
+      return text(document, path).map(LocalDate::parse);
+    } catch (DateTimeException e) {
       return Optional.empty();
     }
   }
@@ -304,6 +326,11 @@ final class StateFile implements AutoCloseable {
       Shown shown = state.shown().get();
       after = set(after, VIEW, shown instanceof ShownView(String name) ? name : "");
       after = set(after, FILE, shown instanceof ShownFile(Path path) ? path.toString() : "");
+      after = set(after, CALENDAR, shown instanceof ShownCalendar last ? last.kind().word() : "");
+      if (shown instanceof ShownCalendar last) {
+        after = set(after, DATE, last.date().toString());
+        after = set(after, CALENDAR_SEEN, last.seen().toString());
+      }
     }
     if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
       after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());

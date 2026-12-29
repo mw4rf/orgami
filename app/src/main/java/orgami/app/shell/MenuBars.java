@@ -81,6 +81,7 @@ final class MenuBars {
                 "menu.view",
                 List.of(
                     CommandId.SHOW_DAY,
+                    CommandId.SHOW_THREE_DAYS,
                     CommandId.SHOW_WEEK,
                     CommandId.SHOW_MONTH,
                     CommandId.SHOW_YEAR,

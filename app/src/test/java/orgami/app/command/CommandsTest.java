@@ -53,7 +53,8 @@ class CommandsTest {
           CommandId.MOVE_DOWN,
           CommandId.PROMOTE,
           CommandId.DEMOTE,
-          CommandId.DELETE_ENTRY);
+          CommandId.DELETE_ENTRY,
+          CommandId.SHOW_THREE_DAYS);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {

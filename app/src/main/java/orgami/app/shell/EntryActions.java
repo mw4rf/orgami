@@ -281,16 +281,16 @@ final class EntryActions {
   }
 
   /**
-   * Opens the editor of a planned date in the inspector, else beside a row.
+   * Opens the editor of a planned date in the inspector, else where the entries are shown.
    *
-   * @param row where the keyboard is
+   * @param shown the row where the keyboard is, or the entry in a calendar
    */
-  void editDate(List<EntryInfo> entries, PlanningKeyword which, Node row) {
+  void editDate(List<EntryInfo> entries, PlanningKeyword which, Node shown) {
     Node place =
         Optional.of(entries)
             .filter(one -> one.size() == 1 && inspector.isShowing(one.getFirst()))
             .flatMap(_ -> inspector.dateField(which))
-            .orElse(row);
+            .orElse(shown);
     editDate(entries, new DateEditor.Planned(which), place);
   }
 

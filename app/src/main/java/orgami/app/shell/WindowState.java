@@ -1,10 +1,12 @@
 package orgami.app.shell;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javafx.geometry.Rectangle2D;
+import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 
@@ -51,6 +53,18 @@ public record WindowState(
 
   /** The outline of a file. */
   public record ShownFile(Path path) implements Shown {}
+
+  /**
+   * The calendar around a date.
+   *
+   * @param seen the day on which it was shown
+   */
+  public record ShownCalendar(Period.Kind kind, LocalDate date, LocalDate seen) implements Shown {
+    /** The user goes on where they were on the same day; on another one they start with today. */
+    LocalDate dateOn(LocalDate today) {
+      return seen.equals(today) ? date : today;
+    }
+  }
 
   /**
    * Returns the state for screens that may have changed: a window out of sight is lost, and one

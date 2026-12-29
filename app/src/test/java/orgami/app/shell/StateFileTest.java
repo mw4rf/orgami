@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -9,15 +10,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javafx.geometry.Rectangle2D;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 import orgami.app.shell.WindowState.Position;
+import orgami.app.shell.WindowState.Shown;
+import orgami.app.shell.WindowState.ShownCalendar;
 import orgami.app.shell.WindowState.ShownFile;
 import orgami.app.shell.WindowState.ShownView;
 
@@ -79,6 +86,51 @@ class StateFileTest {
     assertEquals(onFile, open(NEVER).read());
   }
 
+  private static WindowState showing(Shown shown) {
+    return new WindowState(
+        STATE.width(),
+        STATE.height(),
+        STATE.position(),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        Optional.of(shown),
+        STATE.captured());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void theCalendarIsRememberedWithItsDate(Period.Kind kind) {
+    LocalDate seen = LocalDate.of(2024, 2, 29);
+    WindowState state = showing(new ShownCalendar(kind, LocalDate.of(2024, 3, 8), seen));
+    save(STATE);
+    save(state);
+    assertEquals(state, open(NEVER).read());
+
+    // What is shown next takes its place.
+    save(STATE);
+    assertEquals(STATE, open(NEVER).read());
+  }
+
+  @Test
+  void aCalendarIsOnItsDateForTheRestOfTheDay() {
+    LocalDate seen = LocalDate.of(2024, 2, 29);
+    ShownCalendar shown = new ShownCalendar(Period.Kind.WEEK, LocalDate.of(2024, 3, 8), seen);
+    assertEquals(LocalDate.of(2024, 3, 8), shown.dateOn(seen));
+    assertEquals(LocalDate.of(2024, 3, 1), shown.dateOn(LocalDate.of(2024, 3, 1)));
+  }
+
+  @Test
+  void aCalendarWithoutADateIsOnToday() throws IOException {
+    write("[last]\nview = \"\"\ncalendar = \"week\"\ndate = \"2024-02-31\"\nseen = 7\n");
+    ShownCalendar shown =
+        assertInstanceOf(ShownCalendar.class, open(NEVER).read().shown().orElseThrow());
+    assertEquals(LocalDate.of(2024, 3, 1), shown.dateOn(LocalDate.of(2024, 3, 1)));
+
+    write("[last]\nview = \"Waiting\"\ncalendar = \"fortnight\"\n");
+    assertEquals(Optional.of(new ShownView("Waiting")), open(NEVER).read().shown());
+  }
+
   @Test
   void theInstantOfTheRemindersIsKeptBesideTheWindow() throws IOException {
     Instant seen = Instant.parse("2026-12-02T09:30:00Z");
@@ -115,6 +167,20 @@ class StateFileTest {
     assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
     write("[reminders]\nseen = 3\n");
     assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
+  }
+
+  @Test
+  void theCalendarAndTheRemindersAreKeptBesideEachOther() {
+    Instant told = Instant.parse("2026-12-02T09:30:00Z");
+    LocalDate seen = LocalDate.of(2024, 2, 29);
+    WindowState state =
+        showing(new ShownCalendar(Period.Kind.MONTH, LocalDate.of(2024, 3, 8), seen));
+    try (StateFile opened = open(NEVER)) {
+      opened.save(state);
+      opened.lastSeen().save(Optional.of(told));
+    }
+    assertEquals(state, open(NEVER).read());
+    assertEquals(Optional.of(told), open(NEVER).lastSeen().read());
   }
 
   @Test

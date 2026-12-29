@@ -106,8 +106,9 @@ final class WindowHeader extends HBox {
     return search;
   }
 
-  /** Marks the button of the kind of view that the content shows. */
-  void select(CommandId view) {
+  /** Marks the button of the kind of view that the content shows; three days are a kind of day. */
+  void select(CommandId kind) {
+    CommandId view = kind == CommandId.SHOW_THREE_DAYS ? CommandId.SHOW_DAY : kind;
     for (Node node : switcher.getChildren()) {
       ToggleButton button = (ToggleButton) node;
       button.setSelected(button.getUserData() == view);

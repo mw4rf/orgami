@@ -119,7 +119,7 @@ final class DateGestures {
   /** Draws again what depends on this. */
   private Runnable changed = () -> {};
 
-  private Optional<DateChanges> changes = Optional.empty();
+  private Optional<CalendarChanges> changes = Optional.empty();
   private TimeGridModel model = TimeGridModel.EMPTY;
   private DateWords words;
   private Hold hold;
@@ -132,7 +132,7 @@ final class DateGestures {
     this.words = new DateWords(messages, model.today());
   }
 
-  void setChanges(DateChanges value) {
+  void setChanges(CalendarChanges value) {
     changes = Optional.of(value);
   }
 
@@ -167,7 +167,7 @@ final class DateGestures {
     return changes.flatMap(outside -> obstacle(new MovableDate(item), item, outside));
   }
 
-  private Optional<String> obstacle(MovableDate date, GridItem item, DateChanges outside) {
+  private Optional<String> obstacle(MovableDate date, GridItem item, CalendarChanges outside) {
     return outside
         .obstacle(date.entry())
         .or(() ->
@@ -366,9 +366,9 @@ final class DateGestures {
             move.date.change(move.from, move.to),
             result -> {
               switch (result) {
-                case DateChanges.Result.Written _ -> writing.written = true;
-                case DateChanges.Result.Nothing _ -> writings.remove(writing);
-                case DateChanges.Result.Refused(String text) -> {
+                case CalendarChanges.Result.Written _ -> writing.written = true;
+                case CalendarChanges.Result.Nothing _ -> writings.remove(writing);
+                case CalendarChanges.Result.Refused(String text) -> {
                   writings.remove(writing);
                   refuse(text);
                 }
