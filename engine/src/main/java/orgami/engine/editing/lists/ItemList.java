@@ -406,9 +406,20 @@ final class ItemList {
   }
 
   /**
+   * Returns whether there is text between the end of the list and a line under it, which {@link
+   * #insert} takes for blank: that is so on the last line of a drawer around the list if a line of
+   * the last item looks like the start of another one (oracle {@code edit-list-insert-drawer-end}).
+   */
+  boolean hasTextAfter(int place) {
+    int end = end(itemHolding(place));
+    return end < place && !text.text(end, text.lineEnd(place)).isBlank();
+  }
+
+  /**
    * Adds an item to the text and to the list, as {@code org-list-insert-item}: before the item of
    * the place if that is not after the bullet, else after it, with the text that follows the place.
    *
+   * @param place not in a text after the list: {@link #hasTextAfter}
    * @param after the text after the bullet, before the one that is taken along
    * @return the start of the new item
    */
@@ -462,6 +473,9 @@ final class ItemList {
     items.add(
         new Item(start, column, bullet, null, box ? ' ' : ItemLine.NO_BOX, false, start + size));
     items.sort(Comparator.comparingInt(Item::start));
+    // Without a final newline the blanks taken away above leave less than an item was thought to
+    // have: it ends with the text (oracle edit-list-insert-blank-line-last-one-space).
+    items.replaceAll(one -> one.at(one.start(), Math.min(one.end(), text.length())));
     written = List.copyOf(items);
     if (before) {
       return start;

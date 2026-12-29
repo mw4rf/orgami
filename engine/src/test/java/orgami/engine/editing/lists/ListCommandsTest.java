@@ -106,6 +106,30 @@ class ListCommandsTest {
     check("down", "- O|ne\n- Two", "- Two\n- O|ne");
   }
 
+  /** Under a list a last line of blanks gives what it gives with a newline after it. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "- One\n ",
+        "- One\n\n\t",
+        "- [X] One [/]\n  - [X] Two\n   ",
+        "* Head [/]\n1) [ ] One\n2) [X] Two\n\n  ",
+        "- One :: text\n  1. Two\n\n     3. Three\n ",
+      })
+  void aLastLineOfBlanks(String text) {
+    for (int caret = 0; caret <= text.length(); caret++) {
+      for (String command : List.of("insert", "insert box")) {
+        ListInput without = ListEditing.input(text, caret, Preferences.DEFAULTS);
+        ListInput with = ListEditing.input(text + "\n", caret, Preferences.DEFAULTS);
+        ListResult result = COMMANDS.get(command).apply(without);
+        ListResult expected = COMMANDS.get(command).apply(with);
+        String name = command + " at " + caret;
+        assertEquals(after(with, expected), after(without, result) + "\n", name);
+        assertEquals(ListEditing.caret(with, expected), ListEditing.caret(without, result), name);
+      }
+    }
+  }
+
   /** Where the endings are mixed, a line keeps its own and a new one has the plain one. */
   @Test
   void mixedEndings() {

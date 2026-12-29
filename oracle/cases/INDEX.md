@@ -1822,6 +1822,33 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-list-insert-blank-always` | M8-T09 | org-meta-return: blank_before_new_entry = always. |
 | `edit-list-insert-blank-line-after` | M8-T09 | org-meta-return: On the blank line after the list. |
 | `edit-list-insert-blank-line-end` | M8-T09 | org-meta-return: On the blank line at the end of the entry. |
+| `edit-list-insert-blank-line-last-one-space` | M8-T09 | org-meta-return: One space on the last line, which has no newline. |
+| `edit-list-insert-blank-line-last-one-space-newline` | M8-T09 | org-meta-return: One space on the last line, which has a newline. |
+| `edit-list-insert-blank-line-last-one-space-start` | M8-T09 | org-meta-return: The same without a newline, the caret before the space. |
+| `edit-list-insert-blank-line-last-spaces` | M8-T09 | org-meta-return: Three spaces on the last line, which has no newline. |
+| `edit-list-insert-blank-line-last-spaces-newline` | M8-T09 | org-meta-return: Three spaces on the last line, which has a newline. |
+| `edit-list-insert-blank-line-last-spaces-inside` | M8-T09 | org-meta-return: The same without a newline, the caret between the spaces. |
+| `edit-list-insert-blank-line-last-tab` | M8-T09 | org-meta-return: A tab on the last line, which has no newline. |
+| `edit-list-insert-blank-line-last-tab-newline` | M8-T09 | org-meta-return: A tab on the last line, which has a newline. |
+| `edit-list-insert-blank-line-last-line-above` | M8-T09 | org-meta-return: A blank line and a space, without a newline. |
+| `edit-list-insert-blank-line-last-line-above-newline` | M8-T09 | org-meta-return: A blank line and a space, with a newline. |
+| `edit-list-insert-blank-line-last-on-line-above` | M8-T09 | org-meta-return: On the blank line above the last one, which has no newline. |
+| `edit-list-insert-blank-line-last-numbers` | M8-T09 | org-meta-return: Numbered items, without a newline. |
+| `edit-list-insert-blank-line-last-term` | M8-T09 | org-meta-return: A description list, without a newline. |
+| `edit-list-insert-drawer-end` | M8-T09 | org-meta-return: On the line that ends the drawer around the list, below a line like the start of another drawer: Emacs deletes text, then fails. |
+| `edit-list-insert-drawer-end-last` | M8-T09 | org-meta-return: The same on the last line, which has no newline. |
+| `edit-list-insert-blank-line-last-empty` | M8-T09 | org-meta-return: An item without text, without a newline. |
+| `edit-list-insert-blank-line-last-empty-newline` | M8-T09 | org-meta-return: An item without text, with a newline. |
+| `edit-list-insert-blank-line-last-child` | M8-T09 | org-meta-return: Under a child, without a newline. |
+| `edit-list-insert-blank-line-last-child-newline` | M8-T09 | org-meta-return: Under a child, with a newline. |
+| `edit-list-insert-blank-line-last-child-deep` | M8-T09 | org-meta-return: Under a child, more blanks than its text, without a newline. |
+| `edit-list-insert-blank-line-last-apart` | M8-T09 | org-meta-return: Items with a blank line between them, without a newline. |
+| `edit-list-insert-blank-line-last-no-blanks` | M8-T09 | org-meta-return: The empty line at the end of the file. |
+| `edit-list-insert-blank-line-last-box` | M8-T09 | org-insert-todo-heading: With a box, one space, without a newline. |
+| `edit-list-insert-blank-line-last-box-newline` | M8-T09 | org-insert-todo-heading: With a box, one space, with a newline. |
+| `edit-list-insert-blank-line-last-box-spaces` | M8-T09 | org-insert-todo-heading: With a box, three spaces, without a newline. |
+| `edit-list-insert-blank-line-last-box-tab` | M8-T09 | org-insert-todo-heading: With a box, a tab, without a newline. |
+| `edit-list-insert-blank-line-last-box-cookie` | M8-T09 | org-insert-todo-heading: With a box and a cookie above, without a newline. |
 | `edit-list-insert-blank-line-between` | M8-T09 | org-meta-return: On a blank line between two items. |
 | `edit-list-insert-tabs` | M8-T09 | org-meta-return: At eight columns, Emacs indents with a tab. |
 | `edit-list-insert-tab-kept` | M8-T09 | org-meta-return: An item that is indented by a tab. |

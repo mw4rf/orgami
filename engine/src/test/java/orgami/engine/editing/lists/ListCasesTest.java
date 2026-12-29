@@ -40,11 +40,17 @@ class ListCasesTest {
           Map.entry("move-up-first-child", ByCommand.NO_ITEM_ABOVE),
           Map.entry("toggle-ordered", new ByOperation(Refusal.EARLIER_BOX_UNCHECKED)),
           // Emacs writes these.
+          Map.entry("insert-drawer-end", new ByOperation(Refusal.UNUSUAL_LIST)),
+          Map.entry("insert-drawer-end-last", new ByOperation(Refusal.UNUSUAL_LIST)),
           Map.entry("insert-box-children-shift", ByCommand.CHILDREN_MISPLACED),
           Map.entry("outdent-tree-stars", ByCommand.TEXT_READ_DIFFERENTLY));
 
   private static final Set<String> WRITTEN_BY_EMACS =
-      Set.of("insert-box-children-shift", "outdent-tree-stars");
+      Set.of(
+          "insert-box-children-shift",
+          "insert-drawer-end",
+          "insert-drawer-end-last",
+          "outdent-tree-stars");
 
   /**
    * Where the operation F18 does not write what Emacs does: it leaves the text after the children
@@ -87,10 +93,16 @@ class ListCasesTest {
     }
     UnaryOperator<String> form = form(run.form());
     int headline = run.form() == Form.WITHOUT_HEADLINE ? "* Walk\n".length() : 0;
-    String emacs = marked(one.expected(), one.expectedCaret());
+    String emacs = marked(asInBuffer(one), one.expectedCaret());
     String expected =
         form.apply(AS_THE_OPERATION.getOrDefault(name(one), emacs).substring(headline));
     assertEquals(expected, marked(after(input, result), caret(input, result)));
+  }
+
+  /** Emacs adds a final newline when it saves a text without one; the command does not. */
+  private static String asInBuffer(ListEditorCase one) {
+    String saved = one.expected();
+    return one.input().endsWith("\n") ? saved : saved.substring(0, saved.length() - 1);
   }
 
   private static ListInput input(Run run) {
@@ -114,7 +126,8 @@ class ListCasesTest {
 
   private static ListResult run(ListEditorCase one, ListInput input) {
     return switch (one.command()) {
-      case "org-meta-return" -> ListCommands.insertItem(input, false);
+      // Where Emacs fails after it has written, the case catches the error of M-RET.
+      case "org-meta-return", "eval-expression" -> ListCommands.insertItem(input, false);
       case "org-insert-todo-heading" -> ListCommands.insertItem(input, true);
       case "org-indent-item" -> ListCommands.indentItem(input);
       case "org-outdent-item" -> ListCommands.outdentItem(input);

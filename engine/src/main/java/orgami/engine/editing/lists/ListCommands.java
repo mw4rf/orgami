@@ -81,6 +81,9 @@ public final class ListCommands {
     if (ItemLine.of(line).isTimer(line)) {
       return Optional.of(ByCommand.TIMER_LIST);
     }
+    if (list.hasTextAfter(text.caret())) {
+      return Optional.of(new ByOperation(Refusal.UNUSUAL_LIST));
+    }
     boolean terms = list.isDescriptive(list.itemAt(around.getAsInt()));
     int start =
         list.insert(
