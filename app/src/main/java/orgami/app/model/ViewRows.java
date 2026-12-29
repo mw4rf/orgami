@@ -358,12 +358,15 @@ public final class ViewRows {
               : relative;
     }
     String full = words.full(day);
+    String description =
+        messages.text(
+            key, whole.map(time -> messages.text("date.with-time", full, time)).orElse(full));
     return new DateMark(
         kind,
         tone,
         text,
-        messages.text(
-            key, whole.map(time -> messages.text("date.with-time", full, time)).orElse(full)));
+        // Its colour says it to the eye.
+        tone == DateMark.Tone.OVERDUE ? messages.text("date.overdue", description) : description);
   }
 
   private DateMark.Tone tone(DateMark.Kind kind, LocalDate day, EntryInfo entry) {

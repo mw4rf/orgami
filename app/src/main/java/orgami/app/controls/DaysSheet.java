@@ -85,11 +85,11 @@ public final class DaysSheet extends VBox {
   }
 
   private TextField field(Optional<LocalDate> day) {
-    TextField field =
-        new TextField(
-            day.filter(some -> !some.equals(LocalDate.MIN) && !some.equals(LocalDate.MAX))
-                .map(LocalDate::toString)
-                .orElse(""));
+    TextField field = new SpokenField();
+    field.setText(
+        day.filter(some -> !some.equals(LocalDate.MIN) && !some.equals(LocalDate.MAX))
+            .map(LocalDate::toString)
+            .orElse(""));
     field.setPromptText(messages.text("period.sheet.example"));
     field.textProperty().addListener((_, _, _) -> explain());
     return field;

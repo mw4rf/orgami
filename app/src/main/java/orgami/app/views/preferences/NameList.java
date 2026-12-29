@@ -12,6 +12,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 
 /**
@@ -30,7 +31,7 @@ final class NameList implements Section {
   /** Names that the user has added and that have no setting yet. */
   private final Set<String> added = new LinkedHashSet<>();
 
-  private final TextField newName = new TextField();
+  private final TextField newName = new SpokenField();
   private Form form;
   private boolean updating;
 

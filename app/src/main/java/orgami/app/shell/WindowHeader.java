@@ -19,6 +19,7 @@ import javafx.scene.layout.Region;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 import orgami.app.theme.Icon;
 
@@ -41,7 +42,7 @@ final class WindowHeader extends HBox {
   private final Commands commands;
   private final Label title = new Label();
   private final HBox switcher = new HBox();
-  private final TextField search = new TextField();
+  private final TextField search = new SpokenField();
 
   WindowHeader(Commands commands, Messages messages) {
     this.commands = commands;

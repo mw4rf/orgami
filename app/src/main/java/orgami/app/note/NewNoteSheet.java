@@ -12,6 +12,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 
 /** Asks for the title of a new note, and for its folder if there are several. */
@@ -29,7 +30,7 @@ public final class NewNoteSheet extends VBox {
     }
   }
 
-  private final TextField title = new TextField();
+  private final TextField title = new SpokenField();
   private final ComboBox<String> folder = new ComboBox<>();
   private Consumer<Optional<Wanted>> answer;
 

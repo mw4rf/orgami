@@ -17,6 +17,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 import orgami.engine.links.LinkCompletion.Candidate;
 
@@ -70,8 +71,8 @@ public final class LinkSheet extends VBox {
 
   private final Messages messages;
   private final Search search;
-  private final TextField field = new TextField();
-  private final TextField shown = new TextField();
+  private final TextField field = new SpokenField();
+  private final TextField shown = new SpokenField();
   private final ListView<Row> list = new ListView<>();
   private final Label none = new Label();
   private Consumer<Optional<Choice>> answer;

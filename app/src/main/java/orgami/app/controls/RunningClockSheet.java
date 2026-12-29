@@ -32,7 +32,7 @@ public final class RunningClockSheet extends VBox {
   private final Supplier<LocalDateTime> now;
   private final Button stop;
   private final Button discard;
-  private final TextField time = new TextField();
+  private final TextField time = new SpokenField();
   private final Button stopThen;
   private final Label remark = new Label();
   private final boolean future;

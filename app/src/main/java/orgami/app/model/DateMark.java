@@ -18,6 +18,11 @@ public record DateMark(
     this(kind, tone, text, description, Optional.empty());
   }
 
+  /** Says the whole of it, and what is shown unless that is in it. */
+  public String spoken() {
+    return description.contains(text) ? description : description + ", " + text;
+  }
+
   /** Which date it is. Each kind has its place in a row. */
   public enum Kind {
     SCHEDULED,

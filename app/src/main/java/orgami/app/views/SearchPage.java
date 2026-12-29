@@ -24,6 +24,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.MessagePane;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
@@ -55,7 +56,7 @@ public final class SearchPage {
   private final MenuButton grouping = new MenuButton();
   private final ToggleGroup groups = new ToggleGroup();
   private final HBox bar;
-  private final TextField name = new TextField();
+  private final TextField name = new SpokenField();
   private final Label saveProblem = new Label();
   private final HBox saving;
   private final Node help;
@@ -288,6 +289,7 @@ public final class SearchPage {
   private void showGroup() {
     groups.getToggles().forEach(item -> item.setSelected(item.getUserData() == group));
     grouping.setText(messages.text("search.group", messages.text("search.group." + group.word())));
+    grouping.setAccessibleText(grouping.getText());
   }
 
   private void stale(boolean value) {

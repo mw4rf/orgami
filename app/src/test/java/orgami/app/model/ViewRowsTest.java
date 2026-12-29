@@ -271,6 +271,11 @@ class ViewRowsTest {
     assertEquals(
         "Scheduled Wednesday 2 December 2026 14:00–15:00",
         shown.get(3).date(Kind.SCHEDULED).orElseThrow().description());
+    assertEquals(
+        List.of("Deadline Monday 30 November 2026, overdue", "Deadline Monday 30 November 2026"),
+        List.of(
+            shown.get(0).date(Kind.DEADLINE).orElseThrow().description(),
+            shown.get(4).date(Kind.DEADLINE).orElseThrow().description()));
   }
 
   @Test

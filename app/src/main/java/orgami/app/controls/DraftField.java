@@ -20,7 +20,7 @@ public final class DraftField extends VBox {
   private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
   private static final PseudoClass WAITING = PseudoClass.getPseudoClass("waiting");
 
-  private final TextField field = new TextField();
+  private final TextField field = new SpokenField();
   private final Label problem = new Label();
   private final Messages messages;
   private final Function<String, Optional<String>> check;

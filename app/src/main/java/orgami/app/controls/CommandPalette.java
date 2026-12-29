@@ -34,7 +34,7 @@ public final class CommandPalette extends StackPane {
   private static final int ROWS = 10;
 
   private final StackPane overlay;
-  private final TextField field = new TextField();
+  private final TextField field = new SpokenField();
   private final ListView<PaletteItem> list = new ListView<>();
   private final ChangeListener<Node> focus = (_, _, owner) -> focusMoved(owner);
 

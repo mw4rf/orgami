@@ -30,6 +30,8 @@ import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.DraftField;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.PropertyEditor;
+import orgami.app.controls.SpokenArea;
+import orgami.app.controls.SpokenField;
 import orgami.app.controls.TagPill;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
@@ -469,13 +471,13 @@ public final class InspectorPane extends StackPane {
     private final StackPane backlinks = new StackPane();
     private final VBox log = new VBox();
     private final Button addNote = new Button(messages.text("inspector.log.add"));
-    private final TextField identifier = new TextField();
+    private final TextField identifier = new SpokenField();
     private final Node identifierRow = row(messages.text("inspector.id"), identifier);
     private final Label category = value();
     private final Label file = value();
     private final Label path = value();
     private final Node pathRow = row(messages.text("inspector.path"), path);
-    private final TextArea source = new TextArea();
+    private final TextArea source = new SpokenArea();
     private final Button showSource = new Button();
     private final Button openSource = new Button(messages.text("inspector.source.open"));
 
@@ -695,7 +697,7 @@ public final class InspectorPane extends StackPane {
     }
 
     private void askName() {
-      TextField name = new TextField();
+      TextField name = new SpokenField();
       name.setPromptText(messages.text("inspector.property.name"));
       name.setAccessibleText(messages.text("inspector.property.name"));
       name.getStyleClass().add("property-name-field");
@@ -756,7 +758,7 @@ public final class InspectorPane extends StackPane {
     private void showDate(Button button, String name, Optional<DateMark> mark, boolean writable) {
       button.setText(date(mark));
       button.setAccessibleText(
-          mark.map(DateMark::description)
+          mark.map(DateMark::spoken)
               .orElseGet(() -> messages.text(name) + ", " + messages.text("inspector.none")));
       button.setDisable(!writable);
     }

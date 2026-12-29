@@ -9,11 +9,12 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 
 /** Asks for the name of a new drawer. Enter takes it, Escape gives up. */
 public final class DrawerSheet extends VBox {
-  private final TextField name = new TextField();
+  private final TextField name = new SpokenField();
   private Consumer<Optional<String>> answer;
 
   /**

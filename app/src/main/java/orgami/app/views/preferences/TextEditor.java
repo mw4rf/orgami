@@ -17,6 +17,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
+import orgami.app.controls.SpokenArea;
+import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 
 /**
@@ -128,11 +130,11 @@ final class TextEditor extends FieldEditor {
 
   static TextEditor field(Function<Object, String> text, Function<String, Object> value) {
     return new TextEditor(
-        new TextField(), new Notation(text, value, shown -> !has(shown, "\n", "\r")), 1);
+        new SpokenField(), new Notation(text, value, shown -> !has(shown, "\n", "\r")), 1);
   }
 
   private static TextEditor area(int minRows, Notation notation) {
-    return new TextEditor(new TextArea(), notation, minRows);
+    return new TextEditor(new SpokenArea(), notation, minRows);
   }
 
   private static String joined(Object list, String separator) {

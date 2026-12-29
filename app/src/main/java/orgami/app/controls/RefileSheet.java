@@ -34,7 +34,7 @@ public final class RefileSheet extends VBox {
   private final List<CapturePlace> recent;
   private final Set<CapturePlace> known;
   private final Messages messages;
-  private final TextField field = new TextField();
+  private final TextField field = new SpokenField();
   private final ListView<Target> list = new ListView<>();
   private Consumer<Optional<Target>> answer;
 

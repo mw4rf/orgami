@@ -24,6 +24,7 @@ import javafx.scene.layout.VBox;
 import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.PropertyEditor;
+import orgami.app.controls.SpokenField;
 import orgami.app.controls.TagPill;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
@@ -280,7 +281,7 @@ final class SeveralForm extends ScrollPane {
     button.setAccessibleText(
         messages.text(name)
             + ", "
-            + (date.common() ? date.value().map(DateMark::description).orElse(none) : differ));
+            + (date.common() ? date.value().map(DateMark::spoken).orElse(none) : differ));
     button.setDisable(!enabled);
   }
 
@@ -293,7 +294,7 @@ final class SeveralForm extends ScrollPane {
   private final class Tags extends VBox {
     private final FlowPane pills = new FlowPane();
     private final ChoiceButton offer = new ChoiceButton(messages.text("inspector.tags.add"));
-    private final TextField typed = new TextField();
+    private final TextField typed = new SpokenField();
     private final Label wrong = label("field-problem");
     private final Button addTyped = button("inspector.several.tags.add", () -> commit(false));
     private final Button replace = button("inspector.several.tags.replace", () -> commit(true));
@@ -490,7 +491,7 @@ final class SeveralForm extends ScrollPane {
   }
 
   private void askName() {
-    TextField name = new TextField();
+    TextField name = new SpokenField();
     name.setPromptText(messages.text("inspector.property.name"));
     name.setAccessibleText(messages.text("inspector.property.name"));
     name.getStyleClass().add("property-name-field");

@@ -42,7 +42,7 @@ public final class PlaceChooser extends VBox {
   }
 
   private final Button button = new Button();
-  private final TextField field = new TextField();
+  private final TextField field = new SpokenField();
   private final ListView<Row> list = new ListView<>();
   private final VBox panel = new VBox(field, list);
   private final Function<String, List<Row>> rows;

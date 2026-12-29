@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
+import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -42,6 +43,7 @@ public final class MiniMonth extends VBox {
 
   private final Messages messages;
   private final Label title = new Label();
+  private final Button previous;
   private final Days days = new Days();
   private final ReadOnlyObjectWrapper<YearMonth> month = new ReadOnlyObjectWrapper<>(this, "month");
   private Consumer<LocalDate> onDay = day -> {};
@@ -62,8 +64,8 @@ public final class MiniMonth extends VBox {
     title.setMaxWidth(Double.MAX_VALUE);
     title.setMinWidth(0);
     HBox.setHgrow(title, Priority.ALWAYS);
-    HBox header =
-        new HBox(title, step("month.previous", Icon.BACK, -1), step("month.next", Icon.FORWARD, 1));
+    previous = step("month.previous", Icon.BACK, -1);
+    HBox header = new HBox(title, previous, step("month.next", Icon.FORWARD, 1));
     header.getStyleClass().add("month-header");
     getChildren().addAll(header, days);
     show();
@@ -151,12 +153,19 @@ public final class MiniMonth extends VBox {
     }
     LocalDate day = first();
     for (Day cell : days.cells) {
-      cell.show(day);
+      cell.show(day, name(words.full(day), day));
       day = day.plusDays(1);
     }
-    String name = words.title(cursor);
-    days.setAccessibleText(
-        marked.contains(cursor) ? messages.text("month.day-with-entries", name) : name);
+    days.setAccessibleText(name(words.title(cursor), cursor));
+  }
+
+  private String name(String day, LocalDate date) {
+    return marked.contains(date) ? messages.text("month.day-with-entries", day) : day;
+  }
+
+  /** The first of what the Tab key reaches. */
+  Node firstStop() {
+    return previous;
   }
 
   /** One day. */
@@ -167,19 +176,32 @@ public final class MiniMonth extends VBox {
 
     Day() {
       getStyleClass().add("month-day");
+      setAccessibleRole(AccessibleRole.BUTTON);
       number.getStyleClass().add("day-number");
       dot.getStyleClass().add("day-dot");
       dot.setManaged(false);
       getChildren().addAll(number, dot);
-      setOnMouseClicked(_ -> {
-        days.requestFocus();
-        move(day);
-        onDay.accept(day);
-      });
+      setOnMouseClicked(_ -> choose());
     }
 
-    void show(LocalDate value) {
+    private void choose() {
+      days.requestFocus();
+      move(day);
+      onDay.accept(day);
+    }
+
+    @Override
+    public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
+      if (action == AccessibleAction.FIRE) {
+        choose();
+      } else {
+        super.executeAccessibleAction(action, parameters);
+      }
+    }
+
+    void show(LocalDate value, String name) {
       day = value;
+      setAccessibleText(name);
       number.setText(Integer.toString(value.getDayOfMonth()));
       dot.setVisible(marked.contains(value));
       pseudoClassStateChanged(TODAY, value.equals(today));
