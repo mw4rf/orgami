@@ -11,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +19,8 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.CheckMenuItem;
@@ -775,6 +778,55 @@ class ReportActionsTest {
     assertFalse(Files.exists(file));
     session.writer().release();
     assertEquals("Report exported: out.csv", export(file, false));
+  }
+
+  /** Every file below the directory of the test, by its path. */
+  private Map<Path, String> everything() {
+    try (Stream<Path> all = Files.walk(directory)) {
+      return all.filter(Files::isRegularFile)
+          .filter(file -> !file.startsWith(files.data()))
+          .collect(Collectors.toMap(file -> file, file -> HexFormat.of().formatHex(bytes(file))));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /** The list stays in sight with the preferences that were valid, and so do its commands. */
+  @Test
+  void nothingIsWrittenOncePreferencesHaveBecomeInvalid() {
+    withViews("");
+    open();
+    choose("Costs");
+    files.preferences(preferences("") + "[safety]\ndry_run = 3\n");
+    session.refresh();
+    TestWorkspace.await(session, SessionState::hasInvalidPreferences);
+    Map<Path, String> before = everything();
+
+    assertEquals(
+        "Report not exported: the preferences have an error",
+        export(directory.resolve("out.csv"), false));
+    assertEquals("Nothing is written until the error is corrected.", refusals().getFirst().text());
+    assertEquals(before, everything());
+  }
+
+  /**
+   * Preferences that cannot be read are not known to be wrong, but they may ask for a dry run. The
+   * window has no view of the user then: the session is asked.
+   */
+  @Test
+  void aSessionThatDoesNotWriteExportsNothing() throws IOException {
+    files.write("a.org", ORG);
+    Files.createDirectories(files.preferencesFile());
+    session = files.session(Optional.of(files.root()));
+    session.start();
+    SessionState state = TestWorkspace.await(session, reached -> reached.phase() instanceof Ready);
+    assertFalse(state.hasInvalidPreferences());
+    Map<Path, String> before = everything();
+
+    assertEquals(
+        new ReportOutcome.NotStarted(ReportOutcome.Reason.INVALID_PREFERENCES),
+        ask(directory.resolve("out.csv")));
+    assertEquals(before, everything());
   }
 
   @Test
