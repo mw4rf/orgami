@@ -288,12 +288,43 @@ unescaped `* ` at the start of a line inside a block or a drawer is a headline f
 the block is cut in two (`cut-hostile-block`, `move-subtree-down-hostile-block`): orgami
 reads it the same way.
 
+Rules read from the cases (M4-T09). When no level changes, the tags of the entry are still
+realigned, those of its children are not (`refile-same-level-tags`); this holds for an entry
+that already is in its place (`refile-to-own-parent-already-last-tags`), and one that skips
+a level under its parent comes to the level of a child
+(`refile-to-own-parent-skipped-level`). A move past more siblings than there are is refused
+whole (`move-subtree-down-prefix-too-far`). `#+STARTUP:` words about levels and refile
+records count in the file the entry goes to, not in the one it leaves
+(`refile-file-odd-levels`, `refile-file-log-startup`, `refile-file-log-startup-source`), and
+win over the setting (`refile-log-time-startup-none`). The record goes to the drawer named
+by the entry's own `LOG_INTO_DRAWER`, else by that of the new parent
+(`refile-log-time-drawer-own`, `refile-log-time-drawer-inherited`). A cancelled note leaves
+no record, and the entry is refiled (`refile-log-note-cancelled`). With `adapt_indentation`,
+several levels are passed one at a time, and the text stops where a line has no blank left
+to lose (`refile-adapt-indentation-shallower`).
+
+As built: `MoveSubtree` (`move-subtree`), `Refile` within a file, and across two files the
+pair `RefileAdd`, then `RefileRemove`, which holds the text that was added and refuses if
+the entry or anything under it has changed since (`ENTRY_CHANGED_SINCE_COPY`).
+
 ## F13 — Promote or demote · `org-promote-subtree`, `org-demote-subtree`
 
 Change the stars of every headline of the subtree by one. Refused at level 1 for promotion.
 The tags of every headline are realigned; with body indentation off (reference setting)
-nothing else changes, and no cookie is updated. With `adapt_indentation` the body shifts and
-property lines are rewritten. Odd levels move two stars.
+nothing else changes, and no cookie is updated.
+
+With `adapt_indentation`, the planning line and the property drawer go under the title, in
+the property format, and a logbook directly after them moves with the title
+(`demote-subtree-adapt-indentation-drawers`, `promote-subtree-adapt-indentation-drawers`).
+The rest of the text moves as a whole, or stays as a whole when a line has no blank to lose
+or would become a headline or a footnote definition
+(`promote-subtree-adapt-indentation-short-line`, `-structure`, `-footnote-structure`).
+Footnote definitions and the contents of blocks with the switch `-i` stay
+(`*-adapt-indentation-footnote`, `*-preserved-block`,
+`demote-subtree-adapt-indentation-block-switches`). New indentation has tabs from column 8
+on (`*-adapt-indentation-tabs`, `demote-subtree-adapt-indentation-deep`). With
+`#+STARTUP: odd` an entry goes to the next or previous odd level: two stars, or one from an
+even level (`*-odd-levels-even`).
 
 ## F14 — Archive a subtree · `org-archive-subtree`
 
@@ -316,6 +347,26 @@ an existing archive file one blank line is added before the entry, except after 
 without final newline. The `:ARCHIVE:` property wins over `#+ARCHIVE:`; a location without
 `::` is refused. The parent's cookie is updated. Part of v1 (DEC-029). Archive files are
 read-only for everything else.
+
+Forms of location (M4-T10): a path relative to the source, absolute or `~/`, one `%s` for
+the name of the source, `::` and nothing, a heading with its stars, `datetree/` or
+`datetree/* Heading`. An empty file name is the source itself. The heading must be the whole
+headline but for its tags, in any letter case, and is created at the end if absent
+(`archive-location-heading-*`). A date tree files under the date of `CLOSED`, else today
+(`archive-location-datetree-*`). An empty archive file gets the mode line but no
+`Archived entries` line; if its name ends in `.org`, only a blank line
+(`archive-existing-file-empty`, `archive-existing-org-file-empty`). The tags of every
+headline whose level changes are aligned again (`archive-tags-of-children`). Archiving to a
+sibling creates or finds `Archive` with the tag `ARCHIVE`, and writes `ARCHIVE_TIME` only
+(`archive-sibling-*`).
+
+Refused, since no case shows it or text would be lost: another `%` directive, `~user`, a
+directory as file; an archive name with something after `.org`, such as `.org.gpg`; a
+heading or date tree in a file with `#+STARTUP: odd`; a date tree with a `DATE_TREE`
+property, titles that only look like dates, or day names other than English; an unusual
+`CLOSED` when a date tree is used; indented text whose level changes; a carriage return
+inside a line; an empty headline just before the place; a location inside the archived
+entry; an entry that the receiving file would read differently.
 
 ## F15 — Add a note · `org-add-note`
 
@@ -400,7 +451,10 @@ checked against the oracle output of the corresponding Emacs command (M8).
 ## F20 — Delete a subtree · `org-cut-subtree`
 
 Remove the entry's span, with the blank lines after it; those before stay. The parent's
-cookie is not updated (`cut-*`). The removed text stays in the journal for undo.
+cookie is not updated (`cut-*`). The removed text stays in the journal for undo. A count
+removes the following siblings too, and is refused if there are fewer of the same level
+(`cut-prefix-two`). The byte order mark stays; removing the only entry of a file without
+final newline leaves an empty file (`cut-only-no-final-newline`).
 
 ## F21 — Create a file
 
@@ -408,7 +462,10 @@ Create a new Org file from a template of the preferences (for instance `#+title:
 `#+CATEGORY:`, `#+STARTUP:` lines). Creation fails if the path exists. This is the only
 operation that writes a file without a previous version. Org has no file-template command,
 so templates have no oracle; a capture into a missing file creates it with the entry alone
-(`capture-new-file`).
+(`capture-new-file`). As built (`CreateFile`): the operation takes the whole text, and
+expanding the template is the caller's work. Refused: a name that does not end in `.org`,
+no final newline, a carriage return or byte order mark, a drawer or block without its other
+half, a missing directory, a path outside the workspace.
 
 ---
 
@@ -445,7 +502,9 @@ and the expected files of every case of the table).
 | `id-existing-then-empty` | Overwrites the first, real ID | Writes nothing: links may lead to that ID |
 | `repeat-lower-case-planning` | Under Org's defaults the entry is closed without repeating; under the sample preferences the line ends up below the drawers | Treats the item as if it were in capitals |
 | `refile-top-level-first-steals-children`, `refile-file-top-level-first-steals-children` | An entry refiled first at the top level lands inside the first entry and takes its children | Inserts it before the first headline |
-| `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next` | Updates the cookie of the entry that follows the archived one's place, not of its parent | Updates the real parent only |
+| `archive-parent-cookie-of-another`, `archive-parent-cookie-of-next`, `archive-parent-cookie-last-child`, `archive-olpath-forms` | Updates the cookie of the parent of the headline that follows the archived one's place (or of the last headline), not of its parent; after a last child the parent's own cookie stays wrong | Updates the real parent only |
+| `archive-location-heading-just-before` | The entry follows its archive heading directly: Emacs adds the copy, then removes that copy instead of the original; the entry stays where it was, with a blank line more | Archives the entry under the heading |
+| `refile-top-level-first-is-first-with-children` | The first entry of the file, refiled first at the top level, is pasted before its first child; Emacs then deletes the wrong text, and the child is there twice | Writes nothing: the entry already is in that place |
 | `clock-in-existing-lines`, `clock-in-existing-lines-scattered`, `clock-in-existing-logbook-drawer-named`, `clock-cancel-existing-lines` | Moves existing clock lines of the body into the new logbook, reorders them, deletes a blank line; cancelling does not put them back | Leaves existing lines where they are; the new line goes into the logbook; cancelling restores the file |
 | `clock-out-before-start` | Writes a negative duration that is also wrong (`=> -2:55` for 65 minutes) | Refuses |
 | `demote-subtree-empty-headline` | Demotes correctly, then signals an error | Demotes without error |
@@ -462,7 +521,10 @@ drawers are indented as Emacs does, with tabs of 8 columns and then spaces (F05)
 records of a logbook still get spaces at any depth until M4-T07 lands
 (`schedule-log-indented-deep` is listed as a deviation of the tests until then). New lines in a file with mixed line
 endings get `\n`. `* TODO` without a title becomes `* DONE ` with its trailing space, as Org's
-source has it. To pin by oracle cases: same state with a stale cookie above, indentation of
+source has it. From M4-T09: a change of indentation that would take other characters than
+blanks from a logbook line, move a carriage return of its line, or leave a property that is
+not read back; a subtree with a carriage return inside a line that goes to another file; a
+moved headline that the file it goes to would read otherwise. To pin by oracle cases: same state with a stale cookie above, indentation of
 8 columns or more, keyword without a title, tab before the keyword.
 
 ## Operations deliberately absent

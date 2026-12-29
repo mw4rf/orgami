@@ -155,8 +155,9 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 ## 6. Versioning and updates
 
 Semantic version from the Gradle project. No automatic update in v1; the installer replaces
-the application. The application data directory format is versioned (`state.toml`,
-journal segments) and migrated forward only, never the Org files.
+the application. The application data directory format is versioned (journal segments) and
+migrated forward only, never the Org files. `state.toml` has no version: unknown keys are
+kept and a wrong value falls back to its default.
 
 ## 7. Linux and Windows (after v1)
 

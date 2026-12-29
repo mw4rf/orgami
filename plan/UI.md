@@ -67,6 +67,11 @@ itself work.
   date and its time, not the day again. When a list is narrow, all kinds of dates share one
   column: deadline, else scheduled, else other, else closed.
 - **Outline view**: the hierarchy of one file, foldable, honouring `#+STARTUP:` folding.
+  Levels count stars. An entry shows all its children or none, so two rare cases differ
+  from Org: children of unequal levels, and an entry whose own `VISIBILITY` is `all` inside
+  a folded one. Left and Right fold and walk the tree, with Alt for the whole subtree; `+`,
+  `-` and `*` unfold, fold and unfold everything in the entry. The first lines of the texts
+  are shown on demand.
 - **Search** (`Cmd-F`, `Cmd-K` for the palette): text plus the query language (as built at
   M2-T09). Conditions side by side or joined by `and` must all hold; `or` binds less, `not`
   more; parentheses group. Filters: `todo:` (a keyword, or `any`, `none`, `active`, `done`),
@@ -220,6 +225,8 @@ running or failed; no results.
 | `Cmd-Alt-Left`, `Cmd-Alt-Right` | Back, forward |
 | `Cmd-Alt-S`, `Cmd-Alt-I` | Show or hide the sidebar, the inspector |
 | `Ctrl-Cmd-F` | Full screen |
+| `Cmd-Alt-B` | Show or hide the text of entries (outline) |
+| `Cmd-Alt-Up`, `Cmd-Alt-Down` | Fold all, unfold all (outline) |
 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
 `show-week`). A shortcut needs a modifier unless it is a function key.

@@ -346,6 +346,9 @@ keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
 "capture" = "Cmd-N"
 ```
 
+The file is read again when it changes. `language` and `[shortcuts]` apply at the next
+start, and the status bar says so; the rest applies at once (M5-T02).
+
 ## 12. Org variable equivalents
 
 Every row is a commitment: the preference exists, has Org's default, and the behaviour is

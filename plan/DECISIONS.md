@@ -646,6 +646,10 @@ single list; the documents named hold the detail.
     this between two items for dates only, and followed Emacs after the last item and for
     states. One rule now: every such command is refused (`PLANNING_TEXT_LOST`), wherever the
     text is. Two more cases join the deviation table. `FIDELITY.md`.
+34. **The first archiving into a file that does not exist yet cannot be undone**, because
+    the undo of a creation is refused (item 21). The interface says so before the action
+    (M5-T11). Letting the store undo a creation it made, when the file is unchanged, is a
+    change of `SAFETY.md` §8 left open for the owner.
 
 Later decisions of the run are appended here with the next number.
 
