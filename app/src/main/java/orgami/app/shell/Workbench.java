@@ -572,7 +572,7 @@ public final class Workbench {
           .content()
           .outline(file)
           .map(Passage::wholeFile)
-          .ifPresentOrElse(this::edit, () -> refuse(messages.text("notes.not-read")));
+          .ifPresentOrElse(this::edit, () -> notebook.tellNotRead(file));
     });
   }
 

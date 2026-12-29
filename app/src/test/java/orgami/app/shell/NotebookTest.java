@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
 import orgami.app.note.LinkSheet;
@@ -202,6 +203,7 @@ class NotebookTest {
     note.press("notes.folder.no");
     HeadlessFx.awaitLayout(note.scene);
     assertFalse(Files.exists(path("my")));
+    assertTrue(NoteWindow.fx(() -> note.window.banners().banners().isEmpty()));
 
     create("Walk");
     awaitQuestion("my/notes");
@@ -239,6 +241,29 @@ class NotebookTest {
         "notes.folder.failed", "first", note.messages.text("notes.folder.reason.not-named"));
     assertFalse(Files.exists(path("first")));
     assertFalse(Files.exists(path("second")));
+    assertEquals(
+        List.of(Banner.Tone.REFUSAL),
+        NoteWindow.fx(() -> note.window.banners().banners().stream().map(Banner::tone).toList()));
+
+    // It goes with the note that is written after all.
+    files.preferences(read(files.preferencesFile()).replace("second", "first"));
+    note.session.refresh();
+    HeadlessFx.waitUntil(
+        "named again",
+        () ->
+            note.session
+                .stateProperty()
+                .get()
+                .preferences()
+                .notes()
+                .roots()
+                .equals(List.of("first")));
+    create("Walk");
+    awaitQuestion("first");
+    note.press("notes.folder.yes");
+    HeadlessFx.waitUntil("made", () -> Files.exists(path("first")));
+    HeadlessFx.waitUntil(
+        "settled", () -> NoteWindow.fx(() -> note.window.banners().banners().isEmpty()));
   }
 
   @Test

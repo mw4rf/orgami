@@ -16,8 +16,8 @@ import javafx.beans.property.SimpleBooleanProperty;
 import orgami.app.command.CommandId;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.i18n.Messages;
-import orgami.app.links.PlaceNames;
 import orgami.app.model.Banner;
+import orgami.app.model.FileNames;
 import orgami.app.note.LinkCommands.Place;
 import orgami.app.note.LinkSheet;
 import orgami.app.note.NewNoteSheet;
@@ -27,6 +27,7 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
+import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.NewIdentifiers;
@@ -142,8 +143,22 @@ final class NotebookActions {
   }
 
   private void refuse(String text) {
-    var subject = new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text);
-    window.banners().show(new Banner(Banner.Tone.REFUSAL, subject, text, "", List.of()));
+    tell(
+        Banner.Tone.REFUSAL,
+        new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text),
+        text);
+  }
+
+  private void tell(Banner.Tone tone, Banner.Subject subject, String text) {
+    window.banners().show(new Banner(tone, subject, text, "", List.of()));
+  }
+
+  /** Says that a note is there and cannot be shown. */
+  void tellNotRead(Path file) {
+    tell(
+        Banner.Tone.WARNING,
+        Banner.Subject.of(Banner.Subject.Kind.NOTE, file),
+        messages.text("notes.not-read"));
   }
 
   private String reason(orgami.engine.operations.Refusal refusal) {
@@ -154,15 +169,10 @@ final class NotebookActions {
     return Notes.folders(state.content().roots(), state.preferences().notes());
   }
 
-  /** The path as the preferences have it, with the folder of the workspace if there are several. */
+  /** As for a file; a folder of the workspace has its own name. */
   private static String name(Path folder, WorkspaceContent content) {
-    String name = PlaceNames.path(folder, content);
-    if (name.isEmpty()) {
-      return folder.getFileName().toString();
-    }
-    return content.roots().size() == 1
-        ? name
-        : content.root(folder).map(root -> root.getFileName() + "/" + name).orElse(name);
+    String name = FileNames.of(content.roots(), folder);
+    return name.isEmpty() ? folder.getFileName().toString() : name;
   }
 
   // --- New notes -------------------------------------------------------------
@@ -173,7 +183,15 @@ final class NotebookActions {
     actions.<Optional<NewNoteSheet.Wanted>>open(
         wanted ->
             wanted.ifPresent(note ->
-                create(note.title(), folders.get(note.folder()), opener::open, this::refuse)),
+                create(
+                    note.title(),
+                    folders.get(note.folder()),
+                    opener::open,
+                    text -> {
+                      if (!text.isEmpty()) {
+                        refuse(text);
+                      }
+                    })),
         answer ->
             new NewNoteSheet(
                 messages,
@@ -225,10 +243,12 @@ final class NotebookActions {
         newFile,
         outcome -> {
           if (isWritten(outcome)) {
+            actions.tell(outcome);
             then.run();
           } else if (hasNoFolder(outcome)) {
             askFolder(
-                file.getParent(),
+                file,
+                operation.name(),
                 day,
                 () ->
                     submit(
@@ -236,10 +256,10 @@ final class NotebookActions {
                         operation,
                         newFile,
                         again -> {
+                          actions.tell(again);
                           if (isWritten(again)) {
                             then.run();
                           } else {
-                            actions.tell(again);
                             failed.run();
                           }
                         }),
@@ -272,7 +292,13 @@ final class NotebookActions {
         && reasons.contains(Refusal.Plain.DIRECTORY_NOT_FOUND);
   }
 
-  private void askFolder(Path folder, LocalDate day, Runnable then, Runnable failed) {
+  /**
+   * @param file the note that wants its folder
+   * @param operation the name of the one that writes it
+   */
+  private void askFolder(
+      Path file, String operation, LocalDate day, Runnable then, Runnable failed) {
+    Path folder = file.getParent();
     String name = name(folder, state().content());
     actions.<Boolean>open(
         yes -> {
@@ -287,7 +313,16 @@ final class NotebookActions {
                 if (outcome instanceof FolderOutcome.Present) {
                   then.run();
                 } else {
-                  refuse(messages.text("notes.folder.failed", name, reason(outcome)));
+                  String text = messages.text("notes.folder.failed", name, reason(outcome));
+                  // It goes once the note is written after all.
+                  tell(
+                      Banner.Tone.REFUSAL,
+                      new Banner.Subject(
+                          Banner.Subject.Kind.NOTE,
+                          Optional.of(file),
+                          text,
+                          Concern.ofFile(operation)),
+                      text);
                   failed.run();
                 }
               });
@@ -345,7 +380,7 @@ final class NotebookActions {
               if (creates) {
                 write(file, operation, newFile, day, () -> openDay(day, false), () -> {});
               } else {
-                refuse(messages.text("notes.not-read"));
+                tellNotRead(file);
               }
             }
           }
@@ -403,7 +438,7 @@ final class NotebookActions {
         Notes.list(content.index(), folders, content::isArchive).stream()
             .filter(note -> {
               String text =
-                  PlainText.of(note.title() + " " + PlaceNames.path(note.file(), content));
+                  PlainText.of(note.title() + " " + FileNames.of(content.roots(), note.file()));
               return words.stream().allMatch(text::contains);
             })
             .limit(LinkSheet.LIMIT)
@@ -420,7 +455,7 @@ final class NotebookActions {
   }
 
   private static LinkSheet.Row row(Note note, WorkspaceContent content) {
-    String path = PlaceNames.path(note.file(), content);
+    String path = FileNames.of(content.roots(), note.file());
     return new LinkSheet.Row(
         note.title(),
         path,
