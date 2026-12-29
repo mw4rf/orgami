@@ -74,6 +74,9 @@ class SetStateTest {
     assertEquals(refused(Refusal.COOKIES_IN_BODY, 8), outcome(new UpdateCookies(false), "", text));
     assertEquals(refused(Refusal.COOKIES_IN_BODY, 8), outcome(new UpdateCookies(true), "", text));
     assertEquals(
+        refused(Refusal.COOKIES_IN_BODY, 7),
+        outcome(new UpdateCookies(true), "", "#+end_x[/]\n- [X] a\n* b\n"));
+    assertEquals(
         refused(Refusal.CHECKBOX_IN_LITERAL_TEXT, 0),
         outcome(
             new UpdateCookies(false), "", "* a [/]\n#+begin_example\n- [X] c\n#+end_example\n"));

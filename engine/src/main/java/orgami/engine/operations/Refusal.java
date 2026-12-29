@@ -97,7 +97,10 @@ public enum Refusal {
   TIME_MISSING,
   /** There is another text where the timestamp to move should be. */
   TIMESTAMP_NOT_FOUND,
-  /** The timestamp belongs to a clock line, a property or a keyword line. */
+  /**
+   * The timestamp belongs to a clock line, a property, a keyword line, or a line that opens or
+   * closes a block alone.
+   */
   TIMESTAMP_NOT_MOVABLE,
   /** The timestamp has a part that Org does not read, and that the change would lose. */
   UNUSUAL_TIMESTAMP,
@@ -115,7 +118,7 @@ public enum Refusal {
   NO_LINE_FOR_HEADING,
   /**
    * A statistics cookie to update is in something that this version does not read as Org does: a
-   * caption, a formula, a dynamic block.
+   * caption, a formula, a dynamic block, half of a block.
    */
   COOKIES_IN_BODY,
   /** A line of a block looks like a checkbox: Org would count checkboxes, and not find it. */
@@ -185,8 +188,8 @@ public enum Refusal {
   /** The entry, or one that it contains, is no longer the text that was copied elsewhere. */
   ENTRY_CHANGED_SINCE_COPY,
   /**
-   * The text is to be indented again, and a line of it would lose characters, or has a part that
-   * Org indents in a way that this version does not follow.
+   * The text is to be indented again, and a line of it would lose characters, would be read as
+   * something else, or has a part that Org indents in a way that this version does not follow.
    */
   UNUSUAL_INDENTATION;
 

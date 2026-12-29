@@ -234,6 +234,14 @@ class ReplaceBodyTest {
     assertEquals(Refusal.CARRIAGE_RETURN, problem(text, 0, Extent.SECTION, "one\ntwo\n").reason());
   }
 
+  /** No edit can make a line ending of a carriage return and the newline that is added. */
+  @Test
+  void theFinalNewlineAddedToMixedLineEndingsIsPlain() {
+    String text = "* a\r\none\n* b\nx";
+    assertEquals(text + "\n#+x: y\n", section(text, 1, "x\n#+x: y\r\n"));
+    assertEquals("* a\r\none\n* b\n#+x: y\n", section(text, 1, "#+x: y\r\n"));
+  }
+
   @Test
   void theFinalNewlineIsAdded() {
     assertEquals("* a\nx\n", section("* a", 0, "x"));

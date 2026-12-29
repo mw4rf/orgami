@@ -47,11 +47,14 @@ final class F03Cases implements FeatureCases {
 
   private static Choice anyChoice(Random random, OrgFile file) {
     PriorityRange range = file.settings().priorities();
+    // A file can give them in the wrong order.
+    int first = Math.min(range.highest(), range.lowest());
+    int last = Math.max(range.highest(), range.lowest());
     return switch (random.nextInt(8)) {
       case 0 -> new Choice.None();
       case 1 -> new Choice.Value(random.nextInt(-2, 130));
       case 2, 3 -> new Choice.Step(random.nextBoolean(), random.nextBoolean());
-      default -> new Choice.Value(random.nextInt(range.highest(), range.lowest() + 1));
+      default -> new Choice.Value(random.nextInt(first, last + 1));
     };
   }
 }

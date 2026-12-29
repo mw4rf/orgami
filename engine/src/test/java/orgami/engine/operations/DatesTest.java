@@ -333,7 +333,9 @@ class DatesTest {
             "* a\nCLOCK: " + stamp + "\n",
             "* a\n#+begin_example\n  clock: " + stamp + "\n#+end_example\n",
             "* a\n:LOGBOOK:\nCLOCK: " + stamp + "--<2024-03-01 Fri 10:00> =>  1:00\n:END:\n",
-            "* a\nSCHEDULED: <2024-01-02 Tue> or " + stamp + "\n")) {
+            "* a\nSCHEDULED: <2024-01-02 Tue> or " + stamp + "\n",
+            "* a\n  #+end_x " + stamp + " \n",
+            "* a\n#+begin_example\n#+begin_example " + stamp + "\n#+end_example\n")) {
       assertEquals(
           Refusal.TIMESTAMP_NOT_MOVABLE,
           result(move(text, stamp, new DateMove.ByDays(1)), "", text),

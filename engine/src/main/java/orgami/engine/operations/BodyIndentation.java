@@ -8,6 +8,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import orgami.engine.preferences.FormatPreferences;
+import orgami.orgcore.edit.BodyOutline;
+import orgami.orgcore.edit.DocumentOutline;
+import orgami.orgcore.edit.EntryOutline;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
@@ -34,7 +39,7 @@ import orgami.orgcore.tree.Trees;
  * </ul>
  *
  * <p>A logbook line without the blanks to lose is refused: Org would delete other characters. So is
- * a carriage return that is a character of its line.
+ * a carriage return that is a character of its line, and a text that would be read as another one.
  */
 final class BodyIndentation {
   private static final Pattern PLANNING =
@@ -271,5 +276,22 @@ final class BodyIndentation {
     for (int i = 0; i < lines.size(); i++) {
       plan.withinLine(entry, places.get(i), lines.get(i));
     }
+    if (!isReadAs(plan.outline(entry).body())) {
+      plan.refuse(Refusal.UNUSUAL_INDENTATION, places.getFirst().start());
+    }
+  }
+
+  /**
+   * Returns whether the lines still have their structure. A star before a tab is text at the start
+   * of a line only: indented, it starts a list item, which takes lines below it.
+   */
+  private boolean isReadAs(BodyOutline body) {
+    if (lines.isEmpty()) {
+      return true;
+    }
+    String text = "* \n" + String.join("\n", lines) + "\n";
+    List<EntryOutline> entries =
+        DocumentOutline.of(OrgParser.parse(SourceText.of(text), SyntaxSettings.DEFAULTS)).entries();
+    return entries.size() == 1 && entries.getFirst().body().equals(body);
   }
 }

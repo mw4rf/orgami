@@ -112,6 +112,15 @@ class StructureTest {
         outcome(new Promote(true), INDENTED, text, 0));
   }
 
+  /** The star before the tab starts a list item then, and the two lines are no drawer any more. */
+  @Test
+  void refusesAnIndentationThatChangesTheStructure() {
+    String text = "* a\n*\tb\n  :END:\n:END:\n";
+    assertEquals(
+        refused(Refusal.UNUSUAL_INDENTATION, 4), outcome(new Demote(true), INDENTED, text, 0));
+    assertEquals("*" + text, written(new Demote(true), "", text, 0));
+  }
+
   /** In a file with mixed line endings; without the preference the text is not touched. */
   @Test
   void refusesToIndentACarriageReturn() {

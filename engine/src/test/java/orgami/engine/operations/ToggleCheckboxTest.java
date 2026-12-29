@@ -2,6 +2,7 @@ package orgami.engine.operations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.time.LocalDateTime;
 import java.util.OptionalInt;
@@ -85,6 +86,11 @@ class ToggleCheckboxTest {
     assertRefused(Refusal.COOKIES_IN_BODY, 4, on(2, "- [ ] b"), caption);
     String formula = "* a\n$x [/] y$\n\n- [ ] b\n";
     assertRefused(Refusal.COOKIES_IN_BODY, 7, on(3, "- [ ] b"), formula);
+    String half = "* a\n #+end_x [/] \n\n- [ ] b\n";
+    assertRefused(Refusal.COOKIES_IN_BODY, half.indexOf("[/]"), on(3, "- [ ] b"), half);
+    // Nothing to write there.
+    String right = "* a\n#+end_x [1/1]\n\n- [ ] b\n";
+    assertInstanceOf(Outcome.Planned.class, outcome(on(3, "- [ ] b"), right));
   }
 
   /**

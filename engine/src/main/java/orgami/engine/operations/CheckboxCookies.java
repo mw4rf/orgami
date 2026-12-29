@@ -121,7 +121,12 @@ final class CheckboxCookies {
     }
     for (Place place : finder.found) {
       Span region = place.container().map(CheckboxCookies::contents).orElse(part.span());
-      edits.replace(place.cookie().span(), count(region, place.container()).fill(place.cookie()));
+      Span cookie = place.cookie().span();
+      String filled = count(region, place.container()).fill(place.cookie());
+      if (!filled.equals(source.text(cookie)) && plan.isLoneDelimiter(part, cookie.start())) {
+        plan.refuse(Refusal.COOKIES_IN_BODY, cookie.start());
+      }
+      edits.replace(cookie, filled);
     }
   }
 

@@ -168,7 +168,8 @@ public record MoveTimestamp(int at, String written, DateMove move) implements Op
         !path.isEmpty()
             && path.stream()
                 .noneMatch(node -> node instanceof KeywordLine || node instanceof PropertyDrawer)
-            && !isClockLine(source, place.start());
+            && !isClockLine(source, place.start())
+            && !plan.isLoneDelimiter(Part.of(plan.document(), target), place.start());
     if (!movable) {
       plan.refuse(Refusal.TIMESTAMP_NOT_MOVABLE, place.start());
       return;

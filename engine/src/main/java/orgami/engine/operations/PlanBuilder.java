@@ -19,6 +19,7 @@ import orgami.orgcore.edit.Scope;
 import orgami.orgcore.edit.StructuralDelta;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.LineEndings;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
@@ -79,6 +80,27 @@ final class PlanBuilder {
     return outlines.getOrDefault(entry, before.entries().get(entry));
   }
 
+  /**
+   * Returns whether the line of an offset opens or closes a drawer or a block without the other
+   * half. The gate wants such lines unchanged, down to the text after the delimiter.
+   */
+  boolean isLoneDelimiter(Part part, int offset) {
+    BodyOutline body =
+        part.entry().isPresent()
+            ? outline(part.entry().getAsInt()).body()
+            : zerothSection.orElse(before.zerothSection());
+    String line = part.line(source.positionAt(offset).line());
+    int start = 0;
+    int end = line.length();
+    while (start < end && OrgCharacters.isBlank(line.charAt(start))) {
+      start++;
+    }
+    while (end > start && OrgCharacters.isBlank(line.charAt(end - 1))) {
+      end--;
+    }
+    return body.unbalanced().contains(line.substring(start, end));
+  }
+
   /** States a change of the structure of an entry. */
   void outline(int entry, UnaryOperator<EntryOutline> change) {
     outlines.put(entry, change.apply(outline(entry)));
@@ -136,6 +158,14 @@ final class PlanBuilder {
     int end = place.end() - tail;
     if (end > 0 && source.charAt(end - 1) == '\r' && source.text().startsWith("\n", end)) {
       refuse(Refusal.CARRIAGE_RETURN, end - 1);
+    }
+    int before = place.start() - 1;
+    boolean returns =
+        text.isEmpty() ? before >= 0 && source.charAt(before) == '\r' : text.endsWith("\r");
+    boolean endsLine = place.end() == source.length() || source.charAt(place.end()) == '\n';
+    if (returns && endsLine && !old.endsWith("\r")) {
+      // What was between the carriage return and the newline goes away.
+      refuse(Refusal.CARRIAGE_RETURN, place.end());
     }
     add(
         Region.withinLine(entry, place),
@@ -260,7 +290,7 @@ final class PlanBuilder {
             change.end() == source.length()
                 && change.start() < change.end()
                 && change.text().isEmpty()
-                && source.charAt(change.start() - 1) == '\n');
+                && (change.start() == 0 || source.charAt(change.start() - 1) == '\n'));
   }
 
   private StructuralDelta delta(FinalNewline finalNewline) {

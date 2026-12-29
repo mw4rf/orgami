@@ -239,7 +239,9 @@ final class BodyEdit {
     }
     String text = after.endsWith("\n") ? after : after + "\n";
     if (style == Style.MIXED) {
-      return text;
+      // The final newline that is added is of the kind that ends no line with a carriage return.
+      boolean added = isUnfinished() && place.end() == source.length();
+      return added && text.endsWith("\r\n") ? withoutEnding(text) + lineEnding : text;
     }
     String plain = text.replace("\r\n", "\n");
     return style == Style.CRLF ? plain.replace("\n", "\r\n") : plain;

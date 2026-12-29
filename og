@@ -16,6 +16,8 @@ Usage: ./og <command>
                    compare the expectations with what Emacs writes, or replace them
   fuzz [--minutes N] [--seed S] [--target parser|inline|timestamp|codec|all]
                    round-trip and tiling fuzzing (default: 10 minutes on all)
+  fuzz --target operations [--minutes N] [--seed S]
+                   the operations on generated files, through the gate; not in all
   bench            parser benchmark; close other programs first
   run [args]       run the application; --smoke checks the first frame and exits
   package          macOS app image with its AOT cache, started once with and once without it
@@ -143,7 +145,12 @@ case $command in
     install_hooks
     ;;
   oracle) exec "$root/oracle/run.sh" "$@" ;;
-  fuzz) run_java :org-core:fuzz "$@" ;;
+  fuzz)
+    case " $* " in
+      *" --target operations "*) run_java :engine:fuzzOperations "$@" ;;
+      *) run_java :org-core:fuzz "$@" ;;
+    esac
+    ;;
   bench)
     [ $# -eq 0 ] || usage_error "bench takes no argument"
     gradle --quiet --console=plain :org-core:bench

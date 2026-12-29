@@ -171,6 +171,12 @@ class PriorityAndTagsTest {
     assertEquals(
         new Outcome.Refused(Refusal.CARRIAGE_RETURN, 6),
         outcome(tags("b"), ONE_SPACE, "* TODO\r\n* c\n"));
+    // Without the tags it would be a part of the line ending, or of the one that is added.
+    assertEquals(
+        new Outcome.Refused(Refusal.CARRIAGE_RETURN, 8),
+        outcome(tags(), ONE_SPACE, "* a\r :b:\n* c\n"));
+    assertEquals(
+        new Outcome.Refused(Refusal.CARRIAGE_RETURN, 8), outcome(tags(), ONE_SPACE, "* a\r :b:"));
   }
 
   /** The word is then a title, as after {@code priority-add-undeclared-keyword}. */
