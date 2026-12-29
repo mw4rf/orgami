@@ -169,29 +169,28 @@ class DiagnosticActionsTest {
   void anExceptionThatNobodyCatchesIsThereWithoutItsMessage() throws Exception {
     show(files.session(Optional.empty()), Messages.load(Language.ENGLISH));
     ByteArrayOutputStream console = new ByteArrayOutputStream();
-    UncaughtExceptions handler =
-        new UncaughtExceptions(new PrintStream(console, true, StandardCharsets.UTF_8));
-
-    Thread other =
-        Thread.ofPlatform()
-            .name("other")
-            .uncaughtExceptionHandler(handler)
-            .start(() -> {
-              throw new IllegalStateException("zqx one", new IOException("zqx cause"));
-            });
-    other.join();
     AtomicReference<Thread.UncaughtExceptionHandler> before = new AtomicReference<>();
+    Thread.UncaughtExceptionHandler others = Thread.getDefaultUncaughtExceptionHandler();
     HeadlessFx.run(() -> {
       before.set(Thread.currentThread().getUncaughtExceptionHandler());
-      Thread.currentThread().setUncaughtExceptionHandler(handler);
+      // On the thread on which the application does it.
+      UncaughtExceptions.install(new PrintStream(console, true, StandardCharsets.UTF_8));
     });
     try {
+      Thread other =
+          Thread.ofPlatform()
+              .name("other")
+              .start(() -> {
+                throw new IllegalStateException("zqx one", new IOException("zqx cause"));
+              });
+      other.join();
       Platform.runLater(() -> {
         throw new IllegalArgumentException("zqx two");
       });
       HeadlessFx.waitUntil(
           "thrown", () -> console.toString(StandardCharsets.UTF_8).contains("two"));
     } finally {
+      Thread.setDefaultUncaughtExceptionHandler(others);
       HeadlessFx.run(() -> Thread.currentThread().setUncaughtExceptionHandler(before.get()));
     }
 

@@ -188,6 +188,12 @@ abstract class StartCheck : JavaExec() {
     /** What the line of the report must match. */
     @get:Input abstract val report: Property<String>
 
+    /**
+     * What a line of the log file must have. If it is set, `state.toml` is a directory, which cannot
+     * be read: a start that goes well logs nothing.
+     */
+    @get:Input @get:Optional abstract val logged: Property<String>
+
     @get:OutputDirectory abstract val area: DirectoryProperty
 
     override fun exec() {
@@ -200,6 +206,10 @@ abstract class StartCheck : JavaExec() {
         fileSystem.copy { from(data); into(dataDir) }
         fileSystem.copy { from(orgFiles); into(workspace) }
         fileSystem.copy { from(homeFiles); into(home) }
+        val state = dataDir.resolve("state.toml")
+        if (logged.isPresent) {
+            state.mkdirs()
+        }
 
         systemProperty("glass.platform", "headless")
         // The hardware pipelines do not work with the headless platform (JDK-8382148).
@@ -226,7 +236,12 @@ abstract class StartCheck : JavaExec() {
         if ("com.sun.javafx.css" in messages) {
             throw GradleException("The start had a problem with a stylesheet")
         }
-        if (!dataDir.resolve("state.toml").isFile) {
+        if (logged.isPresent) {
+            val log = dataDir.resolve("logs/orgami.log")
+            if (!log.isFile || log.readLines().none { logged.get() in it }) {
+                throw GradleException("The start did not log what it should in $log")
+            }
+        } else if (!state.isFile) {
             throw GradleException("The start left no state.toml in $dataDir")
         }
         // JavaFX unpacks its native libraries there.
@@ -279,7 +294,13 @@ val checkStylesheet =
         homeFiles.from(stylesheetInput.map { it.outputs.files.singleFile.resolve("own.css") })
         report = "smoke: phase=NoWorkspace files=0 entries=0 rows=0 problems=0"
     }
-tasks.check { dependsOn(checkStart, checkFirstLaunch, checkStylesheet) }
+// The measurement and the checks read standard output, where the log must never be.
+val checkLog =
+    registerStartCheck("checkLog", "Starts the application with something to log.") {
+        report = "smoke: phase=NoWorkspace files=0 entries=0 rows=0 problems=0"
+        logged = "The state of the window was not read: "
+    }
+tasks.check { dependsOn(checkStart, checkFirstLaunch, checkStylesheet, checkLog) }
 
 // The AOT training run (plan/PACKAGING.md §3). What it opens is prepared here for the application
 // image (packaging.gradle.kts) and for the checks below, which make the same run off the screen.

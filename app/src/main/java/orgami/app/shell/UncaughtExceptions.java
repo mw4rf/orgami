@@ -14,8 +14,15 @@ final class UncaughtExceptions implements Thread.UncaughtExceptionHandler {
 
   private final PrintStream console;
 
-  UncaughtExceptions(PrintStream console) {
+  private UncaughtExceptions(PrintStream console) {
     this.console = console;
+  }
+
+  /** Handles those of the calling thread, and of every thread that has no handler of its own. */
+  static void install(PrintStream console) {
+    UncaughtExceptions handler = new UncaughtExceptions(console);
+    Thread.setDefaultUncaughtExceptionHandler(handler);
+    Thread.currentThread().setUncaughtExceptionHandler(handler);
   }
 
   @Override

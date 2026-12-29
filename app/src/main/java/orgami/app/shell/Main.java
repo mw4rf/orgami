@@ -72,7 +72,7 @@ public final class Main {
       SmokeCheck.startWatchdog(checkSession || area.isPresent());
     }
     // For the threads of the session, which start before JavaFX does.
-    Thread.setDefaultUncaughtExceptionHandler(new UncaughtExceptions(System.err));
+    UncaughtExceptions.install(System.err);
     try {
       // The preferences are read while JavaFX starts.
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
@@ -152,7 +152,7 @@ public final class Main {
         Thread.currentThread().setUncaughtExceptionHandler((_, e) -> fail(e));
         Thread.setDefaultUncaughtExceptionHandler((_, e) -> fail(e));
       } else {
-        Thread.currentThread().setUncaughtExceptionHandler(new UncaughtExceptions(System.err));
+        UncaughtExceptions.install(System.err);
       }
       if (opening.isEmpty()) {
         show(options, Preferences.DEFAULTS, opening);
