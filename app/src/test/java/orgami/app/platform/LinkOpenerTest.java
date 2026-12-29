@@ -21,6 +21,7 @@ class LinkOpenerTest {
   static List<URI> refused() {
     return List.of(
         URI.create("file:///etc/hosts"),
+        URI.create("mailto:a@example.org?%61ttach=/etc/hosts"),
         URI.create("file://host/etc/hosts"),
         URI.create("shell:ls"),
         URI.create("elisp:(ding)"),

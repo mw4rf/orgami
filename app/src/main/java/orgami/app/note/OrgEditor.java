@@ -622,8 +622,14 @@ public final class OrgEditor {
         layer.tell(messages.text("editor.link.moved"));
       } else {
         TextPoint from = place.get().start();
-        control.document().asOneStep(() -> control.replace(from, place.get().end(), link));
-        control.moveTo(from.after(link));
+        boolean[] made = new boolean[1];
+        control
+            .document()
+            .asOneStep(() -> made[0] = control.replace(from, place.get().end(), link));
+        // The editor has said why, if it was not.
+        if (made[0]) {
+          control.moveTo(from.after(link));
+        }
       }
     }
 

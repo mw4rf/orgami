@@ -11,8 +11,19 @@ import java.util.OptionalInt;
  * @param last another one if they may as well have been added there: the same text comes out
  */
 record InsertedLines(int first, int last, String lines) {
-  /** Returns nothing if anything else has changed, or if nothing was added. */
+  /**
+   * Returns nothing if anything else has changed, or if nothing was added. The line break that a
+   * write gives to a last line without one is no change: it is after every place of the old text.
+   */
   static Optional<InsertedLines> between(String before, String after) {
+    Optional<InsertedLines> added = added(before, after);
+    if (added.isPresent() || before.isEmpty() || before.endsWith("\n") || !after.endsWith("\n")) {
+      return added;
+    }
+    return added(before + (after.endsWith("\r\n") ? "\r\n" : "\n"), after);
+  }
+
+  private static Optional<InsertedLines> added(String before, String after) {
     int length = after.length() - before.length();
     if (length <= 0) {
       return Optional.empty();

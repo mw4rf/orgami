@@ -2,6 +2,7 @@ package orgami.app.links;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.util.List;
@@ -54,6 +55,48 @@ class WebAddressTest {
         assertEquals(Optional.empty(), WebAddress.of(one, path), one);
       }
     }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "a@example.org?subject=x&body=y%0Az, a@example.org?subject=x&body=y%0Az",
+    "'a@example.org,b@example.org?cc=c@example.org&bcc=d@example.org',"
+        + "'a@example.org,b@example.org?cc=c@example.org&bcc=d@example.org'",
+    "?to=a@example.org, ?to=a@example.org",
+    "a@example.org?subject=attach the file, a@example.org?subject=attach%20the%20file",
+    "attach=x@example.org, attach=x@example.org",
+    "a@example.org?subject=50%&body=%C3%A9, a@example.org?subject=50%25&body=%C3%A9",
+  })
+  void aMailKeepsItsRecipientsAndItsQuery(String path, String address) {
+    assertFalse(WebAddress.attaches("mailto", path));
+    assertEquals(Optional.of(URI.create("mailto:" + address)), WebAddress.of("mailto", path));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "a@example.org?attach=/etc/hosts",
+        "a@example.org?ATTACH=/etc/hosts",
+        "a@example.org?subject=x&Attach=/etc/hosts",
+        "a@example.org?subject=x&amp;attach=/etc/hosts",
+        "a@example.org?subject=x;attach=/etc/hosts",
+        "a@example.org?subject=x?attach=/etc/hosts",
+        "a@example.org?attachment=/etc/hosts",
+        "a@example.org?%61ttach=/etc/hosts",
+        "a@example.org?%41%54%54%41%43%48=/etc/hosts",
+        "a@example.org?%2561ttach=/etc/hosts",
+        "a@example.org?att%61ch%3D/etc/hosts",
+        "a@example.org%3Fattach=/etc/hosts",
+        "a@example.org?subject=x%26attach=/etc/hosts",
+        "a@example.org? attach =/etc/hosts",
+        "a@example.org?%0Aattach=/etc/hosts",
+        "a@example.org?att\u200bach=/etc/hosts",
+        "?attach=/etc/hosts"
+      })
+  void aMailThatAttachesAFileIsNoAddress(String path) {
+    assertTrue(WebAddress.attaches("MAILTO", path));
+    assertEquals(Optional.empty(), WebAddress.of("mailto", path));
+    assertFalse(WebAddress.attaches("https", path));
   }
 
   private static String capital(String type) {

@@ -722,8 +722,7 @@ public final class EditorControl extends Region {
   public boolean paste() {
     Optional<String> text = isEditable() ? TextClipboard.text() : Optional.empty();
     return text.isPresent()
-        && edit(
-            withOwnLineBreaks(pasteAs.apply(TextClipboard.lines(text.get()))), EditKind.OTHER);
+        && edit(withOwnLineBreaks(pasteAs.apply(TextClipboard.lines(text.get()))), EditKind.OTHER);
   }
 
   private String withOwnLineBreaks(String text) {

@@ -76,6 +76,7 @@ import orgami.store.Preview;
 import orgami.store.StoredBackup;
 import orgami.store.WriteDetails;
 import orgami.store.WriteRequest;
+import orgami.store.WriteResult;
 
 /**
  * What the user does to entries, from a list, the inspector or the menus, and what the window says
@@ -93,6 +94,7 @@ final class EntryActions {
   private DateEditor dates;
   private SessionState state;
   private BiConsumer<Outcome.Finished, Concern> overriding;
+  private Consumer<Concern> onWritten = _ -> {};
 
   /** The text that has the keyboard, if it has its own steps to undo. */
   private Optional<OrgEditor> text = Optional.empty();
@@ -514,8 +516,16 @@ final class EntryActions {
     refusals.follow(now);
   }
 
+  /** Sets what is told of each change that was written, and gets what it was for. */
+  void setOnWritten(Consumer<Concern> listener) {
+    onWritten = listener;
+  }
+
   /** Takes away the refusals that a write has settled. */
   void wrote(Outcome.Finished finished, Concern concern) {
+    if (finished.result() instanceof WriteResult.Written) {
+      onWritten.accept(concern);
+    }
     refusals.wrote(finished, concern);
   }
 

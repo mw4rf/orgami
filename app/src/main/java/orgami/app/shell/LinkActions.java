@@ -26,6 +26,7 @@ import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.app.write.CaptureForm;
+import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
@@ -58,6 +59,9 @@ final class LinkActions implements LinkCommands {
   private final Session session;
   private final Background background;
 
+  /** A link that was not inserted, as its identifier was refused, and what that was for. */
+  private record Waiting(Concern concern, Place place) {}
+
   /** How much of an address is shown. */
   private static final int SHOWN = 160;
 
@@ -73,6 +77,8 @@ final class LinkActions implements LinkCommands {
   /**
    * @param goTo goes to a place of the files
    */
+  private Optional<Waiting> waiting = Optional.empty();
+
   LinkActions(
       MainWindow window,
       Session session,
@@ -85,6 +91,7 @@ final class LinkActions implements LinkCommands {
     this.background = background;
     this.messages = messages;
     this.actions = actions;
+    actions.setOnWritten(this::written);
     this.goTo = goTo;
     this.links = new WorkspaceLinks(session.home());
     this.following = background.slot();
@@ -147,6 +154,8 @@ final class LinkActions implements LinkCommands {
         // Its text may have said something else.
         tell.accept(messages.text("editor.link.opened", shortened(address.get())));
         opener.open(address.get());
+      } else if (WebAddress.attaches(type, path)) {
+        tell.accept(messages.text("editor.link.attachment"));
       } else {
         tell.accept(
             WebAddress.hostAfterName(type, path)
@@ -293,6 +302,19 @@ final class LinkActions implements LinkCommands {
     place.obstacle(link).ifPresentOrElse(place::leave, () -> place.insert(link));
   }
 
+  /**
+   * The user has had a refused identifier written after all, from its banner. The place of the link
+   * may be another one since: the user asks again.
+   */
+  private void written(Concern concern) {
+    waiting
+        .filter(link -> link.concern() == concern)
+        .ifPresent(link -> {
+          waiting = Optional.empty();
+          link.place().leave(messages.text("editor.link.identifier-later"));
+        });
+  }
+
   private void identify(
       Passage passage, BooleanSupplier unsaved, Written.AfterIdentifier link, Place place) {
     Optional<String> obstacle = place.obstacle(link.text());
@@ -322,7 +344,14 @@ final class LinkActions implements LinkCommands {
           writer.concerning(
               link.operation().name(),
               link.entry().map(SelectedEntry::new).stream().toList(),
-              concern -> actions.tell(outcome, concern));
+              concern -> {
+                waiting =
+                    outcome instanceof Outcome.Finished finished
+                            && finished.overriding().isPresent()
+                        ? Optional.of(new Waiting(concern, place))
+                        : Optional.empty();
+                actions.tell(outcome, concern);
+              });
           if (outcome instanceof Outcome.Finished finished
               && finished.result() instanceof WriteResult.Written) {
             place.insert(link.text());

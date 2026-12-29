@@ -16,6 +16,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.InputMethodHighlight;
+import javafx.scene.input.InputMethodTextRun;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -246,6 +249,8 @@ class NoteLinksTest {
     "[[https://example.org/a b][words]], https://example.org/a%20b",
     "[[HTTPS://example.org/é]], https://example.org/%C3%A9",
     "[[mailto:a@example.org]], mailto:a@example.org",
+    "[[mailto:a@example.org?cc=b@example.org&subject=x y][write]],"
+        + "mailto:a@example.org?cc=b@example.org&subject=x%20y",
   })
   void anAddressIsHandedOver(String link, String address) {
     open("* One\nSee " + link + " now.\n", "");
@@ -273,6 +278,7 @@ class NoteLinksTest {
     "[[http:///x]], editor.link.no-address, ",
     "[[FILE://host/path]], editor.link.outside-workspace.named, /host/path",
     "[[https://good.example@evil.example/][good]], editor.link.name-before-host, evil.example",
+    "[[mailto:a@example.org?subject=x&%41ttach=/etc/hosts][write]], editor.link.attachment, ",
     "[[id:nobody]], editor.link.no-such-id, ",
     "[[#nobody]], editor.link.no-such-custom-id, ",
     "[[*Nobody]], editor.link.no-such-heading, ",
@@ -814,6 +820,169 @@ class NoteLinksTest {
     note.run(CommandId.INSERT_LINK);
     awaitTold("editor.link.inside");
     assertTrue(sheet() == null);
+  }
+
+  /** The user has the identifier written from the banner: the sentence is about that then. */
+  @ParameterizedTest
+  @CsvSource({"pine, Pine", "two, Two"})
+  void anIdentifierThatIsWrittenAnywayLeavesTheLinkToTheUser(String typed, String title) {
+    WritePolicy.Reason held = new WritePolicy.Reason("test.held", "", Optional.empty());
+    files.policy = _ -> (_, _) -> new WritePolicy.Answer.Refuse(List.of(held));
+    open("* Two\nHere.\n* One\nSee .\n", "[ids]\nlink_with_id = true\n");
+    caretAt("See ", 4);
+    link(typed);
+    HeadlessFx.waitUntil(
+        "refused",
+        () -> told().startsWith(note.messages.text("editor.link.no-identifier", "").strip()));
+
+    note.press("write.anyway");
+
+    awaitTold("editor.link.identifier-later");
+    Path target = title.equals("Two") ? note.file : other;
+    assertTrue(files.read(target).contains(":ID:       " + NEW + "\n"));
+    assertFalse(note.text().contains("[["));
+    HeadlessFx.waitUntil(
+        "settled",
+        () -> banners().stream().map(Banner::tone).toList().equals(List.of(Banner.Tone.WARNING)));
+
+    // The identifier is there: the link needs no other change now.
+    HeadlessFx.waitUntil(
+        "taken", () -> !title.equals("Two") || note.text().equals(files.read(note.file)));
+    caretAt("See ", 4);
+    link(typed);
+    awaitText(note.text().replace("See .", "See [[id:" + NEW + "][" + title + "]]."));
+  }
+
+  // --- Line endings and composition ------------------------------------------
+
+  /** The text with the break of its last line, which each write adds. */
+  private static String ended(String text) {
+    return text.endsWith("\n") ? text : text + "\n";
+  }
+
+  /** Only the lines of the identifier are new, in the file and in the editor. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "* Two\r\nHere.\r\n* One\r\nSee .\r\n",
+        "* Two\r\nHere.\n* One\r\nSee .\n",
+        "* Two\nHere.\r\n* One\nSee .\r\nx\n",
+        "* Two\nHere\rthere.\r\n* One\r\nSee .",
+        "* Two\nHere.\n* One\nSee .",
+        "* Two\r\n:PROPERTIES:\r\n:A: 1\n:END:\r\nHere.\n* One\nSee .\r\n",
+      })
+  void theLineEndingsStayWhenAnIdentifierIsAdded(String text) {
+    open(text, "[ids]\nlink_with_id = true\n");
+    caretAt("See ", 4);
+
+    link("two");
+
+    String target = "[[id:" + NEW + "][Two]]";
+    HeadlessFx.waitUntil("link", () -> note.text().contains(target));
+    String written = files.read(note.file);
+    assertEquals(written, note.text().replace(target, ""));
+    assertTrue(note.text().contains("See " + target + "."));
+    var lines =
+        orgami.orgcore.edit.LineDiff.between(
+                orgami.orgcore.text.SourceText.of(ended(text)),
+                orgami.orgcore.text.SourceText.of(written))
+            .lines();
+    assertTrue(
+        lines.stream().noneMatch(line -> line.kind() == orgami.orgcore.edit.LineDiff.Kind.REMOVED));
+    List<String> added =
+        lines.stream()
+            .filter(line -> line.kind() == orgami.orgcore.edit.LineDiff.Kind.ADDED)
+            .map(orgami.orgcore.edit.LineDiff.Line::text)
+            .toList();
+    assertEquals(3, added.size());
+    // Where the two kinds are mixed, a carriage return is a character of its line, as in Emacs.
+    String ending = text.replace("\r\n", "").contains("\n") ? "\n" : "\r\n";
+    added.forEach(line -> assertEquals(ending, line.replaceAll("[^\r\n]", "")));
+
+    HeadlessFx.run(note.editor()::undo);
+    assertEquals(written, note.text());
+    assertFalse(NoteWindow.fx(() -> note.editor().isModified()));
+  }
+
+  /** A carriage return alone is a character of its line, and stays beside a link. */
+  @ParameterizedTest
+  @ValueSource(strings = {"* One\nSee \r", "* One\nSee \rword\nMore.\n", "* One\n\rword\n"})
+  void aLinkStandsAfterACarriageReturn(String text) {
+    open(text, "[ids]\nlink_with_id = false\n");
+    if (text.contains("word")) {
+      select("word");
+    } else {
+      caretAt("\r", 1);
+    }
+    find("pine");
+    choose();
+    String target =
+        "\r[[file:sub/b.org::*Pine][" + (text.contains("word") ? "word" : "Pine") + "]]";
+    awaitText(text.replaceFirst("\r(word)?", java.util.regex.Matcher.quoteReplacement(target)));
+
+    if (text.contains("word")) {
+      HeadlessFx.run(note.editor()::undo);
+      select("word");
+      paste("https://example.org/a\r");
+      assertEquals(text.replace("word", "[[https://example.org/a][word]]"), note.text());
+    }
+  }
+
+  /** No link begins with a line break; if the editor refuses a text all the same, it says so. */
+  @Test
+  void whatTheEditorRefusesToInsertIsNotThere() {
+    open("* One\nSee \rword\n", "");
+    caretAt("\r", 1);
+    HeadlessFx.run(() -> note.editor().insertLink((_, _, _, place) -> place.insert("\n[[x]]")));
+
+    awaitTold("editor.return.refused");
+    assertEquals("* One\nSee \rword\n", note.text());
+    assertEquals(
+        "* One\nSee \r".length(),
+        NoteWindow.fx(
+            () -> note.control().document().offsetOf(note.control().selection().caret())));
+  }
+
+  private void compose(String composed, String committed) {
+    HeadlessFx.run(() ->
+        note.control()
+            .fireEvent(
+                new InputMethodEvent(
+                    InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                    composed.isEmpty()
+                        ? List.of()
+                        : List.of(
+                            new InputMethodTextRun(composed, InputMethodHighlight.UNSELECTED_RAW)),
+                    committed,
+                    composed.length())));
+  }
+
+  /** Neither the command nor its keys end what is composed, nor ask anything. */
+  @Test
+  void whileATextIsComposedNoLinkIsAskedFor() {
+    open("* One\nSee .\n", "[editor]\nkeymap = \"emacs\"\n");
+    caretAt("See ", 4);
+    compose("\u306b", "");
+
+    note.run(CommandId.INSERT_LINK);
+    note.run(CommandId.FOLLOW_LINK);
+    press(KeyCode.C, "", true);
+    press(KeyCode.L, "", true);
+    press(KeyCode.C, "", true);
+    press(KeyCode.O, "", true);
+    HeadlessFx.awaitLayout(note.scene);
+
+    assertTrue(NoteWindow.fx(() -> note.control().isComposing()));
+    assertFalse(NoteWindow.fx(() -> note.window.sheets().openProperty().get()));
+    assertEquals("", told());
+    assertEquals("* One\nSee .\n", note.text());
+
+    compose("", "\u65e5");
+    assertEquals("* One\nSee \u65e5.\n", note.text());
+    // The keys of before are not the start of a command now.
+    press(KeyCode.C, "", true);
+    press(KeyCode.L, "", true);
+    HeadlessFx.waitUntil("asked", () -> note.window.sheets().openProperty().get());
   }
 
   // --- Paste -----------------------------------------------------------------

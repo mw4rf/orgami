@@ -86,4 +86,19 @@ class InsertedLinesTest {
     }
     assertTrue(told > 10_000);
   }
+
+  /** A write ends the last line, which is a second change after every place. */
+  @Test
+  void theBreakOfTheLastLineIsNoOtherChange() {
+    for (String end : java.util.List.of("\n", "\r\n")) {
+      InsertedLines lines =
+          InsertedLines.between("a" + end + "bc", "a" + end + "x" + end + "bc" + end).orElseThrow();
+      int start = 1 + end.length();
+      assertEquals(java.util.OptionalInt.of(1), lines.now(1));
+      assertEquals(java.util.OptionalInt.of(start + start), lines.now(start));
+      assertEquals(java.util.OptionalInt.of(start + start + 2), lines.now(start + 2));
+    }
+    assertEquals(java.util.Optional.empty(), InsertedLines.between("a\nbc", "a\nx\nbd\n"));
+    assertEquals(java.util.Optional.empty(), InsertedLines.between("a\nbc", "a\nx\nbc\n\ny"));
+  }
 }

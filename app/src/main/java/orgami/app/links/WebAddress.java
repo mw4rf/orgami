@@ -27,6 +27,13 @@ public final class WebAddress {
   private static final Pattern WEB =
       Pattern.compile("//([^/?#]*@)?([^/?#@]+?)(:\\d*)?([/?#].*)?", Pattern.DOTALL);
 
+  /** A part of a query that names a file, whatever separates it from the one before. */
+  private static final Pattern ATTACHES =
+      Pattern.compile("[?&;]attach(ment)?s?=", Pattern.CASE_INSENSITIVE);
+
+  private static final Pattern ESCAPE = Pattern.compile("%([0-7][0-9A-Fa-f])");
+  private static final Pattern UNSEEN = Pattern.compile("[\\s\\p{Cntrl}\\p{Cf}]+");
+
   /** What stands for itself in an address, besides letters and digits. */
   private static final String PLAIN = "-._~:/?@!$&'()*+,;=";
 
@@ -52,7 +59,9 @@ public final class WebAddress {
     }
     try {
       if (scheme.equals(MAIL)) {
-        return Optional.of(new URI(scheme + ":" + encoded(path.strip())));
+        return attaches(scheme, path)
+            ? Optional.empty()
+            : Optional.of(new URI(scheme + ":" + encoded(path.strip())));
       }
       Matcher web = WEB.matcher(path.strip());
       if (!web.matches() || web.group(1) != null) {
@@ -69,6 +78,29 @@ public final class WebAddress {
     } catch (URISyntaxException | IllegalArgumentException e) {
       return Optional.empty();
     }
+  }
+
+  /**
+   * Whether an address of mail asks for a file to be attached, which some mail programs do. Where
+   * its parts begin is judged as by a program that decodes too early, or more than once.
+   */
+  public static boolean attaches(String type, String path) {
+    if (!type.equalsIgnoreCase(MAIL)) {
+      return false;
+    }
+    String text = path;
+    for (String next = decoded(text); !next.equals(text); next = decoded(text)) {
+      text = next;
+    }
+    return ATTACHES.matcher(UNSEEN.matcher(text).replaceAll("")).find();
+  }
+
+  /** Decodes what stands for a character of ASCII: the name of a part has no other. */
+  private static String decoded(String text) {
+    return ESCAPE
+        .matcher(text)
+        .replaceAll(one ->
+            Matcher.quoteReplacement(Character.toString(Integer.parseInt(one.group(1), 16))));
   }
 
   /** Returns the host that a name for the site comes before, if this is why it is no address. */
