@@ -190,6 +190,13 @@ logs/                 no file content
 
 Nothing is written next to the Org files except the transient temp file of a transaction.
 
+Layouts (M3-T08). Vault: `backups/<SHA-256 of the path>/<sequence>-<UTC time>-<size>-<SHA-256
+of the content>.bak`; the sequence orders backups even if the clock goes back. Journal:
+`journal/<10 digits>.journal`; a record is its length (4 bytes), the SHA-256 of length and
+payload, and the payload (version, type, transaction, time; a `begin` adds operation, path,
+both fingerprints and the inverse edits). A new segment starts with each session and after
+1 MiB; nothing is appended after a torn record.
+
 ## 10. Error handling
 
 - `org-core` has no checked failure: parsing is total; formatting helpers validate arguments.

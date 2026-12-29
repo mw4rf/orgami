@@ -81,7 +81,12 @@ user documentation.
 
 Operations spanning two files (refile, archive) are ordered so that a failure duplicates text
 and never loses it: the destination is written and committed first, the source second. The
-journal records the pair; recovery completes or reports the half-done pair (§8).
+journal records the pair; recovery reports a half-done pair and completes nothing by itself
+(§8: no file is modified during recovery without the user's decision).
+
+A transaction left without completion is examined by the recovery before its file is read
+again for a write; if no conclusion is possible, the write is refused (M3-T09: the journal
+refuses to begin over an unsettled transaction of the same file).
 
 ## 4. The gate
 
@@ -165,7 +170,10 @@ form 2.
 
 - **Backup vault**: before each write, the old bytes are stored under the application
   directory, keyed by file path hash and time. Retention is by age and count
-  (`CONFIG.md` §11). The vault is never inside the Org directory.
+  (`CONFIG.md` §11): a backup is removed only when it is older than `backup_keep_days` and
+  `backup_keep_count` newer ones of the same file exist; the newest is never removed. The
+  vault is never inside the Org directory. A journal entry cannot begin without its backup
+  ("no backup, no write" is in the types).
 - **Journal**: append-only records `begin` / `commit` / `abort` with transaction id, time,
   operation name, file path, fingerprints before and after, and the inverse replacements.
   The journal contains file text; it stays local and is never logged or transmitted.
@@ -175,6 +183,13 @@ form 2.
   recorded fingerprints. Equal to "before": the write did not happen; record `abort`. Equal to
   the intended "after": record `commit`. Anything else: an external change intervened; report
   it and offer the backup. Never modify a file during recovery without the user's decision.
+  The file's directory is flushed before a conclusion is recorded. If a later transaction
+  of the same file is on record, the content it started from is compared instead of the
+  present one. A file that cannot be read or flushed gives no conclusion. An external change
+  stays open and is reported at each startup until the user's decision is recorded.
+- Open after M3-T09, given to M3-T07: journal segments are never removed yet; nothing stops
+  a second running instance from recovering over a live transaction (an instance lock in the
+  application directory is needed); retention is implemented but nothing calls it.
 - A "Restore from backup" command lists vault entries with a diff against the current file.
 
 ## 9. Read-only conditions (S12)

@@ -106,8 +106,12 @@ Purpose: establish what Emacs writes, instead of guessing.
 
 ## 6. Store: fault injection and interleaving
 
-- `FileOps` has a fault-injecting implementation: any call can fail, and a "crash" can be
-  simulated after any call by discarding non-flushed data according to a pessimistic model.
+- `FileOps` has a fault-injecting implementation (`FaultyFileOps`, M3-T10): any call can
+  fail with no, half or full effect, and a "crash" can be simulated before or in the middle
+  of any call; the in-memory implementation then gives every state a power loss may leave
+  (each unflushed file survives as none, half or all; each directory keeps an ordered prefix
+  of its name changes). Above 10,000 states it fails rather than sample. `CrashMatrix` in the
+  tests enumerates a scenario against an invariant; the coordinator's tests reuse it.
 - **Crash matrix**: for each step of the transaction (`SAFETY.md` §3) and each failure mode,
   assert that the target file equals the old or the new content, that recovery classifies
   the situation correctly, and that no temp file survives recovery.

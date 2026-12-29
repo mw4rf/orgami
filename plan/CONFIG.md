@@ -292,8 +292,8 @@ output = "~/org/orgami.ics"
 include = "sched:any or dead:any"
 
 [safety]
-backup_keep_days = 30
-backup_keep_count = 200
+backup_keep_days = 30               # a backup goes only when both limits allow it;
+backup_keep_count = 200             # the count is per file; the newest always stays
 dry_run = false                     # show diffs, write nothing
 
 [emacs]
