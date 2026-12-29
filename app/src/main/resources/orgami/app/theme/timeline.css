@@ -1,0 +1,91 @@
+/*
+ * The timeline, over calendar.css, whose chips it uses. No colour is written here.
+ */
+
+.timeline {
+    -og-row-height: 2.154em;
+    -og-group-height: 3.077em;
+    -og-time-width: 7em;
+    -fx-background-color: -og-surface;
+}
+
+.compact .timeline {
+    -og-row-height: 1.769em;
+    -og-group-height: 2.462em;
+}
+
+/* ---- Days -------------------------------------------------------------------------------- */
+
+.timeline-heading {
+    -fx-background-color: -og-surface;
+}
+
+.timeline-heading.sticky {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.timeline-day {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-background-radius: 6px;
+    -fx-padding: 2px 6px 3px 6px;
+}
+
+.timeline-count {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.timeline-heading:today > .timeline-day {
+    -fx-text-fill: -og-accent-text;
+}
+
+.timeline-heading:cursor > .timeline-day {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.timeline:focused .timeline-heading:cursor > .timeline-day {
+    -fx-background-color: -og-selected;
+}
+
+.timeline:focus-visible .timeline-heading:cursor > .timeline-day {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.timeline-empty {
+    -fx-alignment: center;
+    -fx-text-alignment: center;
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* ---- Entries, as in the time grid -------------------------------------------------------- */
+
+.timeline-time {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.timeline:focused .entry-chip:selected {
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.timeline:focus-visible .entry-chip:selected {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+}
+
+/* The frame of a repeated deadline stays dashed, inside the ring if there is one */
+.timeline:focused .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-surface;
+    -fx-background-insets: 0;
+}
+
+.timeline:focus-visible .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+    -fx-border-insets: 1px;
+}

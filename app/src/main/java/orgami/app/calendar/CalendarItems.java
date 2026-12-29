@@ -145,6 +145,22 @@ final class CalendarItems {
   }
 
   /**
+   * Makes an item for a view that lists the entries of a day one under the other.
+   *
+   * @param withEnd whether there is room for the end of a time; a screen reader always says it
+   */
+  GridItem line(int rank, EntryRow row, AgendaItem reason, boolean withEnd) {
+    boolean timed = timeOfDay(reason).isPresent();
+    Optional<String> lead =
+        isDeadline(reason)
+            ? Optional.of(messages.text("calendar.item.deadline"))
+            : timed ? Optional.empty() : Optional.of(messages.text("calendar.item.all-day"));
+    String said = withPart(timed ? time(reason) : "", reason);
+    String shown = withEnd ? said : withPart(timed ? start(reason) : "", reason);
+    return item(rank, row, reason, shown, said, lead);
+  }
+
+  /**
    * Makes an item. It says the day of the item, and not the date written, which may be that of
    * another repeat.
    *

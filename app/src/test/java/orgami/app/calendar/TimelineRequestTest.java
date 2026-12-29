@@ -1,0 +1,190 @@
+package orgami.app.calendar;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static orgami.app.calendar.SampleGrid.MONDAY;
+import static orgami.app.calendar.SampleGrid.stamp;
+import static orgami.app.calendar.SampleTimeline.model;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Filter;
+import orgami.app.testing.SampleAgenda;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
+import orgami.engine.view.AgendaItem;
+
+/** What is on the days of a timeline. */
+class TimelineRequestTest {
+  private static final TimelinePeriod WEEK = new TimelinePeriod(MONDAY, MONDAY.plusDays(6));
+
+  /** A day that the timeline leaves out has nothing in the agenda. */
+  private static int assertIsTheAgenda(TimelineModel model, FileOutline file, Preferences with) {
+    int seen = 0;
+    TimelinePeriod period = model.period();
+    for (LocalDate day = period.first(); period.contains(day); day = day.plusDays(1)) {
+      List<AgendaItem> expected = SampleMonth.agendaOf(file, with.agenda(), day, model.today());
+      int index = model.indexOf(day);
+      assertEquals(!expected.isEmpty() || day.equals(model.today()), index >= 0, "on " + day);
+      if (index >= 0) {
+        assertEquals(
+            expected,
+            model.days().get(index).items().stream().map(GridItem::reason).toList(),
+            "on " + day);
+        seen += expected.size();
+      }
+    }
+    return seen;
+  }
+
+  @Test
+  void theDaysHaveWhatTheAgendaGivesInItsOrder() {
+    Preferences demo = SampleGrid.demoPreferences();
+    FileOutline file = SampleGrid.demoFile();
+    TimelinePeriod year = new TimelinePeriod(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+    TimelineModel model =
+        model(file, demo, year, SampleGrid.DEMO_TODAY, Filter.NONE, Language.ENGLISH);
+
+    assertTrue(assertIsTheAgenda(model, file, demo) > 20);
+  }
+
+  /** Today has reminders, one of them of a repeat that is due; the preferences have the log on. */
+  @Test
+  void repeatsAndRangesAreThoseOfTheAgenda() {
+    Preferences logged =
+        new PreferencesReader()
+            .read("[agenda]\nlog_mode = [\"closed\", \"clock\", \"state\"]\n")
+            .preferences();
+    FileOutline file = SampleAgenda.outline(logged, SampleMonth.REPEATERS);
+    LocalDate today = LocalDate.of(2026, 3, 11);
+    TimelineModel model =
+        model(file, logged, TimelinePeriod.around(today), today, Filter.NONE, Language.ENGLISH);
+
+    assertTrue(assertIsTheAgenda(model, file, logged) > 80);
+  }
+
+  @Test
+  void aMonthHasTheSameItemsInBothViews() {
+    LocalDate today = LocalDate.of(2026, 3, 11);
+    FileOutline file = SampleAgenda.outline(Preferences.DEFAULTS, SampleMonth.REPEATERS);
+    for (int i = 1; i <= 12; i++) {
+      MonthGridModel month =
+          SampleMonth.model(
+              file,
+              Preferences.DEFAULTS,
+              YearMonth.of(2026, i),
+              today,
+              Filter.NONE,
+              Language.ENGLISH);
+      TimelineModel model =
+          model(
+              file,
+              Preferences.DEFAULTS,
+              new TimelinePeriod(month.days().getFirst().date(), month.days().getLast().date()),
+              today,
+              Filter.NONE,
+              Language.ENGLISH);
+      for (MonthDay day : month.days()) {
+        int index = model.indexOf(day.date());
+        List<GridItem> items = index < 0 ? List.of() : model.days().get(index).items();
+        assertEquals(
+            day.items().stream().map(GridItem::reason).toList(),
+            items.stream().map(GridItem::reason).toList());
+        // The words for a screen reader and the colour are the same; the time has its end here.
+        assertEquals(
+            day.items().stream().map(item -> item.description() + item.tint()).toList(),
+            items.stream().map(item -> item.description() + item.tint()).toList());
+      }
+    }
+  }
+
+  @Test
+  void onlyTodayIsThereWithoutAnEntry() {
+    String text = "* a\n" + stamp(MONDAY.plusDays(4), "") + "\n";
+
+    assertEquals(
+        List.of(MONDAY.plusDays(1), MONDAY.plusDays(4)),
+        model(text, WEEK, MONDAY.plusDays(1)).days().stream().map(TimelineDay::date).toList());
+    assertEquals(1, model(text, WEEK, MONDAY.plusDays(4)).days().size());
+    // Today is in another week.
+    assertEquals(1, model(text, WEEK, MONDAY.plusDays(9)).days().size());
+    assertEquals(0, model("* Nothing\n", WEEK, MONDAY.minusDays(1)).days().size());
+  }
+
+  @Test
+  void aLineHasTheWholeTime() {
+    String text =
+        "* TODO [#A] Meeting :tag:\n"
+            + stamp(MONDAY, "09:00-10:30")
+            + "\n* TODO Due\nDEADLINE: "
+            + stamp(MONDAY, "")
+            + "\n* Trip\n"
+            + stamp(MONDAY, "14:00")
+            + "--"
+            + stamp(MONDAY.plusDays(2), "")
+            + "\n* Swim\n"
+            + "<2026-03-01 Sun 07:00 +1d>\n";
+    List<GridItem> items = model(text, WEEK, SampleAgenda.TODAY).days().getFirst().items();
+
+    assertEquals(
+        List.of("7:00", "9:00–10:30", "14:00 1/3", ""),
+        items.stream().map(GridItem::time).toList());
+    assertEquals(
+        List.of(
+            "Swim, Monday 2 March 2026, 7:00, repeat of Sunday 1 March 2026, demo",
+            "TODO, A, Meeting, Monday 2 March 2026, 9:00–10:30, tag, demo",
+            "Trip, Monday 2 March 2026, 14:00 1/3, demo",
+            "TODO, Due, deadline, Monday 2 March 2026, demo"),
+        items.stream().map(GridItem::description).toList());
+  }
+
+  @Test
+  void theFilterOfTheSidebarApplies() {
+    String text = "* One :a:\n" + stamp(MONDAY, "") + "\n* Two :b:\n" + stamp(MONDAY, "") + "\n";
+    TimelineModel model =
+        model(
+            SampleAgenda.outline(Preferences.DEFAULTS, text),
+            Preferences.DEFAULTS,
+            WEEK,
+            SampleAgenda.TODAY,
+            new Filter(Optional.empty(), List.of("a")),
+            Language.ENGLISH);
+
+    assertEquals(1, model.days().getFirst().items().size());
+    assertEquals(1, model.rows().rows());
+  }
+
+  @Test
+  void aDayIsFoundOrTheOneThatFollows() {
+    TimelineModel model =
+        model(
+            "* a\n" + stamp(MONDAY.plusDays(1), "") + "\n* b\n" + stamp(MONDAY.plusDays(4), ""),
+            WEEK,
+            SampleAgenda.TODAY);
+
+    assertEquals(-1, model.indexOf(MONDAY));
+    assertEquals(1, model.indexOf(MONDAY.plusDays(4)));
+    assertEquals(Optional.of(MONDAY.plusDays(1)), model.nearest(MONDAY));
+    assertEquals(Optional.of(MONDAY.plusDays(4)), model.nearest(MONDAY.plusDays(2)));
+    assertEquals(Optional.of(MONDAY.plusDays(4)), model.nearest(MONDAY.plusDays(5)));
+    assertThrows(
+        IllegalArgumentException.class, () -> new TimelinePeriod(MONDAY, MONDAY.minusDays(1)));
+  }
+
+  @Test
+  void descriptionsForTheLogHaveNoText() {
+    String log =
+        model("* TODO Secretword :secret:\n" + stamp(MONDAY, "09:00"), WEEK, MONDAY).toString();
+
+    assertFalse(log.toLowerCase(Locale.ROOT).contains("secret"));
+    assertTrue(log.contains("GridItem[0, "));
+  }
+}

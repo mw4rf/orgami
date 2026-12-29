@@ -6,7 +6,6 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
@@ -71,7 +70,8 @@ public record MonthGridRequest(
       AgendaItem reason = reasons.get(i);
       if (CalendarItems.isOnItsDay(reason)) {
         int day = (int) (reason.day().orElseThrow().toEpochDay() - first.toEpochDay());
-        items.get(day).add(item(i, (EntryRow) list.items().get(i), reason, texts, messages));
+        // The chip has the time without its end, for which a day of a month has no room.
+        items.get(day).add(texts.line(i, (EntryRow) list.items().get(i), reason, false));
       }
     }
     List<MonthDay> days = new ArrayList<>();
@@ -80,23 +80,6 @@ public record MonthGridRequest(
       days.add(new MonthDay(first.plusDays(i), items.get(i)));
     }
     return new MonthGridModel(month, days, list, today);
-  }
-
-  /** The chip has the time without its end, for which a day of a month has no room. */
-  private static GridItem item(
-      int rank, EntryRow row, AgendaItem reason, CalendarItems texts, Messages messages) {
-    boolean timed = CalendarItems.timeOfDay(reason).isPresent();
-    Optional<String> lead =
-        CalendarItems.isDeadline(reason)
-            ? Optional.of(messages.text("calendar.item.deadline"))
-            : timed ? Optional.empty() : Optional.of(messages.text("calendar.item.all-day"));
-    return texts.item(
-        rank,
-        row,
-        reason,
-        texts.withPart(timed ? texts.start(reason) : "", reason),
-        texts.withPart(timed ? texts.time(reason) : "", reason),
-        lead);
   }
 
   /** Describes the period only. */

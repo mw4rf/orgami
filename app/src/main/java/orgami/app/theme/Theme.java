@@ -21,7 +21,7 @@ public final class Theme {
   static final double FONT_SIZE = 13;
 
   /** The first one has the tokens; the others use them. */
-  private static final List<String> PATHS =
+  static final List<String> PATHS =
       List.of(
           "/orgami/app/theme/orgami.css",
           "/orgami/app/theme/calendar.css",
@@ -29,7 +29,8 @@ public final class Theme {
           "/orgami/app/theme/capture.css",
           "/orgami/app/theme/clock.css",
           "/orgami/app/theme/dates.css",
-          "/orgami/app/theme/sync.css");
+          "/orgami/app/theme/sync.css",
+          "/orgami/app/theme/timeline.css");
 
   private Theme() {}
 
