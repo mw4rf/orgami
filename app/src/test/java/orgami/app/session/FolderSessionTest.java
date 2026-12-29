@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -121,5 +122,23 @@ class FolderSessionTest {
     assertEquals(
         new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED), create(session, folder));
     assertFalse(Files.exists(folder));
+  }
+
+  /** The folder of orgami itself may be in the workspace; none is made in it, however named. */
+  @ParameterizedTest
+  @ValueSource(strings = {"data", "data/notes", "data/a/b", "link/notes"})
+  void noFolderIsMadeAmongTheFilesOfOrgami(String name) throws IOException {
+    Path root = files.root().getParent();
+    Path data = files.preferencesFile().getParent();
+    Files.createSymbolicLink(root.resolve("link"), data);
+    files.preferences(
+        "[workspace]\nroots = [\"" + root + "\"]\n[notes]\nroots = [\"" + name + "\"]\n");
+    Session session = files.open();
+
+    assertEquals(
+        new FolderOutcome.NotStarted(ReportOutcome.Reason.OWN_FOLDER),
+        create(session, root.resolve(name)));
+    assertFalse(Files.exists(data.resolve("notes")));
+    assertFalse(Files.exists(data.resolve("a")));
   }
 }

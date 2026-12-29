@@ -205,6 +205,30 @@ class WorkspaceFolderTest {
     assertFalse(Files.exists(outside.resolve("deeper")));
   }
 
+  /** Between the two looks at a folder, a link takes its place. */
+  @Test
+  void aLinkThatTakesThePlaceOfAFolderIsNotFollowed() throws IOException {
+    Path notes = Files.createDirectory(root.resolve("notes"));
+    Meddler other =
+        () -> {
+          Files.delete(notes);
+          Files.createSymbolicLink(notes, outside);
+        };
+    FileOps ops =
+        new FaultyFileOps(
+            new RealFileOps(),
+            call -> {
+              if (call.kind() == Kind.REAL_PATH && call.path().equals(notes)) {
+                other.act();
+              }
+              return Action.PASS;
+            });
+    assertEquals(
+        new Outcome.Refused(Reason.SYMBOLIC_LINK),
+        new WorkspaceFolder(ops, List.of(root)).create(notes.resolve("deeper")));
+    assertFalse(Files.exists(outside.resolve("deeper")));
+  }
+
   @Test
   void aFileThatAppearsMeanwhileStays() throws IOException {
     Path notes = root.resolve("notes");

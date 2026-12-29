@@ -1,6 +1,7 @@
 package orgami.app.session;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -1079,8 +1080,25 @@ public final class Session implements AutoCloseable {
         () -> end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.SYNCHRONISING)));
   }
 
+  /** Whether a folder, which may not exist, is or would be in the folder of orgami itself. */
+  private boolean isInOwnFolder(Path folder) {
+    try {
+      Path own = environment.dataDirectory().toRealPath();
+      for (Path at = folder; at != null; at = at.getParent()) {
+        try {
+          return at.toRealPath().startsWith(own);
+        } catch (NoSuchFileException e) {
+          // The first that exists on the way up tells where the others would be.
+        }
+      }
+    } catch (IOException e) {
+      // The store tells what is wrong with the folder.
+    }
+    return false;
+  }
+
   private FolderOutcome makeFolder(Path folder, List<Path> roots) {
-    if (isOwn(folder.resolve("x"))) {
+    if (isInOwnFolder(folder)) {
       return new FolderOutcome.NotStarted(ReportOutcome.Reason.OWN_FOLDER);
     }
     return switch (new WorkspaceFolder(roots).create(folder)) {
