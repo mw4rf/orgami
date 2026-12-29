@@ -76,10 +76,16 @@ the replace (directory flush, read-back) is reported as "replaced, not confirmed
 a refusal; the file is read again before anything else is done with it (M3-T05, M3-T07).
 
 Between steps 11 and 12 an external writer can still replace the file. This window is a few
-system calls long and cannot be closed without cooperation from the other writer. Mitigation:
-the backup of step 9 holds the content we read, read-back (13) detects an unexpected result,
-and Emacs lock files are reported (§7). The residual risk and its mitigation are part of the
-user documentation.
+system calls long and cannot be closed without cooperation from the other writer. A change
+made in it is overwritten and the write ends as replaced: the backup of step 9 holds the
+content we read, not that change, and the read-back (13) only sees what happens after the
+rename. A change in place that keeps size and modification time is missed from the recheck's
+reading on. A program that began to rewrite the file in place before step 2 and ends after
+step 12 writes into a file without a name, and its last part is lost. Measured at M3-T11 on
+a loaded machine: about 0.25 ms from the last stat to the rename, 3 to 8 ms at the 99th
+percentile. Emacs lock files are reported (§7). The recheck of step 11 compares the resolved
+path, everything `stat` gives and the SHA-256; a touched file counts as changed. The
+residual risk is part of the user documentation.
 
 Operations spanning two files (refile, archive) are ordered so that a failure duplicates text
 and never loses it: the destination is written and committed first, the source second. The
@@ -187,7 +193,13 @@ form 2.
   it. Preference `emacs.lock_files` (DEC-030): `warn` (default) writes and shows a warning
   naming the file, Emacs then reports the conflict at its next save; `refuse` refuses the
   write with a per-write override; `ignore` does nothing. In every mode the fingerprint
-  check and the backup apply.
+  check and the backup apply. A lock whose process is gone on this machine counts for
+  nothing, as in Emacs; one of another machine or of unknown form counts as held (the boot
+  time is not compared: after a crash and a restart a reused process number makes a dead
+  lock look alive). An auto-save file `#name#` more recent than the file is a separate
+  warning, under `refuse` too: once the file is written, Emacs no longer offers to recover
+  it. orgami never creates, changes or deletes a lock. Findings: `oracle/README.md`, "Beside
+  an edited file" (M3-T11).
 - **External change while the editor holds text.** The note editor remembers the hash of the
   section it loaded. On save, if the section on disk is unchanged, the splice applies even
   when other parts of the file changed. If the section itself changed, the user chooses:

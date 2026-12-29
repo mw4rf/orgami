@@ -61,7 +61,7 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   `submit(file, EntryRef, Operation) -> CompletableFuture<WriteResult>` and
   `dryRun(...) -> Diff`.
 - `Gate`: checks G1 to G8 (`SAFETY.md` §4). No knowledge of individual operations.
-- `FileOps`: the only interface that touches the file system (read, stat, real path, is
+- `FileOps`: the only interface that touches the file system (read, stat, real path, read link, is
   writable, list, create, create directory, append, set permissions, force, force directory,
   move inside a directory, delete). Each call is one step and nothing stays open between two
   calls; no call truncates or overwrites a file in place. Implementations: real, in-memory
@@ -69,7 +69,8 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `Journal`, `BackupVault`, `Recovery`.
 - `ChangeDetector`: fingerprint polling, focus-triggered rescan, optional watcher
   (DEC-024). It only schedules reloads.
-- `LockFiles`: detection of Emacs lock files.
+- `ExternalWriters`, `LockFiles`: Emacs locks and auto-save files, and what DEC-030 makes of
+  them (`Assessment`, `WhenLocked`). `Recheck`: the comparison of S7.
 
 ## 4. `engine`
 
