@@ -89,6 +89,9 @@ public final class EditorControl extends Region {
 
   private ContextMenu menu;
 
+  /** Shown under the text, or null. */
+  private Region footer;
+
   public EditorControl(Messages messages) {
     this.messages = messages;
     getStyleClass().add("org-editor");
@@ -283,6 +286,18 @@ public final class EditorControl extends Region {
   public void setBlockCaret(boolean block) {
     blockCaret = block;
     viewport.invalidate();
+  }
+
+  /** Shows a node under the text, which gets less room; null for none. */
+  public void setFooter(Region node) {
+    if (footer != node) {
+      getChildren().remove(footer);
+      footer = node;
+      if (node != null) {
+        getChildren().add(node);
+      }
+      requestLayout();
+    }
   }
 
   // Selection
@@ -808,7 +823,12 @@ public final class EditorControl extends Region {
 
   @Override
   protected void layoutChildren() {
-    viewport.resizeRelocate(0, 0, getWidth(), getHeight());
+    double below = footer == null ? 0 : footer.prefHeight(getWidth());
+    double above = Math.max(0, getHeight() - below);
+    viewport.resizeRelocate(0, 0, getWidth(), above);
+    if (footer != null) {
+      footer.resizeRelocate(0, above, getWidth(), below);
+    }
     viewport.invalidate();
   }
 

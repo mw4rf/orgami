@@ -69,6 +69,7 @@ final class UndoHistory {
     redoable.clear();
     cost = 0;
     open = false;
+    group = null;
   }
 
   void seal() {
@@ -76,14 +77,22 @@ final class UndoHistory {
   }
 
   void group(Runnable edits) {
-    groupDepth++;
+    beginGroup();
     try {
       edits.run();
     } finally {
-      if (--groupDepth == 0) {
-        group = null;
-        open = false;
-      }
+      endGroup();
+    }
+  }
+
+  void beginGroup() {
+    groupDepth++;
+  }
+
+  void endGroup() {
+    if (--groupDepth == 0) {
+      group = null;
+      open = false;
     }
   }
 
@@ -164,6 +173,7 @@ final class UndoHistory {
   /** Moves the last step to those that can be redone. */
   Step undo() {
     open = false;
+    group = null;
     Step step = undoable.pop();
     redoable.push(step);
     return step;
@@ -171,6 +181,7 @@ final class UndoHistory {
 
   Step redo() {
     open = false;
+    group = null;
     Step step = redoable.pop();
     undoable.push(step);
     return step;

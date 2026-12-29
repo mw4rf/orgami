@@ -1,0 +1,12 @@
+/*
+ * What the key maps show: the line under the text (.editor-prompt) and the mode (.mode-indicator).
+ * Loaded by these nodes themselves. The colours are tokens of theme/orgami.css.
+ */
+.editor-prompt {
+    -fx-padding: 4px 8px 4px 8px;
+    -fx-background-color: -og-line, -og-chip;
+    -fx-background-insets: 0, 1px 0 0 0;
+    -fx-text-fill: -og-text;
+}
+
+.mode-indicator { -fx-text-fill: -og-text-secondary; }

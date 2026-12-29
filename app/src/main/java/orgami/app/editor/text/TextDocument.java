@@ -207,6 +207,19 @@ public final class TextDocument {
     history.group(edits);
   }
 
+  /**
+   * Makes one step of all the replacements until {@link #endStep}, over several keys. An undo or a
+   * redo in between ends the step; the replacements after it make another one.
+   */
+  public void beginStep() {
+    history.beginGroup();
+  }
+
+  /** Ends what {@link #beginStep} began: once for each call of it. */
+  public void endStep() {
+    history.endGroup();
+  }
+
   public boolean canUndo() {
     return history.canUndo();
   }
