@@ -35,7 +35,14 @@ final class StatusBar extends HBox {
     int findings = 0;
     switch (status.workspace()) {
       case WindowStatus.NoWorkspace _ -> workspace.setText(messages.text("status.workspace.none"));
-      case WindowStatus.Loading _ -> workspace.setText(messages.text("status.workspace.loading"));
+      case WindowStatus.Loading(int read, int total) ->
+          workspace.setText(
+              total == 0
+                  ? messages.text("status.workspace.loading")
+                  : messages.text(
+                      "status.workspace.loading-files",
+                      messages.whole(read),
+                      messages.whole(total)));
       case WindowStatus.Loaded(int files, int entries, int found) -> {
         workspace.setText(
             messages.text(

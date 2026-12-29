@@ -1,0 +1,594 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.css.PseudoClass;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.input.KeyCode;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import orgami.app.command.Commands;
+import orgami.app.controls.AgendaListView;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.SidebarItem;
+import orgami.app.model.SidebarModel.Row;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState;
+import orgami.app.session.SessionState.Loading;
+import orgami.app.session.SessionState.NoWorkspace;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.views.DayView;
+import orgami.app.work.Background;
+
+@ExtendWith(HeadlessFx.class)
+class WorkbenchTest {
+  private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
+
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+  private Path folderToChoose;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+  }
+
+  @AfterEach
+  void close() {
+    files.close();
+  }
+
+  private void show(Messages messages, WindowState state, double width, double height) {
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              orgami.engine.preferences.InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, java.util.Map.of()),
+              state);
+      workbench =
+          new Workbench(
+              window,
+              session,
+              Background.standard(),
+              messages,
+              (_, _, _, chosen) -> chosen.accept(folderToChoose),
+              _ -> {});
+    });
+    HeadlessFx.show(window.stage(), width, height);
+    scene = HeadlessFx.call(() -> window.stage().getScene());
+    session.start();
+  }
+
+  private void show(Language language, double width, double height) {
+    show(Messages.load(language), WindowState.DEFAULT, width, height);
+  }
+
+  /** The demonstration has few entries around its date: a made-up file adds some. */
+  private void withPlans() {
+    files.withDemo();
+    files.write(
+        "agenda/plans.org",
+        """
+        #+CATEGORY: Garden
+        * TODO [#A] Order the seeds :visio:
+        SCHEDULED: <2026-11-30 Mon>
+        * AWAITING The answer of the nursery, which said that it would call back during the week
+        SCHEDULED: <2026-12-02 Wed 09:30>
+        * TODO Repair the greenhouse
+        DEADLINE: <2026-12-05 Sat>
+        * Visit of the neighbours
+        <2026-12-02 Wed 14:00-15:30>
+        * TODO Prune the apple trees
+        SCHEDULED: <2026-12-15 Tue>
+        """);
+  }
+
+  private void showDemo() {
+    withPlans();
+    show(Language.ENGLISH, 1000, 760);
+    awaitReady();
+  }
+
+  private void awaitReady() {
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+    awaitSidebar();
+    awaitList();
+  }
+
+  private void awaitSidebar() {
+    HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitList() {
+    HeadlessFx.waitUntil(
+        "list",
+        () -> workbench.list().list().statusProperty().get() == AgendaListView.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private String title() {
+    return HeadlessFx.call(() -> ((Labeled) scene.lookup(".view-title")).getText());
+  }
+
+  private void awaitTitle(String title) {
+    HeadlessFx.waitUntil(
+        title, () -> ((Labeled) scene.lookup(".view-title")).getText().equals(title));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private List<String> contentTexts() {
+    return HeadlessFx.call(() ->
+        all(scene.lookup(".content-pane"))
+            .filter(Labeled.class::isInstance)
+            .map(node -> ((Labeled) node).getText())
+            .toList());
+  }
+
+  private void awaitText(String text) {
+    HeadlessFx.waitUntil(
+        text,
+        () ->
+            all(scene.lookup(".content-pane"))
+                .anyMatch(node -> node instanceof Labeled label && label.getText().contains(text)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private static Stream<Node> all(Node node) {
+    return node instanceof Parent parent
+        ? Stream.concat(
+            Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(WorkbenchTest::all))
+        : Stream.of(node);
+  }
+
+  private ListView<?> sidebarList() {
+    return (ListView<?>) scene.lookup(".sidebar-list");
+  }
+
+  /** Brings a line of the sidebar into view and clicks on it. */
+  private void choose(String label) {
+    HeadlessFx.run(() -> sidebarList().scrollTo(index(label)));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.click(HeadlessFx.call(() -> cell(label)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private int index(String label) {
+    List<Row> rows = workbench.sidebar().rows();
+    for (int i = 0; i < rows.size(); i++) {
+      if (rows.get(i).label().equals(label)) {
+        return i;
+      }
+    }
+    throw new AssertionError("no line " + label);
+  }
+
+  private Node cell(String label) {
+    return scene.getRoot().lookupAll(".sidebar-row").stream()
+        .filter(node ->
+            node instanceof ListCell<?> cell
+                && cell.getItem() instanceof Row row
+                && row.label().equals(label))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static boolean hasText(Node node, String text) {
+    return node instanceof Labeled label && label.getText().equals(text);
+  }
+
+  private static Row rowOf(Node node) {
+    return node instanceof ListCell<?> cell ? (Row) cell.getItem() : null;
+  }
+
+  private Set<String> chosen() {
+    return HeadlessFx.call(() ->
+        scene.getRoot().lookupAll(".sidebar-row").stream()
+            .filter(node -> node.getPseudoClassStates().contains(CHOSEN))
+            .map(node -> rowOf(node).label())
+            .collect(Collectors.toSet()));
+  }
+
+  private void clickButton(String text) {
+    HeadlessFx.click(
+        HeadlessFx.call(() ->
+            all(scene.lookup(".content-pane"))
+                .filter(node -> node instanceof Button button && button.getText().equals(text))
+                .findFirst()
+                .orElseThrow()));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private int rows() {
+    return HeadlessFx.call(() -> workbench.list().list().listProperty().get().rows());
+  }
+
+  // --- First launch ----------------------------------------------------------
+
+  @Test
+  void theFirstLaunchAsksForAFolderThenTellsWhatItFound() throws Exception {
+    files.write("agenda/demo.org", TestWorkspace.resource("/demo/demo.org"));
+    folderToChoose = files.root();
+    show(Language.ENGLISH, 1000, 700);
+    TestWorkspace.await(session, state -> state.phase() instanceof NoWorkspace);
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(contentTexts().contains("No folder yet"));
+    Snapshots.save("first-launch", scene);
+
+    byte[] before = Files.readAllBytes(files.demo());
+    HeadlessFx.typeShortcut(KeyCode.O);
+    awaitText("Your folder is open");
+    awaitSidebar();
+
+    List<String> texts = contentTexts();
+    assertTrue(texts.stream().anyMatch(text -> text.startsWith("FACTURER ")), "keywords");
+    assertTrue(texts.stream().anyMatch(text -> text.startsWith("visio ")), "tags");
+    Snapshots.save("first-look", scene);
+    assertEquals(
+        List.of("Today", "Upcoming", "Deadlines"),
+        HeadlessFx.call(() ->
+            workbench.sidebar().rows().stream()
+                .filter(row -> row.key() instanceof SidebarItem.View)
+                .map(Row::label)
+                .toList()));
+
+    clickButton("Show My Entries");
+    awaitTitle("Today");
+    assertTrue(files.read(files.preferencesFile()).contains(files.root().toString()));
+    org.junit.jupiter.api.Assertions.assertArrayEquals(before, Files.readAllBytes(files.demo()));
+  }
+
+  @Test
+  void loadingShowsHowManyFilesAreRead() {
+    files.withDemo();
+    for (int i = 0; i < 11; i++) {
+      files.write("notes/n" + i + ".org", "* N\n");
+    }
+    CountDownLatch gate = new CountDownLatch(1);
+    AtomicInteger tasks = new AtomicInteger();
+    Executor pool = files.loader;
+    // The scan, then five files.
+    files.loader =
+        work -> {
+          boolean waits = tasks.incrementAndGet() > 6;
+          pool.execute(() -> {
+            if (waits) {
+              try {
+                gate.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            }
+            work.run();
+          });
+        };
+    show(Language.ENGLISH, 1000, 700);
+    try {
+      TestWorkspace.await(session, state -> state.phase().equals(new Loading(5, 12)));
+      HeadlessFx.awaitLayout(scene);
+      assertTrue(contentTexts().contains("5 of 12 files"), "" + contentTexts());
+      assertEquals(
+          "Reading files… 5 of 12",
+          HeadlessFx.call(() -> ((Labeled) scene.lookup(".status-bar .label")).getText()));
+      Snapshots.save("loading", scene);
+    } finally {
+      gate.countDown();
+    }
+    awaitReady();
+    assertEquals("Today", title());
+  }
+
+  // --- Demo ------------------------------------------------------------------
+
+  @Test
+  void theDemoOpensOnTheFirstView() {
+    showDemo();
+
+    assertEquals("Today", title());
+    assertEquals(Set.of("Today"), chosen());
+    assertTrue(rows() > 0);
+    Snapshots.save("demo-today", scene);
+  }
+
+  @Test
+  void theListOfAViewHasAsManyEntriesAsTheSidebarSays() {
+    showDemo();
+    for (String view : List.of("Hearings", "Deadlines", "Waiting", "Upcoming")) {
+      choose(view);
+      awaitTitle(view);
+      awaitList();
+      long entries =
+          HeadlessFx.call(() ->
+              workbench.list().list().listProperty().get().items().stream()
+                  .filter(orgami.app.model.ListItem.EntryRow.class::isInstance)
+                  .map(row -> ((orgami.app.model.ListItem.EntryRow) row).entry())
+                  .distinct()
+                  .count());
+      assertEquals(
+          HeadlessFx.call(() -> workbench.sidebar().rows().get(index(view)).count()),
+          "" + entries,
+          view);
+      assertEquals(Set.of(view), chosen());
+    }
+  }
+
+  @Test
+  void aCategoryAndATagNarrowTheView() {
+    showDemo();
+    choose("To bill");
+    awaitTitle("To bill");
+    awaitList();
+    int all = rows();
+    assertTrue(all > 0);
+
+    choose("recherches");
+    awaitTitle("To bill · recherches");
+    awaitList();
+    int narrowed = rows();
+    assertTrue(narrowed > 0 && narrowed < all, narrowed + " of " + all);
+    assertTrue(chosen().contains("recherches"));
+    Snapshots.save("demo-filtered", scene);
+
+    choose("recherches");
+    awaitTitle("To bill");
+    awaitList();
+    assertEquals(all, rows());
+  }
+
+  @Test
+  void aFileShowsWhatItIs() {
+    files.write(files.root().resolve("agenda/latin.org"), new byte[] {'*', ' ', (byte) 0xe9});
+    showDemo();
+    choose("demo.org");
+    awaitTitle("ALBA");
+    int entries =
+        HeadlessFx.call(() -> session.stateProperty().get().content())
+            .outline(files.demo())
+            .orElseThrow()
+            .entries()
+            .size();
+    assertTrue(
+        contentTexts().stream().anyMatch(text -> text.startsWith(entries + " entries")),
+        "" + entries);
+    assertEquals(Set.of("demo.org"), chosen());
+
+    choose("latin.org");
+    awaitTitle("latin.org");
+    assertTrue(contentTexts().stream().anyMatch(text -> text.contains("not valid UTF-8")));
+    Snapshots.save("file-read-only", scene);
+  }
+
+  // --- Month -----------------------------------------------------------------
+
+  @Test
+  void theMonthMarksTheDaysOfTheAgendaAndADayShowsItsList() {
+    showDemo();
+    SessionState state = HeadlessFx.call(() -> session.stateProperty().get());
+    List<java.time.LocalDate> range = HeadlessFx.call(() -> workbench.sidebar().month().range());
+    Set<java.time.LocalDate> days =
+        DayView.daysWithEntries(state, range.getFirst(), range.getLast());
+    assertTrue(days.contains(files.today) && days.size() > 1, "" + days);
+    HeadlessFx.waitUntil(
+        "dots",
+        () ->
+            scene.getRoot().lookupAll(".day-dot").stream().filter(Node::isVisible).count()
+                == days.size());
+
+    java.time.LocalDate day =
+        days.stream().filter(date -> date.isAfter(files.today)).sorted().findFirst().orElseThrow();
+    HeadlessFx.click(
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".month-day").stream()
+                .filter(node -> hasText(node.lookup(".day-number"), "" + day.getDayOfMonth()))
+                .filter(node ->
+                    !node.getPseudoClassStates().contains(PseudoClass.getPseudoClass("outside")))
+                .findFirst()
+                .orElseThrow()));
+    HeadlessFx.waitUntil(
+        "day", () -> !((Labeled) scene.lookup(".view-title")).getText().equals("Today"));
+    awaitList();
+    assertEquals(
+        state
+            .content()
+            .agenda()
+            .items(state.content().listedFiles(), day, day, state.today())
+            .stream()
+            .filter(item -> item.day().isPresent())
+            .count(),
+        rows());
+    assertEquals(Set.of(), chosen());
+    Snapshots.save("demo-day", scene);
+  }
+
+  @Test
+  void theMonthIsWalkedWithTheKeyboard() {
+    showDemo();
+    HeadlessFx.run(() -> scene.lookup(".month-days").requestFocus());
+    HeadlessFx.type(KeyCode.PAGE_DOWN);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(
+        "January 2027", HeadlessFx.call(() -> ((Labeled) scene.lookup(".month-title")).getText()));
+    assertTrue(
+        HeadlessFx.call(() ->
+                (String)
+                    scene.lookup(".month-days").queryAccessibleAttribute(AccessibleAttribute.TEXT))
+            .startsWith("Saturday 2 January 2027"));
+    HeadlessFx.type(KeyCode.HOME, KeyCode.RIGHT, KeyCode.ENTER);
+    awaitTitle("Tomorrow, Thursday 3 December 2026");
+  }
+
+  // --- Keyboard and memory ---------------------------------------------------
+
+  @Test
+  void theSidebarIsUsedWithTheKeyboardAndItsGroupsAreRemembered() {
+    showDemo();
+    HeadlessFx.run(() -> sidebarList().requestFocus());
+    HeadlessFx.run(() -> sidebarList().getSelectionModel().select(index("Hearings")));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitTitle("Hearings");
+    assertTrue(HeadlessFx.call(() -> sidebarList().isFocused()));
+
+    HeadlessFx.type(KeyCode.LEFT, KeyCode.LEFT);
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(
+        HeadlessFx.call(() ->
+            workbench.sidebar().rows().stream().anyMatch(row -> row.label().equals("Hearings"))));
+    WindowState remembered = HeadlessFx.call(window::state);
+    HeadlessFx.run(() -> window.stage().close());
+
+    show(Messages.load(Language.ENGLISH), remembered, 1000, 700);
+    awaitReady();
+    assertFalse(
+        HeadlessFx.call(() ->
+            workbench.sidebar().rows().stream().anyMatch(row -> row.label().equals("Hearings"))));
+  }
+
+  @Test
+  void theTabKeyReachesTheMonthAndTheList() {
+    showDemo();
+    HeadlessFx.run(() -> scene.lookup(".month-days").requestFocus());
+    HeadlessFx.type(KeyCode.TAB);
+    assertTrue(HeadlessFx.call(() -> sidebarList().isFocused()));
+  }
+
+  // --- Problems and changes --------------------------------------------------
+
+  @Test
+  void aMissingFolderIsExplainedAndFoundWhenItComesBack() {
+    files.withDemo();
+    files.preferences(
+        files
+            .read(files.preferencesFile())
+            .replace(files.root().toString(), directory.resolve("moved").toString()));
+    show(Language.ENGLISH, 1000, 700);
+    awaitText("A folder is missing");
+    assertTrue(
+        contentTexts().stream()
+            .anyMatch(text -> text.contains(directory.resolve("moved").toString())));
+    Snapshots.save("folder-missing", scene);
+
+    files.write(
+        directory.resolve("moved/agenda/a.org"),
+        "* TODO A\nSCHEDULED: <2026-12-02 Wed>\n".getBytes(StandardCharsets.UTF_8));
+    clickButton("Try Again");
+    awaitTitle("Today");
+    awaitList();
+    assertEquals(1, rows());
+  }
+
+  @Test
+  void invalidPreferencesAreExplained() {
+    files.preferences("[workspace]\nroots = [\n");
+    show(Language.ENGLISH, 1000, 700);
+    awaitText("The preferences have errors");
+    assertTrue(contentTexts().stream().anyMatch(text -> text.startsWith("Line ")));
+    Snapshots.save("preferences-invalid", scene);
+
+    files.withDemo();
+    clickButton("Try Again");
+    awaitTitle("Today");
+  }
+
+  @Test
+  void aFolderWithoutOrgFileSaysSo() {
+    files.write("a.txt", "text");
+    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    show(Language.ENGLISH, 1000, 700);
+    awaitText("No Org file found");
+  }
+
+  @Test
+  void aChangeOfAnotherProgramReachesTheListTheCountsAndTheStatus() {
+    showDemo();
+    choose("Waiting");
+    awaitTitle("Waiting");
+    awaitList();
+    int before = rows();
+
+    files.write(
+        files.demo(),
+        (files.read(files.demo()).stripTrailing() + "\n* AWAITING Added\n")
+            .getBytes(StandardCharsets.UTF_8));
+    TestWorkspace.refresh(session);
+
+    HeadlessFx.waitUntil(
+        "one more row", () -> workbench.list().list().listProperty().get().rows() == before + 1);
+    HeadlessFx.waitUntil(
+        "count",
+        () -> workbench.sidebar().rows().get(index("Waiting")).count().equals("" + (before + 1)));
+    assertEquals("Waiting", title());
+  }
+
+  @Test
+  void everyTextComesFromTheMessages() {
+    files.withDemo();
+    show(new Messages(Language.ENGLISH, key -> "[" + key + "]"), WindowState.DEFAULT, 1000, 700);
+    awaitReady();
+    List<String> names =
+        HeadlessFx.call(() ->
+            workbench.sidebar().rows().stream()
+                .filter(row -> row.key() instanceof SidebarItem.Section)
+                .map(Row::label)
+                .toList());
+    assertEquals(
+        List.of("[sidebar.views]", "[sidebar.files]", "[sidebar.categories]", "[sidebar.tags]"),
+        names);
+    assertEquals("[view.today]", title());
+  }
+
+  // --- Narrow ----------------------------------------------------------------
+
+  @Test
+  void aNarrowWindowInFrench() {
+    withPlans();
+    show(Language.FRENCH, 700, 700);
+    awaitReady();
+    choose("To bill");
+    awaitTitle("To bill");
+    awaitList();
+    Node pane = HeadlessFx.call(() -> scene.lookup(".sidebar-pane"));
+    HeadlessFx.run(() -> {
+      double right = pane.localToScene(pane.getLayoutBounds()).getMaxX();
+      for (Node count : scene.getRoot().lookupAll(".sidebar-count")) {
+        assertTrue(count.localToScene(count.getLayoutBounds()).getMaxX() <= right);
+      }
+    });
+    Snapshots.save("demo-narrow-fr", scene);
+  }
+}

@@ -1,16 +1,17 @@
 package orgami.app.shell;
 
+import java.util.Set;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
-import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.MessagePane;
@@ -18,6 +19,7 @@ import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.SystemMenu;
 import orgami.app.theme.Theme;
+import orgami.app.views.Pages;
 import orgami.engine.preferences.InterfacePreferences;
 
 /**
@@ -34,6 +36,8 @@ public final class MainWindow {
   private final StatusBar status;
   private final Commands commands;
   private final Messages messages;
+  private final ObjectProperty<Set<String>> sidebarGroups =
+      new SimpleObjectProperty<>(this, "sidebarGroups");
 
   /** Builds the window without showing it. */
   public MainWindow(
@@ -57,6 +61,7 @@ public final class MainWindow {
         new ThreePanes(
             messages.text("window.sidebar-width"), messages.text("window.inspector-width"));
     panes.layoutProperty().set(state.panes());
+    sidebarGroups.set(state.sidebarGroups());
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
     root.setTop(
@@ -94,7 +99,11 @@ public final class MainWindow {
   /** Returns what to give to the next window to make it look like this one. */
   public WindowState state() {
     return new WindowState(
-        scene.getWidth(), scene.getHeight(), stage.isFullScreen(), panes.layoutProperty().get());
+        scene.getWidth(),
+        scene.getHeight(),
+        stage.isFullScreen(),
+        panes.layoutProperty().get(),
+        sidebarGroups.get());
   }
 
   /**
@@ -103,9 +112,19 @@ public final class MainWindow {
    * @param kind the command that shows this kind of view, marked in the header
    */
   public void showContent(String title, CommandId kind, Node content) {
+    showTitle(title, kind);
+    panes.setContent(content);
+  }
+
+  /** Changes the title of what the middle pane shows. */
+  public void showTitle(String title, CommandId kind) {
     header.titleProperty().set(title);
     header.select(kind);
-    panes.setContent(content);
+  }
+
+  /** The groups of the sidebar that are not as at first; the sidebar keeps it up to date. */
+  public ObjectProperty<Set<String>> sidebarGroupsProperty() {
+    return sidebarGroups;
   }
 
   public void showSidebar(Node sidebar) {
@@ -122,16 +141,7 @@ public final class MainWindow {
 
   /** Shows the window without workspace. */
   private void showNoWorkspace() {
-    Command choose = commands.get(CommandId.CHOOSE_WORKSPACE);
-    Button button = new Button(choose.title());
-    button.getStyleClass().add("primary-button");
-    button.disableProperty().bind(choose.disabled());
-    button.setOnAction(event -> choose.run());
-    header.titleProperty().set("");
-    header.select(null);
-    panes.setContent(
-        new MessagePane(
-            messages.text("empty.workspace.title"), messages.text("empty.workspace.text"), button));
+    showContent("", null, new Pages(commands, messages).welcome());
     panes.setSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     panes.setInspector(new MessagePane(messages.text("empty.inspector.title"), ""));
     status.show(WindowStatus.START);

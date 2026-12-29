@@ -10,7 +10,10 @@ public record WindowStatus(Workspace workspace, Safety safety) {
 
   public record NoWorkspace() implements Workspace {}
 
-  public record Loading() implements Workspace {}
+  /**
+   * @param total 0 as long as it is not known
+   */
+  public record Loading(int read, int total) implements Workspace {}
 
   /**
    * @param diagnostics how many findings there are
