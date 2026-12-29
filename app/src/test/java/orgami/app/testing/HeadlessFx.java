@@ -87,7 +87,13 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
     if (Files.exists(DataDirectory.current())) {
       throw new AssertionError("A test wrote in " + DataDirectory.current());
     }
-    run(() -> List.copyOf(Window.getWindows()).forEach(Window::hide));
+    run(() -> {
+      List.copyOf(Window.getWindows()).forEach(Window::hide);
+      // The headless platform keeps, in each window, the robot that was active when it was made,
+      // and in each robot its last window: without a new robot, the closed windows of every test
+      // stay reachable, with all that they show.
+      new Robot();
+    });
   }
 
   /** Runs an action on the JavaFX Application Thread and waits for its end. */
