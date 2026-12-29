@@ -1,5 +1,6 @@
 package orgami.app.spike.timegrid;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntConsumer;
@@ -22,24 +23,38 @@ import javafx.scene.Scene;
 final class FrameRecorder {
   record Samples(double[] intervals, double[] work, int renders) {}
 
-  /** A scenario ends early when the machine gives fewer than 60 / 4 pulses per second. */
+  /** A measurement ends early when the machine gives fewer than 60 / 4 pulses per second. */
   private static final int SLOWDOWN_LIMIT = 4;
 
   private FrameRecorder() {}
 
   /**
-   * Starts a recording; call it on the JavaFX Application Thread.
+   * Starts a recording that ends early on a slow machine; call it on the JavaFX Application Thread.
    *
    * @param warmUp steps run first and not recorded
    */
   static CompletableFuture<Samples> record(
       WeekGrid grid, IntConsumer steps, int warmUp, int frames) {
+    return record(
+        grid,
+        steps,
+        warmUp,
+        frames,
+        Duration.ofMillis((warmUp + frames) * SLOWDOWN_LIMIT * 1000L / 60));
+  }
+
+  /**
+   * Starts a recording; call it on the JavaFX Application Thread.
+   *
+   * @param limit the recording has fewer frames when it would last longer
+   */
+  static CompletableFuture<Samples> record(
+      WeekGrid grid, IntConsumer steps, int warmUp, int frames, Duration limit) {
     Scene scene = grid.getScene();
     double[] intervals = new double[frames];
     double[] work = new double[frames];
     CompletableFuture<Samples> result = new CompletableFuture<>();
-    long deadline =
-        System.nanoTime() + (long) (warmUp + frames) * SLOWDOWN_LIMIT * 1_000_000_000L / 60;
+    long start = System.nanoTime();
 
     new AnimationTimer() {
       private final Runnable afterLayout = this::layoutDone;
@@ -62,7 +77,7 @@ final class FrameRecorder {
             intervals[recorded - 1] = (now - previousPulse) / 1e6;
           }
           previousPulse = now;
-          if (recorded >= frames || System.nanoTime() > deadline) {
+          if (recorded >= frames || System.nanoTime() - start > limit.toNanos()) {
             finish(Math.clamp(recorded, 0, frames));
             return;
           }

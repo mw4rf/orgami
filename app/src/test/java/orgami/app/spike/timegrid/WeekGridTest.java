@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
@@ -207,7 +208,10 @@ class WeekGridTest {
     return Math.min(fill.getRadii().getTopLeftHorizontalRadius(), side / 2);
   }
 
-  /** Runs the steps used by the measurement, without measuring. */
+  /**
+   * Runs the steps used by the measurement, without measuring. The number of pulses decides when a
+   * scenario ends, not the time they take; the limits only end a test that hangs.
+   */
   @ParameterizedTest
   @EnumSource
   void scriptedScenariosRun(Approach approach) throws Exception {
@@ -218,9 +222,9 @@ class WeekGridTest {
           HeadlessFx.call(
                   () -> {
                     IntConsumer steps = scenario.steps(grid);
-                    return FrameRecorder.record(grid, steps, 2, 20);
+                    return FrameRecorder.record(grid, steps, 2, 20, Duration.ofHours(1));
                   })
-              .get(10, TimeUnit.SECONDS);
+              .get(60, TimeUnit.SECONDS);
 
       assertEquals(20, samples.intervals().length);
       assertEquals(20, samples.work().length);
