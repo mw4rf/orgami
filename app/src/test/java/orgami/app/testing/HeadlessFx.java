@@ -62,7 +62,8 @@ import orgami.app.platform.DataDirectory;
  * leaves it breaks rendering (JDK-8399454), hence the explicit size in {@link #show}.
  */
 public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
-  private static final Duration TIMEOUT = Duration.ofSeconds(10);
+  // Sixty seconds: with many builds on the machine an action that takes 50 ms waited over 10 s.
+  private static final Duration TIMEOUT = Duration.ofSeconds(60);
   private static final Duration START_TIMEOUT = Duration.ofSeconds(60);
   private static final String HEADLESS_GLASS = "com.sun.glass.ui.headless.";
 
