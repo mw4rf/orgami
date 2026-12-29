@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -97,6 +98,9 @@ public final class OrgEditor {
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
   private Questions questions;
+
+  /** Whether the user is asked what becomes of the text: it is another one in the file. */
+  private boolean hasChoice;
 
   /** Changes each time that another text is opened: an answer that comes later is not for it. */
   private int opening;
@@ -382,17 +386,17 @@ public final class OrgEditor {
                 StructureCommands.cycleKeyword(
                     text, selection, again, questions.now(), note, repetition)));
     if (question.isPresent()) {
-      int asked = opening;
+      Consumer<Runnable> then = goingOn();
       if (question.get() == Question.MANY_REPETITIONS) {
         questions.confirm(
             question.get(),
             title(),
-            () -> goOn(asked, () -> cycleState(again, note, Repetition.CONTINUE_FAR)));
+            () -> then.accept(() -> cycleState(again, note, Repetition.CONTINUE_FAR)));
       } else {
         questions.askNote(
             question.get(),
             title(),
-            given -> goOn(asked, () -> cycleState(again, given, repetition)));
+            given -> then.accept(() -> cycleState(again, given, repetition)));
       }
     } else if (control.document().revision() != before) {
       cycled = new Cycled(control.document().revision(), control.selection());
@@ -401,22 +405,20 @@ public final class OrgEditor {
 
   /** Asks for a date, and writes it at the caret or in place of the one that is there. */
   public void insertTimestamp(boolean active) {
-    if (!isReady()) {
+    if (!mayAsk()) {
       return;
     }
     TextPoint caret = control.selection().caret();
-    int asked = opening;
+    Consumer<Runnable> then = goingOn();
     questions.askDate(
         title(),
         dateAt(control.document().line(caret.line()), caret.column()),
         control.caretPlace(),
         when ->
-            goOn(
-                asked,
-                () ->
-                    say(input ->
-                        input.structure((text, selection) ->
-                            StructureCommands.timestamp(text, selection, active, when)))));
+            then.accept(() ->
+                say(input ->
+                    input.structure((text, selection) ->
+                        StructureCommands.timestamp(text, selection, active, when)))));
   }
 
   /** The date that a place of a line is in or next to, for the question to start from. */
@@ -434,23 +436,21 @@ public final class OrgEditor {
 
   /** Asks for a name, and writes a drawer at the caret or around the lines that are selected. */
   public void insertDrawer() {
-    if (!isReady()) {
+    if (!mayAsk()) {
       return;
     }
-    int asked = opening;
+    Consumer<Runnable> then = goingOn();
     questions.askDrawer(name ->
-        goOn(
-            asked,
-            () ->
-                say(input -> {
-                  Answer answer =
-                      input.structure((text, selection) ->
-                          StructureCommands.insertDrawer(text, selection, name));
-                  // The words of the operation are about the drawer of the log.
-                  return answer.equals(new Answer.Refused(Refusal.INVALID_DRAWER_NAME.key()))
-                      ? new Answer.Refused("editor.drawer.invalid")
-                      : answer;
-                })));
+        then.accept(() ->
+            say(input -> {
+              Answer answer =
+                  input.structure(
+                      (text, selection) -> StructureCommands.insertDrawer(text, selection, name));
+              // The words of the operation are about the drawer of the log.
+              return answer.equals(new Answer.Refused(Refusal.INVALID_DRAWER_NAME.key()))
+                  ? new Answer.Refused("editor.drawer.invalid")
+                  : answer;
+            })));
   }
 
   /** Checks or unchecks the box that is clicked; the caret stays where it is in the text. */
@@ -467,12 +467,40 @@ public final class OrgEditor {
         input.atCaret().list(list -> ListCommands.toggleCheckboxAt(list, offset, Change.TOGGLE)));
   }
 
-  /** Runs what waited for an answer, unless its text has gone meanwhile. */
-  private void goOn(int asked, Runnable command) {
-    if (asked == opening) {
+  /**
+   * Returns what runs a command once its question is answered. The answer is for the text as it is
+   * now: if that has changed meanwhile, the command does nothing and says so.
+   */
+  private Consumer<Runnable> goingOn() {
+    int asked = opening;
+    long revision = control.document().revision();
+    return command -> {
+      if (asked != opening) {
+        return;
+      }
       control.requestFocus();
-      command.run();
+      if (control.document().revision() == revision) {
+        command.run();
+      } else {
+        layer.tell(messages.text("editor.command.changed"));
+      }
+    };
+  }
+
+  /** What a command answers while the user is asked about the text: typing stays possible. */
+  private Answer unlessAsked(Answer answer) {
+    boolean changes =
+        answer instanceof Answer.Edits(List<TextEdit> edits, _) && !edits.isEmpty()
+            || answer instanceof Answer.Asks;
+    return hasChoice && changes ? new Answer.Refused("editor.command.choice") : answer;
+  }
+
+  /** Whether a command may ask something now; says why if the text is in question itself. */
+  private boolean mayAsk() {
+    if (hasChoice && isReady()) {
+      layer.tell(messages.text("editor.command.choice"));
     }
+    return !hasChoice && isReady();
   }
 
   private boolean isComposing() {
@@ -489,7 +517,7 @@ public final class OrgEditor {
     if (!isReady()) {
       return Optional.empty();
     }
-    Answer answer = command.apply(input());
+    Answer answer = unlessAsked(command.apply(input()));
     if (answer instanceof Answer.NothingToDo) {
       layer.tell(messages.text("editor.command.nothing"));
     }
@@ -504,7 +532,7 @@ public final class OrgEditor {
     if (!isReady()) {
       return false;
     }
-    Answer answer = command.apply(input());
+    Answer answer = unlessAsked(command.apply(input()));
     take(answer);
     return !(answer instanceof Answer.NothingToDo);
   }
@@ -704,6 +732,7 @@ public final class OrgEditor {
                 ? "note-editor.conflict.text"
                 : "note-editor.conflict.text.file"),
         actions);
+    hasChoice = true;
     if (compares) {
       differences.show(LineDiff.between(SourceText.of(inFile.text()), SourceText.of(text())));
     }
@@ -722,6 +751,7 @@ public final class OrgEditor {
         List.of(
             new NoteNotice.Action(messages.text("note-editor.gone.copy"), this::copyAll),
             new NoteNotice.Action(messages.text("note-editor.gone.discard"), discard)));
+    hasChoice = true;
   }
 
   /**
@@ -767,11 +797,13 @@ public final class OrgEditor {
   public void clearNotice() {
     showComparison(false);
     forgetRefusal();
+    hasChoice = false;
     notice.hide();
   }
 
   private void show(String heading, String text, List<NoteNotice.Action> actions) {
     forgetRefusal();
+    hasChoice = false;
     notice.show(heading, text, actions);
   }
 

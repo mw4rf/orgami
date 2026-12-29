@@ -42,13 +42,17 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
+import orgami.app.controls.ChangeSheet;
+import orgami.app.controls.DiffView;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke.Modifier;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.DiffRows.TextRow;
 import orgami.app.note.Passage;
+import orgami.app.note.TextCommand;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.write.SelectedEntry;
@@ -67,6 +71,7 @@ import orgami.engine.operations.ToggleCheckbox.Change;
 import orgami.engine.preferences.EditorPreferences.Keymap;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.Settings;
+import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.edit.TextEdit;
 
 /**
@@ -333,27 +338,28 @@ class NoteCommandsTest {
   /** Name of the engine's command, keys, text. */
   private record Row(String command, String keys, String text) {}
 
+  /** With the arrows to the sides as they are in the map of macOS; {@link #in} has the others. */
   private static final List<Row> EVERYWHERE =
       List.of(
-          new Row("move-column-left", "M-Left", TABLE),
-          new Row("move-column-right", "M-Right", BODY_ROW),
+          new Row("move-column-left", "C-M-Left", TABLE),
+          new Row("move-column-right", "C-M-Right", BODY_ROW),
           new Row("move-row-up", "M-Up", "| a |\n| b|> |\n"),
           new Row("move-row-down", "M-Down", BODY_ROW),
-          new Row("delete-column", "M-S-Left", TABLE),
-          new Row("insert-column", "M-S-Right", TABLE),
+          new Row("delete-column", "C-M-S-Left", TABLE),
+          new Row("insert-column", "C-M-S-Right", TABLE),
           new Row("delete-row", "M-S-Up", BODY_ROW),
           new Row("insert-row", "M-S-Down", BODY_ROW),
-          new Row("indent-item", "M-Right", LIST),
-          new Row("outdent-item", "M-Left", "- a\n  - b|>\n"),
-          new Row("indent-item-tree", "M-S-Right", LIST),
-          new Row("outdent-item-tree", "M-S-Left", "- a\n  - b|>\n    - c\n"),
+          new Row("indent-item", "C-M-Right", LIST),
+          new Row("outdent-item", "C-M-Left", "- a\n  - b|>\n"),
+          new Row("indent-item-tree", "C-M-S-Right", LIST),
+          new Row("outdent-item-tree", "C-M-S-Left", "- a\n  - b|>\n    - c\n"),
           new Row("move-item-up", "M-Up", LIST),
           new Row("move-item-down", "M-Down", LIST),
-          new Row("promote", "M-Left", TREE),
-          new Row("demote", "M-Right", TREE),
-          new Row("promote", "M-Left", "** <|a\n** b|>\n"),
-          new Row("promote-subtree", "M-S-Left", TREE),
-          new Row("demote-subtree", "M-S-Right", TREE),
+          new Row("promote", "C-M-Left", TREE),
+          new Row("demote", "C-M-Right", TREE),
+          new Row("promote", "C-M-Left", "** <|a\n** b|>\n"),
+          new Row("promote-subtree", "C-M-S-Left", TREE),
+          new Row("demote-subtree", "C-M-S-Right", TREE),
           new Row("move-down", "M-Down", TREE),
           new Row("move-up", "M-Up", "* a\nx\n* b|>\ny\n"),
           new Row("move-down", "M-Down", "one|>\n\ntwo\n"),
@@ -391,7 +397,16 @@ class NoteCommandsTest {
           new Row("indent-item-tree", "> >", LIST),
           new Row("outdent-item-tree", "< <", "- a\n  - b|>\n    - c\n"));
 
-  private void check(Keymap keymap, List<Row> rows, boolean ownStep) {
+  /** Emacs and Vim have on Meta what is on Control and Option in the map of macOS. */
+  private static String in(Keymap keymap, String keys) {
+    return keymap == Keymap.MACOS ? keys : keys.replace("C-M-", "M-");
+  }
+
+  private void check(Keymap keymap, List<Row> written, boolean ownStep) {
+    List<Row> rows =
+        written.stream()
+            .map(row -> new Row(row.command(), in(keymap, row.keys()), row.text()))
+            .toList();
     for (Row row : rows) {
       for (String ending : List.of("\n", "\r\n")) {
         String text = row.text().replace("\n", ending);
@@ -492,6 +507,85 @@ class NoteCommandsTest {
     assertEquals("", told());
   }
 
+  /** In the map of macOS, Option and an arrow go by words, whatever the line is. */
+  @Test
+  void optionAndAnArrowGoByWordsOnAMac() {
+    open("* a\nx\n", keymap(Keymap.MACOS), Extent.WHOLE_FILE);
+    for (String line : List.of("* one two¦ three", "- one two¦ three", "| one two¦ | three |")) {
+      String at = line.replace("¦", CARET);
+      String start = line.replace("two¦", CARET + "two");
+      put(at + "\n");
+      keys("M-Left");
+      assertEquals(start + "\n", state());
+      keys("M-Right");
+      assertEquals(at + "\n", state());
+      keys("M-S-Left");
+      assertEquals(line.replace("two¦", CARET + "two" + ANCHOR) + "\n", state());
+      put(start + "\n");
+      keys("M-S-Right");
+      assertEquals(line.replace("two¦", ANCHOR + "two" + CARET) + "\n", state());
+      assertEquals("", told());
+    }
+  }
+
+  private static final List<String> ARROWS =
+      List.of(
+          "M-Up",
+          "M-Down",
+          "M-S-Up",
+          "M-S-Down",
+          "C-M-Left",
+          "C-M-Right",
+          "C-M-S-Left",
+          "C-M-S-Right");
+
+  /** What is selected in a table is no place for its commands: the keys do what they do in text. */
+  @ParameterizedTest
+  @EnumSource
+  void whatIsSelectedInATableIsLeftAlone(Keymap keymap) {
+    open("* a\nx\n", keymap(keymap), Extent.WHOLE_FILE);
+    String text = "| a | b |\n| c | <|dd|> |\n| e | f |\n";
+    for (String key : ARROWS) {
+      put(text);
+      keys(in(keymap, key));
+      assertEquals(plain(text), note.text(), key);
+      assertEquals("", told(), key);
+    }
+    put(text);
+    keys("RET");
+    assertEquals(keymap == Keymap.VIM ? plain(text) : plain(text).replace("dd", "\n"), note.text());
+    // Tab would write over a cell: it goes to the next one, and changes no text.
+    if (keymap != Keymap.VIM) {
+      put(text);
+      keys("TAB");
+      assertEquals("| a | b  |\n| c | dd |\n| |>e | f  |\n", state());
+      put(text);
+      keys("S-TAB");
+      assertEquals("| a | b  |\n| |>c | dd |\n| e | f  |\n", state());
+    }
+  }
+
+  @Test
+  void aCommandOfTheMenuIsForThePlaceOfTheCaretWhateverIsSelected() {
+    open("* a\nx\n", "", Extent.WHOLE_FILE);
+    String table = "| a | b |\n| <|c | d|>d |\n| e | f |\n";
+    for (CommandId id :
+        List.of(
+            CommandId.INSERT_ROW,
+            CommandId.DELETE_ROW,
+            CommandId.INSERT_COLUMN,
+            CommandId.DELETE_COLUMN,
+            CommandId.INSERT_RULE)) {
+      put(table);
+      note.run(id);
+      assertEquals(expected(id.action(), table.replace(ANCHOR, "")), state(), id.action());
+    }
+    String list = "- [ ] <|a\n- [ ] b|>\n";
+    put(list);
+    note.run(CommandId.TOGGLE_CHECKBOX);
+    assertEquals("- [ ] a\n- [X] b|>\n", state());
+  }
+
   @Test
   void aCommandAskedForByNameSaysThatItDoesNothing() {
     open("* a\nx\n", keymap(Keymap.EMACS), Extent.WHOLE_FILE);
@@ -550,14 +644,14 @@ class NoteCommandsTest {
   void aRefusalIsSaidUnderTheTextAndChangesNothing() {
     open("* a\nx\n", keymap(Keymap.MACOS), Extent.WHOLE_FILE);
     put("- a|>\n- b\n");
-    keys("M-Right");
+    keys("C-M-Right");
     assertEquals(note.messages.text("editor.list.first-item-indented"), told());
     assertEquals("- a|>\n- b\n", state());
     put("| a|> |\n| b |\n#+TBLFM: $1=1\n");
     keys("M-S-Up");
     assertEquals(note.messages.text("editor.table.table-with-formulas"), told());
     put("* a|>\n");
-    keys("M-Left");
+    keys("C-M-Left");
     assertEquals(note.messages.text("operation.first-level"), told());
     assertTrue(note.banners().isEmpty());
     assertFalse(NoteWindow.fx(() -> note.window.sheets().openProperty().get()));
@@ -653,10 +747,11 @@ class NoteCommandsTest {
         "SUBTREE; M-Down; - one; - one¶- two¶; - two¶- one¶",
         "SUBTREE; M-Down; p; p¶¶q¶; q¶¶p¶",
         "SUBTREE; D-S-k; p; !edit.outside-text;",
+        "SUBTREE; D-S-k; - one; !edit.outside-text;",
         "SUBTREE; D-S-k; ** OPEN b; !edit.outside-text;",
         "SUBTREE; D-S-h; q; q¶; ** q¶",
-        "SUBTREE; M-Right; ** OPEN b; ** OPEN b¶; *** OPEN b¶",
-        "SUBTREE; M-Left; ** OPEN b; !edit.leaves-entry;",
+        "SUBTREE; C-M-Right; ** OPEN b; ** OPEN b¶; *** OPEN b¶",
+        "SUBTREE; C-M-Left; ** OPEN b; !edit.leaves-entry;",
         "SUBTREE; M-Up; ** OPEN b; !operation.no-sibling-to-pass;",
         "BEFORE_FIRST_HEADLINE; RET; - x; - x¶; - x¶- ¶",
         "BEFORE_FIRST_HEADLINE; M-Up; para; - x¶¶para¶; para¶¶- x¶",
@@ -688,6 +783,9 @@ class NoteCommandsTest {
         if (before.startsWith("!") && before.length() > 1) {
           assertEquals(note.messages.text(before.substring(1)), told(), name);
           assertEquals(loaded, note.text(), name);
+          assertEquals(
+              line, NoteWindow.fx(this::lineOfCaret), () -> name + ", the caret has not moved");
+          assertEquals(0, undoAll(), name);
           continue;
         }
         assertEquals("", told(), name);
@@ -730,6 +828,21 @@ class NoteCommandsTest {
     }
     assertEquals(after.getFirst(), after.getLast());
     assertEquals(id != CommandId.TOGGLE_HEADING, note.text().contains(":END:"), after.toString());
+  }
+
+  /** What would belong to the headline once it is saved cannot be written from here. */
+  @ParameterizedTest
+  @EnumSource(names = {"SECTION", "SUBTREE"})
+  void aDrawerOfPropertiesIsNotPutWhereItCouldNotBeSaved(Extent extent) {
+    open("* a\nx\n", "", extent);
+    HeadlessFx.run(() -> note.control().moveTo(TextPoint.START));
+    note.run(CommandId.INSERT_PROPERTIES);
+    assertEquals(
+        note.messages.text(
+            extent == Extent.SECTION ? "edit.leaves-entry" : "operation.body-read-as-metadata"),
+        told());
+    assertEquals("|>x\n", state());
+    assertEquals(0, undoAll());
   }
 
   /** The headline that is not shown is the last line of the file and has no line break. */
@@ -851,7 +964,7 @@ class NoteCommandsTest {
         List.of("* a", "- two", "- one", "  :NOTE:", "** c", "** b", "* d", ""), shownLines());
     // The level of what is folded changes, and of what it hides.
     caretAt("* d");
-    keys("M-Right");
+    keys("C-M-Right");
     assertEquals(
         List.of("* a", "- two", "- one", "  :NOTE:", "** c", "** b", "** d", ""), shownLines());
     keys("M-Up");
@@ -996,6 +1109,201 @@ class NoteCommandsTest {
     HeadlessFx.run(() -> again.setText("NOTES"));
     pressButton("editor.drawer.insert");
     assertEquals("a\n:NOTES:\n|>\n:END:\nb\n", state());
+  }
+
+  // --- The text and its file -----------------------------------------------------
+
+  private static final String CONFLICT = "note-editor.conflict.title";
+
+  private void changeOutside(String text) {
+    files.write(note.file, text.getBytes(StandardCharsets.UTF_8));
+    files.refresh(note.session, note.file);
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void whileTheUserIsAskedWhichTextStaysNoCommandChangesIt(Keymap keymap) {
+    open("* a\nx\n", keymap(keymap), Extent.SUBTREE);
+    String text = "- [ ] a|>\n- b\n| c |\n";
+    put(text);
+    changeOutside("* a\ny\n");
+    note.awaitSaid(CONFLICT);
+    String choose = note.messages.text("editor.command.choice");
+    if (keymap == Keymap.VIM) {
+      keys("i");
+    }
+    for (String key : List.of("RET", "M-RET", "TAB", "M-Down", "D-S-u", "D-S-h", "D-;")) {
+      keys(key);
+      assertEquals(choose, told(), key);
+      assertEquals(text, state(), key);
+    }
+    assertTrue(find(".date-popover").isEmpty());
+    note.run(CommandId.INSERT_DRAWER);
+    assertEquals(choose, told());
+    assertFalse(NoteWindow.fx(() -> note.window.sheets().openProperty().get()));
+    assertTrue(find(".sheet .text-field").isEmpty());
+    click(0, 3);
+    assertEquals(text, state());
+    // What is typed is the user's own text, and Shift-Enter is typing.
+    keys("S-RET");
+    assertEquals("- [ ] a\n|>\n- b\n| c |\n", state());
+    assertTrue(note.says(note.messages.text(CONFLICT)));
+    HeadlessFx.run(() -> note.control().undo());
+    // Once the file is as before, the commands are back.
+    changeOutside("* a\nx\n");
+    HeadlessFx.waitUntil("no conflict", () -> !note.says(note.messages.text(CONFLICT)));
+    keys("M-Down");
+    assertEquals("- b\n- [ ] a|>\n| c |\n", state());
+  }
+
+  /** Every way to a command, while the user is asked which text stays. */
+  private void assertHeldBack(String text) {
+    HeadlessFx.run(() -> {
+      note.editor().run(TextCommand.DOWN);
+      note.editor().run(TextCommand.TOGGLE_CHECKBOX);
+      note.editor().cycleState();
+      note.editor().insertTimestamp(true);
+      note.editor().insertDrawer();
+    });
+    HeadlessFx.awaitLayout(note.scene);
+    assertEquals(plain(text), note.text());
+    assertTrue(find(".date-popover").isEmpty());
+    assertFalse(NoteWindow.fx(() -> note.window.sheets().openProperty().get()));
+  }
+
+  @Test
+  void noCommandChangesATextThatIsCompared() {
+    open("* a\nx\n", "", Extent.SUBTREE);
+    String text = "- [ ] a|>\n- b\n";
+    put(text);
+    changeOutside("* a\ny\n");
+    note.awaitSaid(CONFLICT);
+    note.press("note-editor.conflict.compare");
+    DiffView view = (DiffView) find(".note-comparison .diff-view").orElseThrow();
+    assertTrue(NoteWindow.fx(() -> format().stream().allMatch(MenuItem::isDisable)));
+    assertHeldBack(text);
+    // The keys that reach the two sides are not for the text.
+    HeadlessFx.run(view::requestFocus);
+    HeadlessFx.type(KeyCode.ENTER, KeyCode.TAB);
+    HeadlessFx.typeShortcut(KeyCode.SEMICOLON);
+    assertEquals(plain(text), note.text());
+    // Escape is to leave the page, which asks; the conflict stays with the text.
+    HeadlessFx.run(view::requestFocus);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("question", () -> note.button("note-editor.leave.keep").isPresent());
+    note.press("note-editor.leave.keep");
+    HeadlessFx.waitUntil("no sheet", () -> !note.window.sheets().openProperty().get());
+    assertHeldBack(text);
+    note.press("note-editor.conflict.edit");
+    keys("M-Down");
+    assertEquals(note.messages.text("editor.command.choice"), told());
+    assertEquals(text, state());
+    note.press("note-editor.conflict.discard");
+    assertEquals("y\n", note.text());
+    note.run(CommandId.TOGGLE_HEADING);
+    assertEquals("** y\n", note.text());
+  }
+
+  @Test
+  void aCommandUnderADryRunIsShownByTheSaveAndNotWritten() {
+    String file = "* a\n- b\n- c\n";
+    open(file, "[safety]\ndry_run = true\n", Extent.SUBTREE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(0, 3)));
+    keys("M-Down");
+    assertEquals("- c\n- b|>\n", state());
+    note.run(CommandId.SAVE);
+    HeadlessFx.waitUntil("changes", () -> find(".wide-sheet").isPresent());
+    HeadlessFx.awaitLayout(note.scene);
+    ChangeSheet sheet = (ChangeSheet) find(".wide-sheet").orElseThrow();
+    List<String> lines =
+        NoteWindow.fx(() ->
+            sheet.diff().rows().rows().stream()
+                .filter(TextRow.class::isInstance)
+                .map(TextRow.class::cast)
+                .filter(line -> line.kind() != LineDiff.Kind.KEPT)
+                .map(line -> (line.kind() == LineDiff.Kind.ADDED ? "+" : "-") + line.text())
+                .toList());
+    assertEquals(2, lines.size());
+    assertEquals(lines.getFirst().substring(1), lines.getLast().substring(1));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("no sheet", () -> !note.window.sheets().openProperty().get());
+    note.assertFile(file);
+    assertEquals("- c\n- b|>\n", state());
+    assertTrue(NoteWindow.fx(() -> note.editor().isModified()));
+    // It is the text that the next command goes on from.
+    keys("M-Up");
+    assertEquals("- b|>\n- c\n", state());
+    assertFalse(NoteWindow.fx(() -> note.editor().isModified()));
+  }
+
+  @Test
+  void aCommandAfterTheRestorationOfAnotherTextIsHeldBack() {
+    open("* a\nx\n", "", Extent.SUBTREE);
+    put("- b\n- c|>\n");
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    String text = "- b1|>\n- c\n";
+    put(text);
+    note.run(CommandId.SHOW_BACKUPS);
+    HeadlessFx.waitUntil(
+        "compared",
+        () -> note.button("backups.restore").filter(button -> !button.isDisabled()).isPresent());
+    note.press("backups.restore");
+    note.awaitSaid(CONFLICT);
+    note.assertFile("* a\nx\n");
+    HeadlessFx.waitUntil("no sheet", () -> !note.window.sheets().openProperty().get());
+    keys("M-Down");
+    assertEquals(note.messages.text("editor.command.choice"), told());
+    assertHeldBack(text);
+    note.assertFile("* a\nx\n");
+  }
+
+  @Test
+  void noCommandChangesATextWhoseEntryIsGone() {
+    open("* a\nx\n* b\n", "", Extent.SUBTREE);
+    put("- a|>\n- b\n");
+    changeOutside("* b\n");
+    note.awaitSaid("note-editor.gone.title");
+    keys("M-Down");
+    assertEquals(note.messages.text("editor.command.choice"), told());
+    assertEquals("- a|>\n- b\n", state());
+  }
+
+  @Test
+  void anAnswerIsNotForATextThatHasChangedMeanwhile() {
+    open("#+TODO: OPEN | SHUT(s@)\n* OPEN a\nx\n", "", Extent.WHOLE_FILE);
+    HeadlessFx.run(() -> note.control().moveTo(new TextPoint(1, 8)));
+    keys("D-S-k");
+    HeadlessFx.awaitLayout(note.scene);
+    // Nothing is typed, so that the editor takes the text of the file.
+    String now = "#+TODO: OPEN | SHUT(s@)\n* OPEN a\ny\n";
+    changeOutside(now);
+    HeadlessFx.waitUntil("text", () -> note.text().equals(now));
+    pressButton("note.save");
+    assertEquals(now, note.text());
+    assertEquals(note.messages.text("editor.command.changed"), told());
+  }
+
+  @Test
+  void aCommandDuringASaveIsKeptAndSavedByTheNextOne() {
+    open("* a\n- b\n- c\n", "", Extent.SUBTREE);
+    put("- b1|>\n- c\n");
+    NoteWindow.fx(() -> {
+      note.workbench.notes().save();
+      assertTrue(note.workbench.notes().isBusy());
+      keys("M-Down");
+      return true;
+    });
+    assertEquals("- c\n- b1|>\n", state());
+    HeadlessFx.waitUntil("saved", () -> !note.workbench.notes().isBusy());
+    note.assertFile("* a\n- b1\n- c\n");
+    files.refresh(note.session, note.file);
+    assertEquals("- c\n- b1|>\n", state());
+    assertTrue(NoteWindow.fx(() -> note.editor().isModified()));
+    assertFalse(note.says(note.messages.text(CONFLICT)));
+    note.run(CommandId.SAVE);
+    note.awaitSaved();
+    note.assertFile("* a\n- c\n- b1\n");
   }
 
   // --- The menu --------------------------------------------------------------
@@ -1173,13 +1481,13 @@ class NoteCommandsTest {
     for (String key : List.of("RET", "M-Down")) {
       measure("numbered list", numbers, middle, key, extent);
     }
-    for (String key : List.of("RET", "TAB", "M-Down", "M-Right")) {
+    for (String key : List.of("RET", "TAB", "M-Down", "C-M-Right")) {
       measure("table", table, middle, key, extent);
     }
-    for (String key : List.of("RET", "M-Right", "M-Down", "D-S-k")) {
+    for (String key : List.of("RET", "C-M-Right", "M-Down", "D-S-k")) {
       measure("entries", entries, middle, key, extent);
     }
-    for (String key : List.of("RET", "TAB", "M-Left", "M-S-Left", "S-RET")) {
+    for (String key : List.of("RET", "TAB", "C-M-Left", "C-M-S-Left", "S-RET")) {
       measure("plain text", plain, middle, key, extent);
     }
   }

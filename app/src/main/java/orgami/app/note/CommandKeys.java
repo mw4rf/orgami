@@ -1,6 +1,7 @@
 package orgami.app.note;
 
 import static orgami.app.editor.KeyStroke.Modifier.ALT;
+import static orgami.app.editor.KeyStroke.Modifier.CONTROL;
 import static orgami.app.editor.KeyStroke.Modifier.SHIFT;
 
 import java.util.Locale;
@@ -16,10 +17,10 @@ import orgami.engine.preferences.EditorPreferences.Keymap;
 
 /**
  * Which key runs which command of the text. Those of the first group are the same in the three key
- * maps; where their command does not apply, the key does what the map has for it. Shift-Enter is
- * left alone: it always begins a line and nothing else. Emacs also has the keys of Org that begin
- * with C-c, and Vim has {@code <<} and {@code >>}. The commands of the menu have the shortcuts of
- * the application, in every map.
+ * maps, but for the arrows to the left and right; where their command does not apply, the key does
+ * what the map has for it. Shift-Enter is left alone: it always begins a line and nothing else.
+ * Emacs also has the keys of Org that begin with C-c, and Vim has {@code <<} and {@code >>}. The
+ * commands of the menu have the shortcuts of the application, in every map.
  */
 final class CommandKeys {
   private record Bound(String id, BooleanSupplier command) implements EditorAction {
@@ -71,14 +72,23 @@ final class CommandKeys {
         mode -> mode == KeyMode.NORMAL);
     onKey(KeyStroke.of(KeyCode.ENTER, ALT), TextCommand.NEW_ITEM, KeyMode::writes);
     onKey(KeyStroke.of(KeyCode.ENTER, ALT, SHIFT), TextCommand.NEW_CHECKBOX, KeyMode::writes);
-    onKey(KeyStroke.of(KeyCode.LEFT, ALT), TextCommand.LEFT, _ -> true);
-    onKey(KeyStroke.of(KeyCode.RIGHT, ALT), TextCommand.RIGHT, _ -> true);
     onKey(KeyStroke.of(KeyCode.UP, ALT), TextCommand.UP, _ -> true);
     onKey(KeyStroke.of(KeyCode.DOWN, ALT), TextCommand.DOWN, _ -> true);
-    onKey(KeyStroke.of(KeyCode.LEFT, ALT, SHIFT), TextCommand.FAR_LEFT, _ -> true);
-    onKey(KeyStroke.of(KeyCode.RIGHT, ALT, SHIFT), TextCommand.FAR_RIGHT, _ -> true);
     onKey(KeyStroke.of(KeyCode.UP, ALT, SHIFT), TextCommand.FAR_UP, _ -> true);
     onKey(KeyStroke.of(KeyCode.DOWN, ALT, SHIFT), TextCommand.FAR_DOWN, _ -> true);
+    sideways(KeyCode.LEFT, TextCommand.LEFT, TextCommand.FAR_LEFT);
+    sideways(KeyCode.RIGHT, TextCommand.RIGHT, TextCommand.FAR_RIGHT);
+  }
+
+  /**
+   * Org has these on Meta and an arrow. In the map of macOS, Option and an arrow go by words
+   * everywhere, as in every text field there, and the commands also need Control.
+   */
+  private void sideways(KeyCode key, TextCommand command, TextCommand far) {
+    onKey(KeyStroke.of(key, ALT), command, _ -> layer.keymap() != Keymap.MACOS);
+    onKey(KeyStroke.of(key, ALT, SHIFT), far, _ -> layer.keymap() != Keymap.MACOS);
+    onKey(KeyStroke.of(key, CONTROL, ALT), command, _ -> layer.keymap() == Keymap.MACOS);
+    onKey(KeyStroke.of(key, CONTROL, ALT, SHIFT), far, _ -> layer.keymap() == Keymap.MACOS);
   }
 
   private void onKey(KeyStroke stroke, TextCommand command, Predicate<KeyMode> modes) {

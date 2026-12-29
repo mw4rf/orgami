@@ -14,6 +14,7 @@ import orgami.engine.editing.structure.Obstacle;
 import orgami.engine.editing.structure.Selection;
 import orgami.engine.editing.tables.TableCommand;
 import orgami.engine.editing.tables.TableResult;
+import orgami.engine.operations.Refusal;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.edit.TextEdit;
@@ -85,16 +86,47 @@ record CommandInput(Passage passage, String text, Selection selection, Preferenc
       case KeywordResult.Answered(EditResult.Refused(Obstacle reason, _)) ->
           new Answer.Refused(reason.key());
       case KeywordResult.Answered(EditResult.Edits(List<TextEdit> edits, Selection after)) ->
-          edits.stream().anyMatch(edit -> edit.start() < head)
-              ? new Answer.Refused(Obstacle.OfEditor.OUTSIDE_TEXT.key())
-              : new Answer.Edits(
-                  edits.stream()
-                      .map(edit ->
-                          new TextEdit(edit.start() - head, edit.end() - head, edit.replacement()))
-                      .toList(),
-                  new Selection(
-                      Math.max(0, after.anchor() - head), Math.max(0, after.caret() - head)));
+          inText(edits, after, head);
     };
+  }
+
+  /**
+   * Counts from the start of the text that is shown. What begins before it is refused, wherever it
+   * ends: the hidden part would change unseen, and a save would not write it. An insertion between
+   * the two is one in the text, as a character typed at its start is.
+   */
+  private Answer inText(List<TextEdit> edits, Selection after, int head) {
+    if (edits.stream().anyMatch(edit -> edit.start() < head)) {
+      return new Answer.Refused(Obstacle.OfEditor.OUTSIDE_TEXT.key());
+    }
+    List<TextEdit> own =
+        edits.stream()
+            .map(edit -> new TextEdit(edit.start() - head, edit.end() - head, edit.replacement()))
+            .toList();
+    return becomesMetadata(own)
+        ? new Answer.Refused(Refusal.BODY_READ_AS_METADATA.key())
+        : new Answer.Edits(
+            own,
+            new Selection(Math.max(0, after.anchor() - head), Math.max(0, after.caret() - head)));
+  }
+
+  /**
+   * Whether the start of the text would belong to the hidden part, such as a drawer of properties
+   * right below the headline: it could not be saved.
+   */
+  private boolean becomesMetadata(List<TextEdit> edits) {
+    return passage.entry().isPresent()
+        && !edits.isEmpty()
+        && edits.getFirst().start() == 0
+        && isMetadata(new EditResult.Edits(edits, Selection.at(0)).apply(text))
+        && !isMetadata(text);
+  }
+
+  private boolean isMetadata(String body) {
+    return passage
+        .problem(body, preferences)
+        .filter(problem -> problem.reason() == Refusal.BODY_READ_AS_METADATA)
+        .isPresent();
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
