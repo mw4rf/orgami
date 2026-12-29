@@ -7,6 +7,9 @@ public sealed interface ViewProblem {
   /** The query is none; the positions of the error are in its text. */
   record BadQuery(QueryError error) implements ViewProblem {}
 
+  /** The period is neither a date filter of the query language nor {@code clocked:} with dates. */
+  record BadPeriod(String period) implements ViewProblem {}
+
   /** A sort criterion that is neither a word of {@link SortOrder} nor a declared property. */
   record UnknownSort(String criterion) implements ViewProblem {}
 

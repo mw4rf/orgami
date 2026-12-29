@@ -347,6 +347,20 @@ public final class Session implements AutoCloseable {
   }
 
   /**
+   * Writes a report to a file that the user has just chosen.
+   *
+   * @param replace whether the user agreed to lose the file that is there
+   * @param done called on the JavaFX Application Thread with the end, whatever it is
+   */
+  public void exportReport(
+      Path file, boolean replace, byte[] content, Consumer<ReportOutcome> done) {
+    Consumer<ReportOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
+    if (!post(() -> exportReportNow(file, replace, content, end))) {
+      end.accept(new ReportOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
+    }
+  }
+
+  /**
    * The file of the preferences as it was last read or written, valid or not; nothing as long as it
    * could not be read. To be read and listened to on the JavaFX Application Thread.
    */
@@ -993,6 +1007,76 @@ public final class Session implements AutoCloseable {
     Throwable cause = failure.getCause() == null ? failure : failure.getCause();
     LOG.error("The calendar was not exported: {0}", LogValue.type(cause));
     return new CalendarOutcome.NotStarted(CalendarOutcome.Reason.DEFECT);
+  }
+
+  // --- Reports ----------------------------------------------------------------
+
+  private void exportReportNow(
+      Path file, boolean replace, byte[] content, Consumer<ReportOutcome> end) {
+    Optional<ReportOutcome.Reason> obstacle =
+        opened == null || opened.shown == null
+            ? Optional.of(ReportOutcome.Reason.CLOSED)
+            : !opened.writes || latest.hasInvalidPreferences()
+                ? Optional.of(ReportOutcome.Reason.INVALID_PREFERENCES)
+                : opened.preferences.safety().dryRun()
+                    ? Optional.of(ReportOutcome.Reason.DRY_RUN)
+                    : Optional.empty();
+    if (obstacle.isPresent()) {
+      end.accept(new ReportOutcome.NotStarted(obstacle.get()));
+      return;
+    }
+    Workspace workspace = opened.workspace;
+    writer.besides(
+        () -> {
+          CompletableFuture<ReportOutcome> written;
+          try {
+            written =
+                CompletableFuture.supplyAsync(
+                    () -> writeReport(file, replace, content, workspace), writes);
+          } catch (RejectedExecutionException e) {
+            end.accept(new ReportOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
+            return CompletableFuture.completedFuture(null);
+          }
+          return written.handle((outcome, failure) -> {
+            if (failure != null) {
+              // The message of an exception may hold a path.
+              Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+              LOG.error("The report was not exported: {0}", LogValue.type(cause));
+            }
+            end.accept(
+                failure == null
+                    ? outcome
+                    : new ReportOutcome.NotStarted(ReportOutcome.Reason.DEFECT));
+            return null;
+          });
+        },
+        () -> end.accept(new ReportOutcome.NotStarted(ReportOutcome.Reason.SYNCHRONISING)));
+  }
+
+  private ReportOutcome writeReport(
+      Path file, boolean replace, byte[] content, Workspace workspace) {
+    if (isOwn(file)) {
+      return new ReportOutcome.NotStarted(ReportOutcome.Reason.OWN_FOLDER);
+    }
+    return switch (ExportFile.chosen(file, replace, workspace.settings())
+        .write(content, workspace.current())) {
+      case ExportFile.Outcome.Written _ -> new ReportOutcome.Exported(file);
+      case ExportFile.Outcome.Refused(var reason) -> new ReportOutcome.Refused(file, reason);
+      case ExportFile.Outcome.NotWritten _ -> new ReportOutcome.Failed(file, true);
+      case ExportFile.Outcome.NotConfirmed _ -> new ReportOutcome.Failed(file, false);
+    };
+  }
+
+  /** Whether a file is under the data directory, where a backup must not become a report. */
+  private boolean isOwn(Path file) {
+    try {
+      Path folder = file.toAbsolutePath().getParent();
+      return folder != null
+          && folder.toRealPath().startsWith(environment.dataDirectory().toRealPath());
+    } catch (IOException e) {
+      // One of them does not exist; the write tells if it is the folder of the file.
+      return false;
+    }
   }
 
   // --- After a synchronisation ------------------------------------------------

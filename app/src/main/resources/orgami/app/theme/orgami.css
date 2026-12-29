@@ -645,6 +645,29 @@
     -fx-text-fill: -og-text-faint;
 }
 
+.title-line > .period-label {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-accent-text;
+}
+
+.title-line > .period-label:hover {
+    -fx-underline: true;
+}
+
+.days-fields {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+}
+
+.days-remark {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.days-remark:invalid {
+    -fx-text-fill: -og-red;
+}
+
 .title-line > .column-label:hover {
     -fx-text-fill: -og-text;
     -fx-underline: true;

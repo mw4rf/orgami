@@ -71,14 +71,7 @@ public record Filter(Optional<String> category, List<String> tags) {
     category.map(Query.Category::new).ifPresent(parts::add);
     tags.stream().map(Query.Tag::new).forEach(parts::add);
     Query whole = parts.size() == 1 ? parts.getFirst() : new Query.And(parts);
-    return new ViewPreferences.Block(
-        block.title(),
-        whole.print(),
-        block.agenda(),
-        block.groupBy(),
-        block.sort(),
-        block.columns(),
-        block.sum());
+    return block.withQuery(whole.print());
   }
 
   /** Describes the size only: names come from the files (plan/TESTING.md §7). */

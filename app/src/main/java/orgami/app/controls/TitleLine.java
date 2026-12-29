@@ -40,7 +40,29 @@ final class TitleLine extends ListLine {
     }
   }
 
+  /** The period of a block, which opens the menu of the others when it is clicked. */
+  static final class PeriodLabel extends Label {
+    private BlockTitle title;
+
+    PeriodLabel() {
+      getStyleClass().add("period-label");
+      setVisible(false);
+    }
+
+    BlockTitle title() {
+      return title;
+    }
+
+    private void show(ListItem item) {
+      title = item instanceof BlockTitle block && block.period().isPresent() ? block : null;
+      // The mark says that there is a menu, as on a button that has one.
+      setText(title == null ? "" : title.period().get().text() + " \u25be");
+      setVisible(title != null);
+    }
+  }
+
   private final Label name = new Label();
+  private final PeriodLabel period = new PeriodLabel();
   private final Label detail = new Label();
   private final Label value = new Label();
   private final List<ColumnLabel> columns = new ArrayList<>();
@@ -53,7 +75,7 @@ final class TitleLine extends ListLine {
     name.getStyleClass().add("line-name");
     detail.getStyleClass().add("line-detail");
     value.getStyleClass().add("line-value");
-    getChildren().addAll(name, detail, value);
+    getChildren().addAll(name, detail, value, period);
   }
 
   ListItem item() {
@@ -75,12 +97,16 @@ final class TitleLine extends ListLine {
   void show(ListItem item, RowLayout layout, List<Column> labels, boolean sticky) {
     this.item = item;
     this.layout = layout;
+    period.show(item);
     pseudoClassStateChanged(STICKY, sticky);
     int block = 0;
     switch (item) {
       case BlockTitle title -> {
         block = title.block();
         show("block-title", title.title(), "", "");
+        title
+            .period()
+            .ifPresent(mark -> setAccessibleText((title.title() + " " + mark.text()).strip()));
       }
       case GroupTitle title -> {
         block = title.block();
@@ -146,7 +172,9 @@ final class TitleLine extends ListLine {
       right = layout.cells().getFirst() - RowLayout.GAP;
     }
     double valueWidth = value.getText().isEmpty() ? 0 : Math.ceil(value.prefWidth(-1));
-    double detailWidth = detail.getText().isEmpty() ? 0 : Math.ceil(detail.prefWidth(-1));
+    // A line has one of them at most.
+    Label beside = period.isVisible() ? period : detail;
+    double detailWidth = beside.getText().isEmpty() ? 0 : Math.ceil(beside.prefWidth(-1));
     value.setVisible(valueWidth > 0);
     value.resizeRelocate(right - valueWidth, 0, valueWidth, height);
     double end = valueWidth > 0 ? right - valueWidth - COUNT_GAP : right;
@@ -155,7 +183,8 @@ final class TitleLine extends ListLine {
             Math.ceil(name.prefWidth(-1)),
             end - left - (detailWidth > 0 ? detailWidth + COUNT_GAP : 0));
     name.resizeRelocate(left, 0, Math.max(0, nameWidth), height);
-    detail.setVisible(detailWidth > 0);
-    detail.resizeRelocate(left + nameWidth + COUNT_GAP, 0, detailWidth, height);
+    detail.setVisible(beside == detail && detailWidth > 0);
+    double at = name.getText().isEmpty() ? left : left + Math.max(0, nameWidth) + COUNT_GAP;
+    beside.resizeRelocate(at, 0, Math.max(0, Math.min(detailWidth, end - at)), height);
   }
 }

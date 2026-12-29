@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.ToLongFunction;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.preferences.TypedProperty.Type;
@@ -14,7 +15,7 @@ import orgami.engine.properties.TypedValue;
 import orgami.engine.query.Quantity;
 
 /**
- * A property added up over entries. Immutable.
+ * A property, or the clocked time, added up over entries. Immutable.
  *
  * <p>Only values written in the entries themselves count: one inherited from a parent would count
  * again for each of its children. Every entry is in one of {@code values}, {@code invalid} and
@@ -62,6 +63,26 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
       }
     }
     return new Total(type, once.size(), values, sum, invalid);
+  }
+
+  /**
+   * Adds up a time that is not in a property, such as the clocked one. An entry without any counts
+   * as one without value.
+   *
+   * @param minutes of one entry, without those of the entries that it contains
+   * @param entries one that comes several times counts once
+   */
+  public static Total ofMinutes(ToLongFunction<EntryInfo> minutes, Collection<EntryInfo> entries) {
+    Collection<EntryInfo> once = new LinkedHashSet<>(entries);
+    long sum = 0;
+    int values = 0;
+    for (EntryInfo entry : once) {
+      long own = minutes.applyAsLong(entry);
+      sum += own;
+      values += own > 0 ? 1 : 0;
+    }
+    return new Total(
+        Type.DURATION, once.size(), values, BigDecimal.valueOf(sum).multiply(MINUTE), List.of());
   }
 
   /** Returns how many entries have no value, or an empty one. */

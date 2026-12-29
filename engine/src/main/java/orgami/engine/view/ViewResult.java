@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.Optional;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.TypedProperty;
+import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.properties.TypedValue;
 import orgami.engine.query.GroupKey;
+import orgami.engine.report.Report;
 import orgami.engine.report.Total;
 
 /**
@@ -24,19 +26,32 @@ public record ViewResult(String name, List<Block> blocks) {
    * @param title may be empty
    * @param groups none is empty; without grouping there is one, or none if there is no row
    * @param sum the total of the block; nothing if the view adds nothing up
-   * @param problems what is wrong with the definition. After {@link ViewProblem.BadQuery} there is
-   *     no group; after any other the rest of the definition applies.
+   * @param period what restricts the entries to some days, if the block has a valid one
+   * @param problems what is wrong with the definition. After {@link ViewProblem.BadQuery} and
+   *     {@link ViewProblem.BadPeriod} there is no group; after any other the rest of the definition
+   *     applies.
    */
   public record Block(
       String title,
       List<Column> columns,
       List<Group> groups,
       Optional<Sum> sum,
+      Optional<ViewPeriod> period,
       List<ViewProblem> problems) {
     public Block {
       columns = List.copyOf(columns);
       groups = List.copyOf(groups);
       problems = List.copyOf(problems);
+    }
+
+    /** Returns the totals alone, to be copied or exported; nothing if the block has none. */
+    public Optional<Report> report() {
+      return sum.map(whole ->
+          new Report(
+              groups.stream()
+                  .map(group -> new Report.Line(group.key(), group.total().orElseThrow()))
+                  .toList(),
+              whole.total()));
     }
   }
 
@@ -53,7 +68,12 @@ public record ViewResult(String name, List<Block> blocks) {
    *
    * @param property what is added up; its label is the name to show
    */
-  public record Sum(Column property, Total total) {}
+  public record Sum(Column property, Total total) {
+    /** Returns whether it is the clocked time, which has no label, and no property. */
+    public boolean isClockedTime() {
+      return property.key().equalsIgnoreCase(ViewPreferences.CLOCKED_TIME);
+    }
+  }
 
   /**
    * Rows that have something in common. A row with several tags is in several groups when they

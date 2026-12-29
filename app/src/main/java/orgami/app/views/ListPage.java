@@ -2,13 +2,22 @@ package orgami.app.views;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Node;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
+import orgami.app.model.BlockReport;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.Filter;
+import orgami.app.model.ListItem.BlockTitle;
+import orgami.app.model.PeriodMark;
 import orgami.app.model.RowIntent;
 import orgami.app.model.ViewRows;
 import orgami.app.session.SessionState;
@@ -16,8 +25,11 @@ import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.query.DateTest;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.ViewEvaluator;
+import orgami.engine.view.ViewPeriod;
+import orgami.engine.view.ViewResult;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -56,12 +68,18 @@ public final class ListPage {
   }
 
   /** A list with what it takes to go to it from the one shown so far. */
-  private record Shown(AgendaList list, EntryMatches matches) {}
+  private record Shown(AgendaList list, EntryMatches matches, List<BlockReport> reports) {}
 
   private final AgendaListView list;
   private final Messages messages;
   private final Background.Slot slot;
+  private final ReadOnlyObjectWrapper<List<BlockReport>> reports =
+      new ReadOnlyObjectWrapper<>(this, "reports", List.of());
+  private BiConsumer<Integer, PeriodMark> onChooseDays = (_, _) -> {};
   private Request request;
+
+  /** For each view, the dates chosen for its blocks in place of its own, until orgami ends. */
+  private final Map<ViewPreferences, Map<Integer, String>> periods = new HashMap<>();
 
   /** The criterion chosen for each block, empty for the order of the view. */
   private List<String> order = List.of();
@@ -74,10 +92,14 @@ public final class ListPage {
     this.slot = background.slot();
     this.list = new AgendaListView(messages);
     list.setHandler(intent -> {
-      if (intent instanceof RowIntent.Sort(int block, String criterion)) {
-        sort(block, criterion);
-      } else {
-        handler.handle(intent);
+      switch (intent) {
+        case RowIntent.Sort(int block, String criterion) -> sort(block, criterion);
+        case RowIntent.ChangePeriod(int block, String dates) -> changePeriod(block, dates);
+        case RowIntent.ChooseDays(int block) ->
+            title(block)
+                .flatMap(BlockTitle::period)
+                .ifPresent(period -> onChooseDays.accept(block, period));
+        default -> handler.handle(intent);
       }
     });
   }
@@ -90,6 +112,50 @@ public final class ListPage {
     return list;
   }
 
+  /** The totals of the list in sight, one report for each block that adds something up. */
+  public ReadOnlyObjectProperty<List<BlockReport>> reportsProperty() {
+    return reports.getReadOnlyProperty();
+  }
+
+  /** Returns the report of the block that the keyboard is in, else the first one. */
+  public Optional<BlockReport> report() {
+    int lead = list.selectionProperty().get().lead();
+    int block = list.listProperty().get().blockAt(lead).map(BlockTitle::block).orElse(0);
+    List<BlockReport> all = reports.get();
+    return all.stream()
+        .filter(report -> report.block() == block)
+        .findFirst()
+        .or(() -> all.stream().findFirst());
+  }
+
+  /** Sets what asks for the days of a block, given its number and its present period. */
+  public void setOnChooseDays(BiConsumer<Integer, PeriodMark> value) {
+    onChooseDays = value;
+  }
+
+  private Optional<BlockTitle> title(int block) {
+    return list.listProperty().get().items().stream()
+        .filter(BlockTitle.class::isInstance)
+        .map(BlockTitle.class::cast)
+        .filter(title -> title.block() == block)
+        .findFirst();
+  }
+
+  /**
+   * Shows a block for other days, for as long as orgami runs.
+   *
+   * @param dates as a query writes them; empty for those of the view
+   */
+  public void changePeriod(int block, String dates) {
+    Map<Integer, String> chosen = periods.computeIfAbsent(request.view(), _ -> new HashMap<>());
+    if (dates.isEmpty()) {
+      chosen.remove(block);
+    } else {
+      chosen.put(block, dates);
+    }
+    load();
+  }
+
   /**
    * Shows a view, or the same one after a change of the files. The former list stays until the new
    * one is ready; for the same view, so do its order, its selection and its place.
@@ -100,6 +166,7 @@ public final class ListPage {
       if (request != null) {
         // The rows of another view would be taken for those of this one.
         list.listProperty().set(AgendaList.EMPTY);
+        reports.set(List.of());
       }
     }
     request = wanted;
@@ -131,6 +198,7 @@ public final class ListPage {
     slot.cancel();
     request = null;
     list.listProperty().set(AgendaList.EMPTY);
+    reports.set(List.of());
     list.statusProperty().set(AgendaListView.Status.LOADING);
   }
 
@@ -151,27 +219,50 @@ public final class ListPage {
 
   private void load() {
     Request wanted = request;
-    ViewPreferences view = ordered(wanted.view(), order);
+    ViewPreferences view = ordered(inPeriods(wanted.view()), order);
     AgendaList before = list.listProperty().get();
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
-          AgendaList rows =
-              new ViewRows(wanted.preferences(), messages, wanted.today())
-                  .of(
-                      new ViewEvaluator(wanted.preferences(), wanted.agenda())
-                          .evaluate(
-                              wanted.filter().in(view, wanted.preferences()),
-                              wanted.files(),
-                              wanted.today()));
-          return new Shown(rows, EntryMatches.between(before, wanted.files()));
+          ViewResult result =
+              new ViewEvaluator(wanted.preferences(), wanted.agenda())
+                  .evaluate(
+                      wanted.filter().in(view, wanted.preferences()),
+                      wanted.files(),
+                      wanted.today());
+          return new Shown(
+              new ViewRows(wanted.preferences(), messages, wanted.today()).of(result),
+              EntryMatches.between(before, wanted.files()),
+              BlockReport.of(result, messages));
         },
-        shown -> list.show(shown.list(), shown.matches()),
+        shown -> {
+          reports.set(shown.reports());
+          list.show(shown.list(), shown.matches());
+        },
         failure -> {
           // The message of an exception may contain a text of a file.
           LOG.error("A view could not be evaluated: {0}", LogValue.type(failure));
+          reports.set(List.of());
           list.statusProperty().set(AgendaListView.Status.FAILED);
         });
+  }
+
+  /** The dates that the user has chosen, each for the date of the entries that the view names. */
+  private ViewPreferences inPeriods(ViewPreferences view) {
+    Map<Integer, String> chosen = periods.getOrDefault(view, Map.of());
+    if (chosen.isEmpty()) {
+      return view;
+    }
+    List<ViewPreferences.Block> blocks = new ArrayList<>(view.blocks());
+    chosen.forEach((number, dates) -> {
+      ViewPreferences.Block block = blocks.get(number);
+      block
+          .period()
+          .flatMap(ViewPeriod::parse)
+          .flatMap(period -> DateTest.parse(dates).map(period::with))
+          .ifPresent(period -> blocks.set(number, block.withPeriod(period.print())));
+    });
+    return new ViewPreferences(view.name(), view.key(), blocks);
   }
 
   /** The criterion comes first; those of the view decide between equal rows. */
@@ -183,15 +274,7 @@ public final class ListPage {
       if (!criterion.isEmpty()) {
         List<String> sort = new ArrayList<>(List.of(criterion));
         sort.addAll(block.sort());
-        block =
-            new ViewPreferences.Block(
-                block.title(),
-                block.query(),
-                block.agenda(),
-                block.groupBy(),
-                sort,
-                block.columns(),
-                block.sum());
+        block = block.withSort(sort);
       }
       blocks.add(block);
     }

@@ -49,9 +49,14 @@ public final class ClockedTime {
       }
     }
 
-    /** Returns the whole days from one to another, both included. */
+    /**
+     * Returns the whole days from one to another, both included. {@link LocalDate#MIN} and {@link
+     * LocalDate#MAX} are no limit.
+     */
     public static Period ofDays(LocalDate first, LocalDate last) {
-      return new Period(first.atStartOfDay(), last.plusDays(1).atStartOfDay());
+      return new Period(
+          first.atStartOfDay(),
+          last.equals(LocalDate.MAX) ? LocalDateTime.MAX : last.plusDays(1).atStartOfDay());
     }
   }
 
@@ -67,14 +72,11 @@ public final class ClockedTime {
 
   private static ClockedTime of(FileOutline file, Optional<Period> period) {
     List<EntryInfo> entries = file.entries();
-    SourceText source = file.file().document().source();
     long[] own = new long[entries.size()];
     long[] total = new long[own.length];
     // The children of an entry come after it, and before the next one of its level.
     for (int i = own.length - 1; i >= 0; i--) {
-      for (Clock clock : RunningClocks.clocks(entries.get(i))) {
-        own[i] += minutes(clock, source, period);
-      }
+      own[i] = of(entries.get(i), period);
       total[i] = own[i];
       int level = entries.get(i).entry().level();
       int child = i + 1;
@@ -84,6 +86,20 @@ public final class ClockedTime {
       }
     }
     return new ClockedTime(own, total);
+  }
+
+  /**
+   * Returns the minutes of the own text of one entry, without those that it contains.
+   *
+   * @param period nothing to count everything
+   */
+  public static long of(EntryInfo entry, Optional<Period> period) {
+    SourceText source = entry.file().document().source();
+    long minutes = 0;
+    for (Clock clock : RunningClocks.clocks(entry)) {
+      minutes += minutes(clock, source, period);
+    }
+    return minutes;
   }
 
   /**

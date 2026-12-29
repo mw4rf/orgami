@@ -440,7 +440,8 @@ final class PreferencesDecoder {
             groupBy(in, properties),
             in.texts("sort", List.of(), TextRule.NOT_BLANK),
             in.texts("columns", List.of(), TextRule.PROPERTY),
-            in.text("sum", TextRule.PROPERTY));
+            in.text("sum", TextRule.PROPERTY),
+            in.text("period", TextRule.NOT_BLANK));
     in.warnItems(
         "columns",
         column ->
@@ -449,6 +450,7 @@ final class PreferencesDecoder {
                 : Optional.of("no such property is declared"));
     block
         .sum()
+        .filter(_ -> !block.sumsClockedTime())
         .filter(sum -> find(properties, sum).filter(p -> p.type().isSummable()).isEmpty())
         .ifPresent(
             sum -> in.warning("sum", "no integer, decimal or duration property has this key"));

@@ -118,6 +118,13 @@ key = "r"
   sum = "Effort"                    # aggregate a numeric or duration property
   group_by = "category"
 
+  [[view.block]]
+  title = "Time by category"
+  query = "todo:any or todo:none"
+  period = "clocked:this-month"     # only these days: closed: | sched: | dead: | date: | clocked:
+  sum = "CLOCKSUM"                  # the time of the clock lines, not a property
+  group_by = "category"
+
 [capture]
 position = "first-child"            # default: "first-child" | "last-child" | "by-date-desc" | "ask"
 

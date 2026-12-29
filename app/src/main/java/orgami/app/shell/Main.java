@@ -16,6 +16,7 @@ import javafx.stage.Screen;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.DataDirectory;
+import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
@@ -198,6 +199,7 @@ public final class Main {
       Optional<Workbench> workbench =
           opening.map(opened ->
               new Workbench(window, opened.session(), background, messages, FolderChooser.SYSTEM));
+      workbench.ifPresent(made -> made.setFileSaver(FileSaver.SYSTEM));
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {
         if (options.area().isPresent()) {

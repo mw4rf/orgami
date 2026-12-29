@@ -7,14 +7,18 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import javafx.collections.FXCollections;
 import javafx.geometry.Orientation;
+import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SkinBase;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
@@ -466,6 +470,15 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       getSkinnable().emit(new RowIntent.Sort(column.block(), column.key()));
       return;
     }
+    TitleLine.PeriodLabel period = ancestor(event, TitleLine.PeriodLabel.class);
+    if (period != null) {
+      menu.getItems()
+          .setAll(
+              PeriodMenu.items(
+                  messages, Optional.of(period.title()), intent -> getSkinnable().emit(intent)));
+      menu.show(period, Side.BOTTOM, 0, 0);
+      return;
+    }
     EntryRowNode node = ancestor(event, EntryRowNode.class);
     if (node == null || event.isShiftDown() || event.isShortcutDown()) {
       return;
@@ -530,8 +543,15 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       index = geometry.at(top() + Math.max(0, y));
     }
     if (list.size() > 0) {
-      menu.getItems()
-          .setAll(SortMenu.items(messages, list, index, intent -> getSkinnable().emit(intent)));
+      List<MenuItem> items =
+          new ArrayList<>(
+              PeriodMenu.items(
+                  messages, list.blockAt(index), intent -> getSkinnable().emit(intent)));
+      if (!items.isEmpty()) {
+        items.add(new SeparatorMenuItem());
+      }
+      items.addAll(SortMenu.items(messages, list, index, intent -> getSkinnable().emit(intent)));
+      menu.getItems().setAll(items);
       menu.show(getSkinnable(), event.getScreenX(), event.getScreenY());
       event.consume();
     }

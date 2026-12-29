@@ -375,6 +375,7 @@ class ViewEvaluatorTest {
                 List.of(),
                 List.of(),
                 Optional.empty(),
+                Optional.empty(),
                 List.of(
                     new ViewProblem.BadQuery(
                         new QueryError(QueryError.Kind.UNKNOWN_FILTER, 6, 5))))),

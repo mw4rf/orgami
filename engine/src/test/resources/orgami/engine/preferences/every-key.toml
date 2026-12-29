@@ -107,6 +107,7 @@ key = "gp"
   sort = ["scheduled"]
   columns = ["Depth"]
   sum = "Area"
+  period = "closed:last-month"
 
   [[view.block]]
   agenda = 3

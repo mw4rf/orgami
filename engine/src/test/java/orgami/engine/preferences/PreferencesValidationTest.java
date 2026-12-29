@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.preferences.PreferenceProblem.Severity;
 
 /** One row per validation rule: the text, with {@code /} for a line end, and what is reported. */
@@ -232,6 +233,15 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
         Severity.WARNING,
         "[[property]]/key = \"K\"/[[view]]/name = \"V\"/block = [{ query = \"q\", sum = \"K\" }]",
         "5:31: view[0].block[0].sum: no integer, decimal or duration property has this key");
+  }
+
+  /** The clocked time is no property, and Org reads its name in any letter case. */
+  @ParameterizedTest
+  @ValueSource(strings = {"CLOCKSUM", "clocksum"})
+  void sumOfTheClockedTimeNeedsNoProperty(String word) {
+    String text = "[[view]]\nname = \"V\"\nblock = [{ query = \"q\", sum = \"" + word + "\" }]";
+
+    assertEquals(List.of(), reader.read(text).problems());
   }
 
   // Syntax: the messages are the library's, the positions are checked.

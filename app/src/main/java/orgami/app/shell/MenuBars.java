@@ -32,6 +32,7 @@ final class MenuBars {
             List.of(CommandId.CAPTURE, CommandId.CHOOSE_WORKSPACE),
             List.of(CommandId.SAVE),
             List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG, CommandId.EXPORT_CALENDAR),
+            List.of(CommandId.COPY_REPORT, CommandId.EXPORT_REPORT),
             List.of(CommandId.PREFERENCES),
             systemMenu.providesQuit()
                 ? List.of(CommandId.CLOSE_WINDOW)

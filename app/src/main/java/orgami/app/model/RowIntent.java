@@ -31,6 +31,16 @@ public sealed interface RowIntent {
    */
   record Sort(int block, String criterion) implements RowIntent {}
 
+  /**
+   * Lists the entries of other days in a block that has a period, without a change of any file.
+   *
+   * @param dates as a query writes them; empty for those of the view
+   */
+  record ChangePeriod(int block, String dates) implements RowIntent {}
+
+  /** Asks for the first and the last day of a period of its own. */
+  record ChooseDays(int block) implements RowIntent {}
+
   /** Receives the intents, on the JavaFX Application Thread. */
   @FunctionalInterface
   interface Handler {

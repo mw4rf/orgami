@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EntryRow;
@@ -151,6 +152,16 @@ public final class AgendaList {
   /** Returns the index of the title that stays in sight above an item, or -1. */
   public int titleOf(int index) {
     return titles[index];
+  }
+
+  /** Returns the title of the block that an item belongs to; nothing if the block has no title. */
+  public Optional<BlockTitle> blockAt(int index) {
+    for (int i = Math.min(index, items.size() - 1); i >= 0; i--) {
+      if (items.get(i) instanceof BlockTitle block) {
+        return Optional.of(block);
+      }
+    }
+    return Optional.empty();
   }
 
   /** Returns the columns of the block that an item belongs to. */

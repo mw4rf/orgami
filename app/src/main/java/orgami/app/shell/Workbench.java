@@ -37,6 +37,7 @@ import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.ViewNames;
 import orgami.app.note.Passage;
+import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -134,6 +135,7 @@ public final class Workbench {
   private final Background.Slot monthSlot;
   private final Background.Slot pageSlot;
   private final BooleanProperty ready = new SimpleBooleanProperty();
+  private final BooleanProperty listed = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
   private final BooleanProperty searching = new SimpleBooleanProperty();
   private final BooleanProperty editing = new SimpleBooleanProperty();
@@ -147,6 +149,7 @@ public final class Workbench {
   private final EntryActions actions;
   private final CaptureActions captures;
   private final NoteActions notes;
+  private final ReportActions reports;
 
   private SessionState state;
   private Place place = new Start();
@@ -307,6 +310,7 @@ public final class Workbench {
 
     new DiagnosticActions(window, session, background, messages);
     new CalendarActions(window, session, messages, ready);
+    this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, messages, ready);
     new ReminderActions(window, session, messages, ready, this::goTo);
     new ClockActions(
@@ -551,6 +555,11 @@ public final class Workbench {
 
   public InspectorPane inspector() {
     return actions.inspector();
+  }
+
+  /** Sets what asks where a report goes. */
+  public void setFileSaver(FileSaver saver) {
+    reports.setFileSaver(saver);
   }
 
   /** Sets what opens when the user wants to change a date, in place of the popover. */
@@ -1078,6 +1087,7 @@ public final class Workbench {
       shown = node;
       window.showContent(title, kind, node);
     }
+    listed.set(node == list.node());
     searching.set(node == search.node());
     editing.set(node == notes.node());
     outlined.set(node == outline.node() && outline.outline().isVisible());

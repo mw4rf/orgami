@@ -36,6 +36,11 @@ public final class DateWords {
     if (days < 0 && days >= -COUNTED_DAYS) {
       return messages.count("date.days-ago", -days);
     }
+    return date(day);
+  }
+
+  /** Returns a day of the month, with its year if it is not the present one. */
+  public String date(LocalDate day) {
     return day.getYear() == today.getYear()
         ? messages.text("date.short", day.getDayOfMonth(), shortMonth(day))
         : messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));

@@ -8,8 +8,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import orgami.engine.clock.ClockedTime;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
@@ -77,21 +79,30 @@ public final class ViewEvaluator {
         case ParsedQuery.Valid(Query valid) -> query = Optional.of(valid);
         case ParsedQuery.Invalid(QueryError error) -> {
           problems.add(new ViewProblem.BadQuery(error));
-          return new ViewResult.Block(
-              block.title(), columns, List.of(), Optional.empty(), problems);
+          return empty(block, columns, problems);
         }
       }
+    }
+    Optional<ViewPeriod> period = block.period().flatMap(ViewPeriod::parse);
+    if (block.period().isPresent() && period.isEmpty()) {
+      // The totals of every entry would be taken for those of some days.
+      problems.add(new ViewProblem.BadPeriod(block.period().get()));
+      return empty(block, columns, problems);
     }
     Predicate<EntryInfo> matcher =
         query
             .<Predicate<EntryInfo>>map(
                 valid -> new QueryMatcher(valid, properties, today, agenda.weekStart()))
             .orElse(entry -> true);
+    if (period.isPresent()) {
+      matcher = matcher.and(period.get().matcher(properties, today, agenda.weekStart()));
+    }
+    Predicate<EntryInfo> listed = matcher;
     List<Row> rows =
         block
             .agenda()
-            .map(span -> agendaRows(days(span, today), files, today, matcher, columns))
-            .orElseGet(() -> entryRows(files, matcher, columns));
+            .map(span -> agendaRows(days(span, today), files, today, listed, columns))
+            .orElseGet(() -> entryRows(files, listed, columns));
     for (String criterion : block.sort().reversed()) {
       Optional<SortOrder> order = SortOrder.parse(criterion, properties);
       if (order.isPresent()) {
@@ -100,26 +111,41 @@ public final class ViewEvaluator {
         problems.addFirst(new ViewProblem.UnknownSort(criterion));
       }
     }
-    Optional<Column> added = block.sum().map(this::column);
+    Optional<Column> added =
+        block.sumsClockedTime()
+            ? block.sum().map(key -> new Column(key, key, TypedProperty.Type.DURATION))
+            : block.sum().map(this::column);
     Optional<Column> sum = added.filter(column -> column.type().isSummable());
     if (sum.isEmpty()) {
       added.ifPresent(column -> problems.add(new ViewProblem.NotSummable(column.key())));
     }
+    Optional<ClockedTime.Period> clocked =
+        period.flatMap(some -> some.clocked(today, agenda.weekStart()));
+    BiFunction<Column, List<Row>, Total> total =
+        (column, some) -> {
+          List<EntryInfo> entries = some.stream().map(Row::entry).toList();
+          return block.sumsClockedTime()
+              ? Total.ofMinutes(entry -> ClockedTime.of(entry, clocked), entries)
+              : Total.of(column.key(), column.type(), entries);
+        };
     List<Group> groups = new ArrayList<>();
-    Grouping.group(rows, grouping(block.groupBy(), query))
+    Grouping.group(rows, grouping(block.groupBy(), period, query))
         .forEach((key, members) ->
-            groups.add(new Group(key, members, sum.map(column -> total(column, members)))));
+            groups.add(new Group(key, members, sum.map(column -> total.apply(column, members)))));
     List<Row> all = rows;
     return new ViewResult.Block(
         block.title(),
         columns,
         groups,
-        sum.map(column -> new ViewResult.Sum(column, total(column, all))),
+        sum.map(column -> new ViewResult.Sum(column, total.apply(column, all))),
+        period,
         problems);
   }
 
-  private static Total total(Column column, List<Row> rows) {
-    return Total.of(column.key(), column.type(), rows.stream().map(Row::entry).toList());
+  private static ViewResult.Block empty(
+      ViewPreferences.Block block, List<Column> columns, List<ViewProblem> problems) {
+    return new ViewResult.Block(
+        block.title(), columns, List.of(), Optional.empty(), Optional.empty(), problems);
   }
 
   private static List<Row> entryRows(
@@ -187,14 +213,14 @@ public final class ViewEvaluator {
   }
 
   private static Function<Row, List<GroupKey>> grouping(
-      ViewPreferences.GroupBy groupBy, Optional<Query> query) {
+      ViewPreferences.GroupBy groupBy, Optional<ViewPeriod> period, Optional<Query> query) {
     Grouping grouping =
         switch (groupBy) {
           case ViewPreferences.PropertyGroup(String key) -> Grouping.value(key);
           case ViewPreferences.NamedGroup named ->
               switch (named) {
-                case DAY -> Grouping.day(dates(query));
-                case MONTH -> Grouping.month(dates(query));
+                case DAY -> Grouping.day(dates(period, query));
+                case MONTH -> Grouping.month(dates(period, query));
                 case CATEGORY -> Grouping.CATEGORY;
                 case KEYWORD -> Grouping.KEYWORD;
                 case TAG -> Grouping.TAG;
@@ -223,12 +249,13 @@ public final class ViewEvaluator {
   }
 
   /**
-   * Returns the dates that give the day of an entry, the first ones deciding: those that the query
-   * asks for, so that a list of deadlines is grouped by deadline, then the scheduled date, the
-   * deadline and any other active timestamp.
+   * Returns the dates that give the day of an entry, the first ones deciding: that of the period,
+   * those that the query asks for, so that a list of deadlines is grouped by deadline, then the
+   * scheduled date, the deadline and any other active timestamp.
    */
-  private static List<DateField> dates(Optional<Query> query) {
+  private static List<DateField> dates(Optional<ViewPeriod> period, Optional<Query> query) {
     Set<DateField> fields = new LinkedHashSet<>();
+    period.flatMap(ViewPeriod::field).ifPresent(fields::add);
     query.ifPresent(asked -> addDates(asked, fields));
     fields.addAll(List.of(DateField.SCHEDULED, DateField.DEADLINE, DateField.ACTIVE));
     return List.copyOf(fields);

@@ -467,7 +467,8 @@ enum Panes {
                                 key -> property + key.strip()),
                         Field.words("block.sort", List.of()).withHint(),
                         Field.words("block.columns", List.of()).withHint(),
-                        Field.text("block.sum", "").withHint()))));
+                        Field.text("block.sum", "").withHint(),
+                        Field.text("block.period", "").withHint()))));
   }
 
   private static List<Section> capture(Context context) {

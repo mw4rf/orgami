@@ -43,16 +43,20 @@ public final class ChoiceButton extends MenuButton {
   }
 
   private static void setItems(Consumer<List<MenuItem>> items, List<Choice> choices) {
-    items.accept(
-        choices.stream()
-            .map(choice -> {
-              CheckMenuItem item = new CheckMenuItem(choice.name());
-              // A name of the user may contain an underscore, which is not a mnemonic.
-              item.setMnemonicParsing(false);
-              item.setSelected(choice.current());
-              item.setOnAction(_ -> choice.chosen().run());
-              return (MenuItem) item;
-            })
-            .toList());
+    items.accept(items(choices));
+  }
+
+  /** Makes the items of a menu that has others too. */
+  static List<MenuItem> items(List<Choice> choices) {
+    return choices.stream()
+        .map(choice -> {
+          CheckMenuItem item = new CheckMenuItem(choice.name());
+          // A name of the user may contain an underscore, which is not a mnemonic.
+          item.setMnemonicParsing(false);
+          item.setSelected(choice.current());
+          item.setOnAction(_ -> choice.chosen().run());
+          return (MenuItem) item;
+        })
+        .toList();
   }
 }

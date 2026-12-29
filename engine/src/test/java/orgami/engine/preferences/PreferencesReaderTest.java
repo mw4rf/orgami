@@ -173,7 +173,8 @@ class PreferencesReaderTest {
                             new ViewPreferences.PropertyGroup("Depth"),
                             List.of("scheduled"),
                             List.of("Depth"),
-                            Optional.of("Area")),
+                            Optional.of("Area"),
+                            Optional.of("closed:last-month")),
                         new Block(
                             "",
                             "",

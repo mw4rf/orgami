@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -276,6 +277,72 @@ class ExportFileTest {
     for (Path path : List.of(Path.of("a.ics"), Path.of("/"))) {
       assertThrows(IllegalArgumentException.class, () -> new ExportFile(path, bytes(MARK)));
     }
+  }
+
+  // --- A file that the user has chosen --------------------------------------------
+
+  private static final Path CHOSEN = DIRECTORY.resolve("report.csv");
+
+  /** Its pattern takes files whose name does not say that they are Org files. */
+  private static final WorkspaceSettings WORKSPACE =
+      new WorkspaceSettings(
+          List.of(DIRECTORY), List.of("**/*.org", "**/*.txt"), List.of(), List.of(), 1_000);
+
+  private static Outcome choose(FileOps ops, Path path, boolean replace) {
+    return ExportFile.chosen(ops, path, replace, WORKSPACE)
+        .write(bytes("a,b\r\n"), WorkspaceSnapshot.EMPTY);
+  }
+
+  @Test
+  void aChosenFileIsMadeOrReplacedWithExactlyTheContent() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.empty());
+
+    assertEquals(new Outcome.Written(), choose(memory, CHOSEN, false));
+    assertEquals(Optional.of("a,b\r\n"), text(memory, CHOSEN));
+
+    memory.putFile(CHOSEN, bytes("foreign"));
+    assertEquals(new Outcome.Written(), choose(memory, CHOSEN, true));
+    assertEquals(Optional.of("a,b\r\n"), text(memory, CHOSEN));
+    assertNoStrayFile(memory);
+  }
+
+  /** The user was not asked about the file, as it was not there. */
+  @Test
+  void aFileThatWasNotThereAtTheChoiceStays() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.empty());
+    memory.putFile(CHOSEN, bytes("foreign"));
+    assertEquals(new Outcome.Refused(Reason.CHANGED_MEANWHILE), choose(memory, CHOSEN, false));
+    assertEquals(Optional.of("foreign"), text(memory, CHOSEN));
+
+    memory.delete(CHOSEN);
+    FileOps late = before(Kind.FORCE, () -> memory.putFile(CHOSEN, bytes("late")), memory);
+    assertEquals(new Outcome.Refused(Reason.CHANGED_MEANWHILE), choose(late, CHOSEN, false));
+    assertEquals(Optional.of("late"), text(memory, CHOSEN));
+    assertNoStrayFile(memory);
+  }
+
+  /** The agreement to lose a file is about none of these. */
+  @Test
+  void aChosenFileIsNeverAnOrgFileNorOneOfTheWorkspaceNorALink() throws FileOpsException {
+    MemoryFileOps memory = scene(Optional.empty());
+    memory.putLink(DIRECTORY.resolve("link.csv"), NEIGHBOUR);
+    for (var expected :
+        List.of(
+            Map.entry("a.org", Reason.ORG_NAME),
+            Map.entry("a.org_archive", Reason.ORG_NAME),
+            Map.entry("notes.txt", Reason.WORKSPACE_FILE),
+            Map.entry("link.csv", Reason.SYMBOLIC_LINK))) {
+      Path path = DIRECTORY.resolve(expected.getKey());
+      List<Path> before = memory.list(DIRECTORY);
+      assertEquals(new Outcome.Refused(expected.getValue()), choose(memory, path, true));
+      assertEquals(before, memory.list(DIRECTORY));
+      if (expected.getValue() != Reason.SYMBOLIC_LINK) {
+        memory.putFile(path, bytes("* a"));
+        assertEquals(new Outcome.Refused(expected.getValue()), choose(memory, path, true));
+        assertEquals(Optional.of("* a"), text(memory, path));
+      }
+    }
+    assertEquals(Optional.of("neighbour"), text(memory, NEIGHBOUR));
   }
 
   // --- On the disk -----------------------------------------------------------------

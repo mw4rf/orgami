@@ -216,7 +216,10 @@ final class EntryActions {
         target(row, kind).ifPresent(target -> editDate(List.of(row.entry()), target, place));
       }
       // There is no page of one entry yet; a list sorts itself.
-      case RowIntent.Open _, RowIntent.Sort _ -> {}
+      case RowIntent.Open _,
+          RowIntent.Sort _,
+          RowIntent.ChangePeriod _,
+          RowIntent.ChooseDays _ -> {}
     }
   }
 

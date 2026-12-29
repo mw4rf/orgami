@@ -1,5 +1,6 @@
 package orgami.app.model;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,7 @@ public final class ViewRows {
   private final Messages messages;
   private final LocalDate today;
   private final DateWords words;
+  private final DayOfWeek weekStart;
 
   public ViewRows(Preferences preferences, Messages messages, LocalDate today) {
     this.tagColors = preferences.tags().colors();
@@ -54,6 +56,7 @@ public final class ViewRows {
     this.messages = messages;
     this.today = today;
     this.words = new DateWords(messages, today);
+    this.weekStart = preferences.agenda().weekStart();
   }
 
   /** Returns the lines of a result. Not on the JavaFX Application Thread. */
@@ -68,15 +71,20 @@ public final class ViewRows {
 
   private void add(int number, ViewResult.Block block, boolean oneOfSeveral, List<ListItem> items) {
     List<Column> columns = block.columns().stream().map(ViewRows::column).toList();
+    Optional<PeriodMark> period =
+        block.period().map(some -> PeriodMark.of(some, messages, today, weekStart));
     // Between two blocks there is always a title, if only an empty line.
-    if (!block.title().isEmpty() || !columns.isEmpty() || oneOfSeveral) {
-      items.add(new BlockTitle(number, block.title(), columns));
+    if (!block.title().isEmpty() || !columns.isEmpty() || oneOfSeveral || period.isPresent()) {
+      items.add(new BlockTitle(number, block.title(), columns, period));
     }
     for (ViewProblem problem : block.problems()) {
       items.add(new Notice(number, Notice.Kind.PROBLEM, text(problem)));
     }
-    // A view of one empty block is an empty list, which has its own message.
-    if (block.groups().isEmpty() && block.problems().isEmpty() && oneOfSeveral) {
+    // A view of one empty block is an empty list, which has its own message. With a period it is
+    // not: another one can be chosen in the title.
+    if (block.groups().isEmpty()
+        && block.problems().isEmpty()
+        && (oneOfSeveral || period.isPresent())) {
       items.add(new Notice(number, Notice.Kind.EMPTY, messages.text("list.block.empty")));
     }
     boolean byCategory = isByCategory(block);
@@ -100,7 +108,7 @@ public final class ViewRows {
             items.add(
                 new TotalRow(
                     number,
-                    messages.text("list.total", sum.property().label()),
+                    messages.text("list.total", BlockReport.label(sum, messages)),
                     text(sum.total()),
                     leftOut(sum.total()))));
   }
@@ -380,7 +388,10 @@ public final class ViewRows {
   }
 
   /** The key does not say what is missing; the other groups of the block do. */
-  private static String missing(ViewResult.Block block) {
+  static String missing(ViewResult.Block block) {
+    if (block.groups().isEmpty()) {
+      return "group.missing.other";
+    }
     return switch (block.groups().getFirst().key()) {
       case GroupKey.Day _, GroupKey.Month _ -> "group.missing.date";
       case GroupKey.Under _ -> "group.missing.parent";
@@ -428,6 +439,7 @@ public final class ViewRows {
       case ViewProblem.BadQuery(var error) ->
           messages.text(
               "view.problem.query", messages.text(error.kind().key()), error.offset() + 1);
+      case ViewProblem.BadPeriod(String period) -> messages.text("view.problem.period", period);
       case ViewProblem.UnknownSort(String criterion) ->
           messages.text("view.problem.sort", criterion);
       case ViewProblem.NotSummable(String property) -> messages.text("view.problem.sum", property);

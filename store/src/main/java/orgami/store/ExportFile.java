@@ -3,6 +3,7 @@ package orgami.store;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.store.ReplaceOutcome.NotReplaced;
 import orgami.store.ReplaceOutcome.Replaced;
@@ -24,6 +25,10 @@ import orgami.store.ReplaceOutcome.Unconfirmed;
  *   <li>a file of the loaded workspace, under any of its names;
  *   <li>a place without directory: none is made.
  * </ul>
+ *
+ * <p>A file made by {@link #chosen} has no mark, as its format has no place for one. It is created,
+ * and an existing one is replaced only if the user was asked about that very file. The other rules
+ * hold, and a name that the workspace would load is refused even if nothing is loaded from it.
  *
  * <p>The file has its old or its new content, whatever fails and whenever the program or the
  * machine stops: the content goes to a temp file of the same directory, is flushed, and takes the
@@ -81,9 +86,18 @@ public final class ExportFile {
 
   private static final Log LOG = Log.of(ExportFile.class);
 
+  /** What may become of a file that exists already. */
+  private enum Existing {
+    REPLACED_IF_MARKED,
+    REPLACED,
+    KEPT
+  }
+
   private final FileOps ops;
   private final Path path;
   private final byte[] mark;
+  private final Existing existing;
+  private final Predicate<Path> reserved;
 
   /**
    * Describes a file, which need not exist. Nothing is read or written yet.
@@ -97,15 +111,44 @@ public final class ExportFile {
   }
 
   ExportFile(FileOps ops, Path path, byte[] mark) {
-    if (!path.isAbsolute() || path.getFileName() == null) {
-      throw new IllegalArgumentException("not the absolute path of a file: " + path);
-    }
+    this(ops, path, mark.clone(), Existing.REPLACED_IF_MARKED, _ -> false);
     if (mark.length < MIN_MARK) {
       throw new IllegalArgumentException("a mark too short to tell a file");
     }
+  }
+
+  private ExportFile(
+      FileOps ops, Path path, byte[] mark, Existing existing, Predicate<Path> reserved) {
+    if (!path.isAbsolute() || path.getFileName() == null) {
+      throw new IllegalArgumentException("not the absolute path of a file: " + path);
+    }
     this.ops = ops;
     this.path = path;
-    this.mark = mark.clone();
+    this.mark = mark;
+    this.existing = existing;
+    this.reserved = reserved;
+  }
+
+  /**
+   * Describes a file without mark that the user has just chosen for one export. Nothing is read or
+   * written yet.
+   *
+   * @param replace whether the file existed and the user agreed to lose it. Without that, a file
+   *     that is there was made since, and is left alone.
+   * @param workspace the files that a workspace takes, none of which is ever written
+   * @throws IllegalArgumentException if the path is not absolute or names no file
+   */
+  public static ExportFile chosen(Path path, boolean replace, WorkspaceSettings workspace) {
+    return chosen(new RealFileOps(), path, replace, workspace);
+  }
+
+  static ExportFile chosen(FileOps ops, Path path, boolean replace, WorkspaceSettings workspace) {
+    return new ExportFile(
+        ops,
+        path,
+        new byte[0],
+        replace ? Existing.REPLACED : Existing.KEPT,
+        new WorkspaceScanner(ops, workspace)::takes);
   }
 
   /**
@@ -145,7 +188,7 @@ public final class ExportFile {
     // Links above the file are followed once, so that every step is about the same place.
     Path file = directory.resolve(path.getFileName());
     Optional<FileStat> before = stat(file);
-    if (isLoaded(workspace, file, before)) {
+    if (isLoaded(workspace, file, before) || reserved.test(path) || reserved.test(file)) {
       return refused(Reason.WORKSPACE_FILE);
     }
     if (before.isEmpty()) {
@@ -162,6 +205,9 @@ public final class ExportFile {
         return refused(Reason.NOT_A_FILE);
       }
       case FILE -> {}
+    }
+    if (existing == Existing.KEPT) {
+      return refused(Reason.CHANGED_MEANWHILE);
     }
     byte[] found = ops.read(file);
     if (!isMarked(found)) {

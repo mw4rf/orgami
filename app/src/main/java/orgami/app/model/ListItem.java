@@ -19,8 +19,10 @@ public sealed interface ListItem {
    *
    * @param block its number in the view
    * @param title may be empty
+   * @param period the only days that the block is about, if it has such
    */
-  record BlockTitle(int block, String title, List<Column> columns) implements ListItem {
+  record BlockTitle(int block, String title, List<Column> columns, Optional<PeriodMark> period)
+      implements ListItem {
     public BlockTitle {
       columns = List.copyOf(columns);
     }
