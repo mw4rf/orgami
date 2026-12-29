@@ -673,6 +673,38 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `archive-tag-remove` | F14 | Removes ARCHIVE and keeps the other tags. |
 | `archive-tag-remove-only` | F14 | Removes the only tag, and the spaces before it. |
 | `archive-tag-inherited` | F14 | An inherited ARCHIVE tag does not count: the tag is added. |
+| `archive-tags-of-children` | F14 | The tags of every headline whose level changes are placed again. |
+| `archive-tags-same-level` | F14 | The level does not change: the blanks before the tags stay as they are. |
+| `archive-indented` | F14 | With format.adapt_indentation the new drawer follows the planning line, which is not indented here; the text stays when the level does not change. |
+| `archive-indented-drawer` | F14 | The new properties take the indentation of the drawer that exists. |
+| `archive-property-format` | F14 | The properties are written in format.property_format. |
+| `archive-odd-levels` | F14 | #+STARTUP: odd: at the top level of the archive file nothing differs. |
+| `archive-olpath-forms` | F14 | The outline path leaves out the keyword, the priority, COMMENT and the numbers of a cookie, and keeps an empty cookie; a link without text gives its target. |
+| `archive-properties-odd-lines` | F14 | Of two lines with one property the first is replaced; a line that adds to a value stays; an empty value is replaced. |
+| `archive-existing-org-file-empty` | F14 | An empty archive file whose name ends in .org gets a blank line and no mode line. |
+| `archive-location-org-extension-capitals` | F14 | The extension .ORG counts as .org. |
+| `archive-location-home` | F14 | A location that starts with ~. |
+| `archive-location-same-file-last` | F14 | The entry is the last one of its own file: no blank line remains before it. |
+| `archive-location-heading-other-case` | F14 | A heading in other letters. |
+| `archive-location-heading-with-tags` | F14 | The location has tags: they are written with the heading. |
+| `archive-location-heading-blanks` | F14 | The spaces at the end of the last line of the heading go away with the blank lines. |
+| `archive-location-heading-end-of-file` | F14 | The heading ends the file, without final newline. |
+| `archive-location-heading-ancestor` | F14 | The entry is already under the heading. |
+| `archive-location-heading-just-before` | F14 | The entry follows the heading directly. |
+| `archive-location-datetree-end-of-file` | F14 | The day ends the file: no blank line is added. |
+| `archive-location-datetree-no-final-newline` | F14 | The day ends the file, without final newline. |
+| `archive-location-datetree-blank-lines` | F14 | Of the blank lines after the day, the last one goes after the entry. |
+| `archive-location-datetree-day-between` | F14 | The day is created between two others: the blank lines there go away. |
+| `archive-location-datetree-month-after` | F14 | The month is created after an earlier one, before a headline that is no date. |
+| `archive-location-datetree-year-before` | F14 | The year is created before a later one, after text of the file. |
+| `archive-location-datetree-spaced` | F14 | The headlines of the tree are spaced: blank_before_new_entry decides for the new ones. |
+| `archive-location-datetree-blank-always` | F14 | blank_before_new_entry = always: a blank line before each new headline of the tree, none before the entry. |
+| `archive-location-datetree-heading-existing` | F14 | datetree/* Finished: the heading exists under the day, with blank lines after it. |
+| `archive-location-datetree-heading-last` | F14 | datetree/* Finished: the heading ends the day, and the day is followed by another headline. |
+| `archive-location-datetree-heading-after` | F14 | datetree/* Finished: the heading is created under a day that has entries and blank lines. |
+| `archive-location-datetree-same-file` | F14 | A date tree in the same file. |
+| `archive-sibling-other-case` | F14 | A sibling called archive, in other letters, counts. |
+| `archive-sibling-last-child` | F14 | The entry was the last child. |
 | `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
 | `note-before-other-drawer` | F15 | A body that starts with another drawer: the new logbook goes above it. |
 | `note-body-records-oldest-first` | F15 | Without drawer, states_order_reversed = false: after the State records, before the other items. |

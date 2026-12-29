@@ -1,0 +1,14 @@
+* A :a:
+* B
+* 2024
+** 2024-02 February
+*** 2024-02-29 Thursday
+**** Walk :a:x:
+:PROPERTIES:
+:ARCHIVE_TIME: 2024-02-29 Thu 14:05
+:ARCHIVE_FILE: ~/oracle/input.org
+:ARCHIVE_OLPATH: A
+:ARCHIVE_CATEGORY: input
+:ARCHIVE_ITAGS: a
+:END:
+Text.

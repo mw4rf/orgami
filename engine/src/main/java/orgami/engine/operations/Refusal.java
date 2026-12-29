@@ -87,7 +87,29 @@ public enum Refusal {
   /** The text of the new file does not end with a newline, or there is none. */
   NO_FINAL_NEWLINE,
   /** The text of the new file has a carriage return, a mark, or half a drawer or block. */
-  UNUSUAL_NEW_TEXT;
+  UNUSUAL_NEW_TEXT,
+  /** The archive location has no {@code ::}, or a form that Org or this version does not read. */
+  ARCHIVE_LOCATION_INVALID,
+  /** The archive location names another file than when the user asked. */
+  ARCHIVE_ELSEWHERE,
+  /** The archive location is the entry itself, or a heading inside it. */
+  ARCHIVE_INSIDE_ENTRY,
+  /** The archive file has no place of the kind that is asked for. */
+  ARCHIVE_PLACE,
+  /** The path of the archive or of the file archived from makes another file of a new archive. */
+  UNUSUAL_ARCHIVE_NAME,
+  /** Emacs would destroy the headline without title that is before the place. */
+  EMPTY_HEADLINE_BEFORE,
+  /** The file wants odd levels only. */
+  ODD_LEVELS,
+  /** The date tree has headlines that look like dates, or names that no case shows. */
+  UNUSUAL_DATE_TREE,
+  /** The level changes, and the text below the headlines would have to move with it. */
+  INDENTED_TEXT,
+  /** The archived entry would be read as another one than the one meant. */
+  ARCHIVED_TEXT_READ_DIFFERENTLY,
+  /** The entry has changed since its text was given to the archive. */
+  ARCHIVED_ENTRY_CHANGED;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {
