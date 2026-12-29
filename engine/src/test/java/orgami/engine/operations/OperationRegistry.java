@@ -95,7 +95,10 @@ final class OperationRegistry {
                   """)),
           entry("note-drawer-like-line", Deviation.later()),
           entry("repeat-hour-without-time", Deviation.later()),
-          entry("repeat-many-steps-refused", Deviation.later()));
+          entry("repeat-many-steps-refused", Deviation.later()),
+          entry("todo-done-lower-case-planning", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)),
+          entry("todo-reopen-lower-case-closed", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)),
+          entry("demote-subtree-empty-headline", Deviation.later()));
 
   /**
    * What orgami does instead.
