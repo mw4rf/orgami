@@ -1,0 +1,5 @@
+;; F16. An entry without text.
+(:time "2024-02-29 14:05"
+ :target "Walk"
+ :command org-clock-in
+ :profiles (org-defaults sample-preferences))
