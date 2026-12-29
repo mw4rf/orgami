@@ -16,6 +16,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.TraversalDirection;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -149,12 +150,12 @@ public final class DateTimePopover extends Region {
   private final ChangeListener<Node> focus = (_, _, owner) -> focusMoved(owner);
 
   private final VBox card = new VBox();
-  private final TextField typed = new TextField();
+  private final TextField typed = new SpokenField();
   private final Label reading = new Label();
   private final MiniMonth month;
   private final ChoiceButton time;
-  private final TextField start = new TextField();
-  private final TextField end = new TextField();
+  private final TextField start = new SpokenField();
+  private final TextField end = new SpokenField();
   private final HBox timeFields = new HBox();
   private final Cookie repeat;
   private final Cookie warning;
@@ -334,7 +335,7 @@ public final class DateTimePopover extends Region {
     private final List<String> kinds;
     private final int least;
     private final ChoiceButton kind;
-    private final TextField amount = new TextField();
+    private final TextField amount = new SpokenField();
     private final ChoiceButton unit;
     private final HBox interval;
     private String chosen = NONE;
@@ -808,11 +809,15 @@ public final class DateTimePopover extends Region {
       case ESCAPE -> close();
       case ENTER -> enter(owner);
       case TAB -> {
-        // The keyboard goes round and does not leave.
-        if (event.isShiftDown() && owner == typed) {
-          cancel.requestFocus();
+        // The keyboard goes round and does not leave. A traversal shows the focus.
+        if (event.isShiftDown() && owner == month.firstStop()) {
+          set.getParent()
+              .getChildrenUnmodifiable()
+              .reversed()
+              .get(1)
+              .requestFocusTraversal(TraversalDirection.NEXT);
         } else if (!event.isShiftDown() && owner == cancel) {
-          typed.requestFocus();
+          month.requestFocusTraversal(TraversalDirection.NEXT);
         } else {
           return;
         }

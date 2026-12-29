@@ -161,7 +161,9 @@ class NoteEditorTest {
   @Test
   void theEditorIsNamedAfterTheEntry() {
     edit("Walk");
-    assertEquals("Text of “Walk”, a.org", NoteWindow.fx(() -> note.control().getAccessibleHelp()));
+    assertEquals(
+        "Text of “Walk”, a.org. Control-Tab leaves the text",
+        NoteWindow.fx(() -> note.control().getAccessibleHelp()));
     assertTrue(
         NoteWindow.fx(() ->
             NoteWindow.all(note.workbench.notes().node())

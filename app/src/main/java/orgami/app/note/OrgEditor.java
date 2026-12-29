@@ -169,7 +169,11 @@ public final class OrgEditor {
     for (Region fixed : List.of(mark, indicator, save, close)) {
       fixed.setMinWidth(Region.USE_PREF_SIZE);
     }
-    HBox header = new HBox(new VBox(title, place), space, mark, indicator, save, close);
+    Label leave = new Label(messages.text("text.leave"));
+    leave.getStyleClass().add("text-leave");
+    leave.setMinWidth(0);
+    leave.visibleProperty().bind(control.focusedProperty());
+    HBox header = new HBox(new VBox(title, place), space, leave, mark, indicator, save, close);
     header.getStyleClass().add("note-header");
     readOnly.getStyleClass().add("file-banner");
     readOnly.setWrapText(true);
@@ -305,7 +309,10 @@ public final class OrgEditor {
               case WHOLE_FILE -> "note-editor.extent.file";
             });
     place.setText(name + " · " + extent);
-    control.setAccessibleHelp(messages.text("note-editor.name", title.getText(), name));
+    control.setAccessibleHelp(
+        messages.text("note-editor.name", title.getText(), name)
+            + ". "
+            + messages.text("text.leave"));
   }
 
   /**

@@ -156,6 +156,7 @@ public final class BannerBar extends VBox {
   }
 
   private final Messages messages;
+  private final Duration readingTime;
 
   /**
    * Those that the user has not closed, the latest first. There are more than {@link #MAX_SHOWN}
@@ -170,7 +171,15 @@ public final class BannerBar extends VBox {
   private Runnable onMore = () -> {};
 
   public BannerBar(Messages messages) {
+    this(messages, READING_TIME);
+  }
+
+  /**
+   * @param readingTime how long an information stays
+   */
+  BannerBar(Messages messages, Duration readingTime) {
     this.messages = messages;
+    this.readingTime = readingTime;
     getStyleClass().add("banner-bar");
     setMinHeight(USE_PREF_SIZE);
     moreLine.getStyleClass().add("banner-more");
@@ -215,9 +224,23 @@ public final class BannerBar extends VBox {
     }
     update();
     if (banner.tone() == Banner.Tone.INFORMATION && open.contains(line)) {
-      PauseTransition wait = new PauseTransition(READING_TIME);
-      wait.setOnFinished(_ -> remove(line));
+      PauseTransition wait = new PauseTransition(readingTime);
+      wait.setOnFinished(_ -> leave(line, wait));
       wait.play();
+    }
+  }
+
+  /**
+   * Takes away what was there to be read, unless the user is on it: then it stays as long again.
+   */
+  private void leave(Line line, PauseTransition wait) {
+    if (!open.contains(line)) {
+      return;
+    }
+    if (line.isHover() || line.isFocusWithin()) {
+      wait.playFromStart();
+    } else {
+      remove(line);
     }
   }
 

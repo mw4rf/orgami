@@ -96,6 +96,7 @@ public final class MainWindow {
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
+    MenuKey.install(scene);
     root.setTop(
         new VBox(
             MenuBars.of(commands, messages, systemMenu, scene),

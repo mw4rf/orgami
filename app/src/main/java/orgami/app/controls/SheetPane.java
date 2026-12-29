@@ -7,6 +7,9 @@ import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.TraversalDirection;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -23,10 +26,15 @@ public final class SheetPane extends StackPane {
   private Node focusedBefore;
   private Scene watched;
 
+  /** Whether it is the Tab key that moves the focus. */
+  private boolean tabbing;
+
   public SheetPane(Node content) {
     getChildren().add(content);
     veil.getStyleClass().add("sheet-veil");
     veil.addEventHandler(MouseEvent.ANY, MouseEvent::consume);
+    addEventFilter(KeyEvent.KEY_PRESSED, event -> tabbing = event.getCode() == KeyCode.TAB);
+    addEventFilter(KeyEvent.KEY_RELEASED, _ -> tabbing = false);
   }
 
   /** Whether there is a sheet. */
@@ -82,6 +90,9 @@ public final class SheetPane extends StackPane {
         return;
       }
     }
-    sheet.requestFocus();
+    // The key goes round, and what has the focus then shows it, unlike after requestFocus.
+    if (!tabbing || !sheet.requestFocusTraversal(TraversalDirection.NEXT)) {
+      sheet.requestFocus();
+    }
   }
 }

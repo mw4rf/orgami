@@ -31,6 +31,8 @@ import javafx.scene.layout.VBox;
 import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.InsertedLines;
 import orgami.app.controls.PlaceChooser;
+import orgami.app.controls.SpokenArea;
+import orgami.app.controls.SpokenField;
 import orgami.app.controls.TemplateList;
 import orgami.app.i18n.Messages;
 import orgami.app.model.CapturePlace;
@@ -105,7 +107,7 @@ public final class CaptureSheet extends VBox {
   private final Owner owner;
   private final TemplateList templates;
   private final VBox templateBox;
-  private final TextField title = new TextField();
+  private final TextField title = new SpokenField();
   private final Label read = text("capture-read");
   private final PlaceChooser chooser;
   private final Label fixedPlace = text("field-value");
@@ -114,7 +116,7 @@ public final class CaptureSheet extends VBox {
   private final HBox orderRow;
   private final DateField scheduled;
   private final DateField deadline;
-  private final TextArea body = new TextArea();
+  private final TextArea body = new SpokenArea();
   private final InsertedLines lines;
   private final Label problem = text("field-problem");
   private final Button capture;
@@ -179,7 +181,9 @@ public final class CaptureSheet extends VBox {
     body.setPrefRowCount(3);
     body.setMinHeight(USE_PREF_SIZE);
     body.setWrapText(true);
-    VBox bodyBox = new VBox(name("capture.body"), body);
+    body.setAccessibleHelp(messages.text("text.leave"));
+    VBox bodyBox = new VBox(name("capture.body"), body, text("text-leave"));
+    ((Label) bodyBox.getChildren().getLast()).setText(messages.text("text.leave"));
     bodyBox.getStyleClass().add("capture-field");
     lines = new InsertedLines(messages);
     VBox preview = new VBox(name("capture.preview"), lines);
@@ -702,7 +706,7 @@ public final class CaptureSheet extends VBox {
 
   /** A date that the template asks for: typed, or picked if there is something to pick it with. */
   private final class DateField {
-    private final TextField field = new TextField();
+    private final TextField field = new SpokenField();
     private final Label meaning = text("capture-read");
     private final HBox row;
 

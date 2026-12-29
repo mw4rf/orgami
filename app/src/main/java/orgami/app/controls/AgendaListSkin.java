@@ -523,7 +523,8 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
 
   /**
    * What to do with an entry is chosen on its row, which is selected first, as commands are for the
-   * selection; the order of a list on a title, or anywhere with the keyboard.
+   * selection; with the keyboard, on the row where it is. The order of a list is chosen on a title,
+   * or with the keyboard while no entry is selected.
    */
   private void menuRequested(ContextMenuEvent event) {
     if (!event.isKeyboardTrigger() && rowAt(event) instanceof EntryRowNode node) {
@@ -536,13 +537,23 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       event.consume();
       return;
     }
+    int lead = getSkinnable().getSelection().lead();
+    if (event.isKeyboardTrigger() && list.isRow(lead)) {
+      bringIntoView(lead);
+      getSkinnable().layout();
+      if (shown.get(lead) instanceof EntryRowNode node) {
+        getSkinnable().emit(new RowIntent.ShowMenu(node.row()), node);
+      }
+      event.consume();
+      return;
+    }
     if (getSkinnable().branches().isPresent()) {
       return;
     }
     if (!event.isKeyboardTrigger() && !(titleAt(event) instanceof TitleLine)) {
       return;
     }
-    int index = Math.max(0, getSkinnable().getSelection().lead());
+    int index = Math.max(0, lead);
     if (!event.isKeyboardTrigger()) {
       double y = getSkinnable().sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
       index = geometry.at(top() + Math.max(0, y));

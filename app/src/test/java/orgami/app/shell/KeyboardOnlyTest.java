@@ -11,18 +11,23 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import javafx.event.EventType;
 import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.robot.Robot;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.controls.NoteSheet;
 import orgami.app.i18n.Messages;
@@ -207,6 +212,80 @@ class KeyboardOnlyTest {
     awaitText("* TODO Shop\n" + TASKS);
     HeadlessFx.waitUntil("closed", () -> window.sheet().isEmpty());
     assertTrue(isIn("agenda-list"), "the keyboard is back in the list");
+  }
+
+  /** JavaFX does nothing with these keys on macOS: the window asks for the menu itself. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void theMenuKeyOpensTheMenuOfTheRow(boolean functionKey) {
+    selectFirst();
+    HeadlessFx.run(() -> {
+      Robot robot = new Robot();
+      if (functionKey) {
+        robot.keyPress(KeyCode.SHIFT);
+        robot.keyType(KeyCode.F10);
+        robot.keyRelease(KeyCode.SHIFT);
+      } else {
+        robot.keyType(KeyCode.CONTEXT_MENU);
+      }
+    });
+    HeadlessFx.waitUntil("menu", () -> menu().isPresent());
+    ContextMenu menu = fx(() -> menu().orElseThrow());
+    assertTrue(fx(() -> menu.getItems().stream().anyMatch(item -> "DONE".equals(item.getText()))));
+    HeadlessFx.run(menu::hide);
+    assertTrue(isIn("agenda-list"), "the keyboard is back in the list");
+  }
+
+  private static Optional<ContextMenu> menu() {
+    return Window.getWindows().stream()
+        .filter(shown -> shown instanceof ContextMenu && shown.isShowing())
+        .map(ContextMenu.class::cast)
+        .findFirst();
+  }
+
+  /** The same in a view, in the outline of a file and in what a search has found. */
+  @ParameterizedTest
+  @ValueSource(strings = {"view", "outline", "search"})
+  void theReturnKeyOpensTheEntry(String place) {
+    switch (place) {
+      case "outline" -> aFileIsOpenedFromTheSidebar();
+      case "search" -> {
+        shortcut(false, KeyCode.F);
+        write("Walk");
+        HeadlessFx.waitUntil("found", () -> window.scene.lookup(".search-results") != null);
+        HeadlessFx.awaitLayout(window.scene);
+      }
+      default -> {}
+    }
+    selectFirst();
+    keys(KeyCode.ENTER);
+    HeadlessFx.waitUntil("editor", () -> isIn("org-editor"));
+  }
+
+  @Test
+  void aDayIsChosenInTheMonth() {
+    selectFirst();
+    shortcut(true, KeyCode.S);
+    HeadlessFx.waitUntil("popover", () -> isIn("date-popover"));
+    tabTo("month-header");
+    tabTo("month-days");
+    keys(KeyCode.RIGHT, KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "file", () -> files.read(window.file).contains("SCHEDULED: <2024-03-01 Fri>"));
+    HeadlessFx.waitUntil("list", () -> isIn("agenda-list"));
+  }
+
+  /** The keyboard goes round in a sheet, and what has the focus shows it. */
+  @Test
+  void theFocusIsSeenAllAroundASheet() {
+    selectFirst();
+    palette(CommandId.DELETE_ENTRY);
+    HeadlessFx.waitUntil("sheet", () -> window.sheet().isPresent());
+    for (int i = 0; i < 5; i++) {
+      keys(KeyCode.TAB);
+      assertTrue(isIn("sheet"));
+      assertTrue(focus().isFocusVisible(), "stop " + i);
+    }
   }
 
   /** What has no shortcut has a name in the palette. */

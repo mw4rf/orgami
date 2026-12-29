@@ -578,10 +578,15 @@ class DatesTest {
     select("A");
     run(CommandId.SCHEDULE);
     awaitPopover();
-    // Backwards from the first field to the last button, and on again.
+    // Backwards from the field over the month to the last button, and on again.
+    typeBackTab();
+    assertTrue(fx(() -> scene.getFocusOwner().getStyleClass().contains("month-days")));
+    typeBackTab();
+    typeBackTab();
     typeBackTab();
     assertSame(button("popover.date.cancel"), fx(() -> scene.getFocusOwner()));
-    HeadlessFx.type(KeyCode.TAB);
+    assertTrue(fx(() -> scene.getFocusOwner().isFocusVisible()));
+    HeadlessFx.type(KeyCode.TAB, KeyCode.TAB, KeyCode.TAB, KeyCode.TAB);
     assertSame(find(TextField.class, TYPED), fx(() -> scene.getFocusOwner()));
     gestures("keys=DOWN RIGHT ENTER");
     awaitFile("* TODO A\nSCHEDULED: <2024-03-09 Sat>\n");

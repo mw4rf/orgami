@@ -14,7 +14,7 @@ import orgami.engine.operations.NoteInput;
 
 /** Asks for a note. Command-Enter saves it, Escape gives the whole change up. */
 public final class NoteSheet extends VBox {
-  private final TextArea text = new TextArea();
+  private final TextArea text = new SpokenArea();
   private final FlowPane actions;
   private Consumer<Optional<NoteInput>> answer;
 
@@ -42,6 +42,9 @@ public final class NoteSheet extends VBox {
     text.setAccessibleText(title);
     text.setWrapText(true);
     text.setPrefRowCount(5);
+    text.setAccessibleHelp(messages.text("text.leave"));
+    Label leave = new Label(messages.text("text.leave"));
+    leave.getStyleClass().add("text-leave");
 
     Button save = new Button(messages.text("note.save"));
     save.getStyleClass().add("primary-button");
@@ -55,7 +58,7 @@ public final class NoteSheet extends VBox {
       actions.getChildren().add(1, without);
     }
     actions.getStyleClass().add("sheet-actions");
-    getChildren().addAll(heading, entry, text, actions);
+    getChildren().addAll(heading, entry, text, leave, actions);
     addEventFilter(
         KeyEvent.KEY_PRESSED,
         event -> {
@@ -77,7 +80,7 @@ public final class NoteSheet extends VBox {
   public void showRefused(String typed, String reason) {
     text.setText(typed);
     text.positionCaret(typed.length());
-    text.setAccessibleHelp(reason);
+    text.setAccessibleHelp(reason + ". " + text.getAccessibleHelp());
     Label why = new Label(reason);
     why.getStyleClass().add("refusal-text");
     why.setWrapText(true);
