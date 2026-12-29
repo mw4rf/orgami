@@ -27,3 +27,14 @@ tasks.register<JavaExec>("bench") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "orgami.engine.bench.WorkspaceBenchmark"
 }
+
+// Not a part of check: it runs as long as it is told to (plan/TESTING.md §11).
+tasks.register<JavaExec>("fuzzOperations") {
+    group = "verification"
+    description = "Operations on generated files, through the gate (./og fuzz --target operations)"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "orgami.engine.operations.OperationFuzz"
+    systemProperty("orgami.oracle.directory", rootProject.file("oracle").path)
+    systemProperty("orgami.examples.directory", rootProject.file("plan/examples").path)
+    systemProperty("orgami.fuzz.directory", layout.buildDirectory.dir("fuzz").get().asFile.path)
+}

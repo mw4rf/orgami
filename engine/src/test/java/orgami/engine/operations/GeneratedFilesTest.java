@@ -58,7 +58,7 @@ class GeneratedFilesTest {
     ""
   };
 
-  private static final String[] PREFERENCES = {
+  static final String[] PREFERENCES = {
     "",
     "log.done = \"time\"\ntags.column = 0",
     "log.done = \"note\"\nlog.into_drawer = \"LOGBOOK\"",

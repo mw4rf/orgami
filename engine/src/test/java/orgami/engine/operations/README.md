@@ -110,6 +110,10 @@ export JAVA_TOOL_OPTIONS="-Dglass.platform=headless -Dprism.order=sw"
 
 The counts are printed in `engine/build/test-results/test/`. `./og check` once before the commit.
 
+`./og fuzz --target operations --minutes 10` runs the samples of every registered feature on every
+entry of generated files and of damaged cases, and once more on the result. A finding gives the
+feature, the seed and the entry, never text; the file is written in `engine/build/fuzz/`.
+
 ## Helpers
 
 | Class | What it does |
