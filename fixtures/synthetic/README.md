@@ -23,6 +23,7 @@ Small Org files written for the tests.
 | `mixed-line-endings.org` | lines ending with `\r\n` and with `\n`, and a `\r` inside a line |
 | `no-final-newline.org` | the last line has no newline |
 | `planning-line-in-body.org` | lines shaped like a planning line that are not directly after a headline |
+| `reading-log.org` | typed properties to add up, some of them invalid; its preferences are in `reading-log.toml` |
 | `tables.org` | rows, a rule, a formula |
 | `timestamp-forms.org` | the forms of timestamps, on planning lines |
 

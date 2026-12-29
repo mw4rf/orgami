@@ -9,4 +9,7 @@ public sealed interface ViewProblem {
 
   /** A sort criterion that is neither a word of {@link SortOrder} nor a declared property. */
   record UnknownSort(String criterion) implements ViewProblem {}
+
+  /** The property to add up holds neither numbers nor durations: the block has no total. */
+  record NotSummable(String property) implements ViewProblem {}
 }

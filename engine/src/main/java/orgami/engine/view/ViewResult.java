@@ -6,6 +6,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.TypedValue;
 import orgami.engine.query.GroupKey;
+import orgami.engine.report.Total;
 
 /**
  * A view on a given day, ready to be shown without a look at its definition. Immutable.
@@ -22,11 +23,16 @@ public record ViewResult(String name, List<Block> blocks) {
    *
    * @param title may be empty
    * @param groups none is empty; without grouping there is one, or none if there is no row
+   * @param sum the total of the block; nothing if the view adds nothing up
    * @param problems what is wrong with the definition. After {@link ViewProblem.BadQuery} there is
    *     no group; after any other the rest of the definition applies.
    */
   public record Block(
-      String title, List<Column> columns, List<Group> groups, List<ViewProblem> problems) {
+      String title,
+      List<Column> columns,
+      List<Group> groups,
+      Optional<Sum> sum,
+      List<ViewProblem> problems) {
     public Block {
       columns = List.copyOf(columns);
       groups = List.copyOf(groups);
@@ -43,10 +49,19 @@ public record ViewResult(String name, List<Block> blocks) {
   public record Column(String key, String label, TypedProperty.Type type) {}
 
   /**
+   * The total of a block. It counts an entry once, even if several groups have it.
+   *
+   * @param property what is added up; its label is the name to show
+   */
+  public record Sum(Column property, Total total) {}
+
+  /**
    * Rows that have something in common. A row with several tags is in several groups when they
    * group by tag.
+   *
+   * @param total of the property of the block, if the view adds one up
    */
-  public record Group(GroupKey key, List<Row> rows) {
+  public record Group(GroupKey key, List<Row> rows, Optional<Total> total) {
     public Group {
       rows = List.copyOf(rows);
     }

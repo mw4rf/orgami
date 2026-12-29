@@ -1,0 +1,34 @@
+# Preferences for reading-log.org, which has nothing in common with those of the demo file.
+
+[[property]]
+key = "Time"
+type = "duration"
+
+[[property]]
+key = "Pages"
+type = "integer"
+
+[[property]]
+key = "Read_on"
+label = "Read on"
+type = "date"
+
+[[property]]
+key = "Format"
+type = "enum"
+values = ["paper", "screen"]
+
+[[view]]
+name = "Reading"
+
+  [[view.block]]
+  title = "Time by category"
+  query = "done"
+  sum = "Time"
+  group_by = "category"
+
+  [[view.block]]
+  title = "Pages by tag"
+  query = "done"
+  sum = "Pages"
+  group_by = "tag"

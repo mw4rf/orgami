@@ -348,6 +348,7 @@ class ViewEvaluatorTest {
                 "One",
                 List.of(),
                 List.of(),
+                Optional.empty(),
                 List.of(
                     new ViewProblem.BadQuery(
                         new QueryError(QueryError.Kind.UNKNOWN_FILTER, 6, 5))))),
@@ -441,6 +442,7 @@ class ViewEvaluatorTest {
       case GroupKey.InFile(java.nio.file.Path path) -> path.toString();
       case GroupKey.Under(EntryInfo parent) -> Integer.toString(parent.line() + 1);
       case GroupKey.Missing _ -> "missing";
+      case GroupKey.Month _, GroupKey.Value _ -> throw new AssertionError(key);
     };
   }
 }

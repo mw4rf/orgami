@@ -1,5 +1,7 @@
 package orgami.engine.query;
 
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -8,6 +10,10 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Function;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.PropertyValue;
+import orgami.engine.preferences.TypedProperty.Type;
+import orgami.engine.properties.PropertyDefinition;
+import orgami.engine.properties.TypedValue;
 
 /** Says in which groups an entry is: one, except for tags. */
 @FunctionalInterface
@@ -42,6 +48,49 @@ public interface Grouping {
       }
       return new GroupKey.Missing().alone();
     };
+  }
+
+  /** Groups by the month of the first day of a date. */
+  static Grouping month(DateField field) {
+    return entry -> keyOf(field.days(entry).map(Days::first).map(Grouping::monthOf));
+  }
+
+  /**
+   * Groups by the month of a property that holds a date. An entry whose value is no date is in the
+   * group of that value.
+   */
+  static Grouping month(String property) {
+    PropertyDefinition definition = new PropertyDefinition(Type.DATE, List.of(), true);
+    return entry ->
+        keyOf(
+            valueOf(entry, property)
+                .map(text ->
+                    definition.parse(text).orElse(null) instanceof TypedValue.Date(LocalDate day)
+                        ? monthOf(day)
+                        : new GroupKey.Named(text)));
+  }
+
+  /**
+   * Groups by the value of a property, inherited if the preferences say so. A value that does not
+   * match the type is a group of its own.
+   */
+  static Grouping value(String property) {
+    return entry ->
+        keyOf(
+            valueOf(entry, property)
+                .map(text ->
+                    PropertyDefinition.of(entry, property)
+                        .parse(text)
+                        .<GroupKey>map(GroupKey.Value::new)
+                        .orElseGet(() -> new GroupKey.Named(text))));
+  }
+
+  private static Optional<String> valueOf(EntryInfo entry, String property) {
+    return entry.property(property).map(PropertyValue::text).filter(text -> !text.isEmpty());
+  }
+
+  private static GroupKey monthOf(LocalDate day) {
+    return new GroupKey.Month(YearMonth.from(day));
   }
 
   private static List<GroupKey> keyOf(Optional<? extends GroupKey> key) {

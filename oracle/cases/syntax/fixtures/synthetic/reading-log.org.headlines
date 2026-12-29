@@ -1,0 +1,73 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/reading-log.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 4
+title: Novels
+tags: :fiction:
+
+headline: 2
+line: 5
+keyword: DONE
+title: One hour and a half
+tags: :travel:
+CLOSED: [2026-03-04 Wed 21:00]
+properties: Time Pages Read_on Format
+
+headline: 2
+line: 13
+keyword: DONE
+title: The same in minutes
+CLOSED: [2026-03-20 Fri 21:00]
+properties: Time Pages Read_on Format
+
+headline: 2
+line: 21
+keyword: DONE
+title: Hours with a unit
+tags: :travel:
+CLOSED: [2026-04-02 Thu 21:00]
+properties: Time Pages Read_on Format
+
+headline: 2
+line: 29
+keyword: DONE
+title: Invalid values
+CLOSED: [2026-04-30 Thu 21:00]
+properties: Time Pages Read_on Format
+
+headline: 2
+line: 37
+keyword: TODO
+title: Not finished
+properties: Time Read_on
+
+headline: 2
+line: 42
+keyword: DONE
+title: Archived
+tags: :ARCHIVE:
+CLOSED: [2026-03-05 Thu 21:00]
+properties: Time Pages
+
+headline: 1
+line: 48
+title: Essays
+properties: CATEGORY
+
+headline: 2
+line: 52
+keyword: DONE
+title: Two units
+CLOSED: [2026-04-12 Sun 21:00]
+properties: Time Pages Read_on Format
+
+headline: 2
+line: 60
+keyword: DONE
+title: Without values
+CLOSED: [2026-04-15 Wed 21:00]
+properties: Time

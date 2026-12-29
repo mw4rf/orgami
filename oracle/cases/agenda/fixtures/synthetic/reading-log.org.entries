@@ -1,0 +1,73 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/synthetic/reading-log.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 4
+category: novels
+priority: 1000
+tags: :fiction:
+
+entry: 5
+keyword: DONE
+state: done
+category: novels
+priority: 1000
+tags: :travel:
+inherited-tags: :fiction:
+
+entry: 13
+keyword: DONE
+state: done
+category: novels
+priority: 1000
+inherited-tags: :fiction:
+
+entry: 21
+keyword: DONE
+state: done
+category: novels
+priority: 1000
+tags: :travel:
+inherited-tags: :fiction:
+
+entry: 29
+keyword: DONE
+state: done
+category: novels
+priority: 1000
+inherited-tags: :fiction:
+
+entry: 37
+keyword: TODO
+state: active
+category: novels
+priority: 1000
+inherited-tags: :fiction:
+
+entry: 42
+keyword: DONE
+state: done
+category: novels
+priority: 1000
+tags: :ARCHIVE:
+inherited-tags: :fiction:
+archived: yes
+
+entry: 48
+category: essays
+priority: 1000
+
+entry: 52
+keyword: DONE
+state: done
+category: essays
+priority: 1000
+
+entry: 60
+keyword: DONE
+state: done
+category: essays
+priority: 1000

@@ -31,6 +31,7 @@ import orgami.engine.query.Query;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
+import orgami.engine.report.Total;
 import orgami.engine.view.ViewResult.Cell;
 import orgami.engine.view.ViewResult.Column;
 import orgami.engine.view.ViewResult.Group;
@@ -80,7 +81,8 @@ public final class ViewEvaluator {
         case ParsedQuery.Valid(Query valid) -> query = Optional.of(valid);
         case ParsedQuery.Invalid(QueryError error) -> {
           problems.add(new ViewProblem.BadQuery(error));
-          return new ViewResult.Block(block.title(), columns, List.of(), problems);
+          return new ViewResult.Block(
+              block.title(), columns, List.of(), Optional.empty(), problems);
         }
       }
     }
@@ -102,10 +104,26 @@ public final class ViewEvaluator {
         problems.addFirst(new ViewProblem.UnknownSort(criterion));
       }
     }
+    Optional<Column> added = block.sum().map(this::column);
+    Optional<Column> sum = added.filter(column -> column.type().isSummable());
+    if (sum.isEmpty()) {
+      added.ifPresent(column -> problems.add(new ViewProblem.NotSummable(column.key())));
+    }
     List<Group> groups = new ArrayList<>();
     Grouping.group(rows, grouping(block.groupBy(), query))
-        .forEach((key, members) -> groups.add(new Group(key, members)));
-    return new ViewResult.Block(block.title(), columns, groups, problems);
+        .forEach((key, members) ->
+            groups.add(new Group(key, members, sum.map(column -> total(column, members)))));
+    List<Row> all = rows;
+    return new ViewResult.Block(
+        block.title(),
+        columns,
+        groups,
+        sum.map(column -> new ViewResult.Sum(column, total(column, all))),
+        problems);
+  }
+
+  private static Total total(Column column, List<Row> rows) {
+    return Total.of(column.key(), column.type(), rows.stream().map(Row::entry).toList());
   }
 
   private static List<Row> entryRows(
