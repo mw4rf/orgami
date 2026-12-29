@@ -308,6 +308,18 @@ public final class WriteCoordinator {
   // What the jobs do.
 
   private StartUp startUp() {
+    try {
+      return prepare();
+    } catch (RuntimeException e) {
+      // What is submitted next must find the same obstacle as is reported here.
+      String name = e.getClass().getName();
+      LOG.log(Level.ERROR, () -> "the start failed: " + name);
+      obstacle = Optional.of(new Refusal.Defect(name));
+      return StartUp.blocked(obstacle.get());
+    }
+  }
+
+  private StartUp prepare() {
     SafetyDirectory directory = new SafetyDirectory(ops, application);
     try {
       directory.ensure(application);

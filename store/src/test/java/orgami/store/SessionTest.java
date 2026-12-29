@@ -237,6 +237,79 @@ class SessionTest {
   }
 
   @Test
+  void defectOfTheStartBlocksEveryWrite() throws FileOpsException {
+    boolean[] recovering = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              // The first look at the files is that of the recovery.
+              if (call.kind() == Kind.LIST && call.path().equals(ORG) && !recovering[0]) {
+                recovering[0] = true;
+                throw new IllegalStateException("defect");
+              }
+              return Action.PASS;
+            });
+    Desk desk = new Desk(ops, 1);
+    Refusal defect = new Refusal.Defect("java.lang.IllegalStateException");
+    assertEquals(Optional.of(defect), start(desk).obstacle());
+    assertEquals(defect, only(desk.write(addLine("added"))));
+    assertEquals(OLD, text(memory, FILE));
+  }
+
+  @Test
+  void defectDuringAWriteIsLeftToTheRecovery() throws FileOpsException {
+    for (Kind kind : List.of(Kind.FORCE, Kind.FORCE_DIRECTORY)) {
+      MemoryFileOps drive = Desk.drive();
+      FaultyFileOps ops =
+          new FaultyFileOps(
+              drive,
+              call -> {
+                if (call.kind() == kind && call.path().startsWith(ORG)) {
+                  throw new IllegalStateException("defect");
+                }
+                return Action.PASS;
+              });
+      WriteResult result = new Desk(ops, 1).write(addLine("added"));
+      boolean replaced = kind == Kind.FORCE_DIRECTORY;
+      if (replaced) {
+        assertInstanceOf(ReplacedNotConfirmed.class, result);
+      } else {
+        assertInstanceOf(Refusal.Defect.class, only(result));
+      }
+      checkNextSession(drive, FILE, replaced);
+      assertEquals(replaced ? NEW : OLD, text(drive, FILE));
+    }
+  }
+
+  @Test
+  void oldBackupsAreRemovedAfterAWriteOnceADay() throws FileOpsException {
+    java.time.Instant[] now = {WriteSequence.CLOCK.instant()};
+    Workspace workspace =
+        new Workspace(memory, Desk.settings(), SyntaxResolver.DEFAULTS, Runnable::run);
+    WriteCoordinator coordinator =
+        new WriteCoordinator(
+            workspace,
+            APPLICATION,
+            new Retention(1, 1),
+            WritePolicy.ALWAYS,
+            Runnable::run,
+            () -> now[0],
+            new Desk.Session(1));
+    BackupVault vault =
+        BackupVault.open(new SafetyDirectory(memory, APPLICATION), WriteSequence.CLOCK);
+    List<Integer> counts = new ArrayList<>();
+    for (int hours : new int[] {0, 1, 1, 100, 1}) {
+      now[0] = now[0].plus(java.time.Duration.ofHours(hours));
+      written(await(coordinator.submit(addLine(OTHER, text(memory, OTHER), 0, "x"))));
+      counts.add(vault.list(OTHER).size());
+    }
+    assertEquals(List.of(1, 2, 3), counts.subList(0, 3), "none on the same day");
+    assertTrue(counts.get(3) < 4, counts::toString);
+    assertEquals(counts.get(3) + 1, counts.get(4));
+  }
+
+  @Test
   void foreignChangeIsReportedAtEachStartUntilSettled() throws FileOpsException {
     interrupted(call -> call.kind() == Kind.MOVE && call.path().startsWith(ORG));
     memory.putFile(FILE, bytes("* Foreign\n"));

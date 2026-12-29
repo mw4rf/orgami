@@ -959,6 +959,9 @@ class WriteCoordinatorTest {
     all.add(desk.write(addLine(FILE, "* secret\nsecret\nsecret\n", 0, "secret")));
     all.add(desk.write(whole(TextEdit.insert(0, "* secret\n"))));
     all.add(desk.coordinator.dryRun(whole(TextEdit.insert(0, "* secret\n"))).join());
+    WriteResult wrongPlan = desk.write(whole(TextEdit.insert(1_000, "secret")));
+    onlyRefusal(Refusal.PlanDoesNotFit.class, wrongPlan);
+    all.add(wrongPlan);
     all.add(desk.coordinator.started().join());
     faults.interleave(() -> memory.putFile(FILE, bytes("* secret\nother\n")), on(Kind.FORCE, ORG));
     all.add(desk.write(addLine(FILE, "* secret\nsecret\nsecret\nsecret\n", 0, "secret")));
