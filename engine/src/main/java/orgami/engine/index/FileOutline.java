@@ -19,6 +19,7 @@ public final class FileOutline {
   }
 
   public static FileOutline of(OrgFile file) {
+    FileContext context = FileContext.of(file);
     List<EntryInfo> entries = new ArrayList<>();
     // The entries that contain the next one or its siblings, the innermost first.
     Deque<EntryInfo> open = new ArrayDeque<>();
@@ -26,7 +27,7 @@ public final class FileOutline {
       while (!open.isEmpty() && open.peek().entry().level() >= entry.level()) {
         open.pop();
       }
-      EntryInfo info = new EntryInfo(file, entry, Optional.ofNullable(open.peek()));
+      EntryInfo info = new EntryInfo(context, entry, Optional.ofNullable(open.peek()));
       entries.add(info);
       open.push(info);
     }
