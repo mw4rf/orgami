@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * <p>A combining mark takes no column ({@code tags-width-combining}), as in an Emacs whose language
  * is UTF-8. Under the C locale Emacs counts one column for it; the oracle does not run so.
  */
-final class DisplayWidth {
+public final class DisplayWidth {
   private static final int TAB = 8;
 
   /**
@@ -157,7 +157,7 @@ final class DisplayWidth {
   }
 
   /** Returns the width of a text without tab nor link, such as a group of tags. */
-  static int of(String text) {
+  public static int of(String text) {
     return advance(0, text, 0, text.length());
   }
 

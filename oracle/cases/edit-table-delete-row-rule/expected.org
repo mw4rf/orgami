@@ -1,0 +1,3 @@
+| Plant | Pots |
+| Fe<!>rn  |    3 |
+| Rose  |   12 |

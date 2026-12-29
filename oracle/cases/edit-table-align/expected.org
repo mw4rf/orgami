@@ -1,0 +1,8 @@
+Before.
+
+| Plant         | Pots |
+|---------------+------|
+| <!>Fern          |    3 |
+| Climbing rose |   12 |
+
+After.

@@ -1,0 +1,4 @@
+|  <c>   |         x |
+|  <r>   |         1 |
+| <!>abcdef |       <r> |
+|   g    | wide text |

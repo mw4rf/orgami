@@ -1,0 +1,4 @@
+|<c>|x|
+|<r>|1|
+|abc<!>def|<r>|
+|g|wide text|

@@ -1,0 +1,4 @@
+- item
+  | a  | bcd |
+  | <!>ef | g   |
+  text

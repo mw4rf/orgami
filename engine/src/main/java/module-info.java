@@ -11,6 +11,7 @@ module orgami.engine {
   exports orgami.engine.clock;
   exports orgami.engine.diagnostics;
   exports orgami.engine.editing.structure;
+  exports orgami.engine.editing.tables;
   exports orgami.engine.ical;
   exports orgami.engine.index;
   exports orgami.engine.links;

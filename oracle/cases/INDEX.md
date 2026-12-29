@@ -1593,3 +1593,186 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-structure-toggle-text-indented-later` | M8-T08 | The indentation goes away; the caret in the words. |
 | `edit-structure-toggle-text-line-start` | M8-T08 | The caret at the start of the line. |
 | `edit-structure-toggle-text-odd` | M8-T08 | In a file of odd levels the line gets two stars more. |
+| `edit-table-align` | M8-T10 | org-table-align: Columns as wide as their widest cell, numbers to the right, the rule redrawn; the caret goes to the start of its cell. |
+| `edit-table-align-aligned` | M8-T10 | org-table-align: A table that is aligned: only the caret moves. |
+| `edit-table-align-indented` | M8-T10 | org-table-align: Every line gets the indentation of the first one. |
+| `edit-table-align-numbers` | M8-T10 | org-table-align: What counts as a number: exponents, times, percentages, other bases, nan and inf in any case; no comma, no unit. |
+| `edit-table-align-numbers-half` | M8-T10 | org-table-align: A column is of numbers from one half of the cells that are not empty. |
+| `edit-table-align-cookies` | M8-T10 | org-table-align: Cookies <l>, <c> and <r>, with a width too, win over the numbers; an odd space of a centered cell goes after it. |
+| `edit-table-align-cookies-capital` | M8-T10 | org-table-align: A cookie in capitals is found and not understood: left. |
+| `edit-table-align-cookies-two` | M8-T10 | org-table-align: The first cookie of a column counts, wherever it stands. |
+| `edit-table-align-cookies-width` | M8-T10 | org-table-align: A width alone does not shorten the text, and is a cell without number. |
+| `edit-table-align-uneven` | M8-T10 | org-table-align: Rows with fewer cells are completed. |
+| `edit-table-align-empty-cells` | M8-T10 | org-table-align: Cells without even a space. |
+| `edit-table-align-bar` | M8-T10 | org-table-align: A bar alone is a row without cell: a second bar, no more. |
+| `edit-table-align-rules` | M8-T10 | org-table-align: A table without row: one column of width one for each cross of the first line. |
+| `edit-table-align-rule-text` | M8-T10 | org-table-align: A row that starts with \|- is a rule: Emacs loses the text in it. |
+| `edit-table-align-wide` | M8-T10 | org-table-align: Characters of two columns. |
+| `edit-table-align-marks` | M8-T10 | org-table-align: Marks joined to the letter before them take no column: Latin, Chinese, Hebrew, Thai, Arabic. |
+| `edit-table-align-marks-script` | M8-T10 | org-table-align: Marks of other scripts. |
+| `edit-table-align-marks-first` | M8-T10 | org-table-align: A mark at the start of a cell takes a column. |
+| `edit-table-align-emoji` | M8-T10 | org-table-align: A sequence that shows one emoji takes two columns, a key one, a heart without selector one. |
+| `edit-table-align-tabs` | M8-T10 | org-table-align: A tab inside a cell goes to the next multiple of eight from the start of the cell; around it, it goes away. |
+| `edit-table-align-links` | M8-T10 | org-table-align: The hidden part of a link takes no column. |
+| `edit-table-align-links-in-code` | M8-T10 | org-table-align: In code and in another link nothing is hidden. |
+| `edit-table-align-link-plain` | M8-T10 | org-table-align: A bracket link stuck to a plain one. |
+| `edit-table-align-link-across` | M8-T10 | org-table-align: A link with a bar in its description: its hidden parts are in two cells. |
+| `edit-table-align-link-lines` | M8-T10 | org-table-align: A link that is not closed takes the one of the next line, which stays visible. |
+| `edit-table-align-control-characters` | M8-T10 | org-table-align: A control character takes two columns, one from U+0080 to U+009F four. |
+| `edit-table-align-format-characters` | M8-T10 | org-table-align: Characters that control the format take one column, but for a non-joiner in an Arabic word. |
+| `edit-table-align-unassigned` | M8-T10 | org-table-align: A character that Unicode does not have is shown by its number. |
+| `edit-table-align-formulas` | M8-T10 | org-table-align: The lines of formulas stay as they are. |
+| `edit-table-align-formula-cells` | M8-T10 | org-table-align: A formula in a cell is text. |
+| `edit-table-align-no-final-newline` | M8-T10 | org-table-align: The last line has no newline. |
+| `edit-table-align-crlf` | M8-T10 | org-table-align: CRLF line endings. |
+| `edit-table-align-mixed-endings` | M8-T10 | org-table-align: With both kinds of line endings, the carriage return is text for Emacs. |
+| `edit-table-align-before-first-bar` | M8-T10 | org-table-align: The caret before the first bar goes to the start of the line. |
+| `edit-table-align-after-last-bar` | M8-T10 | org-table-align: The caret after the last bar stays there. |
+| `edit-table-align-on-rule` | M8-T10 | org-table-align: On a rule the caret goes after the last bar, since the crosses count as columns and are not found again. |
+| `edit-table-align-on-rule-first` | M8-T10 | org-table-align: In the first column of a rule. |
+| `edit-table-align-in-quote` | M8-T10 | org-table-align: A table in a drawer; the one of the next block is another table. |
+| `edit-table-align-byte-order-mark` | M8-T10 | org-table-align: A byte order mark is kept. |
+| `edit-table-next` | M8-T10 | org-table-next-field: The next cell of the row; the table is aligned. |
+| `edit-table-next-cycle` | M8-T10 | org-cycle: The Tab key of Org does the same. |
+| `edit-table-next-end-of-row` | M8-T10 | org-table-next-field: From the last cell to the next row. |
+| `edit-table-next-last-cell` | M8-T10 | org-table-next-field: A new row after the last cell. |
+| `edit-table-next-over-rule` | M8-T10 | org-table-next-field: Rules are jumped over. |
+| `edit-table-next-before-last-rule` | M8-T10 | org-table-next-field: A new row before the rule that ends the table. |
+| `edit-table-next-before-last-rules` | M8-T10 | org-table-next-field: A new row before the rules that end the table. |
+| `edit-table-next-on-rule` | M8-T10 | org-table-next-field: From a rule to the first cell below. |
+| `edit-table-next-on-last-rule` | M8-T10 | org-table-next-field: From the rule that ends the table to a new row. |
+| `edit-table-next-on-rule-before-rule` | M8-T10 | org-table-next-field: From a rule followed by the last one: a new row between them. |
+| `edit-table-next-start-rule` | M8-T10 | org-table-next-field: The start of a table: \|- and Tab draw the rule and add a row. |
+| `edit-table-next-start-rule-alone` | M8-T10 | org-table-next-field: The same without a row above. |
+| `edit-table-next-start-row` | M8-T10 | org-table-next-field: The start of a table: \|a\|b and Tab. |
+| `edit-table-next-start-bar` | M8-T10 | org-table-next-field: The start of a table: \| and Tab. |
+| `edit-table-next-start-bar-after-rows` | M8-T10 | org-table-next-field: A bar alone below a row, and Tab. |
+| `edit-table-next-no-final-newline` | M8-T10 | org-table-next-field: A new row after a last line without newline. |
+| `edit-table-next-crlf` | M8-T10 | org-table-next-field: A new row in a file with CRLF line endings. |
+| `edit-table-next-before-first-bar` | M8-T10 | org-table-next-field: From the indentation to the first cell. |
+| `edit-table-next-after-last-bar` | M8-T10 | org-table-next-field: From after the last bar to the next row. |
+| `edit-table-next-negative-number` | M8-T10 | org-table-next-field: A cell that starts with a hyphen is no rule. |
+| `edit-table-next-formulas` | M8-T10 | org-table-next-field: A formula line: nothing is computed. |
+| `edit-table-next-formulas-last-cell` | M8-T10 | org-table-next-field: A new last row does not change the references to the others. |
+| `edit-table-next-formulas-before-rule` | M8-T10 | org-table-next-field: The same before the rule that ends the table. |
+| `edit-table-next-formula-cell` | M8-T10 | org-table-next-field: A formula typed in a cell: Emacs computes it and writes it below the table. |
+| `edit-table-next-marked-row` | M8-T10 | org-table-next-field: Emacs computes a row marked with #. |
+| `edit-table-next-marked-row-new` | M8-T10 | org-table-next-field: A new row takes over the mark # of the row above. |
+| `edit-table-next-indented` | M8-T10 | org-table-next-field: A new row is indented as the others. |
+| `edit-table-next-empty-cell` | M8-T10 | org-table-next-field: A cell without a space is jumped over: Emacs steps out of it when it looks for a formula. |
+| `edit-table-next-table-el` | M8-T10 | org-cycle: A table of table.el: the Tab key of Org does nothing. |
+| `edit-table-previous` | M8-T10 | org-table-previous-field: The cell before; the table is aligned. |
+| `edit-table-previous-row` | M8-T10 | org-table-previous-field: From the first cell of a row to the last of the row above. |
+| `edit-table-previous-over-rule` | M8-T10 | org-table-previous-field: Over a rule. |
+| `edit-table-previous-first-cell` | M8-T10 | org-table-previous-field: In the first cell the table is aligned, then Emacs says that there is no cell before. |
+| `edit-table-previous-first-rule` | M8-T10 | org-table-previous-field: On a rule at the start of the table. |
+| `edit-table-previous-below-first-rule` | M8-T10 | org-table-previous-field: In the first cell below a rule at the start of the table. |
+| `edit-table-previous-on-rule` | M8-T10 | org-table-previous-field: From a rule to the last cell above. |
+| `edit-table-previous-after-last-bar` | M8-T10 | org-table-previous-field: From after the last bar to the last cell. |
+| `edit-table-previous-formulas` | M8-T10 | org-table-previous-field: A formula line stays. |
+| `edit-table-next-row` | M8-T10 | org-table-next-row: The cell below. |
+| `edit-table-next-row-return` | M8-T10 | org-return: The Enter key of Org does the same. |
+| `edit-table-next-row-return-after-last-bar` | M8-T10 | org-return: At the end of a line the Enter key starts a line, as elsewhere. |
+| `edit-table-next-row-return-before-first-bar` | M8-T10 | org-return: The same before the first bar. |
+| `edit-table-next-row-last` | M8-T10 | org-table-next-row: A new row after the last one. |
+| `edit-table-next-row-before-rule` | M8-T10 | org-table-next-row: A new row before a rule. |
+| `edit-table-next-row-on-rule` | M8-T10 | org-table-next-row: From a rule to the row below, in the same column. |
+| `edit-table-next-row-on-rule-before-rule` | M8-T10 | org-table-next-row: From a rule to a new row before the next one. |
+| `edit-table-next-row-empty-cell` | M8-T10 | org-table-next-row: From a cell without a space Emacs goes below the next one. |
+| `edit-table-next-row-short` | M8-T10 | org-table-next-row: The row below has no such cell before it is aligned. |
+| `edit-table-next-row-no-final-newline` | M8-T10 | org-table-next-row: A new row after a last line without newline. |
+| `edit-table-next-row-formulas` | M8-T10 | org-table-next-row: A new last row does not change the references. |
+| `edit-table-next-row-formulas-before-rule` | M8-T10 | org-table-next-row: A new row before a rule: Emacs shifts the references to the rows below. |
+| `edit-table-insert-row` | M8-T10 | org-table-insert-row: An empty row above, the caret in its first cell. |
+| `edit-table-insert-row-unaligned` | M8-T10 | org-table-insert-row: The table is aligned first and after. |
+| `edit-table-insert-row-first` | M8-T10 | org-table-insert-row: Above the first row. |
+| `edit-table-insert-row-on-rule` | M8-T10 | org-table-insert-row: Above a rule. |
+| `edit-table-insert-row-marked` | M8-T10 | org-table-insert-row: The mark # of the row is taken over. |
+| `edit-table-insert-row-tabs` | M8-T10 | org-table-insert-row: Tabs, links and wide characters. |
+| `edit-table-insert-row-no-final-newline` | M8-T10 | org-table-insert-row: The last line has no newline. |
+| `edit-table-insert-row-formulas` | M8-T10 | org-table-insert-row: Emacs shifts the references of the formulas. |
+| `edit-table-delete-row` | M8-T10 | org-table-kill-row: The row goes; the caret stays in its column. |
+| `edit-table-delete-row-last` | M8-T10 | org-table-kill-row: From the last row the caret goes to the one before. |
+| `edit-table-delete-row-rule` | M8-T10 | org-table-kill-row: A rule goes in the same way. |
+| `edit-table-delete-row-only` | M8-T10 | org-table-kill-row: The only row: the caret goes to the line above. |
+| `edit-table-delete-row-only-first` | M8-T10 | org-table-kill-row: The only row, at the start of the file. |
+| `edit-table-delete-row-wide` | M8-T10 | org-table-kill-row: The caret keeps the column that is shown. |
+| `edit-table-delete-row-to-link` | M8-T10 | org-table-kill-row: The caret goes after the hidden part of a link, not before it. |
+| `edit-table-delete-row-in-wide` | M8-T10 | org-table-kill-row: The caret goes after a character of two columns that starts before its column. |
+| `edit-table-delete-row-no-final-newline` | M8-T10 | org-table-kill-row: The last line has no newline. |
+| `edit-table-delete-row-formulas` | M8-T10 | org-table-kill-row: Emacs looks for the references to the row; here there is none. |
+| `edit-table-delete-row-formulas-reference` | M8-T10 | org-table-kill-row: Emacs shifts the references to the rows below. |
+| `edit-table-delete-row-formulas-rule` | M8-T10 | org-table-kill-row: Without a rule the references stay. |
+| `edit-table-move-row-up` | M8-T10 | org-table-move-row-up: The row changes places with the one above. |
+| `edit-table-move-row-up-over-rule` | M8-T10 | org-table-move-row-up: With a rule. |
+| `edit-table-move-row-up-first` | M8-T10 | org-table-move-row-up: The first row stays. |
+| `edit-table-move-row-down` | M8-T10 | org-table-move-row-down: The row changes places with the one below. |
+| `edit-table-move-row-down-last` | M8-T10 | org-table-move-row-down: The last row stays. |
+| `edit-table-move-row-down-end-of-file` | M8-T10 | org-table-move-row-down: The last row at the end of the file. |
+| `edit-table-move-row-down-unaligned` | M8-T10 | org-table-move-row-down: The lines are not aligned. |
+| `edit-table-move-row-down-rule` | M8-T10 | org-table-move-row-down: A rule moves in the same way. |
+| `edit-table-move-row-down-no-final-newline` | M8-T10 | org-table-move-row-down: The last line has no newline. |
+| `edit-table-move-row-down-crlf` | M8-T10 | org-table-move-row-down: CRLF line endings. |
+| `edit-table-move-row-down-formulas` | M8-T10 | org-table-move-row-down: Emacs exchanges the references to the two rows. |
+| `edit-table-move-row-up-formulas` | M8-T10 | org-table-move-row-up: The same upwards. |
+| `edit-table-move-row-down-formulas-rule` | M8-T10 | org-table-move-row-down: Over a rule the references stay. |
+| `edit-table-insert-rule` | M8-T10 | org-table-insert-hline: A rule below; the caret stays. |
+| `edit-table-insert-rule-minus` | M8-T10 | org-ctrl-c-minus: The keys C-c - do the same. |
+| `edit-table-insert-rule-last` | M8-T10 | org-table-insert-hline: Below the last row. |
+| `edit-table-insert-rule-on-rule` | M8-T10 | org-table-insert-hline: Below a rule. |
+| `edit-table-insert-rule-unclosed` | M8-T10 | org-table-insert-hline: Without a bar at the end of the row the table is aligned. |
+| `edit-table-insert-rule-unaligned` | M8-T10 | org-table-insert-hline: Otherwise it is not: the rule is as wide as the row. |
+| `edit-table-insert-rule-empty-cells` | M8-T10 | org-table-insert-hline: A cell without a space stays so in the rule. |
+| `edit-table-insert-rule-only-empty-cells` | M8-T10 | org-table-insert-hline: A row of cells without a space gives another one, no rule. |
+| `edit-table-insert-rule-indented` | M8-T10 | org-table-insert-hline: The rule is indented as the row. |
+| `edit-table-insert-rule-no-final-newline` | M8-T10 | org-table-insert-hline: The last line has no newline: Emacs writes the rule at the end of the row. |
+| `edit-table-insert-rule-wide` | M8-T10 | org-table-insert-hline: As wide as the text shown; the caret in a link. |
+| `edit-table-insert-rule-formulas` | M8-T10 | org-table-insert-hline: The references stay. |
+| `edit-table-rule-and-move` | M8-T10 | org-table-hline-and-move: A rule below and the first cell after it. |
+| `edit-table-rule-and-move-return` | M8-T10 | org-ctrl-c-ret: The keys C-c RET do the same. |
+| `edit-table-rule-and-move-last` | M8-T10 | org-table-hline-and-move: After the last row a new one. |
+| `edit-table-rule-and-move-before-rule` | M8-T10 | org-table-hline-and-move: Before a rule a new row between the two. |
+| `edit-table-rule-and-move-no-final-newline` | M8-T10 | org-table-hline-and-move: The last line has no newline: Emacs writes the rule at the end of the row, then fails. |
+| `edit-table-rule-and-move-empty-cell` | M8-T10 | org-table-hline-and-move: From a cell without a space. |
+| `edit-table-rule-and-move-formulas` | M8-T10 | org-table-hline-and-move: Between two rows the references stay. |
+| `edit-table-rule-and-move-formulas-last` | M8-T10 | org-table-hline-and-move: With a new row after the last one. |
+| `edit-table-insert-column` | M8-T10 | org-table-insert-column: An empty column takes the place of the one of the caret. |
+| `edit-table-insert-column-first` | M8-T10 | org-table-insert-column: Before the first one. |
+| `edit-table-insert-column-before-first-bar` | M8-T10 | org-table-insert-column: From the indentation: before the first one. |
+| `edit-table-insert-column-after-last-bar` | M8-T10 | org-table-insert-column: From after the last bar: a new last column. |
+| `edit-table-insert-column-on-rule` | M8-T10 | org-table-insert-column: From a rule: the column of the row below. |
+| `edit-table-insert-column-on-rule-unaligned` | M8-T10 | org-table-insert-column: From a rule that is wider than the rows. |
+| `edit-table-insert-column-on-last-rule` | M8-T10 | org-table-insert-column: From a rule without row below, only the caret moves. |
+| `edit-table-insert-column-uneven` | M8-T10 | org-table-insert-column: Rows with fewer cells and with cells without a space. |
+| `edit-table-insert-column-unclosed` | M8-T10 | org-table-insert-column: A row without a bar at the end, too short for the column. |
+| `edit-table-insert-column-bar` | M8-T10 | org-table-insert-column: A bar alone. |
+| `edit-table-insert-column-no-final-newline` | M8-T10 | org-table-insert-column: The last line has no newline. |
+| `edit-table-insert-column-formulas` | M8-T10 | org-table-insert-column: Emacs shifts the references to the columns. |
+| `edit-table-delete-column` | M8-T10 | org-table-delete-column: The column goes; the caret is in the one that takes its place. |
+| `edit-table-delete-column-last` | M8-T10 | org-table-delete-column: The last column. |
+| `edit-table-delete-column-after-last-bar` | M8-T10 | org-table-delete-column: From after the last bar: the last column. |
+| `edit-table-delete-column-only` | M8-T10 | org-table-delete-column: The only column: rows without cell stay. |
+| `edit-table-delete-column-before-first-bar` | M8-T10 | org-table-delete-column: Before the first bar. |
+| `edit-table-delete-column-on-rule` | M8-T10 | org-table-delete-column: From a rule: the column of the row below. |
+| `edit-table-delete-column-short-row` | M8-T10 | org-table-delete-column: A row that does not have the column. |
+| `edit-table-delete-column-empty-cell` | M8-T10 | org-table-delete-column: A cell without a space: Emacs leaves it, and what follows goes to the wrong column. |
+| `edit-table-delete-column-unclosed-row` | M8-T10 | org-table-delete-column: A last cell without a bar: Emacs leaves it. |
+| `edit-table-delete-column-unclosed-end` | M8-T10 | org-table-delete-column: At the end of a row without a last bar Emacs deletes the column before. |
+| `edit-table-delete-column-formulas` | M8-T10 | org-table-delete-column: Emacs shifts the references to the columns. |
+| `edit-table-move-column-left` | M8-T10 | org-table-move-column-left: The column changes places with the one before; the caret goes with it. |
+| `edit-table-move-column-left-first` | M8-T10 | org-table-move-column-left: The first column stays. |
+| `edit-table-move-column-right` | M8-T10 | org-table-move-column-right: The column changes places with the next one; the caret goes with it. |
+| `edit-table-move-column-right-last` | M8-T10 | org-table-move-column-right: The last column stays. |
+| `edit-table-move-column-right-after-last-bar` | M8-T10 | org-table-move-column-right: After the last bar. |
+| `edit-table-move-column-right-on-rule` | M8-T10 | org-table-move-column-right: From a rule: the column of the row below. |
+| `edit-table-move-column-right-short-row` | M8-T10 | org-table-move-column-right: A row that does not have the second column: Emacs leaves its cell where it is. |
+| `edit-table-move-column-right-empty-cell` | M8-T10 | org-table-move-column-right: A cell without a space: Emacs moves nothing in its row. |
+| `edit-table-move-column-left-unclosed-row` | M8-T10 | org-table-move-column-left: A last cell without a bar: Emacs moves nothing in its row. |
+| `edit-table-move-column-left-formulas` | M8-T10 | org-table-move-column-left: Emacs exchanges the references to the two columns. |
+| `edit-table-move-column-right-formulas` | M8-T10 | org-table-move-column-right: The same to the right. |
+| `edit-table-insert-column-unclosed-aligned-first` | M8-T10 | org-table-insert-column: The same after org-table-align: every row has the column. |
+| `edit-table-delete-column-empty-cell-aligned-first` | M8-T10 | org-table-delete-column: The same after org-table-align: every row has the column. |
+| `edit-table-delete-column-unclosed-row-aligned-first` | M8-T10 | org-table-delete-column: The same after org-table-align: every row has the column. |
+| `edit-table-move-column-left-unclosed-row-aligned-first` | M8-T10 | org-table-move-column-left: The same after org-table-align: every row has the column. |
+| `edit-table-move-column-right-empty-cell-aligned-first` | M8-T10 | org-table-move-column-right: The same after org-table-align: every row has the column. |
+| `edit-table-move-column-right-short-row-aligned-first` | M8-T10 | org-table-move-column-right: The same after org-table-align: every row has the column. |

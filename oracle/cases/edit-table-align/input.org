@@ -1,0 +1,8 @@
+Before.
+
+|Plant|Pots|
+|-
+|Fe<!>rn|3|
+|Climbing rose|12|
+
+After.
