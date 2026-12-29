@@ -44,7 +44,10 @@ final class TimelineEntry extends TimelineLine {
 
   /** What stands in the column of the times of an entry without one. */
   private String wholeDay(GridItem value) {
-    return messages.text(value.isDeadline() ? "timeline.deadline" : "calendar.all-day");
+    return messages.text(
+        value.isDeadline()
+            ? "timeline.deadline"
+            : value.isClosed() ? "timeline.closed" : "calendar.all-day");
   }
 
   void setTimeWidth(double value) {

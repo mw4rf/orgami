@@ -698,7 +698,8 @@ class TimelineViewTest extends ShownView<TimelineView> {
 
     ScrollBar bar = bar();
     PulseRecorder.Work days =
-        PulseRecorder.record(scene, 60, 300, pulse -> view.goTo(MONDAY.plusDays((pulse * 11) % 42)));
+        PulseRecorder.record(
+            scene, 60, 300, pulse -> view.goTo(MONDAY.plusDays((pulse * 11) % 42)));
     PulseRecorder.Work pages =
         PulseRecorder.record(
             scene, 60, 300, pulse -> bar.setValue(pulse * HEIGHT % (bar.getMax() - HEIGHT)));

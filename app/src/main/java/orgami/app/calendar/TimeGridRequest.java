@@ -34,14 +34,16 @@ import orgami.engine.view.ViewResult;
  *       in the lane of the whole days;
  *   <li>a range over one midnight, shorter than 24 hours, is on the grid. Any other range of
  *       several days is in the lane of the whole days, on each of them;
+ *   <li>an entry closed on the day, if they are asked for, is where a timestamp would be;
  *   <li>the reminders of today are left out, as their dates are on other days, except those of a
- *       repeat that is due today, which are where the repeat belongs. So are the records of the log
- *       and the expressions of the diary, which have no day.
+ *       repeat that is due today, which are where the repeat belongs. So are the other records of
+ *       the log and the expressions of the diary, which have no day.
  * </ul>
  *
  * @param first the first day shown
  * @param days how many days, 1 to {@link #MAX_DAYS}
  * @param files those that contribute to calendars, in the order of the workspace
+ * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
  */
 public record TimeGridRequest(
     LocalDate first,
@@ -50,7 +52,8 @@ public record TimeGridRequest(
     Preferences preferences,
     List<FileOutline> files,
     AgendaSource agenda,
-    LocalDate today) {
+    LocalDate today,
+    boolean closed) {
   public static final int MAX_DAYS = 7;
 
   public TimeGridRequest {
@@ -58,6 +61,23 @@ public record TimeGridRequest(
     if (days < 1 || days > MAX_DAYS) {
       throw new IllegalArgumentException(days + " days");
     }
+  }
+
+  /** Asks without the entries closed on the days. */
+  public TimeGridRequest(
+      LocalDate first,
+      int days,
+      Filter filter,
+      Preferences preferences,
+      List<FileOutline> files,
+      AgendaSource agenda,
+      LocalDate today) {
+    this(first, days, filter, preferences, files, agenda, today, false);
+  }
+
+  /** Asks for the same days with the entries closed on them, or without. */
+  public TimeGridRequest withClosed(boolean value) {
+    return new TimeGridRequest(first, days, filter, preferences, files, agenda, today, value);
   }
 
   /** Asks for days of what a session has open. */
@@ -78,7 +98,14 @@ public record TimeGridRequest(
     // One day more on each side: what goes over midnight may begin or end there.
     ViewResult result =
         CalendarItems.ask(
-            first.minusDays(1), first.plusDays(days), filter, preferences, files, agenda, today);
+            first.minusDays(1),
+            first.plusDays(days),
+            filter,
+            preferences,
+            files,
+            agenda,
+            today,
+            closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
     AgendaList list = new ViewRows(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
@@ -145,11 +172,11 @@ public record TimeGridRequest(
 
     void add(int rank, EntryRow row) {
       AgendaItem reason = reasons.get(rank);
-      if (!CalendarItems.isOnItsDay(reason)) {
+      if (!CalendarItems.isOnItsDay(reason, closed)) {
         return;
       }
       switch (reason.kind()) {
-        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP -> {
+        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP, CLOSED -> {
           if (CalendarItems.timeOfDay(reason).isPresent()) {
             addTimed(rank, row, reason);
           } else {
@@ -158,7 +185,7 @@ public record TimeGridRequest(
         }
         case RANGE -> addRange(rank, row, reason);
         case DEADLINE, DEADLINE_OVERDUE -> addToLane(deadlines, rank, row, reason);
-        case DEADLINE_WARNING, CLOSED, CLOCK, STATE, DIARY -> {}
+        case DEADLINE_WARNING, CLOCK, STATE, DIARY -> {}
       }
     }
 
@@ -213,7 +240,7 @@ public record TimeGridRequest(
       LocalDateTime start = start(reason);
       timed.add(
           new TimedOccurrence<>(
-              items.item(rank, row, reason, time, time, Optional.empty()),
+              items.item(rank, row, reason, time, time, items.lead(reason)),
               start,
               CalendarItems.timeOfDay(reason).orElseThrow().minutes().map(start::plusMinutes)));
     }
@@ -240,8 +267,8 @@ public record TimeGridRequest(
       String time =
           items.withPart(
               CalendarItems.timeOfDay(reason).map(_ -> items.time(reason)).orElse(""), reason);
-      String lead =
-          messages.text(lane == deadlines ? "calendar.item.deadline" : "calendar.item.all-day");
+      // A range of several days is there with its times.
+      String lead = items.lead(reason).orElse(messages.text("calendar.item.all-day"));
       lane.get(day).add(items.item(rank, row, reason, time, time, Optional.of(lead)));
     }
   }

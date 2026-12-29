@@ -2,7 +2,9 @@ package orgami.engine.view;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.LogRecordKind;
 
 /** Gives the lines of the agenda. A pure function of its arguments. */
 @FunctionalInterface
@@ -16,4 +18,12 @@ public interface AgendaSource {
    * @param today the day that has the reminders and the warnings, if it is one of the days
    */
   List<AgendaItem> items(List<FileOutline> files, LocalDate first, LocalDate last, LocalDate today);
+
+  /**
+   * Returns the same agenda with other records of the log: those of these kinds, whatever the
+   * preferences say. A source that has no log returns itself.
+   */
+  default AgendaSource withLog(Set<LogRecordKind> kinds) {
+    return this;
+  }
 }

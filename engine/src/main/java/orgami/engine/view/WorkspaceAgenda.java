@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import orgami.engine.agenda.Agenda;
 import orgami.engine.agenda.AgendaDay;
 import orgami.engine.agenda.AgendaFile;
@@ -17,6 +18,7 @@ import orgami.engine.agenda.OccurrenceKind;
 import orgami.engine.agenda.UnevaluatedDate;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.LogRecordKind;
 
 /**
  * The agenda of Emacs as the source of the views. Immutable. It keeps the dates of each file, so
@@ -63,6 +65,12 @@ public final class WorkspaceAgenda implements AgendaSource {
     }
     agenda.unevaluated().forEach(date -> items.add(item(date)));
     return items;
+  }
+
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public WorkspaceAgenda withLog(Set<LogRecordKind> kinds) {
+    return new WorkspaceAgenda(preferences.withLogMode(kinds), files);
   }
 
   /** Returns what is kept for an outline, if it is the same one. */

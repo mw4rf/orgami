@@ -89,3 +89,30 @@
     -fx-background-insets: -1px, 1px;
     -fx-border-insets: 1px;
 }
+
+/* ---- Entries closed on a day, in every calendar view ---------------------------------------
+ * A record of what was done: a sign and a faint line, without the surface of what is planned and
+ * without the frame of a deadline.
+ */
+
+.entry-chip:closed {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.entry-chip:closed > .chip-background {
+    -fx-opacity: 0;
+}
+
+.entry-chip:closed:hover > .chip-background {
+    -fx-opacity: 0.12;
+}
+
+.entry-chip:closed:selected > .chip-background {
+    -fx-opacity: 0.32;
+}
+
+.chip-check {
+    -fx-shape: "M0 5L1.4 3.6L3.6 5.8L8.6 0.8L10 2.2L3.6 8.6z";
+    -fx-background-color: -og-tint;
+}

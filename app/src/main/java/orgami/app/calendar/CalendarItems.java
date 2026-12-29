@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
@@ -17,6 +18,7 @@ import orgami.engine.agenda.DueRepeat;
 import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
@@ -54,6 +56,8 @@ final class CalendarItems {
    * Asks for the lines of some days, in one block without groups.
    *
    * @param last included
+   * @param closed whether the days have the entries closed on them, whatever the log mode of the
+   *     preferences
    */
   static ViewResult ask(
       LocalDate first,
@@ -62,9 +66,11 @@ final class CalendarItems {
       Preferences preferences,
       List<FileOutline> files,
       AgendaSource agenda,
-      LocalDate today) {
+      LocalDate today,
+      boolean closed) {
+    AgendaSource source = closed ? agenda.withLog(Set.of(LogRecordKind.CLOSED)) : agenda;
     // The view asks for the lines of today; the days wanted answer.
-    AgendaSource days = (all, _, _, now) -> agenda.items(all, first, last, now);
+    AgendaSource days = (all, _, _, now) -> source.items(all, first, last, now);
     return new ViewEvaluator(preferences, days)
         .evaluate(filter.in(view(), preferences), files, today);
   }
@@ -95,15 +101,35 @@ final class CalendarItems {
   /**
    * Whether a line is there because of a date of its own day or a repeat of it. The reminders of
    * today are not, as their dates are on other days, unless a repeat of a late date is due today:
-   * then the reminder is all that the agenda says of it. Neither are the records of the log and the
-   * expressions of the diary, which have no day.
+   * then the reminder is all that the agenda says of it. Neither are the expressions of the diary,
+   * which have no day. Of the log, only the closing dates are there, and only if they are asked
+   * for.
    */
-  static boolean isOnItsDay(AgendaItem reason) {
+  static boolean isOnItsDay(AgendaItem reason, boolean closed) {
     return switch (reason.kind()) {
       case SCHEDULED, DEADLINE, TIMESTAMP, RANGE -> true;
       case SCHEDULED_REMINDER, DEADLINE_OVERDUE -> reason.due().isPresent();
-      case DEADLINE_WARNING, CLOSED, CLOCK, STATE, DIARY -> false;
+      case CLOSED -> closed;
+      case DEADLINE_WARNING, CLOCK, STATE, DIARY -> false;
     };
+  }
+
+  /** Returns what is said of a line before its day: why it is there, or that it has no time. */
+  Optional<String> lead(AgendaItem reason) {
+    if (isDeadline(reason)) {
+      return Optional.of(messages.text("calendar.item.deadline"));
+    }
+    if (isClosed(reason)) {
+      return Optional.of(messages.text("calendar.item.closed"));
+    }
+    return timeOfDay(reason).isPresent()
+        ? Optional.empty()
+        : Optional.of(messages.text("calendar.item.all-day"));
+  }
+
+  /** Whether a line is there because the entry was closed on the day: a record, not a date. */
+  static boolean isClosed(AgendaItem reason) {
+    return reason.kind() == AgendaItem.Kind.CLOSED;
   }
 
   /**
@@ -151,13 +177,9 @@ final class CalendarItems {
    */
   GridItem line(int rank, EntryRow row, AgendaItem reason, boolean withEnd) {
     boolean timed = timeOfDay(reason).isPresent();
-    Optional<String> lead =
-        isDeadline(reason)
-            ? Optional.of(messages.text("calendar.item.deadline"))
-            : timed ? Optional.empty() : Optional.of(messages.text("calendar.item.all-day"));
     String said = withPart(timed ? time(reason) : "", reason);
     String shown = withEnd ? said : withPart(timed ? start(reason) : "", reason);
-    return item(rank, row, reason, shown, said, lead);
+    return item(rank, row, reason, shown, said, lead(reason));
   }
 
   /**

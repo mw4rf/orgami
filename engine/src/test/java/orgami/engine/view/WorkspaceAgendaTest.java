@@ -3,6 +3,7 @@ package orgami.engine.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.oracle.AgendaDump;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.GroupKey;
@@ -32,6 +35,7 @@ import orgami.orgcore.timestamp.ClockTime;
 /** The rows of the views are the lines of the agenda of Emacs. */
 class WorkspaceAgendaTest {
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
+  private static final Set<Kind> LOG = Set.of(Kind.CLOSED, Kind.CLOCK, Kind.STATE);
 
   /** An item has every fact of the line of the dump, and no two kinds are confused. */
   @ParameterizedTest
@@ -60,6 +64,34 @@ class WorkspaceAgendaTest {
         .filter(item -> item.kind() == Kind.DIARY)
         .forEach(item -> diary.add(lineOf(item)));
     assertEquals(evaluated, diary);
+  }
+
+  /** As if the preferences had said it, in place of what they say. */
+  @ParameterizedTest
+  @MethodSource("orgami.engine.oracle.AgendaDump#all")
+  void theLogIsChosenForOneQuestion(AgendaDump dump) {
+    List<FileOutline> files = List.of(FileOutline.of(dump.file()));
+    WorkspaceAgenda agenda = WorkspaceAgenda.of(files, dump.agendaPreferences());
+    LocalDate last = dump.first().plusDays(dump.length() - 1L);
+    for (Set<LogRecordKind> kinds :
+        List.of(Set.<LogRecordKind>of(), Set.of(LogRecordKind.CLOSED))) {
+      List<AgendaItem> expected =
+          WorkspaceAgenda.of(files, dump.agendaPreferences().withLogMode(kinds))
+              .items(files, dump.first(), last, dump.today());
+
+      WorkspaceAgenda other = agenda.withLog(kinds);
+      assertEquals(expected, other.items(files, dump.first(), last, dump.today()));
+      // Nothing is examined again.
+      assertSame(agenda.dates(files.getFirst()), other.dates(files.getFirst()));
+      List<AgendaItem> closed = expected.stream().filter(i -> i.kind() == Kind.CLOSED).toList();
+      assertTrue(kinds.contains(LogRecordKind.CLOSED) || closed.isEmpty());
+      // The other lines are the same ones, in the same order.
+      assertEquals(
+          agenda.items(files, dump.first(), last, dump.today()).stream()
+              .filter(item -> !LOG.contains(item.kind()))
+              .toList(),
+          expected.stream().filter(item -> !LOG.contains(item.kind())).toList());
+    }
   }
 
   /** The runs start on their own today, as the views do, and last as long as Upcoming. */

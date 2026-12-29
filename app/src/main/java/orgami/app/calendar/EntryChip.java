@@ -21,6 +21,7 @@ final class EntryChip extends Region {
   private static final PseudoClass BEFORE = PseudoClass.getPseudoClass("continues-before");
   private static final PseudoClass AFTER = PseudoClass.getPseudoClass("continues-after");
   private static final PseudoClass REPEAT = PseudoClass.getPseudoClass("repeat");
+  private static final PseudoClass CLOSED = PseudoClass.getPseudoClass("closed");
   private static final PseudoClass AWAY = PseudoClass.getPseudoClass("away");
   private static final PseudoClass WRITING = PseudoClass.getPseudoClass("waiting");
   private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
@@ -38,6 +39,9 @@ final class EntryChip extends Region {
   private static final double GAP = 5;
   private static final double ARROW = 8;
   private static final double SIGN = 9;
+
+  /** What the sign of a closed entry takes more than the bar, in whose place it is. */
+  private static final double CHECK_ROOM = 8;
 
   private final Messages messages;
 
@@ -59,6 +63,9 @@ final class EntryChip extends Region {
 
   /** Only a repeat of a date has it. */
   private Region sign;
+
+  /** Only an entry that is there because it was closed has it. */
+  private Region check;
 
   private GridItem item;
   private DayArrangement.Place place;
@@ -125,6 +132,7 @@ final class EntryChip extends Region {
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
     pseudoClassStateChanged(DONE, value.row().done());
     pseudoClassStateChanged(REPEAT, value.isRepeat());
+    pseudoClassStateChanged(CLOSED, value.isClosed());
     pseudoClassStateChanged(BEFORE, before);
     pseudoClassStateChanged(AFTER, after);
     value.tint().apply(this);
@@ -142,11 +150,17 @@ final class EntryChip extends Region {
       sign = part("chip-repeat");
       getChildren().add(sign);
     }
+    if (value.isClosed() && check == null) {
+      check = part("chip-check");
+      getChildren().add(check);
+    }
     setAccessibleRoleDescription(
         messages.text(
-            where == DayArrangement.Place.DEADLINES
-                ? "calendar.item.deadline"
-                : "calendar.item.entry"));
+            value.isClosed()
+                ? "calendar.item.closed"
+                : where == DayArrangement.Place.DEADLINES
+                    ? "calendar.item.deadline"
+                    : "calendar.item.entry"));
     setAccessibleText(
         value.description()
             + (before ? ", " + messages.text("calendar.item.continues-before") : "")
@@ -202,7 +216,9 @@ final class EntryChip extends Region {
     double width = getWidth();
     double height = getHeight();
     background.resizeRelocate(0, 0, width, height);
-    bar.setVisible(place != DayArrangement.Place.DEADLINES);
+    boolean closed = item.isClosed();
+    double left = closed ? LEFT + CHECK_ROOM : LEFT;
+    bar.setVisible(place != DayArrangement.Place.DEADLINES && !closed);
     bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
     placeArrow(arrowBefore, before, 1);
     placeArrow(arrowAfter, after, height - 5);
@@ -212,7 +228,13 @@ final class EntryChip extends Region {
     double metaLine = Math.max(keyword.lineHeight(), time.lineHeight());
     boolean lane = place != DayArrangement.Place.HOURS;
     boolean oneLine = lane || bottom - top < metaLine + line;
-    double room = width - LEFT - RIGHT;
+    double room = width - left - RIGHT;
+    double signLine = lane ? height : Math.min(bottom - top, metaLine);
+    double signTop = Math.round((lane ? 0 : top) + (signLine - SIGN) / 2);
+    if (check != null) {
+      check.setVisible(closed);
+      check.resizeRelocate(4, signTop, SIGN, SIGN);
+    }
     if (sign != null) {
       // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.
       double timeRoom = timeFirst ? time.wantedWidth() : 0;
@@ -220,16 +242,14 @@ final class EntryChip extends Region {
           !hasRoomForKeyword(room, oneLine) || hasRoomForKeyword(room - SIGN - GAP, oneLine);
       sign.setVisible(item.isRepeat() && room - timeRoom > SIGN + 3 * line && keywordStays);
       if (sign.isVisible()) {
-        double signLine = lane ? height : Math.min(bottom - top, metaLine);
-        sign.resizeRelocate(
-            LEFT + room - SIGN, Math.round((lane ? 0 : top) + (signLine - SIGN) / 2), SIGN, SIGN);
+        sign.resizeRelocate(left + room - SIGN, signTop, SIGN, SIGN);
         room -= SIGN + GAP;
       }
     }
     if (oneLine) {
-      placeLine(lane ? 0 : top, lane ? height : Math.min(bottom - top, line), room);
+      placeLine(lane ? 0 : top, lane ? height : Math.min(bottom - top, line), left, room);
     } else {
-      placeLines(top, bottom, room, metaLine);
+      placeLines(top, bottom, left, room, metaLine);
     }
   }
 
@@ -245,9 +265,9 @@ final class EntryChip extends Region {
   }
 
   /** Keyword, title, then the time if the title leaves room for it. */
-  private void placeLine(double top, double height, double room) {
-    double x = LEFT;
-    double end = LEFT + Math.max(0, room);
+  private void placeLine(double top, double height, double left, double room) {
+    double x = left;
+    double end = left + Math.max(0, room);
     double line = title.lineHeight();
     double timeWidth = time.wantedWidth();
     if (timeFirst && timeWidth > 0) {
@@ -280,23 +300,23 @@ final class EntryChip extends Region {
    * The place of the chip says the time already, so the time is what goes when the width is not
    * enough for both, and the keyword if it does not fit alone.
    */
-  private void placeLines(double top, double bottom, double room, double metaLine) {
+  private void placeLines(double top, double bottom, double left, double room, double metaLine) {
     double keywordWidth = keyword.wantedWidth();
     double timeWidth = time.wantedWidth();
     boolean withKeyword = hasRoomForKeyword(room, false);
     double used = withKeyword ? keywordWidth + GAP : 0;
     boolean withTime = timeWidth > 0 && used + timeWidth <= room;
     keyword.setVisible(withKeyword);
-    keyword.resizeRelocate(LEFT, top, keywordWidth, metaLine);
+    keyword.resizeRelocate(left, top, keywordWidth, metaLine);
     time.setVisible(withTime);
-    time.resizeRelocate(LEFT + used, top, timeWidth, metaLine);
+    time.resizeRelocate(left + used, top, timeWidth, metaLine);
     double y = withKeyword || withTime ? top + metaLine : top;
     title.setWrapText(true);
     // Under the time, also where the lines do not fill the height.
     title.setAlignment(Pos.TOP_LEFT);
     title.setVisible(room > title.lineHeight() / 2);
     title.resizeRelocate(
-        LEFT, y, Math.max(0, room), Math.min(bottom - y, title.prefHeight(Math.max(1, room))));
+        left, y, Math.max(0, room), Math.min(bottom - y, title.prefHeight(Math.max(1, room))));
   }
 
   private void placeArrow(Region arrow, boolean shown, double y) {

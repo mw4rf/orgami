@@ -69,6 +69,11 @@ public final class GridItem {
     return CalendarItems.isDeadline(reason);
   }
 
+  /** Whether it is there because the entry was closed on the day: a record, not a date. */
+  boolean isClosed() {
+    return CalendarItems.isClosed(reason);
+  }
+
   /**
    * Returns the same item as it is drawn while it is moved, with another time. Only a written date
    * is moved, never a repeat.

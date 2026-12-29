@@ -25,6 +25,7 @@ import orgami.engine.view.ViewResult;
  * are left out too, except those of a late date whose repeat is due today, shown as that repeat.
  *
  * @param files those that contribute to calendars, in the order of the workspace
+ * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
  */
 public record TimelineRequest(
     TimelinePeriod period,
@@ -32,9 +33,26 @@ public record TimelineRequest(
     Preferences preferences,
     List<FileOutline> files,
     AgendaSource agenda,
-    LocalDate today) {
+    LocalDate today,
+    boolean closed) {
   public TimelineRequest {
     files = List.copyOf(files);
+  }
+
+  /** Asks without the entries closed on the days. */
+  public TimelineRequest(
+      TimelinePeriod period,
+      Filter filter,
+      Preferences preferences,
+      List<FileOutline> files,
+      AgendaSource agenda,
+      LocalDate today) {
+    this(period, filter, preferences, files, agenda, today, false);
+  }
+
+  /** Asks for the same days with the entries closed on them, or without. */
+  public TimelineRequest withClosed(boolean value) {
+    return new TimelineRequest(period, filter, preferences, files, agenda, today, value);
   }
 
   /** Asks for days of what a session has open. */
@@ -52,7 +70,8 @@ public record TimelineRequest(
   public TimelineModel evaluate(Messages messages, EntryColors colors) {
     Background.requireBackground();
     ViewResult result =
-        CalendarItems.ask(period.first(), period.last(), filter, preferences, files, agenda, today);
+        CalendarItems.ask(
+            period.first(), period.last(), filter, preferences, files, agenda, today, closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
     AgendaList list = new ViewRows(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
@@ -63,7 +82,7 @@ public record TimelineRequest(
     }
     for (int i = 0; i < reasons.size(); i++) {
       AgendaItem reason = reasons.get(i);
-      if (CalendarItems.isOnItsDay(reason)) {
+      if (CalendarItems.isOnItsDay(reason, closed)) {
         days.computeIfAbsent(reason.day().orElseThrow(), _ -> new ArrayList<>())
             .add(texts.line(i, (EntryRow) list.items().get(i), reason, true));
       }

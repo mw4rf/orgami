@@ -173,10 +173,15 @@ final class DateGestures {
         .or(() ->
             date.obstacle()
                 .map(reason ->
-                    reason == MovableDate.Obstacle.REPEAT
-                        ? messages.text(
-                            reason.key(), words.full(item.reason().date().orElseThrow()))
-                        : messages.text(reason.key())))
+                    switch (reason) {
+                      case REPEAT ->
+                          messages.text(
+                              reason.key(), words.full(item.reason().date().orElseThrow()));
+                      case LOG_RECORD ->
+                          messages.text(
+                              reason.key(), words.full(item.reason().day().orElseThrow()));
+                      default -> messages.text(reason.key());
+                    }))
         .or(() ->
             writings.stream().anyMatch(writing -> writing.entry == item.row().entry())
                 ? Optional.of(messages.text("calendar.move.writing"))

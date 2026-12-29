@@ -35,6 +35,8 @@ final class MovableDate {
   enum Obstacle {
     /** Only the date itself moves, and its repeats with it. */
     REPEAT,
+    /** It is there because the entry was closed, and not because of a date that one could plan. */
+    LOG_RECORD,
     /** Emacs removes {@code CLOSED} when it sets a date: a drag must not. */
     CLOSED,
     /** The range has no length that could be kept. */
@@ -71,6 +73,9 @@ final class MovableDate {
   }
 
   private Optional<Obstacle> findObstacle() {
+    if (CalendarItems.isClosed(reason)) {
+      return Optional.of(Obstacle.LOG_RECORD);
+    }
     for (String text : texts) {
       if (!(OrgTimestamp.parse(text).orElse(null) instanceof DateStamp stamp)
           || !stamp.rest().isEmpty()

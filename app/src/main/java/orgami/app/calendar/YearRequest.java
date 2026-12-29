@@ -17,6 +17,7 @@ import orgami.engine.view.AgendaSource;
  * MonthGridRequest} puts on the day. The agenda of the engine is asked once, for the whole year.
  *
  * @param files those that contribute to calendars, in the order of the workspace
+ * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
  */
 public record YearRequest(
     Year year,
@@ -24,9 +25,26 @@ public record YearRequest(
     Preferences preferences,
     List<FileOutline> files,
     AgendaSource agenda,
-    LocalDate today) {
+    LocalDate today,
+    boolean closed) {
   public YearRequest {
     files = List.copyOf(files);
+  }
+
+  /** Asks without the entries closed on the days. */
+  public YearRequest(
+      Year year,
+      Filter filter,
+      Preferences preferences,
+      List<FileOutline> files,
+      AgendaSource agenda,
+      LocalDate today) {
+    this(year, filter, preferences, files, agenda, today, false);
+  }
+
+  /** Asks for the same days with the entries closed on them, or without. */
+  public YearRequest withClosed(boolean value) {
+    return new YearRequest(year, filter, preferences, files, agenda, today, value);
   }
 
   /** Asks for a year of what a session has open. */
@@ -49,8 +67,8 @@ public record YearRequest(
     Arrays.fill(counts, 0);
     for (AgendaItem line :
         CalendarItems.reasons(
-            CalendarItems.ask(first, last, filter, preferences, files, agenda, today))) {
-      if (CalendarItems.isOnItsDay(line)) {
+            CalendarItems.ask(first, last, filter, preferences, files, agenda, today, closed))) {
+      if (CalendarItems.isOnItsDay(line, closed)) {
         counts[line.day().orElseThrow().getDayOfYear() - 1]++;
       }
     }

@@ -41,13 +41,16 @@ final class EntryMenu {
     if (title.codePointCount(0, title.length()) > LONGEST_TITLE) {
       title = title.substring(0, title.offsetByCodePoints(0, LONGEST_TITLE)).strip() + "…";
     }
-    // A menu has no frame around a deadline, so a word says it.
-    String deadline = item.isDeadline() ? messages.text("months.menu.deadline") : "";
+    // A menu has no frame around a deadline and no sign of what is closed, so a word says it.
+    String why =
+        item.isClosed()
+            ? messages.text("timeline.closed")
+            : item.isDeadline() ? messages.text("months.menu.deadline") : "";
     MenuItem line =
         new MenuItem(
             Stream.of(
                     time(item, messages),
-                    deadline,
+                    why,
                     item.row().keyword().map(KeywordMark::word).orElse(""),
                     title)
                 .filter(text -> !text.isEmpty())

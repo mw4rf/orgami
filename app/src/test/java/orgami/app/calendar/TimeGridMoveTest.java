@@ -96,6 +96,9 @@ class TimeGridMoveTest {
   /** Whether the grid is given the new states of the session; the last one may have waited. */
   private volatile boolean showing = true;
 
+  /** Whether the entries closed on a day are there. */
+  private volatile boolean closed;
+
   private LocalDate first = WEEK;
 
   @BeforeEach
@@ -143,6 +146,7 @@ class TimeGridMoveTest {
     background.execute(() -> {
       TimeGridModel model =
           TimeGridRequest.of(first, 7, Filter.NONE, state)
+              .withClosed(closed)
               .evaluate(messages, EntryColors.byCategory());
       EntryMatches matches = EntryMatches.between(rows, state.content().listedFiles());
       rows = model.rows();
@@ -749,6 +753,47 @@ class TimeGridMoveTest {
 
     assertRefused(
         chip("Walk"), "The entry is closed, and another date would remove its closing date.");
+  }
+
+  /**
+   * What was done has a date, but not one that a drag could change; nor could a key, or an edge.
+   */
+  @Test
+  void aClosingDateIsNothingToMove() {
+    closed = true;
+    open("* DONE Walk\nCLOSED: [2024-02-29 Thu 11:00]\n* DONE Run\nCLOSED: [2024-02-28 Wed]\n");
+    String before = files.read(file);
+
+    assertRefused(chip("Walk"), "Closed on Thursday 29 February 2024: there is nothing to move.");
+    assertRefused(chip("Run"), "Closed on Wednesday 28 February 2024: there is nothing to move.");
+    drag(chip("Walk"), At.BOTTOM, 0, 1);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    drag(chip("Walk"), At.MIDDLE, 1, 0);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    on(() -> view.select(row -> row.plainTitle().equals("Walk")));
+    holdAlt(false, KeyCode.DOWN, KeyCode.RIGHT);
+    assertEquals(List.of(), ghosts());
+    assertEquals("Closed on Thursday 29 February 2024: there is nothing to move.", notice());
+    assertEquals(before, files.read(file));
+  }
+
+  /** The entry is there twice; its scheduled date refuses for its own reason. */
+  @Test
+  void theScheduledDateOfAClosedEntryHasItsOwnWords() {
+    closed = true;
+    open(
+        "* DONE Walk\nCLOSED: [2024-02-29 Thu 14:00] SCHEDULED: <2024-02-28 Wed 10:00>\n",
+        "[agenda]\nskip_scheduled_if_done = false");
+    List<EntryChip> chips = chips("Walk");
+
+    assertEquals(2, chips.size());
+    for (EntryChip chip : chips) {
+      assertRefused(
+          chip,
+          chip.item().isClosed()
+              ? "Closed on Thursday 29 February 2024: there is nothing to move."
+              : messages.text("calendar.move.closed"));
+    }
   }
 
   @ParameterizedTest

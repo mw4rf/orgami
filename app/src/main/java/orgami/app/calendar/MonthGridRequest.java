@@ -28,6 +28,7 @@ import orgami.engine.view.ViewResult;
  * of the diary.
  *
  * @param files those that contribute to calendars, in the order of the workspace
+ * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
  */
 public record MonthGridRequest(
     YearMonth month,
@@ -35,9 +36,26 @@ public record MonthGridRequest(
     Preferences preferences,
     List<FileOutline> files,
     AgendaSource agenda,
-    LocalDate today) {
+    LocalDate today,
+    boolean closed) {
   public MonthGridRequest {
     files = List.copyOf(files);
+  }
+
+  /** Asks without the entries closed on the days. */
+  public MonthGridRequest(
+      YearMonth month,
+      Filter filter,
+      Preferences preferences,
+      List<FileOutline> files,
+      AgendaSource agenda,
+      LocalDate today) {
+    this(month, filter, preferences, files, agenda, today, false);
+  }
+
+  /** Asks for the same days with the entries closed on them, or without. */
+  public MonthGridRequest withClosed(boolean value) {
+    return new MonthGridRequest(month, filter, preferences, files, agenda, today, value);
   }
 
   /** Asks for a month of what a session has open. */
@@ -59,7 +77,7 @@ public record MonthGridRequest(
     int count = MonthGridModel.WEEKS * 7;
     ViewResult result =
         CalendarItems.ask(
-            first, first.plusDays(count - 1), filter, preferences, files, agenda, today);
+            first, first.plusDays(count - 1), filter, preferences, files, agenda, today, closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
     AgendaList list = new ViewRows(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
@@ -68,7 +86,7 @@ public record MonthGridRequest(
         Stream.<List<GridItem>>generate(ArrayList::new).limit(count).toList();
     for (int i = 0; i < reasons.size(); i++) {
       AgendaItem reason = reasons.get(i);
-      if (CalendarItems.isOnItsDay(reason)) {
+      if (CalendarItems.isOnItsDay(reason, closed)) {
         int day = (int) (reason.day().orElseThrow().toEpochDay() - first.toEpochDay());
         // The chip has the time without its end, for which a day of a month has no room.
         items.get(day).add(texts.line(i, (EntryRow) list.items().get(i), reason, false));
