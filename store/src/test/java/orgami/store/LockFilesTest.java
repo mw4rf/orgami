@@ -111,10 +111,11 @@ class LockFilesTest {
   }
 
   @Test
-  void hostNameWithAnAtSignIsWrittenWithDash() {
-    memory.putLink(LOCK, Path.of("ann@he-re.7:1"));
+  void hostNameIsComparedAsEmacsWritesIt() {
+    memory.putLink(LOCK, Path.of("ann@h-e-r-e.7:1"));
 
-    assertEquals(Optional.empty(), new LockFiles(memory, machine(Optional.of("he@re"))).find(FILE));
+    assertEquals(
+        Optional.empty(), new LockFiles(memory, machine(Optional.of("h@e r\te"))).find(FILE));
   }
 
   @Test
@@ -249,7 +250,6 @@ class LockFilesTest {
     }
     // A lock with our number was made by an Emacs that had it before us.
     assertFalse(machine.runs(ProcessHandle.current().pid()));
-    assertEquals(machine.hostName(), machine.hostName());
   }
 
   @Test

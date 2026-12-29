@@ -446,7 +446,9 @@ zone, and gives the same dump as when it runs alone.
 
 What Emacs leaves next to a file it edits, for `plan/SAFETY.md` §7. The tests of the harness called
 `beside` establish it with the default options, in batch mode. "Source" marks what batch mode cannot
-show: it was read in the sources of Emacs, not observed.
+show: it was read in the sources of Emacs, not observed. The Lisp files are those of the installed
+build; the C files, which it does not ship, are those of Homebrew's Git copy at revision
+`5d0939c7a1ab`, committed 39 minutes before the build. That the build comes from it is inferred.
 
 | Fact | Found by |
 |---|---|
@@ -455,7 +457,7 @@ show: it was read in the sources of Emacs, not observed.
 | On a file system without links it is a regular file with the same content. Emacs reads both forms alike. | writing: source, `create_lock_file` in `filelock.c`; reading: `beside-lock-of-another` |
 | `lock-file-name-transforms`, nil by default, puts locks elsewhere; `create-lockfiles` at nil makes none. | source, `make-lock-file-name` in `files.el`, `lock_file` in `filelock.c` |
 | The auto-save file is `#f.org#`, beside the name visited: beside the link, not the real file. A save deletes it, killing the buffer does not. | `beside-auto-save` |
-| It is written after 300 events or 30 seconds of rest. | source, `read_char` in `keyboard.c`; the test calls `do-auto-save` |
+| It is written after 300 events or 30 seconds of rest. | source, `read_char` in `keyboard.c`; in batch mode visiting does not turn auto-saving on, so the test does, and calls `do-auto-save` |
 | `recover-file` refuses an auto-save file that is not strictly more recent than the file. Visiting proposes it under the same condition. | `beside-auto-save`; visiting: source, `after-find-file` in `files.el` |
 | The first save of a session renames the file to `f.org~` and writes a new file. For a moment no file has the name. | `beside-saves` |
 | Later saves write into the same file, which is empty or incomplete meanwhile. So does the first one when `backup-inhibited` is set, as for a file under version control. | `beside-saves`; incomplete: source, `write_region` in `fileio.c`; version control: source, `vc-refresh-state` in `vc-hooks.el` |
@@ -475,7 +477,8 @@ What Emacs makes of a lock it did not take, the machine being `oracle.invalid`
 | empty regular file | deletes it |
 
 The host is what follows the last `@`, the process what follows the last `.`; U+F022 may stand for the
-colon.
+colon. The host is the name that `gethostname` gives, where a dash replaces spaces, tabs (source,
+`init_system_name` in `sysdep.c`) and `@` (source, `lock_file_1` in `filelock.c`).
 
 ## Adding a setting
 

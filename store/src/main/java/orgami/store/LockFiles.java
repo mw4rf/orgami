@@ -126,9 +126,13 @@ final class LockFiles {
     return !machine.runs(holder.process())
         && machine
             .hostName()
-            .map(name -> name.replace('@', '-'))
+            .map(LockFiles::asEmacsWritesIt)
             .filter(holder.host()::equals)
             .isPresent();
+  }
+
+  private static String asEmacsWritesIt(String hostName) {
+    return hostName.replace(' ', '-').replace('\t', '-').replace('@', '-');
   }
 
   private boolean isListed(Path lock) {
