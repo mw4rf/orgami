@@ -25,7 +25,7 @@ import orgami.store.FileSnapshot;
  */
 public final class CapturePlaces {
   /** Between a file and a heading of it. */
-  private static final String STEP = " › ";
+  static final String STEP = " › ";
 
   /** Org skips these counters around a title when it looks for it; they change with the tasks. */
   private static final Pattern COOKIES =
@@ -110,7 +110,7 @@ public final class CapturePlaces {
   /**
    * Returns the path of a file in its folder, after the name of the folder if there are several.
    */
-  private static String name(List<Path> roots, Path file) {
+  static String name(List<Path> roots, Path file) {
     return roots.stream()
         .filter(file::startsWith)
         .max(Comparator.comparingInt(Path::getNameCount))

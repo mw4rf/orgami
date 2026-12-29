@@ -45,7 +45,15 @@ class CommandsTest {
           CommandId.DELETE_ROW,
           CommandId.INSERT_COLUMN,
           CommandId.DELETE_COLUMN,
-          CommandId.INSERT_RULE);
+          CommandId.INSERT_RULE,
+          CommandId.REFILE,
+          CommandId.ARCHIVE,
+          CommandId.TOGGLE_ARCHIVE_TAG,
+          CommandId.MOVE_UP,
+          CommandId.MOVE_DOWN,
+          CommandId.PROMOTE,
+          CommandId.DEMOTE,
+          CommandId.DELETE_ENTRY);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {

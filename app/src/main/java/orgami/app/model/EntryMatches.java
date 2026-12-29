@@ -134,6 +134,15 @@ public final class EntryMatches {
     if (places.length == taken.length) {
       List<Entry> entries = before.allEntries();
       List<Entry> entriesNow = after.allEntries();
+      // An entry that was promoted or demoted has another path, and so may those around it.
+      for (int i = 0; i < places.length; i++) {
+        if (places[i] < 0
+            && !taken[i]
+            && title(before, entries.get(i)).equals(title(after, entriesNow.get(i)))) {
+          places[i] = i;
+          taken[i] = true;
+        }
+      }
       for (int i = 0; i < places.length; i++) {
         if (places[i] < 0 && !taken[i] && entries.get(i).level() == entriesNow.get(i).level()) {
           places[i] = i;
@@ -142,6 +151,10 @@ public final class EntryMatches {
       }
     }
     return places;
+  }
+
+  private static String title(Document document, Entry entry) {
+    return entry.headline().title().map(document.source()::text).orElse("");
   }
 
   /** Matches what has the same key and is not matched yet, in order, as there may be several. */

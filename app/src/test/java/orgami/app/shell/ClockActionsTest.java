@@ -912,7 +912,7 @@ class ClockActionsTest {
     return node(NoteSheet.class).orElseThrow();
   }
 
-  /** It could mark the entry done and leave its clock running. No command archives yet. */
+  /** It could mark the entry done and leave its clock running. */
   @Test
   void anEntryWhoseClockRunsIsNotArchived() {
     String text = "* A\n** B\nCLOCK: [2024-02-29 Thu 13:00]\n* C\n";

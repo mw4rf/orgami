@@ -522,12 +522,17 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   }
 
   /**
-   * The state of an entry is chosen on its row; the order of a list on a title, or anywhere with
-   * the keyboard.
+   * What to do with an entry is chosen on its row, which is selected first, as commands are for the
+   * selection; the order of a list on a title, or anywhere with the keyboard.
    */
   private void menuRequested(ContextMenuEvent event) {
     if (!event.isKeyboardTrigger() && rowAt(event) instanceof EntryRowNode node) {
-      getSkinnable().emit(new RowIntent.ChooseState(node.row()), node);
+      double y = getSkinnable().sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
+      int row = geometry.at(top() + Math.max(0, y));
+      if (!getSkinnable().getSelection().contains(row)) {
+        getSkinnable().select(Selection.only(row));
+      }
+      getSkinnable().emit(new RowIntent.ShowMenu(node.row()), node);
       event.consume();
       return;
     }

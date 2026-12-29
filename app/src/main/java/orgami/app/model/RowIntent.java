@@ -18,8 +18,11 @@ public sealed interface RowIntent {
     }
   }
 
-  /** Chooses another keyword: a click on the badge, or the secondary button on the row. */
+  /** Chooses another keyword: a click on the badge. */
   record ChooseState(EntryRow row) implements RowIntent {}
+
+  /** Shows what can be done with the entry: the secondary button on the row. */
+  record ShowMenu(EntryRow row) implements RowIntent {}
 
   /** Changes a date: a click on it. */
   record ChangeDate(EntryRow row, DateMark.Kind kind) implements RowIntent {}

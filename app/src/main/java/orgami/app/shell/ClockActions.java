@@ -500,7 +500,11 @@ final class ClockActions {
     }
   }
 
-  private void tellHalfUndone(PairOutcome.HalfMade half) {
+  private void tellHalfUndone(String operation, PairOutcome.HalfMade half) {
+    if (!operation.startsWith("clock-")) {
+      StructureActions.tellHalfUndone(window, messages, half);
+      return;
+    }
     warn(
         messages.text("clock.half-undone.title"),
         messages.text("clock.half-undone.text", half.first().file().getFileName(), reason(half)));

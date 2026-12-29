@@ -792,13 +792,17 @@ class PreferencesWindowTest {
       ShortcutButton button = HeadlessFx.call(() -> section.button(id));
       HeadlessFx.run(button::fire);
       assertTrue(HeadlessFx.call(button::isWaiting));
-      KeyCode key = pool.get(next++);
+      // There are more commands than keys too: the rest have Ctrl in place of Shift.
+      boolean shift = next < pool.size();
+      KeyCode key = pool.get(next++ % pool.size());
       HeadlessFx.run(() ->
           button.fireEvent(
-              new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, true, false, true, false)));
+              new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, !shift, true, false)));
       settle();
       assertEquals("", HeadlessFx.call(() -> section.message(id)), id.action());
-      assertEquals("Alt-Shift-" + key.getName(), written().shortcuts().get(id.action()));
+      assertEquals(
+          (shift ? "Alt-Shift-" : "Ctrl-Alt-") + key.getName(),
+          written().shortcuts().get(id.action()));
       chosen.add(written().shortcuts().get(id.action()));
     }
     assertEquals(CommandId.values().length, chosen.size());

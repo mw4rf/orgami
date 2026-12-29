@@ -474,6 +474,11 @@ public final class Session implements AutoCloseable {
     return environment.writing().clock();
   }
 
+  /** Returns what a leading {@code ~} stands for in the preferences and in the files. */
+  public Path home() {
+    return environment.home();
+  }
+
   /** Looks for changes now, for instance because the window received the focus. */
   public void refresh() {
     post(() -> {

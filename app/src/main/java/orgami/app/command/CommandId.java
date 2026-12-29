@@ -41,6 +41,14 @@ public enum CommandId {
   CLOCK_OUT(""),
   CLOCK_CANCEL(""),
   TAGS("Cmd-Shift-T"),
+  REFILE(""),
+  ARCHIVE(""),
+  TOGGLE_ARCHIVE_TAG(""),
+  MOVE_UP(""),
+  MOVE_DOWN(""),
+  PROMOTE(""),
+  DEMOTE(""),
+  DELETE_ENTRY(""),
 
   // In the text of the note editor
   TOGGLE_CHECKBOX("Cmd-Shift-U"),

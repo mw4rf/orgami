@@ -48,6 +48,14 @@ class EntryMatchesTest {
     assertPlaces("* x\n1\n* x\n2\n", "* x\n1\n* x\n3\n", 0, 1);
   }
 
+  /** It has another path then, and so may the entries after it. */
+  @Test
+  void anEntryThatWasPromotedOrDemotedIsFound() {
+    assertPlaces("* a\n* b\n** c\n* d\n", "* a\n** b\n*** c\n* d\n", 0, 1, 2, 3);
+    assertPlaces("* a\n** b\n** c\n", "* a\n* b\n** c\n", 0, 1, 2);
+    assertPlaces("* a\n* b\n", "* a\n** other\n", 0, -1);
+  }
+
   @Test
   void whatIsNotCertainIsNotFound() {
     assertPlaces("* x\n1\n* x\n2\n", "* x\n3\n", -1, -1);

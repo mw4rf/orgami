@@ -78,6 +78,15 @@
     -fx-padding: 1px;
 }
 
+/* A path is long, and both ends of it matter. */
+.refile-sheet {
+    -fx-pref-width: 600px;
+}
+
+.refile-sheet .place-list .palette-title {
+    -fx-text-overrun: center-ellipsis;
+}
+
 .template-list:focused {
     -fx-background-color: -og-focus, -og-control;
     -fx-background-insets: -1px, 1px;

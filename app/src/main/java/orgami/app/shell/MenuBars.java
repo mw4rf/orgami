@@ -60,7 +60,10 @@ final class MenuBars {
                     CommandId.ADD_NOTE,
                     CommandId.CAPTURE_HERE,
                     CommandId.OPEN_IN_EDITOR),
-                List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL)),
+                List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL),
+                StructureActions.FILING,
+                StructureActions.PLACE,
+                StructureActions.REMOVAL),
             menus.menu(
                 "menu.format",
                 List.of(CommandId.TOGGLE_CHECKBOX, CommandId.TOGGLE_HEADING, CommandId.CYCLE_STATE),

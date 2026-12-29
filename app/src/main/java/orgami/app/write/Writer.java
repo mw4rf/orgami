@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -179,7 +180,7 @@ public final class Writer {
         }
       };
   private Consumer<Outcome> listener = _ -> {};
-  private Consumer<PairOutcome.HalfMade> onHalfUndone = _ -> {};
+  private BiConsumer<String, PairOutcome.HalfMade> onHalfUndone = (_, _) -> {};
 
   // For the thread of the session.
   private Optional<Target> target = Optional.empty();
@@ -584,8 +585,11 @@ public final class Writer {
 
   // --- Two changes that go together ------------------------------------------
 
-  /** Sets what tells the user that only one of two changes that go together was undone. */
-  public void setOnHalfUndone(Consumer<PairOutcome.HalfMade> listener) {
+  /**
+   * Sets what tells the user that only one of two changes that go together was undone, or made
+   * again. It also receives the name of the second one.
+   */
+  public void setOnHalfUndone(BiConsumer<String, PairOutcome.HalfMade> listener) {
     onHalfUndone = listener;
   }
 
@@ -1259,7 +1263,7 @@ public final class Writer {
                                   undone(second, half.first()),
                                   half.second().map(result -> undone(first, result)));
                           note(outcome);
-                          Platform.runLater(() -> onHalfUndone.accept(outcome));
+                          Platform.runLater(() -> onHalfUndone.accept(step.operation(), outcome));
                         }
                       }
                       showSteps();

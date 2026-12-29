@@ -76,6 +76,7 @@ public final class AgendaListView extends Control {
   private EntryMatches matches = EntryMatches.SAME_FILES;
   private boolean moving;
   private Optional<Node> source = Optional.empty();
+  private Optional<Selection.Leaving> leaving = Optional.empty();
 
   public AgendaListView(Messages messages) {
     this.messages = messages;
@@ -91,7 +92,14 @@ public final class AgendaListView extends Control {
     }
     list.addListener((_, before, after) -> {
       moving = true;
-      selection.set(selection.get().movedTo(before, after, matches));
+      Selection moved = selection.get().movedTo(before, after, matches);
+      if (leaving.isPresent()) {
+        Optional<Selection> next = leaving.get().replaced(selection.get(), before, after, matches);
+        // Until its file is read again, the entry is where it was.
+        leaving = next.isPresent() ? Optional.empty() : leaving;
+        moved = next.orElse(moved);
+      }
+      selection.set(moved);
       moving = false;
     });
   }
@@ -159,6 +167,20 @@ public final class AgendaListView extends Control {
       }
     }
     return false;
+  }
+
+  /**
+   * Announces that the selected entry is about to go away, with those it contains. When its file is
+   * read again, the row that takes its place is selected, even if the entry is elsewhere in the
+   * list. {@link #keepSelected} takes it back.
+   */
+  public void leaveSelected() {
+    leaving = Selection.Leaving.of(selection.get(), list.get());
+  }
+
+  /** The selected entry does not go away after all. */
+  public void keepSelected() {
+    leaving = Optional.empty();
   }
 
   /** Hands the open tasks and the finished ones of the selection to the handler. */

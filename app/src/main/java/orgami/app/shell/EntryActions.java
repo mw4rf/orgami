@@ -19,6 +19,10 @@ import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -210,7 +214,10 @@ final class EntryActions {
       case RowIntent.ToggleDone(List<EntryRow> rows) ->
           toggle(rows.stream().map(EntryRow::entry).toList());
       case RowIntent.ChooseState(EntryRow row) ->
-          list.intentSource().ifPresent(place -> chooseState(row.entry(), place));
+          list.intentSource()
+              .ifPresent(place -> stateMenu(row.entry()).show(place, Side.BOTTOM, 0, 0));
+      case RowIntent.ShowMenu(EntryRow row) ->
+          list.intentSource().ifPresent(place -> showMenu(row.entry(), place));
       case RowIntent.ChangeDate(EntryRow row, DateMark.Kind kind) -> {
         Node place = list.intentSource().orElse(list);
         target(row, kind).ifPresent(target -> editDate(List.of(row.entry()), target, place));
@@ -370,23 +377,38 @@ final class EntryActions {
         .anyMatch(repeater -> repeater.interval().amount() > 0);
   }
 
-  private void chooseState(EntryInfo entry, Node place) {
+  /** What can be done with an entry, which is selected. */
+  private void showMenu(EntryInfo entry, Node place) {
+    ContextMenu menu = stateMenu(entry);
+    for (List<CommandId> section :
+        List.of(StructureActions.FILING, StructureActions.PLACE, StructureActions.REMOVAL)) {
+      menu.getItems().add(new SeparatorMenuItem());
+      for (CommandId id : section) {
+        Command command = window.commands().get(id);
+        MenuItem item = new MenuItem(command.title());
+        item.setDisable(command.disabled().get());
+        item.setOnAction(_ -> command.run());
+        menu.getItems().add(item);
+      }
+    }
+    menu.show(place, Side.BOTTOM, 0, 0);
+  }
+
+  private ContextMenu stateMenu(EntryInfo entry) {
     Map<String, Optional<String>> states = new LinkedHashMap<>();
     InspectorModel.states(entry).stream()
         .map(KeywordMark::word)
         .forEach(word -> states.put(word, Optional.of(word)));
     states.put(messages.text("inspector.state.none"), Optional.empty());
-    ChoiceButton.menu(
-            states.entrySet().stream()
-                .map(state ->
-                    new ChoiceButton.Choice(
-                        state.getKey(),
-                        entry.keyword().equals(state.getValue()),
-                        () ->
-                            submit(
-                                List.of(Change.state(new SelectedEntry(entry), state.getValue())))))
-                .toList())
-        .show(place, Side.BOTTOM, 0, 0);
+    return ChoiceButton.menu(
+        states.entrySet().stream()
+            .map(state ->
+                new ChoiceButton.Choice(
+                    state.getKey(),
+                    entry.keyword().equals(state.getValue()),
+                    () ->
+                        submit(List.of(Change.state(new SelectedEntry(entry), state.getValue())))))
+            .toList());
   }
 
   void submit(List<Change> changes) {

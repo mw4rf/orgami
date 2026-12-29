@@ -154,13 +154,23 @@ public final class InspectorPane extends StackPane {
 
   /** Returns the field of a planned date, if the form is in sight. */
   public Optional<Node> dateField(PlanningKeyword which) {
-    boolean inSight = model.isPresent() && getScene() != null;
+    return model.isPresent() && isInSight()
+        ? Optional.of(which == PlanningKeyword.DEADLINE ? form.deadline : form.scheduled)
+        : Optional.empty();
+  }
+
+  /** Whether the pane is shown, whatever it has to show. */
+  public boolean isInSight() {
+    boolean inSight = getScene() != null;
     for (Node node = this; node != null; node = node.getParent()) {
       inSight &= node.isVisible();
     }
-    return inSight
-        ? Optional.of(which == PlanningKeyword.DEADLINE ? form.deadline : form.scheduled)
-        : Optional.empty();
+    return inSight;
+  }
+
+  /** Puts the keyboard where tags are typed, once the form shows the entry as it is. */
+  public void editTags() {
+    whenSettled(_ -> form.tags.other.field().requestFocus());
   }
 
   /** Whether the form shows this entry and nothing else. */

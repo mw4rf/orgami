@@ -4,6 +4,7 @@ import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.engine.index.EntryInfo;
 
@@ -101,6 +102,71 @@ public record Selection(BitSet rows, int anchor, int lead) {
                 .orElse(-1)
             : -1;
     return new Selection(found, focus, focus);
+  }
+
+  /**
+   * An entry that is about to go away with those it contains, and the one that takes its place: the
+   * next that stays, else the last one before it.
+   */
+  public record Leaving(EntryInfo entry, Optional<EntryInfo> next) {
+    /** Returns nothing unless one entry is selected. */
+    public static Optional<Leaving> of(Selection selection, AgendaList list) {
+      if (selection.size() != 1) {
+        return Optional.empty();
+      }
+      int row = selection.rows.nextSetBit(0);
+      EntryInfo entry = ((EntryRow) list.items().get(row)).entry();
+      return Optional.of(
+          new Leaving(entry, stays(entry, list, row, 1).or(() -> stays(entry, list, row, -1))));
+    }
+
+    private static Optional<EntryInfo> stays(EntryInfo entry, AgendaList list, int row, int step) {
+      for (int i = list.nextRow(row, step); i >= 0; i = list.nextRow(i + step, step)) {
+        EntryInfo other = ((EntryRow) list.items().get(i)).entry();
+        if (!isWithin(other, entry)) {
+          return Optional.of(other);
+        }
+      }
+      return Optional.empty();
+    }
+
+    private static boolean isWithin(EntryInfo entry, EntryInfo container) {
+      for (Optional<EntryInfo> at = Optional.of(entry); at.isPresent(); at = at.get().parent()) {
+        if (at.get() == container) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Returns the selection in another list once the file of the entry was read again; nothing
+     * before that, or if something else was selected since.
+     */
+    public Optional<Selection> replaced(
+        Selection selection, AgendaList from, AgendaList to, EntryMatches matches) {
+      if (selection.size() != 1
+          || selection.in(from).getFirst().entry() != entry
+          || matches.now(entry).filter(now -> now == entry).isPresent()) {
+        return Optional.empty();
+      }
+      Optional<EntryInfo> now = next.flatMap(matches::now);
+      for (int i = 0; i < to.size() && now.isPresent(); i++) {
+        if (to.items().get(i) instanceof EntryRow row && row.entry() == now.get()) {
+          return Optional.of(only(i));
+        }
+      }
+      // It is not in this list any more: what stands at the same height is as good.
+      int same = Math.min(selection.rows.nextSetBit(0), to.size() - 1);
+      int row = to.nextRow(same, 1) >= 0 ? to.nextRow(same, 1) : to.nextRow(same, -1);
+      return Optional.of(row < 0 ? NONE : only(row));
+    }
+
+    /** Describes nothing of the content (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Leaving[" + (next.isPresent() ? "with" : "without") + " next]";
+    }
   }
 
   /** Returns the selected rows, from the top. */

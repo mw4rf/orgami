@@ -315,6 +315,16 @@ public final class Workbench {
     new ReminderActions(window, session, messages, ready, this::goTo);
     new ClockActions(
         window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
+    new StructureActions(
+        window,
+        session,
+        background,
+        messages,
+        actions,
+        selected.getReadOnlyProperty(),
+        editing.not(),
+        this::shownList,
+        this::follow);
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
@@ -341,6 +351,13 @@ public final class Workbench {
     go(new File(entry.file().path()));
     outline.reveal(entry.entry().span().start());
     focusContent();
+  }
+
+  /** Brings an entry that has moved in its file into sight, if that is the file shown. */
+  private void follow(Path file, int offset) {
+    if (shown == outline.node() && place instanceof File(Path path) && path.equals(file)) {
+      outline.reveal(offset);
+    }
   }
 
   // --- The note editor -------------------------------------------------------
