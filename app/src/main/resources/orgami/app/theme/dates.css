@@ -1,0 +1,129 @@
+/*
+ * The popover of dates and the fields that open it. The tokens are in orgami.css, which is loaded
+ * before; this file contains no colour.
+ */
+.date-card {
+    -fx-spacing: 8px;
+    -fx-padding: 16px;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 10px, 9px;
+}
+
+.date-popover-title {
+    -fx-font-size: 1.077em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.date-popover-about {
+    -fx-max-width: 520px;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.date-body {
+    -fx-spacing: 16px;
+}
+
+.date-fields {
+    -fx-pref-width: 300px;
+    -fx-spacing: 8px;
+}
+
+.date-row {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.date-row-name {
+    -fx-min-width: 5em;
+}
+
+.time-field {
+    -fx-pref-width: 5em;
+}
+
+.amount-field {
+    -fx-pref-width: 3.6em;
+    -fx-min-width: 3.6em;
+}
+
+.date-reading {
+    -fx-text-fill: -og-text;
+}
+
+.date-remark {
+    -fx-max-width: 540px;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.date-reading:invalid, .date-remark:invalid {
+    -fx-text-fill: -og-red;
+}
+
+.date-popover .text-field:invalid {
+    -fx-background-color: -og-red, -og-control;
+}
+
+.date-actions {
+    -fx-spacing: 8px;
+    -fx-padding: 8px 0 0 0;
+}
+
+.date-actions > .primary-button {
+    -fx-padding: 5px 12px 5px 12px;
+}
+
+.date-field {
+    -fx-alignment: center-left;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-text;
+    -fx-padding: 3px 6px 3px 6px;
+}
+
+.date-field:hover {
+    -fx-background-color: -og-hover;
+}
+
+.date-field:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.date-field:disabled {
+    -fx-opacity: 1;
+}
+
+/* The day that is chosen stands out here, and not today. */
+.date-popover .mini-month {
+    -fx-min-width: 232px;
+    -fx-pref-width: 232px;
+    -fx-padding: 0;
+}
+
+.date-popover .month-day:today {
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.date-popover .month-day:today > .day-number {
+    -fx-text-fill: -og-text;
+}
+
+.date-popover .month-day:current {
+    -fx-background-color: -og-accent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+}
+
+.date-popover .month-day:current > .day-number {
+    -fx-text-fill: -og-text-on-accent;
+}
+
+.date-popover .month-days:focus-visible .month-day:cursor:current {
+    -fx-border-color: -og-text;
+}

@@ -45,6 +45,7 @@ public final class MiniMonth extends VBox {
   private final Days days = new Days();
   private final ReadOnlyObjectWrapper<YearMonth> month = new ReadOnlyObjectWrapper<>(this, "month");
   private Consumer<LocalDate> onDay = day -> {};
+  private Consumer<LocalDate> onStep = day -> {};
   private LocalDate today;
   private DayOfWeek weekStart = DayOfWeek.MONDAY;
   private LocalDate current;
@@ -84,6 +85,16 @@ public final class MiniMonth extends VBox {
 
   public void setOnDay(Consumer<LocalDate> action) {
     onDay = action;
+  }
+
+  /** Sets what is told the day that the keyboard goes to, before it is asked for. */
+  public void setOnStep(Consumer<LocalDate> action) {
+    onStep = action;
+  }
+
+  /** The day that the keyboard is on. */
+  public LocalDate cursor() {
+    return cursor;
   }
 
   /** Changes the day that is marked as today, and the first day of the weeks. */
@@ -211,19 +222,24 @@ public final class MiniMonth extends VBox {
         return;
       }
       switch (event.getCode()) {
-        case LEFT -> move(cursor.minusDays(1));
-        case RIGHT -> move(cursor.plusDays(1));
-        case UP -> move(cursor.minusDays(7));
-        case DOWN -> move(cursor.plusDays(7));
-        case PAGE_UP -> move(cursor.minusMonths(1));
-        case PAGE_DOWN -> move(cursor.plusMonths(1));
-        case HOME -> move(today);
+        case LEFT -> step(cursor.minusDays(1));
+        case RIGHT -> step(cursor.plusDays(1));
+        case UP -> step(cursor.minusDays(7));
+        case DOWN -> step(cursor.plusDays(7));
+        case PAGE_UP -> step(cursor.minusMonths(1));
+        case PAGE_DOWN -> step(cursor.plusMonths(1));
+        case HOME -> step(today);
         case ENTER, SPACE -> onDay.accept(cursor);
         default -> {
           return;
         }
       }
       event.consume();
+    }
+
+    private void step(LocalDate day) {
+      move(day);
+      onStep.accept(day);
     }
 
     @Override

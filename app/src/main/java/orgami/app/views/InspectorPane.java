@@ -145,6 +145,17 @@ public final class InspectorPane extends StackPane {
     return model;
   }
 
+  /** Returns the field of a planned date, if the form is in sight. */
+  public Optional<Node> dateField(PlanningKeyword which) {
+    boolean inSight = model.isPresent() && getScene() != null;
+    for (Node node = this; node != null; node = node.getParent()) {
+      inSight &= node.isVisible();
+    }
+    return inSight
+        ? Optional.of(which == PlanningKeyword.DEADLINE ? form.deadline : form.scheduled)
+        : Optional.empty();
+  }
+
   /** Whether the form shows this entry and nothing else. */
   public boolean isShowing(EntryInfo entry) {
     return selected.size() == 1 && model.isPresent() && selected.getFirst().info() == entry;
@@ -365,8 +376,8 @@ public final class InspectorPane extends StackPane {
     private final ChoiceButton state = new ChoiceButton(messages.text("inspector.state"));
     private final ChoiceButton priority = new ChoiceButton(messages.text("inspector.priority"));
     private final Tags tags = new Tags();
-    private final Label scheduled = date(PlanningKeyword.SCHEDULED);
-    private final Label deadline = date(PlanningKeyword.DEADLINE);
+    private final Button scheduled = date(PlanningKeyword.SCHEDULED);
+    private final Button deadline = date(PlanningKeyword.DEADLINE);
     private final Label closed = value();
     private final Node closedRow = row(messages.text("inspector.closed"), closed);
     private final VBox properties = new VBox();
@@ -483,8 +494,8 @@ public final class InspectorPane extends StackPane {
         showProperties(entry, writable);
         addNote.setDisable(!writable);
       }
-      scheduled.setText(date(entry.scheduled()));
-      deadline.setText(date(entry.deadline()));
+      showDate(scheduled, "inspector.scheduled", entry.scheduled(), writable);
+      showDate(deadline, "inspector.deadline", entry.deadline(), writable);
       closed.setText(date(entry.closed()));
       visible(closedRow, entry.closed().isPresent());
       clocks.show(entry.clocks());
@@ -642,13 +653,22 @@ public final class InspectorPane extends StackPane {
       showSource.setText(messages.text(show ? "inspector.source.hide" : "inspector.source.show"));
     }
 
-    private Label date(PlanningKeyword which) {
-      Label label = value();
-      label.setOnMouseClicked(_ ->
-          model
-              .filter(InspectorPane.this::canEdit)
-              .ifPresent(_ -> run(entry -> dates.edit(entry, which, label))));
-      return label;
+    private Button date(PlanningKeyword which) {
+      Button button = new Button();
+      button.getStyleClass().add("date-field");
+      button.setMnemonicParsing(false);
+      button.setMaxWidth(Double.MAX_VALUE);
+      button.setOnAction(
+          _ -> run(entry -> dates.edit(List.of(entry), new DateEditor.Planned(which), button)));
+      return button;
+    }
+
+    private void showDate(Button button, String name, Optional<DateMark> mark, boolean writable) {
+      button.setText(date(mark));
+      button.setAccessibleText(
+          mark.map(DateMark::description)
+              .orElseGet(() -> messages.text(name) + ", " + messages.text("inspector.none")));
+      button.setDisable(!writable);
     }
 
     private String date(Optional<DateMark> mark) {

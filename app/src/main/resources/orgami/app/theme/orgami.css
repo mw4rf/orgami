@@ -1,5 +1,6 @@
 /*
- * The only stylesheet of orgami, over the one of JavaFX (Modena).
+ * The stylesheet of orgami, over the one of JavaFX (Modena). calendar.css and dates.css
+ * come after it.
  *
  * Tokens. JavaFX looks up colours only, so colours are variables, light first, dark in the media
  * query below, and nothing after the tokens contains a colour. The other tokens are scales to

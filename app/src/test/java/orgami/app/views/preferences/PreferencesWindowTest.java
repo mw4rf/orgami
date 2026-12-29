@@ -762,6 +762,8 @@ class PreferencesWindowTest {
         Stream.of(keys).filter(key -> key.isDigitKey() && !key.isKeypadKey()).toList();
     List<KeyCode> pool = new ArrayList<>(letters);
     pool.addAll(digits);
+    // There are more commands than letters and digits.
+    pool.addAll(Stream.of(keys).filter(KeyCode::isFunctionKey).toList());
     int next = 0;
     Set<String> chosen = new TreeSet<>();
     for (CommandId id : CommandId.values()) {

@@ -48,11 +48,12 @@ final class MenuBars {
             edit,
             menus.menu(
                 "menu.entry",
+                List.of(CommandId.MARK_DONE, CommandId.MARK_DONE_STOP_REPEATING),
                 List.of(
-                    CommandId.MARK_DONE,
-                    CommandId.MARK_DONE_STOP_REPEATING,
                     CommandId.SCHEDULE,
-                    CommandId.DEADLINE),
+                    CommandId.DEADLINE,
+                    CommandId.REMOVE_SCHEDULED,
+                    CommandId.REMOVE_DEADLINE),
                 List.of(
                     CommandId.TAGS,
                     CommandId.ADD_NOTE,

@@ -43,14 +43,12 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.HBox;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -83,6 +81,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.WriteBanners;
 import orgami.app.work.Background;
+import orgami.app.write.DateEditor;
 import orgami.app.write.Outcome;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
@@ -1284,33 +1283,28 @@ class ChangesTest {
     assertEquals(List.of(), fx(() -> window.banners().banners()));
   }
 
-  /** The editor itself comes with M5-T08. */
+  /** The popover itself is in {@link DatesTest}. */
   @Test
   void aDateOpensTheEditorOfDatesOnTheEntry() {
     open("* TODO A\nDEADLINE: <2024-03-04 Mon>\n", "");
     List<String> asked = new ArrayList<>();
     HeadlessFx.run(() ->
-        workbench.setDateEditor((entry, which, place) ->
+        workbench.setDateEditor((entries, target, place) ->
             asked.add(
-                entry.info().title() + " " + which + " " + place.getClass().getSimpleName())));
+                entries.getFirst().info().title()
+                    + " "
+                    + ((DateEditor.Planned) target).which()
+                    + " "
+                    + place.getClass().getSimpleName())));
     select("A");
-    HeadlessFx.click(
-        fx(() ->
-            all(scene.lookup(".inspector-form"))
-                .filter(node ->
-                    node instanceof HBox row
-                        && row.getChildren().getFirst() instanceof Label name
-                        && "Scheduled".equals(name.getText()))
-                .map(node -> ((HBox) node).getChildren().getLast())
-                .findFirst()
-                .orElseThrow()));
+    HeadlessFx.click(find(Button.class, "Scheduled, None"));
     HeadlessFx.click(
         fx(() ->
             list().lookupAll(".date-label").stream()
                 .filter(Node::isVisible)
                 .findFirst()
                 .orElseThrow()));
-    assertEquals(List.of("A SCHEDULED Label", "A DEADLINE DateLabel"), asked);
+    assertEquals(List.of("A SCHEDULED Button", "A DEADLINE DateLabel"), asked);
   }
 
   // --- Properties ------------------------------------------------------------

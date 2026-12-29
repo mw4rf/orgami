@@ -265,7 +265,7 @@ public final class ViewRows {
       return Optional.empty();
     }
     Optional<String> time = item.time().map(when -> words.time(when.start(), when.end()));
-    return Optional.of(
+    DateMark mark =
         mark(
             item.kind() == AgendaItem.Kind.CLOSED ? DateMark.Kind.CLOSED : DateMark.Kind.OTHER,
             key,
@@ -273,7 +273,19 @@ public final class ViewRows {
             item.time().map(when -> words.time(when.start(), Optional.empty())),
             time,
             DateMark.Tone.NORMAL,
-            shown));
+            shown);
+    boolean movable =
+        item.kind() == AgendaItem.Kind.TIMESTAMP || item.kind() == AgendaItem.Kind.RANGE;
+    int start = item.entry().entry().span().start();
+    return Optional.of(
+        movable
+            ? new DateMark(
+                mark.kind(),
+                mark.tone(),
+                mark.text(),
+                mark.description(),
+                Optional.of(new Span(item.span().start() - start, item.span().end() - start)))
+            : mark);
   }
 
   private static Optional<OrgTimestamp> planned(EntryInfo entry, PlanningKeyword keyword) {

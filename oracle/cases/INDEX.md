@@ -284,6 +284,24 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `schedule-lower-case-closed` | F05 | Setting a date removes a lower-case closed:. |
 | `schedule-change-keeps-delay` | F05 | Date given: a delay without repeater is kept. |
 | `schedule-change-both-cookies` | F05 | Date given: a repeater and a delay in the new timestamp are both written, and the old cookies go. |
+| `schedule-change-catch-up` | F05 | Date given: a repeater from the future on, and a delay in weeks, replace the old cookies. |
+| `schedule-give-cumulate-hour` | F05 | Date given: a repeater + and a delay, both in hours. |
+| `schedule-give-cumulate-day` | F05 | Date given: a repeater + and a delay, both in days. |
+| `schedule-give-cumulate-week` | F05 | Date given: a repeater + and a delay, both in weeks. |
+| `schedule-give-cumulate-month` | F05 | Date given: a repeater + and a delay, both in months. |
+| `schedule-give-cumulate-year` | F05 | Date given: a repeater + and a delay, both in years. |
+| `schedule-give-catch-up-hour` | F05 | Date given: a repeater ++ and a delay, both in hours. |
+| `schedule-give-catch-up-day` | F05 | Date given: a repeater ++ and a delay, both in days. |
+| `schedule-give-catch-up-month` | F05 | Date given: a repeater ++ and a delay, both in months. |
+| `schedule-give-catch-up-year` | F05 | Date given: a repeater ++ and a delay, both in years. |
+| `schedule-give-restart-hour` | F05 | Date given: a repeater .+ and a delay, both in hours. |
+| `schedule-give-restart-week` | F05 | Date given: a repeater .+ and a delay, both in weeks. |
+| `schedule-give-restart-month` | F05 | Date given: a repeater .+ and a delay, both in months. |
+| `schedule-give-restart-year` | F05 | Date given: a repeater .+ and a delay, both in years. |
+| `schedule-give-delay-hour` | F05 | Date given: a delay in hours, without repeater. |
+| `schedule-give-delay-week` | F05 | Date given: a delay in weeks, without repeater. |
+| `schedule-give-delay-month` | F05 | Date given: a delay in months, without repeater. |
+| `schedule-give-delay-year` | F05 | Date given: a delay in years, without repeater. |
 | `schedule-change-delay` | F05 | Date given: a delay in the new timestamp replaces the old repeater too. |
 | `schedule-change-delay-first` | F05 | Date given: cookies written delay first keep their order. |
 | `schedule-log-note-cancelled` | F05 | Date given: log = note, note cancelled: the date changes and nothing is recorded. |
@@ -321,6 +339,26 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `deadline-lower-case-remove-body` | F06 | Removing the date also deletes the items of the body, in either case, and joins the words around them. |
 | `deadline-change-keeps-warning-only` | F06 | Date given: a warning without repeater is kept. |
 | `deadline-startup-logredeadline` | F06 | Date given: #+STARTUP: logredeadline. |
+| `deadline-give-cumulate-hour` | F06 | Date given: a repeater + and a warning, both in hours. |
+| `deadline-give-cumulate-day` | F06 | Date given: a repeater + and a warning, both in days. |
+| `deadline-give-cumulate-week` | F06 | Date given: a repeater + and a warning, both in weeks. |
+| `deadline-give-cumulate-month` | F06 | Date given: a repeater + and a warning, both in months. |
+| `deadline-give-cumulate-year` | F06 | Date given: a repeater + and a warning, both in years. |
+| `deadline-give-catch-up-hour` | F06 | Date given: a repeater ++ and a warning, both in hours. |
+| `deadline-give-catch-up-day` | F06 | Date given: a repeater ++ and a warning, both in days. |
+| `deadline-give-catch-up-week` | F06 | Date given: a repeater ++ and a warning, both in weeks. |
+| `deadline-give-catch-up-month` | F06 | Date given: a repeater ++ and a warning, both in months. |
+| `deadline-give-catch-up-year` | F06 | Date given: a repeater ++ and a warning, both in years. |
+| `deadline-give-restart-hour` | F06 | Date given: a repeater .+ and a warning, both in hours. |
+| `deadline-give-restart-day` | F06 | Date given: a repeater .+ and a warning, both in days. |
+| `deadline-give-restart-week` | F06 | Date given: a repeater .+ and a warning, both in weeks. |
+| `deadline-give-restart-month` | F06 | Date given: a repeater .+ and a warning, both in months. |
+| `deadline-give-restart-year` | F06 | Date given: a repeater .+ and a warning, both in years. |
+| `deadline-give-warning-hour` | F06 | Date given: a warning in hours, without repeater. |
+| `deadline-give-warning-day` | F06 | Date given: a warning in days, without repeater. |
+| `deadline-give-warning-week` | F06 | Date given: a warning in weeks, without repeater. |
+| `deadline-give-warning-month` | F06 | Date given: a warning in months, without repeater. |
+| `deadline-give-warning-year` | F06 | Date given: a warning in years, without repeater. |
 | `move-crlf` | F07 | A CRLF file. |
 | `move-day-body` | F07 | A timestamp of the body moves in the same way; several days at once. |
 | `move-day-double-delay` | F07 | A cookie --2d is kept when the user moves the date. |

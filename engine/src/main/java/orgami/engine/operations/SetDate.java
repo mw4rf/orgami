@@ -96,6 +96,23 @@ public record SetDate(
     return DateRecord.finish(situation, plan, metadata, which, mode, heading, note);
   }
 
+  /**
+   * Returns whether the repeater and the delay of a timestamp both stay when another date is set
+   * without cookies. Org keeps those that it reads together only.
+   */
+  public static boolean keepsCookies(String old) {
+    return OrgTimestamp.parse(old)
+        .filter(DateStamp.class::isInstance)
+        .map(DateStamp.class::cast)
+        .flatMap(stamp ->
+            OrgTimestamp.parse("<2000-01-01 " + StampText.keptCookies(old).orElse("") + ">")
+                .filter(DateStamp.class::isInstance)
+                .map(DateStamp.class::cast)
+                .map(kept ->
+                    kept.repeater().equals(stamp.repeater()) && kept.delay().equals(stamp.delay())))
+        .orElse(true);
+  }
+
   /** Returns whether orgami and Org read every part of a timestamp; other text would be lost. */
   private static boolean isRead(String stamp) {
     return OrgTimestamp.parse(stamp)

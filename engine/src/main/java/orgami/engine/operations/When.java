@@ -26,8 +26,8 @@ public record When(OrgDate date, Optional<ClockTime> start, Optional<ClockTime> 
     return new When(date, Optional.empty(), Optional.empty());
   }
 
-  /** Returns why this cannot be written, if it cannot. */
-  Optional<Refusal> defect() {
+  /** Returns why no operation writes this, if so. */
+  public Optional<Refusal> defect() {
     if (date.toLocalDate().isEmpty()) {
       return Optional.of(Refusal.INVALID_DATE);
     }

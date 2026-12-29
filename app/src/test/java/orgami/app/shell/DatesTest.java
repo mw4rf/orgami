@@ -1,0 +1,893 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.robot.Robot;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ChoiceButton;
+import orgami.app.controls.DateTimePopover;
+import orgami.app.controls.NoteSheet;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Banner;
+import orgami.app.model.SidebarModel.Row;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.work.Background;
+import orgami.engine.operations.DateMove;
+import orgami.engine.operations.MoveTimestamp;
+import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.RemoveDate;
+import orgami.engine.operations.SetDate;
+import orgami.engine.operations.SetWarning;
+import orgami.engine.operations.When;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.orgcore.timestamp.ClockTime;
+import orgami.orgcore.timestamp.Delay;
+import orgami.orgcore.timestamp.Interval;
+import orgami.orgcore.timestamp.OrgDate;
+import orgami.orgcore.timestamp.Repeater;
+import orgami.orgcore.tree.PlanningKeyword;
+
+/** Dates changed in the popover, down to the bytes of the files (plan/FIDELITY.md F05 to F07). */
+@ExtendWith(HeadlessFx.class)
+class DatesTest {
+  private static final Path CASES = Path.of("..", "oracle", "cases");
+  private static final String ALL =
+      "\n[[view]]\nname = \"All\"\n[[view.block]]\nquery = \"done or not done\"\n";
+  private static final Pattern SETTINGS = Pattern.compile(":settings \"((?:[^\"\\\\]|\\\\.)*)\"");
+  private static final String TYPED = "Date and time, typed";
+
+  @TempDir private Path directory;
+  private TestWorkspace files;
+  private Messages messages = Messages.load(Language.ENGLISH);
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+  private Path file;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    files.clock = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
+    files.today = LocalDate.of(2024, 2, 29);
+  }
+
+  @AfterEach
+  void close() {
+    files.close();
+  }
+
+  // --- Support ---------------------------------------------------------------
+
+  private static <T> T fx(Callable<T> question) {
+    if (!Platform.isFxApplicationThread()) {
+      return HeadlessFx.call(question);
+    }
+    try {
+      return question.call();
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private void open(String text, String settings) {
+    file = files.write("a.org", text);
+    show(settings);
+  }
+
+  private void show(String settings) {
+    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              WindowState.DEFAULT);
+      workbench =
+          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+    });
+    HeadlessFx.show(window.stage(), 1000, 800);
+    scene = fx(() -> window.stage().getScene());
+    session.start();
+    var opened = TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+    assertInstanceOf(Ready.class, opened.phase());
+    HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+    chooseInSidebar("All");
+  }
+
+  private void chooseInSidebar(String label) {
+    HeadlessFx.click(
+        fx(() ->
+            scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.label().equals(label))
+                .findFirst()
+                .orElseThrow()));
+    HeadlessFx.waitUntil(
+        "list",
+        () ->
+            list().listProperty().get().size() > 0
+                && list().statusProperty().get() == AgendaListView.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private AgendaListView list() {
+    return workbench.list().list();
+  }
+
+  private void select(String title) {
+    HeadlessFx.run(() -> {
+      list().requestFocus();
+      assertTrue(list().select(row -> row.plainTitle().equals(title)));
+    });
+    HeadlessFx.waitUntil(
+        "inspector",
+        () ->
+            workbench
+                .inspector()
+                .model()
+                .filter(model -> model.entry().info().title().equals(title))
+                .isPresent());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private static Stream<Node> all(Node node) {
+    return node instanceof Parent parent
+        ? Stream.concat(
+            Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(DatesTest::all))
+        : Stream.of(node);
+  }
+
+  private <T extends Node> T find(Class<T> type, String accessibleText) {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(type::isInstance)
+            .map(type::cast)
+            .filter(node -> accessibleText.equals(node.getAccessibleText()))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no " + accessibleText)));
+  }
+
+  private Optional<DateTimePopover> popover() {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(DateTimePopover.class::isInstance)
+            .map(DateTimePopover.class::cast)
+            .findFirst());
+  }
+
+  private void awaitPopover() {
+    HeadlessFx.waitUntil("popover", () -> popover().isPresent());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private Button button(String key) {
+    return fx(() ->
+        all(popover().orElseThrow())
+            .filter(Button.class::isInstance)
+            .map(Button.class::cast)
+            .filter(node -> messages.text(key).equals(node.getText()))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no button " + key)));
+  }
+
+  private void choose(String name, String choice) {
+    ChoiceButton button = find(ChoiceButton.class, name);
+    HeadlessFx.run(() ->
+        button.getItems().stream()
+            .filter(item -> item.getText().equals(choice))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no choice " + choice))
+            .fire());
+  }
+
+  private void fill(String name, String text) {
+    TextField field = find(TextField.class, name);
+    HeadlessFx.run(() -> field.setText(text));
+  }
+
+  private void run(CommandId id) {
+    HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
+    HeadlessFx.run(window.commands().get(id)::run);
+  }
+
+  private void awaitFile(String text) {
+    HeadlessFx.waitUntil("file", () -> files.read(file).equals(text));
+  }
+
+  private static String text(String oracleCase, String name) {
+    try {
+      return Files.readString(CASES.resolve(oracleCase).resolve(name));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private String shownText(String styleClass) {
+    return fx(() ->
+        all(popover().orElseThrow())
+            .filter(node -> node.getStyleClass().contains(styleClass) && node.isVisible())
+            .map(node -> ((Label) node).getText())
+            .collect(Collectors.joining("|")));
+  }
+
+  private Node dateLabel() {
+    return fx(() ->
+        list().lookupAll(".date-label").stream().filter(Node::isVisible).findFirst().orElseThrow());
+  }
+
+  /**
+   * Makes the gestures, one after the other: {@code type}, {@code start}, {@code end}, {@code
+   * repeat} and {@code unit}, {@code warning} or {@code delay}, {@code keys}, {@code remove}.
+   */
+  private void gestures(String gestures) {
+    for (String gesture : gestures.split(";")) {
+      String[] parts = gesture.strip().split("=", 2);
+      String value = parts.length > 1 ? parts[1] : "";
+      switch (parts[0]) {
+        case "type" -> fill(TYPED, value);
+        case "time" -> choose("Time", value);
+        case "start" -> fill("Start time", value);
+        case "end" -> fill("End time", value);
+        case "repeat" ->
+            cookie(
+                "Repeat", "Number of units between repetitions", "Unit of the repetition", value);
+        case "warning" -> cookie("Warning", "Length of the warning", "Unit of the warning", value);
+        case "delay" -> cookie("Delay", "Length of the delay", "Unit of the delay", value);
+        case "keys" -> {
+          Node days = fx(() -> popover().orElseThrow().lookup(".month-days"));
+          HeadlessFx.run(days::requestFocus);
+          for (String key : value.split(" ")) {
+            HeadlessFx.type(KeyCode.valueOf(key));
+          }
+        }
+        default -> throw new IllegalArgumentException(gesture);
+      }
+    }
+  }
+
+  /** {@code From this date,2,weeks} or {@code Never}. */
+  private void cookie(String name, String amount, String unit, String value) {
+    String[] parts = value.split("/");
+    choose(name, parts[0]);
+    if (parts.length > 1) {
+      fill(amount, parts[1]);
+      choose(unit, parts[2]);
+    }
+  }
+
+  // --- The bytes that Emacs writes -------------------------------------------
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "schedule-add | type=2024-03-05",
+        "schedule-add-time | type=2024-03-05 9:30",
+        "schedule-add-range | type=2024-03-05 9:30-11:00",
+        "schedule-add-timestamp | type=2024-03-05 9:30; repeat=From this date/1/weeks",
+        "schedule-change-repeater | type=5; repeat=From the day it is done/3/days; delay=None",
+        "schedule-change-catch-up | type=5;"
+            + " repeat=From this date, in the future/2/weeks; delay=After the date/1/weeks",
+        "schedule-give-cumulate-hour | type=5 9:30; repeat=From this date/2/hours;"
+            + " delay=After the date/3/hours",
+        "schedule-give-delay-month | type=5; delay=After the date/3/months",
+        "deadline-give-catch-up-month | type=5; repeat=From this date, in the future/2/months;"
+            + " warning=Before the date/3/months",
+        "deadline-give-restart-year | type=5; repeat=From the day it is done/2/years;"
+            + " warning=Before the date/3/years",
+        "deadline-give-warning-week | type=5; warning=Before the date/3/weeks",
+        "schedule-change-both-cookies | type=5; repeat=From this date/1/weeks;"
+            + " delay=After the date/2/days",
+        "schedule-change-delay | type=5; delay=After the date/2/days; repeat=Never",
+        "schedule-change-keeps-repeater | type=2024-03-05",
+        "schedule-change-keeps-delay | type=2024-03-05; start=",
+        "schedule-change-date-only | type=2024-03-05; start=; end=",
+        "schedule-change-habit-repeater | type=2024-03-05",
+        "schedule-typed-keeps-time | type=2024-03-02",
+        "schedule-typed-duration | type=2024-03-05 23:00+2",
+        "schedule-log-note | type=2024-03-05",
+        "schedule-delay-prompt-replaces | delay=After the date/5/days",
+        "deadline-add | type=2024-03-05",
+        "deadline-change-keeps-warning | type=2024-03-05 9:00",
+        "deadline-log-note | type=2024-03-05",
+        "deadline-warning-prompt | warning=Before the date/4/days",
+      })
+  void theFileIsWhatEmacsWritesAndUndoGivesItsBytesBack(String name, String gestures) {
+    openCase(name);
+    run(name.startsWith("deadline") ? CommandId.DEADLINE : CommandId.SCHEDULE);
+    awaitPopover();
+    gestures(gestures);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    finishCase(name);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "schedule-remove, true",
+    "schedule-remove, false",
+    "deadline-remove, false",
+    "deadline-remove-log-note, false",
+  })
+  void aDateIsRemovedAsEmacsDoes(String name, boolean byCommand) {
+    openCase(name);
+    boolean deadline = name.startsWith("deadline");
+    if (byCommand) {
+      run(deadline ? CommandId.REMOVE_DEADLINE : CommandId.REMOVE_SCHEDULED);
+    } else {
+      run(deadline ? CommandId.DEADLINE : CommandId.SCHEDULE);
+      awaitPopover();
+      HeadlessFx.run(button("popover.date.remove")::fire);
+    }
+    finishCase(name);
+  }
+
+  /** A click on a date of the text, in the list of today. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "move-new-date-at-timestamp | type=2024-03-05; start=; end=",
+        "move-new-range-at-timestamp | type=2024-03-05 9:00-9:45",
+        "move-new-time-at-timestamp | type=2024-03-05 9:00",
+        "move-end-hour | end=13:30",
+        "move-day-range-both | keys=RIGHT RIGHT",
+      })
+  void aTimestampOfTheTextIsChangedWhereItIs(String name, String gestures) {
+    openCase(name);
+    chooseInSidebar("Today");
+    HeadlessFx.click(dateLabel());
+    awaitPopover();
+    assertEquals("Date in the text", shownText("date-popover-title"));
+    if (name.equals("move-day-range-both")) {
+      Snapshots.save("dates-range", scene);
+    }
+    gestures(gestures);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    finishCase(name);
+  }
+
+  private void openCase(String name) {
+    String definition = text(name, "case.el");
+    Matcher settings = SETTINGS.matcher(definition);
+    String text = settings.find() ? settings.group(1).replace("\\\"", "\"") : "";
+    open(text(name, "input.org"), text);
+    select("Walk");
+  }
+
+  /** Answers the question for a note, if the case has one, and undoes. */
+  private void finishCase(String name) {
+    String definition = text(name, "case.el");
+    int note = definition.indexOf(":note \"");
+    if (note >= 0) {
+      int start = note + ":note \"".length();
+      String typed = definition.substring(start, definition.indexOf('"', start));
+      HeadlessFx.waitUntil(
+          "sheet", () -> all(scene.getRoot()).anyMatch(NoteSheet.class::isInstance));
+      HeadlessFx.awaitLayout(scene);
+      HeadlessFx.run(() ->
+          all(scene.getRoot())
+              .filter(NoteSheet.class::isInstance)
+              .map(NoteSheet.class::cast)
+              .findFirst()
+              .orElseThrow()
+              .text()
+              .setText(typed));
+      HeadlessFx.typeShortcut(KeyCode.ENTER);
+    }
+    awaitFile(text(name, "expected.org"));
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+    run(CommandId.UNDO);
+    awaitFile(text(name, "input.org"));
+  }
+
+  // --- Several entries ---------------------------------------------------------
+
+  /** The time, like the repeater, is that of each entry, unless the user says otherwise. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "type=2024-03-05 | <2024-03-05 Tue +1w> | <2024-03-05 Tue> | <2024-03-05 Tue 10:00>"
+            + " | <2024-03-05 Tue 14:00-15:30 -2d>",
+        "type=2024-03-05 9:30 | <2024-03-05 Tue 09:30 +1w> | <2024-03-05 Tue 09:30>"
+            + " | <2024-03-05 Tue 09:30> | <2024-03-05 Tue 09:30 -2d>",
+        "time=At; start=9:30; end=11:00; type=2024-03-05"
+            + " | <2024-03-05 Tue 09:30-11:00 +1w> | <2024-03-05 Tue 09:30-11:00>"
+            + " | <2024-03-05 Tue 09:30-11:00> | <2024-03-05 Tue 09:30-11:00 -2d>",
+        "time=No time; type=2024-03-05 | <2024-03-05 Tue +1w> | <2024-03-05 Tue>"
+            + " | <2024-03-05 Tue> | <2024-03-05 Tue -2d>",
+      })
+  void severalEntriesGetTheSameDate(String gestures, String a, String b, String c, String d) {
+    open(
+        "* TODO A\nSCHEDULED: <2024-03-01 Fri +1w>\n* TODO B\n* TODO C\n"
+            + "SCHEDULED: <2024-03-02 Sat 10:00>\n* TODO D\n"
+            + "SCHEDULED: <2024-03-02 Sat 14:00-15:30 -2d>\n",
+        "");
+    selectAll();
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals("4 selected entries", shownText("date-popover-about"));
+    assertEquals("As each has it", fx(() -> find(ChoiceButton.class, "Time").getText()));
+    if (gestures.equals("type=2024-03-05")) {
+      Snapshots.save("dates-several", scene);
+    }
+    gestures(gestures);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile(
+        "* TODO A\nSCHEDULED: %s\n* TODO B\nSCHEDULED: %s\n* TODO C\nSCHEDULED: %s\n"
+                .formatted(a, b, c)
+            + "* TODO D\nSCHEDULED: %s\n".formatted(d));
+  }
+
+  /** An empty field is not the choice of no time. */
+  @Test
+  void theTimeOfSeveralEntriesIsNotRemovedByAnEmptyField() {
+    open("* TODO A\nSCHEDULED: <2024-03-01 Fri 10:00>\n* TODO B\n", "");
+    selectAll();
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    gestures("time=At");
+    assertEquals(messages.text("popover.date.problem.no-start"), shownText("date-reading"));
+    assertTrue(button("popover.date.set").isDisabled());
+    // What is typed and taken back leaves the choice that was there.
+    gestures("time=As each has it; type=9:00; type=");
+    assertEquals("As each has it", fx(() -> find(ChoiceButton.class, "Time").getText()));
+  }
+
+  @Test
+  void aDateIsRemovedFromTheEntriesThatHaveIt() {
+    open("* TODO A\nSCHEDULED: <2024-03-01 Fri>\n* TODO B\n", "");
+    selectAll();
+    run(CommandId.REMOVE_SCHEDULED);
+    awaitFile("* TODO A\n* TODO B\n");
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+    HeadlessFx.waitUntil(
+        "nothing left", () -> window.commands().get(CommandId.REMOVE_SCHEDULED).disabled().get());
+  }
+
+  private void selectAll() {
+    HeadlessFx.run(list()::requestFocus);
+    HeadlessFx.type(KeyCode.DOWN);
+    HeadlessFx.typeShortcut(KeyCode.A);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  // --- Keyboard, focus and what is not possible ----------------------------------
+
+  private static final String SIMPLE = "* TODO A\nSCHEDULED: <2024-03-01 Fri>\n";
+
+  @Test
+  void whatIsNotUnderstoodIsExplainedAndNotSet() {
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    gestures("type=2024-02-30");
+    HeadlessFx.type(KeyCode.ENTER);
+    assertTrue(popover().isPresent());
+    assertEquals(
+        messages.text("popover.date.problem.no-such-day", "2024-02-30"), shownText("date-reading"));
+    gestures("type=; end=9:00");
+    assertEquals(messages.text("popover.date.problem.end-alone"), shownText("date-reading"));
+    gestures("end=; repeat=From this date/0/days");
+    assertEquals(messages.text("popover.date.problem.number"), shownText("date-reading"));
+    HeadlessFx.run(button("popover.date.set")::fire);
+    assertTrue(popover().isPresent());
+    assertEquals(SIMPLE, files.read(file));
+  }
+
+  @Test
+  void escapeAndAPressBesideCloseWithoutChangeAndGiveTheFocusBack() {
+    open(SIMPLE, "");
+    select("A");
+    Node owner = fx(() -> scene.getFocusOwner());
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertSame(find(TextField.class, TYPED), fx(() -> scene.getFocusOwner()));
+    assertTrue(fx(() -> window.commands().get(CommandId.MARK_DONE).disabled().get()));
+    gestures("type=+3d");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertTrue(popover().isEmpty());
+    assertSame(owner, fx(() -> scene.getFocusOwner()));
+
+    // In the inspector, with the keyboard.
+    Button field =
+        fx(() -> (Button) workbench.inspector().dateField(PlanningKeyword.SCHEDULED).orElseThrow());
+    HeadlessFx.run(field::requestFocus);
+    HeadlessFx.type(KeyCode.SPACE);
+    awaitPopover();
+    HeadlessFx.click(fx(() -> scene.lookup(".sidebar-row")));
+    assertTrue(popover().isEmpty());
+    assertSame(field, fx(() -> scene.getFocusOwner()));
+    assertEquals(SIMPLE, files.read(file));
+  }
+
+  @Test
+  void theMonthIsUsedWithTheKeyboardAlone() {
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    // Backwards from the first field to the last button, and on again.
+    typeBackTab();
+    assertSame(button("popover.date.cancel"), fx(() -> scene.getFocusOwner()));
+    HeadlessFx.type(KeyCode.TAB);
+    assertSame(find(TextField.class, TYPED), fx(() -> scene.getFocusOwner()));
+    gestures("keys=DOWN RIGHT ENTER");
+    awaitFile("* TODO A\nSCHEDULED: <2024-03-09 Sat>\n");
+  }
+
+  private static void typeBackTab() {
+    HeadlessFx.run(() -> {
+      Robot robot = new Robot();
+      robot.keyPress(KeyCode.SHIFT);
+      robot.keyType(KeyCode.TAB);
+      robot.keyRelease(KeyCode.SHIFT);
+    });
+  }
+
+  /** On the way to a time there is a day, which must not stay. */
+  @Test
+  void aTimeTypedLetterByLetterLeavesTheDay() {
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    for (String text : List.of("1", "14", "14:", "14:0", "14:00")) {
+      fill(TYPED, text);
+    }
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitFile("* TODO A\nSCHEDULED: <2024-03-01 Fri 14:00>\n");
+  }
+
+  @Test
+  void whatOrgHasNoCommandForIsNotOffered() {
+    String text = "* TODO A\nSCHEDULED: <2024-03-01 Fri .+2d/4d>\n";
+    open(text, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(
+        List.of("From this date", "From this date, in the future", "From the day it is done"),
+        fx(() ->
+            find(ChoiceButton.class, "Repeat").getItems().stream()
+                .map(item -> item.getText())
+                .toList()));
+    assertTrue(shownText("date-remark").contains("4 days"));
+    gestures("type=5; delay=After the date/2/days");
+    HeadlessFx.run(button("popover.date.set")::fire);
+    assertTrue(popover().isPresent());
+    assertTrue(
+        shownText("date-remark").contains(messages.text("popover.date.remark.delay-not-written")));
+    assertEquals(text, files.read(file));
+  }
+
+  /** What Org drops from the old date is told before, and the file is what Emacs writes. */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {
+        "schedule-change-first-delay",
+        "schedule-change-cookies-apart",
+        "schedule-change-habit-delay"
+      })
+  void aDelayThatOrgDropsIsToldBefore(String name) {
+    openCase(name);
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertFalse(shownText("date-remark").contains(COOKIE_LOST));
+    gestures("type=2024-03-05");
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(shownText("date-remark").contains(COOKIE_LOST));
+    HeadlessFx.run(button("popover.date.set")::fire);
+    finishCase(name);
+  }
+
+  private static final String COOKIE_LOST =
+      Messages.load(Language.ENGLISH).text("popover.date.remark.cookie-lost");
+
+  @Test
+  void aRangeThatBecomesOneDayIsToldBefore() {
+    open("* TODO A\nSCHEDULED: <2024-03-01 Fri>--<2024-03-03 Sun>\n", "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    gestures("type=5");
+    assertEquals(messages.text("popover.date.remark.range-lost"), shownText("date-remark"));
+  }
+
+  @Test
+  void aReadOnlyFileSaysWhyAndOpensNothing() throws IOException {
+    file = files.write("a.org", SIMPLE);
+    assertTrue(file.toFile().setWritable(false));
+    try {
+      show("");
+      select("A");
+      run(CommandId.SCHEDULE);
+      HeadlessFx.waitUntil("banner", () -> !window.banners().banners().isEmpty());
+      Banner banner = fx(() -> window.banners().banners().getFirst());
+      assertEquals(
+          messages.text("write.reason.read-only") + " " + messages.text("read-only.protected"),
+          banner.text());
+      assertTrue(popover().isEmpty());
+      HeadlessFx.click(dateLabel());
+      assertTrue(popover().isEmpty());
+    } finally {
+      assertTrue(file.toFile().setWritable(true));
+    }
+  }
+
+  // --- From a sheet ---------------------------------------------------------------
+
+  /** As the capture sheet will: the sheet keeps the keyboard, but lets the popover have it. */
+  @Test
+  void aSheetOpensThePopoverAndGetsTheFocusBack() {
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.ADD_NOTE);
+    HeadlessFx.waitUntil("sheet", () -> window.sheets().openProperty().get());
+    HeadlessFx.awaitLayout(scene);
+    NoteSheet sheet =
+        fx(() ->
+            all(scene.getRoot())
+                .filter(NoteSheet.class::isInstance)
+                .map(NoteSheet.class::cast)
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.run(() -> {
+      sheet.text().setText("Rain.");
+      sheet.text().requestFocus();
+    });
+    List<DateTimePopover.Answer> answers = new ArrayList<>();
+
+    openFrom(sheet, answers);
+    Snapshots.save("dates-sheet", scene);
+    TextField typed = find(TextField.class, TYPED);
+    assertSame(typed, fx(() -> scene.getFocusOwner()));
+    HeadlessFx.type(KeyCode.DIGIT5);
+    assertEquals("5", fx(typed::getText));
+    HeadlessFx.type(KeyCode.TAB);
+    assertTrue(popover().isPresent());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertInSheet(sheet);
+    assertEquals(List.of(), answers);
+
+    openFrom(sheet, answers);
+    HeadlessFx.click(fx(() -> popover().orElseThrow()));
+    assertInSheet(sheet);
+    assertEquals(List.of(), answers);
+
+    openFrom(sheet, answers);
+    gestures("type=2024-03-05 9:30");
+    HeadlessFx.type(KeyCode.ENTER);
+    assertInSheet(sheet);
+    assertEquals(
+        List.of(
+            PlannedDate.of(
+                new When(
+                    OrgDate.of(LocalDate.of(2024, 3, 5)),
+                    Optional.of(new ClockTime(9, 30)),
+                    Optional.empty()))),
+        answers.stream()
+            .map(answer -> ((DateTimePopover.Chosen) answer).draft().planned())
+            .toList());
+    assertEquals(SIMPLE, files.read(file));
+  }
+
+  private void openFrom(NoteSheet sheet, List<DateTimePopover.Answer> answers) {
+    LocalDate today = files.today;
+    HeadlessFx.run(() ->
+        new DateTimePopover(
+                messages,
+                window.overlay(),
+                today,
+                DayOfWeek.MONDAY,
+                DateTimePopover.Request.forNewEntry(
+                    DateTimePopover.Kind.DEADLINE, "New entry", Optional.empty(), today),
+                answers::add)
+            .open(sheet.text()));
+    awaitPopover();
+  }
+
+  /** The sheet is there as before: only the popover has gone. */
+  private void assertInSheet(NoteSheet sheet) {
+    assertTrue(popover().isEmpty());
+    assertTrue(fx(() -> window.sheets().openProperty().get()));
+    assertSame(sheet.text(), fx(() -> scene.getFocusOwner()));
+    assertEquals("Rain.", fx(() -> sheet.text().getText()));
+  }
+
+  // --- Nothing of the operations is left out --------------------------------------
+
+  /**
+   * Returns the fields of the popover that make a part of an operation, by their names. A new
+   * argument of an operation does not compile here until it is taken up, with its field or with the
+   * reason why it has none.
+   */
+  private static Stream<String> fields(Object part) {
+    return switch (part) {
+      // Which date it is comes from where the popover was opened, the note from its own sheet.
+      case SetDate(var _, When when, var repeater, var warning, var _) ->
+          Stream.of(fields(when), fields(repeater.orElseThrow()), fields(warning.orElseThrow()))
+              .flatMap(names -> names);
+      case PlannedDate(When when, var repeater, var delay) ->
+          Stream.of(fields(when), fields(repeater.orElseThrow()), fields(delay.orElseThrow()))
+              .flatMap(names -> names);
+      case RemoveDate(var _, var _) -> Stream.of("Remove Date");
+      case SetWarning(var _, int _) -> Stream.of("Length of the delay");
+      // The place and the text of a timestamp come from the row.
+      case MoveTimestamp(int _, String _, DateMove move) -> fields(move);
+      case DateMove move ->
+          switch (move) {
+            case DateMove.ByDays(int _) -> Stream.of(TYPED);
+            case DateMove.ByMinutes(int _) -> Stream.of("Start time", "End time");
+            case DateMove.Until(var _) -> Stream.of("End time");
+            case DateMove.To(When when) -> fields(when);
+          };
+      case When(var _, var _, var _) -> Stream.of(TYPED, "Start time", "End time");
+      // Absent: the limit of a habit, which is kept but not offered; no case shows Org given one.
+      case Repeater(var _, Interval interval, var _) ->
+          Stream.concat(
+              Stream.of("Repeat"),
+              fields(interval)
+                  .map(name ->
+                      name.equals("amount")
+                          ? "Number of units between repetitions"
+                          : "Unit of the repetition"));
+      // Absent: "the first date only" (--2d), which Org loses beside a repeater.
+      case Delay(boolean _, Interval interval) ->
+          Stream.concat(
+              Stream.of("Delay"),
+              fields(interval)
+                  .map(
+                      name -> name.equals("amount") ? "Length of the delay" : "Unit of the delay"));
+      case Interval(int _, Interval.Unit _) -> Stream.of("amount", "unit");
+      default -> throw new AssertionError(part.getClass().getSimpleName());
+    };
+  }
+
+  @Test
+  void everyArgumentOfTheOperationsHasItsField() {
+    Interval week = new Interval(1, Interval.Unit.WEEK);
+    When when = When.day(OrgDate.of(LocalDate.of(2024, 3, 5)));
+    var repeater = Optional.of(new Repeater(Repeater.Kind.CUMULATE, week, Optional.empty()));
+    var delay = Optional.of(new Delay(false, week));
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    // In a new date there is neither, so the numbers show only once they are asked for.
+    gestures("repeat=From this date/1/days; delay=After the date/1/days");
+    HeadlessFx.awaitLayout(scene);
+    List<String> shown =
+        fx(() ->
+            all(popover().orElseThrow())
+                .filter(node -> node.isVisible() && !node.isDisabled())
+                .flatMap(node ->
+                    Stream.of(
+                        String.valueOf(node.getAccessibleText()),
+                        node instanceof Button button ? String.valueOf(button.getText()) : ""))
+                .toList());
+    Stream.of(
+            new SetDate(PlanningKeyword.SCHEDULED, when, repeater, delay, new NoteInput.Unasked()),
+            new RemoveDate(PlanningKeyword.SCHEDULED, new NoteInput.Unasked()),
+            new SetWarning(PlanningKeyword.SCHEDULED, 1),
+            new MoveTimestamp(0, "", new DateMove.To(when)),
+            new DateMove.ByDays(1),
+            new DateMove.ByMinutes(1),
+            new PlannedDate(when, repeater, delay))
+        .flatMap(DatesTest::fields)
+        .forEach(name -> assertTrue(shown.contains(name), name));
+    assertEquals(
+        1 + Repeater.Kind.values().length,
+        fx(() -> find(ChoiceButton.class, "Repeat").getItems().size()));
+    for (String unit : List.of("Unit of the repetition", "Unit of the delay")) {
+      assertEquals(
+          Interval.Unit.values().length,
+          fx(() -> find(ChoiceButton.class, unit).getItems().size()));
+    }
+  }
+
+  // --- What it looks like --------------------------------------------------------
+
+  private static final String GARDEN =
+      """
+      * Garden
+      ** TODO [#A] Water the café plants before the holidays :garden:
+      SCHEDULED: <2024-03-01 Fri 09:30-11:00 +1w -2d> DEADLINE: <2024-03-04 Mon>
+      ** TODO Prune the roses
+      SCHEDULED: <2024-03-02 Sat .+2d/4d>
+      """;
+
+  @ParameterizedTest
+  @EnumSource
+  void snapshots(Language language) {
+    messages = Messages.load(language);
+    String suffix = language.name().toLowerCase(Locale.ROOT);
+    open(GARDEN, "");
+    select("Water the café plants before the holidays");
+    HeadlessFx.click(dateLabel());
+    awaitPopover();
+    Snapshots.save("dates-row-" + suffix, scene);
+    TextField typed = find(TextField.class, messages.text("popover.date.typed"));
+    HeadlessFx.run(() -> typed.setText("2024-02-30"));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("dates-invalid-" + suffix, scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    Snapshots.save("dates-full-" + suffix, scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    run(CommandId.DEADLINE);
+    awaitPopover();
+    Snapshots.save("dates-inspector-" + suffix, scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    select("Prune the roses");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    Snapshots.save("dates-habit-" + suffix, scene);
+  }
+}

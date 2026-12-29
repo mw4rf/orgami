@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -56,6 +57,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
+import orgami.orgcore.tree.PlanningKeyword;
 import orgami.store.FileSnapshot;
 
 /**
@@ -160,7 +162,7 @@ public final class Workbench {
     this.state = session.stateProperty().get();
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
-    this.actions = new EntryActions(window, session.writer(), background, messages);
+    this.actions = new EntryActions(window, session.writer(), background, messages, state);
     this.captures =
         new CaptureActions(window, session.writer(), background, messages, surroundings());
     RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
@@ -247,6 +249,8 @@ public final class Workbench {
             .available()
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
+    implementDates(commands);
+
     commands.on(
         CommandId.CAPTURE, () -> captures.start(false), actions.available().and(ready), noFolder);
     commands.on(
@@ -270,6 +274,36 @@ public final class Workbench {
     go(new File(entry.file().path()));
     outline.reveal(entry.entry().span().start());
     focusContent();
+  }
+
+  private void implementDates(Commands commands) {
+    BooleanBinding any =
+        actions
+            .available()
+            .and(Bindings.createBooleanBinding(() -> !selected.get().isEmpty(), selected));
+    String noEntry = messages.text("palette.reason.no-entries");
+    String noDate = messages.text("palette.reason.no-date");
+    for (PlanningKeyword which : List.of(PlanningKeyword.SCHEDULED, PlanningKeyword.DEADLINE)) {
+      boolean deadline = which == PlanningKeyword.DEADLINE;
+      commands.on(
+          deadline ? CommandId.DEADLINE : CommandId.SCHEDULE,
+          () -> actions.editDate(selected.get(), which, shownList()),
+          any,
+          noEntry);
+      commands.on(
+          deadline ? CommandId.REMOVE_DEADLINE : CommandId.REMOVE_SCHEDULED,
+          () -> actions.removeDate(selected.get(), which),
+          actions
+              .available()
+              .and(
+                  Bindings.createBooleanBinding(
+                      () ->
+                          selected.get().stream()
+                              .anyMatch(
+                                  entry -> EntryDates.hasDate(new SelectedEntry(entry), which)),
+                      selected)),
+          noDate);
+    }
   }
 
   /** The list of the views, with the rows that the user has selected in it. */
@@ -342,7 +376,7 @@ public final class Workbench {
     return actions.inspector();
   }
 
-  /** Sets what opens when the user wants to change a date; nothing does before. */
+  /** Sets what opens when the user wants to change a date, in place of the popover. */
   public void setDateEditor(DateEditor editor) {
     actions.setDateEditor(editor);
   }

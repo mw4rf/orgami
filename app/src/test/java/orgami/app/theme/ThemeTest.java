@@ -41,7 +41,9 @@ class ThemeTest {
 
     assertTrue(end > 0);
     assertFalse(COLOR.matcher(css.substring(end)).find(), "a colour after the tokens");
-    assertFalse(COLOR.matcher(stylesheet("capture.css")).find(), "a colour in capture.css");
+    for (String name : List.of("calendar.css", "capture.css", "dates.css")) {
+      assertFalse(COLOR.matcher(stylesheet(name)).find(), name + " has a colour without a token");
+    }
   }
 
   /** A colour of the light appearance that the dark one forgets would be unreadable there. */
@@ -101,7 +103,7 @@ class ThemeTest {
       Theme.apply(scene, InterfacePreferences.DEFAULTS);
       scene.getRoot().applyCss();
       assertEquals(ColorScheme.LIGHT, scene.getPreferences().getColorScheme());
-      assertEquals(5, scene.getStylesheets().size());
+      assertEquals(6, scene.getStylesheets().size());
       assertFalse(scene.getRoot().getStyleClass().contains("compact"));
     });
   }

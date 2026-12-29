@@ -72,10 +72,12 @@ public final class SheetPane extends StackPane {
     sheets.getFirst().requestFocus();
   }
 
-  /** The keyboard stays in the sheet. */
+  /** The keyboard stays in the sheet, or in the popover of one of its fields. */
   private void keepFocus(Node now) {
     Node sheet = sheets.getFirst();
-    for (Node node = now; node != null; node = node.getParent()) {
+    for (Node node = now;
+        node != null;
+        node = node instanceof DateTimePopover popover ? popover.place() : node.getParent()) {
       if (node == sheet) {
         return;
       }

@@ -9,6 +9,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.css.CssMetaData;
+import javafx.css.PseudoClass;
 import javafx.css.Styleable;
 import javafx.css.StyleableProperty;
 import javafx.css.StyleablePropertyFactory;
@@ -36,6 +37,8 @@ import orgami.app.model.Selection;
  * -og-group-height}, {@code -og-block-height} and {@code -og-body-height}.
  */
 public final class AgendaListView extends Control {
+  private static final PseudoClass LEAD = PseudoClass.getPseudoClass("lead");
+
   private static final StyleablePropertyFactory<AgendaListView> FACTORY =
       new StyleablePropertyFactory<>(Control.getClassCssMetaData());
 
@@ -207,6 +210,13 @@ public final class AgendaListView extends Control {
   /** While an intent is handled: the part of a row that it comes from, to show a menu there. */
   public Optional<Node> intentSource() {
     return source;
+  }
+
+  /** Returns the row that the keyboard is on, if it is in sight. */
+  public Optional<Node> leadRow() {
+    return lookupAll(".entry-row").stream()
+        .filter(row -> row.isVisible() && row.getPseudoClassStates().contains(LEAD))
+        .findFirst();
   }
 
   Messages messages() {

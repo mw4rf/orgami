@@ -33,6 +33,8 @@ class CommandsTest {
     for (Command command : commands.all()) {
       assertTrue(command.disabled().get(), command.id().action());
       if (command.id() == CommandId.MARK_DONE_STOP_REPEATING
+          || command.id() == CommandId.REMOVE_SCHEDULED
+          || command.id() == CommandId.REMOVE_DEADLINE
           || command.id() == CommandId.ADD_NOTE
           || command.id() == CommandId.CLOCK_IN
           || command.id() == CommandId.CLOCK_OUT

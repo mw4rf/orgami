@@ -27,6 +27,8 @@ public enum CommandId {
   MARK_DONE_STOP_REPEATING(""),
   SCHEDULE("Cmd-Shift-S"),
   DEADLINE("Cmd-Shift-D"),
+  REMOVE_SCHEDULED(""),
+  REMOVE_DEADLINE(""),
   ADD_NOTE(""),
   CAPTURE_HERE("Cmd-Shift-N"),
   CLOCK_IN(""),

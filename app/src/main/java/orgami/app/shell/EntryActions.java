@@ -40,6 +40,7 @@ import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.settings.KeywordSequence;
 import orgami.engine.settings.TodoKeywords;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.DiarySexp;
@@ -57,10 +58,17 @@ final class EntryActions {
   private final Messages messages;
   private final WriteBanners banners;
   private final InspectorPane inspector;
-  private DateEditor dates = DateEditor.NONE;
+  private final EntryDates popover;
+  private DateEditor dates;
+  private SessionState state;
   private Consumer<Outcome.Finished> overriding;
 
-  EntryActions(MainWindow window, Writer writer, Background background, Messages messages) {
+  EntryActions(
+      MainWindow window,
+      Writer writer,
+      Background background,
+      Messages messages,
+      SessionState state) {
     this.window = window;
     this.writer = writer;
     this.messages = messages;
@@ -71,7 +79,10 @@ final class EntryActions {
             background,
             messages,
             this::submit,
-            (entry, which, place) -> dates.edit(entry, which, place));
+            (entries, target, place) -> dates.edit(entries, target, place));
+    this.state = state;
+    this.popover = new EntryDates(window, messages, () -> this.state, this::submit);
+    this.dates = popover;
     writer.setPrompt(
         new Prompt() {
           @Override
@@ -123,10 +134,11 @@ final class EntryActions {
 
   /** Whether the window can take a change now: not while it asks for something. */
   BooleanBinding available() {
-    return window.sheets().openProperty().not();
+    return window.sheets().openProperty().not().and(popover.openProperty().not());
   }
 
   void inspect(List<SelectedEntry> entries, SessionState state) {
+    this.state = state;
     inspector.show(entries, state);
   }
 
@@ -157,16 +169,62 @@ final class EntryActions {
       case RowIntent.ChooseState(EntryRow row) ->
           list.intentSource().ifPresent(place -> chooseState(row.entry(), place));
       case RowIntent.ChangeDate(EntryRow row, DateMark.Kind kind) -> {
-        SelectedEntry entry = new SelectedEntry(row.entry());
         Node place = list.intentSource().orElse(list);
-        switch (kind) {
-          case SCHEDULED -> dates.edit(entry, PlanningKeyword.SCHEDULED, place);
-          case DEADLINE -> dates.edit(entry, PlanningKeyword.DEADLINE, place);
-          case CLOSED, OTHER -> {}
-        }
+        target(row, kind).ifPresent(target -> editDate(List.of(row.entry()), target, place));
       }
       // There is no page of one entry yet; a list sorts itself.
       case RowIntent.Open _, RowIntent.Sort _ -> {}
+    }
+  }
+
+  /** Returns what a date of a row stands for; nothing if it is only a record. */
+  private static Optional<DateEditor.Target> target(EntryRow row, DateMark.Kind kind) {
+    return switch (kind) {
+      case SCHEDULED -> Optional.of(new DateEditor.Planned(PlanningKeyword.SCHEDULED));
+      case DEADLINE -> Optional.of(new DateEditor.Planned(PlanningKeyword.DEADLINE));
+      case CLOSED -> Optional.empty();
+      case OTHER ->
+          row.date(kind)
+              .flatMap(DateMark::stamp)
+              .map(stamp -> {
+                EntryInfo entry = row.entry();
+                int start = entry.entry().span().start();
+                Span place = new Span(start + stamp.start(), start + stamp.end());
+                return new DateEditor.Timestamp(
+                    stamp.start(), entry.file().document().source().text(place));
+              });
+    };
+  }
+
+  /**
+   * Opens the editor of a date of some entries. A single one that is in the inspector may have a
+   * change on its way, or a title that is typed and not committed.
+   */
+  void editDate(List<EntryInfo> entries, DateEditor.Target target, Node place) {
+    if (entries.size() == 1 && inspector.isShowing(entries.getFirst())) {
+      inspector.whenSettled(entry -> dates.edit(List.of(entry), target, place));
+    } else {
+      dates.edit(entries.stream().map(SelectedEntry::new).toList(), target, place);
+    }
+  }
+
+  /** Opens the editor of a planned date in the inspector, else on the row where the keyboard is. */
+  void editDate(List<EntryInfo> entries, PlanningKeyword which, AgendaListView list) {
+    Node place =
+        Optional.of(entries)
+            .filter(one -> one.size() == 1 && inspector.isShowing(one.getFirst()))
+            .flatMap(_ -> inspector.dateField(which))
+            .or(list::leadRow)
+            .orElse(list);
+    editDate(entries, new DateEditor.Planned(which), place);
+  }
+
+  /** Removes a planned date from the entries that have it. */
+  void removeDate(List<EntryInfo> entries, PlanningKeyword which) {
+    if (entries.size() == 1 && inspector.isShowing(entries.getFirst())) {
+      inspector.whenSettled(entry -> popover.remove(List.of(entry), which));
+    } else {
+      popover.remove(entries.stream().map(SelectedEntry::new).toList(), which);
     }
   }
 

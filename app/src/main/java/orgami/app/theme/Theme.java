@@ -27,7 +27,8 @@ public final class Theme {
           "/orgami/app/theme/calendar.css",
           "/orgami/app/theme/months.css",
           "/orgami/app/theme/capture.css",
-          "/orgami/app/theme/clock.css");
+          "/orgami/app/theme/clock.css",
+          "/orgami/app/theme/dates.css");
 
   private Theme() {}
 
