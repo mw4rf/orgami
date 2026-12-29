@@ -19,6 +19,8 @@ import javafx.stage.Stage;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke;
 import orgami.app.editor.KeyStroke.Modifier;
+import orgami.app.editor.org.OrgMode;
+import orgami.app.editor.org.OrgSample;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
@@ -28,7 +30,7 @@ import orgami.app.testing.Snapshots;
 import orgami.engine.preferences.EditorPreferences.Keymap;
 
 /**
- * An editor with its key layer in a headless window, used by every row of a table.
+ * An editor with its key layer in a scene, used by every row of a table.
  *
  * <p>In the texts, {@code |} is the caret and {@code «} the other end of the selection. In the
  * keys, a character is itself, {@code <C-x>} is with Control, {@code <M-x>} with Option, {@code
@@ -88,10 +90,15 @@ final class KeysDriver {
     });
   }
 
+  /** An editor of Org text, with its styles and folds, as the application sets it up. */
+  static KeysDriver org(Keymap keymap) {
+    KeysDriver driver = new KeysDriver(keymap);
+    HeadlessFx.run(() -> OrgMode.install(driver.layer, OrgSample.SETTINGS));
+    return driver;
+  }
+
   /** Starts again on a text, with an empty clipboard and a profile that remembers nothing. */
   void start(String marked) {
-    // The windows are closed after each test.
-    HeadlessFx.show((Stage) HeadlessFx.call(scene::getWindow), 700, 600);
     HeadlessFx.run(() -> {
       layer.use(keymap == Keymap.MACOS ? Keymap.VIM : Keymap.MACOS);
       layer.use(keymap);
@@ -102,7 +109,7 @@ final class KeysDriver {
       load(marked);
       left.clear();
     });
-    HeadlessFx.awaitLayout(scene);
+    layOut();
   }
 
   private void load(String marked) {
@@ -114,6 +121,21 @@ final class KeysDriver {
     int anchor = marked.replace("|", "").indexOf('«');
     TextPoint at = document.pointAt(Math.max(0, caret));
     editor.select(anchor < 0 ? at : document.pointAt(anchor), at);
+  }
+
+  /**
+   * Without a pulse: windows are closed after each test, and to show one again for a row is slow.
+   */
+  private void layOut() {
+    HeadlessFx.run(() -> {
+      scene.getRoot().applyCss();
+      scene.getRoot().layout();
+    });
+  }
+
+  /** Shows the window again, for an image. */
+  void show() {
+    HeadlessFx.show((Stage) HeadlessFx.call(scene::getWindow), 700, 600);
   }
 
   /** The text with the caret and the other end of the selection. */
@@ -181,7 +203,7 @@ final class KeysDriver {
         }
       }
     });
-    HeadlessFx.awaitLayout(scene);
+    layOut();
   }
 
   private void named(String name) {

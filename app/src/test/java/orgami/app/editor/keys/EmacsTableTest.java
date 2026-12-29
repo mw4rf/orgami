@@ -113,6 +113,8 @@ class EmacsTableTest {
         of("a|bc", "<C-x><C-g>z", "az|bc"),
         of("a|bc", "<C-x><Esc>z", "az|bc"),
         of("a|bc", "z<C-x>u", "a|bc"),
+        // Saves, as the test of :w says; the text stays
+        of("a|bc", "z<C-x><C-s>", "az|bc"),
         // Undo
         of("|one two", "<M-d><C-k><C-/>", "| two"),
         of("|one two", "<M-d><C-k><C-/><C-_>", "|one two"),

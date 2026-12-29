@@ -2,6 +2,7 @@ package orgami.app.editor.org;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import orgami.app.editor.EditorAction;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.org.OrgText.Fold;
@@ -86,8 +87,10 @@ final class OrgFolds {
    * What Tab does: {@link #cycle}, and elsewhere what it did before.
    *
    * @param otherwise the action that the key had
+   * @param whileSelected whether to fold also when something is selected
    */
-  record Cycle(OrgFolds folds, Optional<EditorAction> otherwise) implements EditorAction {
+  record Cycle(OrgFolds folds, Optional<EditorAction> otherwise, BooleanSupplier whileSelected)
+      implements EditorAction {
     @Override
     public String id() {
       return "cycle-fold";
@@ -95,7 +98,8 @@ final class OrgFolds {
 
     @Override
     public boolean perform(EditorControl editor) {
-      if (editor.selection().isEmpty() && folds.cycle(editor.selection().caret().line())) {
+      if ((editor.selection().isEmpty() || whileSelected.getAsBoolean())
+          && folds.cycle(editor.selection().caret().line())) {
         return true;
       }
       return otherwise.map(action -> action.perform(editor)).orElse(false);

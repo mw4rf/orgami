@@ -1,10 +1,12 @@
 package orgami.app.editor.org;
 
+import java.util.Optional;
 import java.util.function.Function;
 import javafx.scene.input.KeyCode;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke;
 import orgami.app.editor.KeyTable;
+import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
@@ -30,8 +32,8 @@ public final class OrgMode {
   }
 
   /**
-   * Installs it for the life of an editor, once. The drawers of the text are folded now and each
-   * time a text is loaded.
+   * Installs it for the life of an editor without a key layer, once. The drawers of the text are
+   * folded now and each time a text is loaded.
    *
    * @param settings gives the settings in force, of which the task keywords count, from a document
    *     that has the lines of the text that declare keywords and nothing else. For a whole file it
@@ -40,11 +42,31 @@ public final class OrgMode {
    */
   public static OrgMode install(EditorControl editor, Function<Document, Settings> settings) {
     OrgMode mode = new OrgMode(editor, settings);
-    editor.document().addListener(mode::follow);
-    editor.setStyler(mode.text);
     editor.setKeys(mode.keys(editor.keys()));
-    mode.folds.foldDrawers();
+    mode.start();
     return mode;
+  }
+
+  /**
+   * Installs it for the life of an editor that has a key layer, once: the one call that the
+   * application needs after making the layer. Tab folds in every profile and mode, whichever the
+   * layer takes later, and does what the profile does elsewhere.
+   *
+   * @param settings as in {@link #install(EditorControl, Function)}
+   */
+  public static OrgMode install(KeyLayer layer, Function<Document, Settings> settings) {
+    OrgMode mode = new OrgMode(layer.editor(), settings);
+    // In the visual modes of Vim there is always something selected, and Tab replaces nothing.
+    layer.bind(
+        TAB, new OrgFolds.Cycle(mode.folds, Optional.empty(), () -> layer.mode().isVisual()));
+    mode.start();
+    return mode;
+  }
+
+  private void start() {
+    editor.document().addListener(this::follow);
+    editor.setStyler(text);
+    folds.foldDrawers();
   }
 
   /** Takes the settings from elsewhere: other preferences, or a part of another file. */
@@ -55,11 +77,11 @@ public final class OrgMode {
 
   /**
    * Returns a key map in which Tab opens and folds on a headline and on the first line of a drawer
-   * or a block, and does what it did elsewhere. Whoever gives the editor other keys passes them
-   * through this first.
+   * or a block, and does what it did elsewhere. For an editor without a key layer: whoever gives it
+   * other keys passes them through this first.
    */
   public KeyTable keys(KeyTable table) {
-    return table.with(TAB, new OrgFolds.Cycle(folds, table.action(TAB)));
+    return table.with(TAB, new OrgFolds.Cycle(folds, table.action(TAB), () -> false));
   }
 
   private void follow(TextChange change) {

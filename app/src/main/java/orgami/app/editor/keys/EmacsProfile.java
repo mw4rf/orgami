@@ -155,6 +155,8 @@ final class EmacsProfile extends Profile {
         exchangePointAndMark();
       } else if (stroke.equals(KeyStroke.of(KeyCode.U))) {
         undo();
+      } else if (stroke.equals(KeyStroke.of(KeyCode.S, CONTROL))) {
+        layer.save();
       }
       return true;
     }

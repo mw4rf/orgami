@@ -221,7 +221,12 @@ final class VimProfile extends Profile {
       boolean forward = selection.anchor().compareTo(selection.caret()) < 0;
       anchor = forward ? selection.anchor() : text.before(selection.anchor());
       cursor = forward ? text.before(selection.caret()) : selection.caret();
-      enter(KeyMode.VISUAL);
+      // A fold that closes over a selection of lines leaves a shorter one, still of lines.
+      boolean lines =
+          mode == KeyMode.VISUAL_LINE
+              && selection.start().column() == 0
+              && selection.end().equals(document.endOf(selection.end().line()));
+      enter(lines ? KeyMode.VISUAL_LINE : KeyMode.VISUAL);
     }
   }
 

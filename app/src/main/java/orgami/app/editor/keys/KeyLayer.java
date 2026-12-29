@@ -86,6 +86,10 @@ public final class KeyLayer {
     };
   }
 
+  public EditorControl editor() {
+    return editor;
+  }
+
   /** Takes the profile of the preferences, at once. The text and the undo history stay. */
   public void use(Keymap wanted) {
     if (wanted == keymap) {
@@ -122,7 +126,7 @@ public final class KeyLayer {
     refresh();
   }
 
-  /** What {@code :w} does. */
+  /** What {@code :w} does in Vim, and C-x C-s in Emacs. */
   public void setOnSave(Runnable action) {
     save = action;
   }
@@ -145,10 +149,6 @@ public final class KeyLayer {
   }
 
   // For the profiles
-
-  EditorControl editor() {
-    return editor;
-  }
 
   Messages messages() {
     return messages;

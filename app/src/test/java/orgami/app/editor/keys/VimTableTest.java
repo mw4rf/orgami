@@ -24,11 +24,16 @@ class VimTableTest {
   private static final String LINES = "one\n|two\nthree\nfour\nfive\n";
   private static final String PARAGRAPHS = "a\nb\n\n\nc\nd\n\ne\n";
 
+  private static final String SUBTREE = "|* a\nx\n** b\ny\n* c\n";
+  private static final String DRAWER = "* a\n|:NOTES:\nx\n:END:\ny\n";
+
   private static KeysDriver driver;
+  private static KeysDriver org;
 
   @BeforeAll
   static void open() {
     driver = new KeysDriver(Keymap.VIM);
+    org = KeysDriver.org(Keymap.VIM);
   }
 
   static Stream<Row> motions() {
@@ -330,6 +335,32 @@ class VimTableTest {
         // The keys of macOS with Command
         of("one |two", "<D-Left>", "|one two"),
         of("|ab", "yl<D-v>", "a|ab"));
+  }
+
+  /** Org text, where Tab folds a subtree and drawers are folded from the start. */
+  static Stream<Row> folded() {
+    return Row.table(
+        of(SUBTREE, "<Tab>dd", "|* c\n"),
+        of(SUBTREE, "<Tab>Vd", "|* c\n"),
+        of(SUBTREE, "<Tab>ddp", "* c\n|* a\nx\n** b\ny\n"),
+        of(SUBTREE, "dd", "|x\n** b\ny\n* c\n"),
+        of(SUBTREE, "<Tab>j", "* a\nx\n** b\ny\n|* c\n"),
+        of(DRAWER, "dd", "* a\n|y\n"),
+        of(DRAWER, "<Tab>dd", "* a\n|x\n:END:\ny\n"),
+        of(DRAWER, "k2dd", "|y\n"),
+        of(DRAWER, "oz<Esc>", "* a\n:NOTES:\nx\n:END:\n|z\ny\n"));
+  }
+
+  /** One {@code u} brings the hidden lines back with the one that hid them. */
+  @ParameterizedTest
+  @MethodSource("folded")
+  void doesOnFoldedText(Row row) {
+    Assumptions.assumeTrue(KeysDriver.isMac());
+    org.start(row.before());
+    org.keys(row.keys());
+    assertEquals(row.after(), org.state());
+    org.keys(row.keys().endsWith("ddp") ? "uu" : "u");
+    assertEquals(row.before().replace("|", ""), org.text());
   }
 
   @ParameterizedTest

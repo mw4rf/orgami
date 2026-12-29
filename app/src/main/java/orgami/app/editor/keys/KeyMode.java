@@ -20,7 +20,7 @@ public enum KeyMode {
     return message;
   }
 
-  boolean isVisual() {
+  public boolean isVisual() {
     return this == VISUAL || this == VISUAL_LINE;
   }
 }

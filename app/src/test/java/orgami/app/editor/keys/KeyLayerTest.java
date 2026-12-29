@@ -397,6 +397,18 @@ class KeyLayerTest {
     assertEquals("|one", driver.state());
   }
 
+  @Test
+  void controlXControlSaves() {
+    KeysDriver driver = start(Keymap.EMACS, "|one");
+    int[] saved = {0};
+    driver.run(() -> driver.layer.setOnSave(() -> saved[0]++));
+    driver.keys("<C-x><C-s>");
+    assertEquals(1, saved[0]);
+    assertEquals("", driver.shown(), "not a search");
+    driver.keys("<C-x><C-g><C-s><C-g>");
+    assertEquals(1, saved[0]);
+  }
+
   // Input methods
 
   @Test
@@ -572,6 +584,7 @@ class KeyLayerTest {
   @Test
   void imagesForReview() {
     KeysDriver driver = start(Keymap.EMACS, "|A line to search.\n\nAnother line.\n");
+    driver.show();
     driver.keys("<C-s>line<C-s>");
     Snapshots.save("editor-search", driver.scene);
 
