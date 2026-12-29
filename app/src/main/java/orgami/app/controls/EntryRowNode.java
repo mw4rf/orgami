@@ -10,6 +10,7 @@ import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
@@ -25,9 +26,11 @@ final class EntryRowNode extends ListLine {
   private static final PseudoClass LEAD = PseudoClass.getPseudoClass("lead");
   private static final PseudoClass HIGHEST = PseudoClass.getPseudoClass("highest");
   private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
+  private static final PseudoClass LINK = PseudoClass.getPseudoClass("link");
   private static final PseudoClass NUMBER = PseudoClass.getPseudoClass("number");
   private static final PseudoClass HEADING = PseudoClass.getPseudoClass("heading");
   private static final double TAG_GAP = 4;
+  private static final double WIDEST_TOOLTIP = 480;
 
   /** Part of the room of a title that its tags may take when both do not fit. */
   private static final double TAG_SHARE = 0.4;
@@ -44,7 +47,7 @@ final class EntryRowNode extends ListLine {
   private final List<TagPill> tags = new ArrayList<>();
   private final TagPill moreTags = new TagPill();
   private final Label category = new Label();
-  private final List<Label> cells = new ArrayList<>();
+  private final List<CellLabel> cells = new ArrayList<>();
 
   /** Where the dates share one place, the first of these that the row has is shown. */
   private static final List<DateMark.Kind> DATES =
@@ -60,6 +63,27 @@ final class EntryRowNode extends ListLine {
   private RowLayout layout;
   private int index;
   private boolean selected;
+
+  /** The value of a property. Its tooltip has what the column may be too narrow for. */
+  private static final class CellLabel extends Label {
+    private final Tooltip whole = new Tooltip();
+
+    CellLabel() {
+      getStyleClass().add("row-cell");
+      whole.setWrapText(true);
+      whole.setMaxWidth(WIDEST_TOOLTIP);
+    }
+
+    void show(Optional<CellText> value) {
+      setText(value.map(CellText::text).orElse(""));
+      String full = value.map(CellText::full).orElse("");
+      whole.setText(full);
+      setTooltip(full.isEmpty() ? null : whole);
+      pseudoClassStateChanged(INVALID, value.filter(CellText::invalid).isPresent());
+      pseudoClassStateChanged(NUMBER, value.filter(CellText::number).isPresent());
+      pseudoClassStateChanged(LINK, value.filter(CellText::link).isPresent());
+    }
+  }
 
   EntryRowNode(Messages messages) {
     super("entry-row");
@@ -123,18 +147,14 @@ final class EntryRowNode extends ListLine {
     }
     category.setText(row.category().orElse(""));
     for (int i = cells.size(); i < row.cells().size(); i++) {
-      Label cell = new Label();
-      cell.getStyleClass().add("row-cell");
+      CellLabel cell = new CellLabel();
       cells.add(cell);
       getChildren().add(cell);
     }
     for (int i = 0; i < cells.size(); i++) {
-      Optional<CellText> value =
-          i < row.cells().size() ? Optional.of(row.cells().get(i)) : Optional.empty();
-      Label cell = cells.get(i);
-      cell.setText(value.map(CellText::text).orElse(""));
-      cell.pseudoClassStateChanged(INVALID, value.filter(CellText::invalid).isPresent());
-      cell.pseudoClassStateChanged(NUMBER, value.filter(CellText::number).isPresent());
+      cells
+          .get(i)
+          .show(i < row.cells().size() ? Optional.of(row.cells().get(i)) : Optional.empty());
     }
     row.dates().forEach(mark -> dates.get(mark.kind()).show(mark));
     setAccessibleText(row.description());

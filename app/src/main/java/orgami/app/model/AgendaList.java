@@ -6,6 +6,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EntryRow;
@@ -28,6 +29,7 @@ public final class AgendaList {
 
   private final int rows;
   private final List<Boolean> columns;
+  private final List<Integer> columnLengths;
   private final int longestCategory;
   private final int longestDate;
   private final Set<DateMark.Kind> dates = EnumSet.noneOf(DateMark.Kind.class);
@@ -40,6 +42,7 @@ public final class AgendaList {
     int title = -1;
     int rowCount = 0;
     List<Boolean> numbers = new ArrayList<>();
+    List<Integer> lengths = new ArrayList<>();
     int category = 0;
     int date = 0;
     boolean anyPriority = false;
@@ -51,30 +54,42 @@ public final class AgendaList {
             boolean number = block.columns().get(c).number();
             if (c == numbers.size()) {
               numbers.add(number);
+              lengths.add(0);
             } else {
               numbers.set(c, numbers.get(c) && number);
             }
+            lengths.set(c, Math.max(lengths.get(c), block.columns().get(c).label().length()));
           }
         }
-        case GroupTitle _ -> title = i;
+        case GroupTitle group -> {
+          title = i;
+          group.total().ifPresent(total -> widen(lengths, group.column(), total));
+        }
         case EntryRow row -> {
           rowCount++;
           category = Math.max(category, row.category().map(String::length).orElse(0));
           anyPriority |= row.priority().isPresent();
           row.keyword().ifPresent(keywords::add);
+          for (int c = 0; c < row.cells().size(); c++) {
+            lengths.set(c, Math.max(lengths.get(c), row.cells().get(c).text().length()));
+          }
           for (DateMark mark : row.dates()) {
             dates.add(mark.kind());
             date = Math.max(date, mark.text().length());
           }
         }
         // They belong to the block, not to its last group.
-        case ListItem.TotalRow _, ListItem.Notice _, ListItem.FileText _, ListItem.BodyLine _ ->
-            title = -1;
+        case ListItem.TotalRow total -> {
+          title = -1;
+          widen(lengths, total.column(), total.value());
+        }
+        case ListItem.Notice _, ListItem.FileText _, ListItem.BodyLine _ -> title = -1;
       }
       titles[i] = title;
     }
     this.rows = rowCount;
     this.columns = List.copyOf(numbers);
+    this.columnLengths = List.copyOf(lengths);
     this.longestCategory = category;
     this.longestDate = date;
     this.priorities = anyPriority;
@@ -90,11 +105,17 @@ public final class AgendaList {
     Arrays.fill(titles, -1);
     this.rows = (int) this.items.stream().filter(EntryRow.class::isInstance).count();
     this.columns = measures.columns;
+    this.columnLengths = measures.columnLengths;
     this.longestCategory = measures.longestCategory;
     this.longestDate = measures.longestDate;
     this.dates.addAll(measures.dates);
     this.keywords.addAll(measures.keywords);
     this.priorities = measures.priorities;
+  }
+
+  /** A total stands in the column that it adds up; it is bold, which takes some more room. */
+  private static void widen(List<Integer> lengths, OptionalInt column, String total) {
+    column.ifPresent(c -> lengths.set(c, Math.max(lengths.get(c), total.length() + 1)));
   }
 
   public List<ListItem> items() {
@@ -177,6 +198,11 @@ public final class AgendaList {
   /** For each column that some block has, whether it holds numbers only. */
   public List<Boolean> numberColumns() {
     return columns;
+  }
+
+  /** For each of these columns, the number of characters of its longest value, or of its name. */
+  public List<Integer> columnLengths() {
+    return columnLengths;
   }
 
   /** Returns the number of characters of the longest category shown, 0 if there is none. */

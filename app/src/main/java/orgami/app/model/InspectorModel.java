@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.KeywordMark;
@@ -50,7 +51,8 @@ import orgami.store.ReadOnlyReason;
  * @param ownTags in order
  * @param offeredTags what to choose from: the persistent tags of the preferences, then those of the
  *     file
- * @param properties those of the entry, in order, without its identifier
+ * @param properties those of the entry, in order, without its identifier, then those that it
+ *     inherits
  * @param addable properties that the preferences declare and the entry does not have
  * @param log the changes and notes that the entry keeps, in text order
  * @param clocks the time spent on it
@@ -84,6 +86,13 @@ public record InspectorModel(
   private static final int MAX_PRIORITIES = 64;
 
   /**
+   * What Org looks for in the entries above whatever the preferences say, and the operations too.
+   * The category is shown apart.
+   */
+  private static final List<String> INHERITED_BY_ORG =
+      List.of("ARCHIVE", "CLOCK_INTO_DRAWER", "COOKIE_DATA", "LOGGING", "LOG_INTO_DRAWER");
+
+  /**
    * A priority.
    *
    * @param text what the cookie has between {@code [#} and {@code ]}
@@ -96,6 +105,9 @@ public record InspectorModel(
    *
    * @param key as in the file, or as in the preferences if the entry does not have it
    * @param valid whether the value matches its type
+   * @param readOnly whether orgami leaves its value alone: the preferences say so, or it is an
+   *     identifier that something else has given
+   * @param origin where the value comes from, in words, if it is not of the entry itself
    */
   public record Property(
       String key,
@@ -103,7 +115,13 @@ public record InspectorModel(
       String value,
       PropertyDefinition definition,
       boolean valid,
-      boolean readOnly) {
+      boolean readOnly,
+      Optional<String> origin) {
+    /** Returns the same property with a value of the entry itself, which matches its type. */
+    public Property with(String text) {
+      return new Property(key, label, text, definition, true, readOnly, Optional.empty());
+    }
+
     /** Describes the type only. */
     @Override
     public String toString() {
@@ -146,6 +164,7 @@ public record InspectorModel(
     ViewRows rows = new ViewRows(session.preferences(), messages, session.today());
     DateWords words = new DateWords(messages, session.today());
     Map<String, String> spelling = spelling(entry);
+    Map<String, Property> inherited = inherited(entry, spelling.keySet(), session, messages);
     return new InspectorModel(
         selected,
         Optional.ofNullable(session.content().files().get(selected.path()))
@@ -163,12 +182,15 @@ public record InspectorModel(
         rows.date(entry, DateMark.Kind.SCHEDULED),
         rows.date(entry, DateMark.Kind.DEADLINE),
         rows.date(entry, DateMark.Kind.CLOSED),
-        spelling.entrySet().stream()
-            .filter(named -> !named.getKey().equals(IDENTIFIER))
-            .map(named -> property(entry, named.getValue()))
+        Stream.concat(
+                spelling.entrySet().stream()
+                    .filter(named -> !named.getKey().equals(IDENTIFIER))
+                    .map(named -> property(entry, named.getValue())),
+                inherited.values().stream())
             .toList(),
         session.preferences().properties().stream()
             .filter(declared -> !spelling.containsKey(Settings.propertyKey(declared.key())))
+            .filter(declared -> !inherited.containsKey(Settings.propertyKey(declared.key())))
             .filter(declared -> !Settings.propertyKey(declared.key()).equals(IDENTIFIER))
             .map(declared -> property(entry, declared.key()))
             .toList(),
@@ -233,17 +255,69 @@ public record InspectorModel(
     return names;
   }
 
-  private static Property property(EntryInfo entry, String key) {
+  /** The values that the entry has from above, by the form of their names in upper case. */
+  private static Map<String, Property> inherited(
+      EntryInfo entry, Set<String> own, SessionState session, Messages messages) {
+    Map<String, Property> found = new LinkedHashMap<>();
+    Stream.concat(
+            session.preferences().properties().stream()
+                .filter(TypedProperty::inherit)
+                .map(TypedProperty::key),
+            INHERITED_BY_ORG.stream())
+        .filter(key -> !own.contains(Settings.propertyKey(key)))
+        .filter(key -> !Settings.propertyKey(key).equals(IDENTIFIER))
+        .forEach(key ->
+            entry
+                .inheritedProperty(key)
+                .filter(value -> !value.text().isBlank())
+                .ifPresent(value ->
+                    found.putIfAbsent(
+                        Settings.propertyKey(key),
+                        property(
+                            entry,
+                            key,
+                            value.text(),
+                            Optional.of(origin(entry, key, value, messages))))));
+    return found;
+  }
+
+  private static String origin(
+      EntryInfo entry, String key, PropertyValue value, Messages messages) {
+    // A value made of additions only has no holder: it is from the nearest entry that adds to it.
+    return value
+        .holder()
+        .or(() ->
+            Stream.iterate(entry.parent(), Optional::isPresent, above -> above.get().parent())
+                .flatMap(Optional::stream)
+                .filter(above -> above.ownProperty(key).isPresent())
+                .findFirst())
+        .map(holder -> {
+          String title = TitleRuns.plain(TitleRuns.of(holder));
+          return messages.text(
+              "property.from", title.isEmpty() ? messages.text("list.untitled") : title);
+        })
+        .orElseGet(() -> messages.text("property.from-file"));
+  }
+
+  /** Reads a property of an entry; its value is empty if the entry itself does not have it. */
+  public static Property property(EntryInfo entry, String key) {
+    return property(
+        entry, key, entry.ownProperty(key).map(PropertyValue::text).orElse(""), Optional.empty());
+  }
+
+  private static Property property(
+      EntryInfo entry, String key, String value, Optional<String> origin) {
     PropertyDefinition definition = PropertyDefinition.of(entry, key);
     Optional<TypedProperty> declared = entry.file().settings().property(key);
-    String value = entry.ownProperty(key).map(PropertyValue::text).orElse("");
     return new Property(
         key,
         declared.map(TypedProperty::label).orElse(key),
         value,
         definition,
-        definition.parse(value).isPresent(),
-        declared.map(TypedProperty::readOnly).orElse(false));
+        value.isEmpty() || definition.parse(value).isPresent(),
+        declared.map(TypedProperty::readOnly).orElse(false)
+            || definition.type() == TypedProperty.Type.UUID,
+        origin);
   }
 
   // --- The log ---------------------------------------------------------------

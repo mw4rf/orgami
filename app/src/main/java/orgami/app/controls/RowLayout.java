@@ -52,6 +52,11 @@ record RowLayout(
   /** What is kept for a title and its tags, in sizes of the text. */
   static final double MIN_TITLE = 15;
 
+  /** The bounds of a column of the view, in sizes of the text. */
+  static final double MIN_COLUMN = 3;
+
+  static final double MAX_COLUMN = 14;
+
   /**
    * Computes the layout.
    *
@@ -67,9 +72,10 @@ record RowLayout(
     // From the longest text, as measuring every one would take too long; a longer one is cut.
     double dateWidth = Math.min(9.2, 1.7 + 0.56 * list.longestDate()) * em;
     double categoryWidth = Math.min(9.5, 0.62 * list.longestCategory()) * em;
-    List<Double> widths =
-        new ArrayList<>(
-            list.numberColumns().stream().map(number -> (number ? 5.5 : 9) * em).toList());
+    List<Double> widths = new ArrayList<>();
+    for (int length : list.columnLengths()) {
+      widths.add(Math.clamp(0.5 + 0.54 * length, MIN_COLUMN, MAX_COLUMN) * em);
+    }
     Set<DateMark.Kind> dates = list.dates();
     boolean scheduled = dates.contains(DateMark.Kind.SCHEDULED);
     boolean deadline = dates.contains(DateMark.Kind.DEADLINE);

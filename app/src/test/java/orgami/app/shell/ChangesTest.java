@@ -1395,7 +1395,8 @@ class ChangesTest {
     openDemo(1000);
     select(DEMO_TITLE);
     assertEquals(
-        List.of("BILL_TIME", "PELIKAN_BILLING_LABEL", "PELIKAN_BILLING_DESCRIPTION"),
+        List.of(
+            "BILL_TIME", "PELIKAN_BILLING_LABEL", "PELIKAN_BILLING_DESCRIPTION", "PELIKAN_CASE_ID"),
         model().properties().stream().map(InspectorModel.Property::key).toList());
 
     type("Hours", "half an hour");

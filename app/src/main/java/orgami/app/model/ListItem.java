@@ -2,6 +2,7 @@ package orgami.app.model;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.theme.Tint;
@@ -39,8 +40,10 @@ public sealed interface ListItem {
    * @param rows how many entries the group has
    * @param count that number in words
    * @param total what the group adds up to, if its block adds something up
+   * @param column the place, among the columns of the block, of the one that is added up
    */
-  record GroupTitle(int block, String name, int rows, String count, Optional<String> total)
+  record GroupTitle(
+      int block, String name, int rows, String count, Optional<String> total, OptionalInt column)
       implements ListItem {
     @Override
     public String toString() {
@@ -125,7 +128,7 @@ public sealed interface ListItem {
               dates.stream().map(DateMark::description),
               tags.stream().map(TagMark::name),
               category.stream(),
-              cells.stream().map(CellText::text),
+              cells.stream().map(CellText::description),
               branch.stream().map(Branch::description))
           .flatMap(texts -> texts)
           .filter(text -> !text.isEmpty())
@@ -181,8 +184,10 @@ public sealed interface ListItem {
    * The total of a block.
    *
    * @param notice what the total leaves out; may be empty
+   * @param column the place, among the columns of the block, of the one that is added up
    */
-  record TotalRow(int block, String label, String value, String notice) implements ListItem {
+  record TotalRow(int block, String label, String value, String notice, OptionalInt column)
+      implements ListItem {
     @Override
     public String toString() {
       return "TotalRow[" + block + "]";
@@ -230,10 +235,18 @@ public sealed interface ListItem {
   /**
    * The value of a property.
    *
-   * @param text empty if there is none
+   * @param text what the column shows of it; empty if there is none
+   * @param full all of it, with a notice if there is one
+   * @param description the same with the name of the property, for a screen reader
    * @param invalid whether it does not match the type of the property
+   * @param link whether it is an address
    */
-  record CellText(String text, boolean number, boolean invalid) {
+  record CellText(
+      String text, String full, String description, boolean number, boolean invalid, boolean link) {
+    static CellText none(boolean number) {
+      return new CellText("", "", "", number, false, false);
+    }
+
     @Override
     public String toString() {
       return "CellText[length=" + text.length() + ", invalid=" + invalid + "]";

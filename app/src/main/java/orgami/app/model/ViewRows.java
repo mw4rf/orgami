@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.IntStream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.Branch;
@@ -49,6 +51,7 @@ public final class ViewRows {
   private final LocalDate today;
   private final DateWords words;
   private final DayOfWeek weekStart;
+  private final PropertyWords properties;
 
   public ViewRows(Preferences preferences, Messages messages, LocalDate today) {
     this.tagColors = preferences.tags().colors();
@@ -57,6 +60,7 @@ public final class ViewRows {
     this.today = today;
     this.words = new DateWords(messages, today);
     this.weekStart = preferences.agenda().weekStart();
+    this.properties = new PropertyWords(messages, words);
   }
 
   /** Returns the lines of a result. Not on the JavaFX Application Thread. */
@@ -88,6 +92,7 @@ public final class ViewRows {
       items.add(new Notice(number, Notice.Kind.EMPTY, messages.text("list.block.empty")));
     }
     boolean byCategory = isByCategory(block);
+    OptionalInt added = added(block);
     for (ViewResult.Group group : block.groups()) {
       if (!(group.key() instanceof GroupKey.Everything)) {
         items.add(
@@ -96,10 +101,11 @@ public final class ViewRows {
                 name(group.key(), block),
                 group.rows().size(),
                 messages.count("count.entries", group.rows().size()),
-                group.total().map(this::text)));
+                group.total().map(properties::text),
+                added));
       }
       for (ViewResult.Row row : group.rows()) {
-        items.add(row(row, columns, group.key(), !byCategory));
+        items.add(row(row, block.columns(), columns, group.key(), !byCategory));
       }
     }
     block
@@ -109,8 +115,9 @@ public final class ViewRows {
                 new TotalRow(
                     number,
                     messages.text("list.total", BlockReport.label(sum, messages)),
-                    text(sum.total()),
-                    leftOut(sum.total()))));
+                    properties.text(sum.total()),
+                    leftOut(sum.total()),
+                    added)));
   }
 
   /** Returns the row of an entry in the hierarchy of its file. */
@@ -126,16 +133,15 @@ public final class ViewRows {
   // --- Rows ------------------------------------------------------------------
 
   private EntryRow row(
-      ViewResult.Row row, List<Column> columns, GroupKey group, boolean withCategory) {
+      ViewResult.Row row,
+      List<ViewResult.Column> shown,
+      List<Column> columns,
+      GroupKey group,
+      boolean withCategory) {
     EntryInfo entry = row.entry();
     List<CellText> cells = new ArrayList<>();
     for (int i = 0; i < columns.size(); i++) {
-      ViewResult.Cell cell = row.cells().get(i);
-      cells.add(
-          new CellText(
-              cell.value().map(this::text).orElse(cell.text().orElse("")),
-              columns.get(i).number(),
-              cell.isInvalid()));
+      cells.add(properties.cell(shown.get(i), columns.get(i), row.cells().get(i)));
     }
     return row(
         entry,
@@ -379,7 +385,7 @@ public final class ViewRows {
       case GroupKey.Everything _ -> "";
       case GroupKey.Day(LocalDate day) -> words.title(day);
       case GroupKey.Month(var month) -> words.month(month);
-      case GroupKey.Value(TypedValue value) -> text(value);
+      case GroupKey.Value(TypedValue value) -> properties.text(value);
       case GroupKey.Named(String name) -> name;
       case GroupKey.InFile(var path) -> path.getFileName().toString();
       case GroupKey.Under(EntryInfo parent) -> TitleRuns.plain(TitleRuns.of(parent));
@@ -411,16 +417,15 @@ public final class ViewRows {
     return new Column(column.key(), column.label(), column.type().isSummable());
   }
 
-  private String text(TypedValue value) {
-    return switch (value) {
-      case TypedValue.Decimal decimal -> messages.decimal(decimal.format());
-      case TypedValue.Date(LocalDate date) -> words.relative(date);
-      default -> value.format();
-    };
-  }
-
-  private String text(Total total) {
-    return messages.decimal(total.format());
+  /** Returns the column whose values the block adds up, if it shows them. */
+  private static OptionalInt added(ViewResult.Block block) {
+    return IntStream.range(0, block.columns().size())
+        .filter(i ->
+            block
+                .sum()
+                .filter(sum -> sum.property().key().equalsIgnoreCase(block.columns().get(i).key()))
+                .isPresent())
+        .findFirst();
   }
 
   private String leftOut(Total total) {

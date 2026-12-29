@@ -32,7 +32,8 @@ public final class Theme {
           "/orgami/app/theme/reminders.css",
           "/orgami/app/theme/sync.css",
           "/orgami/app/theme/timeline.css",
-          "/orgami/app/theme/safety.css");
+          "/orgami/app/theme/safety.css",
+          "/orgami/app/theme/properties.css");
 
   private Theme() {}
 

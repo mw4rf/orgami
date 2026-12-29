@@ -31,6 +31,7 @@ import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.DraftField;
 import orgami.app.controls.MessagePane;
+import orgami.app.controls.PropertyEditor;
 import orgami.app.controls.TagPill;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
@@ -40,6 +41,7 @@ import orgami.app.model.InspectorModel.PriorityChoice;
 import orgami.app.model.InspectorModel.Property;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.ListItem.TagMark;
+import orgami.app.model.PropertyInput;
 import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
 import orgami.app.theme.Tint;
@@ -50,8 +52,6 @@ import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.SetTags;
-import orgami.engine.preferences.TypedProperty;
-import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.tree.PlanningKeyword;
 import orgami.store.Log;
@@ -65,6 +65,7 @@ import orgami.store.LogValue;
 public final class InspectorPane extends StackPane {
   private static final Log LOG = Log.of(InspectorPane.class);
   private static final PseudoClass WAITING = PseudoClass.getPseudoClass("waiting");
+  private static final PseudoClass INHERITED = PseudoClass.getPseudoClass("inherited");
 
   /** What separates the tags that are typed at once, as at the prompt of Org. */
   private static final Pattern BETWEEN_TAGS = Pattern.compile("[\\s:,]+");
@@ -629,14 +630,7 @@ public final class InspectorPane extends StackPane {
         String key = name.getText().strip();
         end.run();
         if (!key.isEmpty()) {
-          begin(
-              new Property(
-                  key,
-                  key,
-                  "",
-                  PropertyDefinition.of(model.orElseThrow().entry().info(), key),
-                  true,
-                  false));
+          begin(InspectorModel.property(model.orElseThrow().entry().info(), key));
         }
       });
       name.focusedProperty()
@@ -712,40 +706,28 @@ public final class InspectorPane extends StackPane {
 
   // --- Properties ------------------------------------------------------------
 
-  /** The name of a property, the editor of its type, and what removes it. */
+  /**
+   * The name of a property, the editor of its type, what removes it, and what there is to say of
+   * its value: where it comes from, and whether it matches the type.
+   */
   private final class PropertyRow extends VBox {
-    private final Property first;
-    private final Optional<DraftField> field;
-    private final Optional<ChoiceButton> choice;
+    private final PropertyEditor editor;
+    private final Label origin = faint("");
+    private final Label notice = remark("");
     private final Button remove = new Button();
     private Property property;
     private boolean isNew;
 
     PropertyRow(Property property) {
-      this.first = property;
       this.property = property;
       getStyleClass().add("property-row");
       setAccessibleText(property.label());
-      Node editor;
-      if (isChoice(property)) {
-        ChoiceButton button = new ChoiceButton(property.label());
-        editor = button;
-        choice = Optional.of(button);
-        field = Optional.empty();
-      } else {
-        DraftField text =
-            new DraftField(messages, property.label(), this::problem, this::submitText);
-        text.setOnDropped(() -> {
-          if (isNew) {
-            form.forget(this.property.key());
-          }
-        });
-        String example = "property.example." + property.definition().type().word();
-        text.field().setPromptText(messages.text(example));
-        editor = text;
-        choice = Optional.empty();
-        field = Optional.of(text);
-      }
+      editor = new PropertyEditor(messages, input(), property, this::submitText);
+      editor.setOnDropped(() -> {
+        if (isNew) {
+          form.forget(this.property.key());
+        }
+      });
       remove.setGraphic(Icon.CLOSE.node());
       remove.getStyleClass().addAll("icon-button", "small-button");
       remove.setAccessibleText(messages.text("inspector.property.delete", property.label()));
@@ -753,66 +735,41 @@ public final class InspectorPane extends StackPane {
       HBox.setHgrow(editor, Priority.ALWAYS);
       HBox line = new HBox(editor, remove);
       line.getStyleClass().add("property-line");
-      getChildren().addAll(name(property.label()), line);
-    }
-
-    private static boolean isChoice(Property property) {
-      return property.definition().type() == TypedProperty.Type.ENUM
-          && !property.definition().open();
+      getChildren().addAll(name(property.label()), line, origin, notice);
     }
 
     /** Whether the editor is the one of a property. */
     boolean fits(Property other) {
-      return other.key().equals(first.key())
-          && other.label().equals(first.label())
-          && other.definition().type() == first.definition().type()
-          && isChoice(other) == isChoice(first);
+      return editor.fits(other);
     }
 
     void show(Property now, boolean writable, boolean isNew) {
       property = now;
       this.isNew = isNew;
-      boolean enabled = writable && !now.readOnly();
-      field.ifPresent(text -> text.show(now.value(), enabled));
-      choice.ifPresent(button -> {
-        List<Choice> choices =
-            now.definition().values().stream()
-                .map(value ->
-                    new Choice(
-                        value,
-                        !isNew && value.equals(now.value()),
-                        () -> choose(button, entry -> Change.property(entry, now.key(), value))))
-                .toList();
-        button.show(isNew ? messages.text("inspector.property.choose") : now.value(), choices);
-        ready(button, enabled);
-      });
+      PropertyInput input = input();
+      editor.show(input, now, isNew, writable && !now.readOnly());
+      editor.pseudoClassStateChanged(INHERITED, now.origin().isPresent());
+      origin.setText(now.origin().orElse(""));
+      visible(origin, now.origin().isPresent());
+      Optional<String> mismatch = input.notice(now);
+      notice.setText(mismatch.orElse(""));
+      visible(notice, mismatch.isPresent());
+      // What is inherited is removed where it is.
+      visible(remove, now.origin().isEmpty());
       remove.setDisable(!isNew && (!writable || now.readOnly()));
     }
 
     void commit() {
-      field.ifPresent(DraftField::commit);
+      editor.commit();
     }
 
     @Override
     public void requestFocus() {
-      field.ifPresent(text -> text.field().requestFocus());
-      choice.ifPresent(Node::requestFocus);
+      editor.requestFocus();
     }
 
-    /** What does not match the type is explained here, and never submitted. */
-    private Optional<String> problem(String text) {
-      return property.definition().parse(text.strip()).isPresent()
-          ? Optional.empty()
-          : Optional.of(messages.text("property.invalid." + property.definition().type().word()));
-    }
-
-    private void submitText(String text) {
-      String value =
-          property
-              .definition()
-              .parse(text.strip())
-              .map(typed -> property.definition().formatOver(property.value(), typed))
-              .orElse(text);
+    /** The value goes to the entry shown, also if it had one from above. */
+    private void submitText(String value) {
       String key = property.key();
       submit(entry -> Change.property(entry, key, value));
     }
@@ -826,6 +783,10 @@ public final class InspectorPane extends StackPane {
         submit(entry -> Change.withoutProperty(entry, key));
       }
     }
+  }
+
+  private PropertyInput input() {
+    return new PropertyInput(messages, session.today());
   }
 
   // --- Tags ------------------------------------------------------------------

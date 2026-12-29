@@ -2,6 +2,7 @@ package orgami.app.controls;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Label;
 import orgami.app.model.ListItem;
@@ -70,6 +71,9 @@ final class TitleLine extends ListLine {
   private RowLayout layout;
   private int columnCount;
 
+  /** The column that the total of this line adds up. */
+  private OptionalInt added = OptionalInt.empty();
+
   TitleLine() {
     super("title-line");
     name.getStyleClass().add("line-name");
@@ -100,6 +104,12 @@ final class TitleLine extends ListLine {
     period.show(item);
     pseudoClassStateChanged(STICKY, sticky);
     int block = 0;
+    added =
+        switch (item) {
+          case GroupTitle title -> title.column();
+          case TotalRow total -> total.column();
+          default -> OptionalInt.empty();
+        };
     switch (item) {
       case BlockTitle title -> {
         block = title.block();
@@ -170,6 +180,10 @@ final class TitleLine extends ListLine {
     // Under the names of the columns there is no room for the total at the right end.
     if (withColumns) {
       right = layout.cells().getFirst() - RowLayout.GAP;
+    } else if (added.isPresent() && added.getAsInt() < layout.cells().size()) {
+      // Under the values that it adds up, which end on the right of their column.
+      int column = added.getAsInt();
+      right = layout.cells().get(column) + layout.cellWidths().get(column);
     }
     double valueWidth = value.getText().isEmpty() ? 0 : Math.ceil(value.prefWidth(-1));
     // A line has one of them at most.

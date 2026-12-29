@@ -1,0 +1,22 @@
+/* Typed properties in lists and in their editors. The tokens are those of orgami.css, which is
+   loaded before. */
+
+.row-cell:link {
+    -fx-text-fill: -og-accent-text;
+}
+
+.property-editor {
+    -fx-spacing: 4px;
+}
+
+/* A value from above is not of the entry until it is changed here. */
+.property-editor:inherited > .draft-field > .text-field,
+.property-editor:inherited > .choice-button > .label {
+    -fx-text-fill: -og-text-secondary;
+    -fx-font-style: italic;
+}
+
+/* Only the arrow: the value is in the field. */
+.suggestions > .label {
+    -fx-padding: 5px 0 5px 8px;
+}
