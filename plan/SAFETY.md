@@ -275,6 +275,20 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   is reported at each start until the user settles it. The policy on other writers (§7) is
   asked after the gate and before the backup. A dry run writes nothing at all.
 - A "Restore from backup" command lists vault entries with a diff against the current file.
+- **Restoring a backup** is a write like any other (operation `restore-backup`): it passes
+  the gate and the policy, makes its own backup and journal record, and can be undone. It is
+  made against the file as it was compared: if the file has changed since, it is refused
+  (`restore.changed-since`) and compared again. The backup is looked for among those of that
+  very file, by place and content. It is refused during a synchronisation and rehearsed
+  under a dry run. A missing file is not created again. A content that the gate refuses is
+  shown with the place of the backup. Listing and comparing write nothing.
+  The name of a backup has the fingerprint of its content; a backup that no longer holds
+  it is refused, never restored.
+- The write that a backup was made for is named from the journal, by file, content and
+  time; the time is needed, as two writes may start from the same content. A backup without
+  a record is listed without a name.
+- Refused restorations are among the incidents of the diagnostics, in codes. A dry run that
+  shows a change is not one: nothing was refused.
 
 ## 9. Read-only conditions (S12)
 

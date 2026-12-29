@@ -249,7 +249,27 @@ Rules:
   title in place.
 - **Undo** (`Cmd-Z`) reverts the last committed operation through the journal; a toast shows
   what was undone. Redo likewise.
-- **Dry run**: with the preference on, every edit shows its diff and writes nothing.
+- **Dry run**: with the preference on, every edit opens a sheet with its diff, and with what
+  the policy would say, and writes nothing. Changes asked for together, or while the sheet is
+  open, are its pages ("Change 2 of 3"), in the order made. No banner is added, except for a
+  change that would be refused or would change nothing. Capture shows the same lines in its
+  own sheet. Undo, Sync and the calendar export are refused with their reason. In the note
+  editor the text stays modified after the sheet, is never saved by itself, and leaving asks.
+- **Show Last Change**: what the last write of this session changed, undo included: file,
+  operation, time, fingerprints before and after, diff. Two writes that go together, or a
+  batch, are pages of one sheet.
+- **Show Backups**: the backups of the file shown, selected or edited, newest first, each
+  with its time, the write it was made for if the journal knows it, and its size. Each is
+  compared with the file as it is now. "Restore" gives the file that content; it can be
+  undone. A refused restoration keeps the sheet open with the reason, and compares again;
+  "Restore Anyway" is offered when only the policy refuses. If the file is open in the note
+  editor, a changed passage is a conflict there (`SAFETY.md` §7).
+- **Refused note**: a note typed for a change that is refused is asked for again, with its
+  text, the reason and, for the policy, "Write Anyway". The text of the note editor is not
+  in a sheet: it stays in the page.
+- **Notices** ("Show Notices", or the count in the status bar): folders and files that
+  cannot be read, read-only files, problems of the preferences, and the findings in the
+  files, by kind with an explanation; Enter goes to the entry or the line.
 - **Clocks**: one runs at a time. "Clock In" while another runs, in any file, names that
   one and its start, and asks whether it stops now, stopped at an earlier time, or is
   cancelled; Escape starts nothing. Both files are one step for Undo. If only the first is
@@ -271,9 +291,9 @@ Rules:
 | `InspectorPane` | Form over an entry |
 | `OrgEditor` | Note editor (DEC-023) with Org highlighting, folding, link completion |
 | `CommandPalette` | Actions, navigation, search |
-| `DiffView` | Dry run, conflicts, backups |
+| `DiffView` | Dry run, last change, backups, conflicts of the note editor. Numbers, signs and words, not colour alone; line endings other than a plain newline are named; three lines around each change; only the lines in sight have nodes |
 | `Banner`, `Toast` | Read-only, lock file, refused write, undo |
-| `DiagnosticsPanel` | List of findings with navigation |
+| `DiagnosticsPanel` | List of notices with navigation |
 
 Controls follow the JavaFX control and skin separation, are styled only through CSS, and are
 testable without a workspace.
