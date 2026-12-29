@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Stream;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.ReplaceBody.Problem;
@@ -69,10 +70,11 @@ final class BodyEdit {
     this.lineEnding = style == Style.CRLF ? "\r\n" : "\n";
     this.extent = extent;
     this.target = target;
-    if (extent == Extent.BEFORE_FIRST_HEADLINE) {
+    if (isOfFile()) {
+      Span top = Part.beforeFirstHeadline(file.document()).span();
       this.log = Optional.empty();
       this.entryStart = 0;
-      this.place = Part.beforeFirstHeadline(file.document()).span();
+      this.place = extent == Extent.WHOLE_FILE ? new Span(top.start(), source.length()) : top;
     } else {
       Entry entry = file.document().allEntries().get(target);
       this.log = LogRules.of(FileOutline.of(file).entries().get(target)).drawer();
@@ -80,6 +82,11 @@ final class BodyEdit {
       Span whole = extent == Extent.SUBTREE ? entry.span() : entry.ownSpan();
       this.place = new Span(bodyStart(source, entry), whole.end());
     }
+  }
+
+  /** Whether the text belongs to the file and not to an entry. */
+  private boolean isOfFile() {
+    return extent == Extent.BEFORE_FIRST_HEADLINE || extent == Extent.WHOLE_FILE;
   }
 
   /** Returns the offset after the metadata of an entry and the drawer of its log. */
@@ -106,6 +113,10 @@ final class BodyEdit {
 
   static String body(OrgFile file, int target, Extent extent) {
     return new BodyEdit(file, Preferences.DEFAULTS, target, extent).body();
+  }
+
+  static Span span(OrgFile file, int target, Extent extent) {
+    return new BodyEdit(file, Preferences.DEFAULTS, target, extent).place;
   }
 
   private String body() {
@@ -189,7 +200,7 @@ final class BodyEdit {
    * would be that of the file, a carriage return in a line that was not there before.
    */
   private OptionalInt invalidCharacter(String after) {
-    if (extent == Extent.BEFORE_FIRST_HEADLINE && after.startsWith(BYTE_ORDER_MARK)) {
+    if (isOfFile() && after.startsWith(BYTE_ORDER_MARK)) {
       return OptionalInt.of(0);
     }
     for (int at = 0; at < after.length(); at++) {
@@ -261,7 +272,7 @@ final class BodyEdit {
       this.count = document.allEntries().size() - (mixed ? MIXED_END_ENTRIES : 0);
     }
 
-    /** Returns the entries: that of the text first, unless it is before the first headline. */
+    /** Returns the entries: that of the text first, unless the text is that of the file. */
     List<EntryOutline> entries() {
       return outline.entries().subList(0, count);
     }
@@ -270,13 +281,17 @@ final class BodyEdit {
       return outline.zerothSection();
     }
 
+    String zerothText() {
+      return document.source().text(OwnSpans.of(document).zerothSection());
+    }
+
     String text(int entry) {
       return document.source().text(document.allEntries().get(entry).ownSpan());
     }
 
     Optional<Problem> problem(String after) {
-      int first = extent == Extent.BEFORE_FIRST_HEADLINE ? 0 : 1;
-      for (int i = first; i < count; i++) {
+      int first = isOfFile() ? 0 : 1;
+      for (int i = first; i < count && extent != Extent.WHOLE_FILE; i++) {
         if (extent != Extent.SUBTREE || entries().get(i).level() <= entries().getFirst().level()) {
           int at = document.allEntries().get(i).span().start();
           return Optional.of(new Problem(Refusal.BODY_HAS_HEADLINE, offset(after, at)));
@@ -352,17 +367,27 @@ final class BodyEdit {
     }
 
     private List<BodyOutline> newBodies() {
-      return extent == Extent.BEFORE_FIRST_HEADLINE
-          ? List.of(zerothSection())
-          : entries().stream().map(EntryOutline::body).toList();
+      Stream<BodyOutline> bodies = entries().stream().map(EntryOutline::body);
+      return switch (extent) {
+        case BEFORE_FIRST_HEADLINE -> List.of(zerothSection());
+        case WHOLE_FILE -> Stream.concat(Stream.of(zerothSection()), bodies).toList();
+        case SECTION, SUBTREE -> bodies.toList();
+      };
     }
   }
 
   private List<BodyOutline> oldBodies() {
     DocumentOutline outline = DocumentOutline.of(file.document());
-    return extent == Extent.BEFORE_FIRST_HEADLINE
-        ? List.of(outline.zerothSection())
-        : outline.entries().subList(target, entriesEnd()).stream().map(EntryOutline::body).toList();
+    return switch (extent) {
+      case BEFORE_FIRST_HEADLINE -> List.of(outline.zerothSection());
+      case WHOLE_FILE ->
+          Stream.concat(
+                  Stream.of(outline.zerothSection()),
+                  outline.entries().stream().map(EntryOutline::body))
+              .toList();
+      case SECTION, SUBTREE ->
+          outline.entries().subList(target, entriesEnd()).stream().map(EntryOutline::body).toList();
+    };
   }
 
   /**
@@ -385,6 +410,9 @@ final class BodyEdit {
       return target + 1;
     }
     List<Entry> entries = file.document().allEntries();
+    if (extent == Extent.WHOLE_FILE) {
+      return entries.size();
+    }
     int end = target + 1;
     while (end < entries.size() && entries.get(end).span().start() < place.end()) {
       end++;
@@ -515,9 +543,25 @@ final class BodyEdit {
 
   private StructuralDelta delta(Reading reading) {
     FinalNewline end = isUnfinished() ? FinalNewline.ADDED : FinalNewline.KEPT;
-    return extent == Extent.BEFORE_FIRST_HEADLINE
-        ? new StructuralDelta(Optional.of(reading.zerothSection()), List.of(), end)
-        : new StructuralDelta(Optional.empty(), entryChanges(reading), end);
+    return switch (extent) {
+      case BEFORE_FIRST_HEADLINE ->
+          new StructuralDelta(Optional.of(reading.zerothSection()), List.of(), end);
+      case WHOLE_FILE ->
+          new StructuralDelta(changedZerothSection(reading), entryChanges(reading), end);
+      case SECTION, SUBTREE -> new StructuralDelta(Optional.empty(), entryChanges(reading), end);
+    };
+  }
+
+  /** Returns what the text before the first headline becomes, if it is another one. */
+  private Optional<BodyOutline> changedZerothSection(Reading reading) {
+    List<Entry> entries = file.document().allEntries();
+    String old =
+        entries.isEmpty()
+            ? virtual()
+            : virtual().substring(0, OwnSpans.of(file.document()).zerothSection().end());
+    return old.equals(reading.zerothText())
+        ? Optional.empty()
+        : Optional.of(reading.zerothSection());
   }
 
   /**
@@ -527,7 +571,8 @@ final class BodyEdit {
   private List<EntryChange> entryChanges(Reading reading) {
     List<EntryOutline> now = reading.entries();
     List<String> old = new ArrayList<>();
-    for (Entry entry : file.document().allEntries().subList(target, entriesEnd())) {
+    int first = Math.max(target, 0);
+    for (Entry entry : file.document().allEntries().subList(first, entriesEnd())) {
       Span own = entry.ownSpan();
       old.add(
           virtual()
@@ -547,14 +592,14 @@ final class BodyEdit {
     List<EntryChange> changes = new ArrayList<>();
     for (int i = head; i < limit - tail; i++) {
       if (!old.get(i).equals(reading.text(i))) {
-        changes.add(new EntryChange.Modified(target + i, now.get(i)));
+        changes.add(new EntryChange.Modified(first + i, now.get(i)));
       }
     }
     for (int i = limit - tail; i < old.size() - tail; i++) {
-      changes.add(new EntryChange.Removed(target + i));
+      changes.add(new EntryChange.Removed(first + i));
     }
     for (int i = limit - tail; i < now.size() - tail; i++) {
-      changes.add(new EntryChange.Added(target + old.size() - tail, now.get(i)));
+      changes.add(new EntryChange.Added(first + old.size() - tail, now.get(i)));
     }
     return changes;
   }

@@ -115,6 +115,8 @@ public final class InspectorPane extends StackPane {
   /** Counts the entries shown, to know the answers that concern a former one. */
   private int shown;
 
+  private Consumer<SelectedEntry> onOpenSource = _ -> {};
+
   /** What waits for the state after the change that is on its way. */
   private final Deque<Consumer<SelectedEntry>> waiting = new ArrayDeque<>();
 
@@ -138,6 +140,11 @@ public final class InspectorPane extends StackPane {
     selected = List.copyOf(entries);
     session = state;
     load(false);
+  }
+
+  /** Sets what opens the text of the entry in the editor, from its source. */
+  public void setOnOpenSource(Consumer<SelectedEntry> action) {
+    onOpenSource = action;
   }
 
   /** The entry of the form, as it was read last. */
@@ -395,6 +402,7 @@ public final class InspectorPane extends StackPane {
     private final Node pathRow = row(messages.text("inspector.path"), path);
     private final TextArea source = new TextArea();
     private final Button showSource = new Button();
+    private final Button openSource = new Button(messages.text("inspector.source.open"));
 
     /** Properties that the user is adding, by the form of their key in upper case. */
     private final Map<String, Property> added = new LinkedHashMap<>();
@@ -424,6 +432,8 @@ public final class InspectorPane extends StackPane {
       source.setAccessibleText(messages.text("inspector.source"));
       showSource.getStyleClass().add("quiet-button");
       showSource.setOnAction(_ -> showSource(!source.isVisible()));
+      openSource.getStyleClass().add("quiet-button");
+      openSource.setOnAction(_ -> whenSettled(onOpenSource));
       showSource(false);
       content
           .getChildren()
@@ -449,7 +459,8 @@ public final class InspectorPane extends StackPane {
               pathRow,
               identifierRow,
               showSource,
-              source);
+              source,
+              openSource);
     }
 
     /** Forgets what was typed for another entry. */
@@ -650,6 +661,7 @@ public final class InspectorPane extends StackPane {
 
     private void showSource(boolean show) {
       visible(source, show);
+      visible(openSource, show);
       showSource.setText(messages.text(show ? "inspector.source.hide" : "inspector.source.show"));
     }
 

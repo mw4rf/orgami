@@ -14,7 +14,6 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
@@ -308,10 +307,7 @@ public final class MainWindow {
     commands.all().stream()
         .filter(command -> command.present().get())
         .forEach(command -> items.add(PaletteItem.of(command)));
-    Optional<TextInputControl> field =
-        Optional.ofNullable(scene.getFocusOwner())
-            .filter(TextInputControl.class::isInstance)
-            .map(TextInputControl.class::cast);
+    Optional<Node> field = Optional.ofNullable(scene.getFocusOwner()).filter(TextAction::apply);
     for (TextAction action : TextAction.values()) {
       items.add(
           new PaletteItem(

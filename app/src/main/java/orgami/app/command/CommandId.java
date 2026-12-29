@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 public enum CommandId {
   CAPTURE("Cmd-N"),
   CHOOSE_WORKSPACE("Cmd-O"),
+  SAVE("Cmd-S"),
   SYNC(""),
   SHOW_SYNC_LOG(""),
   EXPORT_CALENDAR(""),

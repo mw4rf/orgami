@@ -160,6 +160,48 @@ class ReplaceBodyTest {
   }
 
   @Test
+  void replacesAWholeFile() {
+    Extent whole = Extent.WHOLE_FILE;
+    assertEquals(FILE, ReplaceBody.body(file(FILE), -1, whole));
+    String edited =
+        FILE.replace("zeroth\n", "zeroth\nmore\n")
+            .replace("* Two\n", "* TODO Two :x:\nSCHEDULED: <2024-03-01 Fri>\n* New\n** Sub\n")
+            .replace("*** Deep\ndeep\n", "");
+    assertEquals(edited, after(FILE, -1, whole, edited));
+    assertEquals("x\n", after(FILE, -1, whole, "x"));
+    assertEquals("* a\n", after("", -1, whole, "* a"));
+    assertEquals("", after("* a\n", -1, whole, ""));
+    assertEquals("\uFEFF* b\n", after("\uFEFF* a\n", -1, whole, "* b\n"));
+    assertEquals("\uFEFFx\n* a\n", after("\uFEFF* a\n", -1, whole, "x\n* a\n"));
+    assertEquals("* a\r\nb\r\n* c\r\n", after("* a\r\n* c", -1, whole, "* a\nb\n* c"));
+    assertEquals("x\n* a\ny\n", after("x\n* a", -1, whole, "x\n* a\ny\n"));
+  }
+
+  @Test
+  void refusesInAWholeFileWhatNoEditorShouldWrite() {
+    Extent whole = Extent.WHOLE_FILE;
+    assertEquals(
+        new Problem(Refusal.BODY_UNBALANCED, 4), problem("* a\n", -1, whole, "* a\n:END:\n"));
+    assertEquals(
+        new Problem(Refusal.INVALID_CHARACTER, 0), problem("* a\n", -1, whole, "\uFEFF* a\n"));
+    assertEquals(
+        Refusal.BODY_CHANGES_KEYWORDS,
+        problem("* NEXT b\n", -1, whole, "#+TODO: NEXT | GONE\n* NEXT b\n").reason());
+  }
+
+  /** The text on the disk is at the span, whatever its line endings and the end of its log. */
+  @Test
+  void theSpanHoldsTheTextAsItIsInTheFile() {
+    String text = "\uFEFFtop\r\n* a\r\n:LOGBOOK:\r\n:END:\r\nx\r\n** b\r\ny";
+    List<String> found = new ArrayList<>();
+    for (Extent extent : Extent.values()) {
+      Span span = ReplaceBody.span(file(text), 0, extent);
+      found.add(text.substring(span.start(), span.end()));
+    }
+    assertEquals(List.of("x\r\n", "x\r\n** b\r\ny", "top\r\n", text.substring(1)), found);
+  }
+
+  @Test
   void theSameTextChangesNothing() {
     for (Extent extent : Extent.values()) {
       String body = ReplaceBody.body(file(FILE), ONE, extent);
@@ -418,11 +460,13 @@ class ReplaceBodyTest {
           body.replace("\r\n", "\n"),
           seed);
     }
-    Situation next = new Situation(now, OptionalInt.of(entry), PREFERENCES, NOW);
+    // A whole file may have lost the entry.
+    boolean ofFile = edit.reach() == Operation.Reach.WHOLE_FILE;
+    OptionalInt target = ofFile ? OptionalInt.empty() : OptionalInt.of(entry);
+    Situation next = new Situation(now, target, PREFERENCES, NOW);
     assertEquals(
         new Outcome.NoChange(), new ReplaceBody(edit.extent(), body, body).plan(next), seed);
-    if (edit.extent() != Extent.BEFORE_FIRST_HEADLINE
-        && !saved.lineEndings().style().name().equals("MIXED")) {
+    if (!ofFile && !saved.lineEndings().style().name().equals("MIXED")) {
       assertReadAlone(seed, now, entry);
     }
   }

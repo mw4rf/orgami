@@ -33,6 +33,7 @@ import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.ViewNames;
+import orgami.app.note.Passage;
 import orgami.app.platform.FolderChooser;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -97,6 +98,9 @@ public final class Workbench {
 
   private record Problems() implements Place {}
 
+  /** The note editor. */
+  private record Editing(Place before) implements Place {}
+
   private final MainWindow window;
   private final Session session;
   private final Messages messages;
@@ -115,10 +119,12 @@ public final class Workbench {
   private final BooleanProperty ready = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
   private final BooleanProperty searching = new SimpleBooleanProperty();
+  private final BooleanProperty editing = new SimpleBooleanProperty();
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
   private final EntryActions actions;
   private final CaptureActions captures;
+  private final NoteActions notes;
 
   private SessionState state;
   private Place place = new Start();
@@ -166,6 +172,8 @@ public final class Workbench {
     this.captures =
         new CaptureActions(window, session.writer(), background, messages, surroundings());
     captures.setDatePicker(actions.datePicker());
+    this.notes =
+        new NoteActions(window, session.writer(), messages, actions, state, this::closeNote);
     RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
@@ -223,7 +231,7 @@ public final class Workbench {
     selected.addListener((_, _, _) -> actions.inspect(selectedEntries(), state));
     commands.on(
         CommandId.MARK_DONE,
-        () -> shownList().toggleSelectedDone(),
+        this::toggleDone,
         actions
             .available()
             .and(
@@ -251,6 +259,7 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
     implementDates(commands);
+    implementEditor(commands);
 
     commands.on(
         CommandId.CAPTURE, () -> captures.start(false), actions.available().and(ready), noFolder);
@@ -272,11 +281,115 @@ public final class Workbench {
     follow(null, state);
   }
 
+  /** Shows the outline of a file. */
+  void openFile(Path file) {
+    go(new File(file));
+  }
+
   /** Shows the file of an entry, with the entry selected. */
   void goTo(EntryInfo entry) {
     go(new File(entry.file().path()));
     outline.reveal(entry.entry().span().start());
     focusContent();
+  }
+
+  // --- The note editor -------------------------------------------------------
+
+  private void implementEditor(Commands commands) {
+    commands.on(
+        CommandId.OPEN_IN_EDITOR,
+        () -> {
+          if (selected.get().isEmpty()) {
+            state
+                .content()
+                .outline(((File) place).path())
+                .map(Passage::wholeFile)
+                .ifPresent(this::edit);
+          } else {
+            actions.whenSettled(
+                selected.get().getFirst(),
+                entry ->
+                    CaptureForm.follow(entry, state.content())
+                        .map(Passage::subtree)
+                        .ifPresent(this::edit));
+          }
+        },
+        actions
+            .available()
+            .and(ready)
+            .and(editing.not())
+            .and(
+                Bindings.createBooleanBinding(
+                    () -> selected.get().size() == 1 || selected.get().isEmpty() && outlined.get(),
+                    selected,
+                    outlined)),
+        messages.text("palette.reason.no-entry"));
+    actions
+        .inspector()
+        .setOnOpenSource(entry ->
+            CaptureForm.follow(entry, state.content()).map(Passage::section).ifPresent(this::edit));
+    window
+        .stage()
+        .setOnCloseRequest(request -> {
+          if (notes.isUnsaved()) {
+            request.consume();
+            closeWindow();
+          }
+        });
+    commands.on(CommandId.CLOSE_WINDOW, this::closeWindow);
+  }
+
+  private void closeWindow() {
+    leaveNote(window.stage()::close);
+  }
+
+  /** Opens a part of a file in the place of what is shown. */
+  void edit(Passage passage) {
+    leaveNote(() -> {
+      saved = null;
+      searchBox.stop();
+      notes.open(passage);
+      place = new Editing(place);
+      showPage();
+      notes.editor().requestFocus();
+    });
+  }
+
+  /** Does something once the editor may be left; at once if it is not open. */
+  private void leaveNote(Runnable then) {
+    if (place instanceof Editing(Place before)) {
+      notes.leave(() -> {
+        place = before;
+        then.run();
+      });
+    } else {
+      then.run();
+    }
+  }
+
+  private void closeNote() {
+    leaveNote(() -> {
+      showPage();
+      focusContent();
+    });
+  }
+
+  /** The note editor, open or not. */
+  NoteActions notes() {
+    return notes;
+  }
+
+  private void toggleDone() {
+    if (editing.get()) {
+      actions.toggle(selected.get());
+    } else {
+      shownList().toggleSelectedDone();
+    }
+  }
+
+  /** What a popover about the selection is shown beside. */
+  private Node row() {
+    return editing.get() ? notes.node() : shownList().leadRow().orElse(shownList());
   }
 
   private void implementDates(Commands commands) {
@@ -290,7 +403,7 @@ public final class Workbench {
       boolean deadline = which == PlanningKeyword.DEADLINE;
       commands.on(
           deadline ? CommandId.DEADLINE : CommandId.SCHEDULE,
-          () -> actions.editDate(selected.get(), which, shownList()),
+          () -> actions.editDate(selected.get(), which, row()),
           any,
           noEntry);
       commands.on(
@@ -345,6 +458,10 @@ public final class Workbench {
   }
 
   private void updateSelected() {
+    if (shown == notes.node()) {
+      selected.set(notes.entry().stream().toList());
+      return;
+    }
     List<EntryRow> rows =
         shown == list.node()
             ? list.list().selectedRows()
@@ -411,7 +528,11 @@ public final class Workbench {
 
       @Override
       public Optional<Path> shownFile() {
-        return place instanceof File(Path path) ? Optional.of(path) : Optional.empty();
+        return switch (place) {
+          case File(Path path) -> Optional.of(path);
+          case Editing _ -> notes.file();
+          default -> Optional.empty();
+        };
       }
 
       @Override
@@ -451,7 +572,7 @@ public final class Workbench {
         return;
       }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
-      if (opening) {
+      if (opening && !keepsNote()) {
         place = after.firstLaunch() ? new Found() : remembered();
         lastList = place instanceof View ? place : new Start();
         filter = Filter.NONE;
@@ -476,6 +597,11 @@ public final class Workbench {
     if (another) {
       focusContent();
     }
+  }
+
+  /** Whether the editor has a text that would be lost with it. */
+  private boolean keepsNote() {
+    return place instanceof Editing && notes.isUnsaved();
   }
 
   /** Returns what was shown last; what is not there any more gives way to the first view. */
@@ -577,14 +703,18 @@ public final class Workbench {
         window.stage(),
         messages.text("empty.workspace.title"),
         state.content().roots().stream().findFirst(),
-        folder -> session.open(List.of(folder)));
+        folder -> leaveNote(() -> session.open(List.of(folder))));
   }
 
   /**
-   * Ends the application when the window of the preferences has written what is typed in it. Asked
-   * for twice, it waits no longer.
+   * Ends the application when the note editor may be left, and the window of the preferences has
+   * written what is typed in it. Asked for twice, it waits no longer for that window.
    */
   void quit(Runnable exit) {
+    leaveNote(() -> endPreferences(exit));
+  }
+
+  private void endPreferences(Runnable exit) {
     if (quitting || preferences == null) {
       exit.run();
     } else {
@@ -630,6 +760,10 @@ public final class Workbench {
     if (!(state.phase() instanceof Ready)) {
       return;
     }
+    if (place instanceof Editing) {
+      leaveNote(() -> go(wanted));
+      return;
+    }
     saved = null;
     searchBox.stop();
     place = wanted;
@@ -669,8 +803,10 @@ public final class Workbench {
 
   private void search(String text) {
     if (state.phase() instanceof Ready) {
-      startSearch();
-      go(new Search(text));
+      leaveNote(() -> {
+        startSearch();
+        go(new Search(text));
+      });
     }
   }
 
@@ -706,7 +842,9 @@ public final class Workbench {
 
   /** Goes to the view that was just saved, if the preferences have it now. */
   private boolean takeSaved() {
-    if (saved == null || views().stream().noneMatch(view -> view.name().equals(saved))) {
+    if (saved == null
+        || place instanceof Editing
+        || views().stream().noneMatch(view -> view.name().equals(saved))) {
       return false;
     }
     place = new View(saved);
@@ -723,6 +861,8 @@ public final class Workbench {
       list.list().requestFocus();
     } else if (shown == outline.node()) {
       outline.outline().list().requestFocus();
+    } else if (shown == notes.node()) {
+      notes.editor().requestFocus();
     } else {
       window.stage().getScene().getRoot().requestFocus();
     }
@@ -732,6 +872,10 @@ public final class Workbench {
 
   private void showPage() {
     pageSlot.cancel();
+    if (keepsNote() && !(state.phase() instanceof Ready)) {
+      // The files are read again; the text waits for them.
+      return;
+    }
     switch (state.phase()) {
       case Starting _ -> {}
       case NoWorkspace _ ->
@@ -754,6 +898,14 @@ public final class Workbench {
   }
 
   private void showReady() {
+    if (place instanceof Editing(Place before)) {
+      notes.follow(state);
+      if (notes.isOpen()) {
+        show("", null, notes.node());
+        return;
+      }
+      place = before;
+    }
     if (state.content().files().isEmpty()) {
       show("", null, hasNews() ? pages.problems(state, session::retry, null) : pages.noFile(state));
       return;
@@ -789,6 +941,8 @@ public final class Workbench {
       }
       case Problems _ ->
           show("", null, pages.problems(state, session::retry, () -> go(afterProblems())));
+      // Shown above.
+      case Editing _ -> {}
     }
   }
 
@@ -836,6 +990,7 @@ public final class Workbench {
       window.showContent(title, kind, node);
     }
     searching.set(node == search.node());
+    editing.set(node == notes.node());
     outlined.set(node == outline.node() && outline.outline().isVisible());
     updateSelected();
   }
@@ -857,7 +1012,7 @@ public final class Workbench {
                 .content()
                 .problems()
                 .forEach(problem -> keys.add(new SidebarItem.BadFolder(problem.path())));
-        case Start _, Found _, Search _ -> {}
+        case Start _, Found _, Search _, Editing _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

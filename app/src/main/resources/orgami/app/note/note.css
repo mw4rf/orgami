@@ -1,0 +1,24 @@
+/* The page of the note editor, loaded by the page itself. The tokens are those of orgami.css. */
+.note-header {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 8px 12px 8px 16px;
+    -fx-background-color: -og-line, -og-window;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.note-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.note-place {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.note-mark {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 8px 0 0;
+}

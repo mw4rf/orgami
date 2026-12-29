@@ -2,14 +2,12 @@ package orgami.app.shell;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 import javafx.scene.Scene;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TextInputControl;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
@@ -32,6 +30,7 @@ final class MenuBars {
         menus.menu(
             "menu.file",
             List.of(CommandId.CAPTURE, CommandId.CHOOSE_WORKSPACE),
+            List.of(CommandId.SAVE),
             List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG, CommandId.EXPORT_CALENDAR),
             List.of(CommandId.PREFERENCES),
             systemMenu.providesQuit()
@@ -131,16 +130,8 @@ final class MenuBars {
   private MenuItem textItem(TextAction action, Scene scene) {
     MenuItem item = new MenuItem(messages.text(action.messageKey()));
     item.disableProperty()
-        .bind(
-            scene
-                .focusOwnerProperty()
-                .map(node -> !(node instanceof TextInputControl))
-                .orElse(true));
-    item.setOnAction(event ->
-        Optional.ofNullable(scene.getFocusOwner())
-            .filter(TextInputControl.class::isInstance)
-            .map(TextInputControl.class::cast)
-            .ifPresent(action::run));
+        .bind(scene.focusOwnerProperty().map(node -> !TextAction.apply(node)).orElse(true));
+    item.setOnAction(event -> action.run(scene.getFocusOwner()));
     return item;
   }
 }

@@ -389,6 +389,33 @@ final class OrgText implements LineStyler {
     return found;
   }
 
+  /**
+   * What hides everything but the headlines down to a level and the text above the first one: each
+   * of them hides the lines up to the next. The highest headlines are always among them.
+   */
+  List<Fold> overview(int deepest) {
+    int shown =
+        Math.max(
+            deepest,
+            parts.stream().mapToInt(part -> part.level).filter(level -> level > 0).min().orElse(0));
+    List<Fold> found = new ArrayList<>();
+    for (int index = 0; index < parts.size(); index++) {
+      if (parts.get(index).level > 0 && parts.get(index).level <= shown) {
+        int next = index + 1;
+        while (next < parts.size() && parts.get(next).level > shown) {
+          next++;
+        }
+        int end = parts.get(next - 1).end();
+        int last =
+            end == document.lineCount() && document.line(end - 1).isEmpty() ? end - 2 : end - 1;
+        if (last > parts.get(index).start) {
+          found.add(new Fold(parts.get(index).start, last, false));
+        }
+      }
+    }
+    return found;
+  }
+
   private List<Fold> foldsOf(Part part) {
     if (part.folds == null) {
       List<Fold> found = new ArrayList<>();

@@ -22,11 +22,19 @@ final class OrgFolds {
   }
 
   void foldDrawers() {
-    List<Fold> drawers = text.drawers();
+    foldAll(text.drawers());
+  }
+
+  /** Leaves in sight the headlines down to a level. */
+  void overview(int deepest) {
+    foldAll(text.overview(deepest));
+  }
+
+  private void foldAll(List<Fold> folds) {
     // The document first, which costs nothing, then the control once, for the caret and the view.
-    drawers.forEach(fold -> document.fold(fold.first(), fold.last()));
-    if (!drawers.isEmpty()) {
-      editor.fold(drawers.getFirst().first(), drawers.getFirst().last());
+    folds.forEach(fold -> document.fold(fold.first(), fold.last()));
+    if (!folds.isEmpty()) {
+      editor.fold(folds.getFirst().first(), folds.getFirst().last());
     }
   }
 

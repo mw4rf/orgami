@@ -1,0 +1,203 @@
+package orgami.app.note;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
+import orgami.app.write.SelectedEntry;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.operations.ReplaceBody;
+import orgami.engine.operations.ReplaceBody.Extent;
+import orgami.engine.settings.OrgFile;
+import orgami.engine.write.OperationRequests;
+import orgami.orgcore.text.LineEndings;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+import orgami.store.EntryRef;
+import orgami.store.EntryRef.Resolution.Found;
+import orgami.store.GateTarget.Reference;
+import orgami.store.WriteRequest;
+
+/**
+ * A part of a file that is open in the editor, as it was read: the text of an entry with or without
+ * its child entries, what is before the first headline, or the whole file. Immutable.
+ */
+public final class Passage {
+  private static final int NO_ENTRY = -1;
+
+  private final FileOutline outline;
+  private final int entry;
+  private final Extent extent;
+  private final String text;
+
+  private Passage(FileOutline outline, int entry, Extent extent) {
+    this.outline = outline;
+    this.entry = entry;
+    this.extent = extent;
+    this.text = source().text(ReplaceBody.span(outline.file(), entry, extent));
+  }
+
+  /** The text of an entry, without its headline, its planning, its properties and its log. */
+  public static Passage section(SelectedEntry entry) {
+    return new Passage(FileOutline.of(entry.file()), entry.index(), Extent.SECTION);
+  }
+
+  /** The same with the child entries. */
+  public static Passage subtree(SelectedEntry entry) {
+    return new Passage(FileOutline.of(entry.file()), entry.index(), Extent.SUBTREE);
+  }
+
+  public static Passage beforeFirstHeadline(FileOutline outline) {
+    return new Passage(outline, NO_ENTRY, Extent.BEFORE_FIRST_HEADLINE);
+  }
+
+  public static Passage wholeFile(FileOutline outline) {
+    return new Passage(outline, NO_ENTRY, Extent.WHOLE_FILE);
+  }
+
+  public Path path() {
+    return file().path();
+  }
+
+  OrgFile file() {
+    return outline.file();
+  }
+
+  public Extent extent() {
+    return extent;
+  }
+
+  /** The entry that the text belongs to; nothing if it belongs to the file. */
+  public Optional<EntryInfo> entry() {
+    return entry == NO_ENTRY ? Optional.empty() : Optional.of(outline.entries().get(entry));
+  }
+
+  private SourceText source() {
+    return file().document().source();
+  }
+
+  /** The text exactly as it is in the file, line endings included. */
+  public String text() {
+    return text;
+  }
+
+  /** What ends the lines that are added. */
+  String newLine() {
+    return source().lineEndings().style() == LineEndings.Style.CRLF ? "\r\n" : "\n";
+  }
+
+  /** The change that puts another text in its place. */
+  ReplaceBody replacement(String after) {
+    return new ReplaceBody(extent, ReplaceBody.body(file(), entry, extent), after);
+  }
+
+  /** The request to write another text in its place. */
+  public WriteRequest request(OperationRequests requests, String after) {
+    ReplaceBody operation = replacement(after);
+    return entry == NO_ENTRY
+        ? requests.onFile(operation, path())
+        : requests.onEntry(operation, path(), EntryRef.capture(file().document(), entry));
+  }
+
+  // --- The same passage in the file as it is later ---------------------------
+
+  /**
+   * Finds the passage in another state of the file. An entry is found by its identifier, or by its
+   * path if no other one has the same. If its title or one above it is another, it is found when
+   * nothing else in the file has changed. In doubt it is not: what is written there would go to a
+   * place that was guessed.
+   */
+  public Optional<Passage> in(FileOutline now) {
+    if (entry == NO_ENTRY || now.file() == file()) {
+      return Optional.of(new Passage(now, entry, extent));
+    }
+    return entryIn(now).map(found -> new Passage(now, found, extent));
+  }
+
+  private Optional<Integer> entryIn(FileOutline now) {
+    EntryRef sought = EntryRef.capture(file().document(), entry);
+    return switch (sought.resolve(now.file().document())) {
+      case Found(int found) -> Optional.of(found);
+      case EntryRef.Resolution.Failure _ when sought.reference() instanceof Reference.ById ->
+          Optional.empty();
+      case EntryRef.Resolution.Failure failure ->
+          failure == EntryRef.Resolution.Failure.CONTENT_CHANGED
+              ? onlyOneOfItsPath(now).or(() -> inTheSamePlace(now))
+              : inTheSamePlace(now);
+    };
+  }
+
+  /**
+   * Finds the passage in the file that was just written with another text in its place. If nothing
+   * above it has changed, that is where it was, even if the file has another entry of its path.
+   */
+  public Optional<Passage> inWritten(FileOutline now) {
+    if (entry == NO_ENTRY) {
+      return in(now);
+    }
+    int start = ReplaceBody.span(file(), entry, extent).start();
+    String written = now.file().document().source().text();
+    return entry < now.entries().size()
+            && written.startsWith(source().text().substring(0, start))
+            && now.entries().get(entry).entry().span().start()
+                == entry().orElseThrow().entry().span().start()
+        ? Optional.of(new Passage(now, entry, extent))
+        : in(now);
+  }
+
+  private static List<String> path(EntryRef reference) {
+    return reference.reference() instanceof Reference.ByContent(List<String> path, _, _)
+        ? path
+        : List.of();
+  }
+
+  private Optional<Integer> onlyOneOfItsPath(FileOutline now) {
+    List<EntryRef> before = EntryRef.captureAll(file().document());
+    List<EntryRef> after = EntryRef.captureAll(now.file().document());
+    List<String> path = path(before.get(entry));
+    List<Integer> found =
+        IntStream.range(0, after.size())
+            .filter(i -> path(after.get(i)).equals(path))
+            .boxed()
+            .toList();
+    return found.size() == 1 && before.stream().filter(one -> path(one).equals(path)).count() == 1
+        ? Optional.of(found.getFirst())
+        : Optional.empty();
+  }
+
+  /** If one entry at most is not what it was, and this one still has its title or its text. */
+  private Optional<Integer> inTheSamePlace(FileOutline now) {
+    List<EntryInfo> before = outline.entries();
+    List<EntryInfo> after = now.entries();
+    if (before.size() != after.size()) {
+      return Optional.empty();
+    }
+    int changed = 0;
+    for (int i = 0; i < before.size(); i++) {
+      if (before.get(i).entry().level() != after.get(i).entry().level()) {
+        return Optional.empty();
+      }
+      changed += ownText(before.get(i)).equals(ownText(after.get(i))) ? 0 : 1;
+    }
+    boolean known =
+        before.get(entry).title().equals(after.get(entry).title())
+            || section(outline, entry).equals(section(now, entry));
+    return changed <= 1 && known ? Optional.of(entry) : Optional.empty();
+  }
+
+  private static String ownText(EntryInfo entry) {
+    return entry.file().document().source().text(entry.entry().ownSpan());
+  }
+
+  private static String section(FileOutline outline, int entry) {
+    Span span = ReplaceBody.span(outline.file(), entry, Extent.SECTION);
+    return outline.file().document().source().text(span);
+  }
+
+  /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "Passage[" + path() + ", " + extent + ", length=" + text.length() + "]";
+  }
+}

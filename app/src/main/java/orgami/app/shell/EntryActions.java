@@ -6,9 +6,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.LongProperty;
+import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -25,6 +28,7 @@ import orgami.app.model.InspectorModel;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
+import orgami.app.note.OrgEditor;
 import orgami.app.session.SessionState;
 import orgami.app.views.InspectorPane;
 import orgami.app.views.WriteBanners;
@@ -63,6 +67,12 @@ final class EntryActions {
   private DateEditor dates;
   private SessionState state;
   private Consumer<Outcome.Finished> overriding;
+
+  /** The text that has the keyboard, if it has its own steps to undo. */
+  private Optional<OrgEditor> text = Optional.empty();
+
+  /** Changes with that text, and with what can be undone in it. */
+  private final LongProperty steps = new SimpleLongProperty();
 
   EntryActions(
       MainWindow window,
@@ -103,20 +113,16 @@ final class EntryActions {
     Commands commands = window.commands();
     commands.on(
         CommandId.UNDO,
-        writer::undo,
-        step(writer.undoableProperty()),
+        () -> text.ifPresentOrElse(OrgEditor::undo, writer::undo),
+        step(writer.undoableProperty(), OrgEditor::canUndo),
         messages.text("palette.reason.no-undo"));
     commands.on(
         CommandId.REDO,
-        writer::redo,
-        step(writer.redoableProperty()),
+        () -> text.ifPresentOrElse(OrgEditor::redo, writer::redo),
+        step(writer.redoableProperty(), OrgEditor::canRedo),
         messages.text("palette.reason.no-redo"));
-    writer
-        .undoableProperty()
-        .subscribe(step -> commands.rename(CommandId.UNDO, title(CommandId.UNDO, step)));
-    writer
-        .redoableProperty()
-        .subscribe(step -> commands.rename(CommandId.REDO, title(CommandId.REDO, step)));
+    writer.undoableProperty().subscribe(_ -> nameSteps());
+    writer.redoableProperty().subscribe(_ -> nameSteps());
   }
 
   InspectorPane inspector() {
@@ -171,7 +177,8 @@ final class EntryActions {
    */
   void handle(RowIntent intent, AgendaListView list) {
     switch (intent) {
-      case RowIntent.ToggleDone(List<EntryRow> rows) -> toggle(rows);
+      case RowIntent.ToggleDone(List<EntryRow> rows) ->
+          toggle(rows.stream().map(EntryRow::entry).toList());
       case RowIntent.ChooseState(EntryRow row) ->
           list.intentSource().ifPresent(place -> chooseState(row.entry(), place));
       case RowIntent.ChangeDate(EntryRow row, DateMark.Kind kind) -> {
@@ -214,14 +221,17 @@ final class EntryActions {
     }
   }
 
-  /** Opens the editor of a planned date in the inspector, else on the row where the keyboard is. */
-  void editDate(List<EntryInfo> entries, PlanningKeyword which, AgendaListView list) {
+  /**
+   * Opens the editor of a planned date in the inspector, else beside a row.
+   *
+   * @param row where the keyboard is
+   */
+  void editDate(List<EntryInfo> entries, PlanningKeyword which, Node row) {
     Node place =
         Optional.of(entries)
             .filter(one -> one.size() == 1 && inspector.isShowing(one.getFirst()))
             .flatMap(_ -> inspector.dateField(which))
-            .or(list::leadRow)
-            .orElse(list);
+            .orElse(row);
     editDate(entries, new DateEditor.Planned(which), place);
   }
 
@@ -235,12 +245,11 @@ final class EntryActions {
   }
 
   /** Finishes the open tasks; reopens the finished ones if there is no open one. */
-  private void toggle(List<EntryRow> rows) {
+  void toggle(List<EntryInfo> entries) {
     if (!available().get()) {
       return;
     }
-    List<EntryInfo> tasks =
-        rows.stream().map(EntryRow::entry).filter(entry -> entry.keyword().isPresent()).toList();
+    List<EntryInfo> tasks = entries.stream().filter(entry -> entry.keyword().isPresent()).toList();
     List<EntryInfo> open =
         tasks.stream()
             .filter(entry -> entry.state().filter(EntryInfo.State.ACTIVE::equals).isPresent())
@@ -376,14 +385,34 @@ final class EntryActions {
 
   // --- Undo ------------------------------------------------------------------
 
-  private BooleanBinding step(ObservableValue<Optional<String>> step) {
-    return Bindings.createBooleanBinding(() -> step.getValue().isPresent(), step).and(available());
+  /**
+   * Has undo and redo act on a text while it has the keyboard, and never on the files then: a key
+   * pressed once too often must not undo another change. To be called again when what can be undone
+   * in it changes.
+   */
+  void setTextInUse(Optional<OrgEditor> editor) {
+    text = editor;
+    steps.set(steps.get() + 1);
+    nameSteps();
+  }
+
+  private BooleanBinding step(ObservableValue<Optional<String>> step, Predicate<OrgEditor> inText) {
+    return Bindings.createBooleanBinding(
+            () -> text.map(inText::test).orElseGet(() -> step.getValue().isPresent()), step, steps)
+        .and(available());
+  }
+
+  private void nameSteps() {
+    Commands commands = window.commands();
+    commands.rename(CommandId.UNDO, title(CommandId.UNDO, writer.undoableProperty().get()));
+    commands.rename(CommandId.REDO, title(CommandId.REDO, writer.redoableProperty().get()));
   }
 
   /** The name of an operation that the bundle does not know is not shown. */
   private String title(CommandId id, Optional<String> operation) {
     String plain = messages.text(id.messageKey());
     return operation
+        .filter(_ -> text.isEmpty())
         .flatMap(name -> messages.find("operation.name." + name))
         .map(name ->
             messages.text(id == CommandId.UNDO ? "write.undo.named" : "write.redo.named", name))
@@ -392,7 +421,8 @@ final class EntryActions {
 
   // --- What the window says --------------------------------------------------
 
-  private void tell(Outcome outcome) {
+  /** Says what became of a change, if it is not simply what was asked for. */
+  void tell(Outcome outcome) {
     if (outcome instanceof Outcome.Finished finished
         && finished.result() instanceof WriteResult.Written) {
       window.banners().clearRefusals(finished.file());

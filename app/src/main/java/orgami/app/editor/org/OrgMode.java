@@ -10,6 +10,7 @@ import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.tree.Document;
 
@@ -73,6 +74,22 @@ public final class OrgMode {
   public void setSettings(Function<Document, Settings> settings) {
     text.setSettings(settings);
     editor.restyle();
+  }
+
+  /**
+   * Folds a text that was just loaded as the file asks for with {@code #+STARTUP}, or else the
+   * preferences. The drawers are folded whatever it asks for.
+   */
+  public void foldAtStart(Folding folding) {
+    switch (folding) {
+      case FOLD -> folds.overview(1);
+      case TWO_LEVELS -> folds.overview(2);
+      case THREE_LEVELS -> folds.overview(3);
+      case FOUR_LEVELS -> folds.overview(4);
+      case FIVE_LEVELS -> folds.overview(5);
+      case CONTENT -> folds.overview(Integer.MAX_VALUE);
+      case NO_FOLD, SHOW_EVERYTHING -> {}
+    }
   }
 
   /**

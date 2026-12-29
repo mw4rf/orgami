@@ -3,6 +3,7 @@ package orgami.engine.operations;
 import java.util.Objects;
 import java.util.Optional;
 import orgami.engine.settings.OrgFile;
+import orgami.orgcore.text.Span;
 
 /**
  * Gives a text of a file another content, as it was typed in an editor (plan/FIDELITY.md, F19).
@@ -27,7 +28,9 @@ public record ReplaceBody(Extent extent, String before, String after) implements
     /** The text of an entry with its child entries. */
     SUBTREE,
     /** The text before the first headline, with the keyword lines and properties of the file. */
-    BEFORE_FIRST_HEADLINE
+    BEFORE_FIRST_HEADLINE,
+    /** The whole file, without its byte order mark. */
+    WHOLE_FILE
   }
 
   /**
@@ -47,10 +50,15 @@ public record ReplaceBody(Extent extent, String before, String after) implements
    * Returns the text to edit. Its lines end with {@code \n}, except in a file with both kinds of
    * line endings, which it then has.
    *
-   * @param entry its place in {@code allEntries}; not used before the first headline
+   * @param entry its place in {@code allEntries}; not used before the first headline and for a file
    */
   public static String body(OrgFile file, int entry, Extent extent) {
     return BodyEdit.body(file, entry, extent);
+  }
+
+  /** Returns where {@link #body} is in the file, whose line endings the text has there. */
+  public static Span span(OrgFile file, int entry, Extent extent) {
+    return BodyEdit.span(file, entry, extent);
   }
 
   @Override
@@ -63,7 +71,7 @@ public record ReplaceBody(Extent extent, String before, String after) implements
     return switch (extent) {
       case SECTION -> Reach.ENTRY;
       case SUBTREE -> Reach.SUBTREE;
-      case BEFORE_FIRST_HEADLINE -> Reach.WHOLE_FILE;
+      case BEFORE_FIRST_HEADLINE, WHOLE_FILE -> Reach.WHOLE_FILE;
     };
   }
 
@@ -81,7 +89,7 @@ public record ReplaceBody(Extent extent, String before, String after) implements
   }
 
   private BodyEdit edit(Situation situation) {
-    int entry = extent == Extent.BEFORE_FIRST_HEADLINE ? -1 : situation.target();
+    int entry = reach() == Reach.WHOLE_FILE ? -1 : situation.target();
     return new BodyEdit(situation.file(), situation.preferences(), entry, extent);
   }
 

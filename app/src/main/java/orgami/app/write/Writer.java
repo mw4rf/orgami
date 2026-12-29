@@ -306,8 +306,29 @@ public final class Writer {
    * @param done called once, after the state of the session that has the entry
    */
   public void write(Ready ready, Consumer<Outcome> done) {
-    WriteRequest request = ready.request();
-    Path file = request.file();
+    write(
+        ready.request().file(),
+        now -> Optional.of(now).filter(ready::isFrom).map(_ -> ready.request()),
+        done);
+  }
+
+  /**
+   * Writes the text of an editor. As for {@link #write}, the listener is not told: the editor still
+   * has the text.
+   *
+   * @param maker makes the request with the preferences of the moment
+   * @param done called once, after the state of the session that has the text
+   */
+  public void save(
+      Path file, Function<OperationRequests, WriteRequest> maker, Consumer<Outcome> done) {
+    write(file, now -> Optional.of(maker.apply(now.requests())), done);
+  }
+
+  /**
+   * @param maker nothing if the request is not for the folder that is open
+   */
+  private void write(
+      Path file, Function<Target, Optional<WriteRequest>> maker, Consumer<Outcome> done) {
     host.post(() -> {
       running++;
       int asked = history;
@@ -317,12 +338,19 @@ public final class Writer {
             Platform.runLater(() -> done.accept(outcome));
             ended();
           };
-      Optional<Obstacle> blocked =
-          target.filter(ready::isFrom).isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      Optional<WriteRequest> made;
+      try {
+        made = target.flatMap(maker);
+      } catch (RuntimeException e) {
+        end.accept(defect(file, e));
+        return;
+      }
+      Optional<Obstacle> blocked = made.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
       if (blocked.isPresent()) {
         end.accept(new Blocked(file, blocked.get()));
         return;
       }
+      WriteRequest request = made.get();
       Consumer<Obstacle> refused = why -> end.accept(new Blocked(file, why));
       if (target.get().preferences().safety().dryRun()) {
         whenOpen(
