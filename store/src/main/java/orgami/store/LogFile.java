@@ -39,6 +39,8 @@ public final class LogFile implements Log.Sink, AutoCloseable {
   /** In characters; no line of the application comes near. */
   private static final int MAX_LINE = 8_000;
 
+  private static final Pattern LINE_BREAK = Pattern.compile("\\R");
+
   private static final Duration LONGEST_END = Duration.ofSeconds(5);
 
   /** Whatever else is found in the files is not of this class, and is not shown. */
@@ -83,15 +85,23 @@ public final class LogFile implements Log.Sink, AutoCloseable {
   public void accept(Level level, String source, String message) {
     Instant time = clock.instant().truncatedTo(ChronoUnit.MILLIS);
     String line = time + " " + level + " " + source + ": " + message;
-    byte[] bytes =
-        (line.substring(0, Math.min(MAX_LINE, line.length())) + "\n")
-            .getBytes(StandardCharsets.UTF_8);
+    byte[] bytes = (oneLine(line) + "\n").getBytes(StandardCharsets.UTF_8);
     try {
       thread.execute(() -> write(bytes));
     } catch (RejectedExecutionException e) {
       // The application is ending: there is no window left to keep waiting.
       write(bytes);
     }
+  }
+
+  /** Cuts what is too long, between two characters, and puts a space for each line break. */
+  private static String oneLine(String text) {
+    String line = LINE_BREAK.matcher(text).replaceAll(" ");
+    if (line.length() <= MAX_LINE) {
+      return line;
+    }
+    int end = Character.isHighSurrogate(line.charAt(MAX_LINE - 1)) ? MAX_LINE - 1 : MAX_LINE;
+    return line.substring(0, end);
   }
 
   /**

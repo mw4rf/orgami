@@ -135,6 +135,28 @@ class LogFileTest {
     }
   }
 
+  @Test
+  void aCutLeavesNoHalfOfACharacter() throws IOException {
+    String start = START + "INFO orgami.x.Y: ";
+    String fits = "x".repeat(8_000 - start.length() - 1);
+    try (LogFile log = log(LogFile.MAX_SIZE)) {
+      log.accept(Level.INFO, "orgami.x.Y", fits + "\uD83D\uDE00 more");
+      log.accept(Level.INFO, "orgami.x.Y", fits.substring(1) + "\uD83D\uDE00 more");
+      assertEquals(
+          List.of(start + fits, start + fits.substring(1) + "\uD83D\uDE00"), log.tail(5).join());
+    }
+  }
+
+  @Test
+  void aLineBreakIsWrittenAsASpace() throws IOException {
+    try (LogFile log = log(LogFile.MAX_SIZE)) {
+      log.accept(Level.INFO, "orgami.x.Y", "a\nb\r\nc\rd\u2028e\u0085f");
+      String line = START + "INFO orgami.x.Y: a b c d e f";
+      assertEquals(List.of(line), log.tail(5).join());
+      assertEquals(line + "\n", Files.readString(logs().resolve("orgami.log")));
+    }
+  }
+
   /** A disk that is full, or a directory that takes no file: one word on the console, no more. */
   @Test
   void aLogThatCannotBeWrittenIsSaidOnceAndStopsNothing() throws IOException {
