@@ -21,6 +21,7 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og run [args]` | run the application |
 | `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache |
 | `./og package link` | build that image without its AOT cache and check it without starting anything |
+| `./og package dmg` | build that image, then its installer `app/build/package/orgami-<version>.dmg` |
 | `./og package measure [runs]` | startup times of that image and of the plain JVM, 10 runs per condition by default |
 | `./og dist` | build the application and put it in `dist/orgami.app`, ready for a double click; a new run replaces it |
 | `./og format` | apply the formatter to all Java sources |
@@ -49,6 +50,16 @@ What the bundle says of itself comes from `gradle.properties`: `version`, `orgam
 `orgami.copyright` and `orgami.minimumSystemVersion`. An icon goes in `app/packaging/orgami.icns`;
 without that file the bundle has the default icon of `jpackage`. `app/packaging/legal/` holds the notices
 of the libraries, which `./og package link` compares with the jars that are linked.
+
+A distribution needs three more properties, on the command line of `./og package dmg` or in
+`~/.gradle/gradle.properties`, never in the repository. Without them nothing reads the keychain or
+uses the network.
+
+| Property | Value |
+|---|---|
+| `orgami.packagingJdk` | home of a JDK 25 whose libraries refer to nothing outside it |
+| `orgami.signing.identity` | name of a "Developer ID Application" certificate in the keychain |
+| `orgami.signing.notaryProfile` | profile stored with `xcrun notarytool store-credentials` |
 
 For representative figures from `./og package measure`, keep the display on and the machine idle.
 The output says whether the display was active. Each run is a new process; the files are already in

@@ -22,6 +22,8 @@ Usage: ./og <command>
   run [args]       run the application; --smoke checks the first frame and exits
   package          macOS app image with its AOT cache, started once with and once without it
   package link     macOS app image without its AOT cache; checks it without starting it
+  package dmg [-Pname=value...]
+                   the app image and its installer; signed and notarised only on request
   package measure [runs]
                    startup times of the last app image (default: 10 runs per condition)
   dist             macOS application in dist/, replaced at each run
@@ -70,11 +72,21 @@ package_app() {
       [ $# -eq 1 ] || usage_error "package link takes no argument"
       gradle :app:packageLink
       ;;
+    dmg)
+      shift
+      for arg in "$@"; do
+        case $arg in
+          -Porgami.?*=?*) ;;
+          *) usage_error "package dmg takes only -Porgami.name=value: $arg" ;;
+        esac
+      done
+      gradle :app:dmg "$@"
+      ;;
     measure)
       [ $# -le 2 ] || usage_error "expected: package measure [runs]"
       gradle --quiet --console=plain :app:measureStartup "-Pruns=${2-10}"
       ;;
-    *) usage_error "expected: package, package link or package measure [runs]" ;;
+    *) usage_error "expected: package, package link, package dmg or package measure [runs]" ;;
   esac
 }
 

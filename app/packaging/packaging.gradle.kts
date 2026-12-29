@@ -42,10 +42,14 @@ val minimumSystem = providers.gradleProperty("orgami.minimumSystemVersion")
 val category = "public.app-category.productivity"
 val iconFile = file("packaging/$appName.icns")
 val legalDir = file("packaging/legal")
+val entitlements = file("packaging/$appName.entitlements")
 val launcherOptions = (extra["launcherOptions"] as List<*>).map { it.toString() }
 
 fun optionalProperty(name: String) =
     providers.gradleProperty(name).map { it.trim() }.filter { it.isNotEmpty() }
+
+val signingIdentity = optionalProperty("orgami.signing.identity")
+val notaryProfile = optionalProperty("orgami.signing.notaryProfile")
 
 val javaHome =
     layout.dir(optionalProperty("orgami.packagingJdk").map { File(it) }).orElse(
@@ -291,8 +295,29 @@ fun nativeFiles(image: File): List<File> =
         .sortedBy { it.path }
         .toList()
 
-fun signImage(image: File) {
-    output(listOf("/usr/bin/codesign", "--force", "--sign", "-", image.path))
+/**
+ * The commands that sign a bundle. Ad hoc without an identity: the files inside have the signature
+ * of jpackage and only the seal is made again. With one, everything is signed again from the inside
+ * outwards for the hardened runtime, which the notarisation asks for; what can be started gets the
+ * entitlements.
+ */
+fun signingCommands(image: File, identity: String?): List<List<String>> {
+    val codesign = listOf("/usr/bin/codesign", "--force", "--sign")
+    if (identity == null) {
+        return listOf(codesign + listOf("-", image.path))
+    }
+    val hardened = codesign + listOf(identity, "--timestamp", "--options", "runtime")
+    val entitled = hardened + listOf("--entitlements", entitlements.path)
+    val launcher = image.resolve("Contents/MacOS/$appName")
+    val inside = nativeFiles(image).filter { it != launcher }.map { file ->
+        (if (file.extension == "dylib") hardened else entitled) + file.path
+    }
+    return inside +
+        listOf(hardened + image.resolve("Contents/runtime").path, entitled + image.path)
+}
+
+fun signImage(image: File, identity: String?) {
+    signingCommands(image, identity).forEach { output(it) }
     verifySignature(image.toPath())
 }
 
@@ -482,9 +507,26 @@ fun foreignLibraries(image: File): Map<String, List<String>> =
         .associate { it.name to outsideLibraries(toolOutput(listOf("/usr/bin/otool", "-L", it.path))) }
         .filterValues { it.isNotEmpty() }
 
+/** Fails before anything is built when the properties of a distribution contradict each other. */
+fun requireConsistent(identity: String?, notary: String?) {
+    if (notary != null && identity == null) {
+        throw GradleException(
+            "orgami.signing.notaryProfile needs orgami.signing.identity: " +
+                "an application signed ad hoc cannot be notarised",
+        )
+    }
+}
+
+val releaseSettings = tasks.register("releaseSettings") {
+    description = "Checks the optional properties of the signature and of the notarisation."
+    dependsOn(requireMacOs)
+    doLast { requireConsistent(signingIdentity.orNull, notaryProfile.orNull) }
+}
+linkImage { mustRunAfter(releaseSettings) }
+
 val appImage = tasks.register("appImage") {
     description = "Trains the AOT cache of the application image, which it starts, and signs it."
-    dependsOn(linkImage, "trainingInput")
+    dependsOn(linkImage, releaseSettings, "trainingInput")
     doLast {
         val image = imageDir.get().asFile
         val launcher = image.resolve("Contents/MacOS/$appName").path
@@ -509,7 +551,14 @@ val appImage = tasks.register("appImage") {
         config.writeText("$options\njava-options=-XX:AOTCache=\$APPDIR/$cacheName\n")
 
         // jpackage signed the image; the changes above invalidated the seal.
-        signImage(image)
+        val foreign = foreignLibraries(image)
+        if (signingIdentity.isPresent && foreign.isNotEmpty()) {
+            throw GradleException(
+                "Not for distribution, libraries from outside the image: $foreign; " +
+                    "package another JDK with orgami.packagingJdk (plan/PACKAGING.md §2)",
+            )
+        }
+        signImage(image, signingIdentity.orNull)
     }
 }
 
@@ -563,7 +612,8 @@ tasks.register("packageLink") {
             throw GradleException("${image.path}:\n  ${problems.joinToString("\n  ")}")
         }
 
-        signImage(image)
+        // Always ad hoc: this task never asks for a certificate.
+        signImage(image, identity = null)
 
         fun megabytes(directory: File) =
             directory.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1_000_000
@@ -672,6 +722,61 @@ tasks.register("dist") {
     }
 }
 
+// --- Installer --------------------------------------------------------------
+
+val dmgFile = packageDir.map { it.file("$appName-$appVersion.dmg") }
+val dmgStagingDir = packageDir.map { it.dir("dmg-staging") }
+
+/** The command that makes the installer from a directory. Nothing is attached or opened. */
+fun dmgCommand(source: File, target: File) =
+    listOf("/usr/bin/hdiutil", "create", "-volname", "$appName $appVersion") +
+        listOf("-srcfolder", source.path, "-format", "UDZO", "-ov", target.path)
+
+/**
+ * What a distribution adds to the installer: nothing without an identity, the signature with one,
+ * and the notarisation, which sends the installer to Apple and waits, with a profile as well.
+ */
+fun releaseCommands(dmg: File, identity: String?, notary: String?): List<List<String>> {
+    requireConsistent(identity, notary)
+    val sign = identity?.let {
+        listOf("/usr/bin/codesign", "--force", "--sign", it, "--timestamp", dmg.path)
+    }
+    val notarise = notary?.let {
+        listOf("/usr/bin/xcrun", "notarytool", "submit", dmg.path, "--keychain-profile", it, "--wait")
+    }
+    val staple = notary?.let { listOf("/usr/bin/xcrun", "stapler", "staple", dmg.path) }
+    val validate = notary?.let { listOf("/usr/bin/xcrun", "stapler", "validate", dmg.path) }
+    return listOfNotNull(sign, notarise, staple, validate)
+}
+
+tasks.register("dmg") {
+    group = "distribution"
+    description = "Makes the installer from the application built by packageApp."
+    dependsOn("packageApp")
+    doLast {
+        val staging = dmgStagingDir.get().asFile
+        deleteTree(staging.toPath())
+        staging.mkdirs()
+        val app = staging.resolve("$appName.app")
+        output(listOf("/usr/bin/ditto", imageDir.get().asFile.path, app.path))
+        verifySignature(app.toPath())
+        // To drag the application on, in the window of the installer.
+        Files.createSymbolicLink(staging.resolve("Applications").toPath(), Path.of("/Applications"))
+
+        val target = dmgFile.get().asFile
+        tools.files.delete { delete(target) }
+        output(dmgCommand(staging, target))
+        output(listOf("/usr/bin/hdiutil", "verify", target.path))
+        releaseCommands(target, signingIdentity.orNull, notaryProfile.orNull).forEach { output(it) }
+        deleteTree(staging.toPath())
+
+        val signature = if (signingIdentity.isPresent) "Developer ID" else "ad hoc, this machine only"
+        val notarised = if (notaryProfile.isPresent) "notarised" else "not notarised"
+        logger.quiet("Signature: $signature; $notarised")
+        logger.quiet("Installer: ${target.path}")
+    }
+}
+
 // Runs replaceBundle on small directories, so that `check` covers it without building a bundle.
 val checkBundleReplacement = tasks.register("checkBundleReplacement") {
     group = "verification"
@@ -769,10 +874,11 @@ val checkBundleReplacement = tasks.register("checkBundleReplacement") {
 }
 
 // Runs imageProblems on a small directory that looks like an image, right and then wrong in one way
-// at a time. Nothing is started.
+// at a time, and compares the commands of the signature and of the installer with what they must be.
+// Nothing is started.
 val checkPackagingRules = tasks.register("checkPackagingRules") {
     group = "verification"
-    description = "Checks what ./og package link refuses."
+    description = "Checks what ./og package link refuses, and the commands of the signature."
     doLast {
         val image = temporaryDir.resolve("$appName.app")
         val classes = temporaryDir.resolve("classes")
@@ -887,6 +993,37 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         val listing = "/x/liba.dylib:\n\t/built/liba.dylib (compat)\n\t@rpath/libc.dylib (compatibility version 1.0.0)\n" +
             "\t/usr/lib/libz.1.dylib (compatibility version 1.0.0)\n\t/opt/b/libb.dylib (compat)\n"
         expect(outsideLibraries(listing) == listOf("/opt/b/libb.dylib"), "outside libraries")
+
+        prepare()
+        write(home.resolve("bin/java"), "java")
+        image.resolve("Contents/MacOS/a").renameTo(image.resolve("Contents/MacOS/$appName"))
+        val adHoc = signingCommands(image, null)
+        expect(
+            adHoc == listOf(listOf("/usr/bin/codesign", "--force", "--sign", "-", image.path)),
+            "without an identity the signature is $adHoc",
+        )
+        val signed = signingCommands(image, "Someone")
+        expect(signed.all { "Someone" in it && "--timestamp" in it && "runtime" in it }, "$signed")
+        // From the inside outwards: a seal covers what is under it.
+        val order = listOf(home.resolve("bin/java"), home.resolve("lib/libfx.dylib")) +
+            listOf(image.resolve("Contents/runtime"), image)
+        expect(signed.map { it.last() } == order.map { it.path }, "order of the signatures: $signed")
+        val entitled = signed.filter { "--entitlements" in it }.map { it.last() }
+        expect(entitled == listOf(order.first().path, image.path), "entitlements on $entitled")
+
+        val dmg = temporaryDir.resolve("a.dmg")
+        expect(releaseCommands(dmg, null, null).isEmpty(), "something is done without properties")
+        expect(releaseCommands(dmg, "Someone", null).size == 1, "signature of the installer")
+        val release = releaseCommands(dmg, "Someone", "profile")
+        expect(release.map { it[2] } == listOf("--sign", "submit", "staple", "validate"), "$release")
+        val refusedAlone = try {
+            releaseCommands(dmg, null, "profile")
+            false
+        } catch (e: GradleException) {
+            true
+        }
+        expect(refusedAlone, "a notarisation without identity was accepted")
+        expect("attach" !in dmgCommand(image, dmg), "the installer is attached")
     }
 }
 
