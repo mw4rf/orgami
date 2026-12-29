@@ -35,6 +35,9 @@ public enum CommandId {
   GO_TODAY("Cmd-T"),
   GO_BACK("Cmd-Alt-Left"),
   GO_FORWARD("Cmd-Alt-Right"),
+  BODY_PREVIEW("Cmd-Alt-B"),
+  FOLD_ALL("Cmd-Alt-Up"),
+  UNFOLD_ALL("Cmd-Alt-Down"),
   TOGGLE_SIDEBAR("Cmd-Alt-S"),
   TOGGLE_INSPECTOR("Cmd-Alt-I"),
 

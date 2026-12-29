@@ -13,6 +13,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
+import orgami.app.model.ListItem.Branch;
 import orgami.app.model.ListItem.CellText;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.TagMark;
@@ -25,12 +26,17 @@ final class EntryRowNode extends ListLine {
   private static final PseudoClass HIGHEST = PseudoClass.getPseudoClass("highest");
   private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
   private static final PseudoClass NUMBER = PseudoClass.getPseudoClass("number");
+  private static final PseudoClass HEADING = PseudoClass.getPseudoClass("heading");
   private static final double TAG_GAP = 4;
 
   /** Part of the room of a title that its tags may take when both do not fit. */
   private static final double TAG_SHARE = 0.4;
 
   private final Messages messages;
+
+  /** Only rows of a hierarchy have one. */
+  private Disclosure disclosure;
+
   private final StateMark state = new StateMark();
   private final KeywordBadge keyword = new KeywordBadge();
   private final Label priority = new Label();
@@ -90,6 +96,7 @@ final class EntryRowNode extends ListLine {
     boolean done = row.done();
     pseudoClassStateChanged(DONE, done);
 
+    row.branch().ifPresent(this::show);
     state.setVisible(row.keyword().isPresent());
     state.show(done, messages.text(done ? "row.done.unmark" : "row.done.mark"));
     keyword.setVisible(row.keyword().isPresent());
@@ -134,6 +141,19 @@ final class EntryRowNode extends ListLine {
     requestLayout();
   }
 
+  private void show(Branch branch) {
+    if (disclosure == null) {
+      disclosure = new Disclosure();
+      getChildren().add(disclosure);
+    }
+    boolean parent = branch.state() != Branch.State.LEAF;
+    boolean open = branch.state() == Branch.State.OPEN;
+    disclosure.setVisible(parent);
+    disclosure.show(open, messages.text(open ? "outline.fold" : "outline.unfold"));
+    // What gives the file its structure, and is no task.
+    pseudoClassStateChanged(HEADING, parent && row.keyword().isEmpty());
+  }
+
   void mark(boolean selected, boolean lead) {
     if (this.selected != selected) {
       this.selected = selected;
@@ -146,10 +166,15 @@ final class EntryRowNode extends ListLine {
   @Override
   protected void layoutChildren() {
     double height = getHeight();
-    centre(state, RowLayout.PADDING, RowLayout.STATE_WIDTH, height);
-    centre(keyword, layout.keywordX(), keyword.prefWidth(-1), height);
-    centre(priority, layout.priorityX(), layout.priorityWidth(), height);
-    placeTitleAndTags(height);
+    double titleX = layout.titleX();
+    if (row.branch().isPresent()) {
+      titleX = placeBranch(row.branch().get(), height);
+    } else {
+      centre(state, RowLayout.PADDING, RowLayout.STATE_WIDTH, height);
+      centre(keyword, layout.keywordX(), keyword.prefWidth(-1), height);
+      centre(priority, layout.priorityX(), layout.priorityWidth(), height);
+    }
+    placeTitleAndTags(titleX, height);
     place(category, layout.categoryX(), layout.categoryWidth(), height);
     for (int i = 0; i < cells.size(); i++) {
       boolean room = i < layout.cells().size();
@@ -172,8 +197,32 @@ final class EntryRowNode extends ListLine {
     }
   }
 
-  private void placeTitleAndTags(double height) {
-    double room = layout.titleEnd() - layout.titleX();
+  /**
+   * Places what is before the title one after the other: under a margin, columns would leave holes
+   * where an entry has no keyword.
+   *
+   * @return where the title starts
+   */
+  private double placeBranch(Branch branch, double height) {
+    double x = layout.disclosureX(branch.depth());
+    disclosure.resizeRelocate(x, 0, RowLayout.DISCLOSURE_WIDTH, height);
+    x += RowLayout.DISCLOSURE_WIDTH + RowLayout.TREE_GAP;
+    if (row.keyword().isPresent()) {
+      centre(state, x, RowLayout.STATE_WIDTH, height);
+      x += RowLayout.STATE_WIDTH + RowLayout.TREE_GAP;
+      double width = Math.ceil(keyword.prefWidth(-1));
+      centre(keyword, x, width, height);
+      x += width + RowLayout.GAP;
+    }
+    if (row.priority().isPresent()) {
+      centre(priority, x, layout.priorityWidth(), height);
+      x += layout.priorityWidth() + RowLayout.GAP;
+    }
+    return x;
+  }
+
+  private void placeTitleAndTags(double titleX, double height) {
+    double room = Math.max(0, layout.titleEnd() - titleX);
     double titleWidth = title.prefWidth(-1);
     double tagRoom = Math.max(room * TAG_SHARE, room - titleWidth - RowLayout.GAP);
     int count = row.tags().size();
@@ -187,7 +236,7 @@ final class EntryRowNode extends ListLine {
       tags.get(i).setVisible(i < shown);
     }
     double titleEnd = count > 0 ? left - RowLayout.GAP : layout.titleEnd();
-    title.resizeRelocate(layout.titleX(), 0, Math.max(0, titleEnd - layout.titleX()), height);
+    title.resizeRelocate(titleX, 0, Math.max(0, titleEnd - titleX), height);
   }
 
   /**

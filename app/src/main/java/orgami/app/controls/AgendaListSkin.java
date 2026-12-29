@@ -17,6 +17,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.SkinBase;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -27,6 +28,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem;
+import orgami.app.model.ListItem.Branch;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
@@ -60,13 +62,14 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private final Map<Integer, ListLine> shown = new HashMap<>();
   private final Deque<EntryRowNode> freeRows = new ArrayDeque<>();
   private final Deque<TitleLine> freeTitles = new ArrayDeque<>();
+  private final Deque<BodyLineNode> freeBodies = new ArrayDeque<>();
   private final TypeAhead typeAhead = new TypeAhead();
   private final ContextMenu menu = new ContextMenu();
   private final Messages messages;
 
   private AgendaList list = AgendaList.EMPTY;
   private ListGeometry geometry =
-      new ListGeometry(AgendaList.EMPTY, new ListGeometry.Heights(1, 1, 1));
+      new ListGeometry(AgendaList.EMPTY, new ListGeometry.Heights(1, 1, 1, 1));
   private ListGeometry.Heights heights;
   private double em;
   private double keywordWidth;
@@ -215,12 +218,14 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
           switch (line) {
             case EntryRowNode node -> item instanceof EntryRow row && row.looksLike(node.row());
             case TitleLine node -> item.equals(node.item());
+            case BodyLineNode node -> item.equals(node.item());
           };
       if (same) {
         lines.remove();
         switch (line) {
           case EntryRowNode node -> node.place(index, (EntryRow) item, layout);
           case TitleLine node -> node.place(layout);
+          case BodyLineNode node -> node.place(layout);
         }
         return line;
       }
@@ -235,6 +240,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     if (item instanceof EntryRow row) {
       EntryRowNode node = take(freeRows, () -> new EntryRowNode(messages));
       node.show(index, row, layout);
+      line = node;
+    } else if (item instanceof ListItem.BodyLine text) {
+      BodyLineNode node = take(freeBodies, BodyLineNode::new);
+      node.show(text, layout);
       line = node;
     } else {
       TitleLine node = take(freeTitles, TitleLine::new);
@@ -266,6 +275,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     switch (line) {
       case EntryRowNode row -> freeRows.push(row);
       case TitleLine title -> freeTitles.push(title);
+      case BodyLineNode body -> freeBodies.push(body);
     }
   }
 
@@ -428,7 +438,9 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       return;
     }
     EntryRowNode node = ancestor(event, EntryRowNode.class);
-    if (node == null || ancestor(event, StateMark.class) != null) {
+    if (node == null
+        || ancestor(event, StateMark.class) != null
+        || ancestor(event, Disclosure.class) != null) {
       return;
     }
     int index = indexOf(node);
@@ -456,7 +468,9 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       return;
     }
     DateLabel date = ancestor(event, DateLabel.class);
-    if (ancestor(event, StateMark.class) != null) {
+    if (ancestor(event, Disclosure.class) != null) {
+      unfold(node.row(), isClosed(node.row()), event.isAltDown());
+    } else if (ancestor(event, StateMark.class) != null) {
       getSkinnable().emit(new RowIntent.ToggleDone(List.of(node.row())));
     } else if (ancestor(event, KeywordBadge.class) != null) {
       getSkinnable().emit(new RowIntent.ChooseState(node.row()));
@@ -493,6 +507,9 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
 
   /** The order of a list is chosen on a title, or anywhere with the keyboard. */
   private void menuRequested(ContextMenuEvent event) {
+    if (getSkinnable().branches().isPresent()) {
+      return;
+    }
     if (!event.isKeyboardTrigger() && !(titleAt(event) instanceof TitleLine)) {
       return;
     }
@@ -523,6 +540,23 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     boolean ends = event.isShortcutDown();
     boolean extend = event.isShiftDown();
     int lead = getSkinnable().getSelection().lead();
+    if (!ends && !extend && list.isRow(lead) && getSkinnable().branches().isPresent()) {
+      EntryRow row = (EntryRow) list.items().get(lead);
+      if (event.getCode() == KeyCode.LEFT) {
+        fold(row, lead, event.isAltDown());
+        event.consume();
+        return;
+      }
+      if (event.getCode() == KeyCode.RIGHT) {
+        if (isClosed(row) || event.isAltDown()) {
+          unfold(row, true, event.isAltDown());
+        } else if (isOpen(row)) {
+          move(list.nextRow(lead + 1, 1), false);
+        }
+        event.consume();
+        return;
+      }
+    }
     switch (event.getCode()) {
       case UP -> move(ends ? first() : lead < 0 ? last() : list.nextRow(lead - 1, -1), extend);
       case DOWN -> move(ends ? last() : list.nextRow(lead + 1, 1), extend);
@@ -555,6 +589,56 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     event.consume();
   }
 
+  private static boolean isClosed(EntryRow row) {
+    return row.branch().filter(branch -> branch.state() == Branch.State.CLOSED).isPresent();
+  }
+
+  private static boolean isOpen(EntryRow row) {
+    return row.branch().filter(branch -> branch.state() == Branch.State.OPEN).isPresent();
+  }
+
+  private void unfold(EntryRow row, boolean open, boolean subtree) {
+    getSkinnable().branches().ifPresent(branches -> branches.unfold(row, open, subtree));
+  }
+
+  /** Folds an entry, or goes to the one around it if there is nothing to fold. */
+  private void fold(EntryRow row, int index, boolean subtree) {
+    if (isOpen(row)) {
+      unfold(row, false, subtree);
+      return;
+    }
+    row.entry()
+        .parent()
+        .ifPresent(parent -> {
+          for (int i = index - 1; i >= 0; i--) {
+            if (list.items().get(i) instanceof EntryRow above && above.entry() == parent) {
+              move(i, false);
+              return;
+            }
+          }
+        });
+  }
+
+  /** Returns whether the character is one of those that fold. A word being typed may hold them. */
+  private boolean foldTyped(String character) {
+    int lead = getSkinnable().getSelection().lead();
+    if (getSkinnable().branches().isEmpty()
+        || !list.isRow(lead)
+        || typeAhead.isActive(System.nanoTime())) {
+      return false;
+    }
+    EntryRow row = (EntryRow) list.items().get(lead);
+    switch (character) {
+      case "+" -> unfold(row, true, false);
+      case "-" -> unfold(row, false, false);
+      case "*" -> unfold(row, true, true);
+      default -> {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private void keyTyped(KeyEvent event) {
     String character = event.getCharacter();
     long now = System.nanoTime();
@@ -564,6 +648,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
         || character.isEmpty()
         || Character.isISOControl(character.charAt(0))
         || character.isBlank() && !typeAhead.isActive(now)) {
+      return;
+    }
+    if (foldTyped(character)) {
+      event.consume();
       return;
     }
     typeAhead

@@ -11,6 +11,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
 import orgami.app.command.CommandId;
@@ -23,6 +25,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
 import orgami.app.model.FirstLook;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
@@ -37,8 +40,10 @@ import orgami.app.session.SessionState.Starting;
 import orgami.app.views.DayView;
 import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
+import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
 import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
@@ -76,12 +81,16 @@ public final class Workbench {
   private final Pages pages;
   private final LoadingPage loading;
   private final ListPage list;
+  private final OutlinePage outline;
   private final MiniMonth month;
   private final SidebarView sidebar;
   private final Background.Slot sidebarSlot;
   private final Background.Slot monthSlot;
   private final Background.Slot pageSlot;
   private final BooleanProperty ready = new SimpleBooleanProperty();
+  private final BooleanProperty outlined = new SimpleBooleanProperty();
+  private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
+      new ReadOnlyObjectWrapper<>(this, "selected", List.of());
 
   private SessionState state;
   private Place place = new Start();
@@ -118,6 +127,7 @@ public final class Workbench {
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
     this.list = new ListPage(background, messages, handler);
+    this.outline = new OutlinePage(background, messages, pages, handler);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
     this.sidebarSlot = background.slot();
@@ -140,6 +150,14 @@ public final class Workbench {
           go(new Day(state.today()));
         },
         ready);
+    commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined);
+    commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined);
+    commands.on(CommandId.UNFOLD_ALL, outline.outline()::unfoldAll, outlined);
+    for (AgendaListView view : List.of(list.list(), outline.outline().list())) {
+      view.selectionProperty().addListener((_, _, _) -> updateSelected());
+      // The same places may hold other entries.
+      view.listProperty().addListener((_, _, _) -> updateSelected());
+    }
     window
         .stage()
         .focusedProperty()
@@ -158,6 +176,28 @@ public final class Workbench {
     return list;
   }
 
+  /** The outline of the file that is shown, or was last. */
+  public OutlinePage outline() {
+    return outline;
+  }
+
+  /**
+   * The entries that are selected in what the middle pane shows, from the top, whether it is a list
+   * or an outline; each once. After a change of the files they are those of the new state as soon
+   * as the pane shows it, which takes a moment: compare {@code file()} before relying on it.
+   */
+  public ReadOnlyObjectProperty<List<EntryInfo>> selectedEntriesProperty() {
+    return selected.getReadOnlyProperty();
+  }
+
+  private void updateSelected() {
+    List<EntryRow> rows =
+        shown == list.node()
+            ? list.list().selectedRows()
+            : shown == outline.node() ? outline.outline().selectedRows() : List.of();
+    selected.set(rows.stream().map(EntryRow::entry).distinct().toList());
+  }
+
   public SidebarView sidebar() {
     return sidebar;
   }
@@ -166,13 +206,17 @@ public final class Workbench {
   boolean isComplete() {
     return state.phase() instanceof Ready
         && sidebarReady
-        && shown == list.node()
-        && list.list().statusProperty().get() == AgendaListView.Status.READY;
+        && (shown == list.node()
+                && list.list().statusProperty().get() == AgendaListView.Status.READY
+            || shown == outline.node()
+                && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }
 
   /** Whether something of the window could not be made; the log says what. */
   boolean hasFailed() {
-    return failures > 0 || list.list().statusProperty().get() == AgendaListView.Status.FAILED;
+    return failures > 0
+        || Stream.of(list.list(), outline.outline().list())
+            .anyMatch(view -> view.statusProperty().get() == AgendaListView.Status.FAILED);
   }
 
   // --- The state of the session ----------------------------------------------
@@ -206,7 +250,7 @@ public final class Workbench {
       month.setToday(after.today(), after.preferences().agenda().weekStart());
       if (opening) {
         place = after.firstLaunch() ? new Found() : remembered();
-        lastList = new Start();
+        lastList = place instanceof View ? place : new Start();
         filter = Filter.NONE;
         if (hasNews()) {
           place = new Problems();
@@ -221,7 +265,7 @@ public final class Workbench {
     showPage();
   }
 
-  /** Returns where the user was when the application stopped. Another folder starts afresh. */
+  /** Returns what was shown last; what is not there any more gives way to the first view. */
   private Place remembered() {
     Optional<WindowState.Shown> last = window.shownProperty().get();
     return switch (last.orElse(null)) {
@@ -432,11 +476,8 @@ public final class Workbench {
       return;
     }
     window.shownProperty().set(Optional.of(new WindowState.ShownFile(path)));
-    SessionState read = state;
-    pageSlot.submit(
-        () -> Pages.FileSummary.of(read, file),
-        summary -> show(summary.title(), null, pages.file(summary)),
-        failure -> logFailure("The page of a file", failure));
+    outline.show(state, file);
+    show(OutlinePage.title(state, path), null, outline.node());
   }
 
   private void show(String title, Node node) {
@@ -450,6 +491,8 @@ public final class Workbench {
       shown = node;
       window.showContent(title, kind, node);
     }
+    outlined.set(node == outline.node() && outline.outline().isVisible());
+    updateSelected();
   }
 
   private void mark() {

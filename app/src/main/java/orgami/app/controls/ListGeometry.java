@@ -6,12 +6,13 @@ import orgami.app.model.ListItem;
 /** Where each line of a list is, in pixels from the top of the list. Immutable. */
 final class ListGeometry {
   /** The heights of the lines, by kind. */
-  record Heights(double row, double group, double block) {
+  record Heights(double row, double group, double block, double body) {
     double of(ListItem item) {
       return switch (item) {
         case ListItem.BlockTitle _ -> block;
         case ListItem.GroupTitle _ -> group;
-        case ListItem.TotalRow _ -> group;
+        case ListItem.TotalRow _, ListItem.FileText _ -> group;
+        case ListItem.BodyLine _ -> body;
         case ListItem.EntryRow _, ListItem.Notice _ -> row;
       };
     }

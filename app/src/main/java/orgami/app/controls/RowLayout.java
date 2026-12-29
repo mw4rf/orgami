@@ -19,6 +19,7 @@ import orgami.app.model.DateMark;
  * @param titleEnd where the title and its tags end
  * @param cells of each column shown, where it starts
  * @param cellWidths of the columns shown
+ * @param indent the margin that each level of a hierarchy adds
  * @param sharedDates whether there is one place for all the kinds of dates: a row shows one
  */
 record RowLayout(
@@ -37,10 +38,16 @@ record RowLayout(
     double deadlineX,
     double otherX,
     boolean sharedDates,
-    double dateWidth) {
+    double dateWidth,
+    double indent) {
   static final double PADDING = 12;
   static final double GAP = 8;
   static final double STATE_WIDTH = 20;
+  static final double DISCLOSURE_WIDTH = 16;
+  static final double TREE_GAP = 6;
+
+  /** Part of the room that the margin of a deep entry may take. */
+  private static final double DEEPEST = 0.3;
 
   /** What is kept for a title and its tags, in sizes of the text. */
   static final double MIN_TITLE = 15;
@@ -154,7 +161,13 @@ record RowLayout(
         deadlineX,
         otherX,
         shared,
-        dateWidth);
+        dateWidth,
+        1.4 * em);
+  }
+
+  /** Returns where the arrow of an entry is in a hierarchy; what follows it is not aligned. */
+  double disclosureX(int depth) {
+    return PADDING + Math.min(depth * indent, Math.max(0, titleEnd - PADDING) * DEEPEST);
   }
 
   /** Returns where a date is, or -1 if it is left out. */

@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.BlockTitle;
+import orgami.app.model.ListItem.Branch;
 import orgami.app.model.ListItem.CellText;
 import orgami.app.model.ListItem.Column;
 import orgami.app.model.ListItem.EntryRow;
@@ -104,16 +105,21 @@ public final class ViewRows {
                     leftOut(sum.total()))));
   }
 
+  /** Returns the row of an entry in the hierarchy of its file. */
+  EntryRow outlined(EntryInfo entry, Branch branch) {
+    return row(
+        entry,
+        Optional.empty(),
+        dates(entry, Optional.empty(), Optional.empty()),
+        List.of(),
+        Optional.of(branch));
+  }
+
   // --- Rows ------------------------------------------------------------------
 
   private EntryRow row(
       ViewResult.Row row, List<Column> columns, GroupKey group, boolean withCategory) {
     EntryInfo entry = row.entry();
-    List<TitleRun> title = TitleRuns.of(entry);
-    if (title.isEmpty()) {
-      title =
-          List.of(new TitleRun(messages.text("list.untitled"), Set.of(TitleRun.Style.ANNOTATION)));
-    }
     List<CellText> cells = new ArrayList<>();
     for (int i = 0; i < columns.size(); i++) {
       ViewResult.Cell cell = row.cells().get(i);
@@ -122,6 +128,28 @@ public final class ViewRows {
               cell.value().map(this::text).orElse(cell.text().orElse("")),
               columns.get(i).number(),
               cell.isInvalid()));
+    }
+    return row(
+        entry,
+        withCategory ? Optional.of(entry.category()) : Optional.empty(),
+        dates(
+            entry,
+            row.item(),
+            group instanceof GroupKey.Day(LocalDate day) ? Optional.of(day) : Optional.empty()),
+        cells,
+        Optional.empty());
+  }
+
+  private EntryRow row(
+      EntryInfo entry,
+      Optional<String> category,
+      List<DateMark> dates,
+      List<CellText> cells,
+      Optional<Branch> branch) {
+    List<TitleRun> title = TitleRuns.of(entry);
+    if (title.isEmpty()) {
+      title =
+          List.of(new TitleRun(messages.text("list.untitled"), Set.of(TitleRun.Style.ANNOTATION)));
     }
     return new EntryRow(
         entry,
@@ -133,11 +161,10 @@ public final class ViewRows {
             .map(tag ->
                 new TagMark(tag, Tint.of(Optional.ofNullable(tagColors.get(tag)), Tint.NEUTRAL)))
             .toList(),
-        withCategory ? Optional.of(entry.category()) : Optional.empty(),
-        dates(
-            row,
-            group instanceof GroupKey.Day(LocalDate day) ? Optional.of(day) : Optional.empty()),
-        cells);
+        category,
+        dates,
+        cells,
+        branch);
   }
 
   /** The colour comes from the settings of the file, which may declare its own keywords. */
@@ -169,10 +196,11 @@ public final class ViewRows {
   // --- Dates -----------------------------------------------------------------
 
   /**
+   * @param reason what the agenda lists the entry for, if it is a line of the agenda
    * @param shown the day that the title of the group gives, not repeated in the rows
    */
-  private List<DateMark> dates(ViewResult.Row row, Optional<LocalDate> shown) {
-    EntryInfo entry = row.entry();
+  private List<DateMark> dates(
+      EntryInfo entry, Optional<AgendaItem> reason, Optional<LocalDate> shown) {
     List<DateMark> marks = new ArrayList<>();
     planned(entry, PlanningKeyword.SCHEDULED)
         .map(stamp -> mark(DateMark.Kind.SCHEDULED, "date.scheduled", stamp, entry, shown))
@@ -180,7 +208,7 @@ public final class ViewRows {
     planned(entry, PlanningKeyword.DEADLINE)
         .map(stamp -> mark(DateMark.Kind.DEADLINE, "date.deadline", stamp, entry, shown))
         .ifPresent(marks::add);
-    Optional<DateMark> listed = row.item().flatMap(item -> listed(item, shown));
+    Optional<DateMark> listed = reason.flatMap(item -> listed(item, shown));
     if (listed.isPresent()) {
       marks.add(listed.get());
     } else if (marks.isEmpty()) {

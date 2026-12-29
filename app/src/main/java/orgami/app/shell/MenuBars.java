@@ -59,6 +59,7 @@ final class MenuBars {
                     CommandId.SHOW_YEAR,
                     CommandId.SHOW_LIST),
                 List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
+                List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
                 List.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR)),
             menus.menu("menu.window", List.of(CommandId.MINIMIZE, CommandId.FULL_SCREEN)));
     // Ignored on systems without a system menu bar.

@@ -60,6 +60,13 @@ public final class TitleRuns {
     return List.copyOf(title.runs);
   }
 
+  /** Returns the pieces of a part of a text, such as one line of a paragraph. */
+  static List<TitleRun> of(SourceText source, Span span) {
+    TitleRuns line = new TitleRuns(source);
+    line.add(span);
+    return List.copyOf(line.runs);
+  }
+
   /** Returns the text of the pieces. */
   public static String plain(List<TitleRun> runs) {
     return runs.stream().map(TitleRun::text).collect(Collectors.joining());

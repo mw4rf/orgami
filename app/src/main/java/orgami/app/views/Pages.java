@@ -18,10 +18,8 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.FirstLook;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
-import orgami.app.work.Background;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
-import orgami.store.FileSnapshot;
 import orgami.store.ReadOnlyReason;
 import orgami.store.ScanProblem;
 
@@ -39,45 +37,6 @@ public final class Pages {
   public Pages(Commands commands, Messages messages) {
     this.commands = commands;
     this.messages = messages;
-  }
-
-  /** What a file is, in numbers and words, until its outline can be shown. */
-  public record FileSummary(
-      Path path, String title, int entries, int open, int done, List<ReadOnlyReason> reasons) {
-    /** Counts the entries of a file. Not on the JavaFX Application Thread. */
-    public static FileSummary of(SessionState state, FileSnapshot file) {
-      Background.requireBackground();
-      Path path = file.path();
-      String name = path.getFileName().toString();
-      return state
-          .content()
-          .outline(path)
-          .map(outline -> {
-            int open = 0;
-            int done = 0;
-            for (var entry : outline.entries()) {
-              switch (entry.state().orElse(null)) {
-                case ACTIVE -> open++;
-                case DONE -> done++;
-                case null -> {}
-              }
-            }
-            return new FileSummary(
-                path,
-                outline.file().settings().title().orElse(name),
-                outline.entries().size(),
-                open,
-                done,
-                file.readOnlyReasons());
-          })
-          .orElseGet(() -> new FileSummary(path, name, 0, 0, 0, file.readOnlyReasons()));
-    }
-
-    /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
-    @Override
-    public String toString() {
-      return "FileSummary[" + path + "]";
-    }
   }
 
   // --- Before there are files ------------------------------------------------
@@ -218,31 +177,8 @@ public final class Pages {
 
   // --- A file ----------------------------------------------------------------
 
-  public Node file(FileSummary file) {
-    VBox page = page(file.title());
-    page.getChildren().add(text(file.path().toString(), "page-detail"));
-    if (file.reasons().stream().noneMatch(reason -> reason instanceof ReadOnlyReason.NotUtf8)
-        && file.reasons().stream()
-            .noneMatch(reason -> reason instanceof ReadOnlyReason.NoFingerprint)) {
-      page.getChildren()
-          .add(
-              text(
-                  messages.text(
-                      "file.counts",
-                      messages.count("count.entries", file.entries()),
-                      messages.count("count.open-tasks", file.open()),
-                      messages.count("count.done-tasks", file.done())),
-                  "page-text"));
-    }
-    if (!file.reasons().isEmpty()) {
-      section(page, messages.text("file.read-only"), "");
-      file.reasons().forEach(reason -> page.getChildren().add(text(text(reason), "page-text")));
-    }
-    page.getChildren().add(text(messages.text("file.outline-later"), "page-detail"));
-    return scrolled(page, List.of());
-  }
-
-  private String text(ReadOnlyReason reason) {
+  /** Says why a file cannot be written. */
+  String text(ReadOnlyReason reason) {
     return switch (reason) {
       case ReadOnlyReason.NotUtf8(int offset) ->
           messages.text("read-only.not-utf8", messages.whole(offset + 1L));

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
@@ -34,13 +35,22 @@ import orgami.store.GateTarget.Reference.ByContent;
  */
 public final class EntryMatches {
   /** For lists made from the same files. */
-  public static final EntryMatches SAME_FILES = new EntryMatches(Map.of());
+  public static final EntryMatches SAME_FILES = new EntryMatches(Map.of(), entry -> entry);
 
   /** The entries of the files that were read again; those that are gone have no value. */
   private final Map<OrgFile, Map<EntryInfo, EntryInfo>> changed;
 
-  private EntryMatches(Map<OrgFile, Map<EntryInfo, EntryInfo>> changed) {
+  private final UnaryOperator<EntryInfo> next;
+
+  private EntryMatches(
+      Map<OrgFile, Map<EntryInfo, EntryInfo>> changed, UnaryOperator<EntryInfo> next) {
     this.changed = changed;
+    this.next = next;
+  }
+
+  /** Puts another entry in the place of what each one has become, for instance one in sight. */
+  public EntryMatches then(UnaryOperator<EntryInfo> after) {
+    return new EntryMatches(changed, entry -> after.apply(next.apply(entry)));
   }
 
   /**
@@ -66,7 +76,7 @@ public final class EntryMatches {
         changed.put(file, matches(entries, file.document(), after));
       }
     });
-    return new EntryMatches(changed);
+    return new EntryMatches(changed, entry -> entry);
   }
 
   private static Map<EntryInfo, EntryInfo> matches(
@@ -172,7 +182,8 @@ public final class EntryMatches {
   /** Returns what an entry has become, or nothing if it is gone. */
   public Optional<EntryInfo> now(EntryInfo before) {
     Map<EntryInfo, EntryInfo> matches = changed.get(before.file());
-    return matches == null ? Optional.of(before) : Optional.ofNullable(matches.get(before));
+    return (matches == null ? Optional.of(before) : Optional.ofNullable(matches.get(before)))
+        .map(next);
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */

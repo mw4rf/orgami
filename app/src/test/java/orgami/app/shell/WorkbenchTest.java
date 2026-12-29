@@ -31,10 +31,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.ListItem.BodyLine;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
@@ -47,6 +50,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.DayView;
 import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
 
 @ExtendWith(HeadlessFx.class)
 class WorkbenchTest {
@@ -371,26 +375,86 @@ class WorkbenchTest {
     assertEquals(all, rows());
   }
 
+  private List<String> outlined() {
+    return HeadlessFx.call(() ->
+        workbench.outline().outline().list().listProperty().get().items().stream()
+            .filter(EntryRow.class::isInstance)
+            .map(item -> ((EntryRow) item).plainTitle())
+            .toList());
+  }
+
+  private void awaitOutline(String entry) {
+    HeadlessFx.waitUntil(
+        entry,
+        () ->
+            workbench.outline().outline().list().listProperty().get().items().stream()
+                .anyMatch(item -> item instanceof EntryRow row && row.plainTitle().equals(entry)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private List<String> selectedEntries() {
+    return HeadlessFx.call(
+        () -> workbench.selectedEntriesProperty().get().stream().map(EntryInfo::title).toList());
+  }
+
   @Test
-  void aFileShowsWhatItIs() {
-    files.write(files.root().resolve("agenda/latin.org"), new byte[] {'*', ' ', (byte) 0xe9});
+  void aFileShowsItsOutlineAndItsSelectionIsThatOfTheWindow() {
     showDemo();
+    assertTrue(HeadlessFx.call(() -> window.commands().get(CommandId.FOLD_ALL).disabled().get()));
+    HeadlessFx.run(() -> workbench.list().list().select(_ -> true));
+    assertEquals(1, selectedEntries().size());
+
     choose("demo.org");
     awaitTitle("ALBA");
-    int entries =
-        HeadlessFx.call(() -> session.stateProperty().get().content())
-            .outline(files.demo())
-            .orElseThrow()
-            .entries()
-            .size();
-    assertTrue(
-        contentTexts().stream().anyMatch(text -> text.startsWith(entries + " entries")),
-        "" + entries);
+    awaitOutline("CNALBA");
     assertEquals(Set.of("demo.org"), chosen());
+    assertEquals(List.of(), selectedEntries());
+    HeadlessFx.run(
+        () -> workbench.outline().outline().select(row -> row.plainTitle().equals("Conseil")));
+    assertEquals(List.of("Conseil"), selectedEntries());
+    Snapshots.save("demo-outline", scene);
 
+    // The entry of the new state of the file, though it is on the same row.
+    EntryInfo before = HeadlessFx.call(() -> workbench.selectedEntriesProperty().get().getFirst());
+    files.write(
+        files.demo(),
+        (files.read(files.demo()).stripTrailing() + "\n* Added\n")
+            .getBytes(StandardCharsets.UTF_8));
+    TestWorkspace.refresh(session);
+    awaitOutline("Added");
+    EntryInfo after = HeadlessFx.call(() -> workbench.selectedEntriesProperty().get().getFirst());
+    assertEquals("Conseil", after.title());
+    org.junit.jupiter.api.Assertions.assertNotSame(before, after);
+
+    HeadlessFx.run(() -> window.commands().get(CommandId.FOLD_ALL).run());
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(List.of("CNALBA"), selectedEntries());
+    assertFalse(outlined().contains("Conseil"));
+
+    choose("Waiting");
+    awaitTitle("Waiting");
+    awaitList();
+    assertFalse(selectedEntries().contains("CNALBA"));
+    choose("demo.org");
+    awaitTitle("ALBA");
+    assertFalse(outlined().contains("Conseil"));
+  }
+
+  @Test
+  void aFileThatCannotBeWrittenSaysWhyAboveItsOutline() throws Exception {
+    files.write(files.root().resolve("agenda/latin.org"), new byte[] {'*', ' ', (byte) 0xe9});
+    Path locked = files.write("agenda/locked.org", "* One\n** TODO Two\n");
+    assertTrue(locked.toFile().setWritable(false));
+    showDemo();
     choose("latin.org");
     awaitTitle("latin.org");
     assertTrue(contentTexts().stream().anyMatch(text -> text.contains("not valid UTF-8")));
+    Snapshots.save("file-unreadable", scene);
+
+    choose("locked.org");
+    awaitTitle("locked.org");
+    awaitOutline("Two");
+    assertTrue(contentTexts().stream().anyMatch(text -> text.contains("write-protected")));
     Snapshots.save("file-read-only", scene);
   }
 
@@ -668,5 +732,18 @@ class WorkbenchTest {
       }
     });
     Snapshots.save("demo-narrow-fr", scene);
+
+    choose("demo.org");
+    awaitTitle("ALBA");
+    awaitOutline("CNALBA");
+    HeadlessFx.run(() -> window.commands().get(CommandId.UNFOLD_ALL).run());
+    HeadlessFx.run(() -> window.commands().get(CommandId.BODY_PREVIEW).run());
+    HeadlessFx.waitUntil(
+        "texts",
+        () ->
+            workbench.outline().outline().list().listProperty().get().items().stream()
+                .anyMatch(BodyLine.class::isInstance));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("demo-outline-narrow-fr", scene);
   }
 }

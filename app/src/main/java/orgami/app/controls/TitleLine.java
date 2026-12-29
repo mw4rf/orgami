@@ -6,8 +6,10 @@ import javafx.css.PseudoClass;
 import javafx.scene.control.Label;
 import orgami.app.model.ListItem;
 import orgami.app.model.ListItem.BlockTitle;
+import orgami.app.model.ListItem.BodyLine;
 import orgami.app.model.ListItem.Column;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.FileText;
 import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.model.ListItem.Notice;
 import orgami.app.model.ListItem.TotalRow;
@@ -91,7 +93,9 @@ final class TitleLine extends ListLine {
               notice.text(),
               "",
               "");
-      case EntryRow _ -> throw new IllegalArgumentException("an entry has another node");
+      case FileText text -> show("group-title", text.title(), "", "");
+      case EntryRow _, BodyLine _ ->
+          throw new IllegalArgumentException("this line has another node");
     }
     columnCount = labels.size();
     while (columns.size() < columnCount) {
