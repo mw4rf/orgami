@@ -179,6 +179,41 @@ class OrgModeTest {
   }
 
   @Test
+  void tabShowsEveryChildButNoGrandchild() {
+    show("* A\nintro\n** B\nb\n*** B1\nb1\n** C\nc\n** D\nd\n*** D1\nd1\n* E\ne");
+    tab(0);
+    assertEquals(List.of("* A …", "* E", "e"), driver.displayed());
+    driver.press(KeyCode.TAB);
+    assertEquals(
+        List.of("* A", "intro", "** B …", "** C …", "** D …", "* E", "e"), driver.displayed());
+    driver.press(KeyCode.TAB);
+    assertEquals(
+        List.of(
+            "* A", "intro", "** B", "b", "*** B1", "b1", "** C", "c", "** D", "d", "*** D1", "d1",
+            "* E", "e"),
+        driver.displayed());
+  }
+
+  /**
+   * As {@code org-fold-show-children} does: a headline is a child if none before it in the subtree
+   * is of a higher rank, so B is one although it is deeper than C, and C1 is not.
+   */
+  @Test
+  void tabShowsChildrenWhoseLevelsSkip() {
+    show("* A\n*** B\nb\n**** B1\nb1\n** C\nc\n*** C1\nc1\n** D\nd\n* E\ne");
+    tab(0);
+    assertEquals(List.of("* A …", "* E", "e"), driver.displayed());
+    driver.press(KeyCode.TAB);
+    assertEquals(List.of("* A", "*** B …", "** C …", "** D …", "* E", "e"), driver.displayed());
+    driver.press(KeyCode.TAB);
+    assertEquals(
+        List.of(
+            "* A", "*** B", "b", "**** B1", "b1", "** C", "c", "*** C1", "c1", "** D", "d", "* E",
+            "e"),
+        driver.displayed());
+  }
+
+  @Test
   void tabWithoutChildrenHasTwoStates() {
     show(DRAWERS);
     tab(11);
