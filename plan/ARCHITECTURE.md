@@ -103,7 +103,9 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `capture`: capture templates resolved into arguments of F11.
 - `reminders`: pure computation of the notification schedule from reminder rules.
 - `notes`: linked notes, daily notes, link completion.
-- `sync`: Git runner; `ical`: iCalendar export.
+- `sync`: Git runner (`GitSync`), one run at a time per repository, enclosed by
+  `SyncListener.began` and `ended`; it writes no file itself. `ical`: iCalendar export
+  (`CalendarExport`, pure; `CalendarFile` over `orgami.store.ExportFile`).
 - `diagnostics`: undeclared keywords, duplicate IDs, unknown tags, malformed timestamps,
   read-only reasons.
 
@@ -215,7 +217,8 @@ journal/              append-only segments
 logs/                 no file content
 ```
 
-Nothing is written next to the Org files except the transient temp file of a transaction.
+Nothing is written next to the Org files except the transient temp file of a transaction,
+and a file that the user asks to export there (`orgami.store.ExportFile`, `SAFETY.md` §10).
 The application's own files are written by `orgami.store.ApplicationFile` (rule A4: only
 the store writes files).
 

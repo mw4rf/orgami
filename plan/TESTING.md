@@ -125,7 +125,12 @@ Purpose: establish what Emacs writes, instead of guessing.
   with its table `gate-mutants.txt` (216 mutants of the gate and of the edit code it relies
   on, none surviving at M3-T04; a full pass takes about 50 minutes and edits sources in
   place, so nothing else may build in that tree; an equivalent mutant is handled by removing
-  the redundant code). PIT (DEP-011) stays recorded but is not what the gate uses.
+  the redundant code). PIT (DEP-011) stays recorded but is not what the gate uses. For the
+  coordinator, `MutateGate.java --coordinator` applies `coordinator-mutants.txt` (160 mutants
+  of the coordinator, the recheck, undo, the instance lock, entry references and the Emacs
+  policy, none surviving at M3-T07; a full pass takes about 50 minutes). An interrupted run
+  restores the source; after a hard kill, check `git diff` before committing: a mutant may
+  be left in the sources.
 - **Coordinator stress**: concurrent submissions on many files with a deterministic
   scheduler.
 

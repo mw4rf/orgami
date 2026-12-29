@@ -82,6 +82,14 @@ itself work.
   with a space, a parenthesis or a quote, or a text that contains `word:`, goes between
   double quotes. Any other word is searched in titles and bodies, whatever its letter case.
   An invalid query gives an error with its position, never an exception.
+  The error is underlined in the field and told below it; the results of the last valid query
+  stay, faded. Results follow the typing; Enter or Down goes to them, Escape goes back to what
+  was shown before. A search starts without the filters of the sidebar, which can then narrow
+  it. Results can be grouped, and saved under a name as a view of the preferences, with the
+  grouping, the order and the filters in use. The palette finds actions by the start of the
+  title or of its words, a part, or letters in order, without regard to case or accents; an
+  action that is not available is shown with its reason. As built at M5-T10 the palette lists
+  actions only; views, files and entries by name are a later task.
 
 ## 5. Calendar views (in-house)
 
@@ -212,6 +220,7 @@ running or failed; no results.
 | `Cmd-N` | Quick capture |
 | `Cmd-K` | Command palette |
 | `Cmd-F` | Search |
+| `Cmd-Alt-F` | Save the search as a view |
 | `Cmd-1` … `Cmd-5` | Day, week, month, year, list |
 | `Cmd-T` | Go to today |
 | `Cmd-Enter` | Mark done (first done state) |

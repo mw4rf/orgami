@@ -84,7 +84,9 @@ reading on. A program that began to rewrite the file in place before step 2 and 
 step 12 writes into a file without a name, and its last part is lost. Measured at M3-T11 on
 a loaded machine: about 0.25 ms from the last stat to the rename, 3 to 8 ms at the 99th
 percentile. Emacs lock files are reported (§7). The recheck of step 11 compares the resolved
-path, everything `stat` gives and the SHA-256; a touched file counts as changed. The
+path, everything `stat` gives and the SHA-256; a touched file counts as changed. It is done
+once, directly before the rename, and looks at the path and at `stat` both before and after
+reading the content. The
 residual risk is part of the user documentation.
 
 Operations spanning two files (refile, archive) are ordered so that a failure duplicates text
@@ -206,8 +208,9 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   time is not compared: after a crash and a restart a reused process number makes a dead
   lock look alive). An auto-save file `#name#` more recent than the file is a separate
   warning, under `refuse` too: once the file is written, Emacs no longer offers to recover
-  it. orgami never creates, changes or deletes a lock. Findings: `oracle/README.md`, "Beside
-  an edited file" (M3-T11).
+  it. orgami never creates, changes or deletes a lock. The result carries every reason found
+  (lock, auto-save file); the log holds only their keys, never the name of who holds the
+  file. Findings: `oracle/README.md`, "Beside an edited file" (M3-T11).
 - **External change while the editor holds text.** The note editor remembers the hash of the
   section it loaded. On save, if the section on disk is unchanged, the splice applies even
   when other parts of the file changed. If the section itself changed, the user chooses:
@@ -243,7 +246,10 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   stays open and is reported at each startup until the user's decision is recorded.
 - **Session** (M3-T07): an instance lock (`instance-<10 digits>.lock`: process and start
   time; one machine only) is taken before the recovery; without it nothing is written.
-  Backups and journal segments are pruned at start and once a day after a write. Segments go
+  Backups and journal segments are pruned at start, and once a day after a write, in parts
+  and only when no write waits: a write that arrives meanwhile waits for one part at most
+  (the backups of one file, or the journal). What cannot be removed then is reported by the
+  next start. Segments go
   oldest first, when older than `backup_keep_days` or beyond 64 MiB in total, never from the
   first one that holds a transaction without completion or a half-done pair; the size cap
   can therefore remove recent undo history.
@@ -284,6 +290,17 @@ no backup, no write.
   it has its own journal record. It never rides inside another operation's plan.
 - Keep a file open across transactions, or keep offsets across transactions.
 - Retry a refused write automatically.
+
+Besides Org files, orgami writes only its own files: those of its data directory
+(`ApplicationFile`), and files it makes for other programs at a place the user chose, such
+as the iCalendar export (`ExportFile`, M7-T07). An `ExportFile` starts with a mark. It is
+created where nothing has its name, or replaced as a whole, by the steps of S8 and S9, if
+the existing regular file starts with that mark and did not change meanwhile. It never has
+the name of an Org file, of an archive or of an Emacs companion file, is never a file of
+the loaded workspace nor a symbolic link, and has neither backup nor journal, because it
+can be made again. A change made by another program between the last look and the rename
+is overwritten, as for Org files (§3), here without a backup. A name that the workspace
+would load but has not loaded yet is not refused the first time; once loaded it is.
 
 ## 11. Proof obligations (tests that guard the invariants)
 

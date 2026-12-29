@@ -490,6 +490,18 @@ Status: Accepted (owner, 2026-12-28).
 
 A "Sync" command runs pull, commit and push. No automatic or periodic synchronisation in v1.
 
+**Pending** (owner), found at M7-T05: the order. As decided, the pull comes first. When the
+same file has changes that are not committed here and new commits on the remote, which is
+the usual case of one agenda file edited on two machines, git refuses the pull: "Sync" stops
+(`LOCAL_CHANGES_IN_THE_WAY`), nothing is changed, and the user commits by hand. The other
+order (commit, pull, push) lets git merge changes to different parts of a file, and a real
+overlap leaves conflict marks in the Org file, as after a merge by hand; a pull that timed
+out must then not have its half-written files committed. The implementer recommends the
+second order; the lead kept the owner's, which never puts conflict marks into a file by
+itself. Also for the owner: with `pull.rebase` set, git rewrites the commits that were not
+pushed yet, which "never rewrites history" (M7-T05) does not forbid as built, since the
+choice is the user's own configuration of git.
+
 ---
 
 ## Sources checked on 2026-12-28
@@ -585,7 +597,8 @@ single list; the documents named hold the detail.
     public interface of `store`.
 18. **Views**: a block key `agenda`, built-in views as replaceable data, sums of own values
     only. `CONFIG.md` §7. **Probable keywords** are dismissed by `diagnostics.not_keywords`.
-19. **Mutation testing of the gate uses an in-house program**, not PIT. `TESTING.md` §6.
+19. **Mutation testing of the gate and of the coordinator uses an in-house program**, not
+    PIT. `TESTING.md` §6.
 
 20. **Eight more places where orgami does not follow Emacs** (second half of the operation
     cases): lower-case planning lines on completion and repetition, refile first at the top
@@ -650,6 +663,17 @@ single list; the documents named hold the detail.
     the undo of a creation is refused (item 21). The interface says so before the action
     (M5-T11). Letting the store undo a creation it made, when the file is unchanged, is a
     change of `SAFETY.md` §8 left open for the owner.
+
+35. **A file exported beside the Org files has its own writer in the store**
+    (`ExportFile`, M7-T07), not a general one: it writes only content that starts with a
+    mark of at least 16 bytes, and replaces only a file that starts with it. `SAFETY.md` §10,
+    `ARCHITECTURE.md` §9.
+36. **The calendar layout** (M6-T01): an entry widens into the columns that are free beside
+    it; the number of columns of a day is capped, and what finds no column is reported as
+    overflow for a "+N" marker; the minimum height is counted in the overlap.
+37. **Lots that meet in the same files of the interface are rebased by their implementer**
+    over what is already integrated, not merged by the lead: the joins are decisions about
+    behaviour (which handler a page takes, why a command is disabled), not unions of text.
 
 Later decisions of the run are appended here with the next number.
 

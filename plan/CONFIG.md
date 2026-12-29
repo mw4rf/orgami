@@ -230,6 +230,9 @@ timestamp. `sum` adds the values written in the entries themselves, never inheri
 (each child would count the value again); values that do not match the type are counted
 apart, and an entry with several tags counts once in the total.
 
+Saving a search adds a `[[view]]` at the end of the file and changes nothing else. It is
+refused if the file has errors or if `view` is written as an inline array.
+
 Query language: `UI.md` §4.
 
 ## 8. Capture templates
@@ -347,6 +350,14 @@ keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
 [shortcuts]                         # action name -> key; overrides defaults of UI.md §12
 "capture" = "Cmd-N"
 ```
+
+`git.repository` is the top directory of the working tree. "Sync" adds and commits only the
+files that the workspace loads from it, archives included; every other change is left as it
+is, staged or not. The branch must already follow a branch of a remote. How diverged
+histories are joined is the user's own configuration of git (`pull.rebase`, `pull.ff`); see
+the pending point of DEC-036. `ical.output` is created, or replaced when it is a file that
+orgami made (it starts with orgami's mark); any other file there is left alone and the
+export is refused, as is the name of an Org file or of a file of the workspace.
 
 The file is read again when it changes. `language` and `[shortcuts]` apply at the next
 start, and the status bar says so; the rest applies at once (M5-T02).
