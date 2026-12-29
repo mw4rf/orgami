@@ -2,6 +2,7 @@ package orgami.orgcore.inline;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import orgami.orgcore.inline.Link.Form;
 import orgami.orgcore.inline.Link.Kind;
 import orgami.orgcore.text.OrgCharacters;
@@ -14,9 +15,10 @@ final class LinkParser {
    * The types of links that Org knows when it starts. A text before a colon is a type only when it
    * is one of them, whatever its letter case.
    *
-   * <p>Verify: read in the source of Org 9.8.7; a user can load others, and define abbreviations.
+   * <p>These are the types of {@code oracle/cases/syntax/vocabulary.txt}, and {@code attachment},
+   * which Org loads on demand. A user can load others, and define abbreviations.
    */
-  private static final Set<String> TYPES =
+  static final Set<String> TYPES =
       Set.of(
           "attachment",
           "bbdb",
@@ -44,6 +46,8 @@ final class LinkParser {
           "shortdoc",
           "w3m");
 
+  private static final Pattern LINE_END = Pattern.compile("(?<![ \\t])[ \\t]*\\r?\\n[ \\t]*");
+  private static final Pattern ROOT = Pattern.compile("^///*((?:.:)?)/");
   private static final int LONGEST_TYPE = 10;
   private static final String FILE = "file";
   private static final String SEARCH = "::";
@@ -213,12 +217,18 @@ final class LinkParser {
   }
 
   private static boolean isPathCharacter(char c) {
-    return c != ' ' && c != '\t' && c != '\n' && c != '\r' && !isOpening(c) && !isClosing(c);
+    return c != ' ' && c != '\t' && c != '\n' && !isOpening(c) && !isClosing(c);
   }
 
-  /** Returns whether a character of a path is neither punctuation nor white space. */
+  /**
+   * Returns whether a character of a path is neither punctuation nor white space. In ASCII, Emacs
+   * counts control characters with the letters here.
+   */
   private static boolean endsWord(int c) {
-    return c < 0x80 ? Character.isLetterOrDigit(c) : OrgCharacters.isWord(c);
+    return c < 0x80
+        ? Character.isLetterOrDigit(c)
+            || Character.isISOControl(c) && !OrgCharacters.isWhitespace((char) c)
+        : OrgCharacters.isWord(c);
   }
 
   /** Halves the backslashes before a bracket or the end, and joins lines. */
@@ -253,11 +263,13 @@ final class LinkParser {
     return result.toString();
   }
 
+  /** Removes line ends with the blanks around them, as in the link between angle brackets. */
+  static String joinLines(String text) {
+    return LINE_END.matcher(text).replaceAll("");
+  }
+
+  /** Leaves one slash of the {@code ///} before the path of a file, and none before a drive. */
   static String singleSlash(String text) {
-    int slashes = 0;
-    while (slashes < text.length() && text.charAt(slashes) == '/') {
-      slashes++;
-    }
-    return slashes >= 3 ? text.substring(slashes - 1) : text;
+    return ROOT.matcher(text).replaceFirst("$1/");
   }
 }

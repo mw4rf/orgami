@@ -20,13 +20,17 @@ import orgami.orgcore.timestamp.TimestampParser;
  * is read by {@link #parseContents}. The time is linear in the length of the span, as every search
  * for a closing mark goes on from where the last one for that mark ended.
  *
- * <p>Verify: the rules are those of the source of Org 9.8.7, without an oracle case yet. Not
- * recognised: subscripts and superscripts, LaTeX fragments, citations, source code and calls in a
- * line, export snippets, line breaks, and the occurrences of a radio target.
+ * <p>The oracle dumps the objects that Emacs finds ({@code object} lines of {@code
+ * oracle/cases/syntax}). Not recognised, so that what they contain is read as any text: subscripts
+ * and superscripts, LaTeX fragments, citations, source code and calls in a line, export snippets,
+ * line breaks, and the occurrences of a radio target.
  */
 public final class InlineParser {
   /** Objects nested deeper than this are not looked for by {@link #all}. */
   static final int MAX_DEPTH = 32;
+
+  /** Longer than any name, so that a run of letters is not copied at each backslash. */
+  private static final int LONGEST_ENTITY = 32;
 
   private static final String FOOTNOTE = "[fn:";
   private static final String BEFORE_EMPHASIS = "-('\"{";
@@ -36,7 +40,7 @@ public final class InlineParser {
   private final String text;
   private final int start;
   private final int end;
-  private final boolean inLink;
+  private final Within within;
   private final LinkParser links;
   private final Next[] emphasisEnds = new Next[Style.values().length];
   private final Next linkEnd;
@@ -47,12 +51,27 @@ public final class InlineParser {
   /** For each opening bracket of the span, the offset of the one that closes it, or 0. */
   private int[] closingBrackets;
 
-  private InlineParser(SourceText source, Span span, boolean inLink) {
+  /** Where the text is, which decides what it may hold. */
+  private enum Within {
+    TEXT,
+    LINK_DESCRIPTION,
+    RADIO_TARGET;
+
+    static Within of(InlineObject object) {
+      return switch (object) {
+        case Link _ -> LINK_DESCRIPTION;
+        case Target _ -> RADIO_TARGET;
+        default -> TEXT;
+      };
+    }
+  }
+
+  private InlineParser(SourceText source, Span span, Within within) {
     this.source = source;
     this.text = source.text();
     this.start = span.start();
     this.end = span.end();
-    this.inLink = inLink;
+    this.within = within;
     this.links = new LinkParser(source);
     for (Style style : Style.values()) {
       emphasisEnds[style.ordinal()] = new Next(end, at -> endsEmphasis(at, style.marker()));
@@ -65,17 +84,18 @@ public final class InlineParser {
 
   /** Returns the objects of a span, in text order, without those that are inside another one. */
   public static List<InlineObject> parse(SourceText source, Span span) {
-    return new InlineParser(source, span, false).parse();
+    return new InlineParser(source, span, Within.TEXT).parse();
   }
 
   /**
-   * Returns the objects directly inside another one: in an emphasis, in the description of a link
-   * or in a footnote. The description of a link holds only markup, entities, macros and cookies.
+   * Returns the objects directly inside another one: in an emphasis, in the description of a link,
+   * in a footnote or in a radio target. A radio target holds only markup and entities, and the
+   * description of a link macros and cookies besides. What is inside these may hold anything.
    */
   public static List<InlineObject> parseContents(SourceText source, InlineObject object) {
     return object
         .contents()
-        .map(contents -> new InlineParser(source, contents, object instanceof Link).parse())
+        .map(contents -> new InlineParser(source, contents, Within.of(object)).parse())
         .orElse(List.of());
   }
 
@@ -117,16 +137,18 @@ public final class InlineParser {
     return switch (c) {
       case '*', '/', '_', '+', '=', '~' -> emphasis(at, Style.of(c).orElseThrow());
       case '[' -> atBracket(at);
-      case '<' -> inLink ? Optional.empty() : atAngle(at);
+      case '<' -> within == Within.TEXT ? atAngle(at) : Optional.empty();
       case '\\' -> entity(at);
-      case '{' -> macro(at);
-      default -> inLink ? Optional.empty() : plainLink(at);
+      case '{' -> within == Within.RADIO_TARGET ? Optional.empty() : macro(at);
+      default -> within == Within.TEXT ? plainLink(at) : Optional.empty();
     };
   }
 
   private Optional<? extends InlineObject> atBracket(int at) {
-    if (inLink) {
-      return StatisticsCookie.parseAt(source, at, end);
+    if (within != Within.TEXT) {
+      return within == Within.LINK_DESCRIPTION
+          ? StatisticsCookie.parseAt(source, at, end)
+          : Optional.empty();
     }
     if (startsWith("[[", at)) {
       return bracketLink(at);
@@ -221,7 +243,7 @@ public final class InlineParser {
   }
 
   private Optional<Link> plainLink(int at) {
-    if (at > start && OrgCharacters.isWord(text.codePointBefore(at))) {
+    if (at > start && OrgCharacters.joinsLetter(text.codePointBefore(at))) {
       return Optional.empty();
     }
     int typeEnd = links.typeEnd(at, end);
@@ -259,9 +281,12 @@ public final class InlineParser {
         : Optional.empty();
   }
 
+  /** Org folds the letter case of this mark, but then asks for its {@code f} in lower case. */
   private Optional<FootnoteReference> footnote(int at) {
     int labelStart = at + FOOTNOTE.length();
-    if (labelStart >= end || !OrgCharacters.startsWithIgnoringCase(text, at, FOOTNOTE)) {
+    if (labelStart >= end
+        || text.charAt(at + 1) != 'f'
+        || !OrgCharacters.startsWithIgnoringCase(text, at, FOOTNOTE)) {
       return Optional.empty();
     }
     int labelEnd = OrgCharacters.nameEnd(text, labelStart, end);
@@ -296,43 +321,61 @@ public final class InlineParser {
     return closingBrackets[open - start];
   }
 
-  /** The digits belong to the few names that have some, such as {@code \frac12}. */
   private Optional<Entity> entity(int at) {
     int nameStart = at + 1;
-    int nameEnd = nameStart;
     if (startsWith("_ ", nameStart)) {
-      nameEnd = nameStart + 1;
-      while (nameEnd < end && text.charAt(nameEnd) == ' ') {
-        nameEnd++;
-      }
-      return Optional.of(new Entity(new Span(at, nameEnd), new Span(nameStart, nameEnd)));
+      return spaces(at, nameStart);
     }
-    while (nameEnd < end && isAsciiLetter(text.charAt(nameEnd))) {
-      nameEnd++;
+    int lettersEnd = nameStart;
+    while (lettersEnd < end && isAsciiLetter(text.charAt(lettersEnd))) {
+      lettersEnd++;
     }
-    if (nameEnd == nameStart) {
+    if (lettersEnd == nameStart) {
       return Optional.empty();
     }
+    // With its digits when that is a name, such as that of a fraction, else without them.
+    int numberedEnd = lettersEnd + digitsOfName(nameStart, lettersEnd);
+    int nameEnd = numberedEnd > lettersEnd && endsName(numberedEnd) ? numberedEnd : lettersEnd;
+    if (!endsName(nameEnd)
+        || nameEnd - nameStart > LONGEST_ENTITY
+        || !EntityNames.NAMES.contains(text.substring(nameStart, nameEnd))) {
+      return Optional.empty();
+    }
+    int spanEnd = startsWith("{}", nameEnd) ? nameEnd + 2 : nameEnd;
+    return Optional.of(new Entity(new Span(at, spanEnd), new Span(nameStart, nameEnd)));
+  }
+
+  /** An underscore and spaces, whatever follows them. */
+  private Optional<Entity> spaces(int at, int nameStart) {
+    int nameEnd = nameStart + 1;
+    while (nameEnd < end && text.charAt(nameEnd) == ' ') {
+      nameEnd++;
+    }
+    return nameEnd - nameStart - 1 <= EntityNames.MAX_SPACES
+        ? Optional.of(new Entity(new Span(at, nameEnd), new Span(nameStart, nameEnd)))
+        : Optional.empty();
+  }
+
+  /** Returns the number of digits after the few names that have some. */
+  private int digitsOfName(int nameStart, int lettersEnd) {
     String digits =
-        switch (text.substring(nameStart, Math.min(nameEnd, nameStart + 6))) {
+        switch (text.substring(nameStart, Math.min(lettersEnd, nameStart + LONGEST_ENTITY))) {
           case "there" -> "4";
           case "sup" -> "1 2 3";
           case "frac" -> "12 14 32 34";
           default -> "";
         };
     for (String number : digits.split(" ")) {
-      if (!number.isEmpty() && startsWith(number, nameEnd)) {
-        nameEnd += number.length();
-        break;
+      if (!number.isEmpty() && startsWith(number, lettersEnd)) {
+        return number.length();
       }
     }
-    Span name = new Span(nameStart, nameEnd);
-    int spanEnd = startsWith("{}", nameEnd) ? nameEnd + 2 : nameEnd;
-    // A letter beyond ASCII would go on with the word.
-    boolean ends = spanEnd == end || !Character.isLetter(text.codePointAt(spanEnd));
-    return ends || spanEnd > nameEnd
-        ? Optional.of(new Entity(new Span(at, spanEnd), name))
-        : Optional.empty();
+    return 0;
+  }
+
+  /** Returns whether the name of an entity may end here: no letter goes on with the word. */
+  private boolean endsName(int at) {
+    return at >= end || !OrgCharacters.isLetter(text.codePointAt(at));
   }
 
   private Optional<Macro> macro(int at) {

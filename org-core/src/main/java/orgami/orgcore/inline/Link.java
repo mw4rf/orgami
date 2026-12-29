@@ -65,7 +65,9 @@ public record Link(
    * instead of the {@code ///} that may start the path of a file.
    */
   public String pathText(SourceText source) {
-    String text = form == Form.BRACKET ? LinkParser.unescape(source.text(path)) : source.text(path);
+    String written = source.text(path);
+    String text =
+        form == Form.BRACKET ? LinkParser.unescape(written) : LinkParser.joinLines(written);
     return kind == Kind.FILE ? LinkParser.singleSlash(text) : text;
   }
 }

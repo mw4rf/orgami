@@ -25,8 +25,8 @@ import orgami.orgcore.tree.Paragraph;
 import orgami.orgcore.tree.Trees;
 
 /**
- * The expectations follow the regular expressions in the source of Org 9.8.7; no dump of Emacs
- * covers them yet. In the tables, {@code ¶} is a line feed.
+ * The objects one by one, with their parts. {@code OracleInlineTest} compares them with those of
+ * Emacs. In the tables, {@code ¶} is a line feed.
  */
 class InlineParserTest {
   @ParameterizedTest
@@ -123,13 +123,15 @@ class InlineParserTest {
         "file:a.org::b;PLAIN FILE(file|a.org::b)",
         "id:AB-1;PLAIN ID(id|AB-1)",
         "xhttps://a.example;-",
+        "\u00E9https://a.example;-",
+        "\u65E5https://a.example;PLAIN EXTERNAL(https|//a.example)",
         "-https://a.example;PLAIN EXTERNAL(https|//a.example)",
         "http:a;-",
         "http:;-",
         "http: a;-",
         "unknown://a.example;-",
         "<https://a.example/b c>;ANGLE EXTERNAL(https|//a.example/b c)",
-        "<https://a¶  b>;ANGLE EXTERNAL(https|//a¶  b)",
+        "<https://a¶  b>;ANGLE EXTERNAL(https|//ab)",
         "<https:a¶¶b>;-",
         "<https:a¶ >;-",
         "<unknown:a>;-",
@@ -151,14 +153,17 @@ class InlineParserTest {
         "<2026-12-02;-",
         "[2026-12-02 Wed] [1/2] [%] [1];TIMESTAMP COOKIE[1/2] COOKIE[%]",
         "<<a b>> <<<c>>>;TARGET(a b) RADIO(c)",
+        "<<<*c* [1/2] {{{d}}} [[e]]>>>;RADIO(*c* [1/2] {{{d}}} [[e]]) >BOLD(c)",
         "<< a>> <<a >> <<>> <<a¶b>> <<a>;-",
         "<<<a>>;TARGET(a)",
         "a[fn:1] [fn:a-b:c [d] *e*] [fn::f];FOOTNOTE(1|) FOOTNOTE(a-b|c [d] *e*) >BOLD(e) FOOTNOTE(|f)",
         "[fn:] [fn:a b] [fn:a:b;-",
         "[fn:a.b] x;-",
         "\\alpha \\beta{}x \\pi1 \\pi\u00E9 \\there4 \\frac12 \\frac13;"
-            + "ENTITY(alpha) ENTITY(beta) ENTITY(pi) ENTITY(there4) ENTITY(frac12) ENTITY(frac)",
+            + "ENTITY(alpha) ENTITY(beta) ENTITY(pi) ENTITY(there4) ENTITY(frac12)",
         "\\_  a;ENTITY(_  )",
+        "\\foo \\alphab \\frac12x \\sup1x;ENTITY(sup)",
+        "[FN:1] [fN:1];FOOTNOTE(1|)",
         "\\ a \\1 \\;-",
         "{{{a}}} {{{b-1(c, (d))}}} {{{e()}}};MACRO(a) MACRO(b-1|c, (d)) MACRO(e|)",
         "{{{1a}}} {{{a b}}} {{{a(b}}} {{{a(b)}};-",
