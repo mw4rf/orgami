@@ -39,6 +39,7 @@
     /* The accent */
     -og-accent: #2b66cc;
     -og-accent-pressed: #2152a8;
+    -og-accent-text: #245dbd;
     -og-focus: #2b66cc;
 
     /* Hues for keywords, tags and categories, readable as text on every surface above */
@@ -95,6 +96,7 @@
 
         -og-accent: #3a72d8;
         -og-accent-pressed: #2f60ba;
+        -og-accent-text: #90b7ff;
         -og-focus: #7aa5f5;
 
         -og-red: #ff8d84;
@@ -376,4 +378,257 @@
 
 .scroll-bar:hover > .thumb {
     -fx-background-color: -og-text-disabled;
+}
+
+.context-menu {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 7px, 6px;
+    -fx-padding: 5px;
+}
+
+.menu-item:focused {
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 5px;
+}
+
+.menu-item:focused > .label {
+    -fx-text-fill: -og-text-on-accent;
+}
+
+/* ---- Entries: keywords, tags, priorities, dates ------------------------------------------ */
+
+.tint-red { -og-tint: -og-red; }
+.tint-orange { -og-tint: -og-orange; }
+.tint-yellow { -og-tint: -og-yellow; }
+.tint-green { -og-tint: -og-green; }
+.tint-teal { -og-tint: -og-teal; }
+.tint-blue { -og-tint: -og-blue; }
+.tint-purple { -og-tint: -og-purple; }
+.tint-pink { -og-tint: -og-pink; }
+.tint-brown { -og-tint: -og-brown; }
+.tint-gray { -og-tint: -og-gray; }
+.tint-open { -og-tint: -og-open; }
+.tint-done { -og-tint: -og-done; }
+.tint-neutral { -og-tint: -og-text-secondary; }
+
+.pill > .pill-background {
+    -fx-background-color: -og-tint;
+    -fx-background-radius: 5px;
+    -fx-opacity: 0.12;
+}
+
+.pill > .pill-text {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-tint;
+    -fx-padding: 1px 6px 2px 6px;
+}
+
+.keyword-badge > .pill-text {
+    -fx-font-size: 0.769em;
+    -fx-font-weight: bold;
+    -fx-padding: 2px 6px 2px 6px;
+}
+
+.tag-pill > .pill-background {
+    -fx-background-radius: 999px;
+    -fx-opacity: 0.09;
+}
+
+.priority-mark {
+    -fx-alignment: center;
+    -fx-font-size: 0.923em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.priority-mark:highest {
+    -fx-text-fill: -og-red;
+}
+
+.date-label {
+    -og-icon: -og-text-faint;
+}
+
+.date-label > .label {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.date-label:soon {
+    -og-icon: -og-soon;
+}
+
+.date-label:soon > .label {
+    -fx-text-fill: -og-soon;
+}
+
+.date-label:late {
+    -og-icon: -og-late;
+}
+
+.date-label:late > .label {
+    -fx-text-fill: -og-late;
+}
+
+.date-label:overdue {
+    -og-icon: -og-overdue;
+}
+
+.date-label:overdue > .label {
+    -fx-text-fill: -og-overdue;
+    -fx-font-weight: bold;
+}
+
+.state-mark {
+    -og-icon: transparent;
+}
+
+.state-mark > .state-circle {
+    -fx-background-color: -og-text-faint, -og-surface;
+    -fx-background-insets: 0, 1.4px;
+    -fx-background-radius: 999px;
+    -fx-min-width: 16px;
+    -fx-max-width: 16px;
+    -fx-min-height: 16px;
+    -fx-max-height: 16px;
+}
+
+.state-mark:hover > .state-circle {
+    -fx-background-color: -og-accent, -og-surface;
+}
+
+.state-mark:done {
+    -og-icon: -og-surface;
+}
+
+.state-mark:done > .state-circle {
+    -fx-background-color: -og-done, -og-done;
+}
+
+/* ---- Lists ------------------------------------------------------------------------------- */
+
+.agenda-list {
+    -og-row-height: 2.462em;
+    -og-group-height: 2.923em;
+    -og-block-height: 3.692em;
+    -fx-background-color: -og-surface;
+}
+
+.compact .agenda-list {
+    -og-row-height: 1.846em;
+    -og-group-height: 2.308em;
+    -og-block-height: 2.923em;
+}
+
+.entry-row {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 4px 0 4px;
+    -fx-background-radius: 6px;
+}
+
+.entry-row:hover {
+    -fx-background-color: -og-hover;
+}
+
+.entry-row:selected {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.agenda-list:focused .entry-row:selected {
+    -fx-background-color: -og-selected;
+}
+
+.agenda-list:focus-visible .entry-row:lead {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0 4px 0 4px, 2px 6px 2px 6px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.inline-title > .label {
+    -fx-text-fill: -og-text;
+}
+
+.inline-title > .run-bold { -fx-font-weight: bold; }
+.inline-title > .run-italic { -fx-font-style: italic; }
+.inline-title > .run-underline { -fx-underline: true; }
+.inline-title > .run-strike-through > .text { -fx-strikethrough: true; }
+.inline-title > .run-code { -fx-font-family: "Menlo", "monospace"; -fx-font-size: 0.923em; }
+.inline-title > .run-link { -fx-text-fill: -og-accent-text; }
+.inline-title > .run-annotation { -fx-text-fill: -og-text-faint; }
+
+.entry-row:done .inline-title > .label {
+    -fx-text-fill: -og-text-faint;
+}
+
+.row-category, .row-cell {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.row-cell:number, .column-label:number {
+    -fx-alignment: center-right;
+}
+
+.row-cell:invalid {
+    -fx-text-fill: -og-notice;
+    -fx-font-style: italic;
+}
+
+.title-line {
+    -fx-background-color: -og-surface;
+}
+
+.title-line:sticky {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.title-line > .label {
+    -fx-text-fill: -og-text-secondary;
+    -fx-alignment: center-left;
+}
+
+.group-title > .line-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.block-title > .line-name {
+    -fx-font-size: 1.231em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.title-line > .line-detail, .title-line > .column-label {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.title-line > .column-label:hover {
+    -fx-text-fill: -og-text;
+    -fx-underline: true;
+}
+
+.title-line > .column-label:number {
+    -fx-alignment: center-right;
+}
+
+.title-line > .line-value {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.total-row {
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px 0 0 0;
+}
+
+.total-row > .line-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.list-problem > .line-name {
+    -fx-text-fill: -og-notice;
 }

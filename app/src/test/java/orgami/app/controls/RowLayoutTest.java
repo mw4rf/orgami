@@ -1,0 +1,74 @@
+package orgami.app.controls;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.AgendaList;
+import orgami.app.model.DateMark.Kind;
+import orgami.app.model.ViewRows;
+import orgami.app.testing.SampleAgenda;
+
+class RowLayoutTest {
+  private static final double EM = 13;
+
+  private final AgendaList bills = list("To bill");
+
+  /** Nothing overlaps, and the title keeps some room, at any width of the pane. */
+  @Test
+  void partsNeverOverlap() {
+    for (double width = 400; width <= 2000; width += 7) {
+      RowLayout layout = RowLayout.of(width, EM, 80, bills);
+      List<double[]> parts = new ArrayList<>();
+      parts.add(new double[] {layout.keywordX(), layout.keywordWidth()});
+      if (layout.priorityWidth() > 0) {
+        parts.add(new double[] {layout.priorityX(), layout.priorityWidth()});
+      }
+      parts.add(new double[] {layout.titleX(), layout.titleEnd() - layout.titleX()});
+      if (layout.categoryWidth() > 0) {
+        parts.add(new double[] {layout.categoryX(), layout.categoryWidth()});
+      }
+      for (int i = 0; i < layout.cells().size(); i++) {
+        parts.add(new double[] {layout.cells().get(i), layout.cellWidths().get(i)});
+      }
+      for (Kind kind : List.of(Kind.SCHEDULED, Kind.DEADLINE, Kind.OTHER)) {
+        if (layout.dateX(kind) >= 0) {
+          parts.add(new double[] {layout.dateX(kind), layout.dateWidth()});
+        }
+      }
+      for (int i = 1; i < parts.size(); i++) {
+        double end = parts.get(i - 1)[0] + parts.get(i - 1)[1];
+        assertTrue(parts.get(i)[0] >= end, "part " + i + " at width " + width);
+      }
+      assertTrue(
+          layout.titleEnd() - layout.titleX() >= RowLayout.MIN_TITLE * EM,
+          "title at width " + width);
+    }
+  }
+
+  /** The view asks for its columns, so they stay when the dates have gone. */
+  @Test
+  void aNarrowListLeavesOutTheColumnsLast() {
+    RowLayout wide = RowLayout.of(1200, EM, 80, bills);
+    assertEquals(2, wide.cells().size());
+    assertTrue(wide.dateX(Kind.SCHEDULED) > 0);
+
+    RowLayout narrow = RowLayout.of(540, EM, 80, bills);
+    assertEquals(2, narrow.cells().size());
+    for (Kind kind : Kind.values()) {
+      assertEquals(-1, narrow.dateX(kind));
+    }
+
+    assertEquals(1, RowLayout.of(420, EM, 80, bills).cells().size());
+  }
+
+  private static AgendaList list(String view) {
+    return new ViewRows(
+            SampleAgenda.preferences(), Messages.load(Language.ENGLISH), SampleAgenda.TODAY)
+        .of(SampleAgenda.evaluate(SampleAgenda.view(view), SampleAgenda.demo()));
+  }
+}

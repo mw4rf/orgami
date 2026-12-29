@@ -1,0 +1,218 @@
+package orgami.app.controls;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import javafx.css.PseudoClass;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Region;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateMark;
+import orgami.app.model.ListItem.CellText;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.TagMark;
+
+/** The node of an entry. It shows one row after another while the list scrolls. */
+final class EntryRowNode extends ListLine {
+  private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+  private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+  private static final PseudoClass LEAD = PseudoClass.getPseudoClass("lead");
+  private static final PseudoClass HIGHEST = PseudoClass.getPseudoClass("highest");
+  private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
+  private static final PseudoClass NUMBER = PseudoClass.getPseudoClass("number");
+  private static final double TAG_GAP = 4;
+
+  /** Part of the room of a title that its tags may take when both do not fit. */
+  private static final double TAG_SHARE = 0.4;
+
+  private final Messages messages;
+  private final StateMark state = new StateMark();
+  private final KeywordBadge keyword = new KeywordBadge();
+  private final Label priority = new Label();
+  private final InlineTitle title = new InlineTitle();
+  private final List<TagPill> tags = new ArrayList<>();
+  private final TagPill moreTags = new TagPill();
+  private final Label category = new Label();
+  private final List<Label> cells = new ArrayList<>();
+  private final Map<DateMark.Kind, DateLabel> dates = new EnumMap<>(DateMark.Kind.class);
+
+  private EntryRow row;
+  private RowLayout layout;
+  private int index;
+  private boolean selected;
+
+  EntryRowNode(Messages messages) {
+    super("entry-row");
+    this.messages = messages;
+    priority.getStyleClass().add("priority-mark");
+    category.getStyleClass().add("row-category");
+    setAccessibleRole(AccessibleRole.LIST_ITEM);
+    getChildren().addAll(state, keyword, priority, title, moreTags, category);
+    for (DateMark.Kind kind : DateMark.Kind.values()) {
+      DateLabel label = new DateLabel(kind);
+      dates.put(kind, label);
+      getChildren().add(label);
+    }
+  }
+
+  EntryRow row() {
+    return row;
+  }
+
+  void show(int index, EntryRow row, RowLayout layout) {
+    this.index = index;
+    this.row = row;
+    this.layout = layout;
+    boolean done = row.done();
+    pseudoClassStateChanged(DONE, done);
+
+    state.setVisible(row.keyword().isPresent());
+    state.show(done, messages.text(done ? "row.done.unmark" : "row.done.mark"));
+    keyword.setVisible(row.keyword().isPresent());
+    row.keyword()
+        .ifPresent(mark -> {
+          keyword.show(mark);
+          keyword.setAccessibleText(messages.text("row.change-state", mark.word()));
+        });
+    priority.setVisible(row.priority().isPresent());
+    row.priority()
+        .ifPresent(mark -> {
+          priority.setText(mark.text());
+          priority.pseudoClassStateChanged(HIGHEST, mark.highest());
+        });
+    title.show(row.title());
+    for (int i = tags.size(); i < row.tags().size(); i++) {
+      TagPill pill = new TagPill();
+      tags.add(pill);
+      getChildren().add(pill);
+    }
+    for (int i = 0; i < row.tags().size(); i++) {
+      TagMark tag = row.tags().get(i);
+      tags.get(i).show(tag);
+    }
+    category.setText(row.category().orElse(""));
+    for (int i = cells.size(); i < row.cells().size(); i++) {
+      Label cell = new Label();
+      cell.getStyleClass().add("row-cell");
+      cells.add(cell);
+      getChildren().add(cell);
+    }
+    for (int i = 0; i < cells.size(); i++) {
+      Optional<CellText> value =
+          i < row.cells().size() ? Optional.of(row.cells().get(i)) : Optional.empty();
+      Label cell = cells.get(i);
+      cell.setText(value.map(CellText::text).orElse(""));
+      cell.pseudoClassStateChanged(INVALID, value.filter(CellText::invalid).isPresent());
+      cell.pseudoClassStateChanged(NUMBER, value.filter(CellText::number).isPresent());
+    }
+    row.dates().forEach(mark -> dates.get(mark.kind()).show(mark));
+    setAccessibleText(row.description());
+    requestLayout();
+  }
+
+  void mark(boolean selected, boolean lead) {
+    if (this.selected != selected) {
+      this.selected = selected;
+      pseudoClassStateChanged(SELECTED, selected);
+      notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED);
+    }
+    pseudoClassStateChanged(LEAD, lead);
+  }
+
+  @Override
+  protected void layoutChildren() {
+    double height = getHeight();
+    centre(state, RowLayout.PADDING, RowLayout.STATE_WIDTH, height);
+    centre(keyword, layout.keywordX(), keyword.prefWidth(-1), height);
+    centre(priority, layout.priorityX(), layout.priorityWidth(), height);
+    placeTitleAndTags(height);
+    place(category, layout.categoryX(), layout.categoryWidth(), height);
+    for (int i = 0; i < cells.size(); i++) {
+      boolean room = i < layout.cells().size();
+      place(
+          cells.get(i),
+          room ? layout.cells().get(i) : 0,
+          room ? layout.cellWidths().get(i) : 0,
+          height);
+    }
+    for (DateLabel date : dates.values()) {
+      double x = layout.dateX(date.kind());
+      boolean shown = x >= 0 && row.date(date.kind()).isPresent();
+      date.setVisible(shown);
+      if (shown) {
+        date.resizeRelocate(x, 0, layout.dateWidth(), height);
+      }
+    }
+  }
+
+  private void placeTitleAndTags(double height) {
+    double room = layout.titleEnd() - layout.titleX();
+    double titleWidth = title.prefWidth(-1);
+    double tagRoom = Math.max(room * TAG_SHARE, room - titleWidth - RowLayout.GAP);
+    int count = row.tags().size();
+    int shown = count;
+    double left = placeTags(shown, tagRoom, height);
+    while (left < 0) {
+      left = placeTags(--shown, tagRoom, height);
+    }
+    moreTags.setVisible(shown < count);
+    for (int i = 0; i < tags.size(); i++) {
+      tags.get(i).setVisible(i < shown);
+    }
+    double titleEnd = count > 0 ? left - RowLayout.GAP : layout.titleEnd();
+    title.resizeRelocate(layout.titleX(), 0, Math.max(0, titleEnd - layout.titleX()), height);
+  }
+
+  /**
+   * Places the first tags against the end of the title, then how many others there are.
+   *
+   * @return where they start, or -1 if they take more than their room; without any tag they always
+   *     fit
+   */
+  private double placeTags(int shown, double room, double height) {
+    double x = layout.titleEnd();
+    if (shown < row.tags().size()) {
+      moreTags.showRest(messages.text("list.more-tags", row.tags().size() - shown));
+      moreTags.applyCss();
+      double width = Math.ceil(moreTags.prefWidth(-1));
+      x -= width;
+      centre(moreTags, x, width, height);
+      x -= TAG_GAP;
+    }
+    for (int i = shown - 1; i >= 0; i--) {
+      double width = Math.ceil(tags.get(i).prefWidth(-1));
+      x -= width;
+      centre(tags.get(i), x, width, height);
+      x -= TAG_GAP;
+    }
+    double left = x + TAG_GAP;
+    return shown == 0 || layout.titleEnd() - left <= room ? left : -1;
+  }
+
+  @Override
+  public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    return switch (attribute) {
+      case INDEX -> index;
+      case SELECTED -> selected;
+      default -> super.queryAccessibleAttribute(attribute, parameters);
+    };
+  }
+
+  /** Gives a node its own height, in the middle of the row. */
+  static void centre(Node node, double x, double width, double height) {
+    double own = Math.min(node.prefHeight(-1), height);
+    node.resizeRelocate(x, Math.round((height - own) / 2), width, own);
+  }
+
+  private static void place(Region node, double x, double width, double height) {
+    node.setVisible(width > 0);
+    if (width > 0) {
+      node.resizeRelocate(x, 0, width, height);
+    }
+  }
+}

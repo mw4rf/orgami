@@ -1,0 +1,363 @@
+package orgami.app.model;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import orgami.app.i18n.Messages;
+import orgami.app.model.ListItem.BlockTitle;
+import orgami.app.model.ListItem.CellText;
+import orgami.app.model.ListItem.Column;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.GroupTitle;
+import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.model.ListItem.Notice;
+import orgami.app.model.ListItem.PriorityLabel;
+import orgami.app.model.ListItem.TagMark;
+import orgami.app.model.ListItem.TotalRow;
+import orgami.app.theme.Tint;
+import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.properties.TypedValue;
+import orgami.engine.query.GroupKey;
+import orgami.engine.report.Total;
+import orgami.engine.settings.PriorityRange;
+import orgami.engine.view.AgendaItem;
+import orgami.engine.view.ViewProblem;
+import orgami.engine.view.ViewResult;
+import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.DateRange;
+import orgami.orgcore.timestamp.DateStamp;
+import orgami.orgcore.timestamp.DiarySexp;
+import orgami.orgcore.timestamp.OrgTimestamp;
+import orgami.orgcore.tree.PlanningKeyword;
+
+/**
+ * Turns the result of a view into the lines of a list: the texts, the colours of the preferences
+ * and the words for dates. It adds no rule of its own to what the engine found. Immutable; for the
+ * background only, as it reads the markup of every title.
+ */
+public final class ViewRows {
+  private final Map<String, String> tagColors;
+  private final int warningDays;
+  private final Messages messages;
+  private final LocalDate today;
+  private final DateWords words;
+
+  public ViewRows(Preferences preferences, Messages messages, LocalDate today) {
+    this.tagColors = preferences.tags().colors();
+    this.warningDays = Math.abs(preferences.agenda().deadlineWarningDays());
+    this.messages = messages;
+    this.today = today;
+    this.words = new DateWords(messages, today);
+  }
+
+  /** Returns the lines of a result. Not on the JavaFX Application Thread. */
+  public AgendaList of(ViewResult result) {
+    Background.requireBackground();
+    List<ListItem> items = new ArrayList<>();
+    for (int i = 0; i < result.blocks().size(); i++) {
+      add(i, result.blocks().get(i), result.blocks().size() > 1, items);
+    }
+    return new AgendaList(items);
+  }
+
+  private void add(int number, ViewResult.Block block, boolean oneOfSeveral, List<ListItem> items) {
+    List<Column> columns = block.columns().stream().map(ViewRows::column).toList();
+    // Between two blocks there is always a title, if only an empty line.
+    if (!block.title().isEmpty() || !columns.isEmpty() || oneOfSeveral) {
+      items.add(new BlockTitle(number, block.title(), columns));
+    }
+    for (ViewProblem problem : block.problems()) {
+      items.add(new Notice(number, Notice.Kind.PROBLEM, text(problem)));
+    }
+    // A view of one empty block is an empty list, which has its own message.
+    if (block.groups().isEmpty() && block.problems().isEmpty() && oneOfSeveral) {
+      items.add(new Notice(number, Notice.Kind.EMPTY, messages.text("list.block.empty")));
+    }
+    boolean byCategory = isByCategory(block);
+    for (ViewResult.Group group : block.groups()) {
+      if (!(group.key() instanceof GroupKey.Everything)) {
+        items.add(
+            new GroupTitle(
+                number,
+                name(group.key(), block),
+                group.rows().size(),
+                messages.count("count.entries", group.rows().size()),
+                group.total().map(this::text)));
+      }
+      for (ViewResult.Row row : group.rows()) {
+        items.add(row(row, columns, group.key(), !byCategory));
+      }
+    }
+    block
+        .sum()
+        .ifPresent(sum ->
+            items.add(
+                new TotalRow(
+                    number,
+                    messages.text("list.total", sum.property().label()),
+                    text(sum.total()),
+                    leftOut(sum.total()))));
+  }
+
+  // --- Rows ------------------------------------------------------------------
+
+  private EntryRow row(
+      ViewResult.Row row, List<Column> columns, GroupKey group, boolean withCategory) {
+    EntryInfo entry = row.entry();
+    List<TitleRun> title = TitleRuns.of(entry);
+    if (title.isEmpty()) {
+      title =
+          List.of(new TitleRun(messages.text("list.untitled"), Set.of(TitleRun.Style.ANNOTATION)));
+    }
+    List<CellText> cells = new ArrayList<>();
+    for (int i = 0; i < columns.size(); i++) {
+      ViewResult.Cell cell = row.cells().get(i);
+      cells.add(
+          new CellText(
+              cell.value().map(this::text).orElse(cell.text().orElse("")),
+              columns.get(i).number(),
+              cell.isInvalid()));
+    }
+    return new EntryRow(
+        entry,
+        entry.keyword().map(word -> keyword(entry, word)),
+        priority(entry),
+        title,
+        TitleRuns.plain(title),
+        entry.ownTags().stream()
+            .map(tag ->
+                new TagMark(tag, Tint.of(Optional.ofNullable(tagColors.get(tag)), Tint.NEUTRAL)))
+            .toList(),
+        withCategory ? Optional.of(entry.category()) : Optional.empty(),
+        dates(
+            row,
+            group instanceof GroupKey.Day(LocalDate day) ? Optional.of(day) : Optional.empty()),
+        cells);
+  }
+
+  /** The colour comes from the settings of the file, which may declare its own keywords. */
+  private static KeywordMark keyword(EntryInfo entry, String word) {
+    boolean done = isDone(entry);
+    return new KeywordMark(
+        word,
+        Tint.of(
+            entry.file().settings().keywords().settings(word).color(),
+            done ? Tint.DONE : Tint.OPEN),
+        done);
+  }
+
+  private static Optional<PriorityLabel> priority(EntryInfo entry) {
+    PriorityRange range = entry.file().settings().priorities();
+    return entry
+        .entry()
+        .headline()
+        .priority()
+        .map(cookie -> new Span(cookie.start() + 2, cookie.end() - 1))
+        .map(entry.file().document().source()::text)
+        .map(text -> new PriorityLabel(text, PriorityRange.read(text) <= range.highest()));
+  }
+
+  private static boolean isDone(EntryInfo entry) {
+    return entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
+  }
+
+  // --- Dates -----------------------------------------------------------------
+
+  /**
+   * @param shown the day that the title of the group gives, not repeated in the rows
+   */
+  private List<DateMark> dates(ViewResult.Row row, Optional<LocalDate> shown) {
+    EntryInfo entry = row.entry();
+    List<DateMark> marks = new ArrayList<>();
+    planned(entry, PlanningKeyword.SCHEDULED)
+        .map(stamp -> mark(DateMark.Kind.SCHEDULED, "date.scheduled", stamp, entry, shown))
+        .ifPresent(marks::add);
+    planned(entry, PlanningKeyword.DEADLINE)
+        .map(stamp -> mark(DateMark.Kind.DEADLINE, "date.deadline", stamp, entry, shown))
+        .ifPresent(marks::add);
+    Optional<DateMark> listed = row.item().flatMap(item -> listed(item, shown));
+    if (listed.isPresent()) {
+      marks.add(listed.get());
+    } else if (marks.isEmpty()) {
+      planned(entry, PlanningKeyword.CLOSED)
+          .map(stamp -> mark(DateMark.Kind.CLOSED, "date.closed", stamp, entry, shown))
+          .ifPresent(marks::add);
+    }
+    return marks;
+  }
+
+  /** What the agenda lists for another reason than a planned date. */
+  private Optional<DateMark> listed(AgendaItem item, Optional<LocalDate> shown) {
+    String key =
+        switch (item.kind()) {
+          case TIMESTAMP -> "date.timestamp";
+          case RANGE -> "date.range";
+          case CLOSED -> "date.closed";
+          case SCHEDULED, SCHEDULED_REMINDER, DEADLINE, DEADLINE_WARNING, DEADLINE_OVERDUE -> null;
+        };
+    if (key == null) {
+      return Optional.empty();
+    }
+    Optional<String> time = item.start().map(start -> words.time(start, item.end()));
+    return Optional.of(
+        mark(
+            item.kind() == AgendaItem.Kind.CLOSED ? DateMark.Kind.CLOSED : DateMark.Kind.OTHER,
+            key,
+            item.day(),
+            time,
+            time,
+            DateMark.Tone.NORMAL,
+            shown));
+  }
+
+  private static Optional<OrgTimestamp> planned(EntryInfo entry, PlanningKeyword keyword) {
+    // As the agenda reads the line: what it does not see would be shown and never listed.
+    return entry
+        .entry()
+        .planning()
+        .flatMap(line -> line.agendaPair(keyword))
+        .flatMap(pair -> pair.timestamp())
+        .map(node -> node.value());
+  }
+
+  private DateMark mark(
+      DateMark.Kind kind,
+      String key,
+      OrgTimestamp timestamp,
+      EntryInfo entry,
+      Optional<LocalDate> shown) {
+    DateStamp stamp;
+    switch (timestamp) {
+      case DateStamp single -> stamp = single;
+      case DateRange range -> stamp = range.start();
+      case DiarySexp _ -> {
+        // Only Emacs knows its days.
+        String text = messages.text("date.expression");
+        return new DateMark(kind, DateMark.Tone.NORMAL, text, messages.text(key, text));
+      }
+    }
+    Optional<LocalDate> date = stamp.date().toLocalDate();
+    if (date.isEmpty()) {
+      return new DateMark(
+          kind, DateMark.Tone.NORMAL, stamp.format(), messages.text(key, stamp.format()));
+    }
+    Optional<String> start = stamp.start().map(time -> words.time(time, Optional.empty()));
+    Optional<String> whole = stamp.start().map(time -> words.time(time, stamp.end()));
+    return mark(kind, key, date.get(), start, whole, tone(kind, date.get(), entry), shown);
+  }
+
+  private DateMark mark(
+      DateMark.Kind kind,
+      String key,
+      LocalDate day,
+      Optional<String> start,
+      Optional<String> whole,
+      DateMark.Tone tone,
+      Optional<LocalDate> shown) {
+    String relative = words.relative(day);
+    String text;
+    if (shown.filter(day::equals).isPresent()) {
+      text = whole.orElseGet(() -> messages.text(key + ".short"));
+    } else {
+      // A year and a time together are longer than the column, and a time that far says little.
+      text =
+          day.getYear() == today.getYear() || Math.abs(day.toEpochDay() - today.toEpochDay()) < 7
+              ? start.map(time -> messages.text("date.with-time", relative, time)).orElse(relative)
+              : relative;
+    }
+    String full = words.full(day);
+    return new DateMark(
+        kind,
+        tone,
+        text,
+        messages.text(
+            key, whole.map(time -> messages.text("date.with-time", full, time)).orElse(full)));
+  }
+
+  private DateMark.Tone tone(DateMark.Kind kind, LocalDate day, EntryInfo entry) {
+    if (kind == DateMark.Kind.CLOSED || isDone(entry)) {
+      return DateMark.Tone.NORMAL;
+    }
+    if (day.isBefore(today)) {
+      return kind == DateMark.Kind.DEADLINE ? DateMark.Tone.OVERDUE : DateMark.Tone.LATE;
+    }
+    return kind == DateMark.Kind.DEADLINE && !day.isAfter(today.plusDays(warningDays))
+        ? DateMark.Tone.SOON
+        : DateMark.Tone.NORMAL;
+  }
+
+  // --- Groups and values -----------------------------------------------------
+
+  private String name(GroupKey key, ViewResult.Block block) {
+    return switch (key) {
+      case GroupKey.Everything _ -> "";
+      case GroupKey.Day(LocalDate day) -> words.title(day);
+      case GroupKey.Month(var month) -> words.month(month);
+      case GroupKey.Value(TypedValue value) -> text(value);
+      case GroupKey.Named(String name) -> name;
+      case GroupKey.InFile(var path) -> path.getFileName().toString();
+      case GroupKey.Under(EntryInfo parent) -> TitleRuns.plain(TitleRuns.of(parent));
+      case GroupKey.Missing _ -> messages.text(missing(block));
+    };
+  }
+
+  /** The key does not say what is missing; the other groups of the block do. */
+  private static String missing(ViewResult.Block block) {
+    return switch (block.groups().getFirst().key()) {
+      case GroupKey.Day _, GroupKey.Month _ -> "group.missing.date";
+      case GroupKey.Under _ -> "group.missing.parent";
+      default -> "group.missing.other";
+    };
+  }
+
+  /** Whether the title of every group is the category of its rows. */
+  private static boolean isByCategory(ViewResult.Block block) {
+    return block.groups().stream()
+        .allMatch(group ->
+            group.key() instanceof GroupKey.Named(String name)
+                && group.rows().stream().allMatch(row -> row.entry().category().equals(name)));
+  }
+
+  private static Column column(ViewResult.Column column) {
+    return new Column(column.key(), column.label(), column.type().isSummable());
+  }
+
+  private String text(TypedValue value) {
+    return switch (value) {
+      case TypedValue.Decimal decimal -> messages.decimal(decimal.format());
+      case TypedValue.Date(LocalDate date) -> words.relative(date);
+      default -> value.format();
+    };
+  }
+
+  private String text(Total total) {
+    return messages.decimal(total.format());
+  }
+
+  private String leftOut(Total total) {
+    List<String> parts = new ArrayList<>();
+    if (total.missing() > 0) {
+      parts.add(messages.count("list.total.missing", total.missing()));
+    }
+    if (!total.invalid().isEmpty()) {
+      parts.add(messages.count("list.total.invalid", total.invalid().size()));
+    }
+    return String.join(", ", parts);
+  }
+
+  private String text(ViewProblem problem) {
+    return switch (problem) {
+      case ViewProblem.BadQuery(var error) ->
+          messages.text(
+              "view.problem.query", messages.text(error.kind().key()), error.offset() + 1);
+      case ViewProblem.UnknownSort(String criterion) ->
+          messages.text("view.problem.sort", criterion);
+      case ViewProblem.NotSummable(String property) -> messages.text("view.problem.sum", property);
+    };
+  }
+}

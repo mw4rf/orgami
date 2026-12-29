@@ -1,0 +1,361 @@
+package orgami.app.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.DateMark.Kind;
+import orgami.app.model.DateMark.Tone;
+import orgami.app.model.ListItem.BlockTitle;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.GroupTitle;
+import orgami.app.model.ListItem.Notice;
+import orgami.app.model.ListItem.TotalRow;
+import orgami.app.model.TitleRun.Style;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.SampleAgenda;
+import orgami.app.theme.Tint;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.preferences.ViewPreferences.GroupBy;
+import orgami.engine.query.GroupKey;
+import orgami.engine.query.QueryError;
+import orgami.engine.view.ViewResult;
+
+/** The lists show what the engine found, on the demonstration file and on small texts. */
+@ExtendWith(HeadlessFx.class)
+class ViewRowsTest {
+  private final Preferences preferences = SampleAgenda.preferences();
+  private final Messages messages = Messages.load(Language.ENGLISH);
+  private final ViewRows rows = new ViewRows(preferences, messages, SampleAgenda.TODAY);
+
+  // --- Groups ----------------------------------------------------------------
+
+  /** Each group of the engine is a title with its count, followed by its rows in order. */
+  @ParameterizedTest
+  @EnumSource(
+      value = GroupBy.class,
+      names = {"DAY", "CATEGORY", "TAG", "KEYWORD", "PARENT", "FILE"})
+  void groupsAndCountsAreThoseOfTheEngine(GroupBy groupBy) {
+    ViewResult result =
+        SampleAgenda.evaluate(SampleAgenda.view("todo:any", groupBy), SampleAgenda.demo());
+    AgendaList list = rows.of(result);
+
+    List<List<Object>> expected = new ArrayList<>();
+    for (ViewResult.Group group : result.blocks().getFirst().groups()) {
+      List<Object> entries = new ArrayList<>(List.of(group.rows().size()));
+      group.rows().forEach(row -> entries.add(row.entry()));
+      expected.add(entries);
+    }
+    List<List<Object>> shown = new ArrayList<>();
+    for (ListItem item : list.items()) {
+      switch (item) {
+        case GroupTitle title -> shown.add(new ArrayList<>(List.of(title.rows())));
+        case EntryRow row -> shown.getLast().add(row.entry());
+        default -> throw new AssertionError("" + item);
+      }
+    }
+    assertTrue(expected.size() > 1 || groupBy == GroupBy.FILE, "" + expected.size());
+    assertEquals(expected, shown);
+  }
+
+  @Test
+  void theViewsOfTheSampleHaveTheirTitlesAndCounts() {
+    assertEquals(
+        List.of(
+            "# Procedural deadlines",
+            "Sunday 14 February 2027: 1",
+            "Friday 16 April 2027: 1",
+            "Friday 7 May 2027: 1",
+            "Friday 16 July 2027: 1"),
+        titles(show("Deadlines")));
+    assertEquals(
+        List.of(
+            "# Upcoming hearings", "Tuesday 23 February 2027: 1", "Monday 13 September 2027: 1"),
+        titles(show("Hearings")));
+    assertEquals(List.of("# Waiting for others", "ALBA/FERRAND: 1"), titles(show("Waiting")));
+  }
+
+  @Test
+  void tagsGiveTheNamesOfTheirGroups() {
+    ViewResult result =
+        SampleAgenda.evaluate(SampleAgenda.view("todo:any", GroupBy.TAG), SampleAgenda.demo());
+    List<String> names =
+        rows.of(result).items().stream()
+            .filter(GroupTitle.class::isInstance)
+            .map(item -> ((GroupTitle) item).name())
+            .toList();
+
+    assertEquals(
+        result.blocks().getFirst().groups().stream()
+            .map(group -> group.key() instanceof GroupKey.Named(String name) ? name : "None")
+            .toList(),
+        names);
+    assertTrue(names.containsAll(List.of("audience", "None")), names.toString());
+  }
+
+  @Test
+  void aSumAddsATotalToEachGroupAndToTheBlock() {
+    ViewResult result = SampleAgenda.evaluate(SampleAgenda.view("To bill"), SampleAgenda.demo());
+    AgendaList list = rows.of(result);
+
+    TotalRow total = (TotalRow) list.items().getLast();
+    assertEquals("Total, Hours", total.label());
+    assertEquals("65", total.value());
+    assertEquals(
+        result.blocks().get(1).groups().stream()
+            .map(group -> Optional.of(messages.decimal(group.total().orElseThrow().format())))
+            .toList(),
+        list.items().stream()
+            .filter(item -> item instanceof GroupTitle title && title.block() == 1)
+            .map(item -> ((GroupTitle) item).total())
+            .toList());
+    // The columns belong to the first block.
+    assertEquals(
+        List.of("Hours", "Label"),
+        ((BlockTitle) list.items().getFirst())
+            .columns().stream().map(ListItem.Column::label).toList());
+    assertEquals(List.of(), list.columnsAt(list.size() - 1));
+    EntryRow first = firstRow(list);
+    assertEquals(2, first.cells().size());
+    assertTrue(first.cells().getFirst().number());
+    assertFalse(first.cells().getLast().number());
+    // The title of the group says it.
+    assertTrue(
+        list.items().stream()
+            .noneMatch(item -> item instanceof EntryRow row && row.category().isPresent()));
+  }
+
+  // --- Rows ------------------------------------------------------------------
+
+  /** The expectation is read from the preferences, not written here. */
+  @Test
+  void keywordsHaveTheColoursOfThePreferences() {
+    AgendaList list =
+        rows.of(
+            SampleAgenda.evaluate(
+                SampleAgenda.view("todo:any", GroupBy.NONE), SampleAgenda.demo()));
+
+    assertTrue(list.keywords().size() >= 3, "" + list.keywords().size());
+    for (ListItem.KeywordMark keyword : list.keywords()) {
+      Optional<String> color = preferences.todo().keywords().get(keyword.word()).color();
+      assertTrue(color.isPresent(), keyword.word());
+      assertEquals(Tint.of(color, Tint.NEUTRAL), keyword.tint(), keyword.word());
+    }
+    // Different colours, or a lookup that always gives the same one would pass.
+    assertTrue(list.keywords().stream().map(ListItem.KeywordMark::tint).distinct().count() > 2);
+  }
+
+  @Test
+  void aKeywordOfTheFileWithoutColourHasTheOneOfItsState() {
+    List<EntryRow> shown = entries("#+TODO: LATER | GONE\n* LATER a\n* GONE b\n");
+
+    assertEquals(
+        List.of(Tint.OPEN, Tint.DONE),
+        shown.stream().map(row -> row.keyword().orElseThrow().tint()).toList());
+    assertEquals(List.of(false, true), shown.stream().map(EntryRow::done).toList());
+  }
+
+  @Test
+  void titlesLoseTheirMarkup() {
+    EntryRow row =
+        entries(
+                "* TODO [#A] Call *the /new/ court*, [[https://example.org][its site]] and =x= ~y~ [1/2] :a:\n")
+            .getFirst();
+
+    assertEquals("Call the new court, its site and x y [1/2]", row.plainTitle());
+    assertEquals("A", row.priority().orElseThrow().text());
+    assertTrue(row.priority().orElseThrow().highest());
+    assertEquals(
+        List.of(
+            new TitleRun("Call ", Set.of()),
+            new TitleRun("the ", Set.of(Style.BOLD)),
+            new TitleRun("new", Set.of(Style.BOLD, Style.ITALIC)),
+            new TitleRun(" court", Set.of(Style.BOLD)),
+            new TitleRun(", ", Set.of()),
+            new TitleRun("its site", Set.of(Style.LINK)),
+            new TitleRun(" and ", Set.of()),
+            new TitleRun("x", Set.of(Style.CODE)),
+            new TitleRun(" ", Set.of()),
+            new TitleRun("y", Set.of(Style.CODE)),
+            new TitleRun(" ", Set.of()),
+            new TitleRun("[1/2]", Set.of(Style.ANNOTATION))),
+        row.title());
+  }
+
+  @Test
+  void anEntryWithoutTitleSaysSo() {
+    assertEquals("Untitled", entries("* TODO\n").getFirst().plainTitle());
+  }
+
+  @Test
+  void datesHaveTheirWordsAndTheirUrgency() {
+    List<EntryRow> shown =
+        entries(
+            """
+            * TODO past
+            DEADLINE: <2026-11-30 Mon> SCHEDULED: <2026-12-01 Tue 9:30>
+            * TODO near
+            DEADLINE: <2026-12-16 Wed>
+            * TODO far
+            DEADLINE: <2026-12-17 Thu>
+            * TODO today
+            DEADLINE: <2026-12-02 Wed> SCHEDULED: <2026-12-02 Wed 14:00-15:00>
+            * DONE finished
+            CLOSED: [2026-12-01 Tue 10:00] DEADLINE: <2026-11-30 Mon>
+            * DONE only closed
+            CLOSED: [2026-12-01 Tue 10:00]
+            """);
+
+    assertEquals(
+        List.of(
+            "SCHEDULED LATE Yesterday 9:30, DEADLINE OVERDUE 2 days ago",
+            "DEADLINE SOON 16 Dec",
+            "DEADLINE NORMAL 17 Dec",
+            "SCHEDULED NORMAL Today 14:00, DEADLINE SOON Today",
+            "DEADLINE NORMAL 2 days ago",
+            "CLOSED NORMAL Yesterday 10:00"),
+        shown.stream()
+            .map(row ->
+                row.dates().stream()
+                    .map(date -> date.kind() + " " + date.tone() + " " + date.text())
+                    .collect(Collectors.joining(", ")))
+            .toList());
+    assertEquals(
+        "Scheduled Wednesday 2 December 2026 14:00–15:00",
+        shown.get(3).date(Kind.SCHEDULED).orElseThrow().description());
+  }
+
+  @Test
+  void theDayOfTheGroupIsNotRepeated() {
+    AgendaList list =
+        rows.of(
+            SampleAgenda.evaluate(
+                SampleAgenda.view("dead:any", GroupBy.DAY),
+                SampleAgenda.outline(
+                    preferences,
+                    """
+                    * TODO a
+                    DEADLINE: <2027-04-16 Fri>
+                    * TODO b
+                    DEADLINE: <2027-04-16 Fri 9:00-10:00>
+                    """)));
+
+    assertEquals(
+        Set.of("Deadline", "9:00–10:00"),
+        list.items().stream()
+            .filter(EntryRow.class::isInstance)
+            .map(item -> ((EntryRow) item).date(Kind.DEADLINE).orElseThrow().text())
+            .collect(Collectors.toSet()));
+    assertTrue(
+        list.items().stream()
+            .filter(EntryRow.class::isInstance)
+            .allMatch(item -> ((EntryRow) item).dates().getFirst().tone() == Tone.NORMAL));
+  }
+
+  // --- Problems --------------------------------------------------------------
+
+  @Test
+  void aMistakeInAViewIsShownInItsPlace() {
+    AgendaList list =
+        rows.of(
+            SampleAgenda.evaluate(
+                SampleAgenda.view("(todo:any", GroupBy.NONE), SampleAgenda.demo()));
+
+    Notice notice = (Notice) list.items().getFirst();
+    assertEquals(Notice.Kind.PROBLEM, notice.kind());
+    assertTrue(
+        notice.text().startsWith("The query of this list is not valid: a parenthesis is not"),
+        notice.text());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void everyMistakeOfAQueryHasItsWords(Language language) {
+    for (QueryError.Kind kind : QueryError.Kind.values()) {
+      assertFalse(Messages.load(language).text(kind.key()).isBlank());
+    }
+  }
+
+  @Test
+  void aViewWithoutEntriesIsEmpty() {
+    assertEquals(
+        0,
+        rows.of(
+                SampleAgenda.evaluate(
+                    SampleAgenda.view("tag:nothing", GroupBy.DAY), SampleAgenda.demo()))
+            .size());
+  }
+
+  @Test
+  void titlesAreNotParsedOnTheJavafxThread() {
+    ViewResult result = SampleAgenda.evaluate(SampleAgenda.view("Waiting"), SampleAgenda.demo());
+
+    assertThrows(IllegalStateException.class, () -> HeadlessFx.call(() -> rows.of(result)));
+  }
+
+  /** Nothing that describes a line for a log has a text of the file (plan/TESTING.md §7). */
+  @Test
+  void descriptionsHaveNoContent() {
+    String secret = "Confidential";
+    ViewPreferences view = SampleAgenda.view("todo:any", GroupBy.CATEGORY);
+    AgendaList list =
+        rows.of(
+            SampleAgenda.evaluate(
+                view,
+                SampleAgenda.outline(
+                    preferences,
+                    "#+CATEGORY: Confidential\n* TODO Confidential =Confidential= :Confidential:\n")));
+
+    assertEquals(2, list.size());
+    for (ListItem item : list.items()) {
+      assertFalse(item.toString().contains(secret), item.getClass().getSimpleName());
+    }
+    EntryRow row = firstRow(list);
+    assertFalse((row.title() + "" + row.tags() + row.keyword()).contains(secret));
+  }
+
+  private AgendaList show(String view) {
+    return rows.of(SampleAgenda.evaluate(SampleAgenda.view(view), SampleAgenda.demo()));
+  }
+
+  private List<EntryRow> entries(String text) {
+    return rows
+        .of(
+            SampleAgenda.evaluate(
+                SampleAgenda.view("todo:any", GroupBy.NONE),
+                SampleAgenda.outline(preferences, text)))
+        .items()
+        .stream()
+        .map(EntryRow.class::cast)
+        .toList();
+  }
+
+  private static EntryRow firstRow(AgendaList list) {
+    return (EntryRow) list.items().get(list.nextRow(0, 1));
+  }
+
+  private static List<String> titles(AgendaList list) {
+    return list.items().stream()
+        .filter(item -> !(item instanceof EntryRow))
+        .map(item ->
+            switch (item) {
+              case BlockTitle block -> "# " + block.title();
+              case GroupTitle group -> group.name() + ": " + group.rows();
+              default -> "" + item;
+            })
+        .toList();
+  }
+}

@@ -162,6 +162,8 @@ class MainWindowTest {
     assertTrue(boundsOf(".content-pane").getWidth() >= 400);
     assertFalse(HeadlessFx.call(() -> scene.lookup(".inspector-pane").isVisible()));
     double right = HeadlessFx.call(scene::getWidth);
+    assertEquals(right, boundsOf(".window-header").getWidth());
+    assertEquals(right, boundsOf(".content-pane").getMaxX());
     for (Bounds bounds :
         HeadlessFx.call(() ->
             ((Region) scene.lookup(".window-header"))

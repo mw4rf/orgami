@@ -1,0 +1,143 @@
+package orgami.app.controls;
+
+import java.util.ArrayList;
+import java.util.List;
+import javafx.css.PseudoClass;
+import javafx.scene.control.Label;
+import orgami.app.model.ListItem;
+import orgami.app.model.ListItem.BlockTitle;
+import orgami.app.model.ListItem.Column;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.GroupTitle;
+import orgami.app.model.ListItem.Notice;
+import orgami.app.model.ListItem.TotalRow;
+
+/** The node of a line that is not an entry: title of a block or of a group, total, notice. */
+final class TitleLine extends ListLine {
+  private static final List<String> KINDS =
+      List.of("block-title", "group-title", "total-row", "list-notice", "list-problem");
+  private static final PseudoClass STICKY = PseudoClass.getPseudoClass("sticky");
+  private static final PseudoClass NUMBER = PseudoClass.getPseudoClass("number");
+  private static final double COUNT_GAP = 10;
+
+  /** The name of a column, which sorts by it when it is clicked. */
+  static final class ColumnLabel extends Label {
+    private int block;
+    private String key = "";
+
+    ColumnLabel() {
+      getStyleClass().add("column-label");
+    }
+
+    int block() {
+      return block;
+    }
+
+    String key() {
+      return key;
+    }
+  }
+
+  private final Label name = new Label();
+  private final Label detail = new Label();
+  private final Label value = new Label();
+  private final List<ColumnLabel> columns = new ArrayList<>();
+  private RowLayout layout;
+  private int columnCount;
+
+  TitleLine() {
+    super("title-line");
+    name.getStyleClass().add("line-name");
+    detail.getStyleClass().add("line-detail");
+    value.getStyleClass().add("line-value");
+    getChildren().addAll(name, detail, value);
+  }
+
+  /**
+   * @param labels the columns whose names this line shows
+   * @param sticky whether it stays at the top while its rows pass under it
+   */
+  void show(ListItem item, RowLayout layout, List<Column> labels, boolean sticky) {
+    this.layout = layout;
+    pseudoClassStateChanged(STICKY, sticky);
+    int block = 0;
+    switch (item) {
+      case BlockTitle title -> {
+        block = title.block();
+        show("block-title", title.title(), "", "");
+      }
+      case GroupTitle title -> {
+        block = title.block();
+        show("group-title", title.name(), title.count(), title.total().orElse(""));
+      }
+      case TotalRow total -> show("total-row", total.label(), total.notice(), total.value());
+      case Notice notice ->
+          show(
+              notice.kind() == Notice.Kind.PROBLEM ? "list-problem" : "list-notice",
+              notice.text(),
+              "",
+              "");
+      case EntryRow _ -> throw new IllegalArgumentException("an entry has another node");
+    }
+    columnCount = labels.size();
+    while (columns.size() < columnCount) {
+      ColumnLabel label = new ColumnLabel();
+      columns.add(label);
+      getChildren().add(label);
+    }
+    for (int i = 0; i < columnCount; i++) {
+      ColumnLabel label = columns.get(i);
+      label.block = block;
+      label.key = labels.get(i).key();
+      label.setText(labels.get(i).label());
+      label.pseudoClassStateChanged(NUMBER, labels.get(i).number());
+    }
+    requestLayout();
+  }
+
+  private void show(String kind, String nameText, String detailText, String valueText) {
+    if (!getStyleClass().contains(kind)) {
+      getStyleClass().removeAll(KINDS);
+      getStyleClass().add(kind);
+    }
+    name.setText(nameText);
+    detail.setText(detailText);
+    value.setText(valueText);
+    setAccessibleText(String.join(" ", nameText, detailText, valueText).strip());
+  }
+
+  @Override
+  protected void layoutChildren() {
+    if (layout == null) {
+      // The title that stays exists before the first list does.
+      return;
+    }
+    double height = getHeight();
+    double left = RowLayout.PADDING;
+    double right = layout.width() - RowLayout.PADDING;
+    boolean withColumns = columnCount > 0 && !layout.cells().isEmpty();
+    for (int i = 0; i < columns.size(); i++) {
+      boolean shown = i < columnCount && i < layout.cells().size();
+      columns.get(i).setVisible(shown);
+      if (shown) {
+        columns.get(i).resizeRelocate(layout.cells().get(i), 0, layout.cellWidths().get(i), height);
+      }
+    }
+    // Under the names of the columns there is no room for the total at the right end.
+    if (withColumns) {
+      right = layout.cells().getFirst() - RowLayout.GAP;
+    }
+    double valueWidth = value.getText().isEmpty() ? 0 : Math.ceil(value.prefWidth(-1));
+    double detailWidth = detail.getText().isEmpty() ? 0 : Math.ceil(detail.prefWidth(-1));
+    value.setVisible(valueWidth > 0);
+    value.resizeRelocate(right - valueWidth, 0, valueWidth, height);
+    double end = valueWidth > 0 ? right - valueWidth - COUNT_GAP : right;
+    double nameWidth =
+        Math.min(
+            Math.ceil(name.prefWidth(-1)),
+            end - left - (detailWidth > 0 ? detailWidth + COUNT_GAP : 0));
+    name.resizeRelocate(left, 0, Math.max(0, nameWidth), height);
+    detail.setVisible(detailWidth > 0);
+    detail.resizeRelocate(left + nameWidth + COUNT_GAP, 0, detailWidth, height);
+  }
+}

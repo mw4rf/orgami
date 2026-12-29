@@ -1,0 +1,160 @@
+package orgami.app.controls;
+
+import java.util.List;
+import java.util.function.Predicate;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ObservableValue;
+import javafx.css.CssMetaData;
+import javafx.css.Styleable;
+import javafx.css.StyleableProperty;
+import javafx.css.StyleablePropertyFactory;
+import javafx.scene.AccessibleRole;
+import javafx.scene.control.Control;
+import javafx.scene.control.Skin;
+import orgami.app.i18n.Messages;
+import orgami.app.model.AgendaList;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.RowIntent;
+import orgami.app.model.Selection;
+
+/**
+ * The list of a view: entries under the titles of their groups, of which the current one stays in
+ * sight (plan/UI.md §4). It shows an {@link AgendaList}, remembers what is selected, and hands what
+ * the user asks for to a {@link RowIntent.Handler}; it changes nothing by itself.
+ *
+ * <p>Keys: arrows, Page Up and Down, Home and End, or the arrows with Command, move the focus; with
+ * Shift they extend the selection; Command-A selects everything; Enter opens; letters go to the
+ * next title that starts with them.
+ *
+ * <p>The heights of the lines come from the stylesheet: {@code -og-row-height}, {@code
+ * -og-group-height} and {@code -og-block-height}.
+ */
+public final class AgendaListView extends Control {
+  private static final StyleablePropertyFactory<AgendaListView> FACTORY =
+      new StyleablePropertyFactory<>(Control.getClassCssMetaData());
+
+  /** Whether the list shown is the one asked for. */
+  public enum Status {
+    READY,
+    /** Another list is on its way. The current one, if there is one, stays in sight. */
+    LOADING,
+    /** The list could not be made. */
+    FAILED
+  }
+
+  private final Messages messages;
+  private final ObjectProperty<AgendaList> list =
+      new SimpleObjectProperty<>(this, "list", AgendaList.EMPTY);
+  private final ObjectProperty<Status> status =
+      new SimpleObjectProperty<>(this, "status", Status.READY);
+  private final ReadOnlyObjectWrapper<Selection> selection =
+      new ReadOnlyObjectWrapper<>(this, "selection", Selection.NONE);
+  private final StyleableProperty<Number> rowHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "rowHeight", "-og-row-height", view -> view.rowHeight, 32);
+  private final StyleableProperty<Number> groupHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "groupHeight", "-og-group-height", view -> view.groupHeight, 36);
+  private final StyleableProperty<Number> blockHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "blockHeight", "-og-block-height", view -> view.blockHeight, 44);
+  private RowIntent.Handler handler = intent -> {};
+
+  public AgendaListView(Messages messages) {
+    this.messages = messages;
+    getStyleClass().add("agenda-list");
+    setAccessibleRole(AccessibleRole.LIST_VIEW);
+    setAccessibleText(messages.text("list.name"));
+    setFocusTraversable(true);
+    // Density and text size may change while the list is shown.
+    for (StyleableProperty<Number> height : List.of(rowHeight, groupHeight, blockHeight)) {
+      ((ObservableValue<?>) height).addListener((_, _, _) -> requestLayout());
+    }
+    list.addListener((_, before, after) -> selection.set(selection.get().movedTo(before, after)));
+  }
+
+  public ObjectProperty<AgendaList> listProperty() {
+    return list;
+  }
+
+  /** Shows a list that is ready. An entry that was selected still is, if the same files gave it. */
+  public void show(AgendaList value) {
+    list.set(value);
+    status.set(Status.READY);
+  }
+
+  public ObjectProperty<Status> statusProperty() {
+    return status;
+  }
+
+  public ReadOnlyObjectProperty<Selection> selectionProperty() {
+    return selection.getReadOnlyProperty();
+  }
+
+  Selection getSelection() {
+    return selection.get();
+  }
+
+  void select(Selection value) {
+    selection.set(value);
+  }
+
+  /** Returns the selected rows, from the top. */
+  public List<EntryRow> selectedRows() {
+    return selection.get().in(list.get());
+  }
+
+  /** Selects the first row that a condition accepts and brings it into view. */
+  public boolean select(Predicate<EntryRow> condition) {
+    AgendaList rows = list.get();
+    for (int i = 0; i < rows.size(); i++) {
+      if (rows.items().get(i) instanceof EntryRow row && condition.test(row)) {
+        select(Selection.only(i));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Hands the open tasks and the finished ones of the selection to the handler. */
+  public void toggleSelectedDone() {
+    List<EntryRow> tasks =
+        selectedRows().stream().filter(row -> row.keyword().isPresent()).toList();
+    if (!tasks.isEmpty()) {
+      emit(new RowIntent.ToggleDone(tasks));
+    }
+  }
+
+  public void setHandler(RowIntent.Handler handler) {
+    this.handler = handler;
+  }
+
+  void emit(RowIntent intent) {
+    handler.handle(intent);
+  }
+
+  Messages messages() {
+    return messages;
+  }
+
+  /** Changes with the stylesheet; whole pixels, so that lines stay sharp. */
+  ListGeometry.Heights heights() {
+    return new ListGeometry.Heights(
+        Math.round(rowHeight.getValue().doubleValue()),
+        Math.round(groupHeight.getValue().doubleValue()),
+        Math.round(blockHeight.getValue().doubleValue()));
+  }
+
+  @Override
+  protected Skin<?> createDefaultSkin() {
+    return new AgendaListSkin(this);
+  }
+
+  @Override
+  protected List<CssMetaData<? extends Styleable, ?>> getControlCssMetaData() {
+    return FACTORY.getCssMetaData();
+  }
+}

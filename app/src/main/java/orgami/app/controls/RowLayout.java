@@ -1,0 +1,164 @@
+package orgami.app.controls;
+
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Set;
+import orgami.app.model.AgendaList;
+import orgami.app.model.DateMark;
+
+/**
+ * Where the parts of a row are: one for the whole list at a given width, so that they align from
+ * one row to the next. From the left: state, keyword, priority, title and tags; from the right:
+ * dates, columns of the view, category. What does not fit beside a readable title is left out:
+ * first the category, then the dates, and last the columns, which the view asks for.
+ *
+ * @param keywordWidth 0 when no row has a keyword; so for the other widths
+ * @param titleX where titles start
+ * @param titleEnd where the title and its tags end
+ * @param cells of each column shown, where it starts
+ * @param cellWidths of the columns shown
+ */
+record RowLayout(
+    double width,
+    double keywordX,
+    double keywordWidth,
+    double priorityX,
+    double priorityWidth,
+    double titleX,
+    double titleEnd,
+    double categoryX,
+    double categoryWidth,
+    List<Double> cells,
+    List<Double> cellWidths,
+    double scheduledX,
+    double deadlineX,
+    double otherX,
+    double dateWidth) {
+  static final double PADDING = 12;
+  static final double GAP = 8;
+  static final double STATE_WIDTH = 20;
+
+  /** What is kept for a title and its tags, in sizes of the text. */
+  static final double MIN_TITLE = 15;
+
+  /**
+   * Computes the layout.
+   *
+   * @param em the size of the text, from which the widths of the columns follow
+   * @param keywordWidth of the longest badge of the list
+   */
+  static RowLayout of(double width, double em, double keywordWidth, AgendaList list) {
+    double keywordX = PADDING + STATE_WIDTH + GAP;
+    double priorityWidth = list.hasPriorities() ? 1.4 * em : 0;
+    double priorityX = after(keywordX, keywordWidth);
+    double titleX = after(priorityX, priorityWidth);
+
+    // From the longest text, as measuring every one would take too long; a longer one is cut.
+    double dateWidth = Math.min(9.2, 1.7 + 0.56 * list.longestDate()) * em;
+    double categoryWidth = Math.min(9.5, 0.62 * list.longestCategory()) * em;
+    List<Double> widths =
+        new ArrayList<>(
+            list.numberColumns().stream().map(number -> (number ? 5.5 : 9) * em).toList());
+    Set<DateMark.Kind> dates = list.dates();
+    boolean scheduled = dates.contains(DateMark.Kind.SCHEDULED);
+    boolean deadline = dates.contains(DateMark.Kind.DEADLINE);
+    // No row has both.
+    boolean other = dates.contains(DateMark.Kind.CLOSED) || dates.contains(DateMark.Kind.OTHER);
+
+    double room = width - PADDING - titleX - MIN_TITLE * em;
+    double wanted =
+        taken(categoryWidth)
+            + widths.stream().mapToDouble(RowLayout::taken).sum()
+            + (scheduled ? taken(dateWidth) : 0)
+            + (deadline ? taken(dateWidth) : 0)
+            + (other ? taken(dateWidth) : 0);
+    if (wanted > room && categoryWidth > 0) {
+      wanted -= taken(categoryWidth);
+      categoryWidth = 0;
+    }
+    if (wanted > room && other && (scheduled || deadline)) {
+      wanted -= taken(dateWidth);
+      other = false;
+    }
+    if (wanted > room && scheduled && deadline) {
+      wanted -= taken(dateWidth);
+      scheduled = false;
+    }
+    if (wanted > room && (scheduled || deadline || other)) {
+      wanted -= taken(dateWidth);
+      scheduled = false;
+      deadline = false;
+      other = false;
+    }
+    while (wanted > room && !widths.isEmpty()) {
+      wanted -= taken(widths.removeLast());
+    }
+
+    double x = width - PADDING;
+    double otherX = -1;
+    double deadlineX = -1;
+    double scheduledX = -1;
+    if (other) {
+      x -= dateWidth;
+      otherX = x;
+      x -= GAP;
+    }
+    if (deadline) {
+      x -= dateWidth;
+      deadlineX = x;
+      x -= GAP;
+    }
+    if (scheduled) {
+      x -= dateWidth;
+      scheduledX = x;
+      x -= GAP;
+    }
+    LinkedList<Double> cells = new LinkedList<>();
+    for (double cellWidth : widths.reversed()) {
+      x -= cellWidth;
+      cells.addFirst(x);
+      x -= GAP;
+    }
+    if (categoryWidth > 0) {
+      x -= categoryWidth;
+    }
+    double categoryX = x;
+    if (categoryWidth > 0) {
+      x -= GAP;
+    }
+    return new RowLayout(
+        width,
+        keywordX,
+        keywordWidth,
+        priorityX,
+        priorityWidth,
+        titleX,
+        x,
+        categoryX,
+        categoryWidth,
+        List.copyOf(cells),
+        List.copyOf(widths),
+        scheduledX,
+        deadlineX,
+        otherX,
+        dateWidth);
+  }
+
+  /** Returns where a date is, or -1 if it is left out. */
+  double dateX(DateMark.Kind kind) {
+    return switch (kind) {
+      case SCHEDULED -> scheduledX;
+      case DEADLINE -> deadlineX;
+      case CLOSED, OTHER -> otherX;
+    };
+  }
+
+  private static double after(double x, double width) {
+    return width > 0 ? x + width + GAP : x;
+  }
+
+  private static double taken(double width) {
+    return width > 0 ? width + GAP : 0;
+  }
+}

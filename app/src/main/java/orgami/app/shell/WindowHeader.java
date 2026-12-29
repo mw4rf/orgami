@@ -81,6 +81,10 @@ final class WindowHeader extends HBox {
         .filter(ButtonBase.class::isInstance)
         .forEach(button -> ((Region) button).setMinWidth(Region.USE_PREF_SIZE));
     switcher.setMinWidth(Region.USE_PREF_SIZE);
+    // The switcher goes while the window is laid out, too late for the minimum to be computed
+    // again:
+    // a narrow window would keep room for it.
+    setMinWidth(0);
     widthProperty().subscribe(width -> showSwitcher(width.doubleValue() >= SWITCHER_MIN_WIDTH));
   }
 

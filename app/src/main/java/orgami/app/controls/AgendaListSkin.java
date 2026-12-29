@@ -1,0 +1,558 @@
+package orgami.app.controls;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import javafx.collections.FXCollections;
+import javafx.geometry.Orientation;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
+import javafx.scene.control.SkinBase;
+import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
+import orgami.app.i18n.Messages;
+import orgami.app.model.AgendaList;
+import orgami.app.model.ListItem;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.model.RowIntent;
+import orgami.app.model.Selection;
+import orgami.app.model.TypeAhead;
+
+/**
+ * Draws an {@link AgendaListView} with one node for each line in sight.
+ *
+ * <p>The prototype of the time grid showed what costs in JavaFX (plan/ARCHITECTURE.md §8): nodes
+ * are as fast as a canvas as long as their number is that of what is visible, and adding a node to
+ * the scene or taking it out makes JavaFX compute its styles again. So a line that leaves the
+ * viewport is hidden and serves the next one that comes in, and is never removed. The heights of
+ * the lines depend on their kind only, so the place of each is known without making its node; a
+ * {@code ListView} would have to be told one height for all, or guess, and has no title that stays.
+ */
+final class AgendaListSkin extends SkinBase<AgendaListView> {
+  private static final double MIN_THUMB = 32;
+
+  private final Pane viewport = new Pane();
+  private final Rectangle clip = new Rectangle();
+  private final ScrollBar scrollBar = new ScrollBar();
+  private final TitleLine sticky = new TitleLine();
+
+  /** Transparent, not hidden, so that JavaFX styles them: they give the size of the text. */
+  private final Label ruler = new Label();
+
+  /** Likewise, for the width of the badges. */
+  private final KeywordBadge badgeRuler = new KeywordBadge();
+
+  private final Map<Integer, ListLine> shown = new HashMap<>();
+  private final Deque<EntryRowNode> freeRows = new ArrayDeque<>();
+  private final Deque<TitleLine> freeTitles = new ArrayDeque<>();
+  private final TypeAhead typeAhead = new TypeAhead();
+  private final ContextMenu menu = new ContextMenu();
+  private final Messages messages;
+
+  private AgendaList list = AgendaList.EMPTY;
+  private ListGeometry geometry =
+      new ListGeometry(AgendaList.EMPTY, new ListGeometry.Heights(1, 1, 1));
+  private ListGeometry.Heights heights;
+  private double em;
+  private double keywordWidth;
+  private RowLayout layout;
+  private Node message;
+  private double height;
+
+  AgendaListSkin(AgendaListView view) {
+    super(view);
+    messages = view.messages();
+    viewport.getStyleClass().add("list-viewport");
+    viewport.setClip(clip);
+    ruler.setOpacity(0);
+    badgeRuler.setOpacity(0);
+    ruler.setMouseTransparent(true);
+    badgeRuler.setMouseTransparent(true);
+    sticky.setVisible(false);
+    sticky.setViewOrder(-1);
+    viewport.getChildren().addAll(ruler, badgeRuler, sticky);
+    ruler.setManaged(false);
+    badgeRuler.setManaged(false);
+    scrollBar.setOrientation(Orientation.VERTICAL);
+    scrollBar.setFocusTraversable(false);
+    getChildren().setAll(viewport, scrollBar);
+
+    registerChangeListener(view.listProperty(), _ -> listChanged());
+    registerChangeListener(view.statusProperty(), _ -> statusChanged());
+    registerChangeListener(view.selectionProperty(), _ -> selectionChanged());
+    registerChangeListener(scrollBar.valueProperty(), _ -> view.requestLayout());
+
+    view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
+    view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
+    view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
+    view.addEventHandler(KeyEvent.KEY_TYPED, this::keyTyped);
+    view.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
+    listChanged();
+    statusChanged();
+  }
+
+  // --- Drawing ---------------------------------------------------------------
+
+  @Override
+  protected void layoutChildren(double x, double y, double width, double viewHeight) {
+    height = viewHeight;
+    ListGeometry.Heights current = getSkinnable().heights();
+    double size = ruler.getFont().getSize();
+    boolean measured = heights != null && heights.equals(current) && em == size && layout != null;
+    double barWidth = scrollBar.prefWidth(-1);
+    if (!measured) {
+      heights = current;
+      em = size;
+      geometry = new ListGeometry(list, heights);
+      keywordWidth = keywordWidth();
+    }
+    if (!measured || layout.width() != width) {
+      layout = RowLayout.of(width, em, keywordWidth, list);
+      recycleAll();
+    }
+
+    viewport.resizeRelocate(x, y, width, viewHeight);
+    clip.setWidth(width);
+    clip.setHeight(viewHeight);
+    double overflow = Math.max(0, geometry.height() - viewHeight);
+    scrollBar.setMax(overflow);
+    // In a long list the thumb would be too small to be seen, or caught.
+    scrollBar.setVisibleAmount(
+        geometry.height() == 0 || viewHeight == 0
+            ? 0
+            : overflow * Math.max(viewHeight / geometry.height(), MIN_THUMB / viewHeight));
+    scrollBar.setUnitIncrement(heights.row());
+    scrollBar.setBlockIncrement(Math.max(heights.row(), viewHeight - heights.row()));
+    scrollBar.setVisible(overflow > 0);
+    if (scrollBar.getValue() > overflow) {
+      scrollBar.setValue(overflow);
+    }
+    scrollBar.resizeRelocate(x + width - barWidth, y, barWidth, viewHeight);
+    if (message != null) {
+      message.resizeRelocate(x, y, width, viewHeight);
+    }
+    render();
+  }
+
+  private double top() {
+    return Math.round(scrollBar.getValue());
+  }
+
+  private void render() {
+    double top = top();
+    int first = geometry.at(top);
+    int last = first < 0 ? -1 : geometry.at(top + height - 1);
+    shown
+        .entrySet()
+        .removeIf(line -> {
+          if (line.getKey() >= first && line.getKey() <= last && first >= 0) {
+            return false;
+          }
+          recycle(line.getValue());
+          return true;
+        });
+    if (first < 0) {
+      sticky.setVisible(false);
+      return;
+    }
+    for (int i = first; i <= last; i++) {
+      ListLine line = shown.get(i);
+      if (line == null) {
+        line = bind(i);
+        shown.put(i, line);
+      }
+      line.resizeRelocate(0, geometry.top(i) - top, layout.width(), heightOf(i));
+    }
+    markSelection();
+    placeSticky(first, last, top);
+  }
+
+  private ListLine bind(int index) {
+    ListItem item = list.items().get(index);
+    ListLine line;
+    if (item instanceof EntryRow row) {
+      EntryRowNode node = take(freeRows, () -> new EntryRowNode(messages));
+      node.show(index, row, layout);
+      line = node;
+    } else {
+      TitleLine node = take(freeTitles, TitleLine::new);
+      node.show(
+          item,
+          layout,
+          item instanceof ListItem.BlockTitle block ? block.columns() : List.of(),
+          false);
+      line = node;
+    }
+    line.setVisible(true);
+    // The styles of this pulse are already computed: without this, the line would be drawn once
+    // with those of the entry that it showed before.
+    line.applyCss();
+    return line;
+  }
+
+  private <T extends ListLine> T take(Deque<T> free, Supplier<T> maker) {
+    if (!free.isEmpty()) {
+      return free.pop();
+    }
+    T line = maker.get();
+    viewport.getChildren().add(line);
+    return line;
+  }
+
+  private void recycle(ListLine line) {
+    line.setVisible(false);
+    switch (line) {
+      case EntryRowNode row -> freeRows.push(row);
+      case TitleLine title -> freeTitles.push(title);
+    }
+  }
+
+  private void recycleAll() {
+    shown.values().forEach(this::recycle);
+    shown.clear();
+  }
+
+  /** Shows the title of the first group in sight, pushed out by the line that ends the group. */
+  private void placeSticky(int first, int last, double top) {
+    int title = list.titleOf(first);
+    boolean needed = title >= 0 && geometry.top(title) < top;
+    sticky.setVisible(needed);
+    if (!needed) {
+      return;
+    }
+    double titleHeight = heightOf(title);
+    double y = 0;
+    for (int i = first + 1; i <= last; i++) {
+      if (list.titleOf(i) != title) {
+        y = Math.min(0, geometry.top(i) - top - titleHeight);
+        break;
+      }
+    }
+    sticky.show(list.items().get(title), layout, list.columnsAt(title), true);
+    sticky.applyCss();
+    sticky.resizeRelocate(0, y, layout.width(), titleHeight);
+  }
+
+  private void markSelection() {
+    Selection selection = getSkinnable().getSelection();
+    shown.forEach((index, line) -> {
+      if (line instanceof EntryRowNode row) {
+        row.mark(selection.contains(index), selection.lead() == index);
+      }
+    });
+  }
+
+  private double heightOf(int index) {
+    return geometry.bottom(index) - geometry.top(index);
+  }
+
+  private double keywordWidth() {
+    double widest = 0;
+    for (KeywordMark keyword : list.keywords()) {
+      badgeRuler.show(keyword);
+      badgeRuler.applyCss();
+      widest = Math.max(widest, Math.ceil(badgeRuler.prefWidth(-1)));
+    }
+    return widest;
+  }
+
+  // --- Changes ---------------------------------------------------------------
+
+  private void listChanged() {
+    list = getSkinnable().listProperty().get();
+    // Everything is computed again in the next layout.
+    layout = null;
+    typeAhead.reset();
+    statusChanged();
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.ITEM_COUNT);
+    getSkinnable().requestLayout();
+  }
+
+  private void statusChanged() {
+    getChildren().remove(message);
+    AgendaListView.Status status = getSkinnable().statusProperty().get();
+    message =
+        switch (status) {
+          case FAILED -> message("list.failed.title", "list.failed.text");
+          case LOADING ->
+              list.size() == 0 ? new MessagePane(messages.text("list.loading"), "") : null;
+          case READY -> list.size() == 0 ? message("list.empty.title", "list.empty.text") : null;
+        };
+    if (message != null) {
+      getChildren().add(message);
+    }
+    boolean failed = status == AgendaListView.Status.FAILED;
+    viewport.setVisible(!failed);
+    getSkinnable().requestLayout();
+  }
+
+  private MessagePane message(String title, String text) {
+    return new MessagePane(messages.text(title), messages.text(text));
+  }
+
+  private void selectionChanged() {
+    int lead = getSkinnable().getSelection().lead();
+    if (lead >= 0) {
+      bringIntoView(lead);
+    }
+    getSkinnable().requestLayout();
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED_ITEMS);
+  }
+
+  private void bringIntoView(int index) {
+    if (layout == null || index >= list.size()) {
+      return;
+    }
+    int title = list.titleOf(index);
+    double covered = title >= 0 ? heightOf(title) : 0;
+    if (geometry.top(index) - covered < top()) {
+      scrollTo(geometry.top(index) - covered);
+    } else if (geometry.bottom(index) > top() + height) {
+      scrollTo(geometry.bottom(index) - height);
+    }
+  }
+
+  private void scrollTo(double top) {
+    // Fractions are kept, as a trackpad sends less than a pixel at a time; top() rounds them.
+    scrollBar.setValue(Math.clamp(top, 0, scrollBar.getMax()));
+  }
+
+  // --- Pointer ---------------------------------------------------------------
+
+  private void pressed(MouseEvent event) {
+    getSkinnable().requestFocus();
+    menu.hide();
+    if (event.getButton() != MouseButton.PRIMARY) {
+      return;
+    }
+    EntryRowNode node = ancestor(event, EntryRowNode.class);
+    if (node == null || ancestor(event, StateMark.class) != null) {
+      return;
+    }
+    int index = indexOf(node);
+    Selection selection = getSkinnable().getSelection();
+    if (event.isShiftDown()) {
+      getSkinnable().select(selection.extendTo(index, list));
+    } else if (event.isShortcutDown()) {
+      getSkinnable().select(selection.toggle(index));
+    } else {
+      getSkinnable().select(Selection.only(index));
+    }
+  }
+
+  private void clicked(MouseEvent event) {
+    if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) {
+      return;
+    }
+    TitleLine.ColumnLabel column = ancestor(event, TitleLine.ColumnLabel.class);
+    if (column != null) {
+      getSkinnable().emit(new RowIntent.Sort(column.block(), column.key()));
+      return;
+    }
+    EntryRowNode node = ancestor(event, EntryRowNode.class);
+    if (node == null || event.isShiftDown() || event.isShortcutDown()) {
+      return;
+    }
+    DateLabel date = ancestor(event, DateLabel.class);
+    if (ancestor(event, StateMark.class) != null) {
+      getSkinnable().emit(new RowIntent.ToggleDone(List.of(node.row())));
+    } else if (ancestor(event, KeywordBadge.class) != null) {
+      getSkinnable().emit(new RowIntent.ChooseState(node.row()));
+    } else if (date != null) {
+      getSkinnable().emit(new RowIntent.ChangeDate(node.row(), date.kind()));
+    } else if (event.getClickCount() == 2) {
+      getSkinnable().emit(new RowIntent.Open(node.row()));
+    }
+  }
+
+  private void scrolled(ScrollEvent event) {
+    if (event.getDeltaY() != 0 && scrollBar.isVisible()) {
+      scrollTo(scrollBar.getValue() - event.getDeltaY());
+      event.consume();
+    }
+  }
+
+  private int indexOf(EntryRowNode node) {
+    return shown.entrySet().stream()
+        .filter(line -> line.getValue() == node)
+        .mapToInt(Map.Entry::getKey)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /** JavaFX has already found the node under the pointer: it is what is looked for, or in it. */
+  private static <T extends Node> T ancestor(MouseEvent event, Class<T> type) {
+    Node node = event.getTarget() instanceof Node target ? target : null;
+    while (node != null && !type.isInstance(node)) {
+      node = node.getParent();
+    }
+    return type.cast(node);
+  }
+
+  /** The order of a list is chosen on a title, or anywhere with the keyboard. */
+  private void menuRequested(ContextMenuEvent event) {
+    if (!event.isKeyboardTrigger() && !(titleAt(event) instanceof TitleLine)) {
+      return;
+    }
+    int index = Math.max(0, getSkinnable().getSelection().lead());
+    if (!event.isKeyboardTrigger()) {
+      double y = getSkinnable().sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
+      index = geometry.at(top() + Math.max(0, y));
+    }
+    if (list.size() > 0) {
+      menu.getItems()
+          .setAll(SortMenu.items(messages, list, index, intent -> getSkinnable().emit(intent)));
+      menu.show(getSkinnable(), event.getScreenX(), event.getScreenY());
+      event.consume();
+    }
+  }
+
+  private static Node titleAt(ContextMenuEvent event) {
+    Node node = event.getTarget() instanceof Node target ? target : null;
+    while (node != null && !(node instanceof TitleLine)) {
+      node = node.getParent();
+    }
+    return node;
+  }
+
+  // --- Keyboard --------------------------------------------------------------
+
+  private void keyPressed(KeyEvent event) {
+    boolean ends = event.isShortcutDown();
+    boolean extend = event.isShiftDown();
+    int lead = getSkinnable().getSelection().lead();
+    switch (event.getCode()) {
+      case UP -> move(ends ? first() : lead < 0 ? last() : list.nextRow(lead - 1, -1), extend);
+      case DOWN -> move(ends ? last() : list.nextRow(lead + 1, 1), extend);
+      case HOME -> move(first(), extend);
+      case END -> move(last(), extend);
+      case PAGE_UP -> move(page(lead, -1), extend);
+      case PAGE_DOWN -> move(page(lead, 1), extend);
+      case ENTER -> {
+        if (ends || !list.isRow(lead)) {
+          return;
+        }
+        getSkinnable().emit(new RowIntent.Open((EntryRow) list.items().get(lead)));
+      }
+      case A -> {
+        if (!ends) {
+          return;
+        }
+        getSkinnable().select(getSkinnable().getSelection().all(list));
+      }
+      case ESCAPE -> {
+        if (!typeAhead.isActive(System.nanoTime())) {
+          return;
+        }
+        typeAhead.reset();
+      }
+      default -> {
+        return;
+      }
+    }
+    event.consume();
+  }
+
+  private void keyTyped(KeyEvent event) {
+    String character = event.getCharacter();
+    long now = System.nanoTime();
+    if (event.isShortcutDown()
+        || event.isControlDown()
+        || event.isMetaDown()
+        || character.isEmpty()
+        || Character.isISOControl(character.charAt(0))
+        || character.isBlank() && !typeAhead.isActive(now)) {
+      return;
+    }
+    typeAhead
+        .type(character, list, getSkinnable().getSelection().lead(), now)
+        .ifPresent(index -> move(index, false));
+    event.consume();
+  }
+
+  private int first() {
+    return list.nextRow(0, 1);
+  }
+
+  private int last() {
+    return list.nextRow(list.size() - 1, -1);
+  }
+
+  /** The row one viewport further, or the last one in that direction. */
+  private int page(int lead, int direction) {
+    if (lead < 0 || layout == null) {
+      return direction > 0 ? first() : last();
+    }
+    double y = geometry.top(lead) + direction * Math.max(heights.row(), height - heights.group());
+    int at = geometry.at(Math.clamp(y, 0, Math.max(0, geometry.height() - 1)));
+    int found = list.nextRow(at, direction);
+    return found >= 0 ? found : direction > 0 ? last() : first();
+  }
+
+  private void move(int index, boolean extend) {
+    if (index >= 0) {
+      Selection selection = getSkinnable().getSelection();
+      getSkinnable().select(extend ? selection.extendTo(index, list) : Selection.only(index));
+    }
+  }
+
+  // --- Screen readers --------------------------------------------------------
+
+  @Override
+  protected Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    return switch (attribute) {
+      case ITEM_COUNT -> list.size();
+      case ITEM_AT_INDEX -> parameters[0] instanceof Integer index ? shown.get(index) : null;
+      case FOCUS_ITEM -> shown.get(getSkinnable().getSelection().lead());
+      case SELECTED_ITEMS ->
+          FXCollections.observableArrayList(
+              shown.values().stream()
+                  .filter(EntryRowNode.class::isInstance)
+                  .filter(line ->
+                      Boolean.TRUE.equals(
+                          line.queryAccessibleAttribute(AccessibleAttribute.SELECTED)))
+                  .toList());
+      case MULTIPLE_SELECTION -> true;
+      case VERTICAL_SCROLLBAR -> scrollBar;
+      default -> super.queryAccessibleAttribute(attribute, parameters);
+    };
+  }
+
+  /** The rows adapt to any width; the sizes of the children say nothing about the list. */
+  @Override
+  protected double computeMinWidth(double h, double top, double right, double bottom, double left) {
+    return 0;
+  }
+
+  @Override
+  protected double computeMinHeight(
+      double width, double top, double right, double bottom, double left) {
+    return 0;
+  }
+
+  @Override
+  protected double computePrefWidth(
+      double h, double top, double right, double bottom, double left) {
+    return 400;
+  }
+
+  @Override
+  protected double computePrefHeight(
+      double width, double top, double right, double bottom, double left) {
+    return 300;
+  }
+}
