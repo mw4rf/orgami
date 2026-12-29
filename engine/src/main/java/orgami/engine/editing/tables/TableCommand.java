@@ -13,7 +13,7 @@ import orgami.orgcore.text.SourceText;
  * <p>Only lines of the table change. The {@code #+TBLFM:} line below it stays as it is, and a
  * formula in a cell is a text like another (DEC-034). A command that changes the rows or the
  * columns is refused when there is such a line, as Emacs would rewrite its references; not when it
- * concerns a rule only, for which Emacs leaves them.
+ * concerns a rule only, or adds a last row with a key, for which Emacs leaves them.
  */
 public enum TableCommand {
   /** {@code org-table-align}. The caret goes to the start of its cell. */
@@ -79,7 +79,7 @@ public enum TableCommand {
       int rows = table.size();
       int line = table.line();
       run(editor);
-      if (this == INSERT_RULE_AND_MOVE && table.hasFormulas() && table.size() > rows + 1) {
+      if (table.hasFormulas() && hasShiftedRows(table, table.size() - rows)) {
         throw new TableRefusedException(TableRefusal.TABLE_WITH_FORMULAS, line);
       }
       return table.result();
@@ -97,6 +97,18 @@ public enum TableCommand {
       case DELETE_ROW -> !table.isRule();
       case MOVE_ROW_UP -> !table.isRule() && line > 0 && !table.isRule(line - 1);
       case MOVE_ROW_DOWN -> !table.isRule() && line + 1 < table.size() && !table.isRule(line + 1);
+    };
+  }
+
+  /**
+   * Returns whether the Enter key added a row above others, whose references Emacs then changes; a
+   * new last row changes none. A rule followed by a new row is refused wherever it is.
+   */
+  private boolean hasShiftedRows(EditedTable table, int added) {
+    return switch (this) {
+      case NEXT_ROW -> added > 0 && table.hasRowBelow();
+      case INSERT_RULE_AND_MOVE -> added > 1;
+      default -> false;
     };
   }
 

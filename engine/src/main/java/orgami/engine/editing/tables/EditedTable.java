@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.parser.SyntaxSettings;
@@ -163,6 +164,11 @@ final class EditedTable {
 
   boolean isRule() {
     return isRule(line);
+  }
+
+  /** Returns whether a line below the point is not a rule. */
+  boolean hasRowBelow() {
+    return IntStream.range(line + 1, size()).anyMatch(index -> !isRule(index));
   }
 
   int line() {

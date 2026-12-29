@@ -1683,6 +1683,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-table-next-row-no-final-newline` | M8-T10 | org-table-next-row: A new row after a last line without newline. |
 | `edit-table-next-row-formulas` | M8-T10 | org-table-next-row: A new last row does not change the references. |
 | `edit-table-next-row-formulas-before-rule` | M8-T10 | org-table-next-row: A new row before a rule: Emacs shifts the references to the rows below. |
+| `edit-table-next-row-formulas-before-last-rule` | M8-T10 | org-table-next-row: A new last row before the rule that ends the table: no reference changes. |
+| `edit-table-next-row-formulas-on-rule` | M8-T10 | org-table-next-row: From a rule to a new row before the next one: Emacs shifts the references to the rows below. |
 | `edit-table-insert-row` | M8-T10 | org-table-insert-row: An empty row above, the caret in its first cell. |
 | `edit-table-insert-row-unaligned` | M8-T10 | org-table-insert-row: The table is aligned first and after. |
 | `edit-table-insert-row-first` | M8-T10 | org-table-insert-row: Above the first row. |

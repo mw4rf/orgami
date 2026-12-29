@@ -52,6 +52,9 @@ class TableCasesTest {
           Map.entry("delete-row-formulas-reference", TableRefusal.TABLE_WITH_FORMULAS),
           Map.entry("move-row-up-formulas", TableRefusal.TABLE_WITH_FORMULAS),
           Map.entry("move-row-down-formulas", TableRefusal.TABLE_WITH_FORMULAS),
+          // The formulas would point at other rows.
+          Map.entry("next-row-formulas-before-rule", TableRefusal.TABLE_WITH_FORMULAS),
+          Map.entry("next-row-formulas-on-rule", TableRefusal.TABLE_WITH_FORMULAS),
           Map.entry("rule-and-move-formulas-last", TableRefusal.TABLE_WITH_FORMULAS),
           Map.entry("insert-column-formulas", TableRefusal.TABLE_WITH_FORMULAS),
           Map.entry("delete-column-formulas", TableRefusal.TABLE_WITH_FORMULAS),
@@ -66,10 +69,6 @@ class TableCasesTest {
           // A formula is not computed (DEC-034).
           Map.entry("next-formula-cell", "| 1 | =$1*2 |\n| <!>  |       |\n"),
           Map.entry("next-marked-row", "| # | 1 | <!>  |\n#+TBLFM: $3=$2*2\n"),
-          // The line of formulas is never changed.
-          Map.entry(
-              "next-row-formulas-before-rule",
-              "| 1 | 2 |\n|   | <!>  |\n|---+---|\n| 3 | 4 |\n#+TBLFM: @2$2=@1$2*2\n"),
           // The rule is a line of its own.
           Map.entry("insert-rule-no-final-newline", "| a<!> | b |\n|---+---|\n"),
           Map.entry("rule-and-move-no-final-newline", "| a | b |\n|---+---|\n| <!>  |   |\n"),
