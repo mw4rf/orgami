@@ -50,6 +50,47 @@ public final class WriteBanners {
     };
   }
 
+  /** Returns why something was not done, or is not certain, in words. */
+  public String reason(Outcome outcome) {
+    return of(outcome).map(Banner::text).orElse("");
+  }
+
+  /**
+   * Returns why nothing of a command was written: one line for each file, if there are several.
+   *
+   * @param overridable whether the user may decide otherwise for all of them
+   */
+  public Optional<Banner> notMade(List<Outcome> causes, boolean overridable) {
+    List<Banner> banners = causes.stream().flatMap(cause -> of(cause).stream()).toList();
+    if (banners.size() < 2 || banners.stream().map(Banner::file).distinct().count() == 1) {
+      return banners.stream()
+          .findFirst()
+          .map(banner ->
+              overridable
+                  ? banner
+                  : new Banner(
+                      banner.tone(), banner.title(), banner.text(), banner.file(), List.of()));
+    }
+    return Optional.of(
+        new Banner(
+            Tone.REFUSAL,
+            messages.text("write.none.title"),
+            banners.stream()
+                .map(banner ->
+                    messages.text(
+                        "write.file-reason",
+                        banner.file().map(WriteBanners::name).orElse(""),
+                        banner.text()))
+                .distinct()
+                .collect(Collectors.joining("\n")),
+            Optional.empty(),
+            overridable ? List.of(anyway((Finished) causes.getFirst())) : List.of()));
+  }
+
+  private Banner.Action anyway(Finished refused) {
+    return new Banner.Action(messages.text("write.anyway"), () -> overriding.accept(refused));
+  }
+
   private Optional<Banner> finished(Finished finished) {
     Path file = finished.file();
     return switch (finished.result()) {
@@ -72,11 +113,7 @@ public final class WriteBanners {
               refusal(
                   file,
                   reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n")),
-                  finished.overriding().isEmpty()
-                      ? List.of()
-                      : List.of(
-                          new Banner.Action(
-                              messages.text("write.anyway"), () -> overriding.accept(finished)))));
+                  finished.overriding().isEmpty() ? List.of() : List.of(anyway(finished))));
       case WriteResult.ChangedOnDisk(var snapshot) ->
           Optional.of(
               refusal(

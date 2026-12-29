@@ -105,8 +105,17 @@ public final class OutlineView extends StackPane {
 
   /** Unfolds what is around an entry of the outline that is shown, and selects its row. */
   public boolean reveal(EntryInfo entry) {
-    fold(outline.revealing(unfolded, entry));
-    return select(row -> row.entry() == entry);
+    return reveal(List.of(entry));
+  }
+
+  /** Does so for several entries. */
+  public boolean reveal(List<EntryInfo> entries) {
+    BitSet open = unfolded;
+    for (EntryInfo entry : entries) {
+      open = outline.revealing(open, entry);
+    }
+    fold(open);
+    return list.select(entries);
   }
 
   public void setHandler(RowIntent.Handler handler) {

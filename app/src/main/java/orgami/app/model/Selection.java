@@ -1,11 +1,14 @@
 package orgami.app.model;
 
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.write.StructureChanges;
 import orgami.engine.index.EntryInfo;
 
 /**
@@ -105,67 +108,84 @@ public record Selection(BitSet rows, int anchor, int lead) {
   }
 
   /**
-   * An entry that is about to go away with those it contains, and the one that takes its place: the
-   * next that stays, else the last one before it.
+   * The selected entries, which are about to go away with those they contain, and the one that
+   * takes their place: the next that stays, else the last one before them.
+   *
+   * @param waiting those whose files were not read again yet
+   * @param row the first selected row
+   * @param expected what is selected as long as the user selects nothing else
    */
-  public record Leaving(EntryInfo entry, Optional<EntryInfo> next) {
-    /** Returns nothing unless one entry is selected. */
+  public record Leaving(
+      List<EntryInfo> waiting, Optional<EntryInfo> next, int row, Selection expected) {
+    /**
+     * What a list shows once it has changed.
+     *
+     * @param then empty once the files of all the entries were read again, or if something else was
+     *     selected since
+     */
+    public record Step(Selection selection, Optional<Leaving> then) {}
+
+    /** Returns nothing if nothing is selected. */
     public static Optional<Leaving> of(Selection selection, AgendaList list) {
-      if (selection.size() != 1) {
+      if (selection.rows.isEmpty()) {
         return Optional.empty();
       }
-      int row = selection.rows.nextSetBit(0);
-      EntryInfo entry = ((EntryRow) list.items().get(row)).entry();
+      Set<EntryInfo> entries = Collections.newSetFromMap(new IdentityHashMap<>());
+      selection.in(list).forEach(row -> entries.add(row.entry()));
+      int last = selection.rows.length() - 1;
       return Optional.of(
-          new Leaving(entry, stays(entry, list, row, 1).or(() -> stays(entry, list, row, -1))));
+          new Leaving(
+              List.copyOf(entries),
+              stays(entries, list, last, 1).or(() -> stays(entries, list, last, -1)),
+              selection.rows.nextSetBit(0),
+              selection));
     }
 
-    private static Optional<EntryInfo> stays(EntryInfo entry, AgendaList list, int row, int step) {
+    private static Optional<EntryInfo> stays(
+        Set<EntryInfo> entries, AgendaList list, int row, int step) {
       for (int i = list.nextRow(row, step); i >= 0; i = list.nextRow(i + step, step)) {
         EntryInfo other = ((EntryRow) list.items().get(i)).entry();
-        if (!isWithin(other, entry)) {
+        if (!StructureChanges.isWithin(Optional.of(other), entries)) {
           return Optional.of(other);
         }
       }
       return Optional.empty();
     }
 
-    private static boolean isWithin(EntryInfo entry, EntryInfo container) {
-      for (Optional<EntryInfo> at = Optional.of(entry); at.isPresent(); at = at.get().parent()) {
-        if (at.get() == container) {
-          return true;
-        }
-      }
-      return false;
-    }
-
     /**
-     * Returns the selection in another list once the file of the entry was read again; nothing
-     * before that, or if something else was selected since.
+     * Follows a change of the list.
+     *
+     * @param selection what was selected in the list before
+     * @param moved what the same entries are in the new list
      */
-    public Optional<Selection> replaced(
-        Selection selection, AgendaList from, AgendaList to, EntryMatches matches) {
-      if (selection.size() != 1
-          || selection.in(from).getFirst().entry() != entry
-          || matches.now(entry).filter(now -> now == entry).isPresent()) {
-        return Optional.empty();
+    public Step follow(Selection selection, Selection moved, AgendaList to, EntryMatches matches) {
+      if (!selection.equals(expected)) {
+        return new Step(moved, Optional.empty());
       }
       Optional<EntryInfo> now = next.flatMap(matches::now);
+      // Until its file is read again, an entry is where it was.
+      List<EntryInfo> left =
+          waiting.stream()
+              .filter(entry -> matches.now(entry).filter(same -> same == entry).isPresent())
+              .toList();
+      if (!left.isEmpty()) {
+        return new Step(moved, Optional.of(new Leaving(left, now, row, moved)));
+      }
       for (int i = 0; i < to.size() && now.isPresent(); i++) {
-        if (to.items().get(i) instanceof EntryRow row && row.entry() == now.get()) {
-          return Optional.of(only(i));
+        if (to.items().get(i) instanceof EntryRow other && other.entry() == now.get()) {
+          return new Step(only(i), Optional.empty());
         }
       }
       // It is not in this list any more: what stands at the same height is as good.
-      int same = Math.min(selection.rows.nextSetBit(0), to.size() - 1);
-      int row = to.nextRow(same, 1) >= 0 ? to.nextRow(same, 1) : to.nextRow(same, -1);
-      return Optional.of(row < 0 ? NONE : only(row));
+      int same = Math.min(row, to.size() - 1);
+      int near = to.nextRow(same, 1) >= 0 ? to.nextRow(same, 1) : to.nextRow(same, -1);
+      return new Step(near < 0 ? NONE : only(near), Optional.empty());
     }
 
     /** Describes nothing of the content (plan/TESTING.md §7). */
     @Override
     public String toString() {
-      return "Leaving[" + (next.isPresent() ? "with" : "without") + " next]";
+      return "Leaving[" + waiting.size() + (next.isPresent() ? ", with" : ", without") + " next]";
     }
   }
 

@@ -1,7 +1,11 @@
 package orgami.app.controls;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -23,6 +27,7 @@ import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.model.Selection;
+import orgami.engine.index.EntryInfo;
 
 /**
  * The list of a view: entries under the titles of their groups, of which the current one stays in
@@ -94,10 +99,9 @@ public final class AgendaListView extends Control {
       moving = true;
       Selection moved = selection.get().movedTo(before, after, matches);
       if (leaving.isPresent()) {
-        Optional<Selection> next = leaving.get().replaced(selection.get(), before, after, matches);
-        // Until its file is read again, the entry is where it was.
-        leaving = next.isPresent() ? Optional.empty() : leaving;
-        moved = next.orElse(moved);
+        Selection.Leaving.Step step = leaving.get().follow(selection.get(), moved, after, matches);
+        leaving = step.then();
+        moved = step.selection();
       }
       selection.set(moved);
       moving = false;
@@ -170,17 +174,35 @@ public final class AgendaListView extends Control {
   }
 
   /**
-   * Announces that the selected entry is about to go away, with those it contains. When its file is
-   * read again, the row that takes its place is selected, even if the entry is elsewhere in the
-   * list. {@link #keepSelected} takes it back.
+   * Announces that the selected entries are about to go away, with those they contain. When their
+   * files are read again, the row that takes their place is selected, even if the entries are
+   * elsewhere in the list. {@link #keepSelected} takes it back.
    */
   public void leaveSelected() {
     leaving = Selection.Leaving.of(selection.get(), list.get());
   }
 
-  /** The selected entry does not go away after all. */
+  /** The selected entries do not go away after all. */
   public void keepSelected() {
     leaving = Optional.empty();
+  }
+
+  /** Selects the rows of some entries and brings the first one into view. */
+  public boolean select(Collection<EntryInfo> entries) {
+    Set<EntryInfo> wanted = Collections.newSetFromMap(new IdentityHashMap<>());
+    wanted.addAll(entries);
+    AgendaList rows = list.get();
+    Selection found = Selection.NONE;
+    // The last one to be selected is the one that comes into view.
+    for (int i = rows.size() - 1; i >= 0; i--) {
+      if (rows.items().get(i) instanceof EntryRow row && wanted.contains(row.entry())) {
+        found = found.toggle(i);
+      }
+    }
+    if (found.size() > 0) {
+      select(found);
+    }
+    return found.size() > 0;
   }
 
   /** Hands the open tasks and the finished ones of the selection to the handler. */

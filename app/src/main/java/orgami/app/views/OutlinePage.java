@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -23,6 +22,7 @@ import orgami.app.model.RowIntent;
 import orgami.app.model.ViewRows;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.store.FileSnapshot;
@@ -76,8 +76,8 @@ public final class OutlinePage {
   private Path path;
   private Request wanted;
 
-  /** The place in the text to go to as soon as the outline is there. */
-  private OptionalInt sought = OptionalInt.empty();
+  /** The places in the text to go to as soon as the outline is there. */
+  private List<Integer> sought = List.of();
 
   /**
    * @param handler receives the intents that concern entries
@@ -127,7 +127,7 @@ public final class OutlinePage {
       path = file.path();
       outline.show(Outline.EMPTY, new BitSet(), EntryMatches.SAME_FILES);
       wanted = null;
-      sought = OptionalInt.empty();
+      sought = List.of();
     }
     boolean readOnly = !file.readOnlyReasons().isEmpty();
     banner.setText(
@@ -151,7 +151,12 @@ public final class OutlinePage {
 
   /** Selects the entry that has a place of the text of the file that is shown, once it is ready. */
   public void reveal(int offset) {
-    sought = OptionalInt.of(offset);
+    reveal(List.of(offset));
+  }
+
+  /** Does so for several entries. */
+  public void reveal(List<Integer> offsets) {
+    sought = List.copyOf(offsets);
     Kept shown = kept.get(path);
     if (wanted != null
         && shown != null
@@ -162,10 +167,15 @@ public final class OutlinePage {
   }
 
   private void goToSought(Outline shown) {
-    if (sought.isPresent()) {
-      int offset = sought.getAsInt();
-      sought = OptionalInt.empty();
-      shown.entryAt(offset).ifPresentOrElse(outline::reveal, outline::clearSelection);
+    if (!sought.isEmpty()) {
+      List<EntryInfo> entries =
+          sought.stream().flatMap(offset -> shown.entryAt(offset).stream()).toList();
+      sought = List.of();
+      if (entries.isEmpty()) {
+        outline.clearSelection();
+      } else {
+        outline.reveal(entries);
+      }
     }
   }
 

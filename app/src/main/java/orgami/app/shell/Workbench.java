@@ -353,10 +353,10 @@ public final class Workbench {
     focusContent();
   }
 
-  /** Brings an entry that has moved in its file into sight, if that is the file shown. */
-  private void follow(Path file, int offset) {
+  /** Brings entries that have moved in their file into sight, if that is the file shown. */
+  private void follow(Path file, List<Integer> offsets) {
     if (shown == outline.node() && place instanceof File(Path path) && path.equals(file)) {
-      outline.reveal(offset);
+      outline.reveal(offsets);
     }
   }
 

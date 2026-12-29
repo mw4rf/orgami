@@ -23,6 +23,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -76,7 +77,10 @@ import orgami.app.write.ClockChanges;
 import orgami.app.write.Outcome;
 import orgami.app.write.Outcome.Obstacle;
 import orgami.app.write.PairOutcome;
+import orgami.app.write.Part;
+import orgami.app.write.PartsOutcome;
 import orgami.app.write.SelectedEntry;
+import orgami.app.write.StructureChanges;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NewEntry;
@@ -864,6 +868,57 @@ class SyncTest {
     assertFalse(early.get());
     assertTrue(repositories.pushed("a.org").contains("One"));
     assertTrue(repositories.pushed("a.org").contains("Two"));
+  }
+
+  /** Between two files of a command nothing is being written, and git still waits. */
+  @Test
+  void gitIsNotStartedInTheMiddleOfACommand() throws InterruptedException {
+    Path other = files.write("b.org", "* TODO Other\n");
+    CountDownLatch writing = new CountDownLatch(1);
+    CountDownLatch mayEnd = new CountDownLatch(1);
+    files.policy =
+        _ ->
+            (path, _) -> {
+              // Each file is asked for beforehand, then when it is written: the last one waits.
+              if (path.endsWith("b.org") && !files.read(file).contains("First")) {
+                writing.countDown();
+                try {
+                  mayEnd.await(1, TimeUnit.MINUTES);
+                } catch (InterruptedException e) {
+                  throw new IllegalStateException(e);
+                }
+              }
+              return new WritePolicy.Answer.Allow();
+            };
+    open(GIT);
+    List<Part> parts = StructureChanges.delete(List.of(entry("First"), entry("Other")));
+    AtomicReference<PartsOutcome> outcome = new AtomicReference<>();
+    HeadlessFx.run(() -> session.writer().submitParts(parts, false, outcome::set));
+    assertTrue(writing.await(1, TimeUnit.MINUTES));
+    run(CommandId.SYNC);
+    // Long enough for a git that does not wait.
+    Thread.sleep(200);
+    assertEquals(List.of(), repositories.commands);
+    mayEnd.countDown();
+    assertTrue(awaitEnd(0).isGood());
+    assertInstanceOf(PartsOutcome.Made.class, outcome.get());
+    assertEquals("", files.read(other));
+    assertFalse(repositories.pushed("a.org").contains("First"));
+
+    // Another one is refused as a whole while git works.
+    String before = files.read(file);
+    holdAt("pre-commit");
+    SelectedEntry second = entry("Second");
+    files.edit(file, "Third", "Edited");
+    run(CommandId.SYNC);
+    awaitHeld();
+    PartsOutcome refused =
+        ask(done ->
+            session.writer().submitParts(StructureChanges.delete(List.of(second)), false, done));
+    assertHeld(assertInstanceOf(PartsOutcome.NotMade.class, refused).causes().getFirst());
+    HeadlessFx.run(() -> session.writer().undo());
+    HeadlessFx.waitUntil("refused", () -> !window.banners().banners().isEmpty());
+    assertEquals(before.replace("Third", "Edited"), files.read(file));
   }
 
   /**

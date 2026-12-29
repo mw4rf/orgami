@@ -6,7 +6,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -44,6 +46,7 @@ import orgami.orgcore.tree.Document;
 import orgami.store.BackupComparison;
 import orgami.store.BackupList;
 import orgami.store.FileSnapshot;
+import orgami.store.GateVerdict;
 import orgami.store.Log;
 import orgami.store.LogValue;
 import orgami.store.OrgText;
@@ -54,10 +57,12 @@ import orgami.store.StoredBackup;
 import orgami.store.UndoToken;
 import orgami.store.WriteCoordinator;
 import orgami.store.WriteDetails;
+import orgami.store.WritePolicy;
 import orgami.store.WriteRequest;
 import orgami.store.WriteResult;
 import orgami.store.WriteResult.ReplacedNotConfirmed;
 import orgami.store.WriteResult.Written;
+import orgami.store.WriteTarget;
 
 /**
  * The only way of the interface to the Org files. It carries what the user asks for to the {@link
@@ -94,16 +99,28 @@ public final class Writer {
   }
 
   /**
-   * A write that can be undone, or an undo that can be redone.
+   * What can be undone at once, or an undo that can be redone.
    *
    * @param operation what the user has asked for
-   * @param token of the first write, if there are two
+   * @param units in the order in which they were written, at least one
    */
-  private record Step(String operation, UndoToken token, Optional<Second> second) {
+  private record Step(String operation, List<Unit> units) {
     Step(String operation, UndoToken token) {
       this(operation, token, Optional.empty());
     }
+
+    Step(String operation, UndoToken token, Optional<Second> second) {
+      this(operation, List.of(new Unit(token, second, false)));
+    }
   }
+
+  /**
+   * One write, or two that go together.
+   *
+   * @param token of the first write, if there are two
+   * @param creates whether it created a file: the store does not undo it
+   */
+  private record Unit(UndoToken token, Optional<Second> second, boolean creates) {}
 
   /**
    * The second of two writes that go together, and are undone together.
@@ -181,6 +198,7 @@ public final class Writer {
       };
   private Consumer<Outcome> listener = _ -> {};
   private BiConsumer<String, PairOutcome.HalfMade> onHalfUndone = (_, _) -> {};
+  private Consumer<PartsOutcome.PartlyMade> onPartlyUndone = _ -> {};
 
   // For the thread of the session.
   private Optional<Target> target = Optional.empty();
@@ -721,6 +739,511 @@ public final class Writer {
     return Finished.of(request.name(), request.file(), result, request);
   }
 
+  // --- Several changes that are one ------------------------------------------
+
+  /**
+   * Sets what tells the user that a step of several writes was undone, or made again, in some files
+   * only. What was not is still a step, unless it can never be.
+   */
+  public void setOnPartlyUndone(Consumer<PartsOutcome.PartlyMade> listener) {
+    onPartlyUndone = listener;
+  }
+
+  /**
+   * Makes the changes of one command, one part after the other, which are undone together. If there
+   * are several, each is tried first without writing: nothing is written if one is refused. One
+   * that is refused later ends it; what was written before stays, and is one step.
+   *
+   * @param parts at least one
+   * @param overriding whether the user has decided against the advice of the policy
+   * @param done called once, after the state of the session that has the changes
+   */
+  public void submitParts(List<Part> parts, boolean overriding, Consumer<PartsOutcome> done) {
+    host.post(() -> {
+      running++;
+      Consumer<PartsOutcome> over =
+          outcome -> {
+            note(outcome);
+            Platform.runLater(() -> done.accept(outcome));
+            ended();
+          };
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      Consumer<Obstacle> refused =
+          why -> over.accept(notMade(new Blocked(parts.getFirst().file(), why)));
+      if (blocked.isPresent()) {
+        refused.accept(blocked.get());
+        return;
+      }
+      List<Outcome> known =
+          parts.stream()
+              .flatMap(part -> part.obstacle().stream())
+              .map(Outcome.class::cast)
+              .toList();
+      if (!known.isEmpty()) {
+        over.accept(new PartsOutcome.NotMade(known, false));
+        return;
+      }
+      Parts all = new Parts(parts, overriding, target.get(), history);
+      List<WriteRequest> requests = new ArrayList<>();
+      for (Part part : parts) {
+        try {
+          requests.addAll(all.requests(part));
+        } catch (RuntimeException e) {
+          over.accept(notMade(defect(part.file(), e)));
+          return;
+        }
+      }
+      if (target.get().preferences().safety().dryRun()) {
+        whenOpen(
+            open ->
+                rehearse(open, requests)
+                    .thenAccept(previews -> host.post(() -> over.accept(rehearsed(previews)))),
+            () -> refused.accept(Obstacle.CLOSED));
+        return;
+      }
+      toWrite(
+          open -> {
+            // A synchronisation waits for the last part, not for the one under way.
+            CompletableFuture<Void> last = new CompletableFuture<>();
+            Consumer<PartsOutcome> end =
+                outcome -> {
+                  over.accept(outcome);
+                  last.complete(null);
+                };
+            if (parts.size() == 1) {
+              writeNext(open, all, end);
+            } else {
+              rehearse(open, requests)
+                  .thenAccept(previews ->
+                      host.post(() -> {
+                        List<Finished> refusals = refusals(requests, previews);
+                        if (refusals.isEmpty()) {
+                          writeNext(open, all, end);
+                        } else {
+                          host.rescan();
+                          end.accept(notMade(refusals));
+                        }
+                      }));
+            }
+            return last;
+          },
+          refused);
+    });
+  }
+
+  /** The parts of one command on their way. */
+  private static final class Parts {
+    private final Deque<Part> left;
+    private final boolean overriding;
+    private final Target target;
+    private final int history;
+    private final Map<Path, Document> written = new HashMap<>();
+    private final List<Unit> units = new ArrayList<>();
+    private final List<Finished> writes = new ArrayList<>();
+    private String operation = "";
+    private int entries;
+    private int made;
+
+    Parts(List<Part> parts, boolean overriding, Target target, int history) {
+      this.left = new ArrayDeque<>(parts);
+      this.overriding = overriding;
+      this.target = target;
+      this.history = history;
+      this.entries = parts.stream().mapToInt(Part::entries).sum();
+    }
+
+    List<WriteRequest> requests(Part part) {
+      List<WriteRequest> made = part.maker().make(target.requests(), written);
+      return overriding ? made.stream().map(WriteRequest::overridingPolicy).toList() : made;
+    }
+
+    void add(WriteRequest request, Written result) {
+      writes.add(finished(request, result));
+      if (result.snapshot().content() instanceof OrgText text) {
+        written.put(request.file(), text.document());
+      }
+    }
+  }
+
+  private static CompletableFuture<List<Rehearsed>> rehearse(
+      WriteCoordinator open, List<WriteRequest> requests) {
+    CompletableFuture<List<Rehearsed>> all = CompletableFuture.completedFuture(List.of());
+    for (WriteRequest request : requests) {
+      all =
+          all.thenCombine(
+              open.dryRun(request),
+              (before, preview) ->
+                  Stream.concat(before.stream(), Stream.of(rehearsed(request, preview))).toList());
+    }
+    return all;
+  }
+
+  private static PartsOutcome rehearsed(List<Rehearsed> previews) {
+    List<Outcome> refused =
+        previews.stream().filter(preview -> !preview.goesOn()).map(Outcome.class::cast).toList();
+    return refused.isEmpty()
+        ? new PartsOutcome.Rehearsed(previews)
+        : new PartsOutcome.NotMade(refused, false);
+  }
+
+  /** Returns what would be refused, as the write itself would say it. */
+  private static List<Finished> refusals(List<WriteRequest> requests, List<Rehearsed> previews) {
+    List<Finished> refusals = new ArrayList<>();
+    for (int i = 0; i < requests.size(); i++) {
+      WriteRequest request = requests.get(i);
+      List<Refusal> reasons =
+          switch (previews.get(i).preview()) {
+            case Preview.Refused(List<Refusal> refused) -> refused;
+            case Preview.Change(_, GateVerdict.Refused(var failures), _) ->
+                failures.stream().<Refusal>map(Refusal.ByGate::new).toList();
+            case Preview.Change(_, _, var policy) ->
+                policy.orElse(null) instanceof WritePolicy.Answer.Refuse(var advice)
+                        && !request.overridesPolicy()
+                    ? List.of(new Refusal.ByPolicy(advice))
+                    : List.of();
+            case Preview.NoChange _ -> List.of();
+          };
+      if (!reasons.isEmpty()) {
+        refusals.add(finished(request, new WriteResult.Refused(reasons)));
+      }
+    }
+    return refusals;
+  }
+
+  private static PartsOutcome notMade(Outcome cause) {
+    return cause instanceof Finished finished
+        ? notMade(List.of(finished))
+        : new PartsOutcome.NotMade(List.of(cause), false);
+  }
+
+  private static PartsOutcome notMade(List<Finished> causes) {
+    return new PartsOutcome.NotMade(
+        List.copyOf(causes), causes.stream().allMatch(cause -> cause.overriding().isPresent()));
+  }
+
+  private void writeNext(WriteCoordinator open, Parts parts, Consumer<PartsOutcome> over) {
+    Part part = parts.left.peek();
+    if (part == null) {
+      over.accept(conclude(parts, Optional.empty()));
+      return;
+    }
+    Consumer<PairOutcome> stop = why -> over.accept(conclude(parts, Optional.of(why)));
+    if (target.filter(now -> now == parts.target).isEmpty() || obstacle.isPresent()) {
+      stop.accept(
+          new PairOutcome.NotMade(
+              new Blocked(part.file(), obstacle.orElse(Obstacle.CLOSED)), Optional.empty()));
+      return;
+    }
+    List<WriteRequest> requests;
+    try {
+      requests = parts.requests(part);
+    } catch (RuntimeException e) {
+      stop.accept(new PairOutcome.NotMade(defect(part.file(), e), Optional.empty()));
+      return;
+    }
+    WriteRequest first = requests.getFirst();
+    if (parts.operation.isEmpty()) {
+      parts.operation = requests.getLast().name();
+    }
+    boolean creates = first.target() instanceof WriteTarget.NewFile;
+    Runnable next =
+        () -> {
+          parts.left.remove();
+          parts.made += part.entries();
+          writeNext(open, parts, over);
+        };
+    if (requests.size() == 1) {
+      open.submit(first)
+          .thenAccept(result ->
+              host.post(() -> {
+                token(result)
+                    .ifPresent(
+                        token -> parts.units.add(new Unit(token, Optional.empty(), creates)));
+                switch (result) {
+                  case Written written -> {
+                    parts.add(first, written);
+                    next.run();
+                  }
+                  case WriteResult.NoChange _ -> next.run();
+                  default ->
+                      stop.accept(
+                          new PairOutcome.NotMade(finished(first, result), Optional.empty()));
+                }
+              }));
+      return;
+    }
+    WriteRequest second = requests.getLast();
+    open.submitPair(first, second)
+        .thenAccept(result ->
+            host.post(() -> {
+              switch (result) {
+                case PairResult.Done(Written added, Written removed) -> {
+                  parts.units.add(
+                      new Unit(
+                          added.undo(),
+                          Optional.of(new Second(first.name(), second.name(), removed.undo())),
+                          creates));
+                  parts.add(first, added);
+                  parts.add(second, removed);
+                  next.run();
+                }
+                case PairResult.NothingDone(PairResult.Member cause, WriteResult ended) ->
+                    stop.accept(
+                        new PairOutcome.NotMade(
+                            finished(cause == PairResult.Member.FIRST ? first : second, ended),
+                            Optional.empty()));
+                case PairResult.HalfDone half -> {
+                  // The user is told at once: the next start has nothing to add.
+                  open.settle(half.pair());
+                  token(half.first())
+                      .ifPresent(
+                          token -> parts.units.add(new Unit(token, Optional.empty(), creates)));
+                  stop.accept(
+                      new PairOutcome.HalfMade(
+                          finished(first, half.first()),
+                          half.second().map(ended -> finished(second, ended))));
+                }
+              }
+            }));
+  }
+
+  /** Remembers what was written as one step, and has the state of the session follow it. */
+  private PartsOutcome conclude(Parts parts, Optional<PairOutcome> stopped) {
+    boolean undoable = !parts.units.isEmpty() && parts.history == history;
+    if (undoable) {
+      last = tokens(parts.units);
+      push(undo, new Step(parts.operation, List.copyOf(parts.units)));
+      redo.clear();
+      showSteps();
+    }
+    host.catchUp();
+    if (stopped.isEmpty()) {
+      parts.writes.forEach(write -> Platform.runLater(() -> listener.accept(write)));
+      return new PartsOutcome.Made(List.copyOf(parts.writes));
+    }
+    host.rescan();
+    if (parts.writes.isEmpty() && stopped.get() instanceof PairOutcome.NotMade(Outcome cause, _)) {
+      return notMade(cause);
+    }
+    return new PartsOutcome.PartlyMade(
+        List.copyOf(parts.writes),
+        parts.made,
+        parts.entries,
+        parts.left.stream().map(Part::file).distinct().toList(),
+        undoable && parts.units.stream().noneMatch(Unit::creates),
+        stopped.get());
+  }
+
+  private void note(PartsOutcome outcome) {
+    switch (outcome) {
+      case PartsOutcome.Made(List<Finished> writes) -> writes.forEach(this::note);
+      case PartsOutcome.Rehearsed _ -> {}
+      case PartsOutcome.NotMade(List<Outcome> causes, _) -> causes.forEach(this::note);
+      case PartsOutcome.PartlyMade partly -> {
+        partly.writes().forEach(this::note);
+        note(partly.stopped());
+      }
+    }
+  }
+
+  /**
+   * Undoes the writes of a step, the last one first. One that is refused ends it: what was undone
+   * can be made again, and the rest is still a step.
+   */
+  private void backAll(Step step, Deque<Step> from, Deque<Step> to) {
+    Deque<Unit> left = new ArrayDeque<>();
+    step.units().forEach(left::push);
+    // The store refuses to undo it, which must be known before anything else is.
+    step.units().stream()
+        .filter(Unit::creates)
+        .findFirst()
+        .ifPresent(unit -> {
+          left.remove(unit);
+          left.push(unit);
+        });
+    running++;
+    from.pop();
+    showSteps();
+    Back back = new Back(step, left, from, to, history);
+    toWrite(
+        open -> {
+          CompletableFuture<Void> last = new CompletableFuture<>();
+          backNext(
+              open,
+              back,
+              () -> {
+                showSteps();
+                ended();
+                last.complete(null);
+              });
+          return last;
+        },
+        why -> {
+          push(from, step);
+          showSteps();
+          tell(new Blocked(left.getFirst().token().file(), why));
+          ended();
+        });
+  }
+
+  /** A step of several writes that is being undone. */
+  private static final class Back {
+    private final Step step;
+    private final Deque<Unit> left;
+    private final Deque<Step> from;
+    private final Deque<Step> to;
+    private final int history;
+    private final List<Unit> undone = new ArrayList<>();
+    private final List<Finished> writes = new ArrayList<>();
+
+    Back(Step step, Deque<Unit> left, Deque<Step> from, Deque<Step> to, int history) {
+      this.step = step;
+      this.left = left;
+      this.from = from;
+      this.to = to;
+      this.history = history;
+    }
+  }
+
+  private void backNext(WriteCoordinator open, Back back, Runnable over) {
+    Unit unit = back.left.peek();
+    if (unit == null) {
+      if (back.history == history) {
+        this.last = tokens(back.undone);
+        push(back.to, new Step(back.step.operation(), List.copyOf(back.undone)));
+      }
+      back.writes.forEach(this::tell);
+      over.run();
+      return;
+    }
+    Runnable next =
+        () -> {
+          back.left.remove();
+          backNext(open, back, over);
+        };
+    if (unit.second().isEmpty()) {
+      open.undo(unit.token())
+          .thenAccept(result ->
+              host.post(() -> {
+                token(result)
+                    .ifPresent(token -> back.undone.add(new Unit(token, Optional.empty(), false)));
+                if (result instanceof Written) {
+                  back.writes.add(undone(unit.token(), result));
+                  next.run();
+                } else {
+                  stop(
+                      back,
+                      unit,
+                      mayPass(result) ? Optional.of(unit) : Optional.empty(),
+                      new PairOutcome.NotMade(undone(unit.token(), result), Optional.empty()));
+                  over.run();
+                }
+              }));
+      return;
+    }
+    Second last = unit.second().get();
+    UndoToken first = unit.token();
+    UndoToken second = last.token();
+    open.undoPair(first, second)
+        .thenAccept(ended ->
+            host.post(() -> {
+              switch (ended) {
+                case PairResult.Done(Written undone, Written other) -> {
+                  back.undone.add(
+                      new Unit(
+                          undone.undo(),
+                          Optional.of(new Second(last.operation(), last.before(), other.undo())),
+                          false));
+                  back.writes.add(undone(second, undone));
+                  back.writes.add(undone(first, other));
+                  next.run();
+                }
+                case PairResult.NothingDone(PairResult.Member cause, WriteResult result) -> {
+                  stop(
+                      back,
+                      unit,
+                      mayPass(result) ? Optional.of(unit) : Optional.empty(),
+                      new PairOutcome.NotMade(
+                          undone(cause == PairResult.Member.FIRST ? second : first, result),
+                          Optional.empty()));
+                  over.run();
+                }
+                case PairResult.HalfDone half -> {
+                  open.settle(half.pair());
+                  token(half.first())
+                      .ifPresent(
+                          token -> back.undone.add(new Unit(token, Optional.empty(), false)));
+                  stop(
+                      back,
+                      unit,
+                      half.second().filter(result -> !mayPass(result)).isEmpty()
+                          ? Optional.of(new Unit(first, Optional.empty(), unit.creates()))
+                          : Optional.empty(),
+                      new PairOutcome.HalfMade(
+                          undone(second, half.first()),
+                          half.second().map(result -> undone(first, result))));
+                  over.run();
+                }
+              }
+            }));
+  }
+
+  /**
+   * Ends an undo at a write that was refused.
+   *
+   * @param again what of it can still be undone
+   */
+  private void stop(Back back, Unit unit, Optional<Unit> again, PairOutcome why) {
+    boolean nothing = back.undone.isEmpty();
+    List<Unit> rest = new ArrayList<>();
+    for (Unit one : back.step.units()) {
+      if (one == unit) {
+        again.ifPresent(rest::add);
+      } else if (back.left.contains(one)) {
+        rest.add(one);
+      }
+    }
+    // Without the write that created a file, the rest would be half of what the user asked for.
+    boolean never = unit.creates() && again.isEmpty();
+    if (back.history == history) {
+      if (!nothing) {
+        last = tokens(back.undone);
+        push(back.to, new Step(back.step.operation(), List.copyOf(back.undone)));
+      }
+      if (!rest.isEmpty() && !never) {
+        push(back.from, new Step(back.step.operation(), List.copyOf(rest)));
+      }
+    }
+    if (nothing && why instanceof PairOutcome.NotMade(Outcome cause, _)) {
+      tell(cause);
+      return;
+    }
+    host.catchUp();
+    host.rescan();
+    PartsOutcome.PartlyMade partly =
+        new PartsOutcome.PartlyMade(
+            List.copyOf(back.writes),
+            0,
+            0,
+            back.left.stream().flatMap(Writer::files).distinct().toList(),
+            true,
+            why);
+    note(partly);
+    Platform.runLater(() -> onPartlyUndone.accept(partly));
+  }
+
+  private static Stream<Path> files(Unit unit) {
+    return tokens(List.of(unit)).stream().map(UndoToken::file);
+  }
+
+  /** Returns the writes of some units, in their order. */
+  private static List<UndoToken> tokens(List<Unit> units) {
+    return units.stream()
+        .flatMap(unit ->
+            Stream.concat(Stream.of(unit.token()), unit.second().map(Second::token).stream()))
+        .toList();
+  }
+
   // --- For the session, on its thread ----------------------------------------
 
   /**
@@ -1165,15 +1688,20 @@ public final class Writer {
     if (step == null || target.isEmpty()) {
       return;
     }
-    Path file = step.token().file();
+    Unit unit = step.units().getFirst();
+    Path file = unit.token().file();
     Optional<Obstacle> blocked =
         target.get().preferences().safety().dryRun() ? Optional.of(Obstacle.DRY_RUN) : obstacle;
     if (blocked.isPresent()) {
       tell(new Blocked(file, blocked.get()));
       return;
     }
-    if (step.second().isPresent()) {
-      backPair(step, step.second().get(), from, to);
+    if (step.units().size() > 1) {
+      backAll(step, from, to);
+      return;
+    }
+    if (unit.second().isPresent()) {
+      backPair(step, unit.second().get(), from, to);
       return;
     }
     int asked = history;
@@ -1182,7 +1710,7 @@ public final class Writer {
     showSteps();
     toWrite(
         open ->
-            open.undo(step.token())
+            open.undo(unit.token())
                 .thenAccept(ended ->
                     host.post(() -> {
                       if (asked == history) {
@@ -1209,7 +1737,7 @@ public final class Writer {
 
   /** Undoes two writes that go together, the second one first. */
   private void backPair(Step step, Second last, Deque<Step> from, Deque<Step> to) {
-    UndoToken first = step.token();
+    UndoToken first = step.units().getFirst().token();
     UndoToken second = last.token();
     int asked = history;
     running++;

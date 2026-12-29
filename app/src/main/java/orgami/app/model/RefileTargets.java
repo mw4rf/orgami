@@ -3,7 +3,9 @@ package orgami.app.model;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +13,9 @@ import java.util.Set;
 import java.util.stream.Stream;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
+import orgami.app.write.ClockChanges;
 import orgami.app.write.SelectedEntry;
+import orgami.app.write.StructureChanges;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.RefileHeadings;
@@ -19,9 +23,9 @@ import orgami.engine.preferences.RefilePreferences;
 import orgami.store.FileSnapshot;
 
 /**
- * The headings that an entry can be moved under, as {@code refile.targets} says: those of the first
- * level of its own file if it says nothing, as for Org. Neither the entry itself nor what it
- * contains is one, and a file that cannot be written has none. Immutable.
+ * The headings that entries can be moved under, as {@code refile.targets} says: those of the first
+ * level of their own files if it says nothing, as for Org. Neither the entries themselves nor what
+ * they contain are among them, and a file that cannot be written has none. Immutable.
  */
 public final class RefileTargets {
   /** How many of the last ones are remembered. */
@@ -55,12 +59,14 @@ public final class RefileTargets {
 
   /** Looks at every entry: not for the JavaFX Application Thread. */
   public static RefileTargets of(
-      WorkspaceContent content, RefilePreferences preferences, SelectedEntry entry) {
+      WorkspaceContent content, RefilePreferences preferences, List<SelectedEntry> entries) {
     Background.requireBackground();
     // Two targets of the preferences may give the same heading.
     Set<EntryInfo> headings = new LinkedHashSet<>();
     if (preferences.targets().isEmpty()) {
-      writable(content, entry.path()).ifPresent(file -> headings.addAll(headings(file, 1)));
+      for (Path path : entries.stream().map(SelectedEntry::path).distinct().toList()) {
+        writable(content, path).ifPresent(file -> headings.addAll(headings(file, 1)));
+      }
     }
     int deepest =
         preferences.targets().stream()
@@ -75,9 +81,12 @@ public final class RefileTargets {
         writable(content, path).ifPresent(file -> headings.addAll(headings(file, deepest)));
       }
     }
+    // The files may have been read again since the entries were, which makes other objects of them.
+    Set<EntryInfo> moved = Collections.newSetFromMap(new IdentityHashMap<>());
+    entries.forEach(entry -> moved.add(ClockChanges.now(content.index(), entry, entry).info()));
     List<Target> targets = new ArrayList<>();
     for (EntryInfo heading : headings) {
-      if (!isWithin(heading, entry.info())) {
+      if (!StructureChanges.isWithin(Optional.of(heading), moved)) {
         List<String> steps = new ArrayList<>();
         steps.add(CapturePlaces.name(content.roots(), heading.file().path()));
         steps.addAll(heading.outlinePath());
@@ -98,15 +107,6 @@ public final class RefileTargets {
         .map(FileSnapshot::readOnlyReasons)
         .filter(List::isEmpty)
         .flatMap(_ -> content.outline(path));
-  }
-
-  private static boolean isWithin(EntryInfo heading, EntryInfo entry) {
-    for (Optional<EntryInfo> at = Optional.of(heading); at.isPresent(); at = at.get().parent()) {
-      if (at.get() == entry) {
-        return true;
-      }
-    }
-    return false;
   }
 
   public boolean isEmpty() {

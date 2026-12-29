@@ -54,7 +54,11 @@ final class NoteWindow implements AutoCloseable {
   Workbench workbench;
   final Scene scene;
 
-  /** Opens the window on a file, with a view that lists all of its entries. */
+  /**
+   * Opens the window on a file, with a view that lists all of its entries.
+   *
+   * @param settings preferences; the folder is added if they do not say which one it is
+   */
   NoteWindow(TestWorkspace files, String text, String settings) {
     this(files, text.getBytes(StandardCharsets.UTF_8), settings, Messages.Language.ENGLISH);
   }
@@ -62,7 +66,8 @@ final class NoteWindow implements AutoCloseable {
   NoteWindow(TestWorkspace files, byte[] text, String settings, Messages.Language language) {
     this.files = files;
     file = files.write(files.root().resolve("a.org"), text);
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    String folder = "\n[workspace]\nroots = [\"" + files.root() + "\"]";
+    files.preferences(settings + (settings.contains("[workspace]") ? "" : folder) + ALL);
     messages = Messages.load(language);
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {

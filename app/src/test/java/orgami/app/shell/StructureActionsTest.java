@@ -14,9 +14,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -46,6 +51,7 @@ import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.RefileSheet;
+import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.ListItem.EntryRow;
@@ -53,9 +59,33 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.views.WriteBanners;
+import orgami.app.write.Incident;
+import orgami.app.write.Outcome;
+import orgami.app.write.PairOutcome;
+import orgami.app.write.PartsOutcome;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.operations.Archiving;
+import orgami.engine.operations.DeleteSubtree;
+import orgami.engine.operations.Demote;
+import orgami.engine.operations.MoveSubtree;
+import orgami.engine.operations.MovedSubtree;
+import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.Operation;
+import orgami.engine.operations.RefileAdd;
+import orgami.engine.operations.RefilePlace;
+import orgami.engine.operations.RefileRemove;
+import orgami.engine.operations.Situation;
+import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.preferences.LogMode;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.GitSync;
+import orgami.orgcore.text.SourceText;
+import orgami.store.UndoToken;
 import orgami.store.WritePolicy;
+import orgami.store.WriteResult;
 
 /**
  * Entries put elsewhere in the window, down to the bytes of the files, which are those of Emacs
@@ -444,9 +474,22 @@ class StructureActionsTest {
     assertFalse(at.isEnabled(CommandId.MOVE_DOWN));
     HeadlessFx.typeShortcut(KeyCode.A);
     assertEquals(8, all().size());
+    // Nothing is above or below all of them, and they are at the first level.
     for (CommandId id : all()) {
-      assertFalse(at.isEnabled(id), id.name());
+      assertEquals(
+          !Set.of(CommandId.MOVE_UP, CommandId.MOVE_DOWN, CommandId.PROMOTE).contains(id),
+          at.isEnabled(id),
+          id.name());
     }
+    selectAll("A", "B");
+    for (CommandId id : StructureActions.PLACE) {
+      assertFalse(at.isEnabled(id), id.name());
+      assertEquals(at.messages.text(reason(id)), reasonShown(id));
+    }
+    HeadlessFx.run(at.list()::requestFocus);
+    selectAll("Walk", "Child");
+    assertTrue(at.isEnabled(CommandId.MOVE_UP) && at.isEnabled(CommandId.MOVE_DOWN));
+    at.select("Walk");
     // The text in the editor would not be the one of the file any more.
     at.edit("Walk");
     for (CommandId id : all()) {
@@ -743,7 +786,7 @@ class StructureActionsTest {
     at.select("A");
     at.run(CommandId.REFILE);
     awaitSheet(RefileSheet.class);
-    assertTrue(at.says("There is no heading to move this entry to."));
+    assertTrue(at.says("There is no heading to move to."));
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitOver();
   }
@@ -782,7 +825,497 @@ class StructureActionsTest {
     at.awaitFile(text("refile-file-log-startup/expected.org"));
   }
 
+  // --- Several entries -------------------------------------------------------
+
+  private static String reason(CommandId id) {
+    return "palette.reason." + id.name().toLowerCase(Locale.ROOT).replace('_', '-');
+  }
+
+  private String reasonShown(CommandId id) {
+    return fx(() -> at.window.commands().get(id).disabledReason().orElseThrow());
+  }
+
+  /** Selects rows of the list by their titles, wherever they are. */
+  private void selectAll(String... titles) {
+    HeadlessFx.run(() ->
+        assertTrue(
+            at.list()
+                .select(
+                    at.list().listProperty().get().items().stream()
+                        .filter(EntryRow.class::isInstance)
+                        .map(EntryRow.class::cast)
+                        .filter(row -> List.of(titles).contains(row.plainTitle()))
+                        .map(EntryRow::entry)
+                        .toList())));
+    assertEquals(Set.of(titles), Set.copyOf(selected()));
+  }
+
+  private void awaitAllSelected(String... titles) {
+    HeadlessFx.waitUntil("selected", () -> Set.copyOf(selected()).equals(Set.of(titles)));
+  }
+
+  @Test
+  void severalEntriesOfSeveralFilesAreDeletedInOneStep() {
+    String other = "* C\n** C1\n*** C2\n* D\n";
+    Path b = files.write("b.org", other);
+    open(THREE);
+    // The child goes with its parent, and is not counted twice.
+    selectAll("Walk", "Child", "C");
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    assertTrue(at.says("Delete these 2 entries?"));
+    assertTrue(at.says("Walk\nC"));
+    assertTrue(at.says("3 entries under them are deleted too. Undo brings everything back."));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    at.assertFile(THREE);
+    awaitAllSelected("Walk", "Child", "C");
+
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    at.press("delete.yes");
+    at.awaitFile("* A\n* B\n");
+    awaitFile(b, "* D\n");
+    awaitSelected("D");
+    awaitOver();
+    at.run(CommandId.UNDO);
+    at.awaitFile(THREE);
+    awaitFile(b, other);
+    HeadlessFx.waitUntil("one step", () -> !at.isEnabled(CommandId.UNDO));
+  }
+
+  @Test
+  void neighboursMoveTogether() {
+    String before = "* A\n* Walk\n** Child\n* B\n* C\n** C1\n* D\n";
+    open(before);
+    openOutline();
+    HeadlessFx.run(() -> {
+      var outline = at.workbench.outline().outline();
+      outline.unfoldAll();
+      assertTrue(outline.reveal(List.of(entry("Walk"), entry("B"))));
+    });
+    at.run(CommandId.MOVE_DOWN);
+    at.awaitFile("* A\n* C\n** C1\n* Walk\n** Child\n* B\n* D\n");
+    awaitInOrder("Walk", "B");
+    at.run(CommandId.DEMOTE);
+    at.awaitFile("* A\n* C\n** C1\n** Walk\n*** Child\n** B\n* D\n");
+    awaitInOrder("Walk", "B");
+    at.run(CommandId.MOVE_UP);
+    at.awaitFile("* A\n* C\n** Walk\n*** Child\n** B\n** C1\n* D\n");
+    awaitInOrder("Walk", "B");
+    // What follows goes under the last one, as for Emacs.
+    at.run(CommandId.PROMOTE);
+    at.awaitFile("* A\n* C\n* Walk\n** Child\n* B\n** C1\n* D\n");
+    awaitInOrder("Walk", "B");
+    at.run(CommandId.TOGGLE_ARCHIVE_TAG);
+    HeadlessFx.waitUntil("tags", () -> files.read(at.file).split(":ARCHIVE:", -1).length == 3);
+    awaitInOrder("Walk", "B");
+    for (int i = 0; i < 5; i++) {
+      awaitOver();
+      at.run(CommandId.UNDO);
+    }
+    at.awaitFile(before);
+    HeadlessFx.waitUntil("five steps", () -> !at.isEnabled(CommandId.UNDO));
+  }
+
+  private void awaitInOrder(String... titles) {
+    awaitOver();
+    HeadlessFx.waitUntil(
+        "selected",
+        () ->
+            selected().equals(List.of(titles))
+                && fx(() ->
+                    at.workbench
+                        .selectedEntriesProperty()
+                        .get()
+                        .getFirst()
+                        .file()
+                        .document()
+                        .text()
+                        .equals(files.read(at.file))));
+  }
+
+  @Test
+  void severalEntriesGoUnderOneHeadingWithOneNote() {
+    Path b = files.write("b.org", "#+STARTUP: lognoterefile\n* Plan\n* C\n");
+    open(THREE, WORKSPACE_TARGETS);
+    selectAll("A", "Walk", "C");
+    at.run(CommandId.REFILE);
+    RefileSheet sheet = awaitSheet(RefileSheet.class);
+    assertEquals(List.of("a.org › B", "b.org › Plan"), fx(sheet::shown));
+    assertTrue(at.says("A\nWalk\nC"));
+    refileTo("plan");
+    NoteSheet note = awaitSheet(NoteSheet.class);
+    HeadlessFx.run(() -> note.text().setText("Why not."));
+    at.press("note.save");
+    at.awaitFile("* B\n");
+    HeadlessFx.waitUntil("moved", () -> files.read(b).split("Why not\\.", -1).length == 4);
+    assertEquals(
+        List.of("* Plan", "** A", "** Walk", "*** Child", "** C"),
+        files.read(b).lines().filter(line -> line.startsWith("*")).toList());
+    awaitSelected("Plan");
+    awaitOver();
+    at.run(CommandId.UNDO);
+    at.awaitFile(THREE);
+    awaitFile(b, "#+STARTUP: lognoterefile\n* Plan\n* C\n");
+    HeadlessFx.waitUntil("one step", () -> !at.isEnabled(CommandId.UNDO));
+  }
+
+  @Test
+  void severalEntriesAreArchivedAfterOneQuestion() {
+    Path b = files.write("b.org", "* C\n* D\n");
+    files.write("b.org_archive", "* Old\n");
+    open(THREE);
+    selectAll("A", "Walk", "C");
+    at.run(CommandId.ARCHIVE);
+    awaitSheet(ConfirmSheet.class);
+    assertTrue(at.says("Archive these 3 entries?"));
+    assertTrue(at.says("New files are created: a.org_archive. Undo cannot take this back"));
+    at.press("archive.new.yes");
+    at.awaitFile("* B\n");
+    awaitFile(b, "* D\n");
+    String archive = files.read(files.root().resolve("a.org_archive"));
+    assertTrue(archive.indexOf("* A\n") < archive.indexOf("* Walk\n"));
+    assertEquals(1, archive.split("Archived entries from file", -1).length - 1);
+    assertTrue(files.read(files.root().resolve("b.org_archive")).contains("* C\n"));
+    awaitSelected("D");
+  }
+
+  /** What stops one of them stops all of them, and is said for each file. */
+  @Test
+  void aRefusalOfOneIsARefusalOfAll() {
+    files.policy =
+        _ ->
+            (path, _) ->
+                new WritePolicy.Answer.Refuse(
+                    new WritePolicy.Reason("emacs.locked", "/x/.#" + path.getFileName()));
+    Path b = files.write("b.org", "* C\n* D\n");
+    open(THREE);
+    selectAll("Walk", "C");
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    at.press("delete.yes");
+    Banner banner = awaitBanner(Banner.Tone.REFUSAL);
+    assertEquals("Nothing was changed", banner.title());
+    assertEquals(
+        "a.org: Emacs has unsaved changes to this file: /x/.#a.org\n"
+            + "b.org: Emacs has unsaved changes to this file: /x/.#b.org",
+        banner.text());
+    awaitOver();
+    at.assertFile(THREE);
+    assertEquals("* C\n* D\n", files.read(b));
+    awaitAllSelected("Walk", "C");
+
+    HeadlessFx.run(banner.actions().getFirst().run());
+    at.awaitFile("* A\n* B\n");
+    awaitFile(b, "* D\n");
+    awaitSelected("D");
+  }
+
+  @Test
+  void whatIsStoppedOnTheWaySaysWhatWasDone() {
+    refuseOnce("b.org", "* A\n* B\n", "a.org");
+    Path b = files.write("b.org", "* C\n* D\n");
+    open(THREE);
+    selectAll("Walk", "C");
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    at.press("delete.yes");
+    Banner banner = awaitBanner(Banner.Tone.WARNING);
+    assertEquals("1 of 2 entries were changed", banner.title());
+    assertEquals(
+        "Done: a.org. Not done, or not entirely: b.org.\n"
+            + "Undo takes back what was done. Why: Emacs has unsaved changes to this file:"
+            + " /x/.#b.org",
+        banner.text());
+    at.awaitFile("* A\n* B\n");
+    assertEquals("* C\n* D\n", files.read(b));
+    assertIncident("delete-subtree");
+    awaitSelected("C");
+    awaitOver();
+    at.run(CommandId.UNDO);
+    at.awaitFile(THREE);
+  }
+
+  /** One of the incidents of the diagnostics, in codes only. */
+  private void assertIncident(String operation) {
+    List<Incident> incidents = at.session.writer().incidents();
+    assertEquals(1, incidents.size());
+    assertEquals(operation, incidents.getFirst().operation().toString());
+    assertEquals("ByPolicy emacs.locked", incidents.getFirst().code().toString());
+  }
+
+  private static List<String> pages(ChangeSheet sheet) {
+    return fx(() -> sheet.pages().stream().map(page -> page.about().split(":")[0]).toList());
+  }
+
+  @Test
+  void aDryRunShowsEveryFileInOneSheet() {
+    Path b = files.write("b.org", "* Plan\n* C\n");
+    Path c = files.write("c.org", "* D\n* E\n");
+    open(THREE, DRY_RUN + WORKSPACE_TARGETS);
+    selectAll("Walk", "C", "D");
+    at.run(CommandId.REFILE);
+    refileTo("b.org plan");
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    HeadlessFx.waitUntil("pages", () -> sheet.pages().size() == 5);
+    assertEquals(List.of("b.org", "a.org", "b.org", "c.org", "b.org"), pages(sheet));
+    assertTrue(at.says("Change 1 of 5"));
+    assertEquals(List.of(), at.banners());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    at.assertFile(THREE);
+    assertEquals("* Plan\n* C\n", files.read(b));
+    assertEquals("* D\n* E\n", files.read(c));
+    awaitAllSelected("Walk", "C", "D");
+    assertFalse(at.isEnabled(CommandId.UNDO));
+  }
+
+  private List<String> lastChange() {
+    at.run(CommandId.SHOW_LAST_CHANGE);
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    assertTrue(fx(() -> sheet.pages().stream().allMatch(page -> page.diff().isPresent())));
+    List<String> pages = pages(sheet);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("closed", () -> !at.window.sheets().openProperty().get());
+    return pages;
+  }
+
+  @Test
+  void theLastChangeIsEveryWriteOfACommand() {
+    Path b = files.write("b.org", "* Plan\n* C\n");
+    open(THREE, WORKSPACE_TARGETS);
+    at.select("Walk");
+    ask(CommandId.REFILE);
+    at.awaitFile("* A\n* B\n");
+    awaitSelected("B");
+    awaitOver();
+    assertEquals(List.of("b.org", "a.org"), lastChange());
+
+    selectAll("A", "C");
+    ask(CommandId.DELETE_ENTRY);
+    at.awaitFile("* B\n");
+    HeadlessFx.waitUntil("written", () -> !files.read(b).contains("\n* C\n"));
+    awaitOver();
+    List<String> made = lastChange();
+    assertEquals(Set.of("a.org", "b.org"), Set.copyOf(made));
+    at.run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(b).contains("\n* C\n"));
+    at.awaitFile("* A\n* B\n");
+    HeadlessFx.waitUntil("redo", () -> at.isEnabled(CommandId.REDO));
+    assertEquals(made.reversed(), lastChange());
+  }
+
+  /** The text of a note is the only thing that exists nowhere else. */
+  @Test
+  void aNoteOutlivesARefusal() {
+    AtomicBoolean locked = new AtomicBoolean(true);
+    lock("a.org", locked);
+    Path b = files.write("b.org", "#+STARTUP: lognoterefile\n* Plan\n");
+    open(THREE, WORKSPACE_TARGETS);
+    at.select("Walk");
+    ask(CommandId.REFILE);
+    NoteSheet first = awaitSheet(NoteSheet.class);
+    HeadlessFx.run(() -> first.text().setText("Why not."));
+    at.press("note.save");
+    HeadlessFx.waitUntil(
+        "again", () -> node(NoteSheet.class).filter(sheet -> sheet != first).isPresent());
+    NoteSheet second = node(NoteSheet.class).orElseThrow();
+    assertEquals("Why not.", fx(() -> second.text().getText()));
+    assertEquals(List.of(), at.banners());
+    at.assertFile(THREE);
+    at.press("write.anyway");
+    at.awaitFile("* A\n* B\n");
+    assertTrue(files.read(b).contains("Why not."));
+    awaitSelected("B");
+  }
+
+  // --- The preferences of the samples ----------------------------------------
+
+  /**
+   * One that writes the files of the owner and one of a workspace that has nothing in common with
+   * it. The other tests set the preference that they are about, or compare with cases of Emacs
+   * without configuration.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "/demo/preferences.toml, ~/org",
+    "/second-sample/preferences.toml, ~/toolshed",
+  })
+  void theCommandsFollowThePreferences(String resource, String folder) throws IOException {
+    String sample =
+        Files.readString(Path.of("..", "fixtures" + resource))
+            .replace("\"" + folder + "\"", "\"" + files.root() + "\"");
+    String input = "* A\n\n* Walk\nText.\n** Child\n\n* B\n** B1\n";
+    String heading = "* Plan\n** One\n";
+    String old = "* Old\n";
+    Path target = files.write("b.org", heading);
+    Path archive = files.write("a.org_archive", old);
+    open(input, sample);
+    Preferences preferences = fx(() -> at.session.stateProperty().get().preferences());
+    assertFalse(preferences.refile().targets().isEmpty());
+    // The sample has a list of its own, which may be the one in sight at first.
+    HeadlessFx.waitUntil("list", () -> titles(at.list()).contains("Walk"));
+    PlannedText planned = new PlannedText(preferences);
+    MovedSubtree walk = MovedSubtree.of(planned.file(at.file, input), 1);
+
+    check(CommandId.MOVE_DOWN, planned.after(new MoveSubtree(1), at.file, input, 1), input);
+    check(CommandId.MOVE_UP, planned.after(new MoveSubtree(-1), at.file, input, 1), input);
+    check(CommandId.DEMOTE, planned.after(new Demote(true), at.file, input, 1), input);
+    check(
+        CommandId.TOGGLE_ARCHIVE_TAG,
+        planned.after(new ToggleArchiveTag(), at.file, input, 1),
+        input);
+    String without = planned.after(new DeleteSubtree(), at.file, input, 1);
+    check(CommandId.DELETE_ENTRY, without, input);
+
+    at.select("Walk");
+    ask(CommandId.REFILE);
+    awaitFile(
+        target,
+        planned.after(
+            new RefileAdd(walk, true, RefilePlace.LAST, LogMode.NONE, new NoteInput.Unasked()),
+            target,
+            heading,
+            0));
+    at.awaitFile(planned.after(new RefileRemove(walk), at.file, input, 1));
+    awaitOver();
+    at.run(CommandId.UNDO);
+    at.awaitFile(input);
+    awaitFile(target, heading);
+    awaitListed(input);
+
+    at.select("Walk");
+    at.run(CommandId.ARCHIVE);
+    var twoFiles =
+        (Archiving.InTwoFiles) Archiving.of(planned.file(at.file, input), 1, at.session.home());
+    at.awaitFile(planned.after(twoFiles.remove(), at.file, input, 1));
+    awaitFile(archive, planned.after(twoFiles.add(true), archive, old, -1));
+  }
+
+  /** Runs a command on the entry, compares the bytes and undoes it. */
+  private void check(CommandId id, String expected, String before) {
+    at.select("Walk");
+    ask(id);
+    at.awaitFile(expected);
+    awaitOver();
+    at.run(CommandId.UNDO);
+    at.awaitFile(before);
+    awaitListed(before);
+  }
+
+  /** Waits until the rows are those of a text of the file: others may be of entries gone since. */
+  private void awaitListed(String text) {
+    HeadlessFx.waitUntil(
+        "list",
+        () ->
+            titles(at.list()).contains("Walk")
+                && at.list().listProperty().get().items().stream()
+                    .filter(EntryRow.class::isInstance)
+                    .map(item -> ((EntryRow) item).entry().file())
+                    .filter(file -> file.path().equals(at.file))
+                    .allMatch(file -> file.document().text().equals(text)));
+  }
+
+  /** What an operation writes, without the window. */
+  private record PlannedText(Preferences preferences) {
+    OrgFile file(Path path, String text) {
+      return new SettingsReader(preferences).read(path, SourceText.of(text));
+    }
+
+    String after(Operation operation, Path path, String text, int entry) {
+      OrgFile file = file(path, text);
+      var outcome =
+          operation.plan(
+              new Situation(
+                  file,
+                  entry < 0 ? OptionalInt.empty() : OptionalInt.of(entry),
+                  preferences,
+                  LocalDateTime.of(2024, 2, 29, 14, 5)));
+      return ((orgami.engine.operations.Outcome.Planned) outcome)
+          .plan()
+          .apply(file.document().source())
+          .text()
+          .text();
+    }
+  }
+
   // --- What is not done ------------------------------------------------------
+
+  /** The entry goes away as if nobody had refused. */
+  @ParameterizedTest
+  @EnumSource(
+      value = CommandId.class,
+      names = {"DELETE_ENTRY", "REFILE", "ARCHIVE"})
+  void theSelectionMovesOnOnceTheUserHasDecidedOtherwise(CommandId id) {
+    lock("a.org", new AtomicBoolean(true));
+    files.write("a.org_archive", "* Old\n");
+    files.write("b.org", "* Plan\n");
+    open("* A\n* Walk\n** Child\n* B\n", WORKSPACE_TARGETS);
+    at.select("Walk");
+    ask(id);
+    Banner banner = awaitBanner(Banner.Tone.REFUSAL);
+    awaitOver();
+    HeadlessFx.run(banner.actions().getFirst().run());
+    at.awaitFile("* A\n* B\n");
+    awaitSelected("B");
+  }
+
+  /** The reference of an entry covers its own text only; the change looks at the rest. */
+  @Test
+  void whatWasWrittenUnderAnEntryIsNotDeletedWithIt() {
+    open(THREE);
+    at.select("Walk");
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    // The session is not told.
+    files.edit(at.file, "** Child\n", "** Child\n** Written by Emacs\n");
+    String now = files.read(at.file);
+    at.press("delete.yes");
+    assertEquals(
+        at.messages.text("operation.entry-content-changed"),
+        awaitBanner(Banner.Tone.REFUSAL).text());
+    awaitOver();
+    at.assertFile(now);
+  }
+
+  /** The disk gives no such failure on request: these are the words for the store's answer. */
+  @ParameterizedTest
+  @EnumSource
+  void aCopyThatIsNotCertainIsSaid(Language language) {
+    Messages messages = Messages.load(language);
+    Path from = Path.of("/x/a.org");
+    Path to = Path.of("/x/b.org");
+    WriteResult uncertain =
+        new WriteResult.ReplacedNotConfirmed(
+            WriteResult.Step.FLUSH,
+            "/x/b.org",
+            WriteResult.Holds.UNKNOWN,
+            Optional.empty(),
+            new UndoToken(new UUID(0, 1), to));
+    PartsOutcome.PartlyMade partly =
+        new PartsOutcome.PartlyMade(
+            List.of(),
+            0,
+            1,
+            List.of(from),
+            false,
+            new PairOutcome.HalfMade(
+                new Outcome.Finished("refile-add", to, uncertain, Optional.empty()),
+                Optional.empty()));
+    assertEquals(
+        messages.text("move.half.uncertain.title"), StructureActions.partlyTitle(messages, partly));
+    String reason = new WriteBanners(messages, _ -> {}).reason(partly.cause());
+    assertEquals(
+        messages.text("write.unconfirmed.step.flush", "/x/b.org")
+            + " "
+            + messages.text("write.unconfirmed.holds.unknown"),
+        reason);
+    // Nothing is said of an undo, which may have nothing to take back.
+    assertEquals(
+        messages.text("move.half.uncertain", "b.org", "a.org", reason),
+        StructureActions.partlyText(messages, partly, reason));
+  }
 
   @ParameterizedTest
   @EnumSource(
@@ -812,10 +1345,6 @@ class StructureActionsTest {
     assertEquals("* Plan\n", files.read(other));
     assertEquals(List.of("Walk"), selected());
     assertFalse(at.isEnabled(CommandId.UNDO));
-  }
-
-  private static List<String> pages(ChangeSheet sheet) {
-    return fx(() -> sheet.pages().stream().map(page -> page.about().split(":")[0]).toList());
   }
 
   /** Runs a command and answers what it asks. */
@@ -889,7 +1418,7 @@ class StructureActionsTest {
       at.run(CommandId.REFILE);
       awaitSheet(RefileSheet.class);
       // Its headings cannot take anything either.
-      assertTrue(at.says("There is no heading to move this entry to."));
+      assertTrue(at.says("There is no heading to move to."));
       HeadlessFx.type(KeyCode.ESCAPE);
       awaitOver();
       assertEquals("* Fixed\n** One\n* Next\n", files.read(locked));
@@ -968,6 +1497,7 @@ class StructureActionsTest {
     at.assertFile(THREE);
     assertEquals("* Plan\n** Walk\nText.\n*** Child\n", files.read(other));
     awaitOver();
+    assertIncident("refile-remove");
     assertEquals(List.of("Walk"), selected());
     at.run(CommandId.UNDO);
     awaitFile(other, "* Plan\n");
@@ -1113,6 +1643,53 @@ class StructureActionsTest {
     at.run(CommandId.ARCHIVE);
     awaitSheet(ConfirmSheet.class);
     Snapshots.save("archive-new" + suffix, at.scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+  }
+
+  @ParameterizedTest
+  @EnumSource(Language.class)
+  void whatIsAskedOfSeveral(Language language) {
+    String suffix = language == Language.FRENCH ? "-fr" : "";
+    String text =
+        "* Ideas\n* Mend the gutter before the winter\n** Buy screws\n** Find the ladder\n* Later\n";
+    String[] titles = {"Mend the gutter before the winter", "Beds", "Trees"};
+    refuseOnce("garden.org", "* Ideas\n* Later\n", "a.org");
+    files.write("garden.org", "* Beds\n** Along the wall\n* Trees\n");
+    open(text, WORKSPACE_TARGETS, language);
+    selectAll(titles);
+    at.run(CommandId.ARCHIVE);
+    awaitSheet(ConfirmSheet.class);
+    Snapshots.save("archive-several" + suffix, at.scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    at.run(CommandId.REFILE);
+    awaitSheet(RefileSheet.class);
+    Snapshots.save("refile-several" + suffix, at.scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    at.run(CommandId.DELETE_ENTRY);
+    awaitSheet(ConfirmSheet.class);
+    Snapshots.save("delete-several" + suffix, at.scene);
+    at.press("delete.yes");
+    awaitBanner(Banner.Tone.WARNING);
+    HeadlessFx.awaitLayout(at.scene);
+    Snapshots.save("structure-partly" + suffix, at.scene);
+  }
+
+  @ParameterizedTest
+  @EnumSource(Language.class)
+  void whatADryRunShows(Language language) {
+    String suffix = language == Language.FRENCH ? "-fr" : "";
+    files.write("garden.org", "* Beds\n** Along the wall\n* Trees\n");
+    open("* Ideas\n* Mend the gutter\n** Buy screws\n", DRY_RUN + WORKSPACE_TARGETS, language);
+    at.select("Mend the gutter");
+    at.run(CommandId.REFILE);
+    refileTo("garden.org trees");
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    HeadlessFx.waitUntil("pages", () -> sheet.pages().size() == 2);
+    HeadlessFx.awaitLayout(at.scene);
+    Snapshots.save("dry-run-pair" + suffix, at.scene);
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitOver();
   }

@@ -606,7 +606,7 @@ final class EntryActions {
 
   /** Asks for a note that a change can do without. */
   void askNote(Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
-    open(answer, given -> noteSheet(question, entry, given));
+    askNote(question, entry.info().title(), answer);
   }
 
   /** Asks for a note again, with what was typed, after its change was refused. */
@@ -616,12 +616,26 @@ final class EntryActions {
       NoteInput.Text typed,
       Outcome refused,
       Consumer<Optional<Prompt.Again>> answer) {
-    open(answer, given -> refusedNote(question, entry, typed, refused, given));
+    askAgain(question, entry.info().title(), typed, refused, answer);
   }
 
-  private NoteSheet noteSheet(
-      Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
-    return noteSheet(question, entry.info().title(), answer);
+  /**
+   * @param about what the note is for
+   */
+  void askAgain(
+      Question question,
+      String about,
+      NoteInput.Text typed,
+      Outcome refused,
+      Consumer<Optional<Prompt.Again>> answer) {
+    open(answer, given -> refusedNote(question, about, typed, refused, given));
+  }
+
+  /**
+   * @param about what the note is for
+   */
+  void askNote(Question question, String about, Consumer<Optional<NoteInput>> answer) {
+    open(answer, given -> noteSheet(question, about, given));
   }
 
   private NoteSheet noteSheet(
@@ -632,14 +646,14 @@ final class EntryActions {
 
   private Node refusedNote(
       Question question,
-      SelectedEntry entry,
+      String about,
       NoteInput.Text typed,
       Outcome refused,
       Consumer<Optional<Prompt.Again>> answer) {
     NoteSheet sheet =
         noteSheet(
             question,
-            entry,
+            about,
             note -> answer.accept(note.map(given -> new Prompt.Again(given, false))));
     sheet.showRefused(typed.text(), banners.of(refused).map(Banner::text).orElse(""));
     if (refused instanceof Outcome.Finished finished && finished.overriding().isPresent()) {

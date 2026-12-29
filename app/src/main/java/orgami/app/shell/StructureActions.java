@@ -3,6 +3,8 @@ package orgami.app.shell;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
@@ -10,11 +12,11 @@ import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -22,7 +24,6 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import orgami.app.command.CommandId;
-import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.RefileSheet;
@@ -36,16 +37,18 @@ import orgami.app.session.SessionState;
 import orgami.app.views.InspectorPane;
 import orgami.app.views.WriteBanners;
 import orgami.app.work.Background;
-import orgami.app.write.Change;
 import orgami.app.write.ClockChanges;
 import orgami.app.write.Outcome;
 import orgami.app.write.PairOutcome;
+import orgami.app.write.Part;
+import orgami.app.write.PartsOutcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.StructureChanges;
-import orgami.app.write.StructureChanges.Move;
+import orgami.app.write.StructureChanges.Order;
+import orgami.app.write.StructureChanges.Run;
 import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.operations.DeleteSubtree;
+import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.operations.Demote;
 import orgami.engine.operations.MoveSubtree;
 import orgami.engine.operations.NoteInput;
@@ -54,15 +57,16 @@ import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Promote;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.engine.write.OperationRequests;
-import orgami.engine.write.OperationRequests.Pair;
+import orgami.orgcore.tree.Entry;
 import orgami.store.Log;
 import orgami.store.LogValue;
 import orgami.store.OrgText;
 import orgami.store.WriteResult;
 
 /**
- * Puts the selected entry elsewhere, with those it contains: under another heading, in the archive,
- * past its neighbours, at another level, or away. One entry at a time.
+ * Puts the selected entries elsewhere, with those they contain: under another heading, in the
+ * archive, past their neighbours, at another level, or away. One command is one step to undo,
+ * however many files it writes.
  *
  * <p>Each command starts once every change that is on its way has ended, and looks at the files
  * again after each question. What goes from one file to another is two changes that go together:
@@ -81,6 +85,9 @@ final class StructureActions {
 
   private static final Log LOG = Log.of(StructureActions.class);
 
+  /** How many entries a question names. */
+  private static final int NAMED = 3;
+
   private final MainWindow window;
   private final Session session;
   private final Writer writer;
@@ -88,20 +95,21 @@ final class StructureActions {
   private final EntryActions actions;
   private final ObservableValue<List<EntryInfo>> selected;
   private final Supplier<AgendaListView> rows;
-  private final ObjIntConsumer<Path> follow;
+  private final BiConsumer<Path, List<Integer>> follow;
   private final Background.Slot looking;
 
   /** Where entries went last, the latest first; forgotten when the application ends. */
   private final Deque<CapturePlace> recent = new ArrayDeque<>();
 
-  /** Whether an entry is on its way: another one waits for the end of it. */
+  /** Whether a command is under way: no other one starts before the end of it. */
   private final BooleanProperty busy = new SimpleBooleanProperty();
 
   /**
    * @param selected the entries that the commands are for
    * @param inList whether they are selected in a list, and not open in the editor
    * @param rows the list or the outline in sight
-   * @param follow shows the entry that has a place of the text of a file, if that file is in sight
+   * @param follow selects the entries that have some places of the text of a file, if that file is
+   *     in sight
    */
   StructureActions(
       MainWindow window,
@@ -112,7 +120,7 @@ final class StructureActions {
       ObservableValue<List<EntryInfo>> selected,
       ObservableBooleanValue inList,
       Supplier<AgendaListView> rows,
-      ObjIntConsumer<Path> follow) {
+      BiConsumer<Path, List<Integer>> follow) {
     this.window = window;
     this.session = session;
     this.writer = session.writer();
@@ -122,62 +130,57 @@ final class StructureActions {
     this.rows = rows;
     this.follow = follow;
     this.looking = background.slot();
+    writer.setOnPartlyUndone(this::tellPartlyUndone);
 
     BooleanBinding free = actions.available().and(busy.not()).and(inList);
-    on(CommandId.REFILE, free, _ -> true, "no-entry", this::refile);
-    on(CommandId.ARCHIVE, free, _ -> true, "no-entry", (entry, over) -> archive(entry, over));
-    on(
-        CommandId.TOGGLE_ARCHIVE_TAG,
-        free,
-        _ -> true,
-        "no-entry",
-        inPlace(new ToggleArchiveTag(), SelectedEntry::index));
-    on(CommandId.DELETE_ENTRY, free, _ -> true, "no-entry", this::delete);
-    on(CommandId.MOVE_UP, free, entry -> isPast(entry, false), "move-up", past(false));
-    on(CommandId.MOVE_DOWN, free, entry -> isPast(entry, true), "move-down", past(true));
+    BooleanBinding any = Bindings.createBooleanBinding(() -> !entries().isEmpty(), selected);
+    on(CommandId.REFILE, free.and(any), "no-entries", this::refile);
+    on(CommandId.ARCHIVE, free.and(any), "no-entries", this::archive);
+    on(CommandId.TOGGLE_ARCHIVE_TAG, free.and(any), "no-entries", this::toggleTag);
+    on(CommandId.DELETE_ENTRY, free.and(any), "no-entries", this::delete);
+    on(CommandId.MOVE_UP, free.and(isRun(run -> run.step(false) != 0)), "move-up", past(false));
+    on(CommandId.MOVE_DOWN, free.and(isRun(run -> run.step(true) != 0)), "move-down", past(true));
+    // Each goes in or out of what is before it, which must have been there first.
     on(
         CommandId.PROMOTE,
-        free,
-        entry -> entry.entry().level() > 1,
+        free.and(isRun(run -> run.level() > 1)),
         "promote",
-        inPlace(new Promote(true), SelectedEntry::index));
+        among(new Promote(true), Order.FROM_THE_END, _ -> 0));
     on(
         CommandId.DEMOTE,
-        free,
-        _ -> true,
-        "no-entry",
-        inPlace(new Demote(true), SelectedEntry::index));
+        free.and(isRun(_ -> true)),
+        "demote",
+        among(new Demote(true), Order.FROM_THE_START, _ -> 0));
     window
         .commands()
         .on(
             CommandId.TAGS,
             this::editTags,
-            actions.available().and(whenSelected(this::isWritable)),
+            actions
+                .available()
+                .and(
+                    Bindings.createBooleanBinding(
+                        () -> entries().size() == 1 && isWritable(entries().getFirst()), selected)),
             messages.text("palette.reason.no-tags"));
   }
 
   private void on(
       CommandId id,
-      BooleanBinding free,
-      Predicate<EntryInfo> condition,
+      ObservableBooleanValue enabled,
       String reason,
-      BiConsumer<SelectedEntry, Runnable> work) {
-    Commands commands = window.commands();
-    commands.on(
-        id,
-        () -> begin(selected.getValue().getFirst(), work),
-        free.and(whenSelected(condition)),
-        messages.text("palette.reason." + reason));
+      BiConsumer<List<SelectedEntry>, Runnable> work) {
+    window
+        .commands()
+        .on(id, () -> begin(entries(), work), enabled, messages.text("palette.reason." + reason));
   }
 
-  private BooleanBinding whenSelected(Predicate<EntryInfo> condition) {
+  private List<EntryInfo> entries() {
+    return selected.getValue();
+  }
+
+  private BooleanBinding isRun(Predicate<Run> condition) {
     return Bindings.createBooleanBinding(
-        () -> selected.getValue().size() == 1 && condition.test(selected.getValue().getFirst()),
-        selected);
-  }
-
-  private static boolean isPast(EntryInfo entry, boolean next) {
-    return StructureChanges.placePast(entry, next).isPresent();
+        () -> Run.of(entries()).filter(condition).isPresent(), selected);
   }
 
   private SessionState state() {
@@ -185,13 +188,13 @@ final class StructureActions {
   }
 
   /**
-   * Does something with an entry once every other change has ended.
+   * Does something with entries once every other change has ended.
    *
-   * @param work receives the entry as the files then have it, and what it must run once it is over
+   * @param work receives those that are in no other one, as the files then have them, and what it
+   *     must run once it is over
    */
-  private void begin(EntryInfo shown, BiConsumer<SelectedEntry, Runnable> work) {
-    actions.whenSettled(
-        shown,
+  private void begin(List<EntryInfo> shown, BiConsumer<List<SelectedEntry>, Runnable> work) {
+    Consumer<List<SelectedEntry>> start =
         settled -> {
           if (busy.get()) {
             // Both were asked for while the inspector had a change on its way.
@@ -204,16 +207,44 @@ final class StructureActions {
                   release.run();
                   busy.set(false);
                 };
-            look(settled, new SelectedEntry(shown), over, entry -> work.accept(entry, over));
+            look(settled, shown, over, entries -> work.accept(entries, over));
           });
-        });
+        };
+    // The inspector only shows one that is selected alone.
+    if (shown.size() == 1) {
+      actions.whenSettled(shown.getFirst(), entry -> start.accept(List.of(entry)));
+    } else {
+      start.accept(shown.stream().map(SelectedEntry::new).toList());
+    }
   }
 
-  /** Reads what the files have now. */
+  /**
+   * Reads what the files have now.
+   *
+   * @param shown the same entries as a list shows them
+   */
   private void look(
-      SelectedEntry entry, SelectedEntry shown, Runnable over, Consumer<SelectedEntry> next) {
-    SessionState now = state();
-    inBackground(() -> ClockChanges.now(now.content().index(), entry, shown), over, next);
+      List<SelectedEntry> entries,
+      List<EntryInfo> shown,
+      Runnable over,
+      Consumer<List<SelectedEntry>> next) {
+    WorkspaceIndex index = state().content().index();
+    inBackground(
+        () -> {
+          List<EntryInfo> now = new ArrayList<>();
+          for (int i = 0; i < entries.size(); i++) {
+            now.add(
+                ClockChanges.now(index, entries.get(i), new SelectedEntry(shown.get(i))).info());
+          }
+          return StructureChanges.outermost(now);
+        },
+        over,
+        next);
+  }
+
+  private void look(
+      List<SelectedEntry> entries, Runnable over, Consumer<List<SelectedEntry>> next) {
+    look(entries, entries.stream().map(SelectedEntry::info).toList(), over, next);
   }
 
   private <T> void inBackground(Callable<T> work, Runnable over, Consumer<T> next) {
@@ -227,61 +258,137 @@ final class StructureActions {
         });
   }
 
-  // --- In its place ----------------------------------------------------------
+  // --- In their place --------------------------------------------------------
 
-  private BiConsumer<SelectedEntry, Runnable> past(boolean next) {
-    return inPlace(
+  private void toggleTag(List<SelectedEntry> entries, Runnable over) {
+    inPlace(entries, new ToggleArchiveTag(), Order.FROM_THE_START, 0, over);
+  }
+
+  private BiConsumer<List<SelectedEntry>, Runnable> past(boolean next) {
+    return among(
         new MoveSubtree(next ? 1 : -1),
-        entry -> StructureChanges.placePast(entry.info(), next).orElse(entry.index()));
+        next ? Order.FROM_THE_END : Order.FROM_THE_START,
+        run -> run.step(next));
   }
 
   /**
-   * @param place where the entry is among those of the file after the change
+   * @param step by how many places the entries move in their file
    */
-  private BiConsumer<SelectedEntry, Runnable> inPlace(
-      Operation operation, ToIntFunction<SelectedEntry> place) {
-    return (entry, over) ->
-        actions.submit(
-            List.of(Change.of(entry, operation)),
-            outcomes -> {
-              written(outcomes)
-                  .flatMap(written -> offset(written, place.applyAsInt(entry)))
-                  .ifPresent(offset -> follow.accept(entry.path(), offset));
-              over.run();
-            });
+  private BiConsumer<List<SelectedEntry>, Runnable> among(
+      Operation operation, Order order, ToIntFunction<Run> step) {
+    return (entries, over) -> {
+      Optional<Run> run = Run.of(entries.stream().map(SelectedEntry::info).toList());
+      if (run.isEmpty()) {
+        // They were neighbours when the command was enabled.
+        say(
+            Banner.Tone.REFUSAL,
+            messages.text("structure.apart.title"),
+            messages.text("structure.apart.text"));
+        over.run();
+        return;
+      }
+      inPlace(entries, operation, order, step.applyAsInt(run.get()), over);
+    };
   }
 
-  private static Optional<WriteResult.Written> written(List<Outcome> outcomes) {
-    return outcomes.getLast() instanceof Outcome.Finished finished
-            && finished.result() instanceof WriteResult.Written written
-        ? Optional.of(written)
-        : Optional.empty();
+  private void inPlace(
+      List<SelectedEntry> entries, Operation operation, Order order, int step, Runnable over) {
+    inBackground(
+        () -> StructureChanges.each(entries, _ -> operation, order),
+        over,
+        parts -> submit(parts, false, writes -> reveal(entries, step, writes), over));
   }
 
-  private static Optional<Integer> offset(WriteResult.Written written, int entry) {
-    return written.snapshot().content() instanceof OrgText text
-            && entry < text.document().allEntries().size()
-        ? Optional.of(text.document().allEntries().get(entry).span().start())
-        : Optional.empty();
+  private void reveal(List<SelectedEntry> entries, int step, List<Outcome.Finished> writes) {
+    for (Outcome.Finished write : writes) {
+      if (write.result() instanceof WriteResult.Written written
+          && written.snapshot().content() instanceof OrgText text) {
+        List<Entry> all = text.document().allEntries();
+        follow.accept(
+            write.file(),
+            entries.stream()
+                .filter(entry -> entry.path().equals(write.file()))
+                .map(entry -> entry.index() + step)
+                .filter(index -> index >= 0 && index < all.size())
+                .map(index -> all.get(index).span().start())
+                .toList());
+      }
+    }
+  }
+
+  /**
+   * @param made receives the writes if all of them were made
+   */
+  private void submit(
+      List<Part> parts, boolean overriding, Consumer<List<Outcome.Finished>> made, Runnable over) {
+    writer.submitParts(
+        parts,
+        overriding,
+        outcome -> {
+          if (outcome instanceof PartsOutcome.Made(List<Outcome.Finished> writes)) {
+            made.accept(writes);
+          }
+          tell(
+              outcome,
+              // Something else may be under way by then.
+              () -> writer.alone(release -> submit(parts, true, made, release)));
+          over.run();
+        });
   }
 
   // --- Away ------------------------------------------------------------------
 
-  /** What is not in the files after all stays selected. */
-  private void leave(SelectedEntry entry, Consumer<Runnable> change) {
-    AgendaListView list = rows.get();
-    // A refusal may be overridden once something else is selected.
-    if (selected.getValue().stream()
-        .map(SelectedEntry::new)
-        .anyMatch(
-            one -> one.path().equals(entry.path()) && StructureChanges.isSameText(one, entry))) {
-      list.leaveSelected();
-    }
-    change.accept(list::keepSelected);
+  /** What is in the files after all stays selected. */
+  private void leave(
+      List<SelectedEntry> entries, List<Part> parts, boolean overriding, Runnable over) {
+    leave(entries, parts, overriding, _ -> false, over);
   }
 
-  private void delete(SelectedEntry entry, Runnable over) {
-    int contained = StructureChanges.contained(entry);
+  /**
+   * @param instead whether something else is done about an outcome than to say it, which then sees
+   *     to {@code over}
+   */
+  private void leave(
+      List<SelectedEntry> entries,
+      List<Part> parts,
+      boolean overriding,
+      Predicate<PartsOutcome> instead,
+      Runnable over) {
+    AgendaListView list = rows.get();
+    // A refusal may be overridden once something else is selected.
+    if (isSelected(entries)) {
+      list.leaveSelected();
+    }
+    writer.submitParts(
+        parts,
+        overriding,
+        outcome -> {
+          if (!(outcome instanceof PartsOutcome.Made)) {
+            list.keepSelected();
+          }
+          if (!instead.test(outcome)) {
+            tell(outcome, () -> writer.alone(release -> leave(entries, parts, true, release)));
+            over.run();
+          }
+        });
+  }
+
+  private boolean isSelected(List<SelectedEntry> entries) {
+    List<SelectedEntry> now = StructureChanges.outermost(entries());
+    return now.size() == entries.size()
+        && IntStream.range(0, now.size())
+            .allMatch(i ->
+                now.get(i).path().equals(entries.get(i).path())
+                    && StructureChanges.isSameText(now.get(i), entries.get(i)));
+  }
+
+  private void delete(List<SelectedEntry> entries, Runnable over) {
+    int contained = entries.stream().mapToInt(StructureChanges::contained).sum();
+    boolean one = entries.size() == 1;
+    String text =
+        contained == 0
+            ? messages.text(one ? "delete.alone" : "delete.several.alone")
+            : messages.count(one ? "delete.with" : "delete.several.with", contained);
     actions.<Boolean>open(
         yes -> {
           if (!yes) {
@@ -289,13 +396,16 @@ final class StructureActions {
             return;
           }
           look(
-              entry,
-              entry,
+              entries,
               over,
               now -> {
-                // Nothing goes away that was not there when the user said yes.
-                if (StructureChanges.isSameText(entry, now)) {
-                  removeFrom(now, Change.of(now, new DeleteSubtree()), over);
+                // Nothing goes away that was not there when the user said yes. What is written
+                // from now on is seen by the change itself.
+                if (isSame(entries, now)) {
+                  inBackground(
+                      () -> StructureChanges.delete(now),
+                      over,
+                      parts -> leave(now, parts, false, over));
                 } else {
                   delete(now, over);
                 }
@@ -303,76 +413,71 @@ final class StructureActions {
         },
         answer ->
             new ConfirmSheet(
-                messages.text("delete.title"),
-                title(entry),
-                contained == 0
-                    ? messages.text("delete.alone")
-                    : messages.count("delete.with", contained),
+                one
+                    ? messages.text("delete.title")
+                    : messages.text("delete.several.title", messages.whole(entries.size())),
+                titles(entries),
+                text,
                 messages.text("delete.yes"),
                 messages.text("note.cancel"),
                 answer));
   }
 
-  private void removeFrom(SelectedEntry entry, Change change, Runnable over) {
-    leave(
-        entry,
-        stay ->
-            actions.submit(
-                List.of(change),
-                outcomes -> {
-                  if (written(outcomes).isEmpty()) {
-                    stay.run();
-                  }
-                  over.run();
-                }));
+  private static boolean isSame(List<SelectedEntry> entries, List<SelectedEntry> now) {
+    return now.size() == entries.size()
+        && IntStream.range(0, now.size())
+            .allMatch(i -> StructureChanges.isSameText(entries.get(i), now.get(i)));
   }
 
-  private void archive(SelectedEntry entry, Runnable over) {
-    archive(entry, Optional.empty(), over);
+  private void archive(List<SelectedEntry> entries, Runnable over) {
+    archive(entries, List.of(), over);
   }
 
   /**
-   * @param agreed the file that the user has agreed to create
+   * @param agreed the files that the user has agreed to create
    */
-  private void archive(SelectedEntry entry, Optional<Path> agreed, Runnable over) {
+  private void archive(List<SelectedEntry> entries, List<Path> agreed, Runnable over) {
     inBackground(
-        () -> StructureChanges.archive(entry, session.home(), Files::exists),
+        () -> StructureChanges.archive(entries, session.home(), Files::exists),
         over,
-        move -> {
-          if (move instanceof Move.ToAnotherFile(Path to, boolean creates, _)
-              && creates
-              && agreed.filter(to::equals).isEmpty()) {
-            confirmNewArchive(entry, to, over);
+        filing -> {
+          boolean obstructed =
+              filing.parts().stream().anyMatch(part -> part.obstacle().isPresent());
+          if (obstructed || agreed.containsAll(filing.creates())) {
+            leave(entries, filing.parts(), false, over);
           } else {
-            submit(entry, move, over);
+            confirmNewArchives(entries, filing.creates(), over);
           }
         });
   }
 
   /** Nothing takes back the first entry of an archive (plan/DECISIONS.md, DEC-038). */
-  private void confirmNewArchive(SelectedEntry entry, Path archive, Runnable over) {
+  private void confirmNewArchives(List<SelectedEntry> entries, List<Path> archives, Runnable over) {
+    boolean one = entries.size() == 1;
     actions.<Boolean>open(
         yes -> {
           if (yes) {
-            look(entry, entry, over, now -> archive(now, Optional.of(archive), over));
+            look(entries, over, now -> archive(now, archives, over));
           } else {
             over.run();
           }
         },
         answer ->
             new ConfirmSheet(
-                messages.text("archive.new.title"),
-                title(entry),
-                messages.text("archive.new.text", archive.getFileName()),
+                one
+                    ? messages.text("archive.new.title")
+                    : messages.text("archive.several.title", messages.whole(entries.size())),
+                titles(entries),
+                messages.text(one ? "archive.new.text" : "archive.several.text", names(archives)),
                 messages.text("archive.new.yes"),
                 messages.text("note.cancel"),
                 answer));
   }
 
-  private void refile(SelectedEntry entry, Runnable over) {
+  private void refile(List<SelectedEntry> entries, Runnable over) {
     SessionState now = state();
     inBackground(
-        () -> RefileTargets.of(now.content(), now.preferences().refile(), entry),
+        () -> RefileTargets.of(now.content(), now.preferences().refile(), entries),
         over,
         targets ->
             actions.<Optional<Target>>open(
@@ -380,33 +485,24 @@ final class StructureActions {
                   if (chosen.isEmpty()) {
                     over.run();
                   } else {
-                    refile(entry, chosen.get(), over);
+                    refile(entries, chosen.get(), over);
                   }
                 },
                 answer ->
-                    new RefileSheet(messages, title(entry), targets, List.copyOf(recent), answer)));
+                    new RefileSheet(
+                        messages, titles(entries), targets, List.copyOf(recent), answer)));
   }
 
-  private void refile(SelectedEntry entry, Target target, Runnable over) {
+  private void refile(List<SelectedEntry> entries, Target target, Runnable over) {
     remember(target.place());
-    SelectedEntry chosen = new SelectedEntry(target.heading());
     look(
-        entry,
-        entry,
+        entries,
         over,
         now ->
             look(
-                chosen,
-                chosen,
+                List.of(new SelectedEntry(target.heading())),
                 over,
-                heading -> {
-                  if (now.path().equals(heading.path())) {
-                    submit(
-                        now, StructureChanges.refile(now, heading, new NoteInput.Unasked()), over);
-                  } else {
-                    askNote(now, heading, over);
-                  }
-                }));
+                heading -> askNote(now, heading.getFirst(), over)));
   }
 
   private void remember(CapturePlace place) {
@@ -417,60 +513,101 @@ final class StructureActions {
     }
   }
 
-  /** Asks for the note that the file of the heading wants, if it does. */
-  private void askNote(SelectedEntry entry, SelectedEntry heading, Runnable over) {
+  /** Asks once for the note that the file of the heading wants for each entry, if it does. */
+  private void askNote(List<SelectedEntry> entries, SelectedEntry heading, Runnable over) {
     OperationRequests requests = new OperationRequests(state().preferences(), session.clock());
     inBackground(
         () ->
             requests.question(
-                StructureChanges.adding(entry, heading, new NoteInput.Unasked()),
+                StructureChanges.adding(entries.getFirst(), new NoteInput.Unasked()),
                 heading.file(),
                 OptionalInt.of(heading.index())),
         over,
         question -> {
           if (question.isEmpty()) {
-            submit(entry, StructureChanges.refile(entry, heading, new NoteInput.Unasked()), over);
+            refile(entries, heading, new NoteInput.Unasked(), false, over);
             return;
           }
           actions.askNote(
               Question.REFILE_NOTE,
-              entry,
+              titles(entries),
               note -> {
                 if (note.isEmpty()) {
                   over.run();
                 } else {
-                  submit(entry, StructureChanges.refile(entry, heading, note.get()), over);
+                  refile(entries, heading, note.get(), false, over);
                 }
               });
         });
   }
 
-  private void submit(SelectedEntry entry, Move move, Runnable over) {
-    switch (move) {
-      case Move.InOneFile(Change change) -> removeFrom(entry, change, over);
-      case Move.ToAnotherFile files -> submitPair(entry, files, files.maker(), over);
-    }
+  private void refile(
+      List<SelectedEntry> entries,
+      SelectedEntry heading,
+      NoteInput note,
+      boolean overriding,
+      Runnable over) {
+    inBackground(
+        () -> StructureChanges.refile(entries, heading, note),
+        over,
+        parts ->
+            leave(
+                entries,
+                parts,
+                overriding,
+                outcome -> keepNote(entries, heading, note, outcome, over),
+                over));
   }
 
-  private void submitPair(
-      SelectedEntry entry,
-      Move.ToAnotherFile move,
-      Function<OperationRequests, Pair> maker,
+  /**
+   * Asks again for a note that was typed, if its change was refused.
+   *
+   * @return whether it does, and so sees to {@code over}
+   */
+  private boolean keepNote(
+      List<SelectedEntry> entries,
+      SelectedEntry heading,
+      NoteInput note,
+      PartsOutcome outcome,
       Runnable over) {
-    boolean rehearsed = state().preferences().safety().dryRun();
-    leave(
-        entry,
-        stay ->
-            writer.submitPair(
-                entry.path(),
-                maker,
-                outcome -> {
-                  if (rehearsed || !(outcome instanceof PairOutcome.Made)) {
-                    stay.run();
-                  }
-                  tell(outcome, entry, move);
-                  over.run();
-                }));
+    if (!(outcome instanceof PartsOutcome.NotMade(List<Outcome> causes, _))
+        || !(note instanceof NoteInput.Text typed)
+        || typed.text().isBlank()) {
+      return false;
+    }
+    // One that the user cannot decide against comes before the others.
+    Outcome refused =
+        causes.stream()
+            .filter(cause ->
+                !(cause instanceof Outcome.Finished finished) || finished.overriding().isEmpty())
+            .findFirst()
+            .orElse(causes.getFirst());
+    actions.askAgain(
+        Question.REFILE_NOTE,
+        titles(entries),
+        typed,
+        refused,
+        again -> {
+          if (again.isEmpty()) {
+            over.run();
+            return;
+          }
+          look(
+              entries,
+              over,
+              now ->
+                  look(
+                      List.of(heading),
+                      over,
+                      under ->
+                          refile(
+                              now,
+                              under.getFirst(),
+                              again.get().note(),
+                              again.get().overriding(),
+                              over)));
+        });
+    return true;
   }
 
   // --- The tags --------------------------------------------------------------
@@ -493,65 +630,126 @@ final class StructureActions {
 
   // --- What the window says --------------------------------------------------
 
-  private String title(SelectedEntry entry) {
-    String title = entry.info().title();
-    return title.isBlank() ? messages.text("clock.untitled") : title;
+  /** Returns the titles of the first entries, and how many others there are. */
+  private String titles(List<SelectedEntry> entries) {
+    List<String> lines =
+        entries.stream()
+            .limit(NAMED)
+            .map(entry -> entry.info().title())
+            .map(title -> title.isBlank() ? messages.text("clock.untitled") : title)
+            .collect(Collectors.toCollection(ArrayList::new));
+    if (entries.size() > NAMED) {
+      lines.add(messages.count("structure.others", entries.size() - NAMED));
+    }
+    return String.join("\n", lines);
   }
 
-  private void tell(PairOutcome outcome, SelectedEntry entry, Move.ToAnotherFile move) {
+  private static String names(Collection<Path> files) {
+    return files.stream()
+        .map(file -> file.getFileName().toString())
+        .distinct()
+        .collect(Collectors.joining(", "));
+  }
+
+  /**
+   * @param overriding does it against the advice of the policy
+   */
+  private void tell(PartsOutcome outcome, Runnable overriding) {
+    WriteBanners banners = new WriteBanners(messages, _ -> overriding.run());
     switch (outcome) {
-      case PairOutcome.Made _ -> {}
-      case PairOutcome.NotMade(Outcome cause, Optional<Pair> overriding) ->
-          new WriteBanners(
-                  messages,
-                  _ -> overriding.ifPresent(pair -> submitPair(entry, move, _ -> pair, () -> {})))
-              .of(cause)
-              .ifPresent(window.banners()::show);
-      case PairOutcome.HalfMade half -> {
-        boolean uncertain = half.second().isEmpty();
-        warn(
-            window,
-            messages.text(uncertain ? "move.half.uncertain.title" : "move.half.title"),
-            messages.text(
-                uncertain
-                    ? "move.half.uncertain"
-                    : move.creates() ? "move.half.created" : "move.half.text",
-                move.to().getFileName(),
-                entry.path().getFileName(),
-                reason(messages, half)));
-      }
+      case PartsOutcome.Made _ -> {}
+      case PartsOutcome.Rehearsed(List<Outcome.Rehearsed> previews) ->
+          previews.forEach(actions::tell);
+      case PartsOutcome.NotMade(List<Outcome> causes, boolean overridable) ->
+          banners.notMade(causes, overridable).ifPresent(window.banners()::show);
+      case PartsOutcome.PartlyMade partly ->
+          say(
+              Banner.Tone.WARNING,
+              partlyTitle(messages, partly),
+              partlyText(messages, partly, banners.reason(partly.cause())));
     }
+  }
+
+  static String partlyTitle(Messages messages, PartsOutcome.PartlyMade partly) {
+    if (partly.writes().isEmpty()) {
+      return switch (partly.stopped()) {
+        case PairOutcome.HalfMade half when half.second().isEmpty() ->
+            messages.text("move.half.uncertain.title");
+        default ->
+            messages.text(partly.entries() == 1 ? "move.half.title" : "move.half.several.title");
+      };
+    }
+    return messages.text(
+        "write.stopped.title", messages.whole(partly.made()), messages.whole(partly.entries()));
+  }
+
+  /** Says what was done and what was not, and whether Undo takes it back. */
+  static String partlyText(Messages messages, PartsOutcome.PartlyMade partly, String reason) {
+    List<String> lines = new ArrayList<>();
+    if (!partly.writes().isEmpty()) {
+      lines.add(
+          partly.done().isEmpty()
+              ? messages.text("structure.partly.left", names(partly.left()))
+              : messages.text(
+                  "structure.partly.files", names(partly.done()), names(partly.left())));
+    }
+    String undo =
+        messages.text(partly.undoable() ? "structure.partly.undo" : "structure.partly.no-undo");
+    if (partly.stopped() instanceof PairOutcome.HalfMade(var first, var second)) {
+      String to = first.file().getFileName().toString();
+      String from = partly.left().getFirst().getFileName().toString();
+      if (second.isEmpty()) {
+        lines.add(messages.text("move.half.uncertain", to, from, reason));
+        if (partly.writes().isEmpty()) {
+          return String.join("\n", lines);
+        }
+        lines.add(undo);
+      } else {
+        lines.add(
+            messages.text(
+                partly.undoable() ? "move.half.text" : "move.half.created", to, from, reason));
+      }
+      return String.join("\n", lines);
+    }
+    lines.add(messages.text("structure.partly.why", undo, reason));
+    return String.join("\n", lines);
+  }
+
+  private void tellPartlyUndone(PartsOutcome.PartlyMade partly) {
+    String reason = new WriteBanners(messages, _ -> {}).reason(partly.cause());
+    say(
+        Banner.Tone.WARNING,
+        messages.text("structure.half-undone.title"),
+        partly.done().isEmpty()
+            ? messages.text("structure.half-undone.none", names(partly.left()), reason)
+            : messages.text(
+                "structure.half-undone.text", names(partly.done()), names(partly.left()), reason));
   }
 
   /** Says that an entry that went to another file is in both after an undo, or a redo. */
   static void tellHalfUndone(MainWindow window, Messages messages, PairOutcome.HalfMade half) {
     Path changed = half.first().file().getFileName();
-    warn(
-        window,
-        messages.text(
-            half.second().isEmpty() ? "move.half.uncertain.title" : "move.half-undone.title"),
-        half.second()
-            .map(second ->
-                messages.text(
-                    "move.half-undone.text",
-                    changed,
-                    second.file().getFileName(),
-                    reason(messages, half)))
-            .orElseGet(() ->
-                messages.text("move.half-undone.uncertain", changed, reason(messages, half))));
-  }
-
-  private static void warn(MainWindow window, String title, String text) {
+    WriteBanners banners = new WriteBanners(messages, _ -> {});
+    String reason = banners.reason(half.second().orElse(half.first()));
     window
         .banners()
-        .show(new Banner(Banner.Tone.WARNING, title, text, Optional.empty(), List.of()));
+        .show(
+            new Banner(
+                Banner.Tone.WARNING,
+                messages.text(
+                    half.second().isEmpty()
+                        ? "move.half.uncertain.title"
+                        : "move.half-undone.title"),
+                half.second()
+                    .map(second ->
+                        messages.text(
+                            "move.half-undone.text", changed, second.file().getFileName(), reason))
+                    .orElseGet(() -> messages.text("move.half-undone.uncertain", changed, reason)),
+                Optional.empty(),
+                List.of()));
   }
 
-  /** Says why the second change was not made, or what is not certain of the first. */
-  private static String reason(Messages messages, PairOutcome.HalfMade half) {
-    return new WriteBanners(messages, _ -> {})
-        .of(half.second().orElse(half.first()))
-        .map(Banner::text)
-        .orElse("");
+  private void say(Banner.Tone tone, String title, String text) {
+    window.banners().show(new Banner(tone, title, text, Optional.empty(), List.of()));
   }
 }
