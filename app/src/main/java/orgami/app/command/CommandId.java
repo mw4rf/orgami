@@ -29,6 +29,9 @@ public enum CommandId {
   DEADLINE("Cmd-Shift-D"),
   ADD_NOTE(""),
   CAPTURE_HERE("Cmd-Shift-N"),
+  CLOCK_IN(""),
+  CLOCK_OUT(""),
+  CLOCK_CANCEL(""),
   TAGS("Cmd-Shift-T"),
 
   SHOW_DAY("Cmd-1"),

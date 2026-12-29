@@ -373,6 +373,7 @@ public final class InspectorPane extends StackPane {
     private final Map<String, PropertyRow> rows = new LinkedHashMap<>();
     private final ChoiceButton add = new ChoiceButton(messages.text("inspector.property.add"));
     private final VBox addArea = new VBox(add);
+    private final ClockSection clocks = new ClockSection(messages);
     private final VBox log = new VBox();
     private final Button addNote = new Button(messages.text("inspector.log.add"));
     private final TextField identifier = new TextField();
@@ -427,6 +428,7 @@ public final class InspectorPane extends StackPane {
               heading("inspector.properties"),
               properties,
               addArea,
+              clocks,
               heading("inspector.log"),
               log,
               addNote,
@@ -485,6 +487,7 @@ public final class InspectorPane extends StackPane {
       deadline.setText(date(entry.deadline()));
       closed.setText(date(entry.closed()));
       visible(closedRow, entry.closed().isPresent());
+      clocks.show(entry.clocks());
       showLog(entry);
       category.setText(entry.category());
       file.setText(entry.file().getFileName().toString());

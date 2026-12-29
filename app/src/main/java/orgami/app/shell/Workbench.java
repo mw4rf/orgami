@@ -258,8 +258,18 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
 
+    new ClockActions(
+        window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
+
     session.stateProperty().addListener((_, before, after) -> follow(before, after));
     follow(null, state);
+  }
+
+  /** Shows the file of an entry, with the entry selected. */
+  private void goTo(EntryInfo entry) {
+    go(new File(entry.file().path()));
+    outline.reveal(entry.entry().span().start());
+    focusContent();
   }
 
   /** The list of the views, with the rows that the user has selected in it. */

@@ -1441,7 +1441,7 @@ class ChangesTest {
     HeadlessFx.waitUntil("inspector", () -> workbench.inspector().model().isPresent());
     HeadlessFx.awaitLayout(scene);
     assertEquals(
-        List.of("TODO → WAIT", "Rescheduled, was 2 days ago", "Clocked 1:30"),
+        List.of("TODO → WAIT", "Rescheduled, was 2 days ago"),
         model().log().stream().map(InspectorModel.LogLine::text).toList());
     assertEquals("Rain is forecast.", model().log().getFirst().note());
     HeadlessFx.run(button("Show the text of the entry")::fire);

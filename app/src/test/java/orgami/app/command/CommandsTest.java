@@ -33,7 +33,10 @@ class CommandsTest {
     for (Command command : commands.all()) {
       assertTrue(command.disabled().get(), command.id().action());
       if (command.id() == CommandId.MARK_DONE_STOP_REPEATING
-          || command.id() == CommandId.ADD_NOTE) {
+          || command.id() == CommandId.ADD_NOTE
+          || command.id() == CommandId.CLOCK_IN
+          || command.id() == CommandId.CLOCK_OUT
+          || command.id() == CommandId.CLOCK_CANCEL) {
         assertEquals(Optional.empty(), command.shortcut());
       } else {
         assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());

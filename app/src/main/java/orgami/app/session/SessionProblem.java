@@ -25,6 +25,8 @@ public record SessionProblem(Kind kind, String detail) {
     WRITE_UNDETERMINED("write-undetermined"),
     /** A text was moved between two files and is in both. */
     HALF_MOVED("half-moved"),
+    /** A clock was stopped, and the other one of the same change was not started. */
+    HALF_CLOCKED("half-clocked"),
     /** A backup or a record of the application could not be looked at or removed. */
     SAFETY_FILES("safety-files"),
     /** The files were read and could not be shown: a defect of the application. */
@@ -49,6 +51,7 @@ public record SessionProblem(Kind kind, String detail) {
             WRITE_CHANGED_ELSEWHERE,
             WRITE_UNDETERMINED,
             HALF_MOVED,
+            HALF_CLOCKED,
             SAFETY_FILES ->
             true;
         case PREFERENCES_UNREADABLE, NOT_SAVED, DEFECT -> false;

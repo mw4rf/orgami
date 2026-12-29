@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages.Language;
+import orgami.engine.operations.Refusal;
 import orgami.engine.preferences.InterfacePreferences;
 
 class MessagesTest {
@@ -37,6 +38,16 @@ class MessagesTest {
   void everyCommandHasAName(Language language) {
     for (CommandId id : CommandId.values()) {
       assertTrue(Messages.keys(language).contains(id.messageKey()), id.messageKey());
+    }
+  }
+
+  /** What the engine has to say, in the words of the user. */
+  @ParameterizedTest
+  @EnumSource
+  void everyRefusalOfAnOperationHasItsWords(Language language) {
+    Set<String> keys = Messages.keys(language);
+    for (Refusal refusal : Refusal.values()) {
+      assertTrue(keys.contains(refusal.key()), refusal.key());
     }
   }
 

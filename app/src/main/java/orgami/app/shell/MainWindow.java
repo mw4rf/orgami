@@ -234,6 +234,11 @@ public final class MainWindow {
     return sheets;
   }
 
+  /** Puts the clock that runs in the line under the panes. */
+  public void showClock(Node clock) {
+    status.setClock(clock);
+  }
+
   public void showStatus(WindowStatus value) {
     status.show(value);
   }

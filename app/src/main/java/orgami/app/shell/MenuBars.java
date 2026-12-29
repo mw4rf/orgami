@@ -57,7 +57,8 @@ final class MenuBars {
                     CommandId.TAGS,
                     CommandId.ADD_NOTE,
                     CommandId.CAPTURE_HERE,
-                    CommandId.OPEN_IN_EDITOR)),
+                    CommandId.OPEN_IN_EDITOR),
+                List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL)),
             menus.menu(
                 "menu.view",
                 List.of(

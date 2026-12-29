@@ -58,12 +58,14 @@ final class EntryActions {
   private final WriteBanners banners;
   private final InspectorPane inspector;
   private DateEditor dates = DateEditor.NONE;
+  private Consumer<Outcome.Finished> overriding;
 
   EntryActions(MainWindow window, Writer writer, Background background, Messages messages) {
     this.window = window;
     this.writer = writer;
     this.messages = messages;
-    this.banners = new WriteBanners(messages, writer::submitOverriding);
+    this.overriding = writer::submitOverriding;
+    this.banners = new WriteBanners(messages, refused -> overriding.accept(refused));
     this.inspector =
         new InspectorPane(
             background,
@@ -75,7 +77,7 @@ final class EntryActions {
           @Override
           public void askNote(
               Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
-            open(answer, given -> noteSheet(question, entry, given));
+            EntryActions.this.askNote(question, entry, answer);
           }
 
           @Override
@@ -112,6 +114,11 @@ final class EntryActions {
   /** Sets what opens when the user wants to change a date, in a row or in the inspector. */
   void setDateEditor(DateEditor editor) {
     dates = editor;
+  }
+
+  /** Sets what writes a change that the policy has refused, when the user decides so. */
+  void setOverriding(Consumer<Outcome.Finished> action) {
+    overriding = action;
   }
 
   /** Whether the window can take a change now: not while it asks for something. */
@@ -210,6 +217,15 @@ final class EntryActions {
     }
   }
 
+  /** Hands an entry on as it is once what is typed in the inspector is written. */
+  void whenSettled(EntryInfo shown, Consumer<SelectedEntry> work) {
+    if (inspector.isShowing(shown)) {
+      inspector.whenSettled(work);
+    } else {
+      work.accept(new SelectedEntry(shown));
+    }
+  }
+
   /** Finishes a task and ends its repetition; one that is finished keeps its state. */
   void finishForGood(EntryInfo shown) {
     if (inspector.isShowing(shown)) {
@@ -267,11 +283,11 @@ final class EntryActions {
         .show(place, Side.BOTTOM, 0, 0);
   }
 
-  private void submit(List<Change> changes) {
+  void submit(List<Change> changes) {
     submit(changes, _ -> {});
   }
 
-  private void submit(List<Change> changes, Consumer<List<Outcome>> done) {
+  void submit(List<Change> changes, Consumer<List<Outcome>> done) {
     writer.submit(
         changes,
         outcomes -> {
@@ -329,8 +345,15 @@ final class EntryActions {
       case SCHEDULE_NOTE -> "note.schedule.title";
       case DEADLINE_NOTE -> "note.deadline.title";
       case REFILE_NOTE -> "note.refile.title";
+      case CLOCK_NOTE -> "note.clock.title";
+      case RUNNING_CLOCK -> "clock.running.title";
       case MANY_REPETITIONS -> "repetition.many.title";
     };
+  }
+
+  /** Asks for a note that a change can do without. */
+  void askNote(Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
+    open(answer, given -> noteSheet(question, entry, given));
   }
 
   private Node noteSheet(
@@ -354,7 +377,7 @@ final class EntryActions {
   }
 
   /** Shows a sheet, which closes with its answer. */
-  private <T> void open(Consumer<T> answer, Function<Consumer<T>, Node> maker) {
+  <T> void open(Consumer<T> answer, Function<Consumer<T>, Node> maker) {
     Node[] sheet = new Node[1];
     sheet[0] =
         maker.apply(given -> {

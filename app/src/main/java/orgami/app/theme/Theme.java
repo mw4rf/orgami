@@ -20,13 +20,14 @@ public final class Theme {
   /** Size of the text in pixels when the scale is 1. Every other size is relative to it. */
   static final double FONT_SIZE = 13;
 
-  /** The stylesheet that has the tokens, then those that use them. */
+  /** The first one has the tokens; the others use them. */
   private static final List<String> PATHS =
       List.of(
           "/orgami/app/theme/orgami.css",
           "/orgami/app/theme/calendar.css",
           "/orgami/app/theme/months.css",
-          "/orgami/app/theme/capture.css");
+          "/orgami/app/theme/capture.css",
+          "/orgami/app/theme/clock.css");
 
   private Theme() {}
 

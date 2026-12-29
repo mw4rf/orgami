@@ -101,7 +101,7 @@ class ThemeTest {
       Theme.apply(scene, InterfacePreferences.DEFAULTS);
       scene.getRoot().applyCss();
       assertEquals(ColorScheme.LIGHT, scene.getPreferences().getColorScheme());
-      assertEquals(4, scene.getStylesheets().size());
+      assertEquals(5, scene.getStylesheets().size());
       assertFalse(scene.getRoot().getStyleClass().contains("compact"));
     });
   }

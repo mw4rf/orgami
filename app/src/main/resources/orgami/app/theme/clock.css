@@ -1,0 +1,88 @@
+/*
+ * The clock of an entry, over orgami.css, whose tokens and scales it uses. No colour is written
+ * here.
+ */
+
+/* ---- The clock that runs, in the status bar ------------------------------------------------ */
+
+.clock-indicator {
+    -fx-alignment: center-left;
+    -fx-spacing: 6px;
+}
+
+.clock-indicator > .clock-mark {
+    -fx-min-width: 7px;
+    -fx-max-width: 7px;
+    -fx-min-height: 7px;
+    -fx-max-height: 7px;
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 4px;
+}
+
+.clock-indicator:wrong > .clock-mark {
+    -fx-background-color: -og-notice;
+}
+
+.clock-indicator > .hyperlink {
+    -fx-max-width: 26em;
+}
+
+.clock-indicator:wrong > .hyperlink {
+    -fx-text-fill: -og-notice;
+    -fx-max-width: 48em;
+}
+
+.clock-indicator > .quiet-button {
+    -fx-font-size: 0.846em;
+    -fx-padding: 0 6px 0 6px;
+}
+
+/* ---- The question --------------------------------------------------------------------------- */
+
+.running-clock-sheet > .earlier-stop {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 8px 0 0 0;
+}
+
+.running-clock-sheet > .clock-remark {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.running-clock-sheet > .clock-remark:invalid {
+    -fx-text-fill: -og-red;
+}
+
+/* ---- The inspector -------------------------------------------------------------------------- */
+
+.clock-section {
+    -fx-spacing: 8px;
+}
+
+.clock-lines {
+    -fx-spacing: 4px;
+}
+
+.clock-line {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 8px;
+}
+
+.clock-line > .label {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.clock-line > .clock-time {
+    -fx-text-fill: -og-text;
+}
+
+.clock-line.running > .clock-time {
+    -fx-text-fill: -og-accent-text;
+}
+
+.clock-line.total > .label {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}

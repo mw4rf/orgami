@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -75,6 +76,9 @@ public final class OutlinePage {
   private Path path;
   private Request wanted;
 
+  /** The place in the text to go to as soon as the outline is there. */
+  private OptionalInt sought = OptionalInt.empty();
+
   /**
    * @param handler receives the intents that concern entries
    */
@@ -123,6 +127,7 @@ public final class OutlinePage {
       path = file.path();
       outline.show(Outline.EMPTY, new BitSet(), EntryMatches.SAME_FILES);
       wanted = null;
+      sought = OptionalInt.empty();
     }
     boolean readOnly = !file.readOnlyReasons().isEmpty();
     banner.setText(
@@ -142,6 +147,26 @@ public final class OutlinePage {
       return;
     }
     load(new Request(path, read.get(), state.preferences(), state.today(), bodies));
+  }
+
+  /** Selects the entry that has a place of the text of the file that is shown, once it is ready. */
+  public void reveal(int offset) {
+    sought = OptionalInt.of(offset);
+    Kept shown = kept.get(path);
+    if (wanted != null
+        && shown != null
+        && shown.outline().file().filter(file -> file == wanted.file()).isPresent()
+        && outline.list().statusProperty().get() == AgendaListView.Status.READY) {
+      goToSought(shown.outline());
+    }
+  }
+
+  private void goToSought(Outline shown) {
+    if (sought.isPresent()) {
+      int offset = sought.getAsInt();
+      sought = OptionalInt.empty();
+      shown.entryAt(offset).ifPresentOrElse(outline::reveal, outline::clearSelection);
+    }
   }
 
   public boolean showsBodies() {
@@ -187,6 +212,7 @@ public final class OutlinePage {
                   : made.outline().carried(now.unfolded(), made.places());
           kept.put(request.path(), new Kept(made.outline(), unfolded));
           outline.show(made.outline(), unfolded, made.matches());
+          goToSought(made.outline());
         },
         failure -> {
           // Its message may hold content.

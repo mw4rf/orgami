@@ -1,6 +1,7 @@
 package orgami.app.shell;
 
 import java.util.Locale;
+import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -46,6 +47,11 @@ final class StatusBar extends HBox {
   /** What a click on the notice about the preferences does. */
   void setOnSettings(Runnable action) {
     onSettings = action;
+  }
+
+  /** Shows the clock that runs, beside the state of the files. */
+  void setClock(Node clock) {
+    getChildren().add(getChildren().indexOf(safety), clock);
   }
 
   void show(WindowStatus status) {

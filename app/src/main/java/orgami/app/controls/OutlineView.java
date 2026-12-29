@@ -12,6 +12,7 @@ import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.Outline;
 import orgami.app.model.RowIntent;
 import orgami.app.model.Selection;
+import orgami.engine.index.EntryInfo;
 
 /**
  * The hierarchy of one file, which folds and unfolds (plan/UI.md §4). Its rows are those of an
@@ -95,6 +96,17 @@ public final class OutlineView extends StackPane {
   /** Selects the first row in sight that a condition accepts. */
   public boolean select(Predicate<EntryRow> condition) {
     return list.select(condition);
+  }
+
+  /** Selects nothing. */
+  public void clearSelection() {
+    list.select(Selection.NONE);
+  }
+
+  /** Unfolds what is around an entry of the outline that is shown, and selects its row. */
+  public boolean reveal(EntryInfo entry) {
+    fold(outline.revealing(unfolded, entry));
+    return select(row -> row.entry() == entry);
   }
 
   public void setHandler(RowIntent.Handler handler) {

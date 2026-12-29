@@ -31,7 +31,6 @@ import orgami.orgcore.text.SourceText;
 import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
-import orgami.orgcore.tree.Clock;
 import orgami.orgcore.tree.Drawer;
 import orgami.orgcore.tree.Element;
 import orgami.orgcore.tree.NodeProperty;
@@ -53,7 +52,8 @@ import orgami.store.ReadOnlyReason;
  *     file
  * @param properties those of the entry, in order, without its identifier
  * @param addable properties that the preferences declare and the entry does not have
- * @param log the changes, notes and clocks that the entry keeps, in text order
+ * @param log the changes and notes that the entry keeps, in text order
+ * @param clocks the time spent on it
  * @param path the titles of the entries that contain it, the outermost first
  * @param source the text of the entry itself, as it is in the file
  */
@@ -75,6 +75,7 @@ public record InspectorModel(
     List<Property> addable,
     Optional<String> identifier,
     List<LogLine> log,
+    ClockLines clocks,
     String category,
     Path file,
     List<String> path,
@@ -173,6 +174,7 @@ public record InspectorModel(
             .toList(),
         entry.ownProperty(IDENTIFIER).map(PropertyValue::text).filter(id -> !id.isBlank()),
         log(entry, words, messages),
+        ClockLines.of(selected, session.content().outline(selected.path()), words, messages),
         entry.category(),
         selected.path(),
         entry.outlinePath(),
@@ -266,16 +268,7 @@ public record InspectorModel(
 
   private static void add(
       Element element, SourceText source, DateWords words, Messages messages, List<LogLine> lines) {
-    if (element instanceof Clock clock) {
-      Optional<String> duration = clock.duration().map(source::text);
-      lines.add(
-          new LogLine(
-              duration
-                  .map(time -> messages.text("log.clock", time))
-                  .orElseGet(() -> messages.text("log.clock.running")),
-              clock.timestamp().map(at -> when(at.value(), words, messages)).orElse(""),
-              ""));
-    } else if (element instanceof PlainList list) {
+    if (element instanceof PlainList list) {
       list.items().stream()
           .map(item -> Logbook.record(source, item))
           .flatMap(Optional::stream)
@@ -313,7 +306,7 @@ public record InspectorModel(
     return new LogLine(text, when(record.at().value(), words, messages), record.noteText(source));
   }
 
-  private static String when(OrgTimestamp timestamp, DateWords words, Messages messages) {
+  static String when(OrgTimestamp timestamp, DateWords words, Messages messages) {
     return switch (timestamp) {
       case DateStamp stamp -> when(stamp, words, messages);
       case DateRange range ->

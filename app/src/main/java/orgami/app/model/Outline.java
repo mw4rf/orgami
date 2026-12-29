@@ -172,6 +172,11 @@ public final class Outline {
     return file;
   }
 
+  /** Returns the entry whose own text has a place; nothing before the first headline. */
+  public Optional<EntryInfo> entryAt(int offset) {
+    return entries.stream().filter(entry -> entry.entry().ownSpan().contains(offset)).findFirst();
+  }
+
   public int size() {
     return entries.size();
   }
@@ -272,6 +277,18 @@ public final class Outline {
     Integer place = places.get(entry);
     if (place != null) {
       changed.set(place, subtree ? ends[place] : place + 1, opened);
+    }
+    return changed;
+  }
+
+  /** Unfolds what an entry is in, so that it is in sight. */
+  public BitSet revealing(BitSet unfolded, EntryInfo entry) {
+    BitSet changed = (BitSet) unfolded.clone();
+    Integer place = places.get(entry);
+    if (place != null) {
+      for (int i = parents[place]; i >= 0; i = parents[i]) {
+        changed.set(i);
+      }
     }
     return changed;
   }

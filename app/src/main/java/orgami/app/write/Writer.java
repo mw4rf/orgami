@@ -10,6 +10,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -31,9 +32,12 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
+import orgami.engine.write.OperationRequests.Pair;
 import orgami.orgcore.text.Span;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
+import orgami.store.PairResult;
+import orgami.store.Preview;
 import orgami.store.Refusal;
 import orgami.store.UndoToken;
 import orgami.store.WriteCoordinator;
@@ -71,8 +75,25 @@ public final class Writer {
     void rescan();
   }
 
-  /** A write that can be undone, or an undo that can be redone. */
-  private record Step(String operation, UndoToken token) {}
+  /**
+   * A write that can be undone, or an undo that can be redone.
+   *
+   * @param operation what the user has asked for
+   * @param token of the first write, if there are two
+   */
+  private record Step(String operation, UndoToken token, Optional<Second> second) {
+    Step(String operation, UndoToken token) {
+      this(operation, token, Optional.empty());
+    }
+  }
+
+  /**
+   * The second of two writes that go together, and are undone together.
+   *
+   * @param before the name of the first one
+   * @param operation the name of this one
+   */
+  private record Second(String before, String operation, UndoToken token) {}
 
   /** The preferences that changes are made with. */
   private record Target(Preferences preferences, OperationRequests requests) {}
@@ -121,6 +142,7 @@ public final class Writer {
         }
       };
   private Consumer<Outcome> listener = _ -> {};
+  private Consumer<PairOutcome.HalfMade> onHalfUndone = _ -> {};
 
   // For the thread of the session.
   private Optional<Target> target = Optional.empty();
@@ -337,6 +359,141 @@ public final class Writer {
         .toList();
   }
 
+  // --- Two changes that go together ------------------------------------------
+
+  /** Sets what tells the user that only one of two changes that go together was undone. */
+  public void setOnHalfUndone(Consumer<PairOutcome.HalfMade> listener) {
+    onHalfUndone = listener;
+  }
+
+  /**
+   * Runs something when nothing is on its way: the state of the session then has every change that
+   * was asked for before. Undos and redos that are asked for meanwhile wait until it is over.
+   *
+   * @param work receives what it must run once it is over
+   */
+  public void alone(Consumer<Runnable> work) {
+    host.post(() ->
+        whenIdle(() -> {
+          running++;
+          Platform.runLater(() -> work.accept(() -> host.post(this::ended)));
+        }));
+  }
+
+  /**
+   * Makes two changes of two files, the first one first, which are undone together.
+   *
+   * @param file that of the second one
+   * @param maker makes them with the preferences of the moment
+   */
+  public void submitPair(
+      Path file, Function<OperationRequests, Pair> maker, Consumer<PairOutcome> done) {
+    host.post(() -> {
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        answer(done, new PairOutcome.NotMade(new Blocked(file, blocked.get()), Optional.empty()));
+        return;
+      }
+      Pair pair = maker.apply(target.get().requests());
+      running++;
+      Consumer<PairOutcome> over =
+          outcome -> {
+            answer(done, outcome);
+            ended();
+          };
+      boolean dry = target.get().preferences().safety().dryRun();
+      int asked = history;
+      whenOpen(
+          open -> {
+            if (dry) {
+              rehearse(open, pair, over);
+            } else {
+              open.submitPair(pair.first(), pair.second())
+                  .thenAccept(
+                      result -> host.post(() -> over.accept(conclude(open, pair, result, asked))));
+            }
+          },
+          () ->
+              over.accept(
+                  new PairOutcome.NotMade(new Blocked(file, Obstacle.CLOSED), Optional.empty())));
+    });
+  }
+
+  private static void answer(Consumer<PairOutcome> done, PairOutcome outcome) {
+    Platform.runLater(() -> done.accept(outcome));
+  }
+
+  private void rehearse(WriteCoordinator open, Pair pair, Consumer<PairOutcome> over) {
+    open.dryRun(pair.first())
+        .thenCombine(
+            open.dryRun(pair.second()),
+            (first, second) ->
+                List.of(rehearsed(pair.first(), first), rehearsed(pair.second(), second)))
+        .thenAccept(previews ->
+            host.post(() -> {
+              Optional<Rehearsed> refused =
+                  previews.stream().filter(preview -> !preview.goesOn()).findFirst();
+              if (refused.isPresent()) {
+                over.accept(new PairOutcome.NotMade(refused.get(), Optional.empty()));
+              } else {
+                previews.forEach(this::tell);
+                over.accept(new PairOutcome.Made());
+              }
+            }));
+  }
+
+  private static Rehearsed rehearsed(WriteRequest request, Preview preview) {
+    return new Rehearsed(request.name(), request.file(), preview);
+  }
+
+  /** Remembers what was written, and has the state of the session follow it. */
+  private PairOutcome conclude(WriteCoordinator open, Pair pair, PairResult result, int asked) {
+    return switch (result) {
+      case PairResult.Done(Written first, Written second) -> {
+        if (asked == history) {
+          String started = pair.second().name();
+          push(
+              undo,
+              new Step(
+                  started,
+                  first.undo(),
+                  Optional.of(new Second(pair.first().name(), started, second.undo()))));
+          redo.clear();
+          showSteps();
+        }
+        tell(finished(pair.first(), first));
+        tell(finished(pair.second(), second));
+        yield new PairOutcome.Made();
+      }
+      case PairResult.NothingDone(PairResult.Member cause, WriteResult ended) -> {
+        Finished finished =
+            finished(cause == PairResult.Member.FIRST ? pair.first() : pair.second(), ended);
+        host.catchUp();
+        host.rescan();
+        yield new PairOutcome.NotMade(
+            finished,
+            finished
+                .overriding()
+                .map(_ ->
+                    new Pair(pair.first().overridingPolicy(), pair.second().overridingPolicy())));
+      }
+      case PairResult.HalfDone half -> {
+        // The user is told at once: the next start has nothing to add.
+        open.settle(half.pair());
+        record(pair.first().name(), half.first(), asked);
+        host.catchUp();
+        host.rescan();
+        yield new PairOutcome.HalfMade(
+            finished(pair.first(), half.first()),
+            half.second().map(second -> finished(pair.second(), second)));
+      }
+    };
+  }
+
+  private static Finished finished(WriteRequest request, WriteResult result) {
+    return Finished.of(request.name(), request.file(), result, request);
+  }
+
   // --- For the session, on its thread ----------------------------------------
 
   /**
@@ -424,6 +581,13 @@ public final class Writer {
     }
     try {
       Operation operation = change.operation().apply(answers);
+      Optional<WriteResult> clock = ClockChanges.obstacle(operation, change.entry());
+      if (clock.isPresent()) {
+        finish(
+            batch,
+            new Finished(operation.name(), change.entry().path(), clock.get(), Optional.empty()));
+        return;
+      }
       Optional<Question> question =
           batch
               .target
@@ -453,7 +617,7 @@ public final class Writer {
                       finish(batch, new GivenUp(true));
                     }
                   }));
-      case NOTE, STATE_NOTE, CLOSING_NOTE, SCHEDULE_NOTE, DEADLINE_NOTE, REFILE_NOTE ->
+      case NOTE, STATE_NOTE, CLOSING_NOTE, SCHEDULE_NOTE, DEADLINE_NOTE, REFILE_NOTE, CLOCK_NOTE ->
           prompt.askNote(
               question,
               change.entry(),
@@ -465,6 +629,8 @@ public final class Writer {
                       finish(batch, new GivenUp(false));
                     }
                   }));
+      // Whoever starts a clock says what becomes of the other: this one has started since.
+      case RUNNING_CLOCK -> host.post(() -> send(batch, change, change.operation().apply(answers)));
     }
   }
 
@@ -628,6 +794,10 @@ public final class Writer {
       tell(new Blocked(file, blocked.get()));
       return;
     }
+    if (step.second().isPresent()) {
+      backPair(step, step.second().get(), from, to);
+      return;
+    }
     int asked = history;
     running++;
     from.pop();
@@ -654,6 +824,75 @@ public final class Writer {
           tell(new Blocked(file, Obstacle.CLOSED));
           ended();
         });
+  }
+
+  /** Undoes two writes that go together, the second one first. */
+  private void backPair(Step step, Second last, Deque<Step> from, Deque<Step> to) {
+    UndoToken first = step.token();
+    UndoToken second = last.token();
+    int asked = history;
+    running++;
+    from.pop();
+    showSteps();
+    whenOpen(
+        open ->
+            open.undoPair(first, second)
+                .thenAccept(ended ->
+                    host.post(() -> {
+                      switch (ended) {
+                        case PairResult.Done(Written undone, Written other) -> {
+                          if (asked == history) {
+                            push(
+                                to,
+                                new Step(
+                                    step.operation(),
+                                    undone.undo(),
+                                    Optional.of(
+                                        new Second(
+                                            last.operation(), last.before(), other.undo()))));
+                          }
+                          tell(undone(second, undone));
+                          tell(undone(first, other));
+                        }
+                        case PairResult.NothingDone(
+                                PairResult.Member cause,
+                                WriteResult result) -> {
+                          if (asked == history && mayPass(result)) {
+                            push(from, step);
+                          }
+                          tell(undone(cause == PairResult.Member.FIRST ? second : first, result));
+                        }
+                        case PairResult.HalfDone half -> {
+                          open.settle(half.pair());
+                          if (asked == history) {
+                            token(half.first())
+                                .ifPresent(token -> push(to, new Step(last.operation(), token)));
+                            if (half.second().filter(result -> !mayPass(result)).isEmpty()) {
+                              push(from, new Step(last.before(), first));
+                            }
+                          }
+                          host.catchUp();
+                          host.rescan();
+                          PairOutcome.HalfMade outcome =
+                              new PairOutcome.HalfMade(
+                                  undone(second, half.first()),
+                                  half.second().map(result -> undone(first, result)));
+                          Platform.runLater(() -> onHalfUndone.accept(outcome));
+                        }
+                      }
+                      showSteps();
+                      ended();
+                    })),
+        () -> {
+          push(from, step);
+          showSteps();
+          tell(new Blocked(first.file(), Obstacle.CLOSED));
+          ended();
+        });
+  }
+
+  private static Finished undone(UndoToken token, WriteResult result) {
+    return new Finished("undo", token.file(), result, Optional.empty());
   }
 
   /** Whether the same undo may succeed later. */

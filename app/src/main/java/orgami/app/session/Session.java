@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -343,6 +344,11 @@ public final class Session implements AutoCloseable {
             case EditOutcome.Failed(String reason) -> done.accept(Optional.of(reason));
           }
         });
+  }
+
+  /** Gives the time that changes record. */
+  public Clock clock() {
+    return environment.writing().clock();
   }
 
   /** Looks for changes now, for instance because the window received the focus. */
@@ -773,7 +779,10 @@ public final class Session implements AutoCloseable {
     found
         .halfPairs()
         .forEach(pair ->
-            problems.add(new SessionProblem(Kind.HALF_MOVED, pair.first() + ", " + pair.second())));
+            problems.add(
+                new SessionProblem(
+                    pair.operation().startsWith("clock-") ? Kind.HALF_CLOCKED : Kind.HALF_MOVED,
+                    pair.first() + ", " + pair.second())));
     found
         .problems()
         .forEach(problem -> problems.add(new SessionProblem(Kind.SAFETY_FILES, problem)));
