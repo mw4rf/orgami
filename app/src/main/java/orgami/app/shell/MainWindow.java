@@ -189,6 +189,11 @@ public final class MainWindow {
     return captured;
   }
 
+  /** What a click on the number of remarks does. */
+  public void setOnDiagnostics(Runnable action) {
+    status.setOnDiagnostics(action);
+  }
+
   /** What a click on the notice about the preferences does. */
   public void setOnSettingsNotice(Runnable action) {
     status.setOnSettings(action);

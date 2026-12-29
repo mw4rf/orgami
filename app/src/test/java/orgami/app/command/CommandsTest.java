@@ -25,6 +25,19 @@ import orgami.app.i18n.Messages;
 class CommandsTest {
   private static final Messages MESSAGES = Messages.load(Messages.Language.ENGLISH);
 
+  /** Those to which plan/UI.md §12 gives none. */
+  private static final Set<CommandId> WITHOUT_SHORTCUT =
+      Set.of(
+          CommandId.MARK_DONE_STOP_REPEATING,
+          CommandId.REMOVE_SCHEDULED,
+          CommandId.REMOVE_DEADLINE,
+          CommandId.ADD_NOTE,
+          CommandId.CLOCK_IN,
+          CommandId.CLOCK_OUT,
+          CommandId.CLOCK_CANCEL,
+          CommandId.COPY_DIAGNOSTICS,
+          CommandId.SHOW_DIAGNOSTICS);
+
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {
     Commands commands = new Commands(MESSAGES, Map.of());
@@ -33,15 +46,7 @@ class CommandsTest {
     assertEquals(CommandId.values().length, commands.all().size());
     for (Command command : commands.all()) {
       assertTrue(command.disabled().get(), command.id().action());
-      if (command.id() == CommandId.MARK_DONE_STOP_REPEATING
-          || command.id() == CommandId.REMOVE_SCHEDULED
-          || command.id() == CommandId.REMOVE_DEADLINE
-          || command.id() == CommandId.ADD_NOTE
-          || command.id() == CommandId.CLOCK_IN
-          || command.id() == CommandId.CLOCK_OUT
-          || command.id() == CommandId.CLOCK_CANCEL
-          || command.id() == CommandId.COPY_DIAGNOSTICS
-          || command.id().isOptional()) {
+      if (WITHOUT_SHORTCUT.contains(command.id()) || command.id().isOptional()) {
         assertEquals(Optional.empty(), command.shortcut());
       } else {
         assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());

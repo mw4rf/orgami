@@ -17,6 +17,7 @@ import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.image.WritableImage;
 import javafx.stage.Stage;
+import orgami.app.model.Findings;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.NoWorkspace;
@@ -170,7 +171,7 @@ final class SmokeCheck {
         state.content().files().size(),
         state.content().entryCount(),
         workbench.list().list().listProperty().get().rows(),
-        state.preferenceProblems().size() + state.content().diagnostics().size());
+        Findings.count(state));
     System.exit(0);
   }
 

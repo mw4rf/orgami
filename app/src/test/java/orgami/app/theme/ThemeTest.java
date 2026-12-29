@@ -41,8 +41,8 @@ class ThemeTest {
 
     assertTrue(end > 0);
     assertFalse(COLOR.matcher(css.substring(end)).find(), "a colour after the tokens");
-    for (String name : List.of("calendar.css", "capture.css", "dates.css", "sync.css")) {
-      assertFalse(COLOR.matcher(stylesheet(name)).find(), name + " has a colour without a token");
+    for (String path : Theme.PATHS.subList(1, Theme.PATHS.size())) {
+      assertFalse(COLOR.matcher(stylesheet(path)).find(), path);
     }
   }
 
@@ -117,11 +117,11 @@ class ThemeTest {
   }
 
   private static String stylesheet() {
-    return stylesheet("orgami.css");
+    return stylesheet(Theme.PATHS.getFirst());
   }
 
-  private static String stylesheet(String name) {
-    try (InputStream stream = Theme.class.getResourceAsStream("/orgami/app/theme/" + name)) {
+  private static String stylesheet(String path) {
+    try (InputStream stream = Theme.class.getResourceAsStream(path)) {
       assertNotNull(stream);
       return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
     } catch (IOException e) {

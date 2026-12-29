@@ -11,10 +11,10 @@ import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
 
 /**
- * The appearance of a scene. The stylesheet {@code orgami.css} holds the tokens of both appearances
- * and chooses with {@code @media (prefers-color-scheme: dark)}, which JavaFX answers with the
- * preference of the scene. So a change of the system, or of the preference, restyles a scene
- * without any code here. The other stylesheets use its tokens.
+ * The appearance of a scene. The first stylesheet, {@code orgami.css}, holds the tokens of both
+ * appearances and chooses with {@code @media (prefers-color-scheme: dark)}, which JavaFX answers
+ * with the preference of the scene. So a change of the system, or of the preference, restyles a
+ * scene without any code here.
  */
 public final class Theme {
   /** Size of the text in pixels when the scale is 1. Every other size is relative to it. */
@@ -30,7 +30,8 @@ public final class Theme {
           "/orgami/app/theme/clock.css",
           "/orgami/app/theme/dates.css",
           "/orgami/app/theme/sync.css",
-          "/orgami/app/theme/timeline.css");
+          "/orgami/app/theme/timeline.css",
+          "/orgami/app/theme/safety.css");
 
   private Theme() {}
 

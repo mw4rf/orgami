@@ -174,7 +174,7 @@ public final class Outline {
 
   /** Returns the entry whose own text has a place; nothing before the first headline. */
   public Optional<EntryInfo> entryAt(int offset) {
-    return entries.stream().filter(entry -> entry.entry().ownSpan().contains(offset)).findFirst();
+    return file.flatMap(known -> Findings.entryAt(known, offset));
   }
 
   public int size() {

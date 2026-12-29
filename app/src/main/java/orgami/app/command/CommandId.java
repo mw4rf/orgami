@@ -51,6 +51,7 @@ public enum CommandId {
   BODY_PREVIEW("Cmd-Alt-B"),
   FOLD_ALL("Cmd-Alt-Up"),
   UNFOLD_ALL("Cmd-Alt-Down"),
+  SHOW_DIAGNOSTICS(""),
   TOGGLE_SIDEBAR("Cmd-Alt-S"),
   TOGGLE_INSPECTOR("Cmd-Alt-I"),
 

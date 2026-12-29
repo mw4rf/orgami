@@ -16,10 +16,11 @@ import orgami.app.i18n.Messages;
 final class StatusBar extends HBox {
   private final Messages messages;
   private final Label workspace = new Label();
-  private final Label diagnostics = new Label();
+  private final Hyperlink diagnostics = new Hyperlink();
   private final Hyperlink settings = new Hyperlink();
   private final Label restart = new Label();
   private final Label safety = new Label();
+  private Runnable onDiagnostics = () -> {};
   private Runnable onSettings = () -> {};
 
   StatusBar(Messages messages) {
@@ -36,12 +37,21 @@ final class StatusBar extends HBox {
     settings.getStyleClass().add("status-notice");
     settings.setMinWidth(0);
     restart.setMinWidth(0);
+    diagnostics.setOnAction(_ -> {
+      diagnostics.setVisited(false);
+      onDiagnostics.run();
+    });
     settings.setOnAction(_ -> {
       settings.setVisited(false);
       onSettings.run();
     });
     getChildren().addAll(workspace, diagnostics, settings, restart, space, safety);
     show(WindowStatus.START);
+  }
+
+  /** What a click on the number of remarks does. */
+  void setOnDiagnostics(Runnable action) {
+    onDiagnostics = action;
   }
 
   /** What a click on the notice about the preferences does. */
@@ -81,6 +91,7 @@ final class StatusBar extends HBox {
       }
     }
     show(diagnostics, findings > 0, messages.count("count.diagnostics", findings));
+    diagnostics.setDisable(!diagnostics.isVisible());
     WindowStatus.Settings preferences = status.settings();
     show(
         settings,

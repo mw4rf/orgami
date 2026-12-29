@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -16,6 +17,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
+import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -25,6 +27,7 @@ import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
+import orgami.app.model.Findings;
 import orgami.app.model.FirstLook;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
@@ -40,6 +43,7 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.views.DayView;
+import orgami.app.views.DiagnosticsPage;
 import orgami.app.views.InspectorPane;
 import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
@@ -108,6 +112,9 @@ public final class Workbench {
   /** The note editor. */
   private record Editing(Place before) implements Place {}
 
+  /** The list of everything worth knowing about the files. */
+  private record Diagnostics() implements Place {}
+
   private final MainWindow window;
   private final Session session;
   private final Messages messages;
@@ -117,6 +124,7 @@ public final class Workbench {
   private final ListPage list;
   private final OutlinePage outline;
   private final SearchPage search;
+  private final DiagnosticsPage diagnostics;
   private final SearchBox searchBox;
   private final MiniMonth month;
   private final SidebarView sidebar;
@@ -192,6 +200,7 @@ public final class Workbench {
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
+    this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -200,6 +209,7 @@ public final class Workbench {
     this.pageSlot = background.slot();
 
     window.sidebarGroupsProperty().bind(sidebar.toggledProperty());
+    window.setOnDiagnostics(this::showDiagnostics);
     window.setOnSettingsNotice(() -> go(new Problems()));
     sidebar.setOnChoose(this::choose);
     month.setOnDay(day -> go(new Day(day)));
@@ -227,6 +237,7 @@ public final class Workbench {
     commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
     commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
     commands.on(CommandId.UNFOLD_ALL, outline.outline()::unfoldAll, outlined, noOutline);
+    commands.on(CommandId.SHOW_DIAGNOSTICS, this::showDiagnostics, ready, noFolder);
     implementSearch(commands);
     for (AgendaListView view : List.of(list.list(), outline.outline().list(), search.list())) {
       view.selectionProperty().addListener((_, _, _) -> updateSelected());
@@ -437,6 +448,11 @@ public final class Workbench {
     }
   }
 
+  /** The list of what is worth knowing about the files. */
+  public DiagnosticsPage diagnostics() {
+    return diagnostics;
+  }
+
   /** The list of the views, with the rows that the user has selected in it. */
   public ListPage list() {
     return list;
@@ -645,7 +661,7 @@ public final class Workbench {
               new WindowStatus.Loaded(
                   state.content().files().size(),
                   state.content().entryCount(),
-                  state.content().diagnostics().size());
+                  Findings.count(state));
         };
     WindowStatus.Safety safety =
         state.hasInvalidPreferences() || state.content().hasReadOnlyFiles()
@@ -785,6 +801,32 @@ public final class Workbench {
     showPage();
   }
 
+  private void showDiagnostics() {
+    go(new Diagnostics());
+    focusContent();
+  }
+
+  /** Goes to the place of a finding. */
+  private void follow(Findings.Target target) {
+    switch (target) {
+      case Findings.InFile(Path path, OptionalInt offset) -> {
+        go(new File(path));
+        offset.ifPresent(outline::reveal);
+        focusContent();
+      }
+      case Findings.InFolder _ -> go(new Problems());
+      case Findings.InPreferences _ -> {
+        // The page of the problems explains them too, when the window cannot be opened.
+        Command preferences = window.commands().get(CommandId.PREFERENCES);
+        if (preferences.disabled().get()) {
+          go(new Problems());
+        } else {
+          preferences.run();
+        }
+      }
+    }
+  }
+
   // --- Search ----------------------------------------------------------------
 
   private void implementSearch(Commands commands) {
@@ -878,6 +920,8 @@ public final class Workbench {
       outline.outline().list().requestFocus();
     } else if (shown == notes.node()) {
       notes.editor().requestFocus();
+    } else if (shown == diagnostics.node()) {
+      diagnostics.panel().requestFocus();
     } else {
       window.stage().getScene().getRoot().requestFocus();
     }
@@ -954,6 +998,10 @@ public final class Workbench {
             look -> show("", null, pages.firstLook(look, looked, () -> go(new Start()))),
             failure -> logFailure(Part.FIRST_LOOK, failure));
       }
+      case Diagnostics _ -> {
+        diagnostics.show(state);
+        show(messages.text("diagnostics.title"), null, diagnostics.node());
+      }
       case Problems _ ->
           show("", null, pages.problems(state, session::retry, () -> go(afterProblems())));
       // Shown above.
@@ -1027,7 +1075,7 @@ public final class Workbench {
                 .content()
                 .problems()
                 .forEach(problem -> keys.add(new SidebarItem.BadFolder(problem.path())));
-        case Start _, Found _, Search _, Editing _ -> {}
+        case Start _, Found _, Search _, Editing _, Diagnostics _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

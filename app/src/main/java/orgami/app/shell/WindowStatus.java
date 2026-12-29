@@ -17,7 +17,7 @@ public record WindowStatus(Workspace workspace, Safety safety, Settings settings
   public record Loading(int read, int total) implements Workspace {}
 
   /**
-   * @param diagnostics how many findings there are
+   * @param diagnostics how many findings there are, those about the preferences included
    */
   public record Loaded(int files, int entries, int diagnostics) implements Workspace {}
 

@@ -1,0 +1,58 @@
+/* Findings, differences and backups. The tokens are in orgami.css. */
+
+/* ---- Findings ----------------------------------------------------------------------------- */
+
+.finding-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 0 16px 0;
+}
+
+.finding {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 8px 0 8px;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px 24px 5px 24px;
+}
+
+.finding:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.finding:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.finding:heading, .finding:filled:heading:hover {
+    -fx-background-color: transparent;
+    -fx-padding: 20px 24px 6px 24px;
+}
+
+.finding:filled:heading:selected {
+    -fx-background-color: transparent;
+}
+
+.finding-list:focus-visible .finding:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 8px 0 8px;
+    -fx-border-radius: 6px;
+}
+
+.finding-text {
+    -fx-text-fill: -og-text;
+}
+
+.finding:heading .finding-text {
+    -fx-font-size: 1.077em;
+    -fx-font-weight: bold;
+}
+
+.finding-count {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.finding-detail {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
