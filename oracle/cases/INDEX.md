@@ -859,23 +859,70 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `archive-sibling-other-case` | F14 | A sibling called archive, in other letters, counts. |
 | `archive-sibling-last-child` | F14 | The entry was the last child. |
 | `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
+| `note-adapt-indentation-deep` | F15 | format.adapt_indentation = true at level 8: tabs in all lines. |
+| `note-adapt-indentation-tab-in-note` | F15 | format.adapt_indentation = true at level 5: the text of the note is at column 8, which is a tab. |
 | `note-before-other-drawer` | F15 | A body that starts with another drawer: the new logbook goes above it. |
+| `note-blank-line-with-spaces` | F15 | A line of the note that holds spaces alone. |
+| `note-block` | F15 | A whole block in a note. |
+| `note-block-half` | F15 | A note that opens a block and does not close it. |
+| `note-body-blank-end` | F15 | Without drawer, a blank line ends the file. |
+| `note-body-blank-end-oldest-first` | F15 | The same with states_order_reversed = false. |
+| `note-body-blank-line-oldest-first` | F15 | Without drawer, states_order_reversed = false, a blank line under the headline. |
+| `note-body-blank-lines-oldest-first` | F15 | The same with two blank lines. |
+| `note-body-blanks-end-unfinished` | F15 | Without drawer, spaces without newline end the file: the record takes their place. |
+| `note-body-blanks-end-unfinished-oldest-first` | F15 | The same with states_order_reversed = false. |
+| `note-body-no-break-space` | F15 | Without drawer, a text that starts with a no-break space is joined to the record. |
+| `note-body-orphan-end` | F15 | Without drawer, an indented :END: line under the headline becomes a part of the record, and the drawer below is read otherwise. |
+| `note-body-records-blank-item-oldest-first` | F15 | Without drawer, states_order_reversed = false: a blank line between the State record and another item. |
+| `note-body-records-blank-oldest-first` | F15 | Without drawer, states_order_reversed = false: a blank line between the State records and the text. |
+| `note-body-records-blanks-oldest-first` | F15 | The same with two blank lines. |
+| `note-body-records-indented-oldest-first` | F15 | Without drawer, states_order_reversed = false: indented State records, one of them with a note. |
 | `note-body-records-oldest-first` | F15 | Without drawer, states_order_reversed = false: after the State records, before the other items. |
 | `note-cancelled` | F15 | A cancelled note: nothing is written. |
+| `note-clock-like-line` | F15 | A line of the note that looks like a clock line. |
 | `note-comment-line` | F15 | A first line that starts with a hash and a space is dropped, as the instructions of the note buffer are. |
 | `note-crlf` | F15 | A CRLF file. |
 | `note-drawer-like-line` | F15 | A line :END: in the note closes the drawer too early. |
+| `note-drawer-named-end` | F15 | LOG_INTO_DRAWER names a drawer END, whose first line closes it. |
+| `note-drawer-named-properties` | F15 | LOG_INTO_DRAWER names the drawer PROPERTIES: a second one is made. |
+| `note-drawer-start-like-line` | F15 | A line of the note that opens a drawer, which ends with the logbook. |
 | `note-empty` | F15 | An empty note: the heading of the record alone. |
 | `note-existing` | F15 | At the top of an existing logbook. |
+| `note-existing-blank-end-oldest-first` | F15 | states_order_reversed = false, a blank line at the end of the logbook. |
+| `note-existing-blank-first` | F15 | A logbook that starts with a blank line: the record takes its place. |
+| `note-existing-blank-first-spaces` | F15 | A logbook that starts with a line of spaces: the record takes its place. |
+| `note-existing-blank-only` | F15 | A logbook that holds a blank line alone. |
+| `note-existing-blank-only-oldest-first` | F15 | The same with states_order_reversed = false. |
+| `note-existing-blanks-end-oldest-first` | F15 | states_order_reversed = false, two blank lines at the end of the logbook. |
 | `note-existing-clock` | F15 | A logbook that starts with a clock line. |
 | `note-existing-clock-oldest-first` | F15 | The same with states_order_reversed = false. |
+| `note-existing-empty` | F15 | An empty logbook. |
+| `note-existing-empty-oldest-first` | F15 | An empty logbook, states_order_reversed = false. |
 | `note-existing-indented` | F15 | An indented logbook gives its indentation to the record. |
+| `note-existing-indented-deep` | F15 | format.adapt_indentation = true at level 8, in an existing logbook indented with a tab and a space, as Org does. |
+| `note-existing-indented-deep-spaces` | F15 | The same with a logbook indented with nine spaces: the new record has a tab all the same. |
+| `note-existing-items-indented` | F15 | Records indented more than their logbook: the new one follows the logbook. |
+| `note-existing-items-indented-oldest-first` | F15 | The same with states_order_reversed = false: the new one follows the records. |
 | `note-existing-lower-case` | F15 | A logbook written in lower case. |
+| `note-existing-nested-oldest-first` | F15 | states_order_reversed = false, the last record holds a list. |
 | `note-existing-oldest-first` | F15 | states_order_reversed = false: at the end of the logbook. |
+| `note-existing-tab` | F15 | A logbook indented with a tab: the record is too. |
+| `note-existing-tab-oldest-first` | F15 | The same with states_order_reversed = false. |
+| `note-existing-text-oldest-first` | F15 | states_order_reversed = false, the logbook ends with indented text. |
+| `note-hash-alone` | F15 | A note that is one line starting with a hash and a space. |
 | `note-headline-like-line` | F15 | A line of the note that starts with a star is indented like the others and is no headline. |
+| `note-keyword-like-line` | F15 | A line of the note that declares keywords is written as it is. |
+| `note-leading-blanks` | F15 | Blank lines and spaces at the start of a note. |
 | `note-lines` | F15 | Several lines, a blank one, a list and an indented line. |
+| `note-logbook-in-item` | F15 | A logbook inside a list item. |
+| `note-logbook-in-quote` | F15 | A logbook inside a quote block. |
 | `note-new` | F15 | New logbook under the headline, or a record in the body. |
 | `note-no-final-newline` | F15 | The headline ends the file without newline. |
+| `note-planning` | F15 | Under a planning line, without property drawer. |
+| `note-planning-indented` | F15 | Under an indented planning line, whose indentation the record and the new logbook take. |
+| `note-planning-like-line` | F15 | Lines of the note that look like a planning line. |
+| `note-properties-indented` | F15 | Under an indented property drawer. |
+| `note-trailing-space` | F15 | White space at the end of a note: a no-break and an ideographic space go, a vertical tab stays. |
 | `note-two-logbooks` | F15 | Two logbooks: the first one is used. |
 | `clock-in-full-entry` | F16 | A new drawer goes after planning line and property drawer. |
 | `clock-in-bare` | F16 | An entry without text. |

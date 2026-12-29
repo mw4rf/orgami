@@ -1,0 +1,6 @@
+* TODO Walk
+- State "WAIT"       from "TODO"       [2024-01-02 Tue 08:00]
+- Note taken on [2024-02-29 Thu 14:05] \\
+  Rain is forecast.
+
+Text

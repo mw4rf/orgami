@@ -3,6 +3,7 @@ package orgami.engine.operations;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.timestamp.DateStamp;
 
 /**
@@ -11,7 +12,7 @@ import orgami.orgcore.timestamp.DateStamp;
  */
 final class LogText {
   /** Under the text of the item, after the bullet. */
-  private static final String CONTINUED = "  ";
+  static final String CONTINUED = "  ";
 
   private LogText() {}
 
@@ -23,6 +24,11 @@ final class LogText {
   /** The record of a completion with a note (oracle {@code todo-done-log-note}). */
   static String closing(DateStamp now) {
     return "CLOSING NOTE " + now.format();
+  }
+
+  /** The record of a note that the user adds by itself (oracle {@code note-new}). */
+  static String note(DateStamp now) {
+    return "Note taken on " + now.format();
   }
 
   private static String padded(Optional<String> state) {
@@ -45,23 +51,30 @@ final class LogText {
   }
 
   /**
-   * Returns what Org keeps of a note: not the first lines if they start with a hash and a space,
-   * nor the white space at the end, nor one empty line at the start (oracle {@code
-   * note-comment-line}, {@code note-lines}, {@code todo-mark-note-lines}).
+   * Returns what Org keeps of a note: neither the blanks and empty lines at the start, nor the
+   * first lines if they start with a hash and a space, nor the white space at the end (oracle
+   * {@code note-leading-blanks}, {@code note-comment-line}, {@code note-hash-alone}, {@code
+   * note-trailing-space}).
    */
   private static List<String> noteLines(String note) {
     String text = note.replace("\r\n", "\n");
-    while (text.startsWith("# ") && text.indexOf('\n') >= 0) {
-      int next = text.indexOf('\n') + 1;
-      while (next < text.length() && " \t\n".indexOf(text.charAt(next)) >= 0) {
-        next++;
-      }
-      text = text.substring(next);
+    int start = textStart(text, 0);
+    while (text.startsWith("# ", start) && text.indexOf('\n', start) >= 0) {
+      start = textStart(text, text.indexOf('\n', start));
     }
-    text = text.stripTrailing();
-    if (text.isEmpty()) {
-      return List.of();
+    int end = text.length();
+    while (end > start && OrgCharacters.isWhitespace(text.charAt(end - 1))) {
+      end--;
     }
-    return List.of((text.startsWith("\n") ? text.substring(1) : text).split("\n", -1));
+    return start == end ? List.of() : List.of(text.substring(start, end).split("\n", -1));
+  }
+
+  private static int textStart(String text, int from) {
+    int at = from;
+    while (at < text.length()
+        && (OrgCharacters.isBlank(text.charAt(at)) || text.charAt(at) == '\n')) {
+      at++;
+    }
+    return at;
   }
 }

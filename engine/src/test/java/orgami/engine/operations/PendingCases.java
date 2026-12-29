@@ -1,7 +1,5 @@
 package orgami.engine.operations;
 
-import static java.util.Map.entry;
-
 import java.util.Map;
 import orgami.engine.operations.FeatureCases.Deviation;
 
@@ -12,8 +10,6 @@ import orgami.engine.operations.FeatureCases.Deviation;
 final class PendingCases {
   private PendingCases() {}
 
-  static final Map<String, Deviation> DEVIATIONS =
-      Map.ofEntries(
-          // F15
-          entry("note-drawer-like-line", Deviation.later()));
+  /** Empty: every feature whose cases are recorded has its operation. */
+  static final Map<String, Deviation> DEVIATIONS = Map.of();
 }

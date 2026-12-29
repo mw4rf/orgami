@@ -32,25 +32,6 @@ final class F05Cases implements FeatureCases {
         entry("schedule-change-double-spaces", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)),
         entry("schedule-change-text-between", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)),
         entry("schedule-remove-text-joined", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)),
-        // Emacs has a tab in the lines of the record; Logbook writes spaces at any depth. Goes away
-        // as soon as Logbook uses Metadata.margin.
-        entry(
-            "schedule-log-indented-deep",
-            writes(
-                """
-                ********* TODO Walk
-                          SCHEDULED: <2024-03-05 Tue>
-                          - Rescheduled from "[2024-03-01 Fri]" on [2024-02-29 Thu 14:05]
-                Text
-                """,
-                """
-                ********* TODO Walk
-                          SCHEDULED: <2024-03-05 Tue>
-                          :LOGBOOK:
-                          - Rescheduled from "[2024-03-01 Fri]" on [2024-02-29 Thu 14:05]
-                          :END:
-                Text
-                """)),
         entry(
             "schedule-remove-body",
             writes(

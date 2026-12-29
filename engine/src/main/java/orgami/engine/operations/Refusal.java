@@ -12,6 +12,13 @@ public enum Refusal {
   NOTE_NOT_EXPECTED,
   /** A line of the note would be read as a drawer, a keyword line or half a block. */
   NOTE_READ_AS_STRUCTURE,
+  /** The note has half of a character, which no file can hold. */
+  NOTE_NOT_ENCODABLE,
+  /**
+   * With the record above it, the text of the entry would be read otherwise: a line that closes or
+   * opens a drawer or a block alone would become a part of the record.
+   */
+  LOG_READ_DIFFERENTLY,
   /** There is a tab between the stars and the keyword, where Org wants spaces. */
   TAB_BEFORE_KEYWORD,
   /**
