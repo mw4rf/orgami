@@ -498,7 +498,7 @@ final class EntryActions {
     return available().and(writer.writtenProperty());
   }
 
-  /** Shows what the last write changed; two that went together are in one sheet. */
+  /** Shows what the last write changed; those that were asked for together are in one sheet. */
   void showLast() {
     writer.describeLast(found -> {
       List<ChangeSheet.Page> pages =

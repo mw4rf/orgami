@@ -130,6 +130,9 @@ public final class Writer {
     private final Consumer<List<Outcome>> done;
     private final List<Outcome> outcomes = new ArrayList<>();
 
+    /** Its writes, in the order in which they were made. */
+    private final List<UndoToken> written = new ArrayList<>();
+
     Batch(List<Change> changes, Target target, int history, Consumer<List<Outcome>> done) {
       this.changes.addAll(changes);
       this.target = target;
@@ -186,7 +189,10 @@ public final class Writer {
   private final Deque<Step> undo = new ArrayDeque<>();
   private final Deque<Step> redo = new ArrayDeque<>();
 
-  /** The last write of all, an undo included; both of them if two went together. */
+  /**
+   * The last write of all, an undo included; with those that were asked for together with it, in
+   * their order.
+   */
   private List<UndoToken> last = List.of();
 
   /** Counts the folders: a write in one is no step of the next. */
@@ -490,7 +496,8 @@ public final class Writer {
   }
 
   /**
-   * Says what the last write changed, or the last two if they went together, in their order.
+   * Says what the last write changed, and those that were asked for together with it, in their
+   * order.
    *
    * @param answer receives those that are still on record
    */
@@ -1024,6 +1031,12 @@ public final class Writer {
                 .thenAccept(result ->
                     host.post(() -> {
                       record(operation.name(), result, batch.history);
+                      token(result)
+                          .filter(_ -> batch.history == history)
+                          .ifPresent(token -> {
+                            batch.written.add(token);
+                            last = List.copyOf(batch.written);
+                          });
                       if (result instanceof Written written) {
                         follow(batch, written.snapshot());
                       }

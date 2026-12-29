@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,7 +12,6 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -23,7 +21,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -467,26 +464,8 @@ class SafetyStatesTest {
             .toList());
   }
 
-  /** Every file and folder of the user and of the application, with its content and its time. */
-  private Map<Path, String> disk() {
-    Map<Path, String> found = new TreeMap<>();
-    try (Stream<Path> paths = Files.walk(directory)) {
-      for (Path path : paths.toList()) {
-        found.put(
-            path,
-            Files.getLastModifiedTime(path)
-                + (Files.isRegularFile(path)
-                    ? " " + Arrays.hashCode(Files.readAllBytes(path))
-                    : ""));
-      }
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-    return found;
-  }
-
   private void assertUnchanged(Map<Path, String> before) {
-    Map<Path, String> now = disk();
+    Map<Path, String> now = files.disk();
     assertEquals(
         List.of(),
         Stream.concat(before.keySet().stream(), now.keySet().stream())
@@ -516,7 +495,7 @@ class SafetyStatesTest {
     showBackups();
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitNo(BackupSheet.class);
-    Map<Path, String> before = disk();
+    Map<Path, String> before = files.disk();
     assertTrue(before.keySet().stream().anyMatch(path -> path.toString().contains("journal")));
     assertTrue(before.keySet().stream().anyMatch(path -> path.toString().contains("backups")));
 
@@ -747,7 +726,7 @@ class SafetyStatesTest {
     awaitNo(BackupSheet.class);
     change("safety.dry_run = true", state -> state.preferences().safety().dryRun());
     BackupSheet dry = showBackups();
-    Map<Path, String> before = disk();
+    Map<Path, String> before = files.disk();
     chooseOldest(dry);
     press("backups.restore");
     awaitText(messages.text("write.dry-run.title"));

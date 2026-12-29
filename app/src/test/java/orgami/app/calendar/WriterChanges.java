@@ -13,6 +13,7 @@ import orgami.app.write.Change;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
+import orgami.store.Preview;
 import orgami.store.WriteResult;
 
 /** What the window will give a calendar: the writer of the session, and its words. */
@@ -56,6 +57,8 @@ final class WriterChanges implements DateChanges {
       case Outcome.Finished finished when finished.result() instanceof WriteResult.NoChange _ ->
           new Result.Nothing();
       case Outcome.GivenUp _ -> new Result.Nothing();
+      // The window shows what the change would do.
+      case Outcome.Rehearsed(_, _, Preview.Change _) -> new Result.Nothing();
       default -> new Result.Refused(banners.of(outcome).map(Banner::text).orElseThrow());
     };
   }

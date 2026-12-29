@@ -12,10 +12,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -129,6 +131,24 @@ public final class TestWorkspace implements AutoCloseable {
       throw new IllegalArgumentException("not there once");
     }
     write(file, text.replace(before, after).getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** Every file and folder of the user and of the application, with its content and its time. */
+  public Map<Path, String> disk() {
+    Map<Path, String> found = new TreeMap<>();
+    try (Stream<Path> paths = Files.walk(directory)) {
+      for (Path path : paths.toList()) {
+        found.put(
+            path,
+            Files.getLastModifiedTime(path)
+                + (Files.isRegularFile(path)
+                    ? " " + Arrays.hashCode(Files.readAllBytes(path))
+                    : ""));
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return found;
   }
 
   public Path preferencesFile() {

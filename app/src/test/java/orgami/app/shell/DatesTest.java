@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -35,6 +36,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
+import javafx.scene.text.Text;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +50,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.DateTimePopover;
 import orgami.app.controls.NoteSheet;
@@ -72,12 +75,14 @@ import orgami.engine.operations.SetDate;
 import orgami.engine.operations.SetWarning;
 import orgami.engine.operations.When;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.Delay;
 import orgami.orgcore.timestamp.Interval;
 import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.timestamp.Repeater;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.WritePolicy;
 
 /** Dates changed in the popover, down to the bytes of the files (plan/FIDELITY.md F05 to F07). */
 @ExtendWith(HeadlessFx.class)
@@ -903,6 +908,277 @@ class DatesTest {
     HeadlessFx.type(KeyCode.ESCAPE);
     capture(sheet);
     awaitFile("* Plan\n** TODO Beans\nDEADLINE: <2024-03-03 Sun>\n** TODO A\n");
+  }
+
+  // --- With the safety states -------------------------------------------------------
+
+  private static final String DATED =
+      "* TODO A\nSCHEDULED: <2024-03-01 Fri>\n* TODO B\nSeen <2024-02-29 Thu 09:00>\n* TODO C\n";
+  private static final List<String> ADDED = List.of("+SCHEDULED: <2024-03-05 Tue>");
+
+  /** From where a date is changed or removed, and the lines that go and come. */
+  private enum From {
+    LIST("-SCHEDULED: <2024-03-01 Fri>", "+SCHEDULED: <2024-03-05 Tue>"),
+    INSPECTOR("-SCHEDULED: <2024-03-01 Fri>", "+SCHEDULED: <2024-03-05 Tue>"),
+    TEXT("-Seen <2024-02-29 Thu 09:00>", "+Seen <2024-03-05 Tue 09:00>"),
+    REMOVAL("-SCHEDULED: <2024-03-01 Fri>"),
+    REMOVAL_COMMAND("-SCHEDULED: <2024-03-01 Fri>");
+
+    private final List<String> lines;
+
+    From(String... lines) {
+      this.lines = List.of(lines);
+    }
+
+    /** Returns {@link #DATED} once it is done. */
+    private String done() {
+      String before = lines.getFirst().substring(1) + "\n";
+      return DATED.replace(before, lines.size() == 1 ? "" : lines.getLast().substring(1) + "\n");
+    }
+  }
+
+  private Node dateLabelOf(String title) {
+    return fx(() ->
+        list().lookupAll(".entry-row").stream()
+            .filter(row ->
+                row.isVisible()
+                    && all(row)
+                        .anyMatch(node ->
+                            node instanceof Label label && title.equals(label.getText())
+                                || node instanceof Text text && title.equals(text.getText())))
+            .flatMap(DatesTest::all)
+            .filter(node -> node.getStyleClass().contains("date-label") && node.isVisible())
+            .findFirst()
+            .orElseThrow());
+  }
+
+  /** Returns what is on the disk once the folder is open for writing, which makes files too. */
+  private Map<Path, String> diskWhenOpen() {
+    AtomicBoolean open = new AtomicBoolean();
+    HeadlessFx.run(() -> session.writer().backups(file, _ -> open.set(true), _ -> open.set(true)));
+    HeadlessFx.waitUntil("open", open::get);
+    return files.disk();
+  }
+
+  /** Does everything but the last press. */
+  private void decide(From from) {
+    if (from == From.REMOVAL_COMMAND) {
+      return;
+    }
+    switch (from) {
+      case INSPECTOR ->
+          HeadlessFx.click(
+              fx(() -> workbench.inspector().dateField(PlanningKeyword.SCHEDULED).orElseThrow()));
+      case TEXT -> {
+        chooseInSidebar("Today");
+        HeadlessFx.click(dateLabelOf("B"));
+      }
+      default -> run(CommandId.SCHEDULE);
+    }
+    awaitPopover();
+    if (from != From.REMOVAL) {
+      gestures(from == From.TEXT ? "type=2024-03-05 9:00" : "type=2024-03-05");
+      HeadlessFx.awaitLayout(scene);
+    }
+  }
+
+  private void confirm(From from) {
+    switch (from) {
+      case REMOVAL_COMMAND -> run(CommandId.REMOVE_SCHEDULED);
+      case REMOVAL -> HeadlessFx.run(button("popover.date.remove")::fire);
+      default -> HeadlessFx.run(button("popover.date.set")::fire);
+    }
+  }
+
+  private void scheduleAll() {
+    selectAll();
+    decide(From.LIST);
+    confirm(From.LIST);
+  }
+
+  private Optional<ChangeSheet> changeSheet() {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(ChangeSheet.class::isInstance)
+            .map(ChangeSheet.class::cast)
+            .findFirst());
+  }
+
+  private ChangeSheet awaitChanges(int pages) {
+    HeadlessFx.waitUntil(
+        "changes", () -> changeSheet().filter(sheet -> sheet.pages().size() >= pages).isPresent());
+    HeadlessFx.awaitLayout(scene);
+    return changeSheet().orElseThrow();
+  }
+
+  private void closeChanges() {
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("closed", () -> changeSheet().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private static List<String> abouts(ChangeSheet sheet) {
+    return fx(() -> sheet.pages().stream().map(ChangeSheet.Page::about).toList());
+  }
+
+  /** The lines that go and come, for each page. */
+  private static List<List<String>> changed(ChangeSheet sheet) {
+    return fx(() ->
+        sheet.pages().stream()
+            .map(page ->
+                page.diff().orElseThrow().lines().stream()
+                    .filter(line -> line.kind() != LineDiff.Kind.KEPT)
+                    .map(line ->
+                        (line.kind() == LineDiff.Kind.ADDED ? "+" : "-") + line.text().strip())
+                    .toList())
+            .toList());
+  }
+
+  private Banner awaitRefusal() {
+    HeadlessFx.waitUntil("banner", () -> !window.banners().banners().isEmpty());
+    Banner banner = fx(() -> window.banners().banners().getFirst());
+    assertEquals(Banner.Tone.REFUSAL, banner.tone());
+    return banner;
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aDryRunOfADateShowsTheDifferenceAndWritesNothing(From from) {
+    open(DATED, "safety.dry_run = true");
+    select("A");
+    Map<Path, String> before = diskWhenOpen();
+    decide(from);
+    confirm(from);
+    ChangeSheet sheet = awaitChanges(1);
+    assertEquals(List.of(from.lines), changed(sheet));
+    assertTrue(popover().isEmpty());
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+    assertEquals(before, files.disk());
+    closeChanges();
+    assertTrue(fx(() -> window.commands().get(CommandId.UNDO).disabled().get()));
+    assertTrue(fx(() -> window.commands().get(CommandId.SHOW_LAST_CHANGE).disabled().get()));
+    // The popover is there for the next wish.
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+  }
+
+  @Test
+  void aDryRunOfTheDateOfSeveralEntriesHasAPageForEach() {
+    open(DATED, "safety.dry_run = true");
+    Map<Path, String> before = diskWhenOpen();
+    scheduleAll();
+    ChangeSheet sheet = awaitChanges(3);
+    assertEquals(List.of(From.LIST.lines, ADDED, ADDED), changed(sheet));
+    assertTrue(
+        fx(() ->
+            all(sheet)
+                .anyMatch(node ->
+                    node instanceof Label label && "Change 1 of 3".equals(label.getText()))));
+    Snapshots.save("dates-dry-run", scene);
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+    assertEquals(before, files.disk());
+  }
+
+  /** What Emacs has not saved is not written over, unless the user says so. */
+  @ParameterizedTest
+  @EnumSource
+  void aDateThatThePolicyRefusesCanBeWrittenAnyway(From from) {
+    files.policy =
+        _ ->
+            (_, _) ->
+                new WritePolicy.Answer.Refuse(new WritePolicy.Reason("emacs.locked", "/x/.#a.org"));
+    open(DATED, "");
+    select("A");
+    decide(from);
+    confirm(from);
+    Banner banner = awaitRefusal();
+    assertEquals(messages.text("policy.emacs.locked", "/x/.#a.org"), banner.text());
+    assertEquals(DATED, files.read(file));
+    HeadlessFx.run(banner.actions().getFirst().run());
+    awaitFile(from.done());
+    HeadlessFx.waitUntil(
+        "no refusal",
+        () ->
+            window.banners().banners().stream()
+                .noneMatch(one -> one.tone() == Banner.Tone.REFUSAL));
+  }
+
+  /** Another program writes the entry while the popover is open. */
+  @ParameterizedTest
+  @EnumSource
+  void aDateOfAnEntryThatHasChangedIsRefusedAndCanBeSetAgain(From from) {
+    open(DATED, "");
+    select("A");
+    decide(from);
+    String next = from == From.TEXT ? "* TODO C" : "* TODO B";
+    files.edit(file, next, "Foreign\n" + next);
+    String foreign = files.read(file);
+    confirm(from);
+    Banner banner = awaitRefusal();
+    assertEquals(messages.text("operation.entry-content-changed"), banner.text());
+    assertEquals(List.of(), banner.actions());
+    assertEquals(foreign, files.read(file));
+
+    // The window has followed the file by now, and the same wish is possible.
+    HeadlessFx.awaitLayout(scene);
+    decide(from);
+    confirm(from);
+    awaitFile(from.done().replace(next, "Foreign\n" + next));
+  }
+
+  /** There is one write for each entry, and all of them are the last change. */
+  @Test
+  void theLastChangeIsTheDateOfEveryEntryInOrder() {
+    Path other = files.write("b.org", "* TODO D\n");
+    open(DATED, "");
+    scheduleAll();
+    HeadlessFx.waitUntil(
+        "both files", () -> files.read(other).equals("* TODO D\nSCHEDULED: <2024-03-05 Tue>\n"));
+    HeadlessFx.waitUntil(
+        "all told",
+        () ->
+            list().listProperty().get().items().stream()
+                    .filter(EntryRow.class::isInstance)
+                    .map(EntryRow.class::cast)
+                    .filter(row -> row.entry().entry().planning().isPresent())
+                    .count()
+                == 4);
+    run(CommandId.SHOW_LAST_CHANGE);
+    ChangeSheet sheet = awaitChanges(4);
+    String about = ": change of a date";
+    assertEquals(
+        List.of("a.org" + about, "a.org" + about, "a.org" + about, "b.org" + about), abouts(sheet));
+    assertEquals(List.of(From.LIST.lines, ADDED, ADDED, ADDED), changed(sheet));
+    closeChanges();
+
+    // An undo is of one write, which is then the last change.
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(other).equals("* TODO D\n"));
+    HeadlessFx.waitUntil("redo", () -> !window.commands().get(CommandId.REDO).disabled().get());
+    run(CommandId.SHOW_LAST_CHANGE);
+    assertEquals(List.of("b.org: undo"), abouts(awaitChanges(1)));
+  }
+
+  @Test
+  void aDryRunOfACaptureWithAPickedDateSaysSoInItsSheet() {
+    open(PLAN, "safety.dry_run = true\n" + TEMPLATE);
+    CaptureSheet sheet = startCapture("Beans");
+    Map<Path, String> before = diskWhenOpen();
+    openPicker();
+    gestures("type=2024-03-05 9:30");
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitAdded(sheet, "SCHEDULED: <2024-03-05 Tue 09:30>", true);
+    HeadlessFx.run(sheet.title()::requestFocus);
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("the text", () -> !sheet.problem().isEmpty());
+    assertEquals(
+        "Dry run: nothing was written\nIn a.org, lines added: 2, lines removed: 0.",
+        fx(sheet::problem));
+    assertEquals("2024-03-05 09:30", fx(() -> sheet.date(PlanningKeyword.SCHEDULED).getText()));
+    assertTrue(changeSheet().isEmpty());
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+    assertEquals(before, files.disk());
   }
 
   // --- Nothing of the operations is left out --------------------------------------

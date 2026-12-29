@@ -630,6 +630,8 @@ class ClockActionsTest {
         "* A\nCLOCK: [2024-02-29 Thu 13:00]--[2024-02-29 Thu 14:05] =>  1:05\n", files.read(file));
     assertEquals("* C\n", files.read(other));
     awaitState(ClockState.None.class);
+    // Only what was written is the last change.
+    assertEquals(List.of("a.org: stop of a clock"), lastChange());
     run(CommandId.UNDO);
     awaitFile(file, before);
 
@@ -726,6 +728,7 @@ class ClockActionsTest {
     assertTrue(banner.text().contains("b.org"), banner.text());
     assertEquals("* D\n", files.read(other));
     assertEquals(0, running());
+    assertEquals(List.of("b.org: undo"), lastChange());
     held.set("nothing");
     HeadlessFx.waitUntil(
         "the rest",
