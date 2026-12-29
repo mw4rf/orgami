@@ -91,6 +91,12 @@
     -fx-background-color: -og-tint, -og-selected;
 }
 
+.diff-list:focus-visible .diff-line:filled:focused {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 1px;
+    -fx-padding: 0 7px 0 7px;
+}
+
 .diff-line .label {
     -fx-font-family: "Menlo", "monospace";
     -fx-font-size: 0.846em;
