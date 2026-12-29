@@ -1,0 +1,192 @@
+/*
+ * The calendar views, over orgami.css, whose tokens and scales they use. No colour is written here.
+ */
+
+.time-grid {
+    -og-hour-height: 4.308em;
+    -og-lane-height: 1.692em;
+    -fx-background-color: -og-surface;
+}
+
+.compact .time-grid {
+    -og-hour-height: 3.077em;
+    -og-lane-height: 1.538em;
+}
+
+/* ---- Frame ------------------------------------------------------------------------------- */
+
+.today-column {
+    -fx-background-color: -og-accent;
+    -fx-opacity: 0.05;
+}
+
+.day-line, .hour-line, .lanes-line {
+    -fx-background-color: -og-line;
+}
+
+/* Without a colour of its own, so that the lines and the column of today show through */
+.outside-hours {
+    -fx-background-color: -og-text;
+    -fx-opacity: 0.03;
+}
+
+.hour-name, .lane-name {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.day-heading-text {
+    -fx-text-fill: -og-text-secondary;
+    -fx-background-radius: 6px;
+    -fx-padding: 2px 6px 3px 6px;
+}
+
+.day-heading:today > .day-heading-text {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+}
+
+.day-heading:cursor > .day-heading-text {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.time-grid:focused .day-heading:cursor > .day-heading-text {
+    -fx-background-color: -og-selected;
+}
+
+.time-grid:focus-visible .day-heading:cursor > .day-heading-text {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.now-line {
+    -fx-background-color: -og-red;
+}
+
+.now-dot {
+    -fx-background-color: -og-red;
+    -fx-background-radius: 999px;
+}
+
+/* ---- Entries ----------------------------------------------------------------------------- */
+
+.entry-chip {
+    -fx-background-color: -og-surface;
+    -fx-background-radius: 5px;
+}
+
+.chip-background {
+    -fx-background-color: -og-tint;
+    -fx-background-radius: 5px;
+    -fx-opacity: 0.16;
+}
+
+.entry-chip:hover > .chip-background {
+    -fx-opacity: 0.24;
+}
+
+.chip-bar, .chip-arrow {
+    -fx-background-color: -og-tint;
+}
+
+.chip-title {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text;
+    -fx-line-spacing: -1px;
+}
+
+.chip-time {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.chip-keyword {
+    -fx-font-size: 0.769em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-tint;
+}
+
+/* A frame in place of a surface: it is a limit, and takes no time */
+.entry-chip:deadline {
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.entry-chip:deadline > .chip-background {
+    -fx-opacity: 0;
+}
+
+.entry-chip:deadline:hover > .chip-background {
+    -fx-opacity: 0.12;
+}
+
+.entry-chip:done > .chip-background {
+    -fx-opacity: 0.07;
+}
+
+.entry-chip:done > .chip-title, .entry-chip:done > .chip-time {
+    -fx-text-fill: -og-text-faint;
+}
+
+/* What goes on over midnight is cut there */
+.entry-chip:continues-before, .entry-chip:continues-before > .chip-background {
+    -fx-background-radius: 0 0 5px 5px;
+}
+
+.entry-chip:continues-after, .entry-chip:continues-after > .chip-background {
+    -fx-background-radius: 5px 5px 0 0;
+}
+
+.entry-chip:continues-before:continues-after,
+.entry-chip:continues-before:continues-after > .chip-background,
+.entry-chip:narrow, .entry-chip:narrow > .chip-background {
+    -fx-background-radius: 0;
+}
+
+.chip-arrow-before {
+    -fx-shape: "M0 4L4 0L8 4z";
+}
+
+.chip-arrow-after {
+    -fx-shape: "M0 0L4 4L8 0z";
+}
+
+.entry-chip:selected > .chip-background, .entry-chip:selected:deadline > .chip-background {
+    -fx-opacity: 0.32;
+}
+
+.time-grid:focused .entry-chip:selected {
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.time-grid:focus-visible .entry-chip:selected {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+}
+
+.more-mark {
+    -fx-background-color: -og-chip;
+    -fx-background-radius: 5px;
+    -fx-cursor: hand;
+}
+
+.more-mark:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
+.more-text {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-alignment: center;
+}
+
+.time-grid:focused .more-mark:selected {
+    -fx-background-color: -og-selected;
+}
+
+.time-grid:focus-visible .more-mark:selected {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: -1px, 1px;
+}

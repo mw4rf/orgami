@@ -1,0 +1,260 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.value.ObservableValue;
+import javafx.css.CssMetaData;
+import javafx.css.Styleable;
+import javafx.css.StyleableProperty;
+import javafx.css.StyleablePropertyFactory;
+import javafx.scene.AccessibleRole;
+import javafx.scene.control.Control;
+import javafx.scene.control.Skin;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.model.EntryMatches;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.RowIntent;
+
+/**
+ * One to seven days side by side (plan/UI.md §5): the hours, and above them a lane for whole days
+ * and one for deadlines. It shows a {@link TimeGridModel}, remembers where the user is, and hands
+ * what the user asks for to a {@link RowIntent.Handler}; it changes nothing by itself.
+ *
+ * <p>Keys: Left and Right go from day to day, Up and Down through the entries of the day, Home and
+ * End to its first and last one, with Command to the first and last day; Page Up and Down scroll;
+ * Enter opens an entry, or the list of those behind a "+N"; {@code +} and {@code -} change the
+ * height of the hours, {@code 0} restores it, with Command or without.
+ *
+ * <p>The heights come from the stylesheet: {@code -og-hour-height}, {@code -og-lane-height}.
+ */
+public final class TimeGridView extends Control {
+  /** Limits of {@link #zoomProperty}. */
+  public static final double MIN_ZOOM = 0.5;
+
+  public static final double MAX_ZOOM = 4;
+
+  private static final double ZOOM_STEP = 1.25;
+
+  private static final StyleablePropertyFactory<TimeGridView> FACTORY =
+      new StyleablePropertyFactory<>(Control.getClassCssMetaData());
+
+  private final Messages messages;
+  private final Supplier<LocalDateTime> clock;
+  private final ReadOnlyObjectWrapper<TimeGridModel> model =
+      new ReadOnlyObjectWrapper<>(this, "model", TimeGridModel.EMPTY);
+  private final ReadOnlyObjectWrapper<LocalDateTime> now;
+  private final ReadOnlyObjectWrapper<GridCursor> cursor =
+      new ReadOnlyObjectWrapper<>(this, "selection", GridCursor.NONE);
+  private final DoubleProperty zoom =
+      new SimpleDoubleProperty(this, "zoom", 1) {
+        @Override
+        public void set(double value) {
+          super.set(Math.clamp(value, MIN_ZOOM, MAX_ZOOM));
+        }
+      };
+  private final StyleableProperty<Number> hourHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "hourHeight", "-og-hour-height", view -> view.hourHeight, 56);
+  private final StyleableProperty<Number> laneHeight =
+      FACTORY.createStyleableNumberProperty(
+          this, "laneHeight", "-og-lane-height", view -> view.laneHeight, 22);
+  private RowIntent.Handler handler = intent -> {};
+  private boolean following;
+
+  /**
+   * @param clock gives the local time of the "now" line; asked when the view is shown, then every
+   *     minute
+   */
+  public TimeGridView(Messages messages, Supplier<LocalDateTime> clock) {
+    this.messages = messages;
+    this.clock = clock;
+    this.now = new ReadOnlyObjectWrapper<>(this, "now", clock.get());
+    getStyleClass().add("time-grid");
+    setAccessibleRole(AccessibleRole.LIST_VIEW);
+    setAccessibleHelp(messages.text("calendar.grid.help"));
+    setFocusTraversable(true);
+    describe();
+    // Density and text size may change while the grid is shown.
+    ((ObservableValue<?>) hourHeight).addListener((_, _, _) -> requestLayout());
+    ((ObservableValue<?>) laneHeight).addListener((_, _, _) -> requestLayout());
+  }
+
+  /** Shows days that are ready, made from the same files as those they replace. */
+  public void show(TimeGridModel value) {
+    show(value, EntryMatches.SAME_FILES);
+  }
+
+  /**
+   * Shows days that are ready. The hours in sight and the zoom stay, and so does the selected entry
+   * if it is still there.
+   *
+   * @param matches says what the entries shown so far are in the new model
+   */
+  public void show(TimeGridModel value, EntryMatches matches) {
+    GridCursor moved = moved(cursor.get(), value, matches);
+    updateNow();
+    model.set(value);
+    follow(moved);
+    describe();
+  }
+
+  /** The same day and entry, else the entry on another day, else the day alone. */
+  private static GridCursor moved(GridCursor before, TimeGridModel after, EntryMatches matches) {
+    Optional<GridDay> sameDay =
+        before
+            .day()
+            .flatMap(
+                day -> after.days().stream().filter(shown -> shown.date().equals(day)).findFirst());
+    Optional<GridCursor> found =
+        before
+            .item()
+            .flatMap(item ->
+                matches
+                    .now(item.row().entry())
+                    .flatMap(entry ->
+                        Stream.concat(sameDay.stream(), after.days().stream())
+                            .flatMap(day -> find(day, row -> row.entry() == entry, item).stream())
+                            .findFirst()));
+    return found.or(() -> sameDay.map(day -> GridCursor.on(day.date()))).orElse(GridCursor.NONE);
+  }
+
+  /** Finds an item on a day, one that is there for the same reason if there are several. */
+  private static Optional<GridCursor> find(
+      GridDay day, Predicate<EntryRow> condition, GridItem like) {
+    List<GridItem> found = items(day).filter(item -> condition.test(item.row())).toList();
+    return found.stream()
+        .filter(item -> like != null && item.reason().kind() == like.reason().kind())
+        .findFirst()
+        .or(() -> found.stream().findFirst())
+        .map(item -> GridCursor.on(day.date(), item));
+  }
+
+  private static Stream<GridItem> items(GridDay day) {
+    return Stream.of(
+            day.allDay().stream(),
+            day.deadlines().stream(),
+            day.timed().stream().map(occurrence -> occurrence.key()))
+        .flatMap(items -> items);
+  }
+
+  public ReadOnlyObjectProperty<TimeGridModel> modelProperty() {
+    return model.getReadOnlyProperty();
+  }
+
+  /** Where the user is. */
+  public ReadOnlyObjectProperty<GridCursor> selectionProperty() {
+    return cursor.getReadOnlyProperty();
+  }
+
+  void moveTo(GridCursor value) {
+    cursor.set(value);
+  }
+
+  /** Changes the cursor because what is shown has changed, and not because the user moves it. */
+  void follow(GridCursor value) {
+    following = true;
+    cursor.set(value);
+    following = false;
+  }
+
+  boolean isFollowing() {
+    return following;
+  }
+
+  /** Selects the first entry that a condition accepts and brings it into view. */
+  public boolean select(Predicate<EntryRow> condition) {
+    Optional<GridCursor> found =
+        model.get().days().stream().flatMap(day -> find(day, condition, null).stream()).findFirst();
+    found.ifPresent(cursor::set);
+    return found.isPresent();
+  }
+
+  /** Goes to a day, without an entry. Does nothing if it is not shown. */
+  public void goTo(LocalDate day) {
+    if (model.get().days().stream().anyMatch(shown -> shown.date().equals(day))) {
+      cursor.set(GridCursor.on(day));
+    }
+  }
+
+  /** How many times higher than usual the hours are, within the limits. */
+  public DoubleProperty zoomProperty() {
+    return zoom;
+  }
+
+  public void zoomIn() {
+    zoom.set(zoom.get() * ZOOM_STEP);
+  }
+
+  public void zoomOut() {
+    zoom.set(zoom.get() / ZOOM_STEP);
+  }
+
+  public void resetZoom() {
+    zoom.set(1);
+  }
+
+  /** Asks the clock again. */
+  public void updateNow() {
+    now.set(clock.get());
+  }
+
+  ReadOnlyObjectProperty<LocalDateTime> nowProperty() {
+    return now.getReadOnlyProperty();
+  }
+
+  public void setHandler(RowIntent.Handler handler) {
+    this.handler = handler;
+  }
+
+  void emit(RowIntent intent) {
+    handler.handle(intent);
+  }
+
+  Messages messages() {
+    return messages;
+  }
+
+  private void describe() {
+    List<GridDay> days = model.get().days();
+    DateWords words = new DateWords(messages, model.get().today());
+    setAccessibleText(
+        switch (days.size()) {
+          case 0 -> messages.text("calendar.grid.name.empty");
+          case 1 -> messages.text("calendar.grid.name.day", words.full(days.getFirst().date()));
+          default ->
+              messages.text(
+                  "calendar.grid.name",
+                  words.full(days.getFirst().date()),
+                  words.full(days.getLast().date()));
+        });
+  }
+
+  /** Whole pixels, so that lines stay sharp. */
+  double hourHeight() {
+    return Math.max(1, Math.round(hourHeight.getValue().doubleValue() * zoom.get()));
+  }
+
+  double laneHeight() {
+    return Math.round(laneHeight.getValue().doubleValue());
+  }
+
+  @Override
+  protected Skin<?> createDefaultSkin() {
+    return new TimeGridSkin(this);
+  }
+
+  @Override
+  protected List<CssMetaData<? extends Styleable, ?>> getControlCssMetaData() {
+    return FACTORY.getCssMetaData();
+  }
+}

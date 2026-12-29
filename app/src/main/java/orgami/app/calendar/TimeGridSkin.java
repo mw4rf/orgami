@@ -1,0 +1,1043 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.geometry.Orientation;
+import javafx.geometry.Side;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollBar;
+import javafx.scene.control.SkinBase;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.shape.Rectangle;
+import orgami.app.calendar.DayArrangement.Lane;
+import orgami.app.calendar.DayArrangement.Place;
+import orgami.app.calendar.DayArrangement.Stop;
+import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.LayoutLimits;
+import orgami.app.calendar.layout.Overflow;
+import orgami.app.calendar.layout.Placement;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.model.RowIntent;
+import orgami.orgcore.timestamp.ClockTime;
+
+/**
+ * Draws a {@link TimeGridView} with one node for each entry in sight.
+ *
+ * <p>As in the prototype (plan/ARCHITECTURE.md §8), a chip that leaves the viewport is hidden and
+ * serves the next one that comes in, and is never removed; scrolling moves one node, on which the
+ * chips are. Changes are collected and applied once per pulse, before the CSS pass, however many
+ * events arrived since the last one. Only a change of size is found out later, during the layout.
+ */
+final class TimeGridSkin extends SkinBase<TimeGridView> {
+  /** What has to be drawn again. */
+  private enum Change {
+    /** The days or their sizes: everything. */
+    ARRANGEMENT,
+    SCROLL,
+    CURSOR,
+    NOW
+  }
+
+  /** What a node is for: an entry on one of the days. */
+  private record Spot(int day, GridItem item) {}
+
+  /** Lines of a lane, the one of "+N" included. */
+  private static final int LANE_LINES = 4;
+
+  private static final int MOST_COLUMNS = 8;
+  private static final double CHIP_GAP = 2;
+  private static final double NOW_DOT = 9;
+  private static final double MIN_THUMB = 32;
+
+  /** Of a title in the list of what is hidden: a menu is as wide as its longest line. */
+  private static final int MENU_TITLE = 60;
+
+  private final Messages messages;
+  private final Runnable beforePulse = this::pulse;
+  private final Set<Change> changes = EnumSet.noneOf(Change.class);
+
+  // Behind everything, over the whole height: the columns of the days.
+  private final Region todayColumn = part("today-column");
+  private final List<Region> dayLines = new ArrayList<>();
+  private final Pane headings = new Pane();
+  private final List<DayHeading> dayHeadings = new ArrayList<>();
+
+  /** Transparent, not hidden, so that JavaFX styles it: it gives the size of the text. */
+  private final Label ruler = new Label();
+
+  private final Label allDayName = new Label();
+  private final Label deadlinesName = new Label();
+  private final Pane lanes = new Pane();
+  private final Region lanesLine = part("lanes-line");
+
+  private final Pane viewport = new Pane();
+  private final Rectangle clip = new Rectangle();
+
+  /** The 24 hours, moved up by what is scrolled. */
+  private final Pane hours = new Pane();
+
+  private final Region early = part("outside-hours");
+  private final Region late = part("outside-hours");
+  private final List<Region> hourLines = new ArrayList<>();
+  private final List<Label> hourNames = new ArrayList<>();
+  private final Region nowLine = part("now-line");
+  private final Region nowDot = part("now-dot");
+  private final ScrollBar scrollBar = new ScrollBar();
+  private final ContextMenu menu = new ContextMenu();
+
+  private final Pool chips;
+  private final Pool laneChips;
+
+  private TimeGridModel model = TimeGridModel.EMPTY;
+  private List<DayArrangement> arrangements = List.of();
+  private GridGeometry geometry = new GridGeometry(0, 1, 1, 1);
+
+  /** For each entry of each day, the place of its chip or of its "+N" among all of them. */
+  private final Map<Spot, Integer> positions = new HashMap<>();
+
+  private int count;
+
+  // The sizes that the arrangement was made for.
+  private double width;
+  private double height;
+  private double em;
+  private double hourHeight;
+  private double laneHeight;
+
+  private double headingHeight;
+  private double gutter;
+  private double top;
+  private double viewHeight;
+
+  /** Whether the grid has been scrolled to its first hour. */
+  private boolean opened;
+
+  /** Whether the cursor has to be brought into view at the next pulse. */
+  private boolean follow;
+
+  private Scene listened;
+  private boolean ticking;
+  private int bindings;
+
+  TimeGridSkin(TimeGridView view) {
+    super(view);
+    messages = view.messages();
+    chips = new Pool(hours);
+    laneChips = new Pool(lanes);
+    headings.getStyleClass().add("grid-headings");
+    lanes.getStyleClass().add("grid-lanes");
+    viewport.getStyleClass().add("grid-viewport");
+    viewport.setClip(clip);
+    viewport.getChildren().add(hours);
+    hours.setManaged(false);
+    allDayName.setText(messages.text("calendar.all-day"));
+    deadlinesName.setText(messages.text("calendar.deadlines"));
+    for (Label name : List.of(allDayName, deadlinesName)) {
+      name.getStyleClass().add("lane-name");
+      name.setManaged(false);
+      lanes.getChildren().add(name);
+    }
+    ruler.setOpacity(0);
+    ruler.setManaged(false);
+    lanes.getChildren().add(ruler);
+    makeHours();
+    scrollBar.setOrientation(Orientation.VERTICAL);
+    scrollBar.setFocusTraversable(false);
+    getChildren().setAll(todayColumn, headings, lanes, lanesLine, viewport, scrollBar);
+
+    registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(view.zoomProperty(), _ -> changed(Change.ARRANGEMENT));
+    registerChangeListener(view.nowProperty(), _ -> changed(Change.NOW));
+    registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
+    registerChangeListener(scrollBar.valueProperty(), _ -> changed(Change.SCROLL));
+    registerChangeListener(view.sceneProperty(), _ -> sceneChanged());
+
+    view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
+    view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
+    view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
+    view.addEventHandler(KeyEvent.KEY_TYPED, this::keyTyped);
+    sceneChanged();
+    modelChanged();
+  }
+
+  @Override
+  public void dispose() {
+    if (listened != null) {
+      listened.removePreLayoutPulseListener(beforePulse);
+      listened = null;
+    }
+    super.dispose();
+  }
+
+  private static Region part(String styleClass) {
+    Region region = new Region();
+    region.getStyleClass().add(styleClass);
+    region.setMouseTransparent(true);
+    region.setManaged(false);
+    return region;
+  }
+
+  private void makeHours() {
+    DateWords words = new DateWords(messages, LocalDate.EPOCH);
+    hours.getChildren().addAll(early, late);
+    for (int hour = 0; hour < 24; hour++) {
+      Region line = part("hour-line");
+      Label name = new Label(words.time(new ClockTime(hour, 0), Optional.empty()));
+      name.getStyleClass().add("hour-name");
+      name.setManaged(false);
+      name.setMouseTransparent(true);
+      hourLines.add(line);
+      hourNames.add(name);
+    }
+    // Nothing at midnight, where the grid starts anyway.
+    hourLines.getFirst().setVisible(false);
+    hourNames.getFirst().setVisible(false);
+    hours.getChildren().addAll(hourLines);
+    hours.getChildren().addAll(hourNames);
+    nowLine.setViewOrder(-1);
+    nowDot.setViewOrder(-1);
+    hours.getChildren().addAll(nowLine, nowDot);
+  }
+
+  // --- Pulses ----------------------------------------------------------------
+
+  private void sceneChanged() {
+    if (listened != null) {
+      listened.removePreLayoutPulseListener(beforePulse);
+    }
+    listened = getSkinnable().getScene();
+    if (listened != null) {
+      listened.addPreLayoutPulseListener(beforePulse);
+    }
+  }
+
+  /**
+   * Asks for the time now and at the next minute. Not with an animation: one that runs, even with
+   * nothing to do, keeps the pulses of JavaFX going. Each new time makes a pulse, which waits for
+   * the next one; so this ends when the grid is no longer in a window that is showing.
+   */
+  private void tick() {
+    ticking = true;
+    getSkinnable().updateNow();
+    LocalDateTime now = getSkinnable().nowProperty().get();
+    CompletableFuture.delayedExecutor(
+            60_000 - 1000L * now.getSecond() - now.getNano() / 1_000_000,
+            TimeUnit.MILLISECONDS,
+            Platform::runLater)
+        .execute(() -> {
+          ticking = false;
+          if (listened != null) {
+            changed(Change.NOW);
+          }
+        });
+  }
+
+  private void changed(Change change) {
+    changes.add(change);
+    Platform.requestNextPulse();
+  }
+
+  private void pulse() {
+    if (!ticking) {
+      tick();
+    }
+    if (height > 0 && !changes.isEmpty()) {
+      render(false);
+    }
+  }
+
+  @Override
+  protected void layoutChildren(double x, double y, double newWidth, double newHeight) {
+    double size = ruler.getFont().getSize();
+    if (width != newWidth
+        || height != newHeight
+        || em != size
+        || hourHeight != getSkinnable().hourHeight()
+        || laneHeight != getSkinnable().laneHeight()) {
+      width = newWidth;
+      height = newHeight;
+      em = size;
+      changes.add(Change.ARRANGEMENT);
+      render(true);
+    }
+  }
+
+  /**
+   * @param styled whether the CSS pass is over: the chips that get another text now would be drawn
+   *     once with the styles of the one before
+   */
+  private void render(boolean styled) {
+    Set<Change> current = EnumSet.copyOf(changes);
+    changes.clear();
+    if (current.contains(Change.ARRANGEMENT)) {
+      arrange();
+      placeFrame();
+      placeLanes(styled);
+    }
+    if (follow) {
+      follow = false;
+      bringCursorIntoView();
+      // The bar has just told of its new value; it is drawn here.
+      changes.remove(Change.SCROLL);
+      current.add(Change.SCROLL);
+    }
+    if (current.contains(Change.ARRANGEMENT) || current.contains(Change.SCROLL)) {
+      placeHours(styled);
+    }
+    if (current.contains(Change.ARRANGEMENT) || current.contains(Change.NOW)) {
+      placeNow();
+    }
+    markCursor();
+  }
+
+  // --- Drawing ---------------------------------------------------------------
+
+  /** Computes where everything is. The minute in the middle of the viewport stays there. */
+  private void arrange() {
+    double middle = opened ? (scrolled() + viewHeight / 2) / hourHeight * 60 : 0;
+    double before = hourHeight;
+    count = 0;
+    hourHeight = getSkinnable().hourHeight();
+    laneHeight = getSkinnable().laneHeight();
+
+    double name = 0;
+    for (Label label : List.of(allDayName, deadlinesName, hourNames.getLast())) {
+      name = Math.max(name, Math.ceil(label.prefWidth(-1)));
+    }
+    gutter = name + 14;
+    double barWidth = scrollBar.prefWidth(-1);
+    int days = Math.max(1, model.days().size());
+    geometry = new GridGeometry(gutter, Math.max(gutter + 1, width - barWidth), days, hourHeight);
+
+    int columns = (int) Math.clamp(geometry.width(0) / (3 * em), 1, MOST_COLUMNS);
+    // One line of text and the space around it.
+    double least = Math.ceil(1.36 * em) + 6;
+    int minimum = (int) Math.clamp(Math.ceil(least / hourHeight * 60), 1, DayPart.DAY_MINUTES);
+    LayoutLimits limits = new LayoutLimits(model.hours().defaultLength(), minimum, columns);
+    arrangements =
+        model.days().stream().map(day -> DayArrangement.of(day, limits, LANE_LINES)).toList();
+
+    headingHeight = Math.round(2.6 * em);
+    int allDay = lines(DayArrangement::allDay);
+    int deadlines = lines(DayArrangement::deadlines);
+    double lanesHeight = laneEnd(allDay) + laneEnd(deadlines);
+    top = headingHeight + lanesHeight + 1;
+    viewHeight = Math.max(0, height - top);
+    double overflow = Math.max(0, geometry.height() - viewHeight);
+    scrollBar.setMax(overflow);
+    scrollBar.setVisibleAmount(
+        viewHeight == 0
+            ? 0
+            : overflow * Math.max(viewHeight / geometry.height(), MIN_THUMB / viewHeight));
+    scrollBar.setUnitIncrement(hourHeight / 2);
+    scrollBar.setBlockIncrement(Math.max(hourHeight, viewHeight - hourHeight));
+    scrollBar.setVisible(overflow > 0);
+    if (!opened && !model.days().isEmpty() && viewHeight > 0) {
+      opened = true;
+      // The name of the hour is as high above its line as below it.
+      scrollTo(geometry.y(model.hours().start() * 60) - Math.ceil(em));
+    } else if (before != hourHeight) {
+      scrollTo(geometry.y(middle) - viewHeight / 2);
+    } else {
+      scrollTo(scrollBar.getValue());
+    }
+    changes.remove(Change.SCROLL);
+
+    positions.clear();
+    for (int i = 0; i < arrangements.size(); i++) {
+      for (Stop stop : arrangements.get(i).stops()) {
+        int position = count++;
+        for (GridItem item : stop.items()) {
+          positions.put(new Spot(i, item), position);
+        }
+      }
+    }
+    GridCursor cursor = cursor();
+    if (cursor.more() && stop().filter(Stop::more).isEmpty()) {
+      // There is room now for what the "+N" stood for.
+      getSkinnable().follow(GridCursor.on(cursor.day().get(), cursor.item().get()));
+    }
+  }
+
+  /** Returns the number of lines that a lane needs, the same for every day. */
+  private int lines(Function<DayArrangement, Lane> lane) {
+    return arrangements.stream().map(lane).mapToInt(Lane::lines).max().orElse(0);
+  }
+
+  /** Returns the height of a lane with so many lines; an empty one takes none. */
+  private double laneEnd(int lines) {
+    return lines == 0 ? 0 : lines * laneHeight + 4;
+  }
+
+  private void placeFrame() {
+    int days = model.days().size();
+    while (dayHeadings.size() < days) {
+      DayHeading heading = new DayHeading(messages);
+      dayHeadings.add(heading);
+      headings.getChildren().add(heading);
+      // It is measured below, maybe before the next CSS pass.
+      heading.applyCss();
+      Region line = part("day-line");
+      dayLines.add(line);
+      // Over the column of today and under the rest.
+      getChildren().add(1, line);
+    }
+    todayColumn.setVisible(false);
+    for (int i = 0; i < dayHeadings.size(); i++) {
+      boolean used = i < days;
+      dayHeadings.get(i).setVisible(used);
+      dayLines.get(i).setVisible(used);
+      if (used) {
+        GridDay day = model.days().get(i);
+        dayHeadings.get(i).show(day, model.today());
+        dayHeadings.get(i).resizeRelocate(geometry.x(i), 0, geometry.width(i), headingHeight);
+        dayLines.get(i).resizeRelocate(geometry.x(i), headingHeight, 1, height - headingHeight);
+        // Among several days only: a lone one is the whole width.
+        if (day.date().equals(model.today()) && days > 1) {
+          todayColumn.setVisible(true);
+          todayColumn.resizeRelocate(geometry.x(i), 0, geometry.width(i), height);
+        }
+      }
+    }
+    chooseHeadings();
+    headings.resizeRelocate(0, 0, width, headingHeight);
+    lanes.resizeRelocate(0, headingHeight, width, top - headingHeight);
+    lanesLine.resizeRelocate(0, top - 1, width, 1);
+    viewport.resizeRelocate(0, top, width, viewHeight);
+    clip.setWidth(width);
+    clip.setHeight(viewHeight);
+    double barWidth = scrollBar.prefWidth(-1);
+    scrollBar.resizeRelocate(width - barWidth, top, barWidth, viewHeight);
+
+    double right = geometry.right();
+    early.resizeRelocate(gutter, 0, right - gutter, geometry.y(model.hours().start() * 60));
+    double end = geometry.y(model.hours().end() * 60);
+    late.resizeRelocate(gutter, end, right - gutter, geometry.height() - end);
+    for (int hour = 0; hour < 24; hour++) {
+      double y = geometry.y(hour * 60);
+      hourLines.get(hour).resizeRelocate(gutter - 4, y, right - gutter + 4, 1);
+      Label name = hourNames.get(hour);
+      double nameWidth = Math.ceil(name.prefWidth(-1));
+      double nameHeight = Math.ceil(name.prefHeight(-1));
+      name.resizeRelocate(
+          gutter - 8 - nameWidth, y - Math.round(nameHeight / 2), nameWidth, nameHeight);
+    }
+  }
+
+  /** The same form for all the days: the longest that fits everywhere. */
+  private void chooseHeadings() {
+    int days = model.days().size();
+    for (DayHeading.Form form : DayHeading.Form.values()) {
+      if (form == DayHeading.Form.FULL && days > 1) {
+        continue;
+      }
+      boolean fits = true;
+      for (int i = 0; i < days; i++) {
+        fits &= dayHeadings.get(i).use(form, geometry.width(i));
+      }
+      if (fits) {
+        return;
+      }
+    }
+  }
+
+  private void placeLanes(boolean styled) {
+    laneChips.begin();
+    double y = 0;
+    for (Place place : List.of(Place.ALL_DAY, Place.DEADLINES)) {
+      Label name = place == Place.ALL_DAY ? allDayName : deadlinesName;
+      int lines = lines(day -> lane(day, place));
+      name.setVisible(lines > 0);
+      if (lines == 0) {
+        continue;
+      }
+      double nameWidth = Math.ceil(name.prefWidth(-1));
+      name.resizeRelocate(gutter - 8 - nameWidth, y + 2, nameWidth, laneHeight - 2);
+      for (int i = 0; i < arrangements.size(); i++) {
+        Lane lane = lane(arrangements.get(i), place);
+        double x = geometry.x(i) + CHIP_GAP + 1;
+        double chipWidth = Math.max(0, geometry.width(i) - 2 * CHIP_GAP - 1);
+        for (int line = 0; line < lane.shown().size(); line++) {
+          GridItem item = lane.shown().get(line);
+          laneChips.want(
+              new Spot(i, item),
+              new Look(place, false, false),
+              x,
+              y + 2 + line * laneHeight,
+              chipWidth,
+              laneHeight - 2);
+        }
+        if (!lane.hidden().isEmpty()) {
+          laneChips.more(
+              i,
+              lane.hidden(),
+              x,
+              y + 2 + lane.shown().size() * laneHeight,
+              chipWidth,
+              laneHeight - 2);
+        }
+      }
+      y += laneEnd(lines);
+    }
+    laneChips.end(styled);
+  }
+
+  private static Lane lane(DayArrangement day, Place place) {
+    return place == Place.ALL_DAY ? day.allDay() : day.deadlines();
+  }
+
+  /** Draws the entries of the hours in sight. */
+  private void placeHours(boolean styled) {
+    double from = scrolled();
+    double to = from + viewHeight;
+    hours.resizeRelocate(0, -from, width, geometry.height());
+    chips.begin();
+    for (int i = 0; i < arrangements.size(); i++) {
+      DayArrangement day = arrangements.get(i);
+      List<Overflow<GridItem>> overflows = day.timed().overflows();
+      double left = geometry.x(i) + CHIP_GAP + 1;
+      double room = geometry.width(i) - 2 * CHIP_GAP - 1;
+      double strip = overflows.isEmpty() ? 0 : Math.min(Math.round(2.4 * em), room * 0.4);
+      double columnsWidth = Math.max(0, room - strip);
+      for (Placement<GridItem> placed : day.timed().placements()) {
+        double y = geometry.y(placed.from());
+        double bottom = geometry.y(placed.to());
+        if (bottom <= from || y >= to) {
+          continue;
+        }
+        double x = Math.round(columnsWidth * placed.column() / placed.columns());
+        double end =
+            Math.round(columnsWidth * (placed.column() + placed.span()) / placed.columns());
+        DayPart<GridItem> part = placed.part();
+        chips.want(
+            new Spot(i, part.key()),
+            new Look(Place.HOURS, part.continuesBefore(), part.continuesAfter()),
+            left + x,
+            y + 1,
+            Math.max(1, end - x - 1),
+            Math.max(1, bottom - y - 1));
+      }
+      double markHeight = Math.ceil(1.36 * em) + 5;
+      for (Overflow<GridItem> overflow : overflows) {
+        double y = geometry.y(overflow.from()) + 1;
+        double bottom = geometry.y(overflow.to());
+        if (bottom <= from || y >= to) {
+          continue;
+        }
+        // It stays in sight as long as what it stands for.
+        double at = Math.max(y, Math.min(from + 2, bottom - markHeight));
+        chips.more(i, overflow.keys(), left + room - strip + 1, at, strip - 1, markHeight);
+      }
+    }
+    chips.end(styled);
+  }
+
+  private void placeNow() {
+    LocalDateTime now = getSkinnable().nowProperty().get();
+    long day =
+        model.days().isEmpty()
+            ? -1
+            : ChronoUnit.DAYS.between(model.days().getFirst().date(), now.toLocalDate());
+    boolean shown = day >= 0 && day < model.days().size();
+    nowLine.setVisible(shown);
+    nowDot.setVisible(shown);
+    if (shown) {
+      double y = geometry.y(now.getHour() * 60 + now.getMinute());
+      double x = geometry.x((int) day);
+      nowLine.resizeRelocate(x, y, geometry.width((int) day), 2);
+      nowDot.resizeRelocate(x - Math.floor(NOW_DOT / 2), y - 4, NOW_DOT, NOW_DOT);
+    }
+  }
+
+  private double scrolled() {
+    return Math.round(scrollBar.getValue());
+  }
+
+  private void scrollTo(double y) {
+    // Fractions are kept, as a trackpad sends less than a pixel at a time.
+    scrollBar.setValue(Math.clamp(y, 0, scrollBar.getMax()));
+  }
+
+  /** Returns how many times a chip was given another text so far. */
+  int bindings() {
+    return bindings;
+  }
+
+  /** How a chip is drawn, beside its item. */
+  private record Look(Place place, boolean before, boolean after) {}
+
+  /** The chips and the "+N" of one parent, those not needed now included. */
+  private final class Pool {
+    private record Wanted(Look look, double x, double y, double width, double height) {}
+
+    private final Pane parent;
+    private final Map<Spot, Wanted> wanted = new LinkedHashMap<>();
+    private final Map<Spot, EntryChip> shown = new LinkedHashMap<>();
+    private final Deque<EntryChip> free = new ArrayDeque<>();
+    private final List<MoreMark> marks = new ArrayList<>();
+    private int marksUsed;
+
+    Pool(Pane parent) {
+      this.parent = parent;
+    }
+
+    void begin() {
+      wanted.clear();
+      marksUsed = 0;
+    }
+
+    void want(Spot spot, Look look, double x, double y, double chipWidth, double chipHeight) {
+      wanted.put(spot, new Wanted(look, x, y, chipWidth, chipHeight));
+    }
+
+    Optional<Node> nodeOf(Spot spot) {
+      return Optional.<Node>ofNullable(shown.get(spot))
+          .or(() ->
+              marks.stream()
+                  .limit(marksUsed)
+                  .filter(mark -> mark.day() == spot.day() && mark.items().contains(spot.item()))
+                  .<Node>map(mark -> mark)
+                  .findFirst());
+    }
+
+    void mark(GridCursor cursor) {
+      GridItem selected = cursor.item().orElse(null);
+      shown.forEach((spot, chip) -> chip.mark(spot.item() == selected, positions.get(spot)));
+      for (MoreMark mark : marks.subList(0, marksUsed)) {
+        mark.mark(
+            selected != null && mark.items().contains(selected),
+            positions.get(new Spot(mark.day(), mark.items().getFirst())));
+      }
+    }
+
+    void more(
+        int day, List<GridItem> hidden, double x, double y, double markWidth, double markHeight) {
+      if (marksUsed == marks.size()) {
+        MoreMark mark = new MoreMark(messages);
+        marks.add(mark);
+        parent.getChildren().add(mark);
+      }
+      MoreMark mark = marks.get(marksUsed++);
+      mark.setVisible(true);
+      mark.show(day, hidden);
+      mark.resizeRelocate(x, y, markWidth, markHeight);
+    }
+
+    /** Gives a chip to each spot: its own, else one that looks the same, else any other. */
+    void end(boolean styled) {
+      for (int i = marksUsed; i < marks.size(); i++) {
+        marks.get(i).setVisible(false);
+      }
+      List<Map.Entry<Spot, EntryChip>> aside = new ArrayList<>();
+      for (Iterator<Map.Entry<Spot, EntryChip>> all = shown.entrySet().iterator();
+          all.hasNext(); ) {
+        Map.Entry<Spot, EntryChip> chip = all.next();
+        if (!wanted.containsKey(chip.getKey())) {
+          aside.add(Map.entry(chip.getKey(), chip.getValue()));
+          all.remove();
+        }
+      }
+      List<Spot> missing = new ArrayList<>();
+      wanted.forEach((spot, place) -> {
+        EntryChip chip = shown.get(spot);
+        if (chip == null) {
+          chip = reuse(aside, spot, place.look());
+        }
+        if (chip == null) {
+          missing.add(spot);
+        } else {
+          shown.put(spot, chip);
+          chip.place(place.x(), place.y(), place.width(), place.height());
+        }
+      });
+      // Only now, so that no spot takes the chip of one that is drawn already.
+      for (Map.Entry<Spot, EntryChip> chip : aside) {
+        chip.getValue().setVisible(false);
+        free.push(chip.getValue());
+      }
+      for (Spot spot : missing) {
+        Wanted place = wanted.get(spot);
+        EntryChip chip = take();
+        chip.show(spot.item(), place.look().place(), place.look().before(), place.look().after());
+        chip.place(place.x(), place.y(), place.width(), place.height());
+        chip.setVisible(true);
+        shown.put(spot, chip);
+        bindings++;
+        if (styled) {
+          chip.applyCss();
+        }
+      }
+    }
+
+    private EntryChip reuse(List<Map.Entry<Spot, EntryChip>> aside, Spot spot, Look look) {
+      for (Iterator<Map.Entry<Spot, EntryChip>> chips = aside.iterator(); chips.hasNext(); ) {
+        EntryChip chip = chips.next().getValue();
+        if (chip.looksLike(spot.item(), look.place(), look.before(), look.after())) {
+          chips.remove();
+          chip.replace(spot.item());
+          return chip;
+        }
+      }
+      return null;
+    }
+
+    private EntryChip take() {
+      if (!free.isEmpty()) {
+        return free.pop();
+      }
+      EntryChip chip = new EntryChip(messages);
+      parent.getChildren().add(chip);
+      return chip;
+    }
+  }
+
+  // --- The cursor ------------------------------------------------------------
+
+  private void modelChanged() {
+    model = getSkinnable().modelProperty().get();
+    // Until the next pulse, keys and clicks find no days rather than those of the last model.
+    arrangements = List.of();
+    menu.hide();
+    changed(Change.ARRANGEMENT);
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.ITEM_COUNT);
+  }
+
+  private void cursorChanged() {
+    changed(Change.CURSOR);
+    follow |= !getSkinnable().isFollowing();
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED_ITEMS);
+  }
+
+  private GridCursor cursor() {
+    return getSkinnable().selectionProperty().get();
+  }
+
+  /** Returns the index of the day of the cursor, or -1. */
+  private int day() {
+    Optional<LocalDate> day = cursor().day();
+    for (int i = 0; day.isPresent() && i < arrangements.size(); i++) {
+      if (model.days().get(i).date().equals(day.get())) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** Returns the chip or the "+N" of the cursor. */
+  private Optional<Stop> stop() {
+    int day = day();
+    return day < 0 ? Optional.empty() : cursor().item().flatMap(arrangements.get(day)::stopOf);
+  }
+
+  private void markCursor() {
+    GridCursor cursor = cursor();
+    chips.mark(cursor);
+    laneChips.mark(cursor);
+    int day = day();
+    for (int i = 0; i < dayHeadings.size(); i++) {
+      dayHeadings.get(i).mark(i == day && cursor.item().isEmpty());
+    }
+  }
+
+  private void bringCursorIntoView() {
+    stop()
+        .filter(stop -> stop.place() == Place.HOURS)
+        .ifPresent(stop -> {
+          double from = geometry.y(stop.at());
+          double to = geometry.y(stop.to()) + 1;
+          if (from < scrolled() || to - from > viewHeight) {
+            scrollTo(from);
+          } else if (to > scrolled() + viewHeight) {
+            scrollTo(to - viewHeight);
+          }
+        });
+  }
+
+  /** Goes to an entry of a day, to the day itself above the first one. */
+  private void goTo(int day, int position) {
+    LocalDate date = model.days().get(day).date();
+    List<Stop> stops = arrangements.get(day).stops();
+    getSkinnable()
+        .moveTo(
+            position < 0 || stops.isEmpty()
+                ? GridCursor.on(date)
+                : GridCursor.on(date, stops.get(Math.min(position, stops.size() - 1))));
+  }
+
+  /** The day at which the keyboard starts: today if it is there. */
+  private int firstDay() {
+    for (int i = 0; i < model.days().size(); i++) {
+      if (model.days().get(i).date().equals(model.today())) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  private void moveInDay(int step) {
+    int day = day();
+    int position = stop().map(arrangements.get(Math.max(0, day)).stops()::indexOf).orElse(-1);
+    goTo(day < 0 ? firstDay() : day, position + step);
+  }
+
+  private void moveToDay(int step) {
+    int day = day();
+    if (day < 0) {
+      goTo(firstDay(), -1);
+      return;
+    }
+    int next = Math.clamp(day + step, 0, arrangements.size() - 1);
+    if (next != day) {
+      LocalDate date = model.days().get(next).date();
+      getSkinnable()
+          .moveTo(
+              stop()
+                  .flatMap(arrangements.get(next)::beside)
+                  .map(stop -> GridCursor.on(date, stop))
+                  .orElseGet(() -> GridCursor.on(date)));
+    }
+  }
+
+  // --- Keyboard --------------------------------------------------------------
+
+  private void keyPressed(KeyEvent event) {
+    if (arrangements.isEmpty() || event.isAltDown()) {
+      return;
+    }
+    boolean ends = event.isShortcutDown();
+    switch (event.getCode()) {
+      case UP -> moveInDay(-1);
+      case DOWN -> moveInDay(1);
+      case LEFT -> moveToDay(ends ? -arrangements.size() : -1);
+      case RIGHT -> moveToDay(ends ? arrangements.size() : 1);
+      case HOME -> goTo(Math.max(0, ends ? 0 : day()), 0);
+      case END -> goTo(ends ? arrangements.size() - 1 : Math.max(0, day()), Integer.MAX_VALUE);
+      case PAGE_UP -> scrollTo(scrollBar.getValue() - scrollBar.getBlockIncrement());
+      case PAGE_DOWN -> scrollTo(scrollBar.getValue() + scrollBar.getBlockIncrement());
+      case ENTER -> {
+        if (ends || stop().isEmpty()) {
+          return;
+        }
+        open(stop().get());
+      }
+      case PLUS, EQUALS, ADD, MINUS, SUBTRACT, DIGIT0, NUMPAD0 -> {
+        // Without Command, the character says it, whatever the keyboard.
+        if (!ends) {
+          return;
+        }
+        switch (event.getCode()) {
+          case PLUS, EQUALS, ADD -> getSkinnable().zoomIn();
+          case MINUS, SUBTRACT -> getSkinnable().zoomOut();
+          default -> getSkinnable().resetZoom();
+        }
+      }
+      default -> {
+        return;
+      }
+    }
+    event.consume();
+  }
+
+  private void keyTyped(KeyEvent event) {
+    if (event.isShortcutDown() || event.isControlDown() || event.isMetaDown()) {
+      return;
+    }
+    switch (event.getCharacter()) {
+      case "+", "=" -> getSkinnable().zoomIn();
+      case "-" -> getSkinnable().zoomOut();
+      case "0" -> getSkinnable().resetZoom();
+      default -> {
+        return;
+      }
+    }
+    event.consume();
+  }
+
+  // --- Pointer ---------------------------------------------------------------
+
+  private void pressed(MouseEvent event) {
+    getSkinnable().requestFocus();
+    menu.hide();
+    if (event.getButton() != MouseButton.PRIMARY
+        || arrangements.isEmpty()
+        // The names of the hours and the scroll bar belong to no day.
+        || event.getX() < gutter
+        || event.getX() >= geometry.right()) {
+      return;
+    }
+    LocalDate day = model.days().get(geometry.dayAt(event.getX())).date();
+    EntryChip chip = ancestor(event, EntryChip.class);
+    MoreMark mark = ancestor(event, MoreMark.class);
+    if (chip != null) {
+      getSkinnable().moveTo(GridCursor.on(day, chip.item()));
+    } else if (mark != null) {
+      getSkinnable()
+          .moveTo(new GridCursor(Optional.of(day), Optional.of(mark.items().getFirst()), true));
+    } else {
+      getSkinnable().moveTo(GridCursor.on(day));
+    }
+  }
+
+  private void clicked(MouseEvent event) {
+    if (event.getButton() != MouseButton.PRIMARY
+        || !event.isStillSincePress()
+        || arrangements.isEmpty()) {
+      return;
+    }
+    EntryChip chip = ancestor(event, EntryChip.class);
+    MoreMark mark = ancestor(event, MoreMark.class);
+    if (chip != null && event.getClickCount() == 2) {
+      getSkinnable().emit(new RowIntent.Open(chip.item().row()));
+    } else if (mark != null) {
+      showHidden(mark);
+    }
+  }
+
+  private void scrolled(ScrollEvent event) {
+    if (event.getDeltaY() != 0 && scrollBar.isVisible()) {
+      scrollTo(scrollBar.getValue() - event.getDeltaY());
+      event.consume();
+    }
+  }
+
+  /** JavaFX has already found the node under the pointer: it is what is looked for, or in it. */
+  private static <T extends Node> T ancestor(MouseEvent event, Class<T> type) {
+    Node node = event.getTarget() instanceof Node target ? target : null;
+    while (node != null && !type.isInstance(node)) {
+      node = node.getParent();
+    }
+    return type.cast(node);
+  }
+
+  // --- What the user asks for ------------------------------------------------
+
+  private void open(Stop stop) {
+    if (!stop.more()) {
+      getSkinnable().emit(new RowIntent.Open(stop.first().row()));
+    } else if (node().orElse(null) instanceof MoreMark mark) {
+      showHidden(mark);
+    }
+  }
+
+  /** Lists the entries behind a "+N"; the one chosen is opened. */
+  private void showHidden(MoreMark mark) {
+    LocalDate day = model.days().get(mark.day()).date();
+    menu.getItems().setAll(mark.items().stream().map(item -> menuItem(day, item)).toList());
+    menu.show(mark, Side.BOTTOM, 0, 0);
+  }
+
+  private MenuItem menuItem(LocalDate day, GridItem item) {
+    String title = item.row().plainTitle();
+    if (title.codePointCount(0, title.length()) > MENU_TITLE) {
+      title = title.substring(0, title.offsetByCodePoints(0, MENU_TITLE)).strip() + "…";
+    }
+    MenuItem line =
+        new MenuItem(
+            Stream.of(item.time(), item.row().keyword().map(KeywordMark::word).orElse(""), title)
+                .filter(text -> !text.isEmpty())
+                .collect(Collectors.joining("  ")));
+    // A title may contain an underscore, which is not a mnemonic.
+    line.setMnemonicParsing(false);
+    line.setOnAction(_ -> {
+      getSkinnable().moveTo(GridCursor.on(day, item));
+      getSkinnable().emit(new RowIntent.Open(item.row()));
+    });
+    return line;
+  }
+
+  // --- Screen readers --------------------------------------------------------
+
+  /** Returns the node of the cursor, if it is in sight. */
+  private Optional<Node> node() {
+    int day = day();
+    if (day < 0) {
+      return Optional.empty();
+    }
+    return cursor().item().isEmpty()
+        ? Optional.of(dayHeadings.get(day))
+        : nodeOf(new Spot(day, cursor().item().get()));
+  }
+
+  private Optional<Node> nodeOf(Spot spot) {
+    return laneChips.nodeOf(spot).or(() -> chips.nodeOf(spot));
+  }
+
+  private Node nodeAt(int position) {
+    return positions.entrySet().stream()
+        .filter(place -> place.getValue() == position)
+        .findFirst()
+        .flatMap(place -> nodeOf(place.getKey()))
+        .orElse(null);
+  }
+
+  @Override
+  protected Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    return switch (attribute) {
+      case ITEM_COUNT -> count;
+      case ITEM_AT_INDEX -> parameters[0] instanceof Integer index ? nodeAt(index) : null;
+      case FOCUS_ITEM -> node().orElse(null);
+      case SELECTED_ITEMS ->
+          FXCollections.observableArrayList(
+              cursor().item().isEmpty() ? List.of() : node().stream().toList());
+      case MULTIPLE_SELECTION -> false;
+      case VERTICAL_SCROLLBAR -> scrollBar;
+      default -> super.queryAccessibleAttribute(attribute, parameters);
+    };
+  }
+
+  // --- Sizes -----------------------------------------------------------------
+
+  /** The days adapt to any size; those of the children say nothing about the grid. */
+  @Override
+  protected double computeMinWidth(double h, double t, double right, double bottom, double left) {
+    return 0;
+  }
+
+  @Override
+  protected double computeMinHeight(double w, double t, double right, double bottom, double left) {
+    return 0;
+  }
+
+  @Override
+  protected double computePrefWidth(double h, double t, double right, double bottom, double left) {
+    return 700;
+  }
+
+  @Override
+  protected double computePrefHeight(double w, double t, double right, double bottom, double left) {
+    return 500;
+  }
+}

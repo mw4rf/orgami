@@ -1,0 +1,244 @@
+package orgami.app.calendar;
+
+import javafx.css.PseudoClass;
+import javafx.geometry.Pos;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
+import javafx.scene.layout.Region;
+import orgami.app.i18n.Messages;
+import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.theme.Tint;
+
+/**
+ * An entry in a calendar: its keyword, time and title on the colour of its category. It shows one
+ * item after another while the grid scrolls. Where there is one line, the title follows the
+ * keyword; where there are more, it is under the keyword and the time and takes the lines left.
+ */
+final class EntryChip extends Region {
+  private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+  private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+  private static final PseudoClass DEADLINE = PseudoClass.getPseudoClass("deadline");
+  private static final PseudoClass BEFORE = PseudoClass.getPseudoClass("continues-before");
+  private static final PseudoClass AFTER = PseudoClass.getPseudoClass("continues-after");
+  private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
+
+  /**
+   * Below this width, or height, the corners are square: JavaFX cuts a radius to half the smallest
+   * side, and draws those of 1 to 4 pixels many times slower (plan/ARCHITECTURE.md §8).
+   */
+  private static final double NARROW_SIZE = 14;
+
+  private static final double BAR = 3;
+  private static final double LEFT = 9;
+  private static final double RIGHT = 4;
+  private static final double TOP = 2;
+  private static final double GAP = 5;
+  private static final double ARROW = 8;
+
+  private final Messages messages;
+
+  /** A node of its own, so that the stylesheet can make the colour pale with an opacity. */
+  private final Region background = part("chip-background");
+
+  private final Region bar = part("chip-bar");
+  private final ChipText keyword = new ChipText("chip-keyword");
+  private final ChipText time = new ChipText("chip-time");
+  private final ChipText title = new ChipText("chip-title");
+
+  /** Only a chip that goes on over midnight has them. */
+  private Region arrowBefore;
+
+  private Region arrowAfter;
+
+  private GridItem item;
+  private DayArrangement.Place place;
+  private boolean before;
+  private boolean after;
+  private boolean selected;
+  private int index;
+
+  EntryChip(Messages messages) {
+    this.messages = messages;
+    getStyleClass().add("entry-chip");
+    setAccessibleRole(AccessibleRole.LIST_ITEM);
+    // Placed by the grid, and a layout root: a change inside does not lay out the grid.
+    setManaged(false);
+    // JavaFX warns of a colour that is looked up and not found.
+    Tint.NEUTRAL.apply(this);
+    Tint.NEUTRAL.apply(keyword);
+    getChildren().addAll(background, bar, keyword, time, title);
+  }
+
+  private static Region part(String styleClass) {
+    Region region = new Region();
+    region.getStyleClass().add(styleClass);
+    region.setMouseTransparent(true);
+    region.setManaged(false);
+    return region;
+  }
+
+  GridItem item() {
+    return item;
+  }
+
+  /** Whether {@link #show} would change nothing in sight. */
+  boolean looksLike(
+      GridItem value, DayArrangement.Place where, boolean continuesBefore, boolean continuesAfter) {
+    return place == where
+        && before == continuesBefore
+        && after == continuesAfter
+        && item.looksLike(value);
+  }
+
+  /** Takes another item that looks the same: no text changes. */
+  void replace(GridItem value) {
+    item = value;
+  }
+
+  /**
+   * Shows an item.
+   *
+   * @param continuesBefore whether it began before the midnight at the top
+   * @param continuesAfter whether it goes on after the midnight at the bottom
+   */
+  void show(
+      GridItem value, DayArrangement.Place where, boolean continuesBefore, boolean continuesAfter) {
+    item = value;
+    place = where;
+    before = continuesBefore;
+    after = continuesAfter;
+    pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
+    pseudoClassStateChanged(DONE, value.row().done());
+    pseudoClassStateChanged(BEFORE, before);
+    pseudoClassStateChanged(AFTER, after);
+    value.tint().apply(this);
+    keyword.setText(value.row().keyword().map(KeywordMark::word).orElse(""));
+    value.row().keyword().ifPresent(mark -> mark.tint().apply(keyword));
+    time.setText(value.time());
+    title.setText(value.row().plainTitle());
+    if (before && arrowBefore == null) {
+      arrowBefore = arrow("chip-arrow-before");
+    }
+    if (after && arrowAfter == null) {
+      arrowAfter = arrow("chip-arrow-after");
+    }
+    setAccessibleRoleDescription(
+        messages.text(
+            where == DayArrangement.Place.DEADLINES
+                ? "calendar.item.deadline"
+                : "calendar.item.entry"));
+    setAccessibleText(
+        value.description()
+            + (before ? ", " + messages.text("calendar.item.continues-before") : "")
+            + (after ? ", " + messages.text("calendar.item.continues-after") : ""));
+    requestLayout();
+  }
+
+  private Region arrow(String styleClass) {
+    Region arrow = part(styleClass);
+    arrow.getStyleClass().add("chip-arrow");
+    getChildren().add(arrow);
+    return arrow;
+  }
+
+  void mark(boolean value, int position) {
+    index = position;
+    if (selected != value) {
+      selected = value;
+      pseudoClassStateChanged(SELECTED, value);
+      notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED);
+    }
+  }
+
+  void place(double x, double y, double width, double height) {
+    pseudoClassStateChanged(NARROW, Math.min(width, height) < NARROW_SIZE);
+    resizeRelocate(x, y, width, height);
+  }
+
+  @Override
+  protected void layoutChildren() {
+    double width = getWidth();
+    double height = getHeight();
+    background.resizeRelocate(0, 0, width, height);
+    bar.setVisible(place != DayArrangement.Place.DEADLINES);
+    bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
+    placeArrow(arrowBefore, before, 1);
+    placeArrow(arrowAfter, after, height - 5);
+    double top = TOP + (before ? 4 : 0);
+    double bottom = height - 1 - (after ? 5 : 0);
+    double room = width - LEFT - RIGHT;
+    double line = title.lineHeight();
+    double metaLine = Math.max(keyword.lineHeight(), time.lineHeight());
+    boolean lane = place != DayArrangement.Place.HOURS;
+    if (lane || bottom - top < metaLine + line) {
+      placeLine(lane ? 0 : top, lane ? height : Math.min(bottom - top, line), room);
+    } else {
+      placeLines(top, bottom, room, metaLine);
+    }
+  }
+
+  /** Keyword, title, then the time if the title leaves room for it. */
+  private void placeLine(double top, double height, double room) {
+    double x = LEFT;
+    double end = LEFT + Math.max(0, room);
+    double line = title.lineHeight();
+    double keywordWidth = keyword.wantedWidth();
+    boolean withKeyword = keywordWidth > 0 && room - keywordWidth - GAP > 4 * line;
+    keyword.setVisible(withKeyword);
+    if (withKeyword) {
+      keyword.resizeRelocate(x, top, keywordWidth, height);
+      x += keywordWidth + GAP;
+    }
+    double timeWidth = time.wantedWidth();
+    boolean withTime =
+        timeWidth > 0 && end - x - timeWidth - GAP >= Math.min(title.wantedWidth(), 8 * line);
+    time.setVisible(withTime);
+    if (withTime) {
+      time.resizeRelocate(end - timeWidth, top, timeWidth, height);
+      end -= timeWidth + GAP;
+    }
+    title.setWrapText(false);
+    title.setAlignment(Pos.CENTER_LEFT);
+    title.setVisible(end - x > line / 2);
+    title.resizeRelocate(x, top, Math.max(0, end - x), height);
+  }
+
+  /**
+   * The place of the chip says the time already, so the time is what goes when the width is not
+   * enough for both, and the keyword if it does not fit alone.
+   */
+  private void placeLines(double top, double bottom, double room, double metaLine) {
+    double keywordWidth = keyword.wantedWidth();
+    double timeWidth = time.wantedWidth();
+    boolean withKeyword = keywordWidth > 0 && keywordWidth <= room;
+    double used = withKeyword ? keywordWidth + GAP : 0;
+    boolean withTime = timeWidth > 0 && used + timeWidth <= room;
+    keyword.setVisible(withKeyword);
+    keyword.resizeRelocate(LEFT, top, keywordWidth, metaLine);
+    time.setVisible(withTime);
+    time.resizeRelocate(LEFT + used, top, timeWidth, metaLine);
+    double y = withKeyword || withTime ? top + metaLine : top;
+    title.setWrapText(true);
+    // Under the time, also where the lines do not fill the height.
+    title.setAlignment(Pos.TOP_LEFT);
+    title.setVisible(room > title.lineHeight() / 2);
+    title.resizeRelocate(
+        LEFT, y, Math.max(0, room), Math.min(bottom - y, title.prefHeight(Math.max(1, room))));
+  }
+
+  private void placeArrow(Region arrow, boolean shown, double y) {
+    if (arrow != null) {
+      arrow.setVisible(shown);
+      arrow.resizeRelocate(Math.round((getWidth() - ARROW) / 2), y, ARROW, 4);
+    }
+  }
+
+  @Override
+  public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    return switch (attribute) {
+      case INDEX -> index;
+      case SELECTED -> selected;
+      default -> super.queryAccessibleAttribute(attribute, parameters);
+    };
+  }
+}
