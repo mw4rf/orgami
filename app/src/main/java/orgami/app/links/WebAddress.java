@@ -72,6 +72,16 @@ public final class WebAddress {
     }
   }
 
+  /** Whether an address is one that {@link #of} returns, as it is. */
+  public static boolean isOne(URI address) {
+    String text = address.toString();
+    int colon = text.indexOf(':');
+    return colon > 0
+        && of(text.substring(0, colon), text.substring(colon + 1))
+            .filter(made -> made.toString().equals(text))
+            .isPresent();
+  }
+
   private static String given(String group) {
     return group == null ? "" : group;
   }

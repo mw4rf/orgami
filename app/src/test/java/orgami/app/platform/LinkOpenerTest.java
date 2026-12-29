@@ -1,0 +1,87 @@
+package orgami.app.platform;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.links.WebAddress;
+
+/** What the last check before the system lets through. Nothing is started here. */
+class LinkOpenerTest {
+  private final List<URI> opened = new ArrayList<>();
+  private final LinkOpener opener = LinkOpener.checked(opened::add);
+
+  static List<URI> refused() {
+    return List.of(
+        URI.create("file:///etc/hosts"),
+        URI.create("shell:ls"),
+        URI.create("elisp:(ding)"),
+        URI.create("javascript:alert(1)"),
+        URI.create("ftp://example.org/"),
+        URI.create("tel:123"),
+        URI.create("x-apple.systempreferences:x"),
+        URI.create("httpx://example.org/"),
+        URI.create("example.org/a"),
+        URI.create("//example.org/a"),
+        URI.create(""),
+        // No host.
+        URI.create("http:example.org"),
+        URI.create("http:/a"),
+        URI.create("https:///a"),
+        URI.create("http://a_b@c@d/"),
+        // Not as WebAddress writes them.
+        URI.create("HTTP://example.org/"),
+        URI.create("http://example.org/\u00e9"),
+        URI.create("http://\u00e9.example.org/"),
+        URI.create("mailto:\u00e9@example.org"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("refused")
+  void whatWebAddressDoesNotMakeIsRefusedWhoeverAsks(URI address) {
+    IllegalArgumentException refusal =
+        assertThrows(IllegalArgumentException.class, () -> opener.open(address));
+    assertEquals("not an address of the web or of mail", refusal.getMessage());
+    assertEquals(List.of(), opened);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://example.org",
+        "https://a:b@example.org:8080/a%20b?c=d&e=100%#f#g",
+        "https://\u00e9.example.org/\u00e9 \t\n(x)|\"<>\\^`{}",
+        "HTTPS://Example.org/",
+        "http://[::1]/a",
+        "mailto:a.b@example.org?subject=A b\u2028c"
+      })
+  void whateverWebAddressMakesIsHandedOverAsItIs(String text) {
+    int colon = text.indexOf(':');
+    URI address = WebAddress.of(text.substring(0, colon), text.substring(colon + 1)).orElseThrow();
+    opener.open(address);
+    assertEquals(List.of(address), opened);
+  }
+
+  /** An address of Java never holds one as it is; this is what the check relies on. */
+  @Test
+  void whatIsHandedOverHasNoBlankAndNoControlCharacter() {
+    StringBuilder all = new StringBuilder();
+    for (int c = 1; c < 0x3100; c++) {
+      all.appendCodePoint(c);
+    }
+    for (String type : List.of("http", "mailto")) {
+      String path = type.equals("http") ? "//example.org/" + all : "a" + all;
+      URI address = WebAddress.of(type, path).orElseThrow();
+      opener.open(address);
+      assertFalse(address.toString().chars().anyMatch(c -> c <= ' ' || c >= 0x7f), "a character");
+    }
+    assertEquals(2, opened.size());
+  }
+}
