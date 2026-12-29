@@ -13,8 +13,8 @@ import orgami.orgcore.text.Span;
  *
  * @param day the day on which it is listed
  * @param span the timestamp with its brackets, both dates of a range, or the text of a log record
- * @param date the date of the timestamp, which is not {@code day} for a reminder; digits that make
- *     no date give the date they overflow to. Nothing for a range and a log record
+ * @param date the date of the timestamp, which is not {@code day} for a repeat or a reminder;
+ *     digits that make no date give the date they overflow to. Nothing for a range and a log record
  * @param time the time in the timestamp, else in the headline; nothing for a reminder
  * @param distance for a reminder, the number of days between {@code date} and today, positive; else
  *     0. Emacs shows it as {@code Sched. 3x}, {@code In 3 d.} and {@code 3 d. ago}
@@ -50,6 +50,11 @@ public record Occurrence(
   /** Returns the line of the headline in the file, from 0. */
   public int line() {
     return entry.line();
+  }
+
+  /** Returns whether the day is a repeat of the date. */
+  public boolean isRepeat() {
+    return !kind.isReminder() && date.filter(written -> !written.equals(day)).isPresent();
   }
 
   private int startMinutes() {

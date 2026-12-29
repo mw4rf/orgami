@@ -1,0 +1,107 @@
+# Written by ./og oracle --update. Do not edit.
+source: repeaters-ranges.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-05
+days: 28
+
+day: 2024-02-06
+item: scheduled entry=5 line=6 date=2024-02-06 time=10:00 keyword=TODO state=active
+item: range entry=5 line=6 part=1/3 time=10:00 keyword=TODO state=active
+item: scheduled entry=1 line=2 date=2024-02-06 keyword=TODO state=active
+item: range entry=1 line=2 part=1/3 keyword=TODO state=active
+item: range entry=11 line=12 part=1/3
+
+day: 2024-02-07
+item: range entry=13 line=14 time=10:00
+item: timestamp entry=15 line=16 date=2024-02-07 time=10:00 minutes=120
+item: scheduled entry=3 line=4 date=2024-02-07 keyword=TODO state=active
+item: scheduled entry=23 line=24 date=2024-02-07 keyword=TODO state=active
+item: range entry=1 line=2 part=2/3 keyword=TODO state=active
+item: range entry=3 line=4 part=1/3 keyword=TODO state=active
+item: range entry=5 line=6 part=2/3 keyword=TODO state=active
+item: range entry=11 line=12 part=2/3
+item: timestamp entry=17 line=18 date=2024-02-07
+item: timestamp entry=19 line=20 date=2024-02-07
+item: timestamp entry=21 line=22 date=2024-02-07
+
+day: 2024-02-08
+item: range entry=5 line=6 part=3/3 time=12:00 keyword=TODO state=active
+item: scheduled entry=33 line=34 date=2024-02-08 keyword=TODO state=active
+item: range entry=1 line=2 part=3/3 keyword=TODO state=active
+item: range entry=3 line=4 part=2/3 keyword=TODO state=active
+item: range entry=11 line=12 part=3/3
+
+day: 2024-02-09
+item: range entry=3 line=4 part=3/3 keyword=TODO state=active
+
+day: 2024-02-14
+item: timestamp entry=15 line=16 date=2024-02-07 time=10:00 minutes=120
+item: scheduled-reminder entry=1 line=2 date=2024-02-06 days=8 keyword=TODO state=active
+item: scheduled-reminder entry=5 line=6 date=2024-02-06 days=8 keyword=TODO state=active
+item: scheduled-reminder entry=3 line=4 date=2024-02-07 days=7 keyword=TODO state=active
+item: scheduled-reminder entry=23 line=24 date=2024-02-07 days=7 keyword=TODO state=active
+item: scheduled-reminder entry=33 line=34 date=2024-02-08 days=6 keyword=TODO state=active
+item: scheduled entry=29 line=30 date=2024-02-14 keyword=TODO state=active
+item: deadline entry=31 line=32 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=17 line=18 date=2024-02-07
+item: timestamp entry=21 line=22 date=2024-02-07
+item: deadline-warning entry=7 line=8 date=2024-02-20 days=6 keyword=TODO state=active
+
+day: 2024-02-17
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-19
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-20
+item: scheduled entry=5 line=6 date=2024-02-06 time=10:00 keyword=TODO state=active
+item: scheduled entry=1 line=2 date=2024-02-06 keyword=TODO state=active
+item: deadline entry=7 line=8 date=2024-02-20 keyword=TODO state=active
+item: deadline entry=9 line=10 date=2024-02-20 keyword=TODO state=active
+item: range entry=7 line=8 part=1/2 keyword=TODO state=active
+item: range entry=9 line=10 part=1/2 keyword=TODO state=active
+
+day: 2024-02-21
+item: timestamp entry=15 line=16 date=2024-02-07 time=10:00 minutes=120
+item: scheduled entry=3 line=4 date=2024-02-07 keyword=TODO state=active
+item: scheduled entry=23 line=24 date=2024-02-07 keyword=TODO state=active
+item: scheduled entry=29 line=30 date=2024-02-14 keyword=TODO state=active
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+item: deadline entry=31 line=32 date=2024-02-14 keyword=TODO state=active
+item: range entry=7 line=8 part=2/2 keyword=TODO state=active
+item: range entry=9 line=10 part=2/2 keyword=TODO state=active
+item: timestamp entry=17 line=18 date=2024-02-07
+item: timestamp entry=21 line=22 date=2024-02-07
+
+day: 2024-02-22
+item: scheduled entry=27 line=28 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-23
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-25
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-27
+item: scheduled entry=1 line=2 date=2024-02-06 keyword=TODO state=active
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+item: deadline entry=7 line=8 date=2024-02-20 keyword=TODO state=active
+
+day: 2024-02-28
+item: timestamp entry=15 line=16 date=2024-02-07 time=10:00 minutes=120
+item: scheduled entry=3 line=4 date=2024-02-07 keyword=TODO state=active
+item: scheduled entry=23 line=24 date=2024-02-07 keyword=TODO state=active
+item: scheduled entry=29 line=30 date=2024-02-14 keyword=TODO state=active
+item: deadline entry=31 line=32 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=17 line=18 date=2024-02-07
+item: timestamp entry=21 line=22 date=2024-02-07
+
+day: 2024-02-29
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active
+item: scheduled entry=27 line=28 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-03-02
+item: scheduled entry=25 line=26 date=2024-02-15 keyword=TODO state=active

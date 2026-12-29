@@ -61,6 +61,7 @@ class AgendaTest {
     assertEquals(1, found.line());
     assertEquals("<2024-02-14 Wed>", text.substring(found.span().start(), found.span().end()));
     assertEquals(new ClockTime(9, 15), found.time().orElseThrow().start());
+    assertFalse(found.isRepeat());
     assertFalse(found.toString().contains("at 9:15"));
   }
 

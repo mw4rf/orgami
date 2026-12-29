@@ -159,6 +159,7 @@ final class DateFinder {
                   place,
                   deadline,
                   date.dayWithTime(),
+                  Cookies.repetition(date, content),
                   Cookies.delayDays(content),
                   TimeText.find(timed, dated().timeText())));
     }
@@ -276,6 +277,8 @@ final class DateFinder {
               dated(),
               stamp,
               date.inCalendar() ? Optional.of(LocalDate.ofEpochDay(date.day())) : Optional.empty(),
+              date.dayWithTime(),
+              Cookies.plainRepetition(date, content),
               TimeText.find(content, dated().timeText())));
     }
 

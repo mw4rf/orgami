@@ -1,0 +1,14 @@
+* TODO Scheduled at 24:30, weekly
+SCHEDULED: <2024-02-14 Wed 24:30 +1w>
+* At 24:30, weekly
+<2024-02-14 Wed 24:30 +1w>
+* TODO Deadline at 24:30, weekly, today is its date
+DEADLINE: <2024-02-16 Fri 24:30 +1w>
+* TODO Scheduled at 25:00, every thirty hours
+SCHEDULED: <2024-02-19 Mon 25:00 +30h>
+* TODO Scheduled at 24:00, every thirty hours
+SCHEDULED: <2024-02-19 Mon 24:00 +30h>
+* At 24:30, repeater without effect
+<2024-02-14 Wed 24:30 +0d>
+* A day that does not exist, repeater without effect
+<2024-02-30 Fri +0m>

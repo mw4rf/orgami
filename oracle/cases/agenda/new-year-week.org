@@ -1,0 +1,26 @@
+* TODO Scheduled on the last day
+SCHEDULED: <2024-12-31 Tue>
+* TODO Scheduled on the first day, with a time
+SCHEDULED: <2025-01-01 Wed 09:00>
+* TODO Deadline after the new year
+DEADLINE: <2025-01-03 Fri>
+* TODO Deadline last year
+DEADLINE: <2024-12-27 Fri>
+* Daily
+<2024-12-29 Sun 08:00 +1d>
+* Weekly
+<2024-01-03 Wed +1w>
+* Every three weeks
+<2024-11-20 Wed +3w>
+* Monthly on the 31st
+<2024-08-31 Sat +1m>
+* Yearly on 1 January
+<1999-01-01 Fri +1y>
+* Every twelve months on 31 December
+<2019-12-31 Tue +12m>
+* Range over the new year, with times
+<2024-12-31 Tue 22:00>--<2025-01-01 Wed 02:00>
+* TODO Scheduled weekly
+SCHEDULED: <2024-12-25 Wed +1w>
+* TODO Deadline monthly
+DEADLINE: <2024-12-01 Sun +1m -1w>

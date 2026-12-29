@@ -1,0 +1,43 @@
+# Written by ./og oracle --update. Do not edit.
+source: repeaters.org
+profile: org-defaults
+now: 2024-01-30 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-01-29
+days: 14
+setting: org-agenda-skip-scheduled-if-done t
+setting: org-agenda-skip-deadline-if-done t
+setting: org-agenda-skip-timestamp-if-done t
+
+day: 2024-01-30
+item: scheduled entry=1 line=2 date=2024-01-30 time=10:00 keyword=TODO state=active
+item: timestamp entry=13 line=14 date=2024-01-30 time=10:00 minutes=60
+item: scheduled-reminder entry=3 line=4 date=2024-01-05 days=25 keyword=TODO state=active
+item: deadline-overdue entry=9 line=10 date=2024-01-20 days=10 keyword=TODO state=active
+item: deadline-warning entry=7 line=8 date=2024-01-31 days=1 keyword=TODO state=active
+
+day: 2024-01-31
+item: deadline entry=7 line=8 date=2024-01-31 time=10:00 minutes=60 keyword=TODO state=active
+
+day: 2024-02-05
+item: scheduled entry=3 line=4 date=2024-01-05 keyword=TODO state=active
+item: timestamp entry=15 line=16 date=2024-01-05
+item: timestamp entry=19 line=20 date=2024-02-05
+item: timestamp entry=21 line=22 date=2024-02-05
+
+day: 2024-02-06
+item: scheduled entry=1 line=2 date=2024-01-30 time=10:00 keyword=TODO state=active
+item: timestamp entry=13 line=14 date=2024-01-30 time=10:00 minutes=60
+
+day: 2024-02-07
+item: deadline entry=7 line=8 date=2024-01-31 time=10:00 minutes=60 keyword=TODO state=active
+
+day: 2024-02-09
+item: timestamp entry=17 line=18 date=2024-02-09
+
+day: 2024-02-10
+item: scheduled entry=5 line=6 date=2024-02-10 keyword=TODO state=active
+
+day: 2024-02-11
+item: timestamp entry=17 line=18 date=2024-02-09

@@ -19,20 +19,16 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.oracle.AgendaDump;
 import orgami.orgcore.text.SourceText;
 
-/**
- * The agenda is the one of Emacs: every line of every dump, in the same order. Lines with a
- * repeater are left out on both sides.
- */
+/** The agenda is the one of Emacs: every line of every dump, in the same order. */
 class AgendaDumpTest {
   private static final Pattern PLACE = Pattern.compile("item: (\\S+) entry=(\\d+) line=(\\d+).*");
-  private static final Pattern REPEATER = Pattern.compile("\\+[0-9]+[hdwmy]");
 
   @ParameterizedTest
   @MethodSource("orgami.engine.oracle.AgendaDump#all")
   void daysAreThoseOfEmacs(AgendaDump dump) {
     assertEquals(
-        String.join("\n", withoutRepeaters(dump, dump.days())),
-        String.join("\n", withoutRepeaters(dump, lines(agenda(dump)))));
+        String.join("\n", withoutEmptyDays(dump.days().stream().filter(line -> !diary(line)))),
+        String.join("\n", lines(agenda(dump))));
   }
 
   /**
@@ -77,7 +73,7 @@ class AgendaDumpTest {
             .filter(line -> line.startsWith("item:"))
             .count();
 
-    assertTrue(items > 700, "items: " + items);
+    assertTrue(items > 1200, "items: " + items);
   }
 
   static Agenda agenda(AgendaDump dump) {
@@ -89,20 +85,6 @@ class AgendaDumpTest {
         dump.logMode().stream()
             .map(kind -> LogRecordKind.valueOf(kind.toUpperCase(Locale.ROOT)))
             .collect(Collectors.toSet()));
-  }
-
-  private static List<String> withoutRepeaters(AgendaDump dump, List<String> lines) {
-    SourceText source = dump.file().document().source();
-    return withoutEmptyDays(
-        lines.stream()
-            .filter(line -> !diary(line))
-            .filter(line -> {
-              Matcher place = PLACE.matcher(line);
-              return !place.matches()
-                  || !REPEATER
-                      .matcher(source.text(source.lineSpan(Integer.parseInt(place.group(3)) - 1)))
-                      .find();
-            }));
   }
 
   private static boolean diary(String line) {

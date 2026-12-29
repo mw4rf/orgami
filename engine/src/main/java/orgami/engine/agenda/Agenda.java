@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.LongConsumer;
 import java.util.stream.IntStream;
 import orgami.engine.agenda.DateSource.Log;
 import orgami.engine.agenda.DateSource.Plain;
@@ -40,7 +41,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
    * time zone.
    *
    * @param files in the order in which occurrences that are equal otherwise are listed
-   * @param today the only day with reminders and warnings
+   * @param today the only day with reminders and warnings; repeats of planned dates come after it
    * @param log the records to list, none unless log mode is on
    */
   public static Agenda of(
@@ -133,6 +134,10 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
       if (isInPeriod(today) && day < today) {
         addScheduled(planned, today, OccurrenceKind.SCHEDULED_REMINDER);
       }
+      forEachRepeat(
+          planned.repetition(),
+          Math.max(today, day) + 1,
+          repeat -> addScheduled(planned, repeat, OccurrenceKind.SCHEDULED));
     }
 
     private void addScheduled(Planned planned, long day, OccurrenceKind kind) {
@@ -160,6 +165,15 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
             left > 0 ? OccurrenceKind.DEADLINE_WARNING : OccurrenceKind.DEADLINE_OVERDUE;
         putPlanned(planned, today, kind, deadlineUrgency(planned, today));
       }
+      forEachRepeat(
+          planned.repetition(),
+          today + 1,
+          repeat -> {
+            if (repeat != day) {
+              putPlanned(
+                  planned, repeat, OccurrenceKind.DEADLINE, deadlineUrgency(planned, repeat));
+            }
+          });
     }
 
     private long deadlineUrgency(Planned planned, long day) {
@@ -183,6 +197,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           urgency);
     }
 
+    /** Unlike a planned date, it has its repeats before today too, and for done entries. */
     private void addPlain(Plain plain) {
       if (isSkipped(plain)) {
         return;
@@ -191,6 +206,14 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           .written()
           .filter(date -> isInPeriod(date.toEpochDay()))
           .ifPresent(date -> putPlain(plain, date.toEpochDay(), date));
+      forEachRepeat(
+          plain.repetition(),
+          start,
+          repeat -> {
+            if (plain.written().filter(date -> date.toEpochDay() == repeat).isEmpty()) {
+              putPlain(plain, repeat, LocalDate.ofEpochDay(plain.day()));
+            }
+          });
     }
 
     private void putPlain(Plain plain, long day, LocalDate date) {
@@ -240,6 +263,18 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
             case LINE -> false;
           };
       return !skipped || !DatedEntry.isDone(date.entry());
+    }
+
+    /** Calls an action with each day of the period, from a day on, that has a repeat. */
+    private void forEachRepeat(Optional<Repetition> repetition, long from, LongConsumer action) {
+      if (repetition.isEmpty()) {
+        return;
+      }
+      for (long day = Math.max(start, from); day < end; day++) {
+        if (repetition.get().occursOn(day)) {
+          action.accept(day);
+        }
+      }
     }
 
     private boolean isInPeriod(long day) {

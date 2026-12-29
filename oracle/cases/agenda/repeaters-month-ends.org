@@ -1,0 +1,32 @@
+* TODO Scheduled, monthly from the 29th
+SCHEDULED: <2023-01-29 Sun +1m>
+* TODO Scheduled, monthly from the 30th
+SCHEDULED: <2023-01-30 Mon ++1m>
+* TODO Scheduled, monthly from the 31st
+SCHEDULED: <2023-01-31 Tue .+1m>
+* TODO Deadline, monthly from the 31st, with a time
+DEADLINE: <2023-01-31 Tue 09:00-10:30 +1m -2d>
+* Every two months from 31 December
+<2022-12-31 Sat +2m>
+* Every three months from 30 November
+<2022-11-30 Wed +3m>
+* Every twelve months from the leap day
+<2020-02-29 Sat +12m>
+* TODO Yearly from the leap day
+SCHEDULED: <2020-02-29 Sat +1y>
+* Every two years from the leap day
+<2020-02-29 Sat +2y>
+* Yearly from 1 March
+<2020-03-01 Sun +1y>
+* Monthly from a day that does not exist
+<2023-02-30 Thu +1m>
+* TODO Scheduled monthly from a day that does not exist
+SCHEDULED: <2023-02-30 Thu +1m>
+* TODO Daily from a day that does not exist
+SCHEDULED: <2023-02-30 Thu +10d>
+* TODO Month 13
+SCHEDULED: <2022-13-01 Sun>
+* TODO Month 13, repeated
+DEADLINE: <2022-13-05 Thu +1w>
+* TODO Day 0
+SCHEDULED: <2023-03-00 Tue>

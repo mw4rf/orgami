@@ -1,0 +1,18 @@
+* Every hour over the change of March
+<2024-03-30 Sat 22:30 +1h>
+* Every twelve hours over the change of March
+<2024-03-30 Sat 02:30 +12h>
+* Every thirty-six hours over the change of March
+<2024-03-29 Fri 23:30 +36h>
+* TODO Scheduled every twenty-four hours over the change of March
+SCHEDULED: <2024-03-29 Fri 23:30 +24h>
+* TODO Deadline every twenty-five hours over the change of March
+DEADLINE: <2024-03-29 Fri 00:30 +25h>
+* Every hour over the change of October
+<2024-10-26 Sat 22:30 +1h>
+* Every thirty-six hours over the change of October
+<2024-10-25 Fri 23:30 +36h>
+* TODO Scheduled every twenty-four hours over the change of October
+SCHEDULED: <2024-10-25 Fri 23:30 +24h>
+* TODO Deadline every twenty-five hours over the change of October
+DEADLINE: <2024-10-25 Fri 00:30 +25h>

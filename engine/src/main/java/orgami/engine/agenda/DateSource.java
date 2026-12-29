@@ -15,7 +15,7 @@ sealed interface DateSource {
   /**
    * The timestamp of {@code SCHEDULED} or {@code DEADLINE}.
    *
-   * @param day the date
+   * @param day the date, on which nothing depends but itself when the timestamp is repeated
    * @param cookie the days of the cookie {@code -3d}
    */
   record Planned(
@@ -23,6 +23,7 @@ sealed interface DateSource {
       Span span,
       boolean deadline,
       long day,
+      Optional<Repetition> repetition,
       OptionalInt cookie,
       Optional<TimeOfDay> time)
       implements DateSource {}
@@ -31,8 +32,15 @@ sealed interface DateSource {
    * A timestamp of the title or the body.
    *
    * @param written the date as written; nothing if it is not in the calendar
+   * @param day the date that Emacs gives for its repeats
    */
-  record Plain(DatedEntry entry, Span span, Optional<LocalDate> written, Optional<TimeOfDay> time)
+  record Plain(
+      DatedEntry entry,
+      Span span,
+      Optional<LocalDate> written,
+      long day,
+      Optional<Repetition> repetition,
+      Optional<TimeOfDay> time)
       implements DateSource {}
 
   /** Two dates joined by dashes. */

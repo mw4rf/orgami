@@ -1,0 +1,135 @@
+# Written by ./og oracle --update. Do not edit.
+source: repeaters-month-ends.org
+profile: org-defaults
+now: 2023-04-01 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2022-11-28
+days: 200
+
+day: 2022-11-30
+item: timestamp entry=11 line=12 date=2022-11-30
+
+day: 2022-12-31
+item: timestamp entry=9 line=10 date=2022-12-31
+
+day: 2023-01-01
+item: scheduled entry=27 line=28 date=2023-01-01 keyword=TODO state=active
+
+day: 2023-01-05
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-01-29
+item: scheduled entry=1 line=2 date=2023-01-29 keyword=TODO state=active
+
+day: 2023-01-30
+item: scheduled entry=3 line=4 date=2023-01-30 keyword=TODO state=active
+
+day: 2023-01-31
+item: deadline entry=7 line=8 date=2023-01-31 time=09:00 minutes=90 keyword=TODO state=active
+item: scheduled entry=5 line=6 date=2023-01-31 keyword=TODO state=active
+
+day: 2023-02-28
+item: scheduled entry=31 line=32 date=2023-02-28 keyword=TODO state=active
+
+day: 2023-03-01
+item: timestamp entry=13 line=14 date=2020-02-29
+item: timestamp entry=19 line=20 date=2020-03-01
+
+day: 2023-03-02
+item: scheduled entry=23 line=24 date=2023-03-02 keyword=TODO state=active
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+item: timestamp entry=11 line=12 date=2022-11-30
+item: timestamp entry=21 line=22 date=2023-03-02
+
+day: 2023-03-03
+item: timestamp entry=9 line=10 date=2022-12-31
+
+day: 2023-03-30
+item: timestamp entry=21 line=22 date=2023-03-02
+
+day: 2023-04-01
+item: scheduled-reminder entry=15 line=16 date=2020-02-29 days=1127 keyword=TODO state=active
+item: scheduled-reminder entry=27 line=28 date=2023-01-01 days=90 keyword=TODO state=active
+item: scheduled-reminder entry=1 line=2 date=2023-01-29 days=62 keyword=TODO state=active
+item: scheduled-reminder entry=3 line=4 date=2023-01-30 days=61 keyword=TODO state=active
+item: scheduled-reminder entry=5 line=6 date=2023-01-31 days=60 keyword=TODO state=active
+item: scheduled-reminder entry=31 line=32 date=2023-02-28 days=32 keyword=TODO state=active
+item: scheduled-reminder entry=23 line=24 date=2023-03-02 days=30 keyword=TODO state=active
+item: scheduled-reminder entry=25 line=26 date=2023-03-02 days=30 keyword=TODO state=active
+item: deadline-overdue entry=29 line=30 date=2023-01-05 days=86 keyword=TODO state=active
+item: deadline-overdue entry=7 line=8 date=2023-01-31 days=60 keyword=TODO state=active
+
+day: 2023-04-06
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-04-11
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+
+day: 2023-04-13
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-04-20
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-04-21
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+
+day: 2023-04-27
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-04-29
+item: scheduled entry=1 line=2 date=2023-01-29 keyword=TODO state=active
+
+day: 2023-04-30
+item: scheduled entry=3 line=4 date=2023-01-30 keyword=TODO state=active
+item: scheduled entry=23 line=24 date=2023-03-02 keyword=TODO state=active
+item: timestamp entry=21 line=22 date=2023-03-02
+
+day: 2023-05-01
+item: deadline entry=7 line=8 date=2023-01-31 time=09:00 minutes=90 keyword=TODO state=active
+item: scheduled entry=5 line=6 date=2023-01-31 keyword=TODO state=active
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+item: timestamp entry=9 line=10 date=2022-12-31
+
+day: 2023-05-04
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-05-11
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-05-18
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-05-21
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+
+day: 2023-05-25
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-05-29
+item: scheduled entry=1 line=2 date=2023-01-29 keyword=TODO state=active
+
+day: 2023-05-30
+item: scheduled entry=3 line=4 date=2023-01-30 keyword=TODO state=active
+item: scheduled entry=23 line=24 date=2023-03-02 keyword=TODO state=active
+item: timestamp entry=11 line=12 date=2022-11-30
+item: timestamp entry=21 line=22 date=2023-03-02
+
+day: 2023-05-31
+item: deadline entry=7 line=8 date=2023-01-31 time=09:00 minutes=90 keyword=TODO state=active
+item: scheduled entry=5 line=6 date=2023-01-31 keyword=TODO state=active
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+
+day: 2023-06-01
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-06-08
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active
+
+day: 2023-06-10
+item: scheduled entry=25 line=26 date=2023-03-02 keyword=TODO state=active
+
+day: 2023-06-15
+item: deadline entry=29 line=30 date=2023-01-05 keyword=TODO state=active

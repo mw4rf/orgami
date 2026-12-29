@@ -1,0 +1,49 @@
+# Written by ./og oracle --update. Do not edit.
+source: repeaters-daylight-saving.org
+profile: org-defaults
+now: 2024-03-28 10:00
+zone: CET-1CEST,M3.5.0,M10.5.0/3
+offsets: +0100 +0200
+first: 2024-03-28
+days: 7
+
+day: 2024-03-28
+item: deadline-warning entry=9 line=10 date=2024-03-29 days=1 keyword=TODO state=active
+
+day: 2024-03-29
+item: deadline entry=9 line=10 date=2024-03-29 time=00:30 keyword=TODO state=active
+item: scheduled entry=7 line=8 date=2024-03-29 time=23:30 keyword=TODO state=active
+item: timestamp entry=5 line=6 date=2024-03-29 time=23:30
+
+day: 2024-03-30
+item: deadline entry=9 line=10 date=2024-03-29 time=00:30 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-03-30 time=02:30
+item: timestamp entry=1 line=2 date=2024-03-30 time=22:30
+item: scheduled entry=7 line=8 date=2024-03-29 time=23:30 keyword=TODO state=active
+
+day: 2024-03-31
+item: deadline entry=9 line=10 date=2024-03-29 time=00:30 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-03-30 time=02:30
+item: timestamp entry=1 line=2 date=2024-03-30 time=22:30
+item: scheduled entry=7 line=8 date=2024-03-29 time=23:30 keyword=TODO state=active
+item: timestamp entry=5 line=6 date=2024-03-29 time=23:30
+
+day: 2024-04-01
+item: deadline entry=9 line=10 date=2024-03-29 time=00:30 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-03-30 time=02:30
+item: timestamp entry=1 line=2 date=2024-03-30 time=22:30
+item: scheduled entry=7 line=8 date=2024-03-29 time=23:30 keyword=TODO state=active
+item: timestamp entry=5 line=6 date=2024-03-29 time=23:30
+
+day: 2024-04-02
+item: deadline entry=9 line=10 date=2024-03-29 time=00:30 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-03-30 time=02:30
+item: timestamp entry=1 line=2 date=2024-03-30 time=22:30
+item: scheduled entry=7 line=8 date=2024-03-29 time=23:30 keyword=TODO state=active
+
+day: 2024-04-03
+item: deadline entry=9 line=10 date=2024-03-29 time=00:30 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-03-30 time=02:30
+item: timestamp entry=1 line=2 date=2024-03-30 time=22:30
+item: scheduled entry=7 line=8 date=2024-03-29 time=23:30 keyword=TODO state=active
+item: timestamp entry=5 line=6 date=2024-03-29 time=23:30

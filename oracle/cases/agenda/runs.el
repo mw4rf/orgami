@@ -86,6 +86,36 @@
  (:source "deadlines.org" :name "warning-negative" :profile org-defaults
   :settings "agenda.deadline_warning_days = -5"
   :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
+ (:source "repeaters.org" :name "warning-0" :profile org-defaults
+  :settings "agenda.deadline_warning_days = 0"
+  :now "2024-02-19 10:00" :first "2024-02-17" :days 7)
+ (:source "repeaters.org" :name "skip-done" :profile org-defaults
+  :settings "agenda.skip_scheduled_if_done = true\nagenda.skip_deadline_if_done = true\nagenda.skip_timestamp_if_done = true"
+  :now "2024-01-30 10:00" :first "2024-01-29" :days 14)
+ (:source "repeaters-month-ends.org" :profile org-defaults
+  :now "2023-01-31 10:00" :first "2023-01-28" :days 160)
+ (:source "repeaters-month-ends.org" :name "leap-year" :profile org-defaults
+  :now "2023-12-30 10:00" :first "2023-12-29" :days 130)
+ (:source "repeaters-month-ends.org" :name "from-the-past" :profile org-defaults
+  :now "2023-04-01 10:00" :first "2022-11-28" :days 200)
+ (:source "repeaters-hours.org" :profile org-defaults
+  :now "2024-02-17 10:00" :first "2024-02-13" :days 14)
+ (:source "repeaters-hours.org" :name "future" :profile org-defaults
+  :now "2024-02-10 10:00" :first "2024-02-13" :days 14)
+ (:source "repeaters-daylight-saving.org" :name "march-utc" :profile org-defaults
+  :now "2024-03-28 10:00" :first "2024-03-28" :days 7)
+ (:source "repeaters-daylight-saving.org" :name "march-cet" :profile org-defaults
+  :zone "CET-1CEST,M3.5.0,M10.5.0/3"
+  :now "2024-03-28 10:00" :first "2024-03-28" :days 7)
+ (:source "repeaters-daylight-saving.org" :name "october-utc" :profile org-defaults
+  :now "2024-10-24 10:00" :first "2024-10-24" :days 7)
+ (:source "repeaters-daylight-saving.org" :name "october-cet" :profile org-defaults
+  :zone "CET-1CEST,M3.5.0,M10.5.0/3"
+  :now "2024-10-24 10:00" :first "2024-10-24" :days 7)
+ (:source "repeaters-ranges.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-05" :days 28)
+ (:source "new-year-week.org" :profile org-defaults
+  :now "2024-12-30 10:00" :first "2024-12-30" :days 7)
  (:source "several-timestamps.org" :profile org-defaults
   :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
  (:source "timestamp-elements.org" :profile org-defaults
@@ -104,6 +134,10 @@
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
  (:source "past-midnight.org" :profile org-defaults
   :now "2024-02-14 10:00" :first "2024-02-12" :days 6)
+ (:source "repeaters-past-midnight.org" :profile org-defaults
+  :now "2024-02-16 10:00" :first "2024-02-12" :days 21)
+ (:source "repeaters-past-midnight.org" :name "future" :profile org-defaults
+  :now "2024-02-10 10:00" :first "2024-02-12" :days 21)
  (:source "line-endings-crlf.org" :profile org-defaults :log (closed)
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
  (:source "line-endings-mixed.org" :profile org-defaults

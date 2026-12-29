@@ -1,0 +1,32 @@
+* Every hour
+<2024-02-14 Wed 22:30 +1h>
+* Every five hours
+<2024-02-14 Wed 08:15 +5h>
+* Every twelve hours
+<2024-02-14 Wed 20:00-21:00 +12h>
+* Every twenty-four hours
+<2024-02-14 Wed 23:59 +24h>
+* Every twenty-five hours
+<2024-02-14 Wed 01:00 +25h>
+* Every thirty-six hours, without a time
+<2024-02-14 Wed +36h>
+* Every forty-eight hours, minutes past midnight
+<2024-02-14 Wed 00:30 +48h>
+* Every hundred hours
+<2024-02-14 Wed 21:45 +100h>
+* Every zero hours
+<2024-02-14 Wed 21:45 +0h>
+* TODO Scheduled every seven hours
+SCHEDULED: <2024-02-14 Wed 23:00 +7h>
+* TODO Scheduled every thirty hours
+SCHEDULED: <2024-02-14 Wed 23:30 ++30h>
+* TODO Deadline every fifty hours
+DEADLINE: <2024-02-14 Wed 03:00 .+50h>
+* TODO Deadline tomorrow, warning of thirty hours
+DEADLINE: <2024-02-18 Sun 12:00 -30h>
+* TODO Deadline tomorrow, warning of twenty-three hours
+DEADLINE: <2024-02-18 Sun 12:00 -23h>
+* TODO Deadline tomorrow, warning of twenty-four hours
+DEADLINE: <2024-02-18 Sun 12:00 -24h>
+* TODO Scheduled yesterday, delay of forty-eight hours
+SCHEDULED: <2024-02-16 Fri -48h>
