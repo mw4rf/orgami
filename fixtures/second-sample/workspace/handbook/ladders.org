@@ -1,0 +1,17 @@
+:PROPERTIES:
+:ID:            6b0f1c52-8a43-4d5e-9a77-2f1c0d3e4a02
+:END:
+#+title: How to check a ladder
+#+filetags: :leaflets:
+
+A ladder is checked each time it comes back. The loans are in [[file:../desk/loans.org][the list of loans]].
+
+* Feet
+Both rubber feet are there and grip.
+
+* Rungs
+- [ ] none is bent
+- [ ] none turns
+
+* Label
+The number is readable.

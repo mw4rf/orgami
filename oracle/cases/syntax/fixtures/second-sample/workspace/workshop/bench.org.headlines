@@ -1,0 +1,94 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/workshop/bench.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: keyword 1-1
+element: keyword 2-2
+
+headline: 1
+line: 4
+title: Waiting for a hand
+
+headline: 2
+line: 6
+priority: 1
+title: Hedge trimmer cuts out
+tags: :power_tool:safety_check:
+DEADLINE: <2024-02-16 Fri>
+SCHEDULED: <2024-02-13 Tue>
+properties: Tool_number Leaflet
+components-priority:
+components-title: MEND [#1] Hedge trimmer cuts out
+element: planning 7-7
+element: property-drawer 8-11
+element: drawer 12-15
+element: clock 13-13
+element: clock 14-14
+
+headline: 2
+line: 17
+title: MEND Sharpen the chisels
+tags: :hand_tool:
+SCHEDULED: <2024-02-22 Thu>
+element: planning 18-18
+
+headline: 2
+line: 20
+priority: 4
+title: Repaint the ladder feet
+tags: :ladder:
+components-priority:
+components-title: MEND [#4] Repaint the ladder feet
+
+headline: 2
+line: 22
+title: CHORE Oil the vices
+SCHEDULED: <2024-02-15 Thu +2w>
+element: planning 23-23
+
+headline: 1
+line: 25
+title: Finished
+properties: CATEGORY
+element: property-drawer 26-28
+
+headline: 2
+line: 30
+title: MENDED New cord for the drill
+tags: :power_tool:
+CLOSED: [2024-02-02 Fri 17:00]
+properties: Tool_number Bench_time Bought_on
+element: planning 31-31
+element: property-drawer 32-36
+element: drawer 37-39
+element: clock 38-38
+
+headline: 2
+line: 41
+title: MENDED Handle of the sledgehammer
+tags: :hand_tool:
+CLOSED: [2024-02-08 Thu 11:30]
+properties: Tool_number Bench_time
+element: planning 42-42
+element: property-drawer 43-46
+element: drawer 47-49
+element: clock 48-48
+
+headline: 2
+line: 51
+title: MENDED Late job over midnight
+tags: :power_tool:
+CLOSED: [2024-01-31 Wed 00:30]
+properties: Bench_time CATEGORY
+element: planning 52-52
+element: property-drawer 53-56
+element: drawer 57-59
+element: clock 58-58
+
+headline: 2
+line: 61
+title: SCRAPPED Jigsaw with a cracked case
+tags: :power_tool:
+CLOSED: [2024-02-10 Sat 10:00]
+element: planning 62-62

@@ -1,0 +1,44 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/desk/rota.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+file-tags: :volunteer:
+
+entry: 5
+category: rota
+priority: 1000
+tags: :@north_shed:
+inherited-tags: :volunteer:
+
+entry: 8
+category: rota
+priority: 1000
+tags: :@south_shed:
+inherited-tags: :volunteer:
+
+entry: 18
+category: rota
+priority: 1000
+inherited-tags: :volunteer:
+
+entry: 30
+category: rota
+priority: 1000
+inherited-tags: :volunteer:
+
+entry: 33
+category: rota
+priority: 1000
+inherited-tags: :volunteer:
+
+entry: 36
+category: rota
+priority: 1000
+inherited-tags: :volunteer:
+
+entry: 39
+category: rota
+priority: 1000
+inherited-tags: :volunteer:

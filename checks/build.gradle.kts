@@ -1,12 +1,17 @@
 // Test-only module: checks on the repository itself, run by `./og check`.
 
-// The compiled production classes that the architecture tests parse. They are passed as paths and
-// never put on the class path. The inputs also make Gradle compile them before the tests.
+// The compiled production classes that the architecture tests parse. They are passed as paths, not
+// looked up on the class path. The inputs also make Gradle compile them before the tests.
 val productionClasses =
     listOf("org-core", "store", "engine", "app", "cli").associateWith { module ->
         val sourceSets = project(":$module").extensions.getByType<SourceSetContainer>()
         sourceSets[SourceSet.MAIN_SOURCE_SET_NAME].output.classesDirs
     }
+
+dependencies {
+    // Its preferences decoder and its Org parser read the samples of the generality guard.
+    testImplementation(project(":engine"))
+}
 
 tasks.test {
     systemProperty("orgami.repositoryRoot", rootDir.path)

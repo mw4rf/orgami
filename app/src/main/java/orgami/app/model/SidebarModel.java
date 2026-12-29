@@ -109,7 +109,7 @@ public record SidebarModel(List<SidebarItem> sections) {
     return entries.size();
   }
 
-  /** An accented letter is with the plain one: "écritures" is before "visio". */
+  /** An accented letter is with the plain one: "éclair" is before "zinc". */
   private static final Comparator<String> BY_NAME =
       Comparator.comparing(SidebarModel::plain, String.CASE_INSENSITIVE_ORDER)
           .thenComparing(Comparator.naturalOrder());

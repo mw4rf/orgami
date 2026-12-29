@@ -1,0 +1,14 @@
+:PROPERTIES:
+:ID:            6b0f1c52-8a43-4d5e-9a77-2f1c0d3e4a03
+:END:
+#+title: Deposits
+#+filetags: :leaflets:
+
+* What is kept
+| Wear          | Kept         |
+|---------------+--------------|
+| like new      | nothing      |
+| scratched     | a few coins  |
+| needs mending | up to a half |
+
+See also [[id:6b0f1c52-8a43-4d5e-9a77-2f1c0d3e4a02][how to check a ladder]].

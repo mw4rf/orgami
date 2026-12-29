@@ -1,0 +1,292 @@
+# Second sample preferences for orgami: an invented lending library of tools, matching the files
+# of workspace/. It shares nothing with the sample of plan/examples but Org's own words.
+#
+# As with the first sample, the code must not refer to any name chosen here (DEC-026); the
+# generality guard of `checks` reads this file too.
+
+[workspace]
+roots = ["~/toolshed"]
+include = ["**/*.org"]
+exclude = ["**/.*"]
+archives = ["**/*.org_archive"]
+
+[[workspace.area]]
+name = "Front desk"
+paths = ["desk/**"]
+agenda = true
+
+[[workspace.area]]
+name = "Repair bench"
+paths = ["workshop/**"]
+agenda = true
+
+[[workspace.area]]
+name = "Handbook"
+paths = ["handbook/**"]
+agenda = false
+
+# --- Keywords ---------------------------------------------------------------
+
+[[todo.sequence]]
+type = "sequence"
+active = ["REQUESTED", "BOOKED", "LENT"]
+done = ["RETURNED", "DECLINED", "NEVER_BACK"]
+
+[[todo.sequence]]
+type = "type"
+active = ["CHORE", "MEND"]
+done = ["MENDED", "SCRAPPED"]
+
+[todo.keyword.REQUESTED]
+key = "q"
+color = "blue"
+
+[todo.keyword.BOOKED]
+key = "b"
+color = "teal"
+
+[todo.keyword.LENT]
+key = "l"
+color = "orange"
+log_enter = "time"
+
+[todo.keyword.RETURNED]
+key = "r"
+color = "green"
+requires = ["Wear", "Deposit_kept"]
+
+[todo.keyword.DECLINED]
+key = "n"
+color = "gray"
+log_enter = "note"
+
+[todo.keyword.CHORE]
+key = "o"
+color = "purple"
+
+[todo.keyword.MEND]
+key = "m"
+color = "red"
+
+[todo.keyword.MENDED]
+key = "d"
+color = "green"
+requires = ["Bench_time"]
+
+# --- Tags and priorities ----------------------------------------------------
+
+[tags]
+persistent = ["power_tool", "hand_tool", "ladder", "safety_check", "volunteer"]
+inherit = true
+exclude_from_inheritance = ["safety_check"]
+column = -70
+
+[[tags.group]]
+exclusive = true
+tags = ["@north_shed", "@south_shed"]
+
+[tags.key]
+"@north_shed" = "n"
+"@south_shed" = "s"
+ladder = "l"
+
+[tags.color]
+power_tool = "red"
+hand_tool = "blue"
+
+[priorities]
+highest = "1"
+lowest = "5"
+default = "3"
+
+# --- Logging and written text -----------------------------------------------
+
+[log]
+done = "time"
+into_drawer = "HISTORY"
+reschedule = "none"
+redeadline = "note"
+repeat = "time"
+clock_into_drawer = "BENCH_CLOCK"
+
+[format]
+day_names = "en"
+property_format = "%-15s %s"
+blank_before_new_entry = "always"
+
+[ids]
+ensure = "created"
+case = "lower"
+link_with_id = false
+
+# --- Typed properties -------------------------------------------------------
+
+[[property]]
+key = "Tool_number"
+label = "Tool number"
+type = "integer"
+inherit = true
+
+[[property]]
+key = "Deposit"
+label = "Deposit paid"
+type = "decimal"
+
+[[property]]
+key = "Deposit_kept"
+label = "Deposit kept"
+type = "decimal"
+
+[[property]]
+key = "Wear"
+label = "Wear and tear"
+type = "enum"
+values = ["like new", "scratched", "needs mending"]
+
+[[property]]
+key = "Bench_time"
+label = "Time at the bench"
+type = "duration"
+
+[[property]]
+key = "Bought_on"
+label = "Bought on"
+type = "date"
+read_only = true
+
+[[property]]
+key = "Leaflet"
+label = "Leaflet"
+type = "url"
+
+# --- Agenda and views -------------------------------------------------------
+
+[agenda]
+deadline_warning_days = 5
+skip_scheduled_if_done = true
+skip_deadline_if_done = true
+week_start = "sunday"
+default_span = "fortnight"
+day_start_hour = 9
+day_end_hour = 18
+default_event_minutes = 30
+
+[[view]]
+name = "Out on loan"
+key = "o"
+
+  [[view.block]]
+  title = "Due back"
+  query = "todo:LENT"
+  group_by = "day"
+  sort = ["deadline"]
+  columns = ["Tool_number", "Deposit"]
+
+  [[view.block]]
+  title = "Deposits held by shed"
+  query = "todo:LENT"
+  sum = "Deposit"
+  group_by = "tag"
+
+[[view]]
+name = "Bench hours"
+key = "h"
+
+  [[view.block]]
+  title = "Mended tools"
+  query = "todo:MENDED"
+  sum = "Bench_time"
+  group_by = "category"
+  columns = ["Bench_time"]
+
+[[view]]
+name = "Wear of the tools"
+key = "w"
+
+  [[view.block]]
+  title = "Loans by wear"
+  query = "todo:RETURNED"
+  sum = "Deposit_kept"
+  group_by = "property:Wear"
+
+[[view]]
+name = "Shed rota"
+key = "s"
+
+  [[view.block]]
+  title = "The next two weeks"
+  agenda = "fortnight"
+  query = "tag:volunteer"
+
+# --- Capture ----------------------------------------------------------------
+
+[capture]
+position = "last-child"
+
+[[capture.template]]
+name = "New loan"
+key = "n"
+target = { file = "desk/loans.org", outline = ["Current loans"] }
+keyword = "BOOKED"
+scheduled = "ask"
+deadline = "ask"
+properties = { Deposit = "20.00" }
+
+[[capture.template]]
+name = "Broken tool"
+key = "b"
+target = { file = "workshop/bench.org", outline = ["Waiting for a hand"] }
+keyword = "MEND"
+tags = ["safety_check"]
+scheduled = "today"
+position = "first-child"
+
+[[capture.template]]
+name = "Visitor remark"
+key = "v"
+target = { datetree = "desk/visitors.org" }
+
+# --- Refile, archive, notes -------------------------------------------------
+
+[refile]
+targets = [{ scope = "workspace", max_level = 1 }]
+
+[archive]
+location = "%s_archive::"
+
+[notes]
+roots = ["handbook"]
+new_note_template = ["#+title: {title}", "#+filetags: :leaflets:"]
+file_id = true
+
+[notes.daily]
+mode = "datetree"
+datetree_file = "desk/visitors.org"
+
+# --- Reminders, sync, export, interface -------------------------------------
+
+[[reminder]]
+query = "todo:LENT and dead:any"
+before = ["2d"]
+all_day_at = "10:30"
+
+[[reminder]]
+query = "tag:volunteer and sched:any"
+before = ["45min"]
+all_day_at = "08:00"
+
+[git]
+enabled = true
+repository = "~/toolshed"
+commit_message = "Toolshed at closing time"
+
+[ical]
+enabled = true
+output = "~/toolshed-calendar/loans.ics"
+include = "tag:volunteer or todo:LENT"
+
+[ui]
+theme = "light"
+language = "en"
+density = "compact"
+menu_bar_item = false

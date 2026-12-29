@@ -14,8 +14,9 @@ import java.util.stream.Stream;
 /**
  * The modules that carry production code (plan/ARCHITECTURE.md §1) and their compiled classes.
  *
- * <p>The classes are only read as bytes. They are never loaded: they are not on the class path of
- * the tests, and neither is what they reference.
+ * <p>The classes are only read here as bytes, from paths that the build gives. Those of {@code app}
+ * and {@code cli} are not on the class path of the tests; those of {@code engine} and below are,
+ * for the readers that {@link SampleNames} uses.
  */
 enum ProductionModule {
   ORG_CORE("org-core", "orgami.orgcore"),

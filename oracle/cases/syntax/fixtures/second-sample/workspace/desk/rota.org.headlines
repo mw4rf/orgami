@@ -1,0 +1,75 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/desk/rota.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: keyword 1-1
+element: keyword 2-2
+element: keyword 3-3
+
+headline: 1
+line: 5
+title: CHORE Open the north shed
+tags: :@north_shed:
+SCHEDULED: <2024-02-17 Sat 09:00-12:30 +1w>
+element: planning 6-6
+
+headline: 1
+line: 8
+title: CHORE Open the south shed
+tags: :@south_shed:
+SCHEDULED: <2024-02-14 Wed 14:00 ++1w>
+properties: LAST_REPEAT
+element: planning 9-9
+element: property-drawer 10-12
+element: drawer 13-16
+element: plain-list 14-15
+element: item 14-14
+element: paragraph 14-14
+object: timestamp 14:40-14:61
+element: item 15-15
+element: paragraph 15-15
+object: timestamp 15:40-15:61
+
+headline: 1
+line: 18
+title: CHORE Sweep the floor
+SCHEDULED: <2024-02-13 Tue .+2d/4d>
+properties: STYLE LAST_REPEAT
+element: planning 19-19
+element: property-drawer 20-23
+element: drawer 24-28
+element: plain-list 25-27
+element: item 25-25
+element: paragraph 25-25
+object: timestamp 25:40-25:61
+element: item 26-26
+element: paragraph 26-26
+object: timestamp 26:40-26:61
+element: item 27-27
+element: paragraph 27-27
+object: timestamp 27:40-27:61
+
+headline: 1
+line: 30
+title: CHORE Count the padlocks
+DEADLINE: <2024-02-29 Thu +1m -3d>
+element: planning 31-31
+
+headline: 1
+line: 33
+title: Meeting of the helpers
+element: paragraph 34-34
+object: timestamp 34:1-34:28
+
+headline: 1
+line: 36
+title: Stocktaking weekend
+element: paragraph 37-37
+object: timestamp 37:1-37:34
+
+headline: 1
+line: 39
+title: Closed for the holiday
+element: paragraph 40-40
+object: timestamp 40:1-40:16

@@ -8,6 +8,11 @@ of every module: `/demo/demo.org`, `/synthetic/<name>.org`.
 - `demo/`: byte-identical copies of `plan/examples/demo.org` (anonymised) and
   `plan/examples/preferences.toml`. Never edit them here: change the source, then copy it with
   `cp`. A test of `checks` fails when they differ.
+- `second-sample/`: an invented lending library of tools, unrelated to the demo file:
+  `preferences.toml` and the Org files of its `workspace/`. For the scenarios that must work under
+  any configuration. The names chosen in it must not appear in production code, like those of
+  `demo/` (DEC-026, `GeneralityTest` of `checks`): choose names that are no common words. Its dates
+  are around 2024-02-14.
 - `synthetic/`: small invented files, see [`synthetic/README.md`](synthetic/README.md).
 
 Nothing else. A file from a real Org directory never enters the repository, whole or in part.

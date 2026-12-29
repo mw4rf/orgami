@@ -1,0 +1,145 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/desk/loans.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: keyword 1-1
+element: keyword 2-2
+element: keyword 3-3
+
+headline: 1
+line: 5
+title: Current loans
+properties: ID
+element: property-drawer 6-8
+
+headline: 2
+line: 10
+priority: 1
+title: Belt sander
+tags: :power_tool:@north_shed:
+DEADLINE: <2024-02-14 Wed>
+properties: Tool_number Deposit
+components-priority:
+components-title: LENT [#1] Belt sander
+element: planning 11-11
+element: property-drawer 12-15
+element: drawer 16-18
+element: plain-list 17-17
+element: item 17-17
+element: paragraph 17-17
+object: timestamp 17:40-17:61
+element: paragraph 19-19
+object: link 19:5-19:52 bracket https //tools.example.org/card/112
+
+headline: 2
+line: 21
+title: LENT Extension ladder
+tags: :ladder:@south_shed:
+DEADLINE: <2024-02-20 Tue 17:00>
+properties: Tool_number Deposit
+element: planning 22-22
+element: property-drawer 23-26
+
+headline: 2
+line: 28
+title: LENT Set of wood chisels
+tags: :hand_tool:@north_shed:
+DEADLINE: <2024-02-09 Fri -2d>
+properties: Tool_number Deposit
+element: planning 29-29
+element: property-drawer 30-33
+
+headline: 3
+line: 35
+title: Missing chisel, 12 mm
+
+headline: 2
+line: 37
+title: BOOKED Tile cutter
+tags: :power_tool:@south_shed:
+DEADLINE: <2024-02-24 Sat>
+SCHEDULED: <2024-02-17 Sat 09:30>
+properties: Tool_number Deposit
+element: planning 38-38
+element: property-drawer 39-42
+
+headline: 2
+line: 44
+priority: 2
+title: Post hole digger
+tags: :hand_tool:@north_shed:
+SCHEDULED: <2024-02-29 Thu 11:00-11:30>
+properties: Tool_number Deposit
+components-priority:
+components-title: BOOKED [#2] Post hole digger
+element: planning 45-45
+element: property-drawer 46-49
+
+headline: 2
+line: 51
+title: REQUESTED Wallpaper steamer
+tags: :power_tool:
+element: paragraph 52-52
+object: timestamp 52:12-52:45
+
+headline: 2
+line: 54
+title: REQUESTED Second pair of trestles
+
+headline: 1
+line: 56
+title: Past loans
+
+headline: 2
+line: 58
+title: RETURNED Orbital sander
+tags: :power_tool:@north_shed:
+CLOSED: [2024-02-05 Mon 16:40]
+DEADLINE: <2024-02-06 Tue>
+properties: Tool_number Deposit Wear Deposit_kept
+element: planning 59-59
+element: property-drawer 60-65
+
+headline: 2
+line: 67
+title: RETURNED Pipe wrench
+tags: :hand_tool:@south_shed:
+CLOSED: [2024-02-10 Sat 12:05]
+DEADLINE: <2024-02-09 Fri>
+properties: Tool_number Deposit Wear Deposit_kept
+element: planning 68-68
+element: property-drawer 69-74
+
+headline: 2
+line: 76
+title: RETURNED Hedge trimmer
+tags: :power_tool:@north_shed:
+CLOSED: [2024-02-12 Mon 09:20]
+properties: Tool_number Deposit Wear Deposit_kept
+element: planning 77-77
+element: property-drawer 78-83
+
+headline: 2
+line: 85
+title: DECLINED Chainsaw
+tags: :power_tool:
+CLOSED: [2024-02-08 Thu 14:00]
+element: planning 86-86
+element: drawer 87-90
+element: plain-list 88-89
+element: item 88-89
+element: paragraph 88-89
+object: timestamp 88:40-88:61
+object: line-break 88:63-88:65
+
+headline: 2
+line: 92
+title: NEVER_BACK Bicycle pump
+tags: :hand_tool:@south_shed:
+CLOSED: [2024-01-31 Wed 18:00]
+DEADLINE: <2023-12-15 Fri>
+properties: Tool_number Deposit Deposit_kept
+object: subscript 92:9-92:13
+element: planning 93-93
+element: property-drawer 94-98

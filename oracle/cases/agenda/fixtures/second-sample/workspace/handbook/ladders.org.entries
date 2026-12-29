@@ -1,0 +1,22 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/handbook/ladders.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+file-tags: :leaflets:
+
+entry: 9
+category: ladders
+priority: 1000
+inherited-tags: :leaflets:
+
+entry: 12
+category: ladders
+priority: 1000
+inherited-tags: :leaflets:
+
+entry: 16
+category: ladders
+priority: 1000
+inherited-tags: :leaflets:

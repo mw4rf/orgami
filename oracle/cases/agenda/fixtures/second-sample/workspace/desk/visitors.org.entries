@@ -1,0 +1,31 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/desk/visitors.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 4
+category: front_desk
+priority: 1000
+
+entry: 5
+category: front_desk
+priority: 1000
+
+entry: 6
+category: front_desk
+priority: 1000
+
+entry: 7
+category: front_desk
+priority: 1000
+
+entry: 8
+category: front_desk
+priority: 1000
+
+entry: 9
+category: front_desk
+priority: 1000
+tags: :hand_tool:

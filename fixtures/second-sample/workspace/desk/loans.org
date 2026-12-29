@@ -1,0 +1,98 @@
+#+TITLE: Loans
+#+CATEGORY: lending
+#+LINK: toolcard https://tools.example.org/card/%s
+
+* Current loans
+:PROPERTIES:
+:ID:            6b0f1c52-8a43-4d5e-9a77-2f1c0d3e4a01
+:END:
+
+** LENT [#1] Belt sander                      :power_tool:@north_shed:
+DEADLINE: <2024-02-14 Wed>
+:PROPERTIES:
+:Tool_number:   112
+:Deposit:       40.00
+:END:
+:HISTORY:
+- State "LENT"       from "BOOKED"     [2024-02-07 Wed 10:15]
+:END:
+See [[https://tools.example.org/card/112][its card]].
+
+** LENT Extension ladder                          :ladder:@south_shed:
+DEADLINE: <2024-02-20 Tue 17:00>
+:PROPERTIES:
+:Tool_number:   31
+:Deposit:       25.50
+:END:
+
+** LENT Set of wood chisels                    :hand_tool:@north_shed:
+DEADLINE: <2024-02-09 Fri -2d>
+:PROPERTIES:
+:Tool_number:   78
+:Deposit:       15
+:END:
+
+*** Missing chisel, 12 mm
+
+** BOOKED Tile cutter                         :power_tool:@south_shed:
+SCHEDULED: <2024-02-17 Sat 09:30> DEADLINE: <2024-02-24 Sat>
+:PROPERTIES:
+:Tool_number:   140
+:Deposit:       30.00
+:END:
+
+** BOOKED [#2] Post hole digger                :hand_tool:@north_shed:
+SCHEDULED: <2024-02-29 Thu 11:00-11:30>
+:PROPERTIES:
+:Tool_number:   55
+:Deposit:       twenty
+:END:
+
+** REQUESTED Wallpaper steamer                            :power_tool:
+Wanted for <2024-03-02 Sat>--<2024-03-04 Mon>.
+
+** REQUESTED Second pair of trestles
+
+* Past loans
+
+** RETURNED Orbital sander                    :power_tool:@north_shed:
+CLOSED: [2024-02-05 Mon 16:40] DEADLINE: <2024-02-06 Tue>
+:PROPERTIES:
+:Tool_number:   113
+:Deposit:       40.00
+:Wear:          scratched
+:Deposit_kept:  5.00
+:END:
+
+** RETURNED Pipe wrench                        :hand_tool:@south_shed:
+CLOSED: [2024-02-10 Sat 12:05] DEADLINE: <2024-02-09 Fri>
+:PROPERTIES:
+:Tool_number:   64
+:Deposit:       10.00
+:Wear:          like new
+:Deposit_kept:  0
+:END:
+
+** RETURNED Hedge trimmer                     :power_tool:@north_shed:
+CLOSED: [2024-02-12 Mon 09:20]
+:PROPERTIES:
+:Tool_number:   97
+:Deposit:       35.00
+:Wear:          needs mending
+:Deposit_kept:  12.50
+:END:
+
+** DECLINED Chainsaw                                      :power_tool:
+CLOSED: [2024-02-08 Thu 14:00]
+:HISTORY:
+- State "DECLINED"   from "REQUESTED"  [2024-02-08 Thu 14:00] \\
+  The toolshed lends no chainsaw.
+:END:
+
+** NEVER_BACK Bicycle pump                     :hand_tool:@south_shed:
+CLOSED: [2024-01-31 Wed 18:00] DEADLINE: <2023-12-15 Fri>
+:PROPERTIES:
+:Tool_number:   12
+:Deposit:       8.00
+:Deposit_kept:  8.00
+:END:

@@ -1,0 +1,53 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/workshop/bench.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 4
+category: mending
+priority: 1000
+
+entry: 6
+category: mending
+priority: 66000
+tags: :power_tool:safety_check:
+
+entry: 17
+category: mending
+priority: 1000
+tags: :hand_tool:
+
+entry: 20
+category: mending
+priority: 63000
+tags: :ladder:
+
+entry: 22
+category: mending
+priority: 1000
+
+entry: 25
+category: shelf
+priority: 1000
+
+entry: 30
+category: shelf
+priority: 1000
+tags: :power_tool:
+
+entry: 41
+category: shelf
+priority: 1000
+tags: :hand_tool:
+
+entry: 51
+category: evening
+priority: 1000
+tags: :power_tool:
+
+entry: 61
+category: shelf
+priority: 1000
+tags: :power_tool:

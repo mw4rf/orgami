@@ -1,0 +1,78 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/desk/loans.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 5
+category: lending
+priority: 1000
+
+entry: 10
+category: lending
+priority: 66000
+tags: :power_tool:@north_shed:
+
+entry: 21
+category: lending
+priority: 1000
+tags: :ladder:@south_shed:
+
+entry: 28
+category: lending
+priority: 1000
+tags: :hand_tool:@north_shed:
+
+entry: 35
+category: lending
+priority: 1000
+inherited-tags: :hand_tool:@north_shed:
+
+entry: 37
+category: lending
+priority: 1000
+tags: :power_tool:@south_shed:
+
+entry: 44
+category: lending
+priority: 65000
+tags: :hand_tool:@north_shed:
+
+entry: 51
+category: lending
+priority: 1000
+tags: :power_tool:
+
+entry: 54
+category: lending
+priority: 1000
+
+entry: 56
+category: lending
+priority: 1000
+
+entry: 58
+category: lending
+priority: 1000
+tags: :power_tool:@north_shed:
+
+entry: 67
+category: lending
+priority: 1000
+tags: :hand_tool:@south_shed:
+
+entry: 76
+category: lending
+priority: 1000
+tags: :power_tool:@north_shed:
+
+entry: 85
+category: lending
+priority: 1000
+tags: :power_tool:
+
+entry: 92
+category: lending
+priority: 1000
+tags: :hand_tool:@south_shed:

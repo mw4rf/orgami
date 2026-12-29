@@ -1,0 +1,29 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/handbook/ladders.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: property-drawer 1-3
+element: keyword 4-4
+element: keyword 5-5
+element: paragraph 7-7
+object: link 7:63-7:107 bracket file ../desk/loans.org
+
+headline: 1
+line: 9
+title: Feet
+element: paragraph 10-10
+
+headline: 1
+line: 12
+title: Rungs
+element: plain-list 13-14
+element: item 13-13
+element: paragraph 13-13
+element: item 14-14
+element: paragraph 14-14
+
+headline: 1
+line: 16
+title: Label
+element: paragraph 17-17

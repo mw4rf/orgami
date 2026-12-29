@@ -1,0 +1,32 @@
+# Written by ./og oracle --update. Do not edit.
+source: fixtures/second-sample/workspace/desk/visitors.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: keyword 1-1
+element: keyword 2-2
+
+headline: 1
+line: 4
+title: 2024
+
+headline: 2
+line: 5
+title: 2024-02 February
+
+headline: 3
+line: 6
+title: 2024-02-09 Friday
+
+headline: 4
+line: 7
+title: Asked for longer opening hours
+
+headline: 3
+line: 8
+title: 2024-02-12 Monday
+
+headline: 4
+line: 9
+title: Offered a box of drill bits
+tags: :hand_tool:
