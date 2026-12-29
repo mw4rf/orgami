@@ -48,7 +48,7 @@ import orgami.app.theme.Tint;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
-import orgami.engine.preferences.ViewPreferences.GroupBy;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
 @ExtendWith(HeadlessFx.class)
 class AgendaListViewTest {
@@ -69,7 +69,7 @@ class AgendaListViewTest {
    */
   @Test
   void fiftyThousandRowsScrollWithTheNodesOfOneViewport() {
-    AgendaList list = synthetic(50_000, GroupBy.DAY);
+    AgendaList list = synthetic(50_000, NamedGroup.DAY);
     assertEquals(50_000, list.rows());
     show(list);
     // One more than fit, as the first and the last one are cut. A day is higher than the viewport,
@@ -115,7 +115,7 @@ class AgendaListViewTest {
   /** Taking a node out of the scene and putting it back makes JavaFX style it again. */
   @Test
   void linesAreRecycledInPlace() {
-    show(synthetic(2_000, GroupBy.NONE));
+    show(synthetic(2_000, NamedGroup.NONE));
     // Between two rows, so that as many are in sight as there can be.
     scrollTo(1_013);
     Set<Node> before = HeadlessFx.call(() -> new HashSet<>(viewport().getChildren()));
@@ -129,7 +129,7 @@ class AgendaListViewTest {
 
   @Test
   void eachPositionShowsTheRowsThatBelongThere() {
-    AgendaList list = synthetic(2_000, GroupBy.DAY);
+    AgendaList list = synthetic(2_000, NamedGroup.DAY);
     show(list);
     ListGeometry geometry = HeadlessFx.call(() -> new ListGeometry(list, view.heights()));
 
@@ -150,7 +150,7 @@ class AgendaListViewTest {
   /** A trackpad moved slowly sends less than a pixel at a time. */
   @Test
   void theWheelScrollsByFractionsOfAPixel() {
-    show(synthetic(200, GroupBy.NONE));
+    show(synthetic(200, NamedGroup.NONE));
 
     for (int i = 0; i < 10; i++) {
       HeadlessFx.run(() -> wheel(-0.4));
@@ -168,7 +168,7 @@ class AgendaListViewTest {
 
   @Test
   void theCompactDensityLowersTheLines() {
-    show(synthetic(20, GroupBy.DAY));
+    show(synthetic(20, NamedGroup.DAY));
     double comfortable = rowHeight();
 
     HeadlessFx.run(() -> {
@@ -204,7 +204,7 @@ class AgendaListViewTest {
 
   @Test
   void theTitleOfTheGroupStaysUntilTheNextOnePushesItOut() {
-    show(synthetic(200, GroupBy.DAY));
+    show(synthetic(200, NamedGroup.DAY));
     double group = HeadlessFx.call(() -> view.heights().group());
     // 25 rows for each day.
     double next = group + 25 * rowHeight();
@@ -227,7 +227,7 @@ class AgendaListViewTest {
   /** JavaFX draws a small round corner about ten times slower (plan/ARCHITECTURE.md §8). */
   @Test
   void rowsAvoidTheSlowBackgroundOfJavafx() {
-    show(synthetic(100, GroupBy.DAY));
+    show(synthetic(100, NamedGroup.DAY));
     HeadlessFx.type(KeyCode.DOWN);
     HeadlessFx.awaitLayout(scene);
 
@@ -250,7 +250,7 @@ class AgendaListViewTest {
 
   @Test
   void theKeyboardMovesAndExtendsTheSelection() {
-    AgendaList list = synthetic(300, GroupBy.DAY);
+    AgendaList list = synthetic(300, NamedGroup.DAY);
     show(list);
 
     HeadlessFx.type(KeyCode.DOWN);
@@ -284,7 +284,7 @@ class AgendaListViewTest {
   /** The title of a group is not selected with the rows around it. */
   @Test
   void aRangeSkipsTheTitles() {
-    show(synthetic(60, GroupBy.DAY));
+    show(synthetic(60, NamedGroup.DAY));
     HeadlessFx.run(() -> view.select(row -> row.plainTitle().startsWith("Entry 25 ")));
 
     shiftType(KeyCode.DOWN);
@@ -297,7 +297,7 @@ class AgendaListViewTest {
   void lettersGoToTheNextTitle() {
     show(
         rows(
-            SampleAgenda.view("todo:any", GroupBy.NONE),
+            SampleAgenda.view("todo:any", NamedGroup.NONE),
             "* TODO Écrire\n* TODO beta\n* TODO *beat* it\n* TODO été indien\n* TODO bz\n"));
 
     letters("b");
@@ -317,7 +317,7 @@ class AgendaListViewTest {
 
   @Test
   void clicksSelectOneSeveralOrARange() {
-    show(synthetic(20, GroupBy.NONE));
+    show(synthetic(20, NamedGroup.NONE));
 
     HeadlessFx.click(title(2));
     assertEquals(List.of(2), selected());
@@ -341,7 +341,7 @@ class AgendaListViewTest {
 
   @Test
   void theSelectionFollowsItsEntriesIntoAnotherOrder() {
-    AgendaList list = synthetic(10, GroupBy.NONE);
+    AgendaList list = synthetic(10, NamedGroup.NONE);
     show(list);
     HeadlessFx.click(title(2));
     EntryRow row = HeadlessFx.call(() -> view.selectedRows().getFirst());
@@ -351,7 +351,7 @@ class AgendaListViewTest {
     assertEquals(List.of(row), HeadlessFx.call(view::selectedRows));
 
     // Read again, the file gives other entries.
-    AgendaList again = synthetic(10, GroupBy.NONE);
+    AgendaList again = synthetic(10, NamedGroup.NONE);
     HeadlessFx.run(() -> view.show(again));
     assertEquals(List.of(), selected());
   }
@@ -360,7 +360,7 @@ class AgendaListViewTest {
 
   @Test
   void thePartsOfARowAskForWhatTheyShow() {
-    show(synthetic(20, GroupBy.NONE));
+    show(synthetic(20, NamedGroup.NONE));
     EntryRowNode node = HeadlessFx.call(() -> rows().get(3));
     EntryRow row = HeadlessFx.call(node::row);
 
@@ -385,7 +385,7 @@ class AgendaListViewTest {
 
   @Test
   void aDoubleClickOpens() {
-    show(synthetic(20, GroupBy.NONE));
+    show(synthetic(20, NamedGroup.NONE));
     EntryRow row = HeadlessFx.call(() -> rows().get(4).row());
 
     HeadlessFx.click(title(4));
@@ -413,7 +413,7 @@ class AgendaListViewTest {
   /** The keyword of the preferences, through the stylesheet, down to the colour of the text. */
   @Test
   void badgesArePaintedInTheColourOfTheirKeyword() {
-    show(synthetic(40, GroupBy.NONE));
+    show(synthetic(40, NamedGroup.NONE));
 
     HeadlessFx.run(() -> {
       Set<Object> colours = new HashSet<>();
@@ -436,7 +436,7 @@ class AgendaListViewTest {
     HeadlessFx.run(() -> view.statusProperty().set(AgendaListView.Status.LOADING));
     assertEquals(List.of("Loading…"), messagesShown());
 
-    AgendaList list = synthetic(10, GroupBy.NONE);
+    AgendaList list = synthetic(10, NamedGroup.NONE);
     HeadlessFx.run(() -> view.show(list));
     assertEquals(List.of(), messagesShown());
 
@@ -463,7 +463,7 @@ class AgendaListViewTest {
 
   @Test
   void snapshotOfALongListInItsMiddle() {
-    show(synthetic(50_000, GroupBy.DAY));
+    show(synthetic(50_000, NamedGroup.DAY));
     HeadlessFx.run(() -> bar().setValue(Math.floor(bar().getMax() / 2)));
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("list-middle", scene);
@@ -480,7 +480,7 @@ class AgendaListViewTest {
     String manyTags = String.join(":", preferences.tags().persistent().subList(0, 7));
     show(
         rows(
-            SampleAgenda.view("todo:any", GroupBy.NONE),
+            SampleAgenda.view("todo:any", NamedGroup.NONE),
             """
             #+CATEGORY: Sample
             * %s [#A] Prepare the *meeting* and its /exhibits/ :%s:%s:
@@ -570,7 +570,7 @@ class AgendaListViewTest {
         .of(SampleAgenda.evaluate(viewPreferences, SampleAgenda.outline(preferences, text)));
   }
 
-  private AgendaList synthetic(int count, GroupBy groupBy) {
+  private AgendaList synthetic(int count, NamedGroup groupBy) {
     return rows(SampleAgenda.view("todo:any", groupBy), SampleAgenda.synthetic(preferences, count));
   }
 

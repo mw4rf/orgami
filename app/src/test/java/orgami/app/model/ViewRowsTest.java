@@ -29,7 +29,7 @@ import orgami.app.testing.SampleAgenda;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
-import orgami.engine.preferences.ViewPreferences.GroupBy;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
 import orgami.engine.query.GroupKey;
 import orgami.engine.query.QueryError;
 import orgami.engine.view.ViewResult;
@@ -46,9 +46,9 @@ class ViewRowsTest {
   /** Each group of the engine is a title with its count, followed by its rows in order. */
   @ParameterizedTest
   @EnumSource(
-      value = GroupBy.class,
+      value = NamedGroup.class,
       names = {"DAY", "CATEGORY", "TAG", "KEYWORD", "PARENT", "FILE"})
-  void groupsAndCountsAreThoseOfTheEngine(GroupBy groupBy) {
+  void groupsAndCountsAreThoseOfTheEngine(NamedGroup groupBy) {
     ViewResult result =
         SampleAgenda.evaluate(SampleAgenda.view("todo:any", groupBy), SampleAgenda.demo());
     AgendaList list = rows.of(result);
@@ -67,7 +67,7 @@ class ViewRowsTest {
         default -> throw new AssertionError("" + item);
       }
     }
-    assertTrue(expected.size() > 1 || groupBy == GroupBy.FILE, "" + expected.size());
+    assertTrue(expected.size() > 1 || groupBy == NamedGroup.FILE, "" + expected.size());
     assertEquals(expected, shown);
   }
 
@@ -91,7 +91,7 @@ class ViewRowsTest {
   @Test
   void tagsGiveTheNamesOfTheirGroups() {
     ViewResult result =
-        SampleAgenda.evaluate(SampleAgenda.view("todo:any", GroupBy.TAG), SampleAgenda.demo());
+        SampleAgenda.evaluate(SampleAgenda.view("todo:any", NamedGroup.TAG), SampleAgenda.demo());
     List<String> names =
         rows.of(result).items().stream()
             .filter(GroupTitle.class::isInstance)
@@ -146,7 +146,7 @@ class ViewRowsTest {
     AgendaList list =
         rows.of(
             SampleAgenda.evaluate(
-                SampleAgenda.view("todo:any", GroupBy.NONE), SampleAgenda.demo()));
+                SampleAgenda.view("todo:any", NamedGroup.NONE), SampleAgenda.demo()));
 
     assertTrue(list.keywords().size() >= 3, "" + list.keywords().size());
     for (ListItem.KeywordMark keyword : list.keywords()) {
@@ -243,7 +243,7 @@ class ViewRowsTest {
     AgendaList list =
         rows.of(
             SampleAgenda.evaluate(
-                SampleAgenda.view("dead:any", GroupBy.DAY),
+                SampleAgenda.view("dead:any", NamedGroup.DAY),
                 SampleAgenda.outline(
                     preferences,
                     """
@@ -272,7 +272,7 @@ class ViewRowsTest {
     AgendaList list =
         rows.of(
             SampleAgenda.evaluate(
-                SampleAgenda.view("(todo:any", GroupBy.NONE), SampleAgenda.demo()));
+                SampleAgenda.view("(todo:any", NamedGroup.NONE), SampleAgenda.demo()));
 
     Notice notice = (Notice) list.items().getFirst();
     assertEquals(Notice.Kind.PROBLEM, notice.kind());
@@ -295,7 +295,7 @@ class ViewRowsTest {
         0,
         rows.of(
                 SampleAgenda.evaluate(
-                    SampleAgenda.view("tag:nothing", GroupBy.DAY), SampleAgenda.demo()))
+                    SampleAgenda.view("tag:nothing", NamedGroup.DAY), SampleAgenda.demo()))
             .size());
   }
 
@@ -310,7 +310,7 @@ class ViewRowsTest {
   @Test
   void descriptionsHaveNoContent() {
     String secret = "Confidential";
-    ViewPreferences view = SampleAgenda.view("todo:any", GroupBy.CATEGORY);
+    ViewPreferences view = SampleAgenda.view("todo:any", NamedGroup.CATEGORY);
     AgendaList list =
         rows.of(
             SampleAgenda.evaluate(
@@ -335,7 +335,7 @@ class ViewRowsTest {
     return rows
         .of(
             SampleAgenda.evaluate(
-                SampleAgenda.view("todo:any", GroupBy.NONE),
+                SampleAgenda.view("todo:any", NamedGroup.NONE),
                 SampleAgenda.outline(preferences, text)))
         .items()
         .stream()

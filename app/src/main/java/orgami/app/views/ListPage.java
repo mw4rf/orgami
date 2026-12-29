@@ -106,7 +106,7 @@ public final class ListPage {
             new ViewRows(wanted.preferences(), messages, wanted.today())
                 .of(
                     new ViewEvaluator(wanted.preferences(), wanted.agenda())
-                        .evaluate(view, wanted.files().get(), wanted.today())),
+                        .evaluate(view, List.copyOf(wanted.files().get()), wanted.today())),
         list::show,
         failure -> {
           // The message of an exception may contain a text of a file.
