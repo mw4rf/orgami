@@ -177,7 +177,9 @@ public final class TimelineView extends Control {
    */
   public void goTo(LocalDate day) {
     TimelineModel now = model.get();
-    if (now != TimelineModel.EMPTY && now.period().contains(day)) {
+    // Days asked for after those that are there would take the user away again.
+    boolean stays = window.wanted().filter(wanted -> wanted.contains(day)).isPresent();
+    if (now != TimelineModel.EMPTY && now.period().contains(day) && stays) {
       GridCursor there = on(now, day);
       moveTo(there);
       top = there.day();

@@ -17,6 +17,7 @@ import orgami.app.model.CapturePlace;
  * @param sidebarGroups the groups of the sidebar that the user has closed, or opened
  * @param shown what the middle pane showed last
  * @param captured where the last new entries went, the latest first
+ * @param closedEntries whether the calendar shows the entries closed on its days
  */
 public record WindowState(
     double width,
@@ -26,7 +27,8 @@ public record WindowState(
     PaneLayout panes,
     Set<String> sidebarGroups,
     Optional<Shown> shown,
-    List<CapturePlace> captured) {
+    List<CapturePlace> captured,
+    boolean closedEntries) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -40,7 +42,8 @@ public record WindowState(
           PaneLayout.DEFAULT,
           Set.of(),
           Optional.empty(),
-          List.of());
+          List.of(),
+          false);
 
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
@@ -81,7 +84,8 @@ public record WindowState(
         panes,
         sidebarGroups,
         shown,
-        captured);
+        captured,
+        closedEntries);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

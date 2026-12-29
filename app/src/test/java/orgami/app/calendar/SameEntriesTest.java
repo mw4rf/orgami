@@ -10,6 +10,7 @@ import java.time.YearMonth;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -26,13 +27,17 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.views.DayView;
 import orgami.app.views.ListPage;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.view.AgendaItem;
+import orgami.engine.view.AgendaSource;
 import orgami.engine.view.ViewEvaluator;
 
 /**
  * A filter of the sidebar and the preferences on what is done count the same everywhere: the days,
- * the month, the year and the list of a day have what the agenda of the engine gives for each day.
- * Its reminders are left out, except those of a late date of which a repeat is due today.
+ * the month, the year, the list by day and the list of a day have what the agenda of the engine
+ * gives for each day. With the closed entries, those of its log are there too, but for the list of
+ * a day, which follows the preferences. Its reminders are left out, except those of a late date of
+ * which a repeat is due today.
  */
 @ExtendWith(HeadlessFx.class)
 class SameEntriesTest {
@@ -109,31 +114,60 @@ class SameEntriesTest {
       SessionState state = files.open().stateProperty().get();
 
       FILTERS.forEach((filter, accepted) ->
-          CompletableFuture.runAsync(() -> assertSame(state, filter, accepted)).join());
+          CompletableFuture.runAsync(
+                  () -> {
+                    assertSame(state, filter, accepted, false);
+                    assertSame(state, filter, accepted, true);
+                  })
+              .join());
     }
   }
 
-  private static void assertSame(SessionState state, Filter filter, Predicate<EntryInfo> accepted) {
+  private static void assertSame(
+      SessionState state, Filter filter, Predicate<EntryInfo> accepted, boolean closed) {
     MonthGridModel month =
-        MonthGridRequest.of(MONTH, filter, state).evaluate(ENGLISH, EntryColors.byCategory());
-    YearModel year = YearRequest.of(Year.of(MONTH.getYear()), filter, state).evaluate();
+        MonthGridRequest.of(MONTH, filter, state)
+            .withClosed(closed)
+            .evaluate(ENGLISH, EntryColors.byCategory());
+    YearModel year =
+        YearRequest.of(Year.of(MONTH.getYear()), filter, state).withClosed(closed).evaluate();
+    TimelineModel timeline =
+        TimelineRequest.of(TimelinePeriod.around(MONTH.atDay(15)), filter, state)
+            .withClosed(closed)
+            .evaluate(ENGLISH, EntryColors.byCategory());
+    AgendaSource agenda = state.content().agenda();
+    if (closed) {
+      agenda = agenda.withLog(Set.of(LogRecordKind.CLOSED));
+    }
     int all = 0;
+    int records = 0;
     for (LocalDate day = MONTH.atDay(1); MONTH.equals(YearMonth.from(day)); day = day.plusDays(1)) {
       Map<EntryInfo, Integer> expected =
           entries(
-              state
-                  .content()
-                  .agenda()
-                  .items(state.content().listedFiles(), day, day, state.today())
-                  .stream()
-                  .filter(SampleMonth::isInCalendar)
+              agenda.items(state.content().listedFiles(), day, day, state.today()).stream()
+                  .filter(item ->
+                      SampleMonth.isInCalendar(item) || item.kind() == AgendaItem.Kind.CLOSED)
                   .map(AgendaItem::entry)
                   .filter(accepted));
-      String where = filter.names().size() + " names, " + day;
+      String where = filter.names().size() + " names, " + day + ", closed " + closed;
+      LocalDate on = day;
 
-      assertEquals(expected, shown(TimeGridRequest.of(day, 1, filter, state), day), where);
       assertEquals(
-          expected, shown(TimeGridRequest.of(day.minusDays(3), 7, filter, state), day), where);
+          expected,
+          shown(TimeGridRequest.of(day, 1, filter, state).withClosed(closed), day),
+          where);
+      assertEquals(
+          expected,
+          shown(TimeGridRequest.of(day.minusDays(3), 7, filter, state).withClosed(closed), day),
+          where);
+      assertEquals(
+          expected,
+          entries(
+              timeline.days().stream()
+                  .filter(shown -> shown.date().equals(on))
+                  .flatMap(shown -> shown.items().stream())
+                  .map(item -> item.row().entry())),
+          where);
       assertEquals(
           expected,
           entries(
@@ -141,9 +175,17 @@ class SameEntriesTest {
                   .map(item -> item.row().entry())),
           where);
       assertEquals(expected.values().stream().mapToInt(count -> count).sum(), year.count(day));
-      assertEquals(expected, listed(DayView.request(day, filter, state)), where);
+      if (!closed) {
+        assertEquals(expected, listed(DayView.request(day, filter, state)), where);
+      }
       all += expected.size();
+      records +=
+          (int)
+              month.days().get(month.indexOf(day)).items().stream()
+                  .filter(GridItem::isClosed)
+                  .count();
     }
+    assertEquals(closed ? 1 : 0, records);
     assertTrue(all > 0);
     // The sample has late dates that are due today, and one that is only late.
     assertEquals(filter.isEmpty() ? 2 : filter.category().isEmpty() ? 1 : 0, due(month, state));

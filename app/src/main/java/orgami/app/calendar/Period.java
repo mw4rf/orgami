@@ -22,7 +22,9 @@ public record Period(Kind kind, LocalDate first) {
     THREE_DAYS,
     WEEK,
     MONTH,
-    YEAR;
+    YEAR,
+    /** The days one under the other, without an end: a period is only how far a step goes. */
+    LIST;
 
     /** Returns the word for it where it is remembered. */
     public String word() {
@@ -39,7 +41,7 @@ public record Period(Kind kind, LocalDate first) {
     return new Period(
         kind,
         switch (kind) {
-          case DAY, THREE_DAYS -> day;
+          case DAY, THREE_DAYS, LIST -> day;
           case WEEK -> day.with(TemporalAdjusters.previousOrSame(weekStart));
           case MONTH -> day.withDayOfMonth(1);
           case YEAR -> day.withDayOfYear(1);
@@ -51,7 +53,7 @@ public record Period(Kind kind, LocalDate first) {
     return switch (kind) {
       case DAY -> first.plusDays(periods);
       case THREE_DAYS -> first.plusDays(3L * periods);
-      case WEEK -> first.plusWeeks(periods);
+      case WEEK, LIST -> first.plusWeeks(periods);
       case MONTH -> first.plusMonths(periods);
       case YEAR -> first.plusYears(periods);
     };
@@ -73,7 +75,8 @@ public record Period(Kind kind, LocalDate first) {
   /** Returns the day of this period that has the place of a day in another one of its kind. */
   public LocalDate like(LocalDate day, Period other) {
     return switch (kind) {
-      case DAY, THREE_DAYS, WEEK -> first.plusDays(day.toEpochDay() - other.first.toEpochDay());
+      case DAY, THREE_DAYS, WEEK, LIST ->
+          first.plusDays(day.toEpochDay() - other.first.toEpochDay());
       case MONTH -> in(YearMonth.from(first), day);
       case YEAR -> in(YearMonth.of(first.getYear(), day.getMonth()), day);
     };
@@ -105,7 +108,7 @@ public record Period(Kind kind, LocalDate first) {
             messages.text("month." + middle.getMonthValue()),
             Integer.toString(middle.getYear()));
       }
-      case MONTH -> words.month(YearMonth.from(first));
+      case MONTH, LIST -> words.month(YearMonth.from(first));
       case YEAR -> Integer.toString(first.getYear());
     };
   }

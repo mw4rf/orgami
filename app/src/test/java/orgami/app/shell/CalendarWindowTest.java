@@ -39,6 +39,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
@@ -63,6 +64,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.calendar.Period.Kind;
 import orgami.app.calendar.TimeGridView;
+import orgami.app.calendar.TimelineModel;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -306,6 +308,7 @@ class CalendarWindowTest {
             Map.entry("Week", "Week 9, February 2024"),
             Map.entry("Month", "February 2024"),
             Map.entry("Year", "2024"),
+            Map.entry("List", "February 2024"),
             Map.entry("Day", "Today, Thursday 29 February 2024"))) {
       Node button =
           fx(() ->
@@ -318,9 +321,9 @@ class CalendarWindowTest {
       assertEquals(view.getKey(), selectedHeaderButton());
       assertEquals("29", current());
     }
-    run(CommandId.SHOW_LIST);
+    run(CommandId.SHOW_LAST_LIST);
     HeadlessFx.waitUntil("list", () -> title().equals("Today"));
-    assertEquals("List", selectedHeaderButton());
+    assertEquals("", selectedHeaderButton());
     assertEquals("", current());
   }
 
@@ -337,6 +340,9 @@ class CalendarWindowTest {
     HeadlessFx.typeShortcut(KeyCode.DIGIT4);
     awaitCalendar("2024");
     assertTrue(isFocused(calendar().year()));
+    HeadlessFx.typeShortcut(KeyCode.DIGIT5);
+    awaitCalendar("February 2024");
+    assertTrue(isFocused(calendar().timeline()));
     HeadlessFx.typeShortcut(KeyCode.DIGIT1);
     awaitCalendar("Today, Thursday 29 February 2024");
     assertTrue(isFocused(calendar().grid()));
@@ -351,7 +357,7 @@ class CalendarWindowTest {
     });
     assertTrue(isFocused(calendar().grid()));
 
-    HeadlessFx.typeShortcut(KeyCode.DIGIT5);
+    run(CommandId.SHOW_LAST_LIST);
     HeadlessFx.waitUntil("list", () -> workbench.list().list().isFocused());
     assertEquals("Today", title());
   }
@@ -365,6 +371,7 @@ class CalendarWindowTest {
             Map.entry("Show Week", "Week 9, February 2024"),
             Map.entry("Show Month", "February 2024"),
             Map.entry("Show Year", "2024"),
+            Map.entry("Show List", "February 2024"),
             Map.entry("Show Day", "Today, Thursday 29 February 2024"))) {
       MenuItem item =
           fx(() ->
@@ -393,6 +400,7 @@ class CalendarWindowTest {
         "show week; Week 9, February 2024",
         "show month; February 2024",
         "show year; 2024",
+        "show list; February 2024",
         "show day; Today, Thursday 29 February 2024"
       })
   void thePaletteShowsEachView(String typed, String title) {
@@ -413,7 +421,8 @@ class CalendarWindowTest {
         "THREE_DAYS; 26 Feb – 28 Feb 2024; 26; 6 Mar – 8 Mar 2024; 6",
         "WEEK; Week 8, February 2024; 22; Week 11, March 2024; 14",
         "MONTH; January 2024; 29; April 2024; 29",
-        "YEAR; 2023; 28; 2026; 28"
+        "YEAR; 2023; 28; 2026; 28",
+        "LIST; February 2024; 22; March 2024; 14"
       })
   void eachViewGoesBackForwardAndToToday(
       Kind kind, String before, String dayBefore, String after, String dayAfter) {
@@ -508,7 +517,7 @@ class CalendarWindowTest {
     assertTrue(fx(() -> window.commands().get(CommandId.GO_BACK).disabled().get()));
     HeadlessFx.click(inMonth(13));
     HeadlessFx.waitUntil("day", () -> title().equals("Tuesday 13 February 2024"));
-    assertEquals("List", selectedHeaderButton());
+    assertEquals("", selectedHeaderButton());
     run(CommandId.GO_FORWARD);
     HeadlessFx.waitUntil("next", () -> title().equals("Wednesday 14 February 2024"));
     assertEquals("14", current());
@@ -614,7 +623,7 @@ class CalendarWindowTest {
     run(CommandId.SHOW_WEEK);
     awaitCalendar("Week 9, February 2024");
     assertEquals(List.of("Walk"), selected());
-    run(CommandId.SHOW_LIST);
+    run(CommandId.SHOW_LAST_LIST);
     HeadlessFx.waitUntil("list", () -> title().equals("Today"));
     assertEquals(List.of(), selected());
   }
@@ -886,6 +895,257 @@ class CalendarWindowTest {
     HeadlessFx.waitUntil("search", () -> !title().startsWith("Week"));
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitCalendar("Week 9, February 2024 · House");
+  }
+
+  // --- The list by day -------------------------------------------------------
+
+  private Node line(String title) {
+    HeadlessFx.awaitLayout(scene);
+    return fx(() ->
+        all(calendar().timeline())
+            .filter(node -> node.getStyleClass().contains("timeline-entry") && isInSight(node))
+            .filter(node -> String.valueOf(node.getAccessibleText()).contains(title))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no line " + title)));
+  }
+
+  private TimelineModel days() {
+    return fx(() -> calendar().timeline().modelProperty().get());
+  }
+
+  private List<String> listed() {
+    return days().rows().items().stream()
+        .filter(EntryRow.class::isInstance)
+        .map(row -> ((EntryRow) row).plainTitle())
+        .toList();
+  }
+
+  /** The list has asked for nothing that has not come. */
+  private void awaitAnswers() {
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.waitUntil(
+        "answers",
+        () ->
+            calendar().statusProperty().get() == CalendarPage.Status.READY
+                && calendar()
+                    .timeline()
+                    .wanted()
+                    .equals(Optional.of(calendar().timeline().modelProperty().get().period())));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** An entry on each second day of some months, from the first of January 2023 on. */
+  private static String manyDays() {
+    return Stream.iterate(LocalDate.of(2023, 1, 1), day -> day.plusDays(2))
+        .limit(500)
+        .map(day -> "* E" + day + "\n<" + day + ">\n")
+        .collect(Collectors.joining());
+  }
+
+  /** The title and the month of the sidebar go on with the user, whom a click takes elsewhere. */
+  @Test
+  void theListHasTheDateOfTheOtherViews() {
+    open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n* Run\n<2024-03-13 Wed>\n", "");
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Week 9, February 2024");
+    run(CommandId.SHOW_LIST);
+    awaitCalendar("February 2024");
+    awaitAnswers();
+    HeadlessFx.click(line("Run"));
+    assertEquals("13", current());
+    assertEquals("March 2024", title());
+    assertEquals(List.of("Run"), selected());
+    assertSame(line("Run"), fx(() -> calendar().selectedNode()));
+    awaitInspector("Run");
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Week 11, March 2024");
+    assertEquals("13", current());
+    run(CommandId.SHOW_LIST);
+    awaitCalendar("March 2024");
+    assertEquals(List.of("Run"), selected());
+    run(CommandId.GO_TODAY);
+    awaitCalendar("February 2024");
+    assertEquals(List.of(), selected());
+    assertEquals("29", current());
+  }
+
+  /** Days without an entry hold nobody back, and a day that is far away comes at once. */
+  @Test
+  void theListGoesToDaysThatAreNotThere() {
+    open("* Walk\n<2024-02-29 Thu>\n* Run\n<2023-01-02 Mon>\n", "");
+    run(CommandId.SHOW_LIST);
+    awaitCalendar("February 2024");
+    for (int i = 0; i < 4; i++) {
+      run(CommandId.GO_FORWARD);
+      awaitAnswers();
+    }
+    assertEquals("28", current());
+    assertEquals("March 2024", title());
+
+    HeadlessFx.run(() -> {
+      for (int i = 0; i < 64; i++) {
+        window.commands().get(CommandId.GO_BACK).run();
+      }
+    });
+    awaitCalendar("January 2023");
+    awaitAnswers();
+    assertEquals("5", current());
+    assertTrue(days().period().contains(LocalDate.of(2023, 1, 5)));
+    assertTrue(listed().contains("Run"));
+    run(CommandId.GO_TODAY);
+    awaitCalendar("February 2024");
+    awaitAnswers();
+    assertEquals("29", current());
+    line("Walk");
+  }
+
+  /** More days come at both ends as long as the user goes on, whatever has changed meanwhile. */
+  @Test
+  void theSelectionStaysWhenDaysComeAbove() {
+    open(manyDays(), "");
+    run(CommandId.SHOW_LIST);
+    awaitCalendar("February 2024");
+    awaitAnswers();
+    HeadlessFx.click(line("E2024-02-29"));
+    HeadlessFx.awaitLayout(scene);
+    LocalDate first = days().period().first();
+
+    // The bar at its top asks for days, which come above the line that the user is on.
+    ScrollBar bar = fx(() -> (ScrollBar) calendar().timeline().lookup(".scroll-bar"));
+    on(() -> bar.setValue(0));
+    HeadlessFx.waitUntil("before", () -> days().period().first().isBefore(first));
+    awaitAnswers();
+    assertEquals(List.of("E2024-02-29"), selected());
+    assertEquals("29", current());
+    assertTrue(fx(bar::getValue) > 0);
+
+    // The files change, and the days already asked for stay.
+    LocalDate now = days().period().first();
+    files.edit(file, "* E2024-02-29\n", "* TODO E2024-02-29\n");
+    files.refresh(session, file);
+    HeadlessFx.waitUntil(
+        "keyword",
+        () -> workbench.selectedEntriesProperty().get().getFirst().keyword().isPresent());
+    awaitAnswers();
+    assertFalse(days().period().first().isAfter(now));
+    assertEquals(List.of("E2024-02-29"), selected());
+    on(() -> bar.setValue(0));
+    HeadlessFx.waitUntil("before", () -> days().period().first().isBefore(now));
+  }
+
+  @Test
+  void theListIsNarrowedAndComesBackAfterASearch() {
+    files.write("b.org", "#+CATEGORY: House\n* Sweep\n<2024-02-28 Wed>\n");
+    open("#+CATEGORY: Garden\n* Walk\n<2024-02-29 Thu>\n", "");
+    run(CommandId.SHOW_LIST);
+    awaitCalendar("February 2024");
+    assertEquals(List.of("Sweep", "Walk"), listed());
+    HeadlessFx.click(
+        fx(() ->
+            scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.label().equals("House"))
+                .findFirst()
+                .orElseThrow()));
+    awaitCalendar("February 2024 · House");
+    awaitAnswers();
+    assertEquals(List.of("Sweep"), listed());
+
+    HeadlessFx.typeShortcut(KeyCode.F);
+    on(() -> window.searchField().setText("walk"));
+    HeadlessFx.waitUntil("search", () -> !title().startsWith("February"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitCalendar("February 2024 · House");
+    awaitAnswers();
+    assertEquals(List.of("Sweep"), listed());
+  }
+
+  // --- The closed entries ----------------------------------------------------
+
+  private static final String CLOSED =
+      "* DONE Walk\nCLOSED: [2024-02-29 Thu 10:00]\n* Run\n<2024-02-28 Wed>\n";
+
+  private CheckMenuItem closedInMenu() {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(MenuBar.class::isInstance)
+            .flatMap(bar -> ((MenuBar) bar).getMenus().stream())
+            .flatMap(menu -> menu.getItems().stream())
+            .filter(CheckMenuItem.class::isInstance)
+            .map(CheckMenuItem.class::cast)
+            .filter(item -> "Closed Entries in the Calendar".equals(item.getText()))
+            .findFirst()
+            .orElseThrow());
+  }
+
+  private int shownToday(Kind kind) {
+    return fx(() ->
+        switch (kind) {
+          case DAY, THREE_DAYS, WEEK ->
+              calendar().grid().modelProperty().get().days().stream()
+                  .filter(day -> day.date().equals(TODAY))
+                  .mapToInt(day -> day.allDay().size() + day.timed().size())
+                  .sum();
+          case MONTH ->
+              calendar().month().modelProperty().get().days().stream()
+                  .filter(day -> day.date().equals(TODAY))
+                  .mapToInt(day -> day.items().size())
+                  .sum();
+          case YEAR -> calendar().year().modelProperty().get().count(TODAY);
+          case LIST ->
+              calendar().timeline().modelProperty().get().days().stream()
+                  .filter(day -> day.date().equals(TODAY))
+                  .mapToInt(day -> day.items().size())
+                  .sum();
+        });
+  }
+
+  /** One mark in the menu for all the views, off at first, and the same in the next window. */
+  @ParameterizedTest
+  @EnumSource
+  void theClosedEntriesAreShownOnDemand(Kind kind) {
+    open(CLOSED, "");
+    assertTrue(fx(() -> closedInMenu().isDisable()));
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
+    assertEquals(0, shownToday(kind));
+    assertFalse(fx(() -> closedInMenu().isDisable()));
+    assertFalse(fx(() -> closedInMenu().isSelected()));
+
+    HeadlessFx.run(() -> closedInMenu().fire());
+    HeadlessFx.waitUntil("closed", () -> shownToday(kind) == 1);
+    assertTrue(fx(() -> closedInMenu().isSelected()));
+    restart();
+    HeadlessFx.waitUntil("closed", () -> shownToday(kind) == 1);
+    assertTrue(fx(() -> closedInMenu().isSelected()));
+
+    // The palette and the shortcut run the command without the item.
+    run(CommandId.TOGGLE_CLOSED_ENTRIES);
+    HeadlessFx.waitUntil("not closed", () -> shownToday(kind) == 0);
+    assertFalse(fx(() -> closedInMenu().isSelected()));
+    restart();
+    HeadlessFx.waitUntil(
+        "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
+    assertEquals(0, shownToday(kind));
+  }
+
+  /** The day on which something was closed is a record, which nobody drags elsewhere. */
+  @Test
+  void aClosedEntryIsNotMoved() {
+    open(CLOSED, "");
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Week 9, February 2024");
+    run(CommandId.TOGGLE_CLOSED_ENTRIES);
+    HeadlessFx.waitUntil("closed", () -> shownToday(Kind.WEEK) == 1);
+    HeadlessFx.drag(chip("Walk"), dayWidth(), 0);
+    HeadlessFx.waitUntil("notice", () -> !notice().isEmpty());
+    assertTrue(notice().startsWith("Closed on"), notice());
+    assertFalse(isMoving(calendar().grid()));
+    assertEquals(CLOSED, files.read(file));
+    assertEquals(List.of(), banners());
   }
 
   // --- A new entry -----------------------------------------------------------
@@ -1205,14 +1465,14 @@ class CalendarWindowTest {
     assertEquals("20", current());
 
     // Then a list, which the calendar does not hide.
-    run(CommandId.SHOW_LIST);
+    run(CommandId.SHOW_LAST_LIST);
     HeadlessFx.waitUntil("list", () -> title().equals("Today"));
     restart();
     HeadlessFx.waitUntil("list", () -> title().equals("Today"));
     HeadlessFx.waitUntil(
         "rows",
         () -> workbench.list().list().statusProperty().get() == AgendaListView.Status.READY);
-    assertEquals("List", selectedHeaderButton());
+    assertEquals("", selectedHeaderButton());
   }
 
   // --- Nothing to show -------------------------------------------------------
@@ -1229,6 +1489,8 @@ class CalendarWindowTest {
             CommandId.SHOW_WEEK,
             CommandId.SHOW_MONTH,
             CommandId.SHOW_YEAR,
+            CommandId.SHOW_LIST,
+            CommandId.TOGGLE_CLOSED_ENTRIES,
             CommandId.GO_BACK,
             CommandId.GO_FORWARD,
             CommandId.GO_TODAY)) {
@@ -1280,7 +1542,8 @@ class CalendarWindowTest {
         first.panes(),
         first.sidebarGroups(),
         Optional.of(shown),
-        first.captured());
+        first.captured(),
+        first.closedEntries());
   }
 
   // --- For the eye -----------------------------------------------------------
@@ -1295,7 +1558,7 @@ class CalendarWindowTest {
         * TODO Order the seeds :shop:
         SCHEDULED: <2024-02-26 Mon>
         * DONE Turn the compost
-        SCHEDULED: <2024-02-27 Tue 09:00-10:30>
+        CLOSED: [2024-02-27 Tue 10:15] SCHEDULED: <2024-02-27 Tue 09:00-10:30>
         * TODO Prune the apple trees
         SCHEDULED: <2024-02-28 Wed 10:00-12:00>
         * Visit of the neighbours
@@ -1319,16 +1582,23 @@ class CalendarWindowTest {
     settings("");
     show(language, WindowState.DEFAULT);
     awaitReady();
-    for (Kind kind : List.of(Kind.WEEK, Kind.MONTH, Kind.YEAR, Kind.DAY)) {
+    for (Kind kind : List.of(Kind.WEEK, Kind.MONTH, Kind.YEAR, Kind.LIST, Kind.DAY)) {
       run(command(kind));
       HeadlessFx.waitUntil(
           "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
       if (kind != Kind.YEAR) {
-        HeadlessFx.click(chip("Visit"));
+        HeadlessFx.click(kind == Kind.LIST ? line("Visit") : chip("Visit"));
       }
       HeadlessFx.awaitLayout(scene);
       Snapshots.save(
           "window-" + kind.word() + "-" + (language == Language.FRENCH ? "fr" : "en"), scene);
     }
+    HeadlessFx.click(inMonth(27));
+    run(CommandId.SHOW_LIST);
+    run(CommandId.TOGGLE_CLOSED_ENTRIES);
+    HeadlessFx.waitUntil(
+        "closed", () -> listed().stream().filter("Turn the compost"::equals).count() == 2);
+    awaitAnswers();
+    Snapshots.save("window-list-closed-" + (language == Language.FRENCH ? "fr" : "en"), scene);
   }
 }

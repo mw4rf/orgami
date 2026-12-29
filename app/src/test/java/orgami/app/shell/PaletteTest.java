@@ -185,7 +185,7 @@ class PaletteTest {
     show();
     open();
     HeadlessFx.type(KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN);
-    HeadlessFx.type(KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN);
+    HeadlessFx.type(KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN);
     HeadlessFx.awaitLayout(scene);
     assertEquals(titles().getLast(), selected());
     HeadlessFx.type(KeyCode.UP);

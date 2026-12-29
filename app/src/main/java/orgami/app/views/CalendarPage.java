@@ -23,6 +23,9 @@ import orgami.app.calendar.Period;
 import orgami.app.calendar.Period.Kind;
 import orgami.app.calendar.TimeGridRequest;
 import orgami.app.calendar.TimeGridView;
+import orgami.app.calendar.TimelinePeriod;
+import orgami.app.calendar.TimelineRequest;
+import orgami.app.calendar.TimelineView;
 import orgami.app.calendar.YearRequest;
 import orgami.app.calendar.YearView;
 import orgami.app.controls.MessagePane;
@@ -40,9 +43,9 @@ import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * The calendar of the window: some days, a month or a year, around one date that all of them share.
- * What is in sight stays until what was asked for is ready, which is computed in the background.
- * Used on the JavaFX Application Thread.
+ * The calendar of the window: some days, a month, a year or a list by day, around one date that all
+ * of them share. What is in sight stays until what was asked for is ready, which is computed in the
+ * background. Used on the JavaFX Application Thread.
  */
 public final class CalendarPage {
   private static final Log LOG = Log.of(CalendarPage.class);
@@ -63,6 +66,7 @@ public final class CalendarPage {
   private final TimeGridView grid;
   private final MonthGridView month;
   private final YearView year;
+  private final TimelineView timeline;
   private final ReadOnlyObjectWrapper<Status> status =
       new ReadOnlyObjectWrapper<>(this, "status", Status.LOADING);
   private Runnable onSelection = () -> {};
@@ -73,6 +77,12 @@ public final class CalendarPage {
   private LocalDate date;
 
   private Period period;
+
+  /** What the views show, for the days that the list asks for by itself. */
+  private Filter filter = Filter.NONE;
+
+  private SessionState state;
+  private boolean closed;
 
   /** Whether the user has asked for the date, to which the view is still to go. */
   private boolean going = true;
@@ -101,13 +111,17 @@ public final class CalendarPage {
     this.grid = new TimeGridView(messages, clock);
     this.month = new MonthGridView(messages);
     this.year = new YearView(messages);
+    this.timeline = new TimelineView(messages);
     pane.getStyleClass().add("calendar-page");
     grid.setDateChanges(changes);
     grid.setHandler(handler);
     month.setHandler(handler);
+    timeline.setHandler(handler);
     grid.selectionProperty().subscribe(cursor -> moved(cursor.day()));
     month.selectionProperty().subscribe(cursor -> moved(cursor.day()));
+    timeline.selectionProperty().subscribe(cursor -> moved(cursor.day()));
     year.dayProperty().subscribe(this::moved);
+    timeline.setOnDaysWanted(this::showList);
     month.setOnOtherMonth(this::leave);
     year.setOnOtherYear(this::leave);
   }
@@ -126,6 +140,10 @@ public final class CalendarPage {
 
   public YearView year() {
     return year;
+  }
+
+  public TimelineView timeline() {
+    return timeline;
   }
 
   public ReadOnlyObjectProperty<Status> statusProperty() {
@@ -209,6 +227,10 @@ public final class CalendarPage {
   private void take(Optional<LocalDate> day) {
     if (day.isPresent() && !day.get().equals(date)) {
       date = day.get();
+      if (period.kind() == Kind.LIST) {
+        // The list goes on without an end, and its period with the user.
+        period = new Period(Kind.LIST, date);
+      }
       onDate.run();
     }
   }
@@ -221,12 +243,16 @@ public final class CalendarPage {
   private Optional<GridCursor> cursor() {
     return inSight(grid)
         ? Optional.of(grid.selectionProperty().get())
-        : inSight(month) ? Optional.of(month.selectionProperty().get()) : Optional.empty();
+        : inSight(month)
+            ? Optional.of(month.selectionProperty().get())
+            : inSight(timeline)
+                ? Optional.of(timeline.selectionProperty().get())
+                : Optional.empty();
   }
 
   /** Returns what is in sight of the selected entry, else the calendar: a popover goes there. */
   public Node selectedNode() {
-    Node view = inSight(month) ? month : grid;
+    Node view = inSight(month) ? month : inSight(timeline) ? timeline : grid;
     return selectedRows().isEmpty()
             || !(view.queryAccessibleAttribute(AccessibleAttribute.FOCUS_ITEM) instanceof Node chip)
         ? view
@@ -248,8 +274,15 @@ public final class CalendarPage {
 
   // --- What is shown ---------------------------------------------------------
 
-  /** Shows the period for what a session has open. */
-  public void show(Filter filter, SessionState state) {
+  /**
+   * Shows the period for what a session has open.
+   *
+   * @param closed whether the days have the entries closed on them too
+   */
+  public void show(Filter filter, SessionState state, boolean closed) {
+    this.filter = filter;
+    this.state = state;
+    this.closed = closed;
     if (period.kind() == Kind.WEEK) {
       period = Period.of(Kind.WEEK, date, state.preferences().agenda().weekStart());
     }
@@ -264,7 +297,8 @@ public final class CalendarPage {
       case DAY, THREE_DAYS, WEEK -> {
         AgendaList before = grid.modelProperty().get().rows();
         int days = (int) (wanted.last().toEpochDay() - wanted.first().toEpochDay()) + 1;
-        TimeGridRequest request = TimeGridRequest.of(wanted.first(), days, filter, state);
+        TimeGridRequest request =
+            TimeGridRequest.of(wanted.first(), days, filter, state).withClosed(closed);
         submit(
             () ->
                 new Answer<>(
@@ -277,7 +311,7 @@ public final class CalendarPage {
       case MONTH -> {
         AgendaList before = month.modelProperty().get().rows();
         MonthGridRequest request =
-            MonthGridRequest.of(YearMonth.from(wanted.first()), filter, state);
+            MonthGridRequest.of(YearMonth.from(wanted.first()), filter, state).withClosed(closed);
         submit(
             () ->
                 new Answer<>(
@@ -288,7 +322,8 @@ public final class CalendarPage {
             });
       }
       case YEAR -> {
-        YearRequest request = YearRequest.of(Year.from(wanted.first()), filter, state);
+        YearRequest request =
+            YearRequest.of(Year.from(wanted.first()), filter, state).withClosed(closed);
         submit(
             request::evaluate,
             model -> {
@@ -296,7 +331,44 @@ public final class CalendarPage {
               settle(year, year.dayProperty()::get, () -> year.goTo(date));
             });
       }
+      case LIST -> {
+        // Before the first days, and for a date far away, the list says itself what it wants.
+        Optional<TimelinePeriod> days =
+            timeline.wanted().filter(asked -> !going || asked.contains(date));
+        if (days.isPresent()) {
+          showList(days.get());
+        } else {
+          timeline.goTo(date);
+        }
+      }
     }
+  }
+
+  /** Shows the days that the list wants: the first ones, or more while the user goes on. */
+  private void showList(TimelinePeriod days) {
+    if (period.kind() != Kind.LIST) {
+      // The list is about to go. It wants the same days when it comes back.
+      return;
+    }
+    AgendaList before = timeline.modelProperty().get().rows();
+    List<FileOutline> files = state.content().listedFiles();
+    EntryColors colors = EntryColors.of(state.preferences());
+    TimelineRequest request = TimelineRequest.of(days, filter, state).withClosed(closed);
+    status.set(Status.LOADING);
+    submit(
+        () -> new Answer<>(request.evaluate(messages, colors), EntryMatches.between(before, files)),
+        answer -> {
+          Optional<LocalDate> day = timeline.selectionProperty().get().day();
+          timeline.show(answer.model(), answer.matches());
+          // Coming back on the same day, the user finds the entry; the day itself, when on the
+          // list.
+          if (going && (inSight(timeline) || !day.equals(Optional.of(date)))) {
+            timeline.goTo(date);
+          } else if (!going && !timeline.selectionProperty().get().day().equals(day)) {
+            take(timeline.selectionProperty().get().day());
+          }
+          put(timeline);
+        });
   }
 
   /** Goes to the date if the user has asked for it, and else stays where the view is. */

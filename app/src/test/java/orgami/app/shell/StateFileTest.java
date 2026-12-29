@@ -41,7 +41,8 @@ class StateFileTest {
           Optional.of(new ShownView("To \"bill\"")),
           List.of(
               new CapturePlace(Path.of("/x/a.org"), List.of("To \"bill\"", "Été\\2")),
-              new CapturePlace(Path.of("/x/b.org"), List.of())));
+              new CapturePlace(Path.of("/x/b.org"), List.of())),
+          true);
 
   @TempDir private Path directory;
 
@@ -81,7 +82,8 @@ class StateFileTest {
             STATE.panes(),
             Set.of(),
             Optional.of(new ShownFile(Path.of("/x/a.org"))),
-            List.of());
+            List.of(),
+            false);
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
   }
@@ -95,7 +97,8 @@ class StateFileTest {
         STATE.panes(),
         STATE.sidebarGroups(),
         Optional.of(shown),
-        STATE.captured());
+        STATE.captured(),
+        STATE.closedEntries());
   }
 
   @ParameterizedTest

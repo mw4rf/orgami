@@ -136,7 +136,8 @@ class CaptureTest {
             first.panes(),
             first.sidebarGroups(),
             Optional.of(new WindowState.ShownView("All")),
-            first.captured());
+            first.captured(),
+            first.closedEntries());
   }
 
   @AfterEach

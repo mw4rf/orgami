@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import javafx.scene.Scene;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
@@ -85,7 +86,9 @@ final class MenuBars {
                     CommandId.SHOW_WEEK,
                     CommandId.SHOW_MONTH,
                     CommandId.SHOW_YEAR,
-                    CommandId.SHOW_LIST),
+                    CommandId.SHOW_LIST,
+                    CommandId.SHOW_LAST_LIST),
+                List.of(CommandId.TOGGLE_CLOSED_ENTRIES),
                 List.of(CommandId.SHOW_REMINDERS),
                 List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
                 List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
@@ -130,11 +133,19 @@ final class MenuBars {
 
   private MenuItem item(CommandId id) {
     Command command = commands.get(id);
-    MenuItem item = new MenuItem();
+    MenuItem item = id.isSwitch() ? switchItem(command) : new MenuItem();
     item.textProperty().bind(command.titleProperty());
     command.shortcut().ifPresent(item::setAccelerator);
     item.disableProperty().bind(command.disabled());
     item.setOnAction(event -> command.run());
+    return item;
+  }
+
+  /** A click changes the mark by itself; what the command has done decides. */
+  private static MenuItem switchItem(Command command) {
+    CheckMenuItem item = new CheckMenuItem();
+    command.checked().subscribe(item::setSelected);
+    item.selectedProperty().addListener((_, _, _) -> item.setSelected(command.checked().get()));
     return item;
   }
 

@@ -152,6 +152,9 @@ public final class Workbench {
   private final BooleanProperty searching = new SimpleBooleanProperty();
   private final BooleanProperty editing = new SimpleBooleanProperty();
 
+  /** Whether the calendar is shown. */
+  private final BooleanProperty inCalendar = new SimpleBooleanProperty();
+
   /** Whether the page has a period before and after. */
   private final BooleanProperty dated = new SimpleBooleanProperty();
 
@@ -272,7 +275,7 @@ public final class Workbench {
         messages.text("palette.reason.sheet"));
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
-    commands.on(CommandId.SHOW_LIST, () -> goAndFocus(lastList), ready, noFolder);
+    commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
     implementCalendar(commands);
     String noOutline = messages.text("palette.reason.no-outline");
@@ -393,10 +396,21 @@ public final class Workbench {
     String noPeriod = messages.text("palette.reason.no-period");
     commands.on(CommandId.GO_BACK, () -> step(-1), dated, noPeriod);
     commands.on(CommandId.GO_FORWARD, () -> step(1), dated, noPeriod);
+    BooleanProperty closed = window.closedEntriesProperty();
+    commands.on(
+        CommandId.TOGGLE_CLOSED_ENTRIES,
+        () -> {
+          closed.set(!closed.get());
+          showPage();
+        },
+        inCalendar,
+        messages.text("palette.reason.no-calendar"));
+    commands.checkedWhile(CommandId.TOGGLE_CLOSED_ENTRIES, closed);
     calendar.setOnSelection(this::updateSelected);
     calendar.setOnDate(() -> {
       if (place instanceof Calendar) {
         followCalendar();
+        titleCalendar();
       }
     });
     calendar.setOnPeriod(this::showPage);
@@ -418,6 +432,7 @@ public final class Workbench {
       case WEEK -> CommandId.SHOW_WEEK;
       case MONTH -> CommandId.SHOW_MONTH;
       case YEAR -> CommandId.SHOW_YEAR;
+      case LIST -> CommandId.SHOW_LIST;
     };
   }
 
@@ -1163,10 +1178,9 @@ public final class Workbench {
         searchBox.show(place instanceof Search(String text) ? text : "");
       }
     }
-    dated.set(
-        state.phase() instanceof Ready
-            && !state.content().files().isEmpty()
-            && (place instanceof Calendar || place instanceof Day));
+    boolean hasDays = state.phase() instanceof Ready && !state.content().files().isEmpty();
+    dated.set(hasDays && (place instanceof Calendar || place instanceof Day));
+    inCalendar.set(hasDays && place instanceof Calendar);
     mark();
   }
 
@@ -1202,7 +1216,7 @@ public final class Workbench {
       }
       case Calendar _ -> {
         lastPage = place;
-        calendar.show(filter, state);
+        calendar.show(filter, state, window.closedEntriesProperty().get());
         followCalendar();
         show(filtered(calendar.title(state.today())), command(calendar.kind()), calendar.node());
       }
@@ -1264,10 +1278,19 @@ public final class Workbench {
     show(OutlinePage.title(state, path), null, outline.node());
   }
 
+  /** Shows what is no view of the calendar, whose views the header chooses from. */
   private void show(String title, Node node) {
-    show(title, CommandId.SHOW_LIST, node);
+    show(title, null, node);
   }
 
+  /** The title of a list goes on with the user. */
+  private void titleCalendar() {
+    window.showTitle(filtered(calendar.title(state.today())), command(calendar.kind()));
+  }
+
+  /**
+   * @param kind the view of the calendar that it is, or null
+   */
   private void show(String title, CommandId kind, Node node) {
     window.showTitle(title, kind);
     // A node that is put back would lose the focus and be styled again.

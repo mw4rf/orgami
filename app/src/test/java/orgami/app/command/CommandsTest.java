@@ -54,7 +54,9 @@ class CommandsTest {
           CommandId.PROMOTE,
           CommandId.DEMOTE,
           CommandId.DELETE_ENTRY,
-          CommandId.SHOW_THREE_DAYS);
+          CommandId.SHOW_THREE_DAYS,
+          CommandId.SHOW_LAST_LIST,
+          CommandId.TOGGLE_CLOSED_ENTRIES);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {

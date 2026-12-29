@@ -19,6 +19,7 @@ public final class Command {
   private final Optional<KeyCombination> shortcut;
   private final BooleanProperty disabled = new SimpleBooleanProperty(true);
   private final BooleanProperty present = new SimpleBooleanProperty();
+  private final BooleanProperty checked = new SimpleBooleanProperty();
   private Runnable action = () -> {};
   private String reason;
 
@@ -65,6 +66,11 @@ public final class Command {
     return present;
   }
 
+  /** Whether what the command turns on and off is on; see {@link CommandId#isSwitch}. */
+  public ObservableBooleanValue checked() {
+    return checked;
+  }
+
   /** Returns why the command is disabled, if it is and if that is known. */
   public Optional<String> disabledReason() {
     return Optional.of(reason).filter(text -> disabled.get() && !text.isEmpty());
@@ -79,6 +85,10 @@ public final class Command {
 
   void rename(String name) {
     title.set(name);
+  }
+
+  void checkedWhile(ObservableBooleanValue condition) {
+    checked.bind(condition);
   }
 
   void presentWhile(ObservableBooleanValue condition) {

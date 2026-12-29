@@ -203,7 +203,7 @@ class ChangesTest {
     if (!opened.hasInvalidPreferences()) {
       chooseInSidebar("All");
     } else {
-      HeadlessFx.run(window.commands().get(CommandId.SHOW_LIST)::run);
+      HeadlessFx.run(window.commands().get(CommandId.SHOW_LAST_LIST)::run);
     }
     HeadlessFx.waitUntil(
         "list",

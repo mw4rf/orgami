@@ -69,6 +69,8 @@ public enum CommandId {
   SHOW_MONTH("Cmd-3"),
   SHOW_YEAR("Cmd-4"),
   SHOW_LIST("Cmd-5"),
+  SHOW_LAST_LIST(""),
+  TOGGLE_CLOSED_ENTRIES(""),
   SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
   GO_BACK("Cmd-Alt-Left"),
@@ -114,6 +116,11 @@ public enum CommandId {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       default -> false;
     };
+  }
+
+  /** Returns whether the command turns something on and off, which its menu item shows. */
+  public boolean isSwitch() {
+    return this == TOGGLE_CLOSED_ENTRIES;
   }
 
   /** Returns the command that a name of the preferences designates. */

@@ -9,7 +9,9 @@ import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.beans.Observable;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -60,6 +62,7 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "shown");
   private final ObjectProperty<List<CapturePlace>> captured =
       new SimpleObjectProperty<>(this, "captured", List.of());
+  private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
 
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
@@ -89,6 +92,7 @@ public final class MainWindow {
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
     captured.set(state.captured());
+    closedEntries.set(state.closedEntries());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -149,7 +153,8 @@ public final class MainWindow {
             panes.layoutProperty().get(),
             sidebarGroups.get(),
             shown.get(),
-            captured.get());
+            captured.get(),
+            closedEntries.get());
     return normal;
   }
 
@@ -165,7 +170,8 @@ public final class MainWindow {
             panes.layoutProperty(),
             sidebarGroups,
             shown,
-            captured)) {
+            captured,
+            closedEntries)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -192,6 +198,11 @@ public final class MainWindow {
   /** What a click on the number of remarks does. */
   public void setOnDiagnostics(Runnable action) {
     status.setOnDiagnostics(action);
+  }
+
+  /** Whether the calendar shows the entries closed on its days. */
+  BooleanProperty closedEntriesProperty() {
+    return closedEntries;
   }
 
   /** What a click on the notice about the preferences does. */

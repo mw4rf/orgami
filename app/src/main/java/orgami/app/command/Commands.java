@@ -109,6 +109,18 @@ public final class Commands {
     commands.get(id).presentWhile(condition);
   }
 
+  /**
+   * Marks a command that turns something on and off as long as it is on.
+   *
+   * @throws IllegalArgumentException if the command turns nothing on
+   */
+  public void checkedWhile(CommandId id, ObservableBooleanValue condition) {
+    if (!id.isSwitch()) {
+      throw new IllegalArgumentException(id.action());
+    }
+    commands.get(id).checkedWhile(condition);
+  }
+
   /** Changes the name that menus show for a command. */
   public void rename(CommandId id, String title) {
     commands.get(id).rename(title);
