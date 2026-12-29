@@ -126,13 +126,16 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
     return line.regionMatches(true, 0, prefix, 0, prefix.length());
   }
 
-  /** Returns the whole lines in a span, without the blanks around them. */
+  /**
+   * Returns the lines that a span touches, whole, without the blanks around them. The text of a
+   * list item starts inside a line, which begins with the bullet and so is no delimiter.
+   */
   private static List<String> lines(SourceText source, Span span) {
     List<String> lines = new ArrayList<>();
     int first = source.positionAt(span.start()).line();
-    // The text of a list item starts after its bullet, which is not the start of a line.
-    int line = span.start() == contentStart(source, first) ? first : first + 1;
-    for (; line < source.lineCount() && source.lineStart(line) < span.end(); line++) {
+    for (int line = first;
+        line < source.lineCount() && source.lineStart(line) < span.end();
+        line++) {
       int start = contentStart(source, line);
       int end = source.lineContentEnd(line);
       while (start < end && OrgCharacters.isBlank(source.charAt(start))) {

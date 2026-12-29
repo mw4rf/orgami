@@ -1,0 +1,183 @@
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Mutation testing of the write gate (plan/TESTING.md §6), by hand and by program. From the root of
+ * the repository:
+ *
+ * <pre>java store/src/test/mutation/MutateGate.java [--update] [name...]</pre>
+ *
+ * <p>{@code gate-mutants.txt} lists the mutants. Each replaces a string that must occur exactly
+ * once in one file. The program applies one at a time, runs the tests of the gate and of the edits,
+ * and restores the file. A mutant is killed when a test fails. When it does not compile the entry
+ * is wrong, and it counts as not killed. The exit code is 0 only if every mutant is killed. With
+ * {@code --update}, the list then names the test that killed each.
+ *
+ * <p>It changes the sources while it runs: nothing else may build in this working tree. It does not
+ * start if they differ from the last commit; if it is interrupted, {@code git checkout} them.
+ */
+final class MutateGate {
+  private static final Path LIST = Path.of("store/src/test/mutation/gate-mutants.txt");
+  private static final List<String> SOURCES =
+      List.of("store/src/main/java", "org-core/src/main/java");
+  private static final List<Path> RESULTS =
+      List.of(
+          Path.of("org-core/build/test-results/test"), Path.of("store/build/test-results/test"));
+  private static final Pattern FAILED =
+      Pattern.compile(
+          "<testcase name=\"([^\"(]*)[^>]*classname=\"[^\"]*\\.([^\".]*)\"[^>]*>\\s*<failure");
+
+  private record Mutant(String name, Path file, String old, String now, int killedByLine) {}
+
+  /** The names of the tests that failed; nothing passed and nothing failed when it is broken. */
+  private record Run(boolean passed, List<String> failed) {}
+
+  public static void main(String[] arguments) throws Exception {
+    boolean update = Arrays.asList(arguments).contains("--update");
+    List<String> names = Stream.of(arguments).filter(one -> !one.equals("--update")).toList();
+    List<String> lines = new ArrayList<>(Files.readAllLines(LIST));
+    List<Mutant> mutants =
+        parse(lines).stream().filter(one -> names.isEmpty() || names.contains(one.name)).toList();
+    requireCommitted();
+    for (Mutant one : mutants) {
+      String source = Files.readString(one.file);
+      int at = source.indexOf(one.old);
+      if (at < 0 || source.indexOf(one.old, at + 1) >= 0 || one.old.equals(one.now)) {
+        throw new IllegalStateException(one.name + ": the string is not there exactly once");
+      }
+    }
+    long started = System.nanoTime();
+    if (!runTests().passed) {
+      throw new IllegalStateException("the tests fail without any mutant");
+    }
+
+    List<String> alive = new ArrayList<>();
+    for (Mutant one : mutants) {
+      String original = Files.readString(one.file);
+      Run run;
+      try {
+        Files.writeString(one.file, original.replace(one.old, one.now));
+        run = runTests();
+      } finally {
+        Files.writeString(one.file, original);
+      }
+      String verdict = run.passed ? "SURVIVED" : run.failed.isEmpty() ? "NOT RUN" : "killed";
+      System.out.println(verdict + " " + one.name + ": " + run.failed.size() + " tests");
+      if (run.failed.isEmpty()) {
+        alive.add(one.name);
+      }
+      lines.set(one.killedByLine, "killed by " + describe(run.failed));
+    }
+    if (update) {
+      Files.writeString(LIST, String.join("\n", lines) + "\n");
+    }
+    requireCommitted();
+    System.out.println(mutants.size() + " mutants, not killed: " + alive);
+    System.out.println(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started) + " s");
+    System.exit(alive.isEmpty() ? 0 : 1);
+  }
+
+  private static List<Mutant> parse(List<String> lines) {
+    List<Mutant> mutants = new ArrayList<>();
+    for (int i = 0; i < lines.size(); i++) {
+      if (lines.get(i).startsWith("mutant ")) {
+        String[] head = lines.get(i).substring("mutant ".length()).split(" in ");
+        mutants.add(
+            new Mutant(
+                head[0],
+                Path.of(head[1]),
+                unescape(lines.get(i + 1)),
+                unescape(lines.get(i + 2)),
+                i + 3));
+      }
+    }
+    return mutants;
+  }
+
+  /** The string after the sign and a space; {@code \n} is a newline and two backslashes are one. */
+  private static String unescape(String line) {
+    return line.length() < 2
+        ? ""
+        : line.substring(2).replace("\\\\", "\0").replace("\\n", "\n").replace("\0", "\\");
+  }
+
+  /** The fixed cases say more than the generated ones, so they are named first. */
+  private static String describe(List<String> failed) {
+    if (failed.isEmpty()) {
+      return "NOTHING";
+    }
+    String first =
+        failed.stream().filter(one -> !one.contains("Property")).findFirst().orElse(failed.get(0));
+    return failed.size() == 1 ? first : first + " and " + (failed.size() - 1) + " more";
+  }
+
+  private static void requireCommitted() throws Exception {
+    List<String> command = new ArrayList<>(List.of("git", "diff", "--quiet", "HEAD", "--"));
+    command.addAll(SOURCES);
+    if (new ProcessBuilder(command).inheritIO().start().waitFor() != 0) {
+      throw new IllegalStateException("the sources differ from the last commit");
+    }
+  }
+
+  private static Run runTests() throws Exception {
+    for (Path directory : RESULTS) {
+      for (Path report : reports(directory)) {
+        Files.delete(report);
+      }
+    }
+    ProcessBuilder builder =
+        new ProcessBuilder(
+            "./gradlew",
+            "--console=plain",
+            "--continue",
+            ":org-core:test",
+            "--tests",
+            "orgami.orgcore.edit.*",
+            ":store:test",
+            "--tests",
+            "orgami.store.Gate*",
+            "--tests",
+            "orgami.store.PlanBytes*");
+    // Nothing may appear on the screen (AGENTS.md §2 rule 8).
+    builder.environment().put("JAVA_TOOL_OPTIONS", "-Dglass.platform=headless -Dprism.order=sw");
+    Process process =
+        builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+    process.getOutputStream().close();
+    if (!process.waitFor(5, TimeUnit.MINUTES)) {
+      // The daemon may still be building: going on would mix two mutants.
+      process.destroy();
+      throw new IllegalStateException("no end after five minutes; look at the last mutant");
+    }
+    List<String> failed = new ArrayList<>();
+    for (Path directory : RESULTS) {
+      for (Path report : reports(directory)) {
+        Matcher matcher = FAILED.matcher(Files.readString(report));
+        while (matcher.find()) {
+          failed.add(matcher.group(2) + "." + matcher.group(1));
+        }
+      }
+    }
+    return new Run(process.exitValue() == 0, failed);
+  }
+
+  private static List<Path> reports(Path directory) throws IOException {
+    if (!Files.isDirectory(directory)) {
+      return List.of();
+    }
+    try (Stream<Path> files = Files.list(directory)) {
+      List<Path> found =
+          new ArrayList<>(files.filter(file -> file.toString().endsWith(".xml")).toList());
+      Collections.sort(found);
+      return found;
+    }
+  }
+}

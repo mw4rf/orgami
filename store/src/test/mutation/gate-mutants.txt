@@ -1,0 +1,1082 @@
+Mutants of the write gate. MutateGate.java applies them; its head describes the format and the run.
+"\n" in a string stands for a newline of the source, "\\" for a backslash.
+
+mutant touching-spans-stay-apart in store/src/main/java/orgami/store/SpanUnion.java
+- span.start() <= merged.getLast().end()
++ span.start() < merged.getLast().end()
+killed by GateTest.g3RefusesEntriesInAnotherOrder and 1 more
+
+mutant merged-span-ends-at-the-last-one in store/src/main/java/orgami/store/SpanUnion.java
+- Math.max(last.end(), span.end())
++ span.end()
+killed by GatePropertyTest.rightPlansPassAndCanBeUndone
+
+mutant merged-span-ends-at-the-first-one in store/src/main/java/orgami/store/SpanUnion.java
+- Math.max(last.end(), span.end())
++ last.end()
+killed by GateTest.g7LetsTheTargetMove and 5 more
+
+mutant spans-not-sorted in store/src/main/java/orgami/store/SpanUnion.java
+- .sorted(Comparator.comparingInt(Span::start))
++ .sorted(Comparator.comparingInt(_ -> 0))
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 4 more
+
+mutant covers-anything in store/src/main/java/orgami/store/SpanUnion.java
+- one.contains(span)
++ true
+killed by GateTest.g1RefusesAnEditLongerThanTheRegions and 4 more
+
+mutant covers-nothing in store/src/main/java/orgami/store/SpanUnion.java
+- one.contains(span)
++ false
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 63 more
+
+mutant covers-the-start-only in store/src/main/java/orgami/store/SpanUnion.java
+- one.contains(span)
++ one.start() <= span.start()
+killed by GateTest.g1RefusesAnEditLongerThanTheRegions and 3 more
+
+mutant g1-scope-not-checked in store/src/main/java/orgami/store/GateContainment.java
+- if (!isInScope(region,
++ if (false && !isInScope(region,
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline and 3 more
+
+mutant g1-scope-negated in store/src/main/java/orgami/store/GateContainment.java
+- if (!isInScope(region,
++ if (isInScope(region,
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 65 more
+
+mutant g1-edits-not-checked in store/src/main/java/orgami/store/GateContainment.java
+- if (!allowed.covers(edit.span()))
++ if (false)
+killed by GateTest.g1RefusesAnEditLongerThanTheRegions and 5 more
+
+mutant g1-edits-negated in store/src/main/java/orgami/store/GateContainment.java
+- if (!allowed.covers(edit.span()))
++ if (allowed.covers(edit.span()))
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 66 more
+
+mutant g1-texts-not-compared in store/src/main/java/orgami/store/GateContainment.java
+- if (allowed.spans().isEmpty() || allowed
++ if (false && allowed.spans().isEmpty() || false && allowed
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 3 more
+
+mutant g1-no-comparison-without-region in store/src/main/java/orgami/store/GateContainment.java
+- if (allowed.spans().isEmpty() || allowed
++ if (!allowed.spans().isEmpty() && allowed
+killed by GateTest.g1RefusesAPlanWithoutRegion
+
+mutant g1-bound-of-the-text in store/src/main/java/orgami/store/GateContainment.java
+- .end() <= before.length()) {
++ .end() < before.length()) {
+killed by GateTest.g1ComparesTheTextsAlsoWhenARegionIsAtTheEnd
+
+mutant g1-no-bound-of-the-text in store/src/main/java/orgami/store/GateContainment.java
+- .end() <= before.length()) {
++ .end() >= 0) {
+killed by GateTest.g1RefusesARegionBeyondTheText and 1 more
+
+mutant g1-entry-index-bound in store/src/main/java/orgami/store/GateContainment.java
+- index < owners.entryCount()
++ index <= owners.entryCount()
+killed by GateTest.g1RefusesARegionBeyondItsScope
+
+mutant g1-any-place-for-an-entry in store/src/main/java/orgami/store/GateContainment.java
+- owners.entry(index).contains(region.span())
++ true
+killed by GateTest.g1RefusesARegionBeyondItsScope and 2 more
+
+mutant g1-any-place-for-the-top in store/src/main/java/orgami/store/GateContainment.java
+- owners.zerothSection().contains(region.span())
++ true
+killed by GateTest.g1RefusesARegionBeyondItsScope
+
+mutant g1-any-place-for-an-added-newline in store/src/main/java/orgami/store/GateContainment.java
+- region.span().equals(new Span(before.length(), before.length()))
++ true
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline
+
+mutant g1-any-place-for-a-removed-newline in store/src/main/java/orgami/store/GateContainment.java
+- region.span().equals(finalTerminator(before))
++ true
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline
+
+mutant g1-newline-region-without-change in store/src/main/java/orgami/store/GateContainment.java
+- case KEPT, ABSENT -> false
++ case KEPT, ABSENT -> true
+killed by GateTest.g1RefusesARegionBeyondItsScope
+
+mutant g1-crlf-terminator-length in store/src/main/java/orgami/store/GateContainment.java
+- text.endsWith("\\r\\n") ? 2
++ text.endsWith("\\r\\n") ? 1
+killed by GateTest.theFinalNewlineIsRemovedFromTheLastTextOnly and 1 more
+
+mutant g1-lf-terminator-length in store/src/main/java/orgami/store/GateContainment.java
+- text.endsWith("\\n") ? 1 : 0
++ text.endsWith("\\n") ? 0 : 0
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline and 1 more
+
+mutant g1-no-region-no-comparison in store/src/main/java/orgami/store/GateContainment.java
+- return before.equals(after)
++ return true
+killed by GateTest.g1RefusesAPlanWithoutRegion
+
+mutant g1-start-not-compared in store/src/main/java/orgami/store/GateContainment.java
+- if (!after.startsWith(before.substring(0, start)))
++ if (false)
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone
+
+mutant g1-end-not-compared in store/src/main/java/orgami/store/GateContainment.java
+- !after.endsWith(before.substring(end))
++ false
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 1 more
+
+mutant g1-start-and-end-may-overlap in store/src/main/java/orgami/store/GateContainment.java
+- limit < start || 
++ false || 
+killed by GateTest.g1NeedsEachPieceForItself
+
+mutant g1-start-and-end-may-not-touch in store/src/main/java/orgami/store/GateContainment.java
+- limit < start || 
++ limit <= start || 
+killed by GateTest.g5RefusesAByteOrderMarkThatComesOrGoes and 5 more
+
+mutant g1-middle-skipped in store/src/main/java/orgami/store/GateContainment.java
+- for (int i = 1; i < regions.size(); i++)
++ for (int i = 1; i < 0; i++)
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 1 more
+
+mutant g1-last-middle-skipped in store/src/main/java/orgami/store/GateContainment.java
+- for (int i = 1; i < regions.size(); i++)
++ for (int i = 1; i < regions.size() - 1; i++)
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 1 more
+
+mutant g1-middle-anywhere in store/src/main/java/orgami/store/GateContainment.java
+- after.indexOf(piece, at)
++ after.indexOf(piece)
+killed by GateTest.g1LooksForEachPieceAfterTheOneBefore
+
+mutant g1-missing-middle-accepted in store/src/main/java/orgami/store/GateContainment.java
+- found < 0 || 
++ false || 
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone
+
+mutant g1-middle-may-overlap-the-end in store/src/main/java/orgami/store/GateContainment.java
+- found + piece.length() > limit
++ false
+killed by GateTest.g1NeedsEachPieceForItself
+
+mutant g1-middle-may-not-touch-the-end in store/src/main/java/orgami/store/GateContainment.java
+- found + piece.length() > limit
++ found + piece.length() >= limit
+killed by GateTest.g1RefusesARegionBeyondItsScope and 2 more
+
+mutant g1-pieces-may-overlap in store/src/main/java/orgami/store/GateContainment.java
+- at = found + piece.length();
++ at = found;
+killed by GateTest.g1LooksForEachPieceAfterTheOneBefore
+
+mutant g2-old-document-not-checked in store/src/main/java/orgami/store/Gate.java
+- if (!StructureDigest.of(base).equals(StructureDigest.of(input.before())))
++ if (false && base == null)
+killed by GateTest.g2RefusesAnOldDocumentReadWithOtherSettings
+
+mutant g2-parser-failure-ignored in store/src/main/java/orgami/store/Gate.java
+- failures.add(new GateFailure(PARSER_FAILED, 0));
++ failures.add(new GateFailure(NOT_TILED, 0));
+killed by GateTest.g2RefusesWhenTheParserFails
+
+mutant g2-given-document-used in store/src/main/java/orgami/store/Gate.java
+- new GateStructure(both.before()
++ new GateStructure(input.before()
+killed by GateTest.g2DoesNotRelyOnTheOldDocumentForWhatTheDigestLacks
+
+mutant g2-text-of-the-tree-not-checked in store/src/main/java/orgami/store/Gate.java
+- if (!document.source().equals(input.after()))
++ if (false)
+killed by GateTest.g2RefusesATreeOfAnotherText
+
+mutant g2-tiling-not-checked in store/src/main/java/orgami/store/Gate.java
+- .ifPresent(defect -> failures.add(
++ .filter(_ -> false).ifPresent(defect -> failures.add(
+killed by GateTest.g2RefusesATreeThatDoesNotTile
+
+mutant g2-structure-of-a-refused-tree in store/src/main/java/orgami/store/Gate.java
+- .filter(_ -> reparse.isEmpty())
++ .filter(_ -> true)
+killed by GateTest.g2RefusesATreeOfAnotherText and 1 more
+
+mutant g2-failures-lost in store/src/main/java/orgami/store/Gate.java
+- failures.addAll(reparse);
++ failures.addAll(List.of());
+killed by GateTest.g2RefusesATreeThatDoesNotTile and 3 more
+
+mutant g3-top-not-checked in store/src/main/java/orgami/store/GateStructure.java
+- if (!expected.equals(after.text(newParts.zerothSection())))
++ if (false && expected.isEmpty())
+killed by GateTest.g3RefusesAnUndeclaredChangeBeforeTheFirstHeadline
+
+mutant g3-declared-top-refused in store/src/main/java/orgami/store/GateStructure.java
+- if (delta.zerothSection().isEmpty()) {
++ if (true) {
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 8 more
+
+mutant g3-top-never-looked-at in store/src/main/java/orgami/store/GateStructure.java
+- if (delta.zerothSection().isEmpty()) {
++ if (false) {
+killed by GateTest.g3RefusesAnUndeclaredChangeBeforeTheFirstHeadline
+
+mutant g3-first-entry-skipped in store/src/main/java/orgami/store/GateStructure.java
+- for (int i = 0; i < newParts.entryCount(); i++) {\n        Slot
++ for (int i = 1; i < newParts.entryCount(); i++) {\n        Slot
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 1 more
+
+mutant g3-entries-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!expectedText(old, newParts.entry(i)).equals(after.text(newParts.entry(i))))
++ if (false)
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 1 more
+
+mutant g3-loss-not-reported in store/src/main/java/orgami/store/GateStructure.java
+- slots\n          .flatMap(this::firstLoss)
++ slots\n          .flatMap(this::firstLoss)\n          .filter(_ -> false)
+killed by GateTest.g3RefusesTheLossOfAnEntry and 1 more
+
+mutant g3-order-not-checked in store/src/main/java/orgami/store/GateStructure.java
+-         next++;\n      }\n    }\n    return Optional.empty();
++         next = 0;\n      }\n    }\n    return Optional.empty();
+killed by GateTest.g3RefusesEntriesInAnotherOrder
+
+mutant g3-one-text-for-two-entries in store/src/main/java/orgami/store/GateStructure.java
+-         next++;\n      }\n    }\n    return Optional.empty();
++       }\n    }\n    return Optional.empty();
+killed by GateTest.g3NeedsEachEntryForItself
+
+mutant g3-added-newline-for-any-entry in store/src/main/java/orgami/store/GateStructure.java
+- == FinalNewline.ADDED && old.end() == before.length()
++ == FinalNewline.ADDED
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline and 2 more
+
+mutant g3-added-newline-refused in store/src/main/java/orgami/store/GateStructure.java
+- == FinalNewline.ADDED && old.end() == before.length()
++ == FinalNewline.ADDED && false
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline and 3 more
+
+mutant g3-newline-style in store/src/main/java/orgami/store/GateStructure.java
+- (carriageReturn ? "\\r\\n" : "\\n")
++ (carriageReturn ? "\\n" : "\\n")
+killed by GateTest.theFinalNewlineIsAddedToTheLastEntryWhoeverChanges and 1 more
+
+mutant g3-removed-newline-for-any-entry in store/src/main/java/orgami/store/GateStructure.java
+- == FinalNewline.REMOVED && now.end() == after.length()
++ == FinalNewline.REMOVED
+killed by GateTest.theFinalNewlineIsRemovedFromTheLastTextOnly and 1 more
+
+mutant g3-removed-newline-refused in store/src/main/java/orgami/store/GateStructure.java
+- == FinalNewline.REMOVED && now.end() == after.length()
++ == FinalNewline.REMOVED && false
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline and 2 more
+
+mutant g4-entry-count-not-checked in store/src/main/java/orgami/store/GateStructure.java
+- expected.size() == newParts.entryCount()
++ expected.size() <= newParts.entryCount()
+killed by GateTest.g8RefusesABodyLineThatIsAHeadline and 2 more
+
+mutant g4-count-not-reported in store/src/main/java/orgami/store/GateStructure.java
+- failures.add(new GateFailure(ENTRY_COUNT, firstUnexpected(slots.get())));
++ firstUnexpected(slots.get());
+killed by GateTest.g8RefusesABodyLineThatIsAHeadline and 4 more
+
+mutant g4-fit-not-reported in store/src/main/java/orgami/store/GateStructure.java
+- failures.add(new GateFailure(DELTA_DOES_NOT_FIT, before.length()));
++ failures.addAll(List.of());
+killed by GateTest.g4RefusesADeltaThatDoesNotFit
+
+mutant g4-entries-not-compared in store/src/main/java/orgami/store/GateStructure.java
+-       compareEntries(aligned().get(), failures);
++       aligned();
+killed by GateTest.g4RefusesAnotherPlanningLineThanDeclared and 6 more
+
+mutant g4-top-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- compareBodies(zeroth, newOutline.zerothSection(), 0, failures);
++ ;
+killed by GateTest.g4LooksBeforeTheFirstHeadlineToo
+
+mutant g4-headline-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!sameHeadline(declared, found)) {
++ if (false) {
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 3 more
+
+mutant g4-title-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- return declared.title().equals(found.title()) && sameAroundTitle(declared, found);
++ return sameAroundTitle(declared, found);
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 5 more
+
+mutant g4-title-only in store/src/main/java/orgami/store/GateStructure.java
+- return declared.title().equals(found.title()) && sameAroundTitle(declared, found);
++ return declared.title().equals(found.title());
+killed by GateTest.g4RefusesAnotherHeadlineThanDeclared
+
+mutant g4-level-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- declared.level() == found.level()
++ true
+killed by GateTest.g4RefusesAnotherHeadlineThanDeclared
+
+mutant g4-keyword-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- declared.keyword().equals(found.keyword())
++ true
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle and 1 more
+
+mutant g4-priority-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- declared.priority().equals(found.priority())
++ true
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle and 1 more
+
+mutant g4-comment-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- declared.commented() == found.commented()
++ true
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle and 1 more
+
+mutant g4-tags-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- declared.tags().equals(found.tags())
++ true
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle and 1 more
+
+mutant g4-planning-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!declared.planning().equals(found.planning()))
++ if (false)
+killed by GateTest.g4RefusesAnotherPlanningLineThanDeclared and 1 more
+
+mutant g4-properties-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!declared.properties().equals(found.properties()))
++ if (false)
+killed by GateTest.g4LooksBeforeTheFirstHeadlineToo and 2 more
+
+mutant g4-drawers-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!declared.drawers().equals(found.drawers()))
++ if (false)
+killed by GateTest.g4LooksBeforeTheFirstHeadlineToo and 2 more
+
+mutant g4-no-effect-accepted in store/src/main/java/orgami/store/GateStructure.java
+- if (saysChanged(expected.get(i)) && hasOldText(expected.get(i), i))
++ if (false)
+killed by GateTest.g4RefusesADeclaredChangeThatDoesNotHappen
+
+mutant g4-no-effect-asked-of-kept-entries in store/src/main/java/orgami/store/GateStructure.java
+- slot.origin().isPresent() && slot.outline().isPresent()
++ slot.origin().isPresent()
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 43 more
+
+mutant g4-no-effect-asked-of-added-entries in store/src/main/java/orgami/store/GateStructure.java
+- slot.origin().isPresent() && slot.outline().isPresent()
++ slot.outline().isPresent()
+killed by GateTest.passesAnInsertionThatResemblesItsSurroundings and 7 more
+
+mutant g4-no-effect-on-the-top-accepted in store/src/main/java/orgami/store/GateStructure.java
+- failures.add(new GateFailure(NO_EFFECT, 0));
++ ;
+killed by GateTest.g4RefusesADeclaredChangeThatDoesNotHappen
+
+mutant g4-no-effect-asked-of-a-kept-top in store/src/main/java/orgami/store/GateStructure.java
+- if (delta.zerothSection().isPresent()\n
++ if (true\n
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 53 more
+
+mutant g4-place-of-the-unexpected-entry in store/src/main/java/orgami/store/GateStructure.java
+- i == expected.size()
++ false
+killed by GateTest.g8RefusesABodyLineThatIsAHeadline and 1 more
+
+mutant g5-encoding-not-reported in store/src/main/java/orgami/store/Gate.java
+- failures.add(new GateFailure(NOT_ENCODABLE, at));
++ ;
+killed by GateTest.g5RefusesBytesThatAreNotThoseOfTheText and 1 more
+
+mutant g5-surrogates-not-checked in store/src/main/java/orgami/store/Gate.java
+- if (Utf8.firstUnpairedSurrogate(text).isPresent()) {
++ if (false) {
+killed by GateTest.g5RefusesWhatCannotBeEncoded and 1 more
+
+mutant g5-decoded-text-not-compared in store/src/main/java/orgami/store/Gate.java
+- && decoded.text().equals(text)
++ && decoded != null
+killed by GateTest.g5RefusesBytesThatAreNotThoseOfTheText
+
+mutant g5-mark-not-checked in store/src/main/java/orgami/store/Gate.java
+- failures.add(new GateFailure(BYTE_ORDER_MARK, 0));
++ ;
+killed by GateTest.g5RefusesAByteOrderMarkThatComesOrGoes
+
+mutant g5-mark-may-go in store/src/main/java/orgami/store/Gate.java
+- if (before.text().startsWith(BYTE_ORDER_MARK_CHARACTER)\n        !=
++ if (!before.text().startsWith(BYTE_ORDER_MARK_CHARACTER)\n        &&
+killed by GateTest.g5RefusesAByteOrderMarkThatComesOrGoes
+
+mutant g5-style-not-checked in store/src/main/java/orgami/store/Gate.java
+- if (!keepsStyle(
++ if (false && !keepsStyle(
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 1 more
+
+mutant g5-style-of-a-mixed-file in store/src/main/java/orgami/store/Gate.java
+- case MIXED -> true;
++ case MIXED -> after == before;
+killed by GateTest.aFileWithMixedLineEndingsMayLoseOneOfThem
+
+mutant g5-first-style-may-be-mixed in store/src/main/java/orgami/store/Gate.java
+- case NONE -> after != LineEndings.Style.MIXED;
++ case NONE -> true;
+killed by GateTest.aFileWithoutLineEndingTakesOneStyle
+
+mutant g5-first-style-refused in store/src/main/java/orgami/store/Gate.java
+- case NONE -> after != LineEndings.Style.MIXED;
++ case NONE -> after == before;
+killed by GateTest.theFinalNewlineCompletesATextWithoutEntry and 2 more
+
+mutant g5-last-line-ending-may-not-go in store/src/main/java/orgami/store/Gate.java
+- after == before || after == LineEndings.Style.NONE;
++ after == before;
+killed by GateTest.aFileMayLoseItsLastLineEnding and 1 more
+
+mutant g5-style-may-change in store/src/main/java/orgami/store/Gate.java
+- after == before || after == LineEndings.Style.NONE;
++ after != LineEndings.Style.MIXED;
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile
+
+mutant g5-final-newline-not-compared in store/src/main/java/orgami/store/Gate.java
+- finalNewline != plan.expectedDelta().finalNewline()\n        || 
++ false\n        || 
+killed by GateTest.g5RefusesAChangeThatLeavesTheEndIncomplete and 1 more
+
+mutant g5-incomplete-end-accepted in store/src/main/java/orgami/store/Gate.java
+- || finalNewline == FinalNewline.ABSENT
++ || false
+killed by GateTest.g5RefusesAChangeThatLeavesTheEndIncomplete
+
+mutant g5-field-not-checked in store/src/main/java/orgami/store/Gate.java
+- if (edit.replacement().indexOf('\\n') >= 0\n
++ if (false\n
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle and 2 more
+
+mutant g5-newline-at-the-start-of-a-field in store/src/main/java/orgami/store/Gate.java
+- if (edit.replacement().indexOf('\\n') >= 0\n
++ if (edit.replacement().indexOf('\\n') > 0\n
+killed by GateTest.aNewlineBesideAFieldNeedsARegionForLines
+
+mutant g5-field-outside-the-regions in store/src/main/java/orgami/store/Gate.java
+- && all.covers(edit.span())
++ && true
+killed by GateTest.g1RefusesAnEditLongerThanTheRegions
+
+mutant g5-every-region-takes-lines in store/src/main/java/orgami/store/Gate.java
+- .filter(region -> region.extent() == Region.Extent.LINES)
++ .filter(_ -> true)
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle and 2 more
+
+mutant g5-no-region-takes-lines in store/src/main/java/orgami/store/Gate.java
+- .filter(region -> region.extent() == Region.Extent.LINES)
++ .filter(_ -> false)
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 33 more
+
+mutant g5-field-of-several-lines in store/src/main/java/orgami/store/Gate.java
+- failures.add(new GateFailure(NEWLINE_IN_FIELD, region.span().start()));
++ ;
+killed by GateTest.g5RefusesAFieldOfSeveralLines
+
+mutant g5-lines-taken-for-a-field in store/src/main/java/orgami/store/Gate.java
+- if (region.extent() == Region.Extent.WITHIN_LINE\n
++ if (true\n
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 35 more
+
+mutant g5-field-beyond-the-text in store/src/main/java/orgami/store/Gate.java
+- && region.span().end() <= before.length()\n
++ && true\n
+killed by GateTest.g5RefusesAFieldOfSeveralLines
+
+mutant g5-field-at-the-end in store/src/main/java/orgami/store/Gate.java
+- && region.span().end() <= before.length()\n
++ && region.span().end() < before.length()\n
+killed by GateTest.g5RefusesAFieldOfSeveralLines
+
+mutant g5-line-endings-of-an-edit-beyond in store/src/main/java/orgami/store/Gate.java
+- if (edit.end() <= before.length()\n
++ if (true\n
+killed by GateTest.g6RefusesAnEditBeyondTheText
+
+mutant g5-line-endings-of-the-last-edit in store/src/main/java/orgami/store/Gate.java
+- if (edit.end() <= before.length()\n
++ if (edit.end() < before.length()\n
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile
+
+mutant g5-line-endings-not-compared in store/src/main/java/orgami/store/Gate.java
+- failures.add(new GateFailure(LINE_ENDING_OF_LINE, edit.start()));
++ ;
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 1 more
+
+mutant g5-terminator-at-the-start in store/src/main/java/orgami/store/Gate.java
+- at > 0 && text.charAt(at - 1) == '\\r'
++ text.charAt(at - 1) == '\\r'
+killed by GateTest.g1RefusesAnotherPlaceForTheFinalNewline and 5 more
+
+mutant g5-terminators-alike in store/src/main/java/orgami/store/Gate.java
+- ? 'r' : 'n'
++ ? 'n' : 'n'
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 1 more
+
+mutant g5-terminators-in-any-order in store/src/main/java/orgami/store/Gate.java
+- many.charAt(i) == few.charAt(next)
++ true
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 1 more
+
+mutant g5-all-but-one-terminator in store/src/main/java/orgami/store/Gate.java
+- return next == few.length();
++ return next + 1 >= few.length();
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 1 more
+
+mutant g5-longer-list-first in store/src/main/java/orgami/store/Gate.java
+- String few = old.length() <= now.length() ? old : now;
++ String few = old;
+killed by GateTest.aFileWithMixedLineEndingsMayLoseOneOfThem
+
+mutant g5-shorter-list-first in store/src/main/java/orgami/store/Gate.java
+- String many = old.length() <= now.length() ? now : old;
++ String many = now;
+killed by GateTest.aFileWithMixedLineEndingsMayLoseOneOfThem
+
+mutant g6-fit-not-reported in store/src/main/java/orgami/store/Gate.java
+- failures.add(new GateFailure(EDITS_DO_NOT_FIT, at));
++ ;
+killed by GateTest.g6RefusesEditsThatDoNotFit and 1 more
+
+mutant g6-place-of-the-edit in store/src/main/java/orgami/store/Gate.java
+- plan.edits().get(defect.get().edit()).start()
++ defect.get().offset()
+killed by GateTest.g6RefusesEditsThatDoNotFit and 1 more
+
+mutant g6-size-not-compared in store/src/main/java/orgami/store/Gate.java
+- if (size != expected) {
++ if (false) {
+killed by GateTest.g6RefusesATextThatIsNotTheResultOfTheEdits
+
+mutant g6-size-may-shrink in store/src/main/java/orgami/store/Gate.java
+- if (size != expected) {
++ if (size > expected) {
+killed by GateTest.g6RefusesATextThatIsNotTheResultOfTheEdits
+
+mutant g6-size-may-grow in store/src/main/java/orgami/store/Gate.java
+- if (size != expected) {
++ if (size < expected) {
+killed by GateTest.g6RefusesATextThatIsNotTheResultOfTheEdits
+
+mutant g6-removed-text-not-counted in store/src/main/java/orgami/store/Gate.java
+- - bytes(before.text(edit.span()))
++ - 0
+killed by GateTest.g4RefusesAnotherPlanningLineThanDeclared and 53 more
+
+mutant g6-counts-characters in store/src/main/java/orgami/store/Gate.java
+- return text.getBytes(StandardCharsets.UTF_8).length;
++ return text.length();
+killed by GateTest.g6RefusesATextThatIsNotTheResultOfTheEdits and 1 more
+
+mutant g6-text-not-compared in store/src/main/java/orgami/store/Gate.java
+- difference.ifPresent(at -> failures.add(new GateFailure(TEXT_DIFFERS, at)));
++ difference.isPresent();
+killed by GateTest.g1FindsAChangeOutsideTheRegionsInTheTextsAlone and 2 more
+
+mutant g6-limit-not-checked in store/src/main/java/orgami/store/Gate.java
+- if (size > maxBytes) {
++ if (false) {
+killed by GateTest.g6RefusesAFileThatWouldBeTooLarge
+
+mutant g6-limit-bound in store/src/main/java/orgami/store/Gate.java
+- if (size > maxBytes) {
++ if (size >= maxBytes) {
+killed by GateTest.g6RefusesAFileThatWouldBeTooLarge
+
+mutant g7-entry-index-bound in store/src/main/java/orgami/store/GateIdentity.java
+- located.entry() < oldOutline.entries().size()
++ located.entry() <= oldOutline.entries().size()
+killed by GateTest.g7RefusesAnEntryThatIsNotThere
+
+mutant g7-reference-not-checked in store/src/main/java/orgami/store/GateIdentity.java
+- if (!designated.equals(List.of(at))) {
++ if (false) {
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 3 more
+
+mutant g7-several-entries-designated in store/src/main/java/orgami/store/GateIdentity.java
+- if (!designated.equals(List.of(at))) {
++ if (!designated.contains(at)) {
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 1 more
+
+mutant g7-one-other-entry-designated in store/src/main/java/orgami/store/GateIdentity.java
+- if (!designated.equals(List.of(at))) {
++ if (designated.size() != 1) {
+killed by GateTest.g7RefusesAReferenceThatIsNotThatOfTheEntry and 2 more
+
+mutant g7-hash-not-compared in store/src/main/java/orgami/store/GateIdentity.java
+- digest.entries().get(entry).body().textHash().equals(textHash)
++ true
+killed by GateTest.g7RefusesAReferenceThatIsNotThatOfTheEntry and 1 more
+
+mutant g7-path-not-compared in store/src/main/java/orgami/store/GateIdentity.java
+- && path(entry).equals(path)
++ && true
+killed by GateTest.g7RefusesAReferenceThatIsNotThatOfTheEntry and 1 more
+
+mutant g7-ordinal-not-compared in store/src/main/java/orgami/store/GateIdentity.java
+- && ordinal(entry) == ordinal
++ && true
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 5 more
+
+mutant g7-key-with-its-letter-case in store/src/main/java/orgami/store/GateIdentity.java
+- property.key().equalsIgnoreCase(ID)
++ property.key().equals(ID)
+killed by GateTest.g7FindsTheEntryByItsIdentifier and 2 more
+
+mutant g7-any-key in store/src/main/java/orgami/store/GateIdentity.java
+- property.key().equalsIgnoreCase(ID)
++ true
+killed by GateTest.g7LooksForTheIdentifierInItsPropertyOnly
+
+mutant g7-any-identifier in store/src/main/java/orgami/store/GateIdentity.java
+- && property.value().equals(id)
++ && true
+killed by GateTest.g7RefusesTheLossOrTheSharingOfTheIdentifier
+
+mutant g7-parent-of-the-same-level in store/src/main/java/orgami/store/GateIdentity.java
+- entries.get(parent).level() >= level
++ entries.get(parent).level() > level
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 33 more
+
+mutant g7-parent-is-the-one-before in store/src/main/java/orgami/store/GateIdentity.java
+- parent = entry - 1;\n    while (parent >= 0
++ parent = entry - 1;\n    while (false && parent >= 0
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 33 more
+
+mutant g7-ordinal-of-any-title in store/src/main/java/orgami/store/GateIdentity.java
+- entries.get(other).title().equals(title) && 
++ true && 
+killed by GateTest.g4RefusesAnotherPlanningLineThanDeclared and 32 more
+
+mutant g7-ordinal-among-nieces in store/src/main/java/orgami/store/GateIdentity.java
+- && parent(other) == parent
++ && true
+killed by GatePropertyTest.rightPlansPassAndCanBeUndone
+
+mutant g7-subtree-of-the-same-level in store/src/main/java/orgami/store/GateIdentity.java
+- entries.get(end).level() > entries.get(entry).level()
++ entries.get(end).level() >= entries.get(entry).level()
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 2 more
+
+mutant g7-subtree-of-one-entry in store/src/main/java/orgami/store/GateIdentity.java
+- int end = entry + 1;\n    while (
++ int end = entry + 1;\n    while (false && 
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 5 more
+
+mutant g7-no-ancestor in store/src/main/java/orgami/store/GateIdentity.java
+- if (one == entry) {\n        return true;
++ if (one == entry) {\n        return false;
+killed by GateTest.g7LetsAncestorsCountTheirChildren
+
+mutant g7-every-entry-is-an-ancestor in store/src/main/java/orgami/store/GateIdentity.java
+- if (one == entry) {
++ if (true) {
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 2 more
+
+mutant g7-extent-always-a-subtree in store/src/main/java/orgami/store/GateIdentity.java
+- target.extent() == Extent.SUBTREE ? subtreeEnd(at) : at + 1
++ subtreeEnd(at)
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree
+
+mutant g7-extent-always-an-entry in store/src/main/java/orgami/store/GateIdentity.java
+- target.extent() == Extent.SUBTREE ? subtreeEnd(at) : at + 1
++ at + 1
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 3 more
+
+mutant g7-target-without-start in store/src/main/java/orgami/store/GateIdentity.java
+- return at <= entry && entry < end;
++ return entry < end;
+killed by GateTest.g7LetsAncestorsCountTheirChildren and 1 more
+
+mutant g7-target-without-end in store/src/main/java/orgami/store/GateIdentity.java
+- return at <= entry && entry < end;
++ return at <= entry;
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 2 more
+
+mutant g7-target-end-bound in store/src/main/java/orgami/store/GateIdentity.java
+- return at <= entry && entry < end;
++ return at <= entry && entry <= end;
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 1 more
+
+mutant g7-always-a-move in store/src/main/java/orgami/store/GateIdentity.java
+- boolean moves = delta.entries().contains(new Removed(at));
++ boolean moves = true;
+killed by GateTest.g7LetsEntriesBeAddedInTheTargetOrBesideIt
+
+mutant g7-never-a-move in store/src/main/java/orgami/store/GateIdentity.java
+- boolean moves = delta.entries().contains(new Removed(at));
++ boolean moves = false;
+killed by GateTest.g7LetsTheTargetMove and 1 more
+
+mutant g7-top-may-change in store/src/main/java/orgami/store/GateIdentity.java
+- boolean other = delta.zerothSection().isPresent();
++ boolean other = false;
+killed by GateTest.g7RefusesAChangeOfTheTopForAnEntry
+
+mutant g7-modified-target-not-counted in store/src/main/java/orgami/store/GateIdentity.java
+- affected |= isTarget(entry);\n          other |= !isTarget(entry) && !isAncestor(entry);
++ other |= !isTarget(entry) && !isAncestor(entry);
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 37 more
+
+mutant g7-any-modified-entry-counts in store/src/main/java/orgami/store/GateIdentity.java
+- affected |= isTarget(entry);\n          other |= !isTarget(entry) && !isAncestor(entry);
++ affected = true;\n          other |= !isTarget(entry) && !isAncestor(entry);
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 2 more
+
+mutant g7-other-entry-may-be-modified in store/src/main/java/orgami/store/GateIdentity.java
+- other |= !isTarget(entry) && !isAncestor(entry);
++ 
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 2 more
+
+mutant g7-ancestor-may-not-be-modified in store/src/main/java/orgami/store/GateIdentity.java
+- other |= !isTarget(entry) && !isAncestor(entry);
++ other |= !isTarget(entry);
+killed by GateTest.g7LetsAncestorsCountTheirChildren
+
+mutant g7-removed-target-not-counted in store/src/main/java/orgami/store/GateIdentity.java
+- affected |= isTarget(entry);\n          other |= !isTarget(entry);
++ other |= !isTarget(entry);
+killed by GateTest.g7RefusesACopyOfTheIdentifier and 2 more
+
+mutant g7-other-entry-may-be-removed in store/src/main/java/orgami/store/GateIdentity.java
+- other |= !isTarget(entry);
++ 
+killed by GateTest.g7LetsTheTargetBeRemovedAndNothingElse
+
+mutant g7-added-entry-not-counted in store/src/main/java/orgami/store/GateIdentity.java
+- affected = true;
++ affected |= false;
+killed by GateTest.g7LetsEntriesBeAddedInTheTargetOrBesideIt and 2 more
+
+mutant g7-added-before-the-target in store/src/main/java/orgami/store/GateIdentity.java
+- position < at || 
++ false || 
+killed by GateTest.g7LetsEntriesBeAddedInTheTargetOrBesideIt
+
+mutant g7-added-at-the-start in store/src/main/java/orgami/store/GateIdentity.java
+- position < at || 
++ position <= at || 
+killed by GateTest.g7LetsEntriesBeAddedInTheTargetOrBesideIt
+
+mutant g7-added-after-the-target in store/src/main/java/orgami/store/GateIdentity.java
+- position > subtreeEnd(at)
++ false
+killed by GateTest.g7LetsEntriesBeAddedInTheTargetOrBesideIt
+
+mutant g7-added-at-the-end in store/src/main/java/orgami/store/GateIdentity.java
+- position > subtreeEnd(at)
++ position >= subtreeEnd(at)
+killed by GateTest.g7LetsEntriesBeAddedInTheTargetOrBesideIt and 2 more
+
+mutant g7-target-may-be-untouched in store/src/main/java/orgami/store/GateIdentity.java
+- if (!affected) {
++ if (false) {
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 2 more
+
+mutant g7-others-not-reported in store/src/main/java/orgami/store/GateIdentity.java
+- if (other) {
++ if (false) {
+killed by GateTest.g7LetsTheContentsChangeOnlyWithTheWholeSubtree and 5 more
+
+mutant g7-identifier-not-checked in store/src/main/java/orgami/store/GateIdentity.java
+- if (!holdersAreRight(holders, aligned.get())) {
++ if (false) {
+killed by GateTest.g7FindsTheEntryByItsIdentifier and 2 more
+
+mutant g7-identifier-may-be-shared in store/src/main/java/orgami/store/GateIdentity.java
+- return holders.equals(List.of(i));
++ return holders.contains(i);
+killed by GateTest.g7FindsTheEntryByItsIdentifier and 1 more
+
+mutant g7-identifier-may-go in store/src/main/java/orgami/store/GateIdentity.java
+- return holders.equals(List.of(i));
++ return holders.isEmpty() || holders.equals(List.of(i));
+killed by GateTest.g7RefusesTheLossOrTheSharingOfTheIdentifier
+
+mutant g7-moved-identifier-twice in store/src/main/java/orgami/store/GateIdentity.java
+- return holders.size() <= 1;
++ return holders.size() <= 2;
+killed by GateTest.g7RefusesACopyOfTheIdentifier
+
+mutant g7-moved-identifier-required in store/src/main/java/orgami/store/GateIdentity.java
+- return holders.size() <= 1;
++ return holders.size() == 1;
+killed by GateTest.g7RefusesACopyOfTheIdentifier
+
+mutant g8-headlines-not-counted in store/src/main/java/orgami/store/GateStructure.java
+- .filter(expected -> expected.size() < newParts.entryCount())
++ .filter(_ -> false)
+killed by GateTest.g8RefusesABodyLineThatIsAHeadline and 1 more
+
+mutant g8-fewer-headlines-reported in store/src/main/java/orgami/store/GateStructure.java
+- .filter(expected -> expected.size() < newParts.entryCount())
++ .filter(expected -> expected.size() != newParts.entryCount())
+killed by GateTest.g3RefusesTheLossOfAnEntry and 1 more
+
+mutant g8-right-number-reported in store/src/main/java/orgami/store/GateStructure.java
+- .filter(expected -> expected.size() < newParts.entryCount())
++ .filter(expected -> expected.size() <= newParts.entryCount())
+killed by GateTest.g7RefusesAReferenceOfTwoEntries and 57 more
+
+mutant g8-top-not-looked-at in store/src/main/java/orgami/store/GateStructure.java
+- compareLines(zeroth, newOutline.zerothSection(), 0, failures);
++ ;
+killed by GateTest.g8LooksBeforeTheFirstHeadlineToo
+
+mutant g8-entries-not-looked-at in store/src/main/java/orgami/store/GateStructure.java
+- compareLines(declared.body(), found.body(), at, failures);
++ ;
+killed by GateTest.g8RefusesHalfABlockOrADrawer and 2 more
+
+mutant g8-title-of-several-lines in store/src/main/java/orgami/store/GateStructure.java
+- if (declared.title().indexOf('\\n') >= 0) {
++ if (false) {
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle
+
+mutant g8-title-read-otherwise in store/src/main/java/orgami/store/GateStructure.java
+- } else if (!declared.title().equals(found.title())
++ } else if (false
+killed by GateTest.g8RefusesATitleThatIsMoreThanATitle
+
+mutant g8-any-other-title in store/src/main/java/orgami/store/GateStructure.java
+- && !sameAroundTitle(declared, found)) {
++ && true) {
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 1 more
+
+mutant g8-same-title-reported in store/src/main/java/orgami/store/GateStructure.java
+- } else if (!declared.title().equals(found.title())
++ } else if (true
+killed by GateTest.g4RefusesAnotherHeadlineThanDeclared
+
+mutant g8-blocks-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!declared.blocks().equals(found.blocks()))
++ if (false)
+killed by GateTest.g8LooksBeforeTheFirstHeadlineToo and 1 more
+
+mutant g8-keyword-lines-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!declared.keywords().equals(found.keywords()))
++ if (false)
+killed by GateTest.g8LooksBeforeTheFirstHeadlineToo and 1 more
+
+mutant g8-delimiters-not-compared in store/src/main/java/orgami/store/GateStructure.java
+- if (!declared.unbalanced().equals(found.unbalanced()))
++ if (false)
+killed by GateTest.g8RefusesHalfABlockOrADrawer and 2 more
+
+mutant field-counted-as-size in store/src/main/java/orgami/store/GateFailure.java
+- NEWLINE_IN_FIELD(Check.G5_ENCODING
++ NEWLINE_IN_FIELD(Check.G6_SIZE
+killed by GateTest.everyReasonIsOfItsCheck
+
+mutant loss-counted-as-delta in store/src/main/java/orgami/store/GateFailure.java
+- UNDECLARED_LOSS(Check.G3_OUTSIDE_IDENTITY
++ UNDECLARED_LOSS(Check.G4_STRUCTURAL_DELTA
+killed by GateTest.everyReasonIsOfItsCheck
+
+mutant outline-blocks-forgotten in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- blocks.add(text(source, block.name()));
++ ;
+killed by DocumentOutlineTest.hasWhatTheDigestHasAndMore and 2 more
+
+mutant outline-openings-inside-forgotten in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- unbalanced.addAll(openingsInside(source, block));
++ ;
+killed by DocumentOutlineTest.[15] &quot;#+begin_src|#+begin_src x|#+end_src&quot;, &quot;#+begin_src x&quot; and 1 more
+
+mutant outline-delimiters-forgotten in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- unbalanced.addAll(delimiters(source, paragraph.span()));
++ {}
+killed by DocumentOutlineTest.[2] &quot;:END:&quot;, &quot;:END:&quot; and 11 more
+
+mutant outline-opening-of-a-longer-name in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- OrgCharacters.isWhitespace(line.charAt(opening.length()))
++ true
+killed by DocumentOutlineTest.[16] &quot;#+begin_src|#+begin_srcs|:END:|#+end_src&quot;, &quot;&quot;
+
+mutant outline-opening-without-arguments-only in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- OrgCharacters.isWhitespace(line.charAt(opening.length()))
++ false
+killed by DocumentOutlineTest.[15] &quot;#+begin_src|#+begin_src x|#+end_src&quot;, &quot;#+begin_src x&quot;
+
+mutant outline-opening-with-arguments-only in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- (line.length() == opening.length()\n
++ (false\n
+killed by GateTest.g8RefusesHalfABlockOrADrawer
+
+mutant outline-beginnings-forgotten in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- startsWith(line, BEGIN) || 
++ false || 
+killed by DocumentOutlineTest.[6] &quot;a|#+BEGIN_SRC java&quot;, &quot;#+BEGIN_SRC java&quot; and 2 more
+
+mutant outline-ends-forgotten in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- || startsWith(line, END)
++ || false
+killed by DocumentOutlineTest.[7] &quot;#+end_src&quot;, &quot;#+end_src&quot;
+
+mutant outline-names-of-one-letter in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- return last > 1\n
++ return last > 2\n
+killed by DocumentOutlineTest.[10] &quot;:a:&quot;, &quot;:a:&quot;
+
+mutant outline-empty-name in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- return last > 1\n
++ return last > 0\n
+killed by DocumentOutlineTest.[9] &quot;::&quot;, &quot;&quot;
+
+mutant outline-first-colon in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- line.charAt(0) == ':'
++ true
+killed by DocumentOutlineTest.[11] &quot;text:&quot;, &quot;&quot;
+
+mutant outline-last-colon in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- line.charAt(last) == ':'
++ true
+killed by DocumentOutlineTest.[12] &quot;:text&quot;, &quot;&quot;
+
+mutant outline-any-name in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- OrgCharacters.nameEnd(line, 1, last) == last
++ true
+killed by DocumentOutlineTest.[8] &quot;:a b:&quot;, &quot;&quot;
+
+mutant outline-letter-case in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- line.regionMatches(true, 0,
++ line.regionMatches(false, 0,
+killed by DocumentOutlineTest.[6] &quot;a|#+BEGIN_SRC java&quot;, &quot;#+BEGIN_SRC java&quot;
+
+mutant outline-first-line-skipped in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- int line = first;
++ int line = first + 1;
+killed by DocumentOutlineTest.[2] &quot;:END:&quot;, &quot;:END:&quot; and 10 more
+
+mutant outline-lines-beyond-the-paragraph in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- source.lineStart(line) < span.end()
++ source.lineStart(line) <= span.end()
+killed by DocumentOutlineTest.[17] &quot;#+begin_quote|#+begin_quote|#+end_quote&quot;, &quot;#+begin_quote&quot; and 3 more
+
+mutant outline-indented-delimiter in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- while (start < end && OrgCharacters.isBlank(source.charAt(start)))
++ while (start < end && false)
+killed by DocumentOutlineTest.[14] &quot;- a|  :LOG:&quot;, &quot;:LOG:&quot;
+
+mutant outline-delimiter-before-blanks in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- while (end > start && OrgCharacters.isBlank(source.charAt(end - 1)))
++ while (end > start && false)
+killed by DocumentOutlineTest.[6] &quot;:LOG: \t|text&quot;, &quot;:LOG:&quot;
+
+mutant outline-byte-order-mark in org-core/src/main/java/orgami/orgcore/edit/DocumentOutline.java
+- start == 0 && source.charAt(0) == '\\uFEFF' ? 1 : start
++ start
+killed by DocumentOutlineTest.[3] &quot;﻿:END:&quot;, &quot;:END:&quot;
+
+mutant delta-entry-after-the-last in org-core/src/main/java/orgami/orgcore/edit/StructuralDelta.java
+- (last instanceof Added ? 1 : 0)
++ 1
+killed by StructuralDeltaTest.knowsHowManyEntriesItNeeds and 1 more
+
+mutant delta-added-at-the-end in org-core/src/main/java/orgami/orgcore/edit/StructuralDelta.java
+- (last instanceof Added ? 1 : 0)
++ 0
+killed by StructuralDeltaTest.inverseAndCompositionFollowTheModel and 8 more
+
+mutant delta-order-not-checked in org-core/src/main/java/orgami/orgcore/edit/StructuralDelta.java
+- if (at < next) {
++ if (false) {
+killed by StructuralDeltaTest.refusesChangesOutOfOrder
+
+mutant delta-entry-named-twice in org-core/src/main/java/orgami/orgcore/edit/StructuralDelta.java
+- change instanceof Added ? at : at + 1
++ at
+killed by StructuralDeltaTest.refusesChangesOutOfOrder
+
+mutant delta-rest-not-kept in org-core/src/main/java/orgami/orgcore/edit/StructuralDelta.java
+-     keep(slots, next, entryCount);\n
++ 
+killed by EditPlanTest.inverseStatesTheWayBack and 51 more
+
+mutant delta-removed-entry-kept in org-core/src/main/java/orgami/orgcore/edit/StructuralDelta.java
+- case Removed _ -> next++;
++ case Removed _ -> {}
+killed by StructuralDeltaTest.inverseAndCompositionFollowTheModel and 7 more
+
+mutant newline-empty-file in org-core/src/main/java/orgami/orgcore/edit/FinalNewline.java
+- text.isEmpty() || 
++ 
+killed by StructuralDeltaTest.finalNewlineFollowsTheTexts and 3 more
+
+mutant newline-mark-alone in org-core/src/main/java/orgami/orgcore/edit/FinalNewline.java
+- text.equals("\\uFEFF") || 
++ 
+killed by StructuralDeltaTest.finalNewlineFollowsTheTexts and 1 more
+
+mutant newline-always-there in org-core/src/main/java/orgami/orgcore/edit/FinalNewline.java
+- text.endsWith("\\n")
++ true
+killed by StructuralDeltaTest.finalNewlineFollowsTheTexts and 7 more
+
+mutant fit-bound-of-the-text in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- if (edit.end() > text.length()) {
++ if (edit.end() > text.length() + 1) {
+killed by EditPlanTest.saysWhyEditsDoNotFit and 2 more
+
+mutant fit-end-of-the-text in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- if (edit.end() > text.length()) {
++ if (edit.end() >= text.length()) {
+killed by EditPlanTest.replacesALineEndingWhole and 21 more
+
+mutant fit-characters-not-checked in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- if (Character.isSurrogatePair(left, right)) {
++ if (false) {
+killed by EditPlanTest.saysWhyEditsDoNotFit
+
+mutant fit-line-endings-not-checked in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- if (left == '\\r' && right == '\\n') {
++ if (false) {
+killed by EditPlanTest.saysWhyEditsDoNotFit and 1 more
+
+mutant fit-start-only in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- new int[] {span.start(), span.end()}
++ new int[] {span.start()}
+killed by EditPlanTest.saysWhyEditsDoNotFit and 1 more
+
+mutant fit-end-only in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- new int[] {span.start(), span.end()}
++ new int[] {span.end()}
+killed by EditPlanTest.saysWhyEditsDoNotFit
+
+mutant fit-overlap-not-checked in org-core/src/main/java/orgami/orgcore/edit/EditPlan.java
+- if (edit.start() < covered) {
++ if (false) {
+killed by EditPlanTest.refusesEditsOutOfOrder
+
+mutant parts-of-a-text-without-entry in org-core/src/main/java/orgami/orgcore/edit/OwnSpans.java
+- entries.isEmpty() ? document.source().length() : 
++ entries.isEmpty() ? 0 : 
+killed by GateTest.g5RefusesAnotherLineEndingThanThatOfTheFile and 7 more
+
+mutant bytes-fit-not-checked in store/src/main/java/orgami/store/PlanBytes.java
+- .ifPresent(defect -> {
++ .filter(_ -> false).ifPresent(defect -> {
+killed by PlanBytesTest.refusesEditsThatDoNotFit
+
+mutant bytes-from-the-start in store/src/main/java/orgami/store/PlanBytes.java
+- size(source, covered, edit.start())
++ size(source, 0, edit.start())
+killed by PlanBytesTest.countsBytes and 1 more
+
+mutant bytes-end-forgotten in store/src/main/java/orgami/store/PlanBytes.java
+- bytes = end;
++ bytes = start;
+killed by PlanBytesTest.countsBytes and 1 more
+
+mutant bytes-range-counted-in-characters in store/src/main/java/orgami/store/PlanBytes.java
+- size(source, edit.start(), edit.end())
++ edit.end() - edit.start()
+killed by PlanBytesTest.countsBytes
