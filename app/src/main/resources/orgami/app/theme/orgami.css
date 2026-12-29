@@ -851,3 +851,259 @@
     -fx-background-radius: 5px;
     -fx-padding: 5px;
 }
+
+/* ---- Changes: banners, sheets, inspector --------------------------------------------------- */
+
+.banner {
+    -fx-alignment: top-left;
+    -fx-spacing: 12px;
+    -fx-padding: 8px 12px 10px 16px;
+    -fx-background-color: -og-line, -og-tint, -og-control;
+    -fx-background-insets: 0, 0 0 1px 0, 0 0 1px 4px;
+}
+
+.banner-information { -og-tint: -og-accent; }
+.banner-warning { -og-tint: -og-orange; }
+.banner-refusal { -og-tint: -og-red; }
+
+.banner-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.banner-text {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.banner-actions, .sheet-actions {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+    -fx-padding: 8px 0 0 0;
+}
+
+.sheet-veil {
+    -fx-background-color: -og-window;
+    -fx-opacity: 0.75;
+}
+
+.sheet {
+    -fx-pref-width: 420px;
+    -fx-spacing: 8px;
+    -fx-padding: 24px;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 12px, 11px;
+}
+
+.sheet-title {
+    -fx-font-size: 1.231em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.sheet-text {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.sheet-actions > .primary-button {
+    -fx-padding: 5px 12px 5px 12px;
+}
+
+.text-area {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-text;
+    -fx-highlight-fill: -og-accent;
+    -fx-highlight-text-fill: -og-text-on-accent;
+    -fx-padding: 1px;
+}
+
+.text-area:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.text-area > .scroll-pane, .text-area > .scroll-pane > .viewport, .text-area .content {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+.source-text {
+    -fx-font-family: "Menlo", "monospace";
+    -fx-font-size: 0.846em;
+}
+
+.choice-button {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-text;
+    -fx-padding: 0;
+}
+
+.choice-button > .label {
+    -fx-text-fill: -og-text;
+    -fx-padding: 5px 8px 5px 8px;
+}
+
+.choice-button > .arrow-button {
+    -fx-padding: 0 8px 0 0;
+}
+
+.choice-button > .arrow-button > .arrow {
+    -fx-background-color: -og-text-faint;
+    -fx-background-insets: 0;
+}
+
+.choice-button:hover {
+    -fx-background-color: -og-line-strong, -og-hover;
+}
+
+.choice-button:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.choice-button:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: transparent;
+}
+
+.choice-button:disabled > .label {
+    -fx-opacity: 1;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.choice-button:disabled > .arrow-button {
+    -fx-opacity: 0;
+}
+
+.choice-button.quiet-button {
+    -fx-background-color: transparent;
+}
+
+.choice-button.quiet-button > .label {
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 4px 8px 4px 0;
+}
+
+.choice-button.quiet-button:focused {
+    -fx-background-color: -og-control-pressed;
+    -fx-background-insets: 0;
+}
+
+.state-choice > .label {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-tint;
+}
+
+.inspector-form {
+    -og-tint: -og-text;
+    -fx-spacing: 8px;
+    -fx-padding: 16px 16px 24px 16px;
+}
+
+.inspector-heading {
+    -fx-font-size: 1.231em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.inspector-section {
+    -fx-font-size: 0.846em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 12px 0 0 0;
+}
+
+.inspector-row {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 8px;
+}
+
+.inspector-row > .field-name {
+    -fx-min-width: 6em;
+    -fx-pref-width: 6em;
+}
+
+.field-name, .inspector-faint, .log-when {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.field-value {
+    -fx-text-fill: -og-text;
+}
+
+.field-value:disabled {
+    -fx-opacity: 1;
+}
+
+.inspector-remark {
+    -fx-text-fill: -og-notice;
+}
+
+.inspector-lines {
+    -fx-spacing: 8px;
+}
+
+.property-line {
+    -fx-alignment: top-left;
+    -fx-spacing: 4px;
+}
+
+.small-button {
+    -fx-padding: 5px;
+}
+
+.draft-field {
+    -fx-spacing: 4px;
+}
+
+.draft-field > .field-problem {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-red;
+}
+
+.draft-field:invalid > .text-field {
+    -fx-background-color: -og-red, -og-control;
+}
+
+.draft-field > .text-field:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: transparent;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.draft-field:waiting, .choice-button:waiting {
+    -fx-opacity: 0.6;
+}
+
+.title-field > .text-field {
+    -fx-font-size: 1.077em;
+    -fx-font-weight: bold;
+}
+
+.plain-field, .plain-field:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-text-fill: -og-text-secondary;
+    -fx-font-size: 0.923em;
+    -fx-padding: 0;
+}
+
+.log-text, .log-note {
+    -fx-text-fill: -og-text;
+}
+
+.log-note {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 2px 0 0 8px;
+}
+
+.tag-pill.inherited {
+    -fx-opacity: 0.7;
+}

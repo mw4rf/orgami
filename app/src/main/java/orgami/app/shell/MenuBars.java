@@ -80,7 +80,8 @@ final class MenuBars {
 
   private MenuItem item(CommandId id) {
     Command command = commands.get(id);
-    MenuItem item = new MenuItem(command.title());
+    MenuItem item = new MenuItem();
+    item.textProperty().bind(command.titleProperty());
     command.shortcut().ifPresent(item::setAccelerator);
     item.disableProperty().bind(command.disabled());
     item.setOnAction(event -> command.run());

@@ -129,10 +129,7 @@ public final class ViewRows {
         priority(entry),
         title,
         TitleRuns.plain(title),
-        entry.ownTags().stream()
-            .map(tag ->
-                new TagMark(tag, Tint.of(Optional.ofNullable(tagColors.get(tag)), Tint.NEUTRAL)))
-            .toList(),
+        entry.ownTags().stream().map(this::tag).toList(),
         withCategory ? Optional.of(entry.category()) : Optional.empty(),
         dates(
             row,
@@ -140,9 +137,13 @@ public final class ViewRows {
         cells);
   }
 
+  TagMark tag(String name) {
+    return new TagMark(name, Tint.of(Optional.ofNullable(tagColors.get(name)), Tint.NEUTRAL));
+  }
+
   /** The colour comes from the settings of the file, which may declare its own keywords. */
-  private static KeywordMark keyword(EntryInfo entry, String word) {
-    boolean done = isDone(entry);
+  static KeywordMark keyword(EntryInfo entry, String word) {
+    boolean done = entry.file().settings().keywords().isDone(word);
     return new KeywordMark(
         word,
         Tint.of(
@@ -151,7 +152,7 @@ public final class ViewRows {
         done);
   }
 
-  private static Optional<PriorityLabel> priority(EntryInfo entry) {
+  static Optional<PriorityLabel> priority(EntryInfo entry) {
     PriorityRange range = entry.file().settings().priorities();
     return entry
         .entry()
@@ -167,6 +168,24 @@ public final class ViewRows {
   }
 
   // --- Dates -----------------------------------------------------------------
+
+  /** Returns a date of the planning line, if the entry has it. */
+  Optional<DateMark> date(EntryInfo entry, DateMark.Kind kind) {
+    PlanningKeyword keyword =
+        switch (kind) {
+          case SCHEDULED -> PlanningKeyword.SCHEDULED;
+          case DEADLINE -> PlanningKeyword.DEADLINE;
+          case CLOSED -> PlanningKeyword.CLOSED;
+          case OTHER -> throw new IllegalArgumentException("not of the planning line");
+        };
+    String key =
+        switch (keyword) {
+          case SCHEDULED -> "date.scheduled";
+          case DEADLINE -> "date.deadline";
+          case CLOSED -> "date.closed";
+        };
+    return planned(entry, keyword).map(stamp -> mark(kind, key, stamp, entry, Optional.empty()));
+  }
 
   /**
    * @param shown the day that the title of the group gives, not repeated in the rows

@@ -6,19 +6,25 @@ import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -28,31 +34,39 @@ import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.WorkspaceContent.Places;
+import orgami.app.write.Outcome;
+import orgami.app.write.Writer;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.SafetyPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.view.WorkspaceAgenda;
+import orgami.engine.write.OperationRequests;
 import orgami.store.ChangeDetector;
 import orgami.store.FileContent;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
+import orgami.store.Refusal;
+import orgami.store.Retention;
 import orgami.store.Scheduler;
+import orgami.store.StartUp;
 import orgami.store.WakeUpSource;
 import orgami.store.Workspace;
 import orgami.store.WorkspaceSettings;
 import orgami.store.WorkspaceSnapshot;
+import orgami.store.WriteCoordinator;
 
 /**
  * The preferences and the workspace that the application has open. It reads them, follows what
- * other programs change in the files, and publishes each {@link SessionState} to the interface. It
- * never writes an Org file; the only file it writes is {@code preferences.toml}, when the user
- * chooses a folder.
+ * other programs change in the files, and publishes each {@link SessionState} to the interface. Org
+ * files are written by its {@link #writer} alone; the only other file it writes is {@code
+ * preferences.toml}, when the user chooses a folder.
  *
  * <p>Its methods return at once and may be called on any thread. The work is done by one thread of
  * the session, which hands the reading and the parsing of files to the executor of the {@link
@@ -72,14 +86,20 @@ public final class Session implements AutoCloseable {
     private final SettingsReader reader;
     private final Places places;
 
-    /** Set by the threads of the loader: only the last one matters. */
-    private final AtomicReference<WorkspaceSnapshot> toShow = new AtomicReference<>();
+    /** Whether the workspace has news that the session will look at. */
+    private final AtomicBoolean news = new AtomicBoolean();
 
     private final AtomicReference<Workspace.Progress> progress = new AtomicReference<>();
+
+    /** What was published last; null before the first time. */
+    private WorkspaceSnapshot shown;
 
     private Map<Path, Indexed> files = Map.of();
     private Optional<WorkspaceDiagnostics> diagnostics = Optional.empty();
     private Optional<WorkspaceAgenda> agenda = Optional.empty();
+
+    /** Empty until the one of the folders opened before has finished, and if nothing is written. */
+    private Optional<WriteCoordinator> coordinator = Optional.empty();
 
     Opened(List<Path> roots, Preferences preferences) {
       WorkspacePreferences wanted = preferences.workspace();
@@ -100,8 +120,8 @@ public final class Session implements AutoCloseable {
       this.detector =
           new ChangeDetector(
               workspace, environment.timing(), Scheduler.on(thread), WakeUpSource.NONE);
-      workspace.addListener(snapshot -> {
-        if (toShow.getAndSet(snapshot) == null) {
+      workspace.addListener(_ -> {
+        if (!news.getAndSet(true)) {
           post(() -> show(this));
         }
       });
@@ -128,10 +148,48 @@ public final class Session implements AutoCloseable {
       Executors.newSingleThreadScheduledExecutor(
           work -> Thread.ofPlatform().daemon().name("orgami-session").unstarted(work));
 
+  /** Its thread ends when it has nothing to do, and the application does not stop before. */
+  private final ExecutorService writes =
+      new ThreadPoolExecutor(
+          0,
+          1,
+          100,
+          TimeUnit.MILLISECONDS,
+          new LinkedBlockingQueue<>(),
+          work -> Thread.ofPlatform().daemon(false).name("orgami-write").unstarted(work));
+
+  private final Writer writer =
+      new Writer(
+          new Writer.Host() {
+            @Override
+            public void post(Runnable work) {
+              Session.this.post(work);
+            }
+
+            @Override
+            public void catchUp() {
+              if (opened != null && opened.shown != null) {
+                show(opened);
+              }
+            }
+
+            @Override
+            public void rescan() {
+              if (opened != null) {
+                opened.detector.rescan();
+              }
+            }
+          });
+
+  private final CompletableFuture<Void> closed = new CompletableFuture<>();
+
   // For the thread of the session.
   private CompletionStage<?> toolkit = CompletableFuture.completedStage(null);
   private SessionState latest;
   private Opened opened;
+
+  /** Completes when the last coordinator has let go of the application directory. */
+  private CompletableFuture<Void> released = CompletableFuture.completedFuture(null);
 
   /** Makes a session that has read nothing yet. */
   public Session(Environment environment) {
@@ -144,6 +202,11 @@ public final class Session implements AutoCloseable {
   /** The current state. To be read and listened to on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<SessionState> stateProperty() {
     return state.getReadOnlyProperty();
+  }
+
+  /** What writes the Org files. */
+  public Writer writer() {
+    return writer;
   }
 
   /** Reads the preferences, then the files of the folders that they name. To be called once. */
@@ -206,16 +269,25 @@ public final class Session implements AutoCloseable {
     });
   }
 
-  /** Stops following the files. Nothing is published any more. */
+  /**
+   * Stops following the files. Nothing is published any more. What was submitted to the coordinator
+   * is still written.
+   */
   @Override
   public void close() {
     post(() -> {
-      if (opened != null) {
-        opened.detector.close();
-        opened = null;
-      }
+      leave();
+      released.whenComplete((_, _) -> {
+        writes.shutdown();
+        closed.complete(null);
+      });
     });
     thread.shutdown();
+  }
+
+  /** Completes once the session is closed and another one may use the application directory. */
+  public CompletionStage<Void> closed() {
+    return closed.copy();
   }
 
   // --- On the thread of the session ------------------------------------------
@@ -285,10 +357,9 @@ public final class Session implements AutoCloseable {
   }
 
   private void openFolders(List<Path> roots, SessionState known) {
-    if (opened != null) {
-      opened.detector.close();
-    }
+    leave();
     opened = new Opened(roots, known.preferences());
+    prepareWrites(opened, known.hasInvalidPreferences());
     publish(known.with(new Loading(0, 0), WorkspaceContent.EMPTY));
     opened.detector.start();
     // The detector keeps trying and tells nobody.
@@ -307,6 +378,99 @@ public final class Session implements AutoCloseable {
         });
   }
 
+  /** Closes what is open. */
+  private void leave() {
+    writer.close();
+    if (opened != null) {
+      opened.detector.close();
+      opened.coordinator.ifPresent(coordinator -> released = coordinator.shutDown());
+      opened = null;
+    }
+  }
+
+  /**
+   * Without valid preferences nothing is written, and no coordinator is opened: it would remove
+   * backups that the user may have asked to keep for longer than the defaults say.
+   */
+  private void prepareWrites(Opened current, boolean invalid) {
+    Preferences preferences = current.preferences;
+    Environment.Writing writing = environment.writing();
+    writer.prepare(
+        preferences,
+        new OperationRequests(preferences, writing.clock()),
+        invalid ? Optional.of(Outcome.Obstacle.INVALID_PREFERENCES) : Optional.empty());
+    if (invalid) {
+      return;
+    }
+    // One coordinator at a time has the application directory.
+    released.whenComplete((_, _) ->
+        post(() -> {
+          if (current != opened) {
+            return;
+          }
+          SafetyPreferences safety = preferences.safety();
+          WriteCoordinator coordinator =
+              WriteCoordinator.open(
+                  current.workspace,
+                  environment.dataDirectory(),
+                  new Retention(safety.backupKeepDays(), safety.backupKeepCount()),
+                  writing.policy().apply(preferences),
+                  writes);
+          current.coordinator = Optional.of(coordinator);
+          writer.open(coordinator);
+          coordinator
+              .started()
+              .thenAccept(found ->
+                  post(() -> {
+                    if (current == opened) {
+                      report(found);
+                    }
+                  }));
+        }));
+  }
+
+  /** Tells what the coordinator has found. A crash may damage the end of the journal: no news. */
+  private void report(StartUp found) {
+    List<SessionProblem> problems = new ArrayList<>(latest.problems());
+    found
+        .obstacle()
+        .ifPresent(obstacle ->
+            problems.add(
+                switch (obstacle) {
+                  case Refusal.OtherInstance(OptionalLong process) ->
+                      new SessionProblem(
+                          Kind.OTHER_INSTANCE,
+                          process.isPresent() ? Long.toString(process.getAsLong()) : "?");
+                  case Refusal.WorkspaceReadOnly(_, String detail) ->
+                      new SessionProblem(Kind.WRITES_BLOCKED, detail);
+                  default ->
+                      new SessionProblem(Kind.WRITES_BLOCKED, obstacle.getClass().getSimpleName());
+                }));
+    for (StartUp.Interrupted write : found.interrupted()) {
+      String file = write.file().toString();
+      switch (write.conclusion()) {
+        case WRITTEN -> {}
+        case NOT_WRITTEN -> problems.add(new SessionProblem(Kind.WRITE_LOST, file));
+        case CHANGED_ELSEWHERE ->
+            problems.add(
+                new SessionProblem(
+                    Kind.WRITE_CHANGED_ELSEWHERE,
+                    write.backup().map(backup -> file + " (" + backup + ")").orElse(file)));
+        case UNDETERMINED -> problems.add(new SessionProblem(Kind.WRITE_UNDETERMINED, file));
+      }
+    }
+    found
+        .halfPairs()
+        .forEach(pair ->
+            problems.add(new SessionProblem(Kind.HALF_MOVED, pair.first() + ", " + pair.second())));
+    found
+        .problems()
+        .forEach(problem -> problems.add(new SessionProblem(Kind.SAFETY_FILES, problem)));
+    if (!problems.equals(latest.problems())) {
+      publish(latest.with(problems));
+    }
+  }
+
   private void showProgress(Opened from) {
     Workspace.Progress progress = from.progress.getAndSet(null);
     // Later passes read what other programs have changed: the content stays in sight.
@@ -315,11 +479,14 @@ public final class Session implements AutoCloseable {
     }
   }
 
+  /** Publishes the files as the workspace has them now, which may be later than its news. */
   private void show(Opened from) {
-    WorkspaceSnapshot snapshot = from.toShow.getAndSet(null);
-    if (from != opened) {
+    from.news.set(false);
+    WorkspaceSnapshot snapshot = from.workspace.current();
+    if (from != opened || snapshot == from.shown) {
       return;
     }
+    from.shown = snapshot;
     try {
       WorkspaceContent content = content(from, snapshot);
       publish(

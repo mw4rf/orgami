@@ -1,6 +1,7 @@
 package orgami.app.controls;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -12,6 +13,7 @@ import javafx.css.Styleable;
 import javafx.css.StyleableProperty;
 import javafx.css.StyleablePropertyFactory;
 import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
 import javafx.scene.control.Control;
 import javafx.scene.control.Skin;
 import orgami.app.i18n.Messages;
@@ -65,6 +67,7 @@ public final class AgendaListView extends Control {
   private RowIntent.Handler handler = intent -> {};
   private EntryMatches matches = EntryMatches.SAME_FILES;
   private boolean moving;
+  private Optional<Node> source = Optional.empty();
 
   public AgendaListView(Messages messages) {
     this.messages = messages;
@@ -163,6 +166,21 @@ public final class AgendaListView extends Control {
 
   void emit(RowIntent intent) {
     handler.handle(intent);
+  }
+
+  /** Emits an intent that comes from a place in a row. */
+  void emit(RowIntent intent, Node place) {
+    source = Optional.of(place);
+    try {
+      handler.handle(intent);
+    } finally {
+      source = Optional.empty();
+    }
+  }
+
+  /** While an intent is handled: the part of a row that it comes from, to show a menu there. */
+  public Optional<Node> intentSource() {
+    return source;
   }
 
   Messages messages() {

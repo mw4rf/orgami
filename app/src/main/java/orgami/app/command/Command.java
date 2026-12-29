@@ -3,6 +3,8 @@ package orgami.app.command;
 import java.util.Optional;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.input.KeyCombination;
@@ -13,14 +15,14 @@ import javafx.scene.input.KeyCombination;
  */
 public final class Command {
   private final CommandId id;
-  private final String title;
+  private final ReadOnlyStringWrapper title;
   private final Optional<KeyCombination> shortcut;
   private final BooleanProperty disabled = new SimpleBooleanProperty(true);
   private Runnable action = () -> {};
 
   Command(CommandId id, String title, Optional<KeyCombination> shortcut) {
     this.id = id;
-    this.title = title;
+    this.title = new ReadOnlyStringWrapper(this, "title", title);
     this.shortcut = shortcut;
   }
 
@@ -30,7 +32,12 @@ public final class Command {
 
   /** Returns the name shown to the user. */
   public String title() {
-    return title;
+    return title.get();
+  }
+
+  /** The name shown to the user; that of undo and redo says what they are about. */
+  public ReadOnlyStringProperty titleProperty() {
+    return title.getReadOnlyProperty();
   }
 
   public Optional<KeyCombination> shortcut() {
@@ -39,7 +46,7 @@ public final class Command {
 
   /** Returns the title, and the shortcut if there is one, for a tooltip. */
   public String description() {
-    return shortcut.map(keys -> title + "  " + keys.getDisplayText()).orElse(title);
+    return shortcut.map(keys -> title() + "  " + keys.getDisplayText()).orElse(title());
   }
 
   public ObservableBooleanValue disabled() {
@@ -51,6 +58,10 @@ public final class Command {
     if (!disabled.get()) {
       action.run();
     }
+  }
+
+  void rename(String name) {
+    title.set(name);
   }
 
   void on(Runnable action, ObservableBooleanValue available) {

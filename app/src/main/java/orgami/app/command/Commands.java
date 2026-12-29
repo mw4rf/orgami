@@ -85,6 +85,11 @@ public final class Commands {
     commands.get(id).on(action, available);
   }
 
+  /** Changes the name that menus show for a command. */
+  public void rename(CommandId id, String title) {
+    commands.get(id).rename(title);
+  }
+
   /** Returns the shortcuts of the preferences that do not apply. */
   public List<ShortcutProblem> problems() {
     return List.copyOf(problems);

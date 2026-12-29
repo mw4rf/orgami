@@ -18,7 +18,7 @@ public sealed interface RowIntent {
     }
   }
 
-  /** Chooses another keyword: a click on the badge. */
+  /** Chooses another keyword: a click on the badge, or the secondary button on the row. */
   record ChooseState(EntryRow row) implements RowIntent {}
 
   /** Changes a date: a click on it. */

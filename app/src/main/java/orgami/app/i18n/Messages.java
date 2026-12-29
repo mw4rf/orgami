@@ -6,6 +6,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -111,6 +112,15 @@ public final class Messages {
       }
     }
     return text.toString();
+  }
+
+  /** Returns the text of a key that comes from elsewhere and that the bundle may not have. */
+  public Optional<String> find(String key) {
+    try {
+      return Optional.of(patterns.apply(key));
+    } catch (IllegalArgumentException e) {
+      return Optional.empty();
+    }
   }
 
   /**

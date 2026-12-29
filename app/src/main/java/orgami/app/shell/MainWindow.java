@@ -9,12 +9,15 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.BannerBar;
 import orgami.app.controls.MessagePane;
+import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.SystemMenu;
@@ -34,6 +37,8 @@ public final class MainWindow {
   private final ThreePanes panes;
   private final WindowHeader header;
   private final StatusBar status;
+  private final BannerBar banners;
+  private final SheetPane sheets;
   private final Commands commands;
   private final Messages messages;
   private final ObjectProperty<Set<String>> sidebarGroups =
@@ -68,7 +73,10 @@ public final class MainWindow {
         new VBox(
             MenuBars.of(commands, messages, systemMenu, scene),
             style == StageStyle.EXTENDED ? header.inTitleBar() : header));
-    root.setCenter(panes);
+    VBox.setVgrow(panes, Priority.ALWAYS);
+    banners = new BannerBar(messages);
+    sheets = new SheetPane(new VBox(banners, panes));
+    root.setCenter(sheets);
     root.setBottom(status);
     Theme.apply(scene, preferences);
 
@@ -133,6 +141,16 @@ public final class MainWindow {
 
   public void showInspector(Node inspector) {
     panes.setInspector(inspector);
+  }
+
+  /** What the user must know, above the panes. */
+  public BannerBar banners() {
+    return banners;
+  }
+
+  /** What the user must answer, in front of the panes. */
+  public SheetPane sheets() {
+    return sheets;
   }
 
   public void showStatus(WindowStatus value) {

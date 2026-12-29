@@ -127,14 +127,7 @@ public final class Main {
               new Commands(messages, preferences.shortcuts()),
               WindowState.DEFAULT);
       session.ifPresent(opened ->
-          new Workbench(
-              window,
-              opened,
-              Background.standard(),
-              messages,
-              FolderChooser.SYSTEM,
-              // What concerns one entry comes with the inspector.
-              intent -> {}));
+          new Workbench(window, opened, Background.standard(), messages, FolderChooser.SYSTEM));
       if (options.smoke()) {
         SmokeCheck.reportFirstFrame(window.stage());
       }

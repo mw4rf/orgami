@@ -9,8 +9,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
@@ -21,7 +24,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
 import orgami.app.model.FirstLook;
-import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.ViewNames;
@@ -33,10 +35,12 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.views.DayView;
+import orgami.app.views.InspectorPane;
 import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
 import orgami.app.views.Pages;
 import orgami.app.work.Background;
+import orgami.app.write.SelectedEntry;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
 import orgami.store.FileSnapshot;
@@ -79,6 +83,9 @@ public final class Workbench {
   private final Background.Slot monthSlot;
   private final Background.Slot pageSlot;
   private final BooleanProperty ready = new SimpleBooleanProperty();
+  private final EntryActions actions;
+  private final ObjectProperty<List<SelectedEntry>> selection =
+      new SimpleObjectProperty<>(this, "selection", List.of());
 
   private SessionState state;
   private Place place = new Start();
@@ -89,16 +96,13 @@ public final class Workbench {
   private Filter filter = Filter.NONE;
   private Node shown;
 
-  /**
-   * @param handler receives what the user asks for an entry
-   */
+  /** Puts the session in the window, and makes the changes that the user asks for. */
   public Workbench(
       MainWindow window,
       Session session,
       Background background,
       Messages messages,
-      FolderChooser chooser,
-      RowIntent.Handler handler) {
+      FolderChooser chooser) {
     this.window = window;
     this.session = session;
     this.messages = messages;
@@ -106,7 +110,8 @@ public final class Workbench {
     this.state = session.stateProperty().get();
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
-    this.list = new ListPage(background, messages, handler);
+    this.actions = new EntryActions(window, session.writer(), background, messages);
+    this.list = new ListPage(background, messages, intent -> actions.handle(intent, list()));
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
     this.sidebarSlot = background.slot();
@@ -137,6 +142,17 @@ public final class Workbench {
           }
         });
 
+    list.list().selectionProperty().addListener((_, _, _) -> followList());
+    selection.addListener((_, _, entries) -> actions.inspect(entries, state));
+    commands.on(
+        CommandId.MARK_DONE,
+        list.list()::toggleSelectedDone,
+        actions
+            .available()
+            .and(
+                Bindings.createBooleanBinding(
+                    () -> selection.get().stream().anyMatch(SelectedEntry::isTask), selection)));
+
     session.stateProperty().addListener((_, before, after) -> follow(before, after));
     follow(null, state);
   }
@@ -148,6 +164,26 @@ public final class Workbench {
 
   public SidebarView sidebar() {
     return sidebar;
+  }
+
+  public InspectorPane inspector() {
+    return actions.inspector();
+  }
+
+  /**
+   * The entries that the inspector shows. A page sets it while it is in sight, as the list does; it
+   * is empty otherwise.
+   */
+  public ObjectProperty<List<SelectedEntry>> selectionProperty() {
+    return selection;
+  }
+
+  /** The selection of the list is that of the window as long as the list is in sight. */
+  private void followList() {
+    if (shown == list.node()) {
+      selection.set(
+          list.list().selectedRows().stream().map(row -> new SelectedEntry(row.entry())).toList());
+    }
   }
 
   // --- The state of the session ----------------------------------------------
@@ -186,7 +222,11 @@ public final class Workbench {
       sidebarSlot.cancel();
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
+    if (before == null || !before.problems().equals(after.problems())) {
+      actions.tellProblems(after, opening, () -> go(new Problems()));
+    }
     showPage();
+    actions.inspect(selection.get(), after);
   }
 
   /** Whether something must be explained before anything else is shown. */
@@ -394,7 +434,9 @@ public final class Workbench {
     // A node that is put back would lose the focus and be styled again.
     if (node != shown) {
       shown = node;
+      selection.set(List.of());
       window.showContent(title, kind, node);
+      followList();
     }
   }
 

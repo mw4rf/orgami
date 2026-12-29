@@ -69,6 +69,18 @@ public final class EntryMatches {
     return new EntryMatches(changed);
   }
 
+  /**
+   * Returns what one entry has become in its file as it is now, or nothing if it is gone. Not on
+   * the JavaFX Application Thread.
+   */
+  public static Optional<EntryInfo> now(EntryInfo before, FileOutline after) {
+    Background.requireBackground();
+    return after.file() == before.file()
+        ? Optional.of(before)
+        : Optional.ofNullable(
+            matches(List.of(before), before.file().document(), after).get(before));
+  }
+
   private static Map<EntryInfo, EntryInfo> matches(
       List<EntryInfo> rows, Document before, FileOutline after) {
     int[] places = places(before, after.file().document());
