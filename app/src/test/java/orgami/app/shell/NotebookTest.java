@@ -104,6 +104,26 @@ class NotebookTest {
     return NoteWindow.fx(() -> note.window.commands().get(id).present().get());
   }
 
+  /** What was written with a remark of the policy is there, and the remark is told. */
+  @Test
+  void aRemarkOnANewNoteIsTold() {
+    files.write("notes/known.org", "#+title: Known\n");
+    var remark = new orgami.store.WritePolicy.Reason("test.remark", "", java.util.Optional.empty());
+    files.policy =
+        _ ->
+            (path, _) ->
+                path.endsWith("walk.org")
+                    ? new orgami.store.WritePolicy.Answer.Warn(List.of(remark))
+                    : new orgami.store.WritePolicy.Answer.Allow();
+    open("* One\n", "");
+    create("Walk");
+    awaitEdited(path("notes/walk.org"));
+    HeadlessFx.waitUntil("remark", () -> note.banners().size() == 1);
+    Banner banner = note.banners().getFirst();
+    assertEquals(Banner.Tone.WARNING, banner.tone());
+    assertEquals(note.messages.text("write.warning.title", "notes/walk.org"), banner.title());
+  }
+
   // --- New notes -------------------------------------------------------------
 
   @Test
