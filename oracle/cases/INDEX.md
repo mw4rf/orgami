@@ -1837,6 +1837,9 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-list-insert-blank-line-last-term` | M8-T09 | org-meta-return: A description list, without a newline. |
 | `edit-list-insert-drawer-end` | M8-T09 | org-meta-return: On the line that ends the drawer around the list, below a line like the start of another drawer: Emacs deletes text, then fails. |
 | `edit-list-insert-drawer-end-last` | M8-T09 | org-meta-return: The same on the last line, which has no newline. |
+| `edit-list-insert-byte-order-mark` | M8-T09 | org-meta-return: The first line, after a byte order mark: the text after the caret goes to the new item. |
+| `edit-list-insert-byte-order-mark-start` | M8-T09 | org-meta-return: At the start of the first line, after a byte order mark. |
+| `edit-list-insert-byte-order-mark-cookie` | M8-T09 | org-insert-todo-heading: The cookie of a headline after a byte order mark. |
 | `edit-list-insert-blank-line-last-empty` | M8-T09 | org-meta-return: An item without text, without a newline. |
 | `edit-list-insert-blank-line-last-empty-newline` | M8-T09 | org-meta-return: An item without text, with a newline. |
 | `edit-list-insert-blank-line-last-child` | M8-T09 | org-meta-return: Under a child, without a newline. |
@@ -1882,6 +1885,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-list-indent-first` | M8-T09 | org-indent-item: The first item cannot be indented alone. |
 | `edit-list-indent-first-child` | M8-T09 | org-indent-item: The first child cannot be indented. |
 | `edit-list-indent-tree-first-child` | M8-T09 | org-indent-item-tree: The same with its children. |
+| `edit-list-indent-tree-byte-order-mark` | M8-T09 | org-indent-item-tree: The first line, after a byte order mark. |
 | `edit-list-indent-tree-top` | M8-T09 | org-indent-item-tree: On the first item the whole list moves, by one column. |
 | `edit-list-indent-tree-top-odd` | M8-T09 | org-indent-item-tree: The same with #+STARTUP: odd: two columns. |
 | `edit-list-indent-tree-top-tab` | M8-T09 | org-indent-item-tree: The whole list reaches the eighth column. |
@@ -1929,6 +1933,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-list-move-down-blank` | M8-T09 | org-move-item-down: The blank lines stay in their places. |
 | `edit-list-move-down-blank-uneven` | M8-T09 | org-move-item-down: One blank line, then none. |
 | `edit-list-move-down-last` | M8-T09 | org-move-item-down: The last item. |
+| `edit-list-move-down-byte-order-mark` | M8-T09 | org-move-item-down: The first line, after a byte order mark. |
 | `edit-list-move-up-first` | M8-T09 | org-move-item-up: The first item. |
 | `edit-list-move-up-first-child` | M8-T09 | org-move-item-up: The first child. |
 | `edit-list-move-up-child` | M8-T09 | org-move-item-up: A child among its siblings. |
@@ -2014,6 +2019,11 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-list-toggle-headline-cookie` | M8-T09 | org-toggle-checkbox: The caret in a cookie of the headline goes after it. |
 | `edit-list-toggle-radio` | M8-T09 | org-toggle-checkbox: In a radio list the other items lose their check. |
 | `edit-list-toggle-tab` | M8-T09 | org-toggle-checkbox: The box of an item that is indented by a tab. |
+| `edit-list-toggle-byte-order-mark` | M8-T09 | org-toggle-checkbox: The box of an item, and a cookie on the first line after a byte order mark. |
+| `edit-list-toggle-byte-order-mark-first` | M8-T09 | org-toggle-checkbox: The box on the first line, after a byte order mark. |
+| `edit-list-toggle-byte-order-mark-start` | M8-T09 | org-toggle-checkbox: The same, the caret at the start of the line. |
+| `edit-list-toggle-byte-order-mark-cookie` | M8-T09 | org-toggle-checkbox: A cookie, and a box that is rewritten, on the first line after a byte order mark, the caret in the cookie. |
+| `edit-list-toggle-byte-order-mark-headline` | M8-T09 | org-toggle-checkbox: On a headline with a cookie, after a byte order mark. |
 | `edit-list-insert-box-parent-split` | M8-T09 | org-insert-todo-heading: M-S-RET in an item with children: the text after the caret takes them along. |
 | `edit-list-insert-box-parent-end` | M8-T09 | org-insert-todo-heading: M-S-RET at the end of the line of an item with children. |
 | `edit-list-insert-tab-parent-split` | M8-T09 | org-meta-return: M-RET in an item with a child, both indented by tabs. |

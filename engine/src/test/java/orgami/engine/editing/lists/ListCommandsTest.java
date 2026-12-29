@@ -152,6 +152,40 @@ class ListCommandsTest {
     check("insert", "\uFEFF- One|\n", "\uFEFF- One\n- |\n");
   }
 
+  /** Each command does what it does without the mark, on the first line too. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "- [ ] One [/]\n  - [X] Two\n-   Three [%]\n",
+        "1. [ ] One\n1. Two",
+        "a [/]\n- [ ] One\n - Two\n",
+        "* Head [/] :tag:\n- [ ] One\n- [X] Two [/]\n ",
+      })
+  void aByteOrderMarkChangesNothing(String text) {
+    for (int caret = 0; caret <= text.length(); caret++) {
+      ListInput without = ListEditing.input(text, caret, Preferences.DEFAULTS);
+      ListInput with = ListEditing.input("\uFEFF" + text, caret + 1, Preferences.DEFAULTS);
+      for (var command : COMMANDS.entrySet()) {
+        String name = command.getKey() + " at " + caret;
+        ListResult expected = command.getValue().apply(without);
+        ListResult result = command.getValue().apply(with);
+        assertEquals("\uFEFF" + after(without, expected), after(with, result), name);
+        assertEquals(
+            ListEditing.caret(without, expected) + 1, ListEditing.caret(with, result), name);
+        if (!(expected instanceof ListResult.Edits)) {
+          assertEquals(expected, result, name);
+        }
+      }
+    }
+  }
+
+  @Test
+  void aCaretBeforeTheByteOrderMarkIsOnTheFirstLine() {
+    check("toggle", "|\uFEFF- [ ] One\n", "\uFEFF|- [X] One\n");
+    check("toggle", "|\uFEFF* Head [/]\n- [ ] One\n", "\uFEFF|* Head [1/1]\n- [X] One\n");
+    assertEquals(NOTHING, run("toggle", "|\uFEFF"));
+  }
+
   @Test
   void editsAreSmall() {
     ListResult result = run("indent", "- One\n- T|wo\n  body\n- Three\n");

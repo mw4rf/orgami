@@ -17,15 +17,18 @@ import orgami.orgcore.tree.Document;
 final class BoxToggle {
   private BoxToggle() {}
 
-  static ListResult at(ListInput input, int offset, ToggleCheckbox.Change change) {
+  /**
+   * @param caret a place in the line; one before a byte order mark is on the first line too
+   */
+  static ListResult at(ListInput input, int caret, ToggleCheckbox.Change change) {
     Document document = ListCommands.parse(input, input.text());
     SourceText source = document.source();
-    int line = source.positionAt(offset).line();
-    if (line == source.lineCount()) {
+    int line = source.positionAt(caret).line();
+    String text = line == source.lineCount() ? "" : content(source, line);
+    if (text.isEmpty()) {
       return new ListResult.NothingToDo();
     }
-    OptionalInt entry = ListReading.entryAt(document, offset);
-    String text = source.text().substring(source.lineStart(line), source.lineContentEnd(line));
+    OptionalInt entry = ListReading.entryAt(document, Math.max(caret, lineStart(source, line)));
     ItemPlace place;
     if (entry.isPresent()) {
       int start = document.allEntries().get(entry.getAsInt()).span().start();
@@ -62,9 +65,12 @@ final class BoxToggle {
     if (caret.line() == old.lineCount()) {
       return new ListResult.Edits(joined(edits), changed.length());
     }
-    int start = changed.lineStart(caret.line());
+    int start = lineStart(changed, caret.line());
     int column =
-        caretAfter(content(old, caret.line()), content(changed, caret.line()), caret.column());
+        caretAfter(
+            content(old, caret.line()),
+            content(changed, caret.line()),
+            Math.max(0, input.caret() - lineStart(old, caret.line())));
     return new ListResult.Edits(joined(edits), start + column);
   }
 
@@ -82,8 +88,14 @@ final class BoxToggle {
     return joined;
   }
 
+  /** A byte order mark is not a part of the first line (oracle {@code *-byte-order-mark-*}). */
+  private static int lineStart(SourceText source, int line) {
+    int start = source.lineStart(line);
+    return start == 0 && source.text().startsWith("\uFEFF") ? 1 : start;
+  }
+
   private static String content(SourceText source, int line) {
-    return source.text().substring(source.lineStart(line), source.lineContentEnd(line));
+    return source.text().substring(lineStart(source, line), source.lineContentEnd(line));
   }
 
   /** Changes the line as Emacs does, to see where the caret goes. */

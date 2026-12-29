@@ -117,6 +117,25 @@ class ToggleCheckboxTest {
         empty);
   }
 
+  /** The mark is not a part of the line, and stays. */
+  @Test
+  void changesTheFirstLineAfterAByteOrderMark() {
+    assertEquals(
+        "\uFEFF- [X] a [0/0]\n- [ ] b\n* c\n",
+        first(ItemPlace.inFile(0, "- [ ] a [/]"), -1, "\uFEFF- [ ] a [/]\n- [ ] b\n* c\n"));
+    assertEquals(
+        "\uFEFF* a [1/1]\n- [X] b\n",
+        first(ItemPlace.inEntry(0, "* a [/]"), 0, "\uFEFF* a [/]\n- [ ] b\n"));
+    assertEquals(
+        "\uFEFF* a [1/1]\n- [X] b\n",
+        first(ItemPlace.inEntry(1, "- [ ] b"), 0, "\uFEFF* a [/]\n- [ ] b\n"));
+  }
+
+  private static String first(ItemPlace place, int entry, String text) {
+    ToggleCheckbox operation = new ToggleCheckbox(place);
+    return Replay.after(operation, Harness.file(PREFERENCES, text), entry, PREFERENCES, NOW).text();
+  }
+
   @Test
   void anItemWithoutBoxStays() {
     assertEquals(new Outcome.NoChange(), outcome(on(1, "- b"), "* a\n- b\n"));
