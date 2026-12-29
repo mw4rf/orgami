@@ -711,6 +711,13 @@ single list; the documents named hold the detail.
     so that it leaves one record. **A planned date of an entry with `CLOSED` is not
     draggable**: `SetDate`, like Emacs, would remove `CLOSED`, which is more than the date
     dragged.
+49. **The date popover reads typed dates more strictly than Org's prompt** (M5-T08): a typed
+    day keeps the time shown; unknown text and `3/5` are refused; a typed `+1m` from the end
+    of a month gives the last day of the next; a time before a day name still counts from
+    today; an unchanged date writes nothing; every unit of a repeater or delay is offered,
+    each shown by an oracle case; a habit's limit and `--` delays are kept, never offered;
+    a loss of cookies is announced before the date is set; timestamps of the text only
+    move. In the capture sheet a picked date replaces the word of the title line.
 
 Later decisions of the run are appended here with the next number.
 

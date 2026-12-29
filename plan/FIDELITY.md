@@ -137,7 +137,9 @@ that adds or removes one tag: the interface sends the whole list.
 
 ## F05 — Schedule · `org-schedule`
 
-Add, change or remove the `SCHEDULED` pair of the planning line.
+Add, change or remove the `SCHEDULED` pair of the planning line. `org-schedule` and
+`org-deadline` write a given cookie as it is, for every repeater kind and every unit
+(`schedule-give-*`, `deadline-give-*`, `schedule-change-catch-up`).
 
 - Adding to an entry without planning line: create the line directly under the headline.
 - Adding or changing: the item is written first on the planning line, the old one being

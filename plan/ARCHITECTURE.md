@@ -127,7 +127,7 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
 - `platform`: per-system services (paths, appearance, menu bar, menu-bar item, system
   notifications, global shortcut, open URL, reveal in Finder), each behind an interface
   with a no-op fallback (DEC-033).
-- `keymap`: the editor key-map layer with its three profiles (DEC-032).
+- `editor.keys`: the editor key-map layer with its three profiles (DEC-032).
 
 UI classes build their scene graph in code. No FXML, no reflection-based binding (DEC-002).
 

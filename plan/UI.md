@@ -170,6 +170,50 @@ Rules:
   repeater and warning fields, and accept typed input such as `+3d`, `fri`, `14:00-15:30`.
   Typed properties get typed editors; other properties are text. "Show source" reveals the
   entry's Org text read-only, with "Open in editor".
+- **Date popover**, as built (M5-T08): a typed field, a month, the time (start and end),
+  the repeater and the warning or delay. Enter sets the date, Escape or a press beside it
+  gives up, Tab stays inside, and the focus returns to where it was opened. The chosen day
+  has the accent, today an outline.
+
+  | Typed | Means |
+  |---|---|
+  | `2026-12-02` | that day |
+  | `.`, `today`, `tomorrow`, `yesterday` (and the words of the interface) | from today |
+  | `+3d`, `-1w`, `+1m`, `+1y`, `+3` (days) | from today |
+  | `++2d`, `--1w`, `++2` | from the date shown when the popover opened |
+  | `fri`, `friday` (3 letters or more; interface language first, then English; accents optional) | the next one, today included |
+  | `15` | the next 15th, today included |
+  | `15 mar`, `mar 15`, `03-15`, `15.3.` | the next such day |
+  | `15 mar 2025`, `15.3.2025` | that day |
+  | `14:00`, `2pm`, `2:30pm`, `14h`, `14h30` | time; the day stays |
+  | `14:00-15:30`, `14:00+1:30`, `23:00+2` | range; the end may pass midnight, up to the limit of the operations |
+  | a day and a time, in either order | both |
+
+  Refused, with the reason under the field: unknown words, `3/5`, days not in the calendar,
+  a month or a year alone, a name that fits several (`15 jui`), an end before the start, two
+  times. A typed day leaves the time that is shown; a typed time replaces the whole time. If
+  nothing has changed, nothing is written.
+
+  Repeaters (`+`, `++`, `.+`) and warnings or delays may be given in hours, days, weeks,
+  months and years. The limit of a habit (`/4d`) and a `--` delay are kept where Org keeps
+  them, but cannot be given. A repeater or a delay that Org would drop is announced before
+  the date is set. Removing the last cookie while keeping the date is not offered. A
+  timestamp of the text keeps its repeater and its warning, a range of days moves as a
+  whole, and it cannot be removed.
+
+  For several entries the time, the repeater and the warning default to "As each has it". A
+  typed time applies to all; "No time" removes it from all; an empty time is not a choice.
+
+  Opened from a sheet, the popover lies above it; Escape or a press beside it closes only
+  the popover, and the focus returns to the field of the sheet. In the capture sheet, a date
+  picked in the popover, or removed there, takes the place of one typed in the title line,
+  whose word goes from the line. "Remove Date" is shown only when there is a date.
+
+  Where this differs from Org's own date prompt, by decision (DEC-038 item 49): a typed day
+  keeps the time shown; unknown text is refused, not ignored (`2024-02-30` is not 1 March);
+  `+1m` from the end of a month gives the last day of the next, as in queries; `14:00 fri`
+  counts from today; `3/5` is refused as ambiguous; an unchanged date writes nothing; a
+  change of the warning alone, in days, leaves no record.
 - **Quick capture** (`Cmd-N`): optional template chosen by its key (`CONFIG.md` §8), title
   with inline shortcuts for keyword, tags and dates, a target chooser (file and parent,
   with recent targets), the insertion position when it is asked, and a preview of the lines
@@ -244,8 +288,8 @@ testable without a workspace.
     across a fold deletes them. Enter inside a folded headline opens the fold. Undo does not
     close a fold again.
   - Left and Right follow the order of the text, in right-to-left text too. Home, End and
-    the Page keys move the caret; Alt-Page only scrolls. Tab writes a tab until a later task
-    binds it; Ctrl-Tab leaves the editor.
+    the Page keys move the caret; Alt-Page only scrolls. Tab writes a tab where Org does not
+    fold with it; Ctrl-Tab leaves the editor.
   - Composed text is shown after the selection, which is replaced on commit only.
   - To a screen reader, lines are the lines of the document, folded text included.
   - The caret blinks by a timer, and is steady under reduced motion.
@@ -267,6 +311,42 @@ Chosen in preferences; application shortcuts work in all three.
 | Vim | Modal editing subset: normal, insert and visual (character and line) modes; counts; motions `h j k l w b e 0 ^ $ gg G { } f t`; operators `d c y` with motions and text objects `iw aw ip ap i" a"`; `x p P o O r J u Ctrl-R . / ? n N`; `:w` saves. Not included: registers, macros, ex commands beyond `:w`, split windows, plug-in behaviours |
 
 A mode indicator shows the Vim mode. The limits of each profile are documented.
+
+As built (M8-T11). The behaviour tables are `MacTableTest`, `EmacsTableTest` and
+`VimTableTest`.
+
+- **Who gets a key.** Command is the application's in all profiles, but for the text keys
+  of macOS. A Control or Option key is the profile's if it binds it, the window's otherwise.
+  An application command on a Control key gives way to Emacs and Vim while the editor has
+  the focus. Escape always belongs to Vim; in Emacs it goes to the window when there is
+  nothing to cancel.
+- **Tab, in every key map**: on a headline, or on the first line of a drawer or block, Tab
+  opens and folds it, also in a read-only text. Elsewhere it writes a tab (macOS, Emacs, Vim
+  insert) or is left to the window (Vim normal and visual). In Vim's visual modes, Tab folds
+  at the cursor's line and keeps the mode.
+- **Kill ring and register** are one list of 60 texts per editor, shared by Emacs and Vim.
+  Each kill, copy or Vim delete also goes on the clipboard; a yank takes the clipboard if
+  something else was put there since. Ctrl-K of the macOS profile has a text of its own and
+  leaves the clipboard alone.
+- **Folds.** Motions go over hidden lines; a search or a line number that leads to one
+  opens the fold. Commands on whole lines (`dd`, `yy`, `V`) take the lines that the fold
+  hides, and one `u` restores them. `J`, `C-k`, `M-d` and `M-Backspace` that would reach
+  hidden lines only open the fold.
+- **Search** is for plain text inside a line, folded lines included, without regular
+  expressions. Case counts only if the text has a capital letter.
+- **macOS**: Ctrl-K, Ctrl-Y, Ctrl-T, Ctrl-O, Ctrl-V are bound; no Ctrl-L.
+- **Limits, Emacs.** Meta is Option: with a bound key (b d f t v w y, `<`, `>`, `{`, `}`,
+  Backspace) it no longer types its character; with any other it does. `C-x C-s` saves,
+  `C-x C-x` exchanges point and mark, `C-x u` undoes; no other `C-x` command, no numeric
+  arguments, no mark ring. Typing or yanking replaces a shown region. Words are those of
+  the macOS profile. Undo is linear; redo is Shift-Cmd-Z.
+- **Limits, Vim.** Beyond the table: `i a I A`, `v V`, `gg`; arrows, Home and End as
+  motions; C-[ and C-g as Escape; Cmd-C and Cmd-X as `y` and `d` in the visual modes. In
+  insert mode the keys are those of macOS. `/ ? n N` are not motions for an operator. `j`
+  and `k` go by lines of the text and count characters, not columns. Text objects of words
+  and quotes stay on one line. `cc` keeps no indentation. The empty line after the last
+  line break takes text but is not a line for `G` and `dd`. `:w` saves; there is no other
+  command line.
 
 ## 9. Theming
 
@@ -332,8 +412,8 @@ A move by keys in the time grid is written when Alt is released; Escape cancels 
 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
 `show-week`). A shortcut needs a modifier unless it is a function key. `add-note`,
-`mark-done-stop-repeating`, `clock-in`, `clock-out` and `clock-cancel` have no default
-shortcut.
+`mark-done-stop-repeating`, `clock-in`, `clock-out`, `clock-cancel`,
+`remove-scheduled` and `remove-deadline` have no default shortcut.
 
 ## 13. Presence while running (DEC-033)
 
