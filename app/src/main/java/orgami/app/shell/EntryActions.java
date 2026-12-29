@@ -241,7 +241,7 @@ final class EntryActions {
         Node place = list.intentSource().orElse(list);
         target(row, kind).ifPresent(target -> editDate(List.of(row.entry()), target, place));
       }
-      // There is no page of one entry yet; a list sorts itself.
+      // The window opens an entry, and a list sorts itself.
       case RowIntent.Open _,
           RowIntent.Sort _,
           RowIntent.ChangePeriod _,

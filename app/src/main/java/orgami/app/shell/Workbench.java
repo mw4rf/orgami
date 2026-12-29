@@ -229,7 +229,7 @@ public final class Workbench {
             state,
             session.clock(),
             this::closeNote);
-    RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
+    RowIntent.Handler handler = this::handle;
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
@@ -492,6 +492,17 @@ public final class Workbench {
     }
   }
 
+  /** What the user asks for in the lists and in the calendar. */
+  private void handle(RowIntent intent) {
+    if (intent instanceof RowIntent.Open(EntryRow row)) {
+      if (ready.get() && actions.available().get()) {
+        editEntry(row.entry());
+      }
+    } else {
+      actions.handle(intent, shownList());
+    }
+  }
+
   // --- The note editor -------------------------------------------------------
 
   private void implementEditor(Commands commands) {
@@ -505,12 +516,7 @@ public final class Workbench {
                 .map(Passage::wholeFile)
                 .ifPresent(this::edit);
           } else {
-            actions.whenSettled(
-                selected.get().getFirst(),
-                entry ->
-                    CaptureForm.follow(entry, state.content())
-                        .map(Passage::subtree)
-                        .ifPresent(this::edit));
+            editEntry(selected.get().getFirst());
           }
         },
         actions
@@ -536,6 +542,14 @@ public final class Workbench {
           }
         });
     commands.on(CommandId.CLOSE_WINDOW, this::closeWindow);
+  }
+
+  /** Opens an entry with its child entries, once what is typed in the inspector is written. */
+  private void editEntry(EntryInfo wanted) {
+    actions.whenSettled(
+        wanted,
+        entry ->
+            CaptureForm.follow(entry, state.content()).map(Passage::subtree).ifPresent(this::edit));
   }
 
   private void closeWindow() {

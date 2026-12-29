@@ -27,6 +27,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -70,6 +71,7 @@ import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.DateTimePopover;
+import orgami.app.editor.EditorControl;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
@@ -546,6 +548,138 @@ class CalendarWindowTest {
     files.today = day;
     session.refresh();
     TestWorkspace.await(session, state -> state.today().equals(day));
+  }
+
+  // --- The editor ------------------------------------------------------------
+
+  private static final String HEAD = "* TODO Walk\nSCHEDULED: <2024-02-27 Tue 10:00-11:00>\n";
+  private static final String NOTE = "Bring water.\n";
+
+  private boolean isEditing() {
+    return fx(() -> workbench.notes().node().getScene() != null);
+  }
+
+  private void awaitText(String text) {
+    HeadlessFx.waitUntil("editor", this::isEditing);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(text, fx(() -> workbench.notes().editor().text()));
+  }
+
+  private static void doubleClick(Node node) {
+    HeadlessFx.run(() -> {
+      Bounds bounds = node.localToScreen(node.getLayoutBounds());
+      var robot = new Robot();
+      robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
+      robot.mouseClick(MouseButton.PRIMARY);
+      robot.mouseClick(MouseButton.PRIMARY);
+    });
+  }
+
+  private void typeNote(String text) {
+    on(() -> ((EditorControl) workbench.notes().node().lookup(".org-editor")).type(text));
+  }
+
+  /** Enter and a double click open the entry; the calendar comes back as it was left. */
+  @ParameterizedTest
+  @EnumSource(
+      value = Kind.class,
+      names = {"DAY", "THREE_DAYS", "WEEK", "MONTH", "LIST"})
+  void anEntryIsOpenedInTheEditor(Kind kind) {
+    open("* Run\n<2024-02-28 Wed 10:00-11:00>\n" + HEAD + NOTE, "");
+    HeadlessFx.click(inMonth(27));
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "view",
+        () ->
+            calendar().kind() == kind
+                && calendar().statusProperty().get() == CalendarPage.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+    String shown = title();
+    Supplier<Node> walk = () -> kind == Kind.LIST ? line("Walk") : chip("Walk");
+    HeadlessFx.click(walk.get());
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitText(NOTE);
+    assertEquals(List.of("Walk"), selected());
+
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitCalendar(shown);
+    assertFalse(isEditing());
+    assertEquals(kind, fx(() -> calendar().kind()));
+    assertEquals("27", current());
+    assertEquals(List.of("Walk"), selected());
+    assertTrue(isFocused(focusOf(kind)));
+
+    doubleClick(walk.get());
+    awaitText(NOTE);
+  }
+
+  private Node focusOf(Kind kind) {
+    return switch (kind) {
+      case DAY, THREE_DAYS, WEEK -> calendar().grid();
+      case MONTH -> calendar().month();
+      case YEAR -> calendar().year();
+      case LIST -> calendar().timeline();
+    };
+  }
+
+  @Test
+  void aRowOfAListIsOpenedInTheEditor() {
+    open(HEAD + NOTE, "");
+    HeadlessFx.click(inMonth(27));
+    HeadlessFx.waitUntil("row", () -> workbench.list().list().listProperty().get().size() > 0);
+    on(() -> workbench.list().list().requestFocus());
+    on(() -> assertTrue(workbench.list().list().select(row -> row.plainTitle().equals("Walk"))));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitText(NOTE);
+  }
+
+  /** What is typed is saved, and the calendar takes the keyboard then. */
+  @Test
+  void aCalendarTakesThePlaceOfTheEditor() {
+    open(HEAD + NOTE, "");
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Week 9, February 2024");
+    HeadlessFx.click(chip("Walk"));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitText(NOTE);
+    assertTrue(fx(() -> window.commands().get(CommandId.GO_FORWARD).disabled().get()));
+    assertTrue(fx(() -> window.commands().get(CommandId.TOGGLE_CLOSED_ENTRIES).disabled().get()));
+    on(() -> {
+      EditorControl control = (EditorControl) workbench.notes().node().lookup(".org-editor");
+      control.select(
+          control.document().pointAt(NOTE.length() - 1),
+          control.document().pointAt(NOTE.length() - 1));
+    });
+    typeNote(" Slowly.");
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar("February 2024");
+    assertFalse(isEditing());
+    assertTrue(isFocused(calendar().month()));
+    assertEquals("27", current());
+    assertEquals(HEAD + "Bring water. Slowly.\n", files.read(file));
+  }
+
+  /** The user who keeps an unsaved text has gone nowhere in the calendar either. */
+  @ParameterizedTest
+  @EnumSource(
+      value = CommandId.class,
+      names = {"SHOW_MONTH", "GO_TODAY"})
+  void theCalendarStaysWhereItIsIfTheEditorIsNotLeft(CommandId command) {
+    open(HEAD + NOTE, "[safety]\ndry_run = true\n");
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Week 9, February 2024");
+    HeadlessFx.click(chip("Walk"));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitText(NOTE);
+    typeNote("x");
+    run(command);
+    HeadlessFx.waitUntil("question", () -> window.sheets().openProperty().get());
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("answer", () -> !window.sheets().openProperty().get());
+    assertTrue(isEditing());
+    assertEquals(Kind.WEEK, fx(() -> calendar().kind()));
+    assertEquals(LocalDate.of(2024, 2, 27), fx(() -> calendar().date()));
   }
 
   // --- The selection ---------------------------------------------------------
