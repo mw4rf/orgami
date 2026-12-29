@@ -33,10 +33,18 @@ import orgami.store.Scheduler;
  * by a clock that was set. The timer of the JVM stands still while the machine sleeps, which is why
  * the time is compared at least once a minute.
  *
- * <p>A reminder is announced if it falls due after the instant seen last. One that a change of the
- * files puts before it, such as an entry planned for an hour ago, is not: whoever made the change
- * knows. Announced ones are remembered for as long as {@link ReminderPlanner#MISSED_DAYS}, so that
- * none comes twice, and one whose entry was closed by mistake comes back when that is undone.
+ * <p>A reminder is announced if it falls due after the instant seen last. That instant follows the
+ * clock two minutes behind, so one that a change of the files puts earlier, such as an entry
+ * planned for an hour ago, is not announced: whoever made the change knows. An entry planned for
+ * this very minute still is.
+ *
+ * <p>Another date of an entry is another reminder, whatever became of the former one. The same
+ * reminder gets another time only if the preferences have another {@code all_day_at}. If that time
+ * is still to come, it falls due again then, even if it was dismissed; if it is past, the reminder
+ * stays as it is, listed or dismissed, with the new time.
+ *
+ * <p>Announced ones are remembered for as long as {@link ReminderPlanner#MISSED_DAYS}, so that none
+ * comes twice, and one whose entry was closed by mistake comes back when that is undone.
  *
  * <p>For the thread of the session.
  */
@@ -52,6 +60,12 @@ final class Reminders {
    * corrected, and what was told stays so.
    */
   private static final Duration SLACK = LONGEST_WAIT.multipliedBy(2);
+
+  /**
+   * How old the kept instant may get before a look renews it although nothing fell due. After a
+   * crash, what a change of the files put in that time may be listed as missed.
+   */
+  private static final Duration KEPT = Duration.ofMinutes(5);
 
   /** What was announced. */
   private static final class Told {
@@ -94,8 +108,14 @@ final class Reminders {
   private Preferences preferences;
   private WorkspaceContent content;
 
-  /** All that was due until then was shown, that instant included. Null if nobody has looked. */
+  /**
+   * All that was due until then was shown, that instant included. What fell due later may have been
+   * shown as well, and is remembered. Null if nobody has looked.
+   */
   private Instant seen;
+
+  /** The instant that the next start finds, as far as is known. */
+  private Instant kept;
 
   /** When something is to be done next. */
   private Instant next;
@@ -122,10 +142,8 @@ final class Reminders {
       turnOff();
       return;
     }
-    if (off) {
-      off = false;
-      seen = now();
-    }
+    off = false;
+    advance();
     this.preferences = preferences;
     this.content = content;
     this.planner = new ReminderPlanner(preferences, content.agenda());
@@ -134,6 +152,7 @@ final class Reminders {
 
   /** Waits for {@link #follow}: the files are being read again. What is shown stays. */
   void pause() {
+    advance();
     stopTimer();
     planner = null;
     content = null;
@@ -142,6 +161,10 @@ final class Reminders {
   /** Shows nothing any more of the files that were followed. */
   void forget() {
     pause();
+    if (seen != null && now().isBefore(next)) {
+      // What was shown in the last minutes is not remembered any more.
+      seen = now();
+    }
     told.clear();
     publish(ReminderState.NONE);
   }
@@ -153,6 +176,7 @@ final class Reminders {
     }
     Instant now = now();
     if (now.isBefore(next) && !now.isBefore(seen)) {
+      advance();
       startTimer();
     } else {
       look();
@@ -170,9 +194,45 @@ final class Reminders {
     publish(new ReminderState(shown(), published.problems()));
   }
 
-  /** Ends everything; what was announced outside the window goes away. */
+  /**
+   * Ends everything; what was announced outside the window goes away. To be called while the files
+   * are still followed: the next start goes on from here.
+   */
   void close() {
+    if (planner != null) {
+      Instant now = now();
+      if (now.isBefore(next)) {
+        keep(now);
+      } else if (seen.isAfter(kept)) {
+        // Something fell due that was not shown. What was, is not after the instant kept.
+        keep(seen);
+      }
+    }
     forget();
+  }
+
+  /** Moves the instant seen last if nothing fell due since: the files may be others soon. */
+  private void advance() {
+    Instant now = now();
+    if (planner != null && now.isBefore(next)) {
+      seenAt(now);
+    }
+  }
+
+  private void seenAt(Instant now) {
+    Instant almost = now.minus(SLACK);
+    if (now.isBefore(seen)) {
+      seen = now;
+    } else if (almost.isAfter(seen)) {
+      seen = almost;
+    }
+  }
+
+  private void keep(Instant instant) {
+    if (!instant.equals(kept)) {
+      kept = instant;
+      services.lastSeen().save(Optional.of(instant));
+    }
   }
 
   private void turnOff() {
@@ -186,6 +246,7 @@ final class Reminders {
       services.lastSeen().save(Optional.empty());
     }
     seen = null;
+    kept = null;
   }
 
   private Instant now() {
@@ -198,7 +259,8 @@ final class Reminders {
     Instant now = now();
     next = now;
     if (seen == null) {
-      seen = services.lastSeen().read().orElse(now);
+      kept = services.lastSeen().read().orElse(null);
+      seen = kept == null ? now : kept;
     }
     ZoneId zone = clock.getZone();
     Instant oldest = now.atZone(zone).minusDays(ReminderPlanner.MISSED_DAYS).toInstant();
@@ -213,21 +275,27 @@ final class Reminders {
     ReminderSchedule schedule = between(oldest, until, zone);
     told.values().forEach(one -> one.there = false);
     next = until;
+    boolean fresh = false;
     for (Reminder reminder : schedule.reminders()) {
       Instant due = due(reminder, zone);
       Told before = told.get(reminder.id());
-      if (before != null && before.reminder.due().equals(reminder.due())) {
+      // One that the clock, put back by a second, makes due again was told all the same.
+      if (before != null && (before.reminder.due().equals(reminder.due()) || !due.isAfter(now))) {
         before.reminder = reminder;
         before.there = true;
       } else if (due.isAfter(now)) {
+        told.remove(reminder.id());
         next = due.isBefore(next) ? due : next;
       } else if (due.isAfter(seen) && !due.isBefore(oldest)) {
         told.put(reminder.id(), new Told(reminder, due.isBefore(now.minus(SLACK))));
+        fresh = true;
       }
     }
-    seen = now;
+    seenAt(now);
     publish(new ReminderState(shown(), schedule.problems()));
-    services.lastSeen().save(Optional.of(seen));
+    if (fresh || kept == null || now.isBefore(kept) || !now.isBefore(kept.plus(KEPT))) {
+      keep(now);
+    }
     startTimer();
   }
 

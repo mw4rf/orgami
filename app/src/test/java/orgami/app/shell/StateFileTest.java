@@ -99,6 +99,18 @@ class StateFileTest {
     assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
     assertEquals(STATE, open(NEVER).read());
 
+    // What was asked for last counts, written or not; and the session may end after the file.
+    StateFile late = open(NEVER);
+    late.lastSeen().save(Optional.of(seen));
+    assertEquals(Optional.of(seen), late.lastSeen().read());
+    assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
+    late.lastSeen().save(Optional.empty());
+    assertEquals(Optional.empty(), late.lastSeen().read());
+    late.close();
+    late.lastSeen().save(Optional.of(seen));
+    assertEquals(Optional.of(seen), open(NEVER).lastSeen().read());
+    assertEquals(STATE, open(NEVER).read());
+
     write("[reminders]\nseen = \"yesterday\"\n");
     assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
     write("[reminders]\nseen = 3\n");

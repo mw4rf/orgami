@@ -124,6 +124,11 @@ final class StateFile implements AutoCloseable {
     return new Environment.LastSeen() {
       @Override
       public Optional<Instant> read() {
+        synchronized (StateFile.this) {
+          if (wantedSeen != null) {
+            return instant(wantedSeen);
+          }
+        }
         try {
           return text(document(file.read()), SEEN).flatMap(StateFile::instant);
         } catch (IOException e) {
@@ -214,11 +219,16 @@ final class StateFile implements AutoCloseable {
   }
 
   private synchronized void saveSeen(String seen) {
-    if (thread.isShutdown() || seen.equals(wantedSeen)) {
+    if (seen.equals(wantedSeen)) {
       return;
     }
     wantedSeen = seen;
-    writeSoon();
+    if (thread.isShutdown()) {
+      // The session may end after this file, and has nothing to say after that.
+      write();
+    } else {
+      writeSoon();
+    }
   }
 
   private void writeSoon() {

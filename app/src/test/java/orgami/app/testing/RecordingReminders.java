@@ -18,8 +18,8 @@ public final class RecordingReminders implements ReminderNotifier, Environment.L
   /** What the next start finds. */
   public volatile Optional<Instant> seen = Optional.empty();
 
-  /** Whether the instant was ever read or saved. */
-  public volatile boolean used;
+  /** How often another instant was saved. */
+  public volatile int saves;
 
   public Environment.Reminding services() {
     return new Environment.Reminding(this, this);
@@ -53,13 +53,12 @@ public final class RecordingReminders implements ReminderNotifier, Environment.L
 
   @Override
   public Optional<Instant> read() {
-    used = true;
     return seen;
   }
 
   @Override
   public void save(Optional<Instant> instant) {
-    used = true;
+    saves++;
     seen = instant;
   }
 }

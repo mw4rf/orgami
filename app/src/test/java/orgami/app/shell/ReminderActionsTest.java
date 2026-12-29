@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -27,12 +28,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyCode;
@@ -335,6 +338,17 @@ class ReminderActionsTest {
   }
 
   @Test
+  void whatIsToldTwoMinutesLateIsNotSaidToBeMissed() {
+    open(RULES);
+    at("2026-12-02T10:02");
+    at("2026-12-02T11:02:01");
+    openList();
+    List<String> lines = lines();
+    assertTrue(lines.get(0).startsWith("Meeting of the choir | Missed: Today 11:00 |"));
+    assertTrue(lines.get(1).startsWith("Water the plants | Today 10:00 |"));
+  }
+
+  @Test
   void enterAndAClickGoToTheEntryInItsFile() {
     outside.seen = Optional.of(Instant.parse("2026-12-02T08:00:00Z"));
     open(RULES);
@@ -493,6 +507,8 @@ class ReminderActionsTest {
   void aRuleThatIsNotValidIsNamed() {
     open("[[reminder]]\nquery = \"(\"\n" + RULES);
     assertEquals("1 reminder rule is not valid", status());
+    // Neither the notices nor the preferences look at queries: it is said here alone.
+    assertEquals(List.of("1 reminder rule is not valid"), links());
     openList();
     assertTrue(texts(sheet().orElseThrow()).contains("Reminder rule 1 of the preferences"));
   }
@@ -544,6 +560,37 @@ class ReminderActionsTest {
     }
   }
 
+  /** The file is written a moment later, and must not bring back what it said before. */
+  @Test
+  void rulesRemovedAndAddedAtOnceMissNothing() {
+    files.write(
+        files.data().resolve("state.toml"),
+        "[reminders]\nseen = \"2026-12-02T08:00:00Z\"\n".getBytes(StandardCharsets.UTF_8));
+    try (StateFile state = new StateFile(files.data(), Duration.ofHours(1))) {
+      files.reminding = new Environment.Reminding(outside, state.lastSeen());
+      open("");
+      clock.set("2026-12-02T10:30");
+      preferences(RULES);
+      session.refresh();
+      HeadlessFx.waitUntil("command", () -> command().present().get());
+      settle();
+      assertEquals(List.of(), due());
+      assertTrue(
+          files.read(files.data().resolve("state.toml")).contains("08:00"), "not written yet");
+
+      preferences("");
+      session.refresh();
+      HeadlessFx.waitUntil("no command", () -> !command().present().get());
+      clock.set("2026-12-02T11:30");
+      preferences(RULES);
+      session.refresh();
+      HeadlessFx.waitUntil("command", () -> command().present().get());
+      settle();
+      assertEquals(List.of(), due());
+      files.close();
+    }
+  }
+
   // --- The two samples -----------------------------------------------------------------------
 
   private void assertListsWhatThePlannerSays(String from, String to, Path root) {
@@ -587,6 +634,59 @@ class ReminderActionsTest {
   void theDemonstrationHasItsReminders() {
     files.withDemo();
     assertListsWhatThePlannerSays("2026-11-28T12:00", "2026-12-04T09:01", files.root());
+  }
+
+  /** What the status bar links to, from the left. */
+  private List<String> links() {
+    return HeadlessFx.call(() ->
+        all(scene.lookup(".status-bar"))
+            .filter(node -> node instanceof Hyperlink && node.isVisible())
+            .map(node -> ((Hyperlink) node).getText())
+            .filter(text -> !text.isEmpty())
+            .toList());
+  }
+
+  /** The notices, the state of the files and a refusal are there as well. */
+  @ParameterizedTest
+  @EnumSource
+  void remindersSitBesideTheNotices(Language language) {
+    messages = Messages.load(language);
+    files.write(
+        "b.org", "* TODO a\n:PROPERTIES:\n:ID: x\n:END:\n* TODO b\n:PROPERTIES:\n:ID: x\n:END:\n");
+    open("[safety]\ndry_run = true\n" + RULES);
+    HeadlessFx.run(() ->
+        window
+            .banners()
+            .show(
+                new Banner(Banner.Tone.REFUSAL, "Refused", "A text", Optional.empty(), List.of())));
+    at("2026-12-02T11:00");
+    assertEquals(2, HeadlessFx.call(() -> window.banners().banners().size()));
+    for (double width : List.of(1000.0, WindowState.MIN_WIDTH)) {
+      HeadlessFx.run(() -> window.stage().setWidth(width));
+      HeadlessFx.awaitLayout(scene);
+      List<Bounds> places =
+          HeadlessFx.call(() ->
+              ((Parent) scene.lookup(".status-bar"))
+                  .getChildrenUnmodifiable().stream()
+                      .filter(node -> node.isVisible() && node instanceof Labeled)
+                      .map(node -> node.localToScene(node.getLayoutBounds()))
+                      .toList());
+      // The counts of the files, of the notices and of the reminders, and the dry run.
+      assertEquals(4, places.size());
+      for (int i = 0; i < places.size(); i++) {
+        assertTrue(places.get(i).getWidth() > 20, "too narrow to read");
+        assertTrue(places.get(i).getMaxX() <= width);
+        assertTrue(i == 0 || places.get(i - 1).getMaxX() <= places.get(i).getMinX());
+      }
+      Snapshots.save(
+          "reminders-notices-" + language.name().toLowerCase(Locale.ROOT) + "-" + (int) width,
+          scene);
+    }
+    HeadlessFx.run(() -> window.commands().get(CommandId.SHOW_DIAGNOSTICS).run());
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(banner().isPresent());
+    assertFalse(status().isEmpty());
+    openList();
   }
 
   // --- For whoever looks at it ------------------------------------------------------------

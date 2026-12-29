@@ -73,7 +73,7 @@ public final class ReminderSheet extends VBox {
       handler.dismiss(List.copyOf(list.getItems()));
       handler.close();
     });
-    close = new Button(messages.text("reminders.close"));
+    close = new Button(messages.text("sheet.close"));
     close.getStyleClass().add("primary-button");
     close.setOnAction(_ -> handler.close());
     FlowPane actions = new FlowPane(close, dismissAll);

@@ -494,8 +494,8 @@ public final class Session implements AutoCloseable {
   @Override
   public void close() {
     post(() -> {
-      leave();
       reminders.close();
+      leave();
       CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
           .whenComplete((_, _) -> {
             writes.shutdown();

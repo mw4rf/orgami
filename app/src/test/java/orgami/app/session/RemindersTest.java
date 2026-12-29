@@ -46,6 +46,7 @@ class RemindersTest {
   // --- Support ---------------------------------------------------------------
 
   private Reminders start() {
+    state = ReminderState.NONE;
     return new Reminders(
         clock,
         (work, delay) -> {
@@ -237,6 +238,87 @@ class RemindersTest {
     assertEquals(12, state.due().getFirst().reminder().entry().entry().span().start());
   }
 
+  /** Although the last look at the files was hours ago. */
+  @Test
+  void aLongQuietTimeDoesNotMakeAPastDateNews() {
+    follow(HOUR, "* TODO a\n");
+    waitUntil("2026-12-02T15:00");
+    follow(HOUR, "* TODO a\nSCHEDULED: <2026-12-02 Wed 14:00>\n");
+    assertEquals(List.of(), shown());
+    // One of the last two minutes is news: the change may have been made before it was due.
+    follow(HOUR, "* TODO b\nSCHEDULED: <2026-12-02 Wed 15:59>\n");
+    assertEquals(List.of("b 12-02T14:59"), shown());
+  }
+
+  @Test
+  void aQuietTimeIsOverWhenTheFilesAreReadAgain() {
+    follow(HOUR, "* TODO a\n");
+    clock.set("2026-12-02T15:00");
+    reminders.pause();
+    follow(HOUR, "* TODO a\nSCHEDULED: <2026-12-02 Wed 14:00>\n");
+    assertEquals(List.of(), shown());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    // Listed or dismissed, the new date is another reminder: past, it is no news.
+    "false, 13:30, 13:00, ''",
+    "true, 13:30, 13:00, ''",
+    "false, 16:00, 13:00, ''",
+    "false, 16:00, 15:00, a 12-02T15:00",
+    "true, 16:00, 14:59, ''",
+    "true, 16:00, 15:00, a 12-02T15:00",
+  })
+  void anotherDateIsAnotherReminder(boolean dismissed, String time, String until, String expected) {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T13:00");
+    if (dismissed) {
+      dismissAll();
+    }
+    follow(HOUR, TIMED.replace("12:00", time));
+    waitUntil("2026-12-02T" + until);
+    assertEquals(expected, String.join(", ", shown()));
+  }
+
+  /** The one way in which the same reminder gets another time. */
+  @ParameterizedTest
+  @CsvSource({
+    "false, 09:30, a 12-02T09:30, a 12-02T09:30",
+    "true, 09:30, '', ''",
+    "false, 08:30, a 12-02T08:30, a 12-02T08:30",
+    "false, 15:00, '', a 12-02T15:00",
+    "true, 15:00, '', a 12-02T15:00",
+  })
+  void anotherTimeOfTheDayMovesTheSameReminder(
+      boolean dismissed, String allDayAt, String atOnce, String later) {
+    clock.set("2026-12-02T08:00");
+    String text = "* TODO a\nDEADLINE: <2026-12-02 Wed>\n";
+    follow(rule("not done", "", "09:00"), text);
+    waitUntil("2026-12-02T10:00");
+    assertEquals(List.of("a 12-02T09:00"), shown());
+    if (dismissed) {
+      dismissAll();
+    }
+    follow(rule("not done", "", allDayAt), text);
+    assertEquals(atOnce, String.join(", ", shown()));
+    waitUntil("2026-12-02T16:00");
+    assertEquals(later, String.join(", ", shown()));
+  }
+
+  /** Even if the time moves into what nobody has looked at yet. */
+  @Test
+  void anotherTimeOfTheDayThatIsJustPastIsNotToldTwice() {
+    clock.set("2026-12-02T08:00");
+    String text = "* TODO a\nDEADLINE: <2026-12-02 Wed>\n";
+    follow(rule("not done", "", "09:00"), text);
+    waitUntil("2026-12-02T09:00");
+    dismissAll();
+    clock.set("2026-12-02T09:01");
+    follow(rule("not done", "", "09:01"), text);
+    assertEquals(List.of(), shown());
+    assertEquals(List.of("due a", "gone"), outside.calls());
+  }
+
   // --- Dismissal -----------------------------------------------------------------
 
   @Test
@@ -316,6 +398,110 @@ class RemindersTest {
     waitUntil("2026-12-02T11:00");
     assertEquals(List.of("a 12-02T11:00"), shown());
     assertEquals(Optional.of(instant("2026-12-02T11:00")), outside.seen);
+  }
+
+  /** What a crash leaves is older than the last look, by five minutes at most. */
+  @Test
+  void theInstantIsKeptWhenSomethingFallsDueAndElseNotOften() {
+    follow(HOUR, TIMED);
+    assertEquals(1, outside.saves);
+    waitUntil("2026-12-02T10:04:59");
+    follow(HOUR, TIMED);
+    assertEquals(Optional.of(instant("2026-12-02T10:00")), outside.seen);
+    waitUntil("2026-12-02T10:30");
+    assertEquals(1, outside.saves);
+    follow(HOUR, TIMED);
+    assertEquals(Optional.of(instant("2026-12-02T10:30")), outside.seen);
+    assertEquals(2, outside.saves);
+
+    waitUntil("2026-12-02T11:00");
+    assertEquals(Optional.of(instant("2026-12-02T11:00")), outside.seen);
+    waitUntil("2026-12-02T14:00");
+    assertEquals(3, outside.saves);
+
+    // A crash: nobody closes it, and what was shown is not listed again.
+    task = null;
+    reminders = start();
+    follow(HOUR, TIMED);
+    assertEquals(List.of(), shown());
+  }
+
+  /** Two changes within five minutes, then a crash: listed as missed rather than lost. */
+  @Test
+  void afterACrashWhatCameSinceTheKeptInstantIsMissed() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T10:04");
+    String past = "* TODO b\nSCHEDULED: <2026-12-02 Wed 11:01>\n";
+    follow(HOUR, past);
+    assertEquals(List.of(), shown());
+    task = null;
+    reminders = start();
+    follow(HOUR, past);
+    assertEquals(List.of("b 12-02T10:01 missed"), shown());
+  }
+
+  /** However soon after the one before. */
+  @Test
+  void afterACrashNothingThatWasShownIsListedAgain() {
+    String two = TIMED + "* TODO b\nSCHEDULED: <2026-12-02 Wed 12:03>\n";
+    follow(HOUR, two);
+    waitUntil("2026-12-02T11:03");
+    assertEquals(2, shown().size());
+    task = null;
+    reminders = start();
+    follow(HOUR, two);
+    assertEquals(List.of(), shown());
+  }
+
+  @Test
+  void closingKeepsTheInstantOfTheEnd() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T10:03");
+    reminders.close();
+    assertEquals(Optional.of(instant("2026-12-02T10:03")), outside.seen);
+
+    // What fell due in a sleep that nobody ended has not been shown.
+    reminders = start();
+    follow(HOUR, TIMED);
+    clock.set("2026-12-02T12:00");
+    reminders.close();
+    reminders = start();
+    follow(HOUR, TIMED);
+    assertEquals(List.of("a 12-02T11:00 missed"), shown());
+  }
+
+  @Test
+  void closingAfterASleepListsAgainOnlyWhatWasNotShown() {
+    String two = TIMED + "* TODO b\nSCHEDULED: <2026-12-02 Wed 12:01>\n";
+    follow(HOUR, two);
+    waitUntil("2026-12-02T11:00");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    clock.set("2026-12-02T12:00");
+    reminders.close();
+    reminders = start();
+    follow(HOUR, two);
+    assertEquals(List.of("b 12-02T11:01 missed"), shown());
+  }
+
+  /** Those of another folder come afterwards; what was told is not remembered for them. */
+  @Test
+  void whatIsForgottenIsNotToldAgain() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T11:00");
+    reminders.forget();
+    assertEquals(List.of(), shown());
+    follow(HOUR, TIMED);
+    assertEquals(List.of(), shown());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"11:00:00, ''", "11:01:00, ''", "11:02:00, ''", "11:02:01, ' missed'"})
+  void whatIsToldWithinTwoMinutesIsNotMissed(String time, String mark) {
+    follow(HOUR, TIMED);
+    clock.set("2026-12-02T" + time);
+    reminders.wake();
+    assertEquals(List.of("a 12-02T11:00" + mark), shown());
+    assertEquals(List.of((mark.isEmpty() ? "due" : "missed") + " a"), outside.calls());
   }
 
   // --- A clock that jumps ------------------------------------------------------------

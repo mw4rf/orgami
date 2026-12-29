@@ -71,7 +71,10 @@ public record Environment(
 
   /** The instant up to which reminders were shown, kept between two starts. */
   public interface LastSeen {
-    /** Returns it; nothing if there is none, or none that makes sense. */
+    /**
+     * Returns the one that was saved last, even if it is not on disk yet; nothing if there is none,
+     * or none that makes sense.
+     */
     Optional<Instant> read();
 
     /** Keeps another one, which may take a moment; nothing once there are no reminders. */
