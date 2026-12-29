@@ -925,6 +925,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `cut-hostile-block` | F20 | An unescaped star at the start of a line in a block is a headline: the entry ends there and the block is cut in two. |
 | `cut-hostile-comma-block` | F20 | Lines that start with an escaped star in a block belong to the entry. |
 | `cut-deeper-child-first` | F20 | Children that skip a level go with the entry. |
+| `cut-only-no-final-newline` | F20 | The only entry of a file, without final newline: the file becomes empty. |
 | `capture-new-file` | F21 | A file that does not exist: it contains the entry and nothing else. |
 | `capture-new-file-last` | F21 | The same, last-child. |
 | `capture-new-file-full` | F21 | The same with keyword, schedule and text. |

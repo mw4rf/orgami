@@ -32,7 +32,9 @@ final class OperationRegistry {
           new F10Cases(), //
           new F17Cases(), //
           new F18Cases(), //
-          new F19Cases());
+          new F19Cases(), //
+          new F20Cases(), //
+          new F21Cases());
 
   /** The operations of plan/FIDELITY.md of which every case is replayed. */
   static final Set<String> IMPLEMENTED =

@@ -124,7 +124,17 @@ public enum Refusal {
   /** The new text opens or closes a drawer or a block without the other half. */
   BODY_UNBALANCED,
   /** The new text changes the keywords of the file, and some headline would be read otherwise. */
-  BODY_CHANGES_KEYWORDS;
+  BODY_CHANGES_KEYWORDS,
+  /** More entries are to be removed than there are siblings of one level. */
+  TOO_FEW_SIBLINGS,
+  /** The file that is to be created has text already. */
+  FILE_HAS_TEXT,
+  /** The name of the new file does not end in {@code .org}. */
+  NOT_AN_ORG_NAME,
+  /** The text of the new file does not end with a newline, or there is none. */
+  NO_FINAL_NEWLINE,
+  /** The text of the new file has a carriage return, a mark, or half a drawer or block. */
+  UNUSUAL_NEW_TEXT;
 
   /** Returns the key of the message for the user, such as {@code operation.unknown-state}. */
   public String key() {
