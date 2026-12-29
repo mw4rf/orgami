@@ -793,7 +793,7 @@ class TimeGridViewTest {
       on(() -> bar().setValue(0));
 
       files.edit(file, "11:00", "15:00");
-      SessionState state = TestWorkspace.refresh(session);
+      SessionState state = files.refresh(session, file);
       TimeGridModel second = evaluate(state);
       EntryMatches matches =
           CompletableFuture.supplyAsync(

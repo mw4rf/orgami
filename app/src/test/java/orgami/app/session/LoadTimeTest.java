@@ -41,9 +41,10 @@ class LoadTimeTest {
       assertEquals(
           FILES, HeadlessFx.call(() -> session.stateProperty().get().content().files().size()));
 
-      files.edit(files.root().resolve("agenda/f7.org"), "Entry 9 with", "Entry 9 is with");
+      Path edited = files.root().resolve("agenda/f7.org");
+      files.edit(edited, "Entry 9 with", "Entry 9 is with");
       long start = System.nanoTime();
-      SessionState state = TestWorkspace.refresh(session);
+      SessionState state = files.refresh(session, edited);
       print(FILES + " files", "after a change of one file", start);
       assertEquals(1, state.content().reread().size());
     }

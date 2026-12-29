@@ -78,7 +78,7 @@ class ListReloadTest {
   private int bindings(ViewPreferences wanted, Runnable edit) {
     int before = HeadlessFx.call(() -> skin().bindings());
     edit.run();
-    show(wanted, TestWorkspace.refresh(session));
+    show(wanted, files.refresh(session, files.demo()));
     return HeadlessFx.call(() -> skin().bindings()) - before;
   }
 

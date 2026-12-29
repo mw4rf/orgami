@@ -351,7 +351,10 @@ class NoteEditorTest {
   void aReadOnlyFileOpensForReading() {
     note = new NoteWindow(files, DEEP, "");
     assertTrue(note.file.toFile().setWritable(false));
-    TestWorkspace.refresh(note.session);
+    // Its text stays, so that a wait for the text would be over at once.
+    note.session.refresh();
+    TestWorkspace.await(
+        note.session, state -> state.content().files().get(note.file).writable().isEmpty());
     note.edit("a");
     assertTrue(note.says(note.messages.text("read-only.protected")));
     note.typeKeys("lost");

@@ -700,7 +700,7 @@ class TimeGridMoveTest {
   void aFileWhoseWritesAreStoppedRefusesToo() {
     open("* Walk\n<2024-02-29 Thu 10:00>\n");
     files.preferences("[workspace]\nroots = 3\n");
-    TestWorkspace.refresh(session);
+    session.refresh();
     TestWorkspace.await(session, SessionState::hasInvalidPreferences);
 
     assertRefused(chip("Walk"), messages.text("write.blocked.invalid-preferences"));
@@ -942,7 +942,7 @@ class TimeGridMoveTest {
 
   private void refreshShown() {
     TimeGridModel old = HeadlessFx.call(() -> view.modelProperty().get());
-    TestWorkspace.refresh(session);
+    files.refresh(session, file);
     HeadlessFx.waitUntil("shown", () -> view.modelProperty().get() != old);
     HeadlessFx.awaitLayout(scene);
   }

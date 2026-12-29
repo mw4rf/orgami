@@ -614,7 +614,7 @@ class CaptureTest {
     title("New");
     awaitLines("** New");
     files.edit(file, "* A\n", "* Zero\n* A\n");
-    TestWorkspace.refresh(session);
+    files.refresh(session, file);
     HeadlessFx.waitUntil(
         "lines", () -> sheet().lines().lines().stream().anyMatch(line -> line.number() == 3));
     HeadlessFx.type(KeyCode.ENTER);
@@ -989,7 +989,7 @@ class CaptureTest {
     Snapshots.save("capture-template" + suffix, scene);
 
     files.edit(files.root().resolve("garden.org"), "* Orders\n", "* Shopping\n");
-    TestWorkspace.refresh(session);
+    files.refresh(session, files.root().resolve("garden.org"));
     HeadlessFx.type(KeyCode.ENTER);
     awaitProblem();
     Snapshots.save("capture-refused" + suffix, scene);

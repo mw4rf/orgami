@@ -582,7 +582,7 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
       on(() -> view.select(row -> row.plainTitle().equals("b")));
 
       files.edit(file, stamp(MONDAY, "11:00"), stamp(MONDAY.plusDays(3), "15:00"));
-      SessionState state = TestWorkspace.refresh(session);
+      SessionState state = files.refresh(session, file);
       MonthGridModel second = evaluate(state);
       EntryMatches matches =
           CompletableFuture.supplyAsync(

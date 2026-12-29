@@ -134,7 +134,10 @@ class PreferencesWindowTest {
     assertEquals(own.toUri().toString(), lastStylesheet());
 
     files.preferences("[ui]\nuser_stylesheet = \"~/two.css\"\n");
-    TestWorkspace.refresh(session);
+    session.refresh();
+    TestWorkspace.await(
+        session,
+        state -> state.preferences().ui().userStylesheet().equals(Optional.of("~/two.css")));
     assertEquals(other.toUri().toString(), lastStylesheet());
   }
 

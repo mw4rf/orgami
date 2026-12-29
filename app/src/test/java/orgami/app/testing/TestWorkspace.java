@@ -12,7 +12,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -26,6 +28,8 @@ import orgami.app.session.SessionState.Ready;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
+import orgami.store.FileSnapshot;
+import orgami.store.OrgText;
 import orgami.store.WritePolicy;
 
 /**
@@ -166,11 +170,34 @@ public final class TestWorkspace implements AutoCloseable {
     return session;
   }
 
-  /** Has a session look for changes and waits for what comes of them. */
-  public static SessionState refresh(Session session) {
-    SessionState before = HeadlessFx.call(() -> session.stateProperty().get());
+  /**
+   * Has a session look for changes, and waits until it has some files as they are now, deleted ones
+   * included. That it has another state than before would say nothing: a reading that was asked for
+   * earlier may end later than a write, or have seen a part of it.
+   *
+   * <p>After a change of something else, such as the preferences, the day or the permissions of a
+   * file, call {@link Session#refresh} and {@link #await} the state that has just that.
+   */
+  public SessionState refresh(Session session, Path... written) {
+    if (written.length == 0) {
+      throw new IllegalArgumentException("no file to wait for");
+    }
+    Map<Path, Optional<String>> texts = new HashMap<>();
+    for (Path file : written) {
+      texts.put(file, Files.exists(file) ? Optional.of(read(file)) : Optional.empty());
+    }
     session.refresh();
-    return await(session, state -> state != before);
+    return await(
+        session,
+        state ->
+            texts.entrySet().stream()
+                .allMatch(text -> text(state, text.getKey()).equals(text.getValue())));
+  }
+
+  private static Optional<String> text(SessionState state, Path file) {
+    return Optional.ofNullable(state.content().files().get(file))
+        .map(FileSnapshot::content)
+        .map(content -> content instanceof OrgText org ? org.document().text() : "not Org text");
   }
 
   public static SessionState await(Session session, Predicate<SessionState> condition) {

@@ -89,7 +89,7 @@ class NoteSavingTest {
   /** Another program writes the file, and the application notices. */
   private void writeOutside(String text) {
     files.write(note.file, text.getBytes(StandardCharsets.UTF_8));
-    TestWorkspace.refresh(note.session);
+    files.refresh(note.session, note.file);
     HeadlessFx.awaitLayout(note.scene);
   }
 
@@ -665,7 +665,7 @@ class NoteSavingTest {
     edit("Walk");
     note.replace("long", "short");
     Files.delete(note.file);
-    TestWorkspace.refresh(note.session);
+    files.refresh(note.session, note.file);
     note.awaitSaid("note-editor.gone.title");
     leaveWindow();
     settle();

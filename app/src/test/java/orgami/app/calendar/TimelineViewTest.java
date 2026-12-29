@@ -674,28 +674,24 @@ class TimelineViewTest extends ShownView<TimelineView> {
 
       // An entry far above and the selected one move.
       files.edit(file, "<2026-01-01 Thu 09:00>", "<2026-04-01 Wed 09:00>");
-      TimelineModel second = refresh(session);
+      TimelineModel second = evaluate(files.refresh(session, file));
       on(() -> view.show(second, matches(first, session)));
       assertEquals("e2026-03-04", selected());
       assertEquals(place, entry("e2026-03-04").getLayoutY());
 
       files.edit(file, "<2026-03-04 Wed 09:00>", "<2026-03-06 Fri 11:00>");
-      TimelineModel third = refresh(session);
+      TimelineModel third = evaluate(files.refresh(session, file));
       on(() -> view.show(third, matches(second, session)));
       assertEquals("e2026-03-04", selected());
       assertEquals(MONDAY.plusDays(4), day());
       assertEquals(0, heading(MONDAY).getLayoutY());
 
       files.edit(file, "* e2026-03-04\n<2026-03-06 Fri 11:00>\n", "");
-      TimelineModel fourth = refresh(session);
+      TimelineModel fourth = evaluate(files.refresh(session, file));
       on(() -> view.show(fourth, matches(third, session)));
       assertEquals("none", selected());
       assertEquals(MONDAY.plusDays(4), day());
     }
-  }
-
-  private static TimelineModel refresh(Session session) {
-    return evaluate(TestWorkspace.refresh(session));
   }
 
   private static EntryMatches matches(TimelineModel before, Session session) {

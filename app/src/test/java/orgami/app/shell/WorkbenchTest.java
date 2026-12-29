@@ -435,7 +435,7 @@ class WorkbenchTest {
         files.demo(),
         (files.read(files.demo()).stripTrailing() + "\n* Added\n")
             .getBytes(StandardCharsets.UTF_8));
-    TestWorkspace.refresh(session);
+    files.refresh(session, files.demo());
     awaitOutline("Added");
     EntryInfo after = HeadlessFx.call(() -> workbench.selectedEntriesProperty().get().getFirst());
     assertEquals("Conseil", after.title());
@@ -702,7 +702,7 @@ class WorkbenchTest {
         files.demo(),
         (files.read(files.demo()).stripTrailing() + "\n* AWAITING Added\n")
             .getBytes(StandardCharsets.UTF_8));
-    TestWorkspace.refresh(session);
+    files.refresh(session, files.demo());
 
     HeadlessFx.waitUntil(
         "one more row", () -> workbench.list().list().listProperty().get().rows() == before + 1);

@@ -113,8 +113,8 @@ class SessionTest {
     assertTrue(published.stream().allMatch(state -> state.content().entryCount() == entries));
 
     // The files are followed as before.
-    files.write("b.org", "* B\n");
-    assertEquals(entries + 1, TestWorkspace.refresh(session).content().entryCount());
+    Path added = files.write("b.org", "* B\n");
+    assertEquals(entries + 1, files.refresh(session, added).content().entryCount());
   }
 
   @Test
@@ -359,8 +359,9 @@ class SessionTest {
     SessionState opened = TestWorkspace.await(session, now -> now.phase() instanceof Ready);
     session.refresh();
     session.refresh();
-    files.write("b.org", "* B\n");
-    SessionState next = TestWorkspace.refresh(session);
+    // Those two may still read when this is written, and find all of it, none or only its name.
+    Path added = files.write("b.org", "* B\n");
+    SessionState next = files.refresh(session, added);
     assertTrue(next.firstLaunch());
     assertEquals(opened.content().entryCount() + 1, next.content().entryCount());
   }
@@ -671,7 +672,7 @@ class SessionTest {
     assertEquals(2, before.reread().size());
 
     files.write(other, "* TODO A\n* TODO B\n".getBytes(StandardCharsets.UTF_8));
-    WorkspaceContent after = TestWorkspace.refresh(session).content();
+    WorkspaceContent after = files.refresh(session, other).content();
 
     assertEquals(Set.of(other), after.reread());
     assertEquals(before.entryCount() + 1, after.entryCount());
@@ -682,7 +683,7 @@ class SessionTest {
         before.index().file(other).orElseThrow(), after.index().file(other).orElseThrow());
 
     Files.delete(other);
-    after = TestWorkspace.refresh(session).content();
+    after = files.refresh(session, other).content();
     assertEquals(Set.of(), after.reread());
     assertEquals(Set.of(files.demo()), after.files().keySet());
   }
@@ -707,7 +708,8 @@ class SessionTest {
     WorkspaceContent content = HeadlessFx.call(() -> session.stateProperty().get()).content();
 
     files.today = files.today.plusDays(1);
-    SessionState state = TestWorkspace.refresh(session);
+    session.refresh();
+    SessionState state = TestWorkspace.await(session, now -> now.today().equals(files.today));
 
     assertEquals(files.today, state.today());
     assertSame(content, state.content());

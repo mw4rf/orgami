@@ -274,7 +274,7 @@ class SearchTest {
     files.write(
         garden,
         (files.read(garden) + "* TODO Mow the lawn :shop:\n").getBytes(StandardCharsets.UTF_8));
-    TestWorkspace.refresh(session);
+    files.refresh(session, garden);
     awaitResults("Order the seeds", "Buy a spade", "Mow the lawn", "Paint the door");
     assertEquals(List.of("Paint the door"), selected());
     assertEquals("tag:shop", HeadlessFx.call(() -> field().getText()));

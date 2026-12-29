@@ -279,7 +279,7 @@ class OutlineViewTest {
 
     files.edit(file, "* E10\n", "* New\n** Inside\n* E10\n");
     files.edit(file, "** TODO C40\n", "** DONE C40\nA note.\n");
-    TestWorkspace.refresh(session);
+    files.refresh(session, file);
     show(file);
 
     List<String> titles = titles();

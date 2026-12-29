@@ -580,7 +580,7 @@ class ClockActionsTest {
     RunningClockSheet first = awaitSheet(RunningClockSheet.class);
     files.edit(file, "10:00]", "10:00]--[2024-02-28 Wed 11:00] =>  1:00");
     files.write("b.org", "* C\nCLOCK: [2024-02-29 Thu 09:00]\n");
-    TestWorkspace.refresh(session);
+    files.refresh(session, file, other);
     awaitClock("C");
     HeadlessFx.run(button("Stop It Now")::fire);
     HeadlessFx.waitUntil(
@@ -843,7 +843,7 @@ class ClockActionsTest {
 
     // Another program.
     files.write("a.org", "* A\nCLOCK: [2024-02-29 Thu 13:00]\n* B\n");
-    TestWorkspace.refresh(session);
+    files.refresh(session, file);
     awaitClock("A");
     HeadlessFx.awaitLayout(scene);
     assertTrue(fx(indicator()::isVisible));
@@ -859,7 +859,7 @@ class ClockActionsTest {
     assertTrue(texts().contains("1:06"));
 
     files.write("a.org", "* A\n* B\n");
-    TestWorkspace.refresh(session);
+    files.refresh(session, file);
     awaitState(ClockState.None.class);
     assertFalse(fx(indicator()::isVisible));
   }
