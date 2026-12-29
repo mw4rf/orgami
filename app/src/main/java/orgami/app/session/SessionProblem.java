@@ -13,6 +13,20 @@ public record SessionProblem(Kind kind, String detail) {
     PREFERENCES_UNREADABLE("preferences-unreadable"),
     /** The folder is open, and will not be remembered. */
     NOT_SAVED("not-saved"),
+    /** Another instance of the application writes: this one writes nothing. */
+    OTHER_INSTANCE("other-instance"),
+    /** Nothing can be written until the application starts again. */
+    WRITES_BLOCKED("writes-blocked"),
+    /** A write was cut short by the end of the application, and did not take place. */
+    WRITE_LOST("write-lost"),
+    /** Such a write, of a file that another program has changed since. */
+    WRITE_CHANGED_ELSEWHERE("write-changed-elsewhere"),
+    /** Such a write, and there is no telling whether it took place. */
+    WRITE_UNDETERMINED("write-undetermined"),
+    /** A text was moved between two files and is in both. */
+    HALF_MOVED("half-moved"),
+    /** A backup or a record of the application could not be looked at or removed. */
+    SAFETY_FILES("safety-files"),
     /** The files were read and could not be shown: a defect of the application. */
     DEFECT("defect");
 
@@ -24,6 +38,21 @@ public record SessionProblem(Kind kind, String detail) {
 
     public String key() {
       return key;
+    }
+
+    /** Whether it is about what was written, or is not. */
+    boolean isOfWrites() {
+      return switch (this) {
+        case OTHER_INSTANCE,
+            WRITES_BLOCKED,
+            WRITE_LOST,
+            WRITE_CHANGED_ELSEWHERE,
+            WRITE_UNDETERMINED,
+            HALF_MOVED,
+            SAFETY_FILES ->
+            true;
+        case PREFERENCES_UNREADABLE, NOT_SAVED, DEFECT -> false;
+      };
     }
   }
 }

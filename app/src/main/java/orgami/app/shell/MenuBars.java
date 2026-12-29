@@ -48,8 +48,12 @@ final class MenuBars {
             edit,
             menus.menu(
                 "menu.entry",
-                List.of(CommandId.MARK_DONE, CommandId.SCHEDULE, CommandId.DEADLINE),
-                List.of(CommandId.TAGS, CommandId.OPEN_IN_EDITOR)),
+                List.of(
+                    CommandId.MARK_DONE,
+                    CommandId.MARK_DONE_STOP_REPEATING,
+                    CommandId.SCHEDULE,
+                    CommandId.DEADLINE),
+                List.of(CommandId.TAGS, CommandId.ADD_NOTE, CommandId.OPEN_IN_EDITOR)),
             menus.menu(
                 "menu.view",
                 List.of(
@@ -81,7 +85,8 @@ final class MenuBars {
 
   private MenuItem item(CommandId id) {
     Command command = commands.get(id);
-    MenuItem item = new MenuItem(command.title());
+    MenuItem item = new MenuItem();
+    item.textProperty().bind(command.titleProperty());
     command.shortcut().ifPresent(item::setAccelerator);
     item.disableProperty().bind(command.disabled());
     item.setOnAction(event -> command.run());

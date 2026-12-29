@@ -15,7 +15,8 @@ public enum Icon {
   FOLDER("M2.5 12.5v-9h4l1.5 2h5.5v7z"),
   SCHEDULED("M3 4.5h10v8.5h-10z M3 7.5h10 M5.5 3v2.5 M10.5 3v2.5"),
   DEADLINE("M4.5 13.5v-10 M4.5 3.5h7.5l-2 2.75l2 2.75h-7.5"),
-  CHECK("M4.5 8.2l2.4 2.4l4.6-5");
+  CHECK("M4.5 8.2l2.4 2.4l4.6-5"),
+  CLOSE("M4.5 4.5l7 7 M11.5 4.5l-7 7");
 
   /** Side of the square on which the paths are drawn. */
   private static final double SIZE = 16;

@@ -475,10 +475,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       unfold(node.row(), isClosed(node.row()), event.isAltDown());
     } else if (ancestor(event, StateMark.class) != null) {
       getSkinnable().emit(new RowIntent.ToggleDone(List.of(node.row())));
-    } else if (ancestor(event, KeywordBadge.class) != null) {
-      getSkinnable().emit(new RowIntent.ChooseState(node.row()));
+    } else if (ancestor(event, KeywordBadge.class) instanceof KeywordBadge badge) {
+      getSkinnable().emit(new RowIntent.ChooseState(node.row()), badge);
     } else if (date != null) {
-      getSkinnable().emit(new RowIntent.ChangeDate(node.row(), date.kind()));
+      getSkinnable().emit(new RowIntent.ChangeDate(node.row(), date.kind()), date);
     } else if (event.getClickCount() == 2) {
       getSkinnable().emit(new RowIntent.Open(node.row()));
     }
@@ -508,8 +508,16 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     return type.cast(node);
   }
 
-  /** The order of a list is chosen on a title, or anywhere with the keyboard. */
+  /**
+   * The state of an entry is chosen on its row; the order of a list on a title, or anywhere with
+   * the keyboard.
+   */
   private void menuRequested(ContextMenuEvent event) {
+    if (!event.isKeyboardTrigger() && rowAt(event) instanceof EntryRowNode node) {
+      getSkinnable().emit(new RowIntent.ChooseState(node.row()), node);
+      event.consume();
+      return;
+    }
     if (getSkinnable().branches().isPresent()) {
       return;
     }
@@ -530,8 +538,16 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   }
 
   private static Node titleAt(ContextMenuEvent event) {
+    return ancestorOf(event, TitleLine.class);
+  }
+
+  private static Node rowAt(ContextMenuEvent event) {
+    return ancestorOf(event, EntryRowNode.class);
+  }
+
+  private static Node ancestorOf(ContextMenuEvent event, Class<? extends Node> type) {
     Node node = event.getTarget() instanceof Node target ? target : null;
-    while (node != null && !(node instanceof TitleLine)) {
+    while (node != null && !type.isInstance(node)) {
       node = node.getParent();
     }
     return node;

@@ -102,8 +102,7 @@ class SearchTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(
-              window, session, Background.standard(), messages, (_, _, _, _) -> {}, _ -> {});
+          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 640);
     scene = HeadlessFx.call(() -> window.stage().getScene());
@@ -197,6 +196,52 @@ class SearchTest {
     awaitTitle("Today");
     assertEquals("", HeadlessFx.call(() -> field().getText()));
     assertTrue(HeadlessFx.call(() -> workbench.list().list().isFocused()));
+  }
+
+  @Test
+  void anEntryThatWasFoundIsChangedAndInspectedAsInAList() {
+    show(Language.ENGLISH);
+    Path house = files.root().resolve("house.org");
+    String before = files.read(house);
+    write("plumber");
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitResults("Call the plumber");
+    HeadlessFx.waitUntil("focus", () -> workbench.search().list().isFocused());
+    HeadlessFx.waitUntil("inspected", () -> inspectedState().equals("TODO"));
+
+    HeadlessFx.typeShortcut(KeyCode.ENTER);
+    String done = before.replace("TODO Call", "DONE Call");
+    HeadlessFx.waitUntil("done", () -> files.read(house).equals(done));
+    HeadlessFx.waitUntil("shown", () -> inspectedState().equals("DONE") && foundState("DONE"));
+    awaitResults("Call the plumber");
+    assertEquals(List.of("Call the plumber"), selected());
+
+    HeadlessFx.click(HeadlessFx.call(() -> workbench.search().list().lookup(".state-mark")));
+    HeadlessFx.waitUntil("open", () -> files.read(house).equals(before));
+    HeadlessFx.waitUntil("shown", () -> foundState("TODO"));
+    for (String bytes : List.of(done, before)) {
+      HeadlessFx.waitUntil("undo", () -> !window.commands().get(CommandId.UNDO).disabled().get());
+      HeadlessFx.run(window.commands().get(CommandId.UNDO)::run);
+      HeadlessFx.waitUntil("undone", () -> files.read(house).equals(bytes));
+    }
+    HeadlessFx.waitUntil("shown", () -> foundState("TODO"));
+    assertEquals("Search", HeadlessFx.call(this::title));
+  }
+
+  private String inspectedState() {
+    return workbench
+        .inspector()
+        .model()
+        .flatMap(model -> model.state())
+        .map(state -> state.word())
+        .orElse("");
+  }
+
+  private boolean foundState(String word) {
+    return workbench.search().list().listProperty().get().items().stream()
+        .anyMatch(item ->
+            item instanceof EntryRow row
+                && row.keyword().filter(mark -> mark.word().equals(word)).isPresent());
   }
 
   @Test

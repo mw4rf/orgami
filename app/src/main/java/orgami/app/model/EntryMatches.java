@@ -58,22 +58,29 @@ public final class EntryMatches {
    * Thread; it takes time for the files that changed only.
    */
   public static EntryMatches between(AgendaList shown, Collection<FileOutline> files) {
+    List<EntryInfo> entries = new ArrayList<>();
+    for (ListItem item : shown.items()) {
+      if (item instanceof EntryRow row) {
+        entries.add(row.entry());
+      }
+    }
+    return between(entries, files);
+  }
+
+  /** Does the same for entries that are shown elsewhere than in a list. */
+  public static EntryMatches between(Collection<EntryInfo> entries, Collection<FileOutline> files) {
     Background.requireBackground();
     Map<Path, FileOutline> now = new HashMap<>();
     files.forEach(file -> now.put(file.file().path(), file));
     Map<OrgFile, List<EntryInfo>> rows = new IdentityHashMap<>();
-    for (ListItem item : shown.items()) {
-      if (item instanceof EntryRow row) {
-        rows.computeIfAbsent(row.entry().file(), _ -> new ArrayList<>()).add(row.entry());
-      }
-    }
+    entries.forEach(entry -> rows.computeIfAbsent(entry.file(), _ -> new ArrayList<>()).add(entry));
     Map<OrgFile, Map<EntryInfo, EntryInfo>> changed = new IdentityHashMap<>();
-    rows.forEach((file, entries) -> {
+    rows.forEach((file, inFile) -> {
       FileOutline after = now.get(file.path());
       if (after == null) {
         changed.put(file, Map.of());
       } else if (after.file() != file) {
-        changed.put(file, matches(entries, file.document(), after));
+        changed.put(file, matches(inFile, file.document(), after));
       }
     });
     return new EntryMatches(changed, entry -> entry);

@@ -12,14 +12,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import javafx.application.Platform;
@@ -30,6 +35,8 @@ import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.WorkspaceContent.Places;
+import orgami.app.write.Outcome;
+import orgami.app.write.Writer;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
@@ -37,26 +44,32 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.SafetyPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.view.WorkspaceAgenda;
+import orgami.engine.write.OperationRequests;
 import orgami.store.ChangeDetector;
 import orgami.store.FileContent;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
+import orgami.store.Refusal;
+import orgami.store.Retention;
 import orgami.store.Scheduler;
+import orgami.store.StartUp;
 import orgami.store.WakeUpSource;
 import orgami.store.Workspace;
 import orgami.store.WorkspaceSettings;
 import orgami.store.WorkspaceSnapshot;
+import orgami.store.WriteCoordinator;
 
 /**
  * The preferences and the workspace that the application has open. It reads them, follows what
- * other programs change in the files, and publishes each {@link SessionState} to the interface. It
- * never writes an Org file; the only file it writes is {@code preferences.toml}, when the user
- * chooses a folder or saves a search.
+ * other programs change in the files, and publishes each {@link SessionState} to the interface. Org
+ * files are written by its {@link #writer} alone; the only other file it writes is {@code
+ * preferences.toml}, when the user chooses a folder or saves a search.
  *
  * <p>Its methods return at once and may be called on any thread. The work is done by one thread of
  * the session, which hands the reading and the parsing of files to the executor of the {@link
@@ -79,10 +92,13 @@ public final class Session implements AutoCloseable {
     private final SettingsReader reader;
     private final Places places;
 
-    /** Set by the threads of the loader: only the last one matters. */
-    private final AtomicReference<WorkspaceSnapshot> toShow = new AtomicReference<>();
+    /** Whether the workspace has news that the session will look at. */
+    private final AtomicBoolean news = new AtomicBoolean();
 
     private final AtomicReference<Workspace.Progress> progress = new AtomicReference<>();
+
+    /** What was published last; null before the first time. */
+    private WorkspaceSnapshot shown;
 
     private Map<Path, Indexed> files = Map.of();
     private Optional<WorkspaceDiagnostics> diagnostics = Optional.empty();
@@ -91,10 +107,19 @@ public final class Session implements AutoCloseable {
     /** What is wrong in the file of the preferences, which may have changed since. */
     private List<PreferenceProblem> preferenceProblems;
 
-    private boolean shown;
+    /** Whether the preferences it was opened with can be relied on to write. */
+    private final boolean writes;
 
-    Opened(List<Path> roots, Preferences preferences, List<PreferenceProblem> problems) {
+    /** Empty until the one of the folders opened before has finished, and if nothing is written. */
+    private Optional<WriteCoordinator> coordinator = Optional.empty();
+
+    Opened(
+        List<Path> roots,
+        Preferences preferences,
+        List<PreferenceProblem> problems,
+        boolean writes) {
       this.preferenceProblems = problems;
+      this.writes = writes;
       WorkspacePreferences wanted = preferences.workspace();
       this.roots = roots;
       this.preferences = preferences;
@@ -113,8 +138,8 @@ public final class Session implements AutoCloseable {
       this.detector =
           new ChangeDetector(
               workspace, environment.timing(), Scheduler.on(thread), WakeUpSource.NONE);
-      workspace.addListener(snapshot -> {
-        if (toShow.getAndSet(snapshot) == null) {
+      workspace.addListener(_ -> {
+        if (!news.getAndSet(true)) {
           post(() -> show(this));
         }
       });
@@ -141,6 +166,41 @@ public final class Session implements AutoCloseable {
       Executors.newSingleThreadScheduledExecutor(
           work -> Thread.ofPlatform().daemon().name("orgami-session").unstarted(work));
 
+  /** Its thread ends when it has nothing to do, and the application does not stop before. */
+  private final ExecutorService writes =
+      new ThreadPoolExecutor(
+          0,
+          1,
+          100,
+          TimeUnit.MILLISECONDS,
+          new LinkedBlockingQueue<>(),
+          work -> Thread.ofPlatform().daemon(false).name("orgami-write").unstarted(work));
+
+  private final Writer writer =
+      new Writer(
+          new Writer.Host() {
+            @Override
+            public void post(Runnable work) {
+              Session.this.post(work);
+            }
+
+            @Override
+            public void catchUp() {
+              if (opened != null && opened.shown != null) {
+                show(opened);
+              }
+            }
+
+            @Override
+            public void rescan() {
+              if (opened != null) {
+                opened.detector.rescan();
+              }
+            }
+          });
+
+  private final CompletableFuture<Void> closed = new CompletableFuture<>();
+
   // For the thread of the session.
   private CompletionStage<?> toolkit = CompletableFuture.completedStage(null);
   private SessionState latest;
@@ -148,6 +208,9 @@ public final class Session implements AutoCloseable {
 
   /** Whether a change of the preferences is waited for to be complete. */
   private boolean settling;
+
+  /** Completes when the last coordinator has let go of the application directory. */
+  private CompletableFuture<Void> released = CompletableFuture.completedFuture(null);
 
   /** Makes a session that has read nothing yet. */
   public Session(Environment environment) {
@@ -160,6 +223,11 @@ public final class Session implements AutoCloseable {
   /** The current state. To be read and listened to on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<SessionState> stateProperty() {
     return state.getReadOnlyProperty();
+  }
+
+  /** What writes the Org files. */
+  public Writer writer() {
+    return writer;
   }
 
   /** Reads the preferences, then the files of the folders that they name. To be called once. */
@@ -243,16 +311,25 @@ public final class Session implements AutoCloseable {
     });
   }
 
-  /** Stops following the files. Nothing is published any more. */
+  /**
+   * Stops following the files. Nothing is published any more. What was submitted to the coordinator
+   * is still written.
+   */
   @Override
   public void close() {
     post(() -> {
-      if (opened != null) {
-        opened.detector.close();
-        opened = null;
-      }
+      leave();
+      released.whenComplete((_, _) -> {
+        writes.shutdown();
+        closed.complete(null);
+      });
     });
     thread.shutdown();
+  }
+
+  /** Completes once the session is closed and another one may use the application directory. */
+  public CompletionStage<Void> closed() {
+    return closed.copy();
   }
 
   // --- On the thread of the session ------------------------------------------
@@ -322,10 +399,18 @@ public final class Session implements AutoCloseable {
   }
 
   private void openFolders(List<Path> roots, SessionState known) {
-    if (opened != null) {
-      opened.detector.close();
-    }
-    opened = new Opened(roots, known.preferences(), known.preferenceProblems());
+    boolean unread =
+        has(known, Kind.PREFERENCES_UNREADABLE)
+            || has(Kind.PREFERENCES_UNREADABLE) && has(known, Kind.NOT_SAVED);
+    leave();
+    writer.forgetSteps();
+    opened =
+        new Opened(
+            roots,
+            known.preferences(),
+            known.preferenceProblems(),
+            !unread && !known.hasInvalidPreferences());
+    prepareWrites(opened);
     publish(known.with(new Loading(0, 0), WorkspaceContent.EMPTY));
     startReading();
   }
@@ -346,6 +431,16 @@ public final class Session implements AutoCloseable {
             });
           }
         });
+  }
+
+  /** Closes what is open. */
+  private void leave() {
+    writer.close();
+    if (opened != null) {
+      opened.detector.close();
+      opened.coordinator.ifPresent(coordinator -> released = coordinator.shutDown());
+      opened = null;
+    }
   }
 
   // --- Preferences that change while the application runs ---------------------
@@ -402,12 +497,17 @@ public final class Session implements AutoCloseable {
 
   /**
    * Goes on with other preferences. What is shown stays in sight until the files are read with
-   * them; a file with errors changes nothing but the list of its problems.
+   * them. A file with errors changes nothing but the list of its problems, and nothing is written
+   * until they are corrected (plan/CONFIG.md §1).
    */
   private void apply(PreferencesFile.Loaded loaded) {
     latest =
         latest.with(
-            latest.problems().stream().filter(problem -> problem.kind() == Kind.DEFECT).toList());
+            latest.problems().stream()
+                .filter(problem ->
+                    problem.kind() != Kind.PREFERENCES_UNREADABLE
+                        && problem.kind() != Kind.NOT_SAVED)
+                .toList());
     PreferencesResult result = loaded.result();
     List<Path> roots =
         environment
@@ -416,24 +516,133 @@ public final class Session implements AutoCloseable {
             .or(() -> loaded.roots().map(named -> named.stream().map(this::expanded).toList()))
             .orElse(opened.roots);
     if (result.hasErrors()
-        || roots.equals(opened.roots) && result.preferences().equals(opened.preferences)) {
+        || opened.writes
+            && roots.equals(opened.roots)
+            && result.preferences().equals(opened.preferences)) {
       opened.preferenceProblems = result.problems();
+      writer.obstruct(
+          result.hasErrors()
+              ? Optional.of(Outcome.Obstacle.INVALID_PREFERENCES)
+              : Optional.empty());
       publish(latest.with(latest.preferences(), result.problems()));
       return;
     }
-    opened.detector.close();
-    opened = new Opened(roots, result.preferences(), result.problems());
+    boolean elsewhere = !roots.equals(opened.roots);
+    leave();
+    if (elsewhere) {
+      writer.forgetSteps();
+    }
+    opened = new Opened(roots, result.preferences(), result.problems(), true);
+    prepareWrites(opened);
     startReading();
   }
 
   private boolean has(Kind kind) {
-    return latest.problems().stream().anyMatch(problem -> problem.kind() == kind);
+    return has(latest, kind);
+  }
+
+  private static boolean has(SessionState state, Kind kind) {
+    return state.problems().stream().anyMatch(problem -> problem.kind() == kind);
   }
 
   private void unreadable(IOException e) {
     if (!has(Kind.PREFERENCES_UNREADABLE)) {
       List<SessionProblem> problems = new ArrayList<>(latest.problems());
       problems.add(new SessionProblem(Kind.PREFERENCES_UNREADABLE, e.getMessage()));
+      publish(latest.with(problems));
+    }
+  }
+
+  // --- Writing ----------------------------------------------------------------
+
+  /**
+   * Without valid preferences nothing is written, and no coordinator is opened: it would remove
+   * backups that the user may have asked to keep for longer than the defaults say.
+   */
+  private void prepareWrites(Opened current) {
+    Preferences preferences = current.preferences;
+    Environment.Writing writing = environment.writing();
+    writer.prepare(
+        preferences,
+        new OperationRequests(preferences, writing.clock()),
+        current.writes ? Optional.empty() : Optional.of(Outcome.Obstacle.INVALID_PREFERENCES));
+    if (!current.writes) {
+      return;
+    }
+    // One coordinator at a time has the application directory.
+    released.whenComplete((_, _) ->
+        post(() -> {
+          if (current != opened) {
+            return;
+          }
+          SafetyPreferences safety = preferences.safety();
+          WriteCoordinator coordinator =
+              WriteCoordinator.open(
+                  current.workspace,
+                  environment.dataDirectory(),
+                  new Retention(safety.backupKeepDays(), safety.backupKeepCount()),
+                  writing.policy().apply(preferences),
+                  writes);
+          current.coordinator = Optional.of(coordinator);
+          writer.open(coordinator);
+          coordinator
+              .started()
+              .thenAccept(found ->
+                  post(() -> {
+                    if (current == opened) {
+                      report(found);
+                    }
+                  }));
+        }));
+  }
+
+  /**
+   * Tells what the coordinator has found, in place of what one before it had. A crash may damage
+   * the end of the journal: no news.
+   */
+  private void report(StartUp found) {
+    // What was lost is on record as such from now on, and so is told once.
+    List<SessionProblem> problems =
+        new ArrayList<>(
+            latest.problems().stream()
+                .filter(
+                    problem -> !problem.kind().isOfWrites() || problem.kind() == Kind.WRITE_LOST)
+                .toList());
+    found
+        .obstacle()
+        .ifPresent(obstacle ->
+            problems.add(
+                switch (obstacle) {
+                  case Refusal.OtherInstance(OptionalLong process) ->
+                      new SessionProblem(
+                          Kind.OTHER_INSTANCE,
+                          process.isPresent() ? Long.toString(process.getAsLong()) : "?");
+                  case Refusal.WorkspaceReadOnly(_, String detail) ->
+                      new SessionProblem(Kind.WRITES_BLOCKED, detail);
+                  default ->
+                      new SessionProblem(Kind.WRITES_BLOCKED, obstacle.getClass().getSimpleName());
+                }));
+    for (StartUp.Interrupted write : found.interrupted()) {
+      String file = write.file().toString();
+      switch (write.conclusion()) {
+        case WRITTEN -> {}
+        case NOT_WRITTEN -> problems.add(new SessionProblem(Kind.WRITE_LOST, file));
+        case CHANGED_ELSEWHERE ->
+            problems.add(
+                new SessionProblem(
+                    Kind.WRITE_CHANGED_ELSEWHERE,
+                    write.backup().map(backup -> file + " (" + backup + ")").orElse(file)));
+        case UNDETERMINED -> problems.add(new SessionProblem(Kind.WRITE_UNDETERMINED, file));
+      }
+    }
+    found
+        .halfPairs()
+        .forEach(pair ->
+            problems.add(new SessionProblem(Kind.HALF_MOVED, pair.first() + ", " + pair.second())));
+    found
+        .problems()
+        .forEach(problem -> problems.add(new SessionProblem(Kind.SAFETY_FILES, problem)));
+    if (!problems.equals(latest.problems())) {
       publish(latest.with(problems));
     }
   }
@@ -448,14 +657,16 @@ public final class Session implements AutoCloseable {
     }
   }
 
+  /** Publishes the files as the workspace has them now, which may be later than its news. */
   private void show(Opened from) {
-    WorkspaceSnapshot snapshot = from.toShow.getAndSet(null);
-    if (from != opened) {
+    from.news.set(false);
+    WorkspaceSnapshot snapshot = from.workspace.current();
+    if (from != opened || snapshot == from.shown) {
       return;
     }
+    from.shown = snapshot;
     try {
       WorkspaceContent content = content(from, snapshot);
-      from.shown = true;
       publish(
           latest
               .with(from.preferences, from.preferenceProblems)
@@ -581,7 +792,7 @@ public final class Session implements AutoCloseable {
           latest
               .with(new NoWorkspace())
               .with(List.of(new SessionProblem(Kind.DEFECT, cause.getClass().getSimpleName()))));
-    } else if (opened != null && !opened.shown && !has(Kind.DEFECT)) {
+    } else if (opened != null && opened.shown == null && !has(Kind.DEFECT)) {
       // Other preferences could not be applied: what is shown is that of the former ones.
       publish(
           latest.with(List.of(new SessionProblem(Kind.DEFECT, cause.getClass().getSimpleName()))));

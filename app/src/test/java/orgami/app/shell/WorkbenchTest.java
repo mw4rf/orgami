@@ -91,8 +91,7 @@ class WorkbenchTest {
               session,
               Background.standard(),
               messages,
-              (_, _, _, chosen) -> chosen.accept(folderToChoose),
-              _ -> {});
+              (_, _, _, chosen) -> chosen.accept(folderToChoose));
     });
     HeadlessFx.show(window.stage(), width, height);
     scene = HeadlessFx.call(() -> window.stage().getScene());

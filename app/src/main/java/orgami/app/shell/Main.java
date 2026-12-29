@@ -3,9 +3,13 @@ package orgami.app.shell;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.value.ChangeListener;
@@ -32,6 +36,7 @@ import orgami.engine.preferences.Preferences;
  */
 public final class Main {
   private static final Logger LOG = System.getLogger(Main.class.getName());
+  private static final Duration LONGEST_END = Duration.ofSeconds(10);
 
   private Main() {}
 
@@ -88,11 +93,23 @@ public final class Main {
     // However the application ends: its last window, its menu, or the end of the user's session.
     Runtime.getRuntime()
         .addShutdownHook(Thread.ofPlatform().name("orgami-state-end").unstarted(stateFile::close));
-    return Optional.of(
-        new Opening(
-            new Session(Environment.of(directory, DataDirectory.home(), path("orgami.workspace"))),
-            stateFile,
-            stateFile.read()));
+    Session session =
+        new Session(Environment.of(directory, DataDirectory.home(), path("orgami.workspace")));
+    Runtime.getRuntime()
+        .addShutdownHook(
+            Thread.ofPlatform().name("orgami-session-end").unstarted(() -> finish(session)));
+    return Optional.of(new Opening(session, stateFile, stateFile.read()));
+  }
+
+  /** Waits for the changes that the user has asked for just before the end. */
+  private static void finish(Session session) {
+    session.close();
+    try {
+      session.closed().toCompletableFuture().get(LONGEST_END.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (InterruptedException | ExecutionException | TimeoutException e) {
+      // The next start finds in the journal what was cut short.
+      LOG.log(Level.WARNING, "The session did not end: {0}", e.getClass().getName());
+    }
   }
 
   private static Optional<Path> path(String property) {
@@ -148,13 +165,7 @@ public final class Main {
       Optional<Workbench> workbench =
           opening.map(opened ->
               new Workbench(
-                  window,
-                  opened.session(),
-                  Background.standard(),
-                  messages,
-                  FolderChooser.SYSTEM,
-                  // What concerns one entry comes with the inspector.
-                  intent -> {}));
+                  window, opened.session(), Background.standard(), messages, FolderChooser.SYSTEM));
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {
         if (workbench.isPresent()) {

@@ -6,19 +6,26 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
+import orgami.engine.preferences.Preferences;
 import orgami.store.ChangeDetector;
+import orgami.store.WritePolicy;
 
 /**
  * A home directory, a data directory and Org files in a temporary directory, with the sessions
@@ -37,6 +44,11 @@ public final class TestWorkspace implements AutoCloseable {
 
   /** Used by the sessions opened next, as what follows. */
   public ChangeDetector.Timing timing = ON_REQUEST;
+
+  /** The time that changes record. */
+  public Clock clock = Clock.fixed(Instant.parse("2026-12-02T09:30:00Z"), ZoneOffset.UTC);
+
+  public Function<Preferences, WritePolicy> policy = Environment.Writing.DEFAULT.policy();
 
   public Executor loader =
       Executors.newFixedThreadPool(4, work -> Thread.ofPlatform().daemon().unstarted(work));
@@ -116,10 +128,22 @@ public final class TestWorkspace implements AutoCloseable {
     }
   }
 
-  /** Makes a session that is not started. */
+  /**
+   * Makes a session that is not started. Those made before are closed: one at a time has the data
+   * directory.
+   */
   public Session session(Optional<Path> override) {
+    close();
     Session session =
-        new Session(new Environment(data(), home(), override, () -> today, loader, timing));
+        new Session(
+            new Environment(
+                data(),
+                home(),
+                override,
+                () -> today,
+                loader,
+                timing,
+                new Environment.Writing(clock, policy)));
     sessions.add(session);
     return session;
   }
@@ -145,8 +169,12 @@ public final class TestWorkspace implements AutoCloseable {
     return HeadlessFx.call(() -> session.stateProperty().get());
   }
 
+  /** Returns once nothing more is written. */
   @Override
   public void close() {
     sessions.forEach(Session::close);
+    sessions.forEach(
+        session -> session.closed().toCompletableFuture().orTimeout(1, TimeUnit.MINUTES).join());
+    sessions.clear();
   }
 }

@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.beans.Observable;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
@@ -16,6 +17,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -23,8 +25,10 @@ import javafx.stage.StageStyle;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
+import orgami.app.controls.BannerBar;
 import orgami.app.controls.CommandPalette;
 import orgami.app.controls.MessagePane;
+import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.SystemMenu;
@@ -44,6 +48,8 @@ public final class MainWindow {
   private final ThreePanes panes;
   private final WindowHeader header;
   private final StatusBar status;
+  private final BannerBar banners;
+  private final SheetPane sheets;
   private final Commands commands;
   private final Messages messages;
   private final StackPane overlay = new StackPane();
@@ -87,7 +93,10 @@ public final class MainWindow {
         new VBox(
             MenuBars.of(commands, messages, systemMenu, scene),
             style == StageStyle.EXTENDED ? header.inTitleBar() : header));
-    root.setCenter(panes);
+    VBox.setVgrow(panes, Priority.ALWAYS);
+    banners = new BannerBar(messages);
+    sheets = new SheetPane(new VBox(banners, panes));
+    root.setCenter(sheets);
     root.setBottom(status);
     palette = new CommandPalette(messages, overlay);
     addOverlay();
@@ -204,6 +213,16 @@ public final class MainWindow {
     panes.setInspector(inspector);
   }
 
+  /** What the user must know, above the panes. */
+  public BannerBar banners() {
+    return banners;
+  }
+
+  /** What the user must answer, in front of the panes. */
+  public SheetPane sheets() {
+    return sheets;
+  }
+
   public void showStatus(WindowStatus value) {
     status.show(value);
   }
@@ -227,13 +246,18 @@ public final class MainWindow {
     commands.on(CommandId.FULL_SCREEN, () -> stage.setFullScreen(!stage.isFullScreen()));
     commands.on(CommandId.TOGGLE_SIDEBAR, panes::toggleSidebar);
     commands.on(CommandId.TOGGLE_INSPECTOR, panes::toggleInspector);
+    // A sheet keeps the keyboard until it is answered.
+    BooleanBinding noSheet = sheets.openProperty().not();
+    String sheetFirst = messages.text("palette.reason.sheet");
     commands.on(
         CommandId.SEARCH,
         () -> {
           header.search().requestFocus();
           header.search().selectAll();
-        });
-    commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()));
+        },
+        noSheet,
+        sheetFirst);
+    commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()), noSheet, sheetFirst);
   }
 
   // --- Search and palette ----------------------------------------------------

@@ -249,7 +249,7 @@ class MainWindowTest {
           items.stream().filter(item -> command.title().equals(item.getText())).toList();
       assertEquals(1, found.size(), command.id().action());
       assertEquals(command.disabled().get(), found.getFirst().isDisable(), command.id().action());
-      assertEquals(command.shortcut().orElseThrow(), found.getFirst().getAccelerator());
+      assertEquals(command.shortcut().orElse(null), found.getFirst().getAccelerator());
     }
     assertTrue(HeadlessFx.call(() -> window.commands().get(CommandId.CAPTURE).disabled().get()));
   }

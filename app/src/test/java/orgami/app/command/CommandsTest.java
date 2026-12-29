@@ -32,7 +32,12 @@ class CommandsTest {
     assertEquals(CommandId.values().length, commands.all().size());
     for (Command command : commands.all()) {
       assertTrue(command.disabled().get(), command.id().action());
-      assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());
+      if (command.id() == CommandId.MARK_DONE_STOP_REPEATING
+          || command.id() == CommandId.ADD_NOTE) {
+        assertEquals(Optional.empty(), command.shortcut());
+      } else {
+        assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());
+      }
       assertEquals(Optional.of(command.id()), CommandId.of(command.id().action()));
     }
   }

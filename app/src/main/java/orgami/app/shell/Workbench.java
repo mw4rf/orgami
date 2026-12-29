@@ -39,12 +39,15 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.views.DayView;
+import orgami.app.views.InspectorPane;
 import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
 import orgami.app.views.SearchPage;
 import orgami.app.work.Background;
+import orgami.app.write.DateEditor;
+import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -108,6 +111,7 @@ public final class Workbench {
   private final BooleanProperty searching = new SimpleBooleanProperty();
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
+  private final EntryActions actions;
 
   private SessionState state;
   private Place place = new Start();
@@ -132,16 +136,13 @@ public final class Workbench {
 
   private boolean sidebarReady;
 
-  /**
-   * @param handler receives what the user asks for an entry
-   */
+  /** Puts the session in the window, and makes the changes that the user asks for. */
   public Workbench(
       MainWindow window,
       Session session,
       Background background,
       Messages messages,
-      FolderChooser chooser,
-      RowIntent.Handler handler) {
+      FolderChooser chooser) {
     this.window = window;
     this.session = session;
     this.messages = messages;
@@ -149,6 +150,8 @@ public final class Workbench {
     this.state = session.stateProperty().get();
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
+    this.actions = new EntryActions(window, session.writer(), background, messages);
+    RowIntent.Handler handler = intent -> actions.handle(intent, shownList());
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
@@ -196,6 +199,37 @@ public final class Workbench {
           }
         });
 
+    selected.addListener((_, _, _) -> actions.inspect(selectedEntries(), state));
+    commands.on(
+        CommandId.MARK_DONE,
+        () -> shownList().toggleSelectedDone(),
+        actions
+            .available()
+            .and(
+                Bindings.createBooleanBinding(
+                    () -> selected.get().stream().anyMatch(entry -> entry.keyword().isPresent()),
+                    selected)),
+        messages.text("palette.reason.no-task"));
+    commands.on(
+        CommandId.MARK_DONE_STOP_REPEATING,
+        () -> actions.finishForGood(selected.get().getFirst()),
+        actions
+            .available()
+            .and(
+                Bindings.createBooleanBinding(
+                    () ->
+                        selected.get().size() == 1
+                            && EntryActions.repeats(selected.get().getFirst()),
+                    selected)),
+        messages.text("palette.reason.no-repeater"));
+    commands.on(
+        CommandId.ADD_NOTE,
+        () -> actions.addNote(selected.get().getFirst()),
+        actions
+            .available()
+            .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
+        messages.text("palette.reason.no-entry"));
+
     session.stateProperty().addListener((_, before, after) -> follow(before, after));
     follow(null, state);
   }
@@ -222,6 +256,17 @@ public final class Workbench {
    */
   public ReadOnlyObjectProperty<List<EntryInfo>> selectedEntriesProperty() {
     return selected.getReadOnlyProperty();
+  }
+
+  private List<SelectedEntry> selectedEntries() {
+    return selected.get().stream().map(SelectedEntry::new).toList();
+  }
+
+  /** The rows of the page in sight: those of the list unless a file or a search is shown. */
+  private AgendaListView shownList() {
+    return shown == outline.node()
+        ? outline.outline().list()
+        : shown == search.node() ? search.list() : list.list();
   }
 
   private void updateSelected() {
@@ -253,6 +298,15 @@ public final class Workbench {
     return failures > 0
         || Stream.of(list.list(), outline.outline().list(), search.list())
             .anyMatch(view -> view.statusProperty().get() == AgendaListView.Status.FAILED);
+  }
+
+  public InspectorPane inspector() {
+    return actions.inspector();
+  }
+
+  /** Sets what opens when the user wants to change a date; nothing does before. */
+  public void setDateEditor(DateEditor editor) {
+    actions.setDateEditor(editor);
   }
 
   // --- The state of the session ----------------------------------------------
@@ -301,7 +355,11 @@ public final class Workbench {
       sidebarSlot.cancel();
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
+    if (before == null || !before.problems().equals(after.problems())) {
+      actions.tellProblems(after, opening, () -> go(new Problems()));
+    }
     showPage();
+    actions.inspect(selectedEntries(), after);
     if (another) {
       focusContent();
     }

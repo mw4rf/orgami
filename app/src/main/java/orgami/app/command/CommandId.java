@@ -24,8 +24,10 @@ public enum CommandId {
 
   OPEN_IN_EDITOR("Cmd-E"),
   MARK_DONE("Cmd-Enter"),
+  MARK_DONE_STOP_REPEATING(""),
   SCHEDULE("Cmd-Shift-S"),
   DEADLINE("Cmd-Shift-D"),
+  ADD_NOTE(""),
   TAGS("Cmd-Shift-T"),
 
   SHOW_DAY("Cmd-1"),

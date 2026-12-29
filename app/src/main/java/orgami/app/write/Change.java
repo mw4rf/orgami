@@ -1,0 +1,131 @@
+package orgami.app.write;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import orgami.engine.operations.AddNote;
+import orgami.engine.operations.DeleteProperty;
+import orgami.engine.operations.EnsureId;
+import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.Operation;
+import orgami.engine.operations.PropertyHolder;
+import orgami.engine.operations.Repetition;
+import orgami.engine.operations.SetPriority;
+import orgami.engine.operations.SetProperty;
+import orgami.engine.operations.SetState;
+import orgami.engine.operations.SetTags;
+import orgami.engine.operations.SetTitle;
+
+/**
+ * What the user asks for an entry.
+ *
+ * @param operation makes the operation with what the user has answered; it is first asked with
+ *     {@link Answers#NONE}, and again after each question of the operation
+ */
+public record Change(SelectedEntry entry, Function<Answers, Operation> operation) {
+  /**
+   * What the user has answered so far.
+   *
+   * @param far whether an entry that repeats may go on over many repetitions
+   */
+  public record Answers(NoteInput note, boolean far) {
+    public static final Answers NONE = new Answers(new NoteInput.Unasked(), false);
+
+    Answers with(NoteInput given) {
+      return new Answers(given, far);
+    }
+
+    Answers goingFar() {
+      return new Answers(note, true);
+    }
+  }
+
+  public Change {
+    Objects.requireNonNull(entry);
+    Objects.requireNonNull(operation);
+  }
+
+  /** Makes a change with an operation that never asks anything. */
+  public static Change of(SelectedEntry entry, Operation operation) {
+    return new Change(entry, _ -> operation);
+  }
+
+  /**
+   * @param state the new keyword; empty for none
+   */
+  public static Change state(SelectedEntry entry, Optional<String> state) {
+    return new Change(
+        entry,
+        answers ->
+            new SetState(
+                state,
+                answers.note(),
+                answers.far() ? Repetition.CONTINUE_FAR : Repetition.CONTINUE));
+  }
+
+  /** Adds a note, which the user is asked for. */
+  public static Change note(SelectedEntry entry) {
+    return new Change(entry, answers -> new AddNote(answers.note()));
+  }
+
+  /** Gives a state to an entry, which does not repeat any more. */
+  public static Change lastState(SelectedEntry entry, Optional<String> state) {
+    return new Change(entry, answers -> new SetState(state, answers.note(), Repetition.END));
+  }
+
+  /**
+   * @param title as Org writes it
+   */
+  public static Change title(SelectedEntry entry, String title) {
+    return of(entry, new SetTitle(title));
+  }
+
+  /**
+   * @param priority a number of Org, as in {@code PriorityRange}; empty for none
+   */
+  public static Change priority(SelectedEntry entry, Optional<Integer> priority) {
+    return of(
+        entry,
+        new SetPriority(
+            priority
+                .<SetPriority.Choice>map(SetPriority.Choice.Value::new)
+                .orElseGet(SetPriority.Choice.None::new)));
+  }
+
+  /**
+   * @param tags all those of the entry itself, in order
+   */
+  public static Change tags(SelectedEntry entry, List<String> tags) {
+    return of(entry, new SetTags(tags));
+  }
+
+  /** Gives a property a value, whether the entry has it or not. */
+  public static Change property(SelectedEntry entry, String key, String value) {
+    return of(entry, new SetProperty(PropertyHolder.ENTRY, key, value));
+  }
+
+  /** Removes a property. */
+  public static Change withoutProperty(SelectedEntry entry, String key) {
+    return of(entry, new DeleteProperty(PropertyHolder.ENTRY, key));
+  }
+
+  /**
+   * Whether an operation gives, replaces or removes the identifier of its entry. It must then find
+   * the entry by its content, or the gate refuses it.
+   */
+  static boolean changesIdentifier(Operation operation) {
+    return switch (operation) {
+      case EnsureId _ -> true;
+      case SetProperty set -> isIdentifier(set.key());
+      case DeleteProperty delete -> isIdentifier(delete.key());
+      default -> false;
+    };
+  }
+
+  /** Org adds the value of {@code ID+} to that of {@code ID}. */
+  private static boolean isIdentifier(String key) {
+    String name = key.endsWith("+") ? key.substring(0, key.length() - 1) : key;
+    return name.equalsIgnoreCase("ID");
+  }
+}

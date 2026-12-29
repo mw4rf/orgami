@@ -1,13 +1,19 @@
 package orgami.app.session;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import orgami.engine.preferences.Preferences;
 import orgami.store.ChangeDetector;
+import orgami.store.EmacsPolicy;
+import orgami.store.WhenLocked;
+import orgami.store.WritePolicy;
 
 /**
  * What a {@link Session} takes from the machine. Everything that a test must be able to replace is
@@ -20,6 +26,7 @@ import orgami.store.ChangeDetector;
  * @param today asked again every minute, as the day may change while the application runs
  * @param loader runs the reading and the parsing; it must not use the JavaFX thread
  * @param timing how often to look for changes of other programs
+ * @param writing what writes need
  */
 public record Environment(
     Path dataDirectory,
@@ -27,7 +34,34 @@ public record Environment(
     Optional<Path> workspace,
     Supplier<LocalDate> today,
     Executor loader,
-    ChangeDetector.Timing timing) {
+    ChangeDetector.Timing timing,
+    Writing writing) {
+  /**
+   * What writes need.
+   *
+   * @param clock gives the time that changes record, in the time zone of the user
+   * @param policy makes, from the preferences, what may object to a write, such as an Emacs that
+   *     has the file open; asked again each time that a folder is opened
+   */
+  public record Writing(Clock clock, Function<Preferences, WritePolicy> policy) {
+    /** That of the application. */
+    public static final Writing DEFAULT =
+        new Writing(
+            Clock.systemDefaultZone(),
+            preferences ->
+                EmacsPolicy.of(
+                    switch (preferences.emacs().lockFiles()) {
+                      case WARN -> WhenLocked.WARN;
+                      case REFUSE -> WhenLocked.REFUSE;
+                      case IGNORE -> WhenLocked.IGNORE;
+                    }));
+
+    public Writing {
+      Objects.requireNonNull(clock);
+      Objects.requireNonNull(policy);
+    }
+  }
+
   public Environment {
     dataDirectory = dataDirectory.toAbsolutePath().normalize();
     home = home.toAbsolutePath().normalize();
@@ -35,6 +69,7 @@ public record Environment(
     Objects.requireNonNull(today);
     Objects.requireNonNull(loader);
     Objects.requireNonNull(timing);
+    Objects.requireNonNull(writing);
   }
 
   /** Returns the environment of the application. */
@@ -47,6 +82,7 @@ public record Environment(
         Executors.newFixedThreadPool(
             Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
-        ChangeDetector.Timing.DEFAULT);
+        ChangeDetector.Timing.DEFAULT,
+        Writing.DEFAULT);
   }
 }

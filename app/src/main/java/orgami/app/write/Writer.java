@@ -1,0 +1,580 @@
+package orgami.app.write;
+
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import orgami.app.write.Change.Answers;
+import orgami.app.write.Outcome.Blocked;
+import orgami.app.write.Outcome.Finished;
+import orgami.app.write.Outcome.GivenUp;
+import orgami.app.write.Outcome.Obstacle;
+import orgami.app.write.Outcome.Rehearsed;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.Operation;
+import orgami.engine.operations.Outcome.Question;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.SettingsReader;
+import orgami.engine.write.OperationRequests;
+import orgami.orgcore.text.Span;
+import orgami.store.FileSnapshot;
+import orgami.store.OrgText;
+import orgami.store.Refusal;
+import orgami.store.UndoToken;
+import orgami.store.WriteCoordinator;
+import orgami.store.WriteRequest;
+import orgami.store.WriteResult;
+import orgami.store.WriteResult.ReplacedNotConfirmed;
+import orgami.store.WriteResult.Written;
+
+/**
+ * The only way of the interface to the Org files. It carries what the user asks for to the {@link
+ * WriteCoordinator} of the session, and says what became of it; it never says what the files hold:
+ * the state of the session does. It keeps what can be undone.
+ *
+ * <p>For the JavaFX Application Thread, except the methods for the session, which belong to the
+ * thread of the session. There the changes are prepared, in the order in which they were asked for.
+ */
+public final class Writer {
+  private static final Logger LOG = System.getLogger(Writer.class.getName());
+
+  /** Older writes can still be undone from their backups. */
+  private static final int MAX_UNDO = 200;
+
+  /** The part of the session that writes needs. */
+  public interface Host {
+    /** Runs something on the thread of the session. */
+    void post(Runnable work);
+
+    /**
+     * Publishes the state with what was just written, before its result is told: the workspace
+     * gives its news later, on a thread of its own.
+     */
+    void catchUp();
+
+    /** Looks for changes in the files, after a write that did not take place. */
+    void rescan();
+  }
+
+  /** A write that can be undone, or an undo that can be redone. */
+  private record Step(String operation, UndoToken token) {}
+
+  /** The preferences that changes are made with. */
+  private record Target(Preferences preferences, OperationRequests requests) {}
+
+  /**
+   * What cannot be done before there is a coordinator.
+   *
+   * @param closed runs in its place if there will be none
+   */
+  private record Waiting(Consumer<WriteCoordinator> work, Runnable closed) {}
+
+  /** Changes that were asked for together. */
+  private static final class Batch {
+    private final Deque<Change> changes = new ArrayDeque<>();
+    private final Target target;
+    private final int history;
+    private final Consumer<List<Outcome>> done;
+    private final List<Outcome> outcomes = new ArrayList<>();
+
+    Batch(List<Change> changes, Target target, int history, Consumer<List<Outcome>> done) {
+      this.changes.addAll(changes);
+      this.target = target;
+      this.history = history;
+      this.done = done;
+    }
+  }
+
+  private final Host host;
+  private final ReadOnlyObjectWrapper<Optional<String>> undoable =
+      new ReadOnlyObjectWrapper<>(this, "undoable", Optional.empty());
+  private final ReadOnlyObjectWrapper<Optional<String>> redoable =
+      new ReadOnlyObjectWrapper<>(this, "redoable", Optional.empty());
+
+  // For the JavaFX Application Thread.
+  private Prompt prompt =
+      new Prompt() {
+        @Override
+        public void askNote(
+            Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
+          answer.accept(Optional.empty());
+        }
+
+        @Override
+        public void confirm(Question question, SelectedEntry entry, Consumer<Boolean> answer) {
+          answer.accept(false);
+        }
+      };
+  private Consumer<Outcome> listener = _ -> {};
+
+  // For the thread of the session.
+  private Optional<Target> target = Optional.empty();
+  private Optional<Obstacle> obstacle = Optional.empty();
+  private Optional<WriteCoordinator> coordinator = Optional.empty();
+  private final List<Waiting> waiting = new ArrayList<>();
+  private final Deque<Step> undo = new ArrayDeque<>();
+  private final Deque<Step> redo = new ArrayDeque<>();
+
+  /** Counts the folders: a write in one is no step of the next. */
+  private int history;
+
+  /** How many batches, undos and redos are on their way. */
+  private int running;
+
+  /** Undos and redos that wait: which write they are about is not known before the others end. */
+  private final Deque<Runnable> afterwards = new ArrayDeque<>();
+
+  public Writer(Host host) {
+    this.host = host;
+  }
+
+  // --- For the interface -----------------------------------------------------
+
+  /** Sets what asks the user what a change must know. */
+  public void setPrompt(Prompt prompt) {
+    this.prompt = prompt;
+  }
+
+  /** Sets what tells the user what became of each change, undo and redo. */
+  public void setOnOutcome(Consumer<Outcome> listener) {
+    this.listener = listener;
+  }
+
+  /** The name of the operation that {@link #undo} would undo; empty if there is none. */
+  public ReadOnlyObjectProperty<Optional<String>> undoableProperty() {
+    return undoable.getReadOnlyProperty();
+  }
+
+  /** The name of the operation that {@link #redo} would make again; empty if there is none. */
+  public ReadOnlyObjectProperty<Optional<String>> redoableProperty() {
+    return redoable.getReadOnlyProperty();
+  }
+
+  /** Makes a change. */
+  public void submit(Change change, Consumer<Outcome> done) {
+    submit(List.of(change), outcomes -> done.accept(outcomes.getLast()));
+  }
+
+  /**
+   * Makes changes one after the other, one write for each. The first one that is not made ends it,
+   * unless the user has only said no for its entry.
+   *
+   * @param done receives what became of those that were tried
+   */
+  public void submit(List<Change> changes, Consumer<List<Outcome>> done) {
+    if (changes.isEmpty()) {
+      done.accept(List.of());
+      return;
+    }
+    List<Change> ordered = inTextOrder(changes);
+    host.post(() -> {
+      if (target.isEmpty()) {
+        Outcome closed = new Blocked(changes.getFirst().entry().path(), Obstacle.CLOSED);
+        tell(closed);
+        Platform.runLater(() -> done.accept(List.of(closed)));
+        return;
+      }
+      running++;
+      next(new Batch(ordered, target.get(), history, done));
+    });
+  }
+
+  /** Writes what the policy has refused, once the user has decided so. */
+  public void submitOverriding(Finished refused) {
+    WriteRequest request = refused.overriding().orElseThrow();
+    host.post(() -> {
+      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      if (blocked.isPresent()) {
+        tell(new Blocked(refused.file(), blocked.get()));
+        return;
+      }
+      int asked = history;
+      running++;
+      whenOpen(
+          open ->
+              open.submit(request)
+                  .thenAccept(result ->
+                      host.post(() -> {
+                        record(refused.operation(), result, asked);
+                        tell(Finished.of(refused.operation(), refused.file(), result, request));
+                        ended();
+                      })),
+          () -> {
+            tell(new Blocked(refused.file(), Obstacle.CLOSED));
+            ended();
+          });
+    });
+  }
+
+  /** Undoes the last write. */
+  public void undo() {
+    host.post(() -> whenIdle(() -> back(undo, redo)));
+  }
+
+  /** Makes again what was undone last. */
+  public void redo() {
+    host.post(() -> whenIdle(() -> back(redo, undo)));
+  }
+
+  /**
+   * The changes of a file, in the order of its text: a change of an entry may rewrite the
+   * statistics cookie in the title of those above it, which would then not be found.
+   */
+  private static List<Change> inTextOrder(List<Change> changes) {
+    List<Path> files = changes.stream().map(change -> change.entry().path()).distinct().toList();
+    return changes.stream()
+        .sorted(
+            Comparator.<Change>comparingInt(change -> files.indexOf(change.entry().path()))
+                .thenComparingInt(change -> change.entry().info().entry().span().start()))
+        .toList();
+  }
+
+  // --- For the session, on its thread ----------------------------------------
+
+  /**
+   * Accepts changes from now on; they wait for {@link #open}. What came before is refused.
+   *
+   * @param obstacle why nothing may be written, if so; {@link #open} is then not called
+   */
+  public void prepare(
+      Preferences preferences, OperationRequests requests, Optional<Obstacle> obstacle) {
+    close();
+    target = Optional.of(new Target(preferences, requests));
+    this.obstacle = obstacle;
+  }
+
+  /** Says that nothing may be written from now on, or that this is over. */
+  public void obstruct(Optional<Obstacle> obstacle) {
+    this.obstacle = obstacle;
+  }
+
+  /** Gives the coordinator that writes. */
+  public void open(WriteCoordinator opened) {
+    coordinator = Optional.of(opened);
+    List<Waiting> ready = List.copyOf(waiting);
+    waiting.clear();
+    ready.forEach(one -> one.work().accept(opened));
+  }
+
+  /**
+   * Refuses everything, until the next {@link #prepare}. What was written can still be undone then,
+   * as the journal is the same.
+   */
+  public void close() {
+    target = Optional.empty();
+    coordinator = Optional.empty();
+    List<Waiting> left = List.copyOf(waiting);
+    waiting.clear();
+    left.forEach(one -> one.closed().run());
+  }
+
+  /** Forgets what can be undone: other folders are opened. */
+  public void forgetSteps() {
+    history++;
+    undo.clear();
+    redo.clear();
+    showSteps();
+  }
+
+  private void whenOpen(Consumer<WriteCoordinator> work, Runnable closed) {
+    if (coordinator.isPresent()) {
+      work.accept(coordinator.get());
+    } else {
+      waiting.add(new Waiting(work, closed));
+    }
+  }
+
+  private void whenIdle(Runnable work) {
+    if (running == 0) {
+      work.run();
+    } else {
+      afterwards.add(work);
+    }
+  }
+
+  private void ended() {
+    running--;
+    while (running == 0 && !afterwards.isEmpty()) {
+      afterwards.poll().run();
+    }
+  }
+
+  private void next(Batch batch) {
+    Change change = batch.changes.poll();
+    if (change == null) {
+      Platform.runLater(() -> batch.done.accept(List.copyOf(batch.outcomes)));
+      ended();
+      return;
+    }
+    prepare(batch, change, Answers.NONE);
+  }
+
+  /** Asks what the operation wants to know, one question after the other, then submits it. */
+  private void prepare(Batch batch, Change change, Answers answers) {
+    if (isBlocked(batch, change.entry().path())) {
+      return;
+    }
+    try {
+      Operation operation = change.operation().apply(answers);
+      Optional<Question> question =
+          batch
+              .target
+              .requests()
+              .question(operation, change.entry().file(), change.entry().place());
+      if (question.isEmpty()) {
+        send(batch, change, operation);
+      } else {
+        Platform.runLater(() -> ask(batch, change, answers, question.get()));
+      }
+    } catch (RuntimeException e) {
+      finish(batch, defect(change, e));
+    }
+  }
+
+  private void ask(Batch batch, Change change, Answers answers, Question question) {
+    switch (question) {
+      case MANY_REPETITIONS ->
+          prompt.confirm(
+              question,
+              change.entry(),
+              yes ->
+                  host.post(() -> {
+                    if (yes) {
+                      prepare(batch, change, answers.goingFar());
+                    } else {
+                      finish(batch, new GivenUp(true));
+                    }
+                  }));
+      case NOTE, STATE_NOTE, CLOSING_NOTE, SCHEDULE_NOTE, DEADLINE_NOTE, REFILE_NOTE ->
+          prompt.askNote(
+              question,
+              change.entry(),
+              note ->
+                  host.post(() -> {
+                    if (note.isPresent()) {
+                      send(batch, change, change.operation().apply(answers.with(note.get())));
+                    } else {
+                      finish(batch, new GivenUp(false));
+                    }
+                  }));
+    }
+  }
+
+  /** Ends a batch that cannot go on: the user may have taken long to answer a question. */
+  private boolean isBlocked(Batch batch, Path file) {
+    Optional<Obstacle> blocked =
+        target.filter(now -> now == batch.target).isEmpty()
+            ? Optional.of(Obstacle.CLOSED)
+            : obstacle;
+    blocked.ifPresent(reason -> finish(batch, new Blocked(file, reason)));
+    return blocked.isPresent();
+  }
+
+  private void send(Batch batch, Change change, Operation operation) {
+    Path file = change.entry().path();
+    if (isBlocked(batch, file)) {
+      return;
+    }
+    WriteRequest request;
+    try {
+      request =
+          batch
+              .target
+              .requests()
+              .onEntry(
+                  operation, file, change.entry().reference(Change.changesIdentifier(operation)));
+    } catch (RuntimeException e) {
+      finish(batch, defect(change, e));
+      return;
+    }
+    Runnable closed = () -> finish(batch, new Blocked(file, Obstacle.CLOSED));
+    if (batch.target.preferences().safety().dryRun()) {
+      whenOpen(
+          open ->
+              open.dryRun(request)
+                  .thenAccept(preview ->
+                      host.post(
+                          () -> finish(batch, new Rehearsed(operation.name(), file, preview)))),
+          closed);
+      return;
+    }
+    whenOpen(
+        open ->
+            open.submit(request)
+                .thenAccept(result ->
+                    host.post(() -> {
+                      record(operation.name(), result, batch.history);
+                      if (result instanceof Written written) {
+                        follow(batch, written.snapshot());
+                      }
+                      finish(batch, Finished.of(operation.name(), file, result, request));
+                    })),
+        closed);
+  }
+
+  /** The message of an exception may hold a text of a file. */
+  private static Outcome defect(Change change, RuntimeException e) {
+    LOG.log(Level.ERROR, "A change could not be prepared: {0}", e.getClass().getName());
+    return new Finished(
+        "",
+        change.entry().path(),
+        new WriteResult.Refused(List.of(new Refusal.Defect(e.getClass().getName()))),
+        Optional.empty());
+  }
+
+  private void finish(Batch batch, Outcome outcome) {
+    batch.outcomes.add(outcome);
+    if (!outcome.goesOn()) {
+      batch.changes.clear();
+    }
+    tell(outcome);
+    next(batch);
+  }
+
+  private void tell(Outcome outcome) {
+    if (outcome instanceof Finished finished) {
+      host.catchUp();
+      if (!finished.goesOn()) {
+        host.rescan();
+      }
+    }
+    Platform.runLater(() -> listener.accept(outcome));
+  }
+
+  /**
+   * Looks for the other entries of a batch in the file that was just written: the write may have
+   * changed what designates them, such as a statistics cookie in the title of their parent. An
+   * entry whose own text is not what was selected stays as it was, and is refused if the store does
+   * not find it.
+   */
+  private static void follow(Batch batch, FileSnapshot written) {
+    if (batch.changes.stream().noneMatch(change -> change.entry().path().equals(written.path()))
+        || !(written.content() instanceof OrgText text)) {
+      return;
+    }
+    OrgFile file =
+        new OrgFile(
+            written.path(),
+            text.document(),
+            new SettingsReader(batch.target.preferences()).settings(text.document()));
+    List<EntryInfo> now = FileOutline.of(file).entries();
+    List<Change> changes = List.copyOf(batch.changes);
+    batch.changes.clear();
+    for (Change change : changes) {
+      SelectedEntry entry = change.entry();
+      int index = entry.path().equals(written.path()) ? entry.index() : now.size();
+      boolean same = index < now.size() && ownText(now.get(index)).equals(ownText(entry.info()));
+      batch.changes.add(
+          same ? new Change(new SelectedEntry(now.get(index)), change.operation()) : change);
+    }
+  }
+
+  private static String ownText(EntryInfo entry) {
+    Span span = entry.entry().ownSpan();
+    return entry.file().document().source().text(span);
+  }
+
+  // --- Undo ------------------------------------------------------------------
+
+  /** Remembers a write, which is not one of an undo. */
+  private void record(String operation, WriteResult result, int asked) {
+    token(result)
+        .filter(_ -> asked == history)
+        .ifPresent(token -> {
+          push(undo, new Step(operation, token));
+          redo.clear();
+          showSteps();
+        });
+  }
+
+  private static Optional<UndoToken> token(WriteResult result) {
+    return switch (result) {
+      case Written written -> Optional.of(written.undo());
+      case ReplacedNotConfirmed open when open.holds() == WriteResult.Holds.NEW_CONTENT ->
+          Optional.of(open.undo());
+      default -> Optional.empty();
+    };
+  }
+
+  private static void push(Deque<Step> steps, Step step) {
+    steps.push(step);
+    if (steps.size() > MAX_UNDO) {
+      steps.removeLast();
+    }
+  }
+
+  private void back(Deque<Step> from, Deque<Step> to) {
+    Step step = from.peek();
+    if (step == null || target.isEmpty()) {
+      return;
+    }
+    Path file = step.token().file();
+    Optional<Obstacle> blocked =
+        target.get().preferences().safety().dryRun() ? Optional.of(Obstacle.DRY_RUN) : obstacle;
+    if (blocked.isPresent()) {
+      tell(new Blocked(file, blocked.get()));
+      return;
+    }
+    int asked = history;
+    running++;
+    from.pop();
+    showSteps();
+    whenOpen(
+        open ->
+            open.undo(step.token())
+                .thenAccept(ended ->
+                    host.post(() -> {
+                      if (asked == history) {
+                        token(ended)
+                            .ifPresent(token -> push(to, new Step(step.operation(), token)));
+                        if (mayPass(ended)) {
+                          push(from, step);
+                        }
+                        showSteps();
+                      }
+                      tell(new Finished("undo", file, ended, Optional.empty()));
+                      ended();
+                    })),
+        () -> {
+          push(from, step);
+          showSteps();
+          tell(new Blocked(file, Obstacle.CLOSED));
+          ended();
+        });
+  }
+
+  /** Whether the same undo may succeed later. */
+  private static boolean mayPass(WriteResult result) {
+    return switch (result) {
+      case WriteResult.RecoveryPending _ -> true;
+      case WriteResult.Refused(List<Refusal> reasons) ->
+          reasons.stream()
+              .allMatch(reason ->
+                  reason instanceof Refusal.ByPolicy
+                      || reason instanceof Refusal.WriteFailed
+                      || reason == Refusal.Plain.FILE_KEEPS_CHANGING);
+      default -> false;
+    };
+  }
+
+  private void showSteps() {
+    Optional<String> toUndo = Optional.ofNullable(undo.peek()).map(Step::operation);
+    Optional<String> toRedo = Optional.ofNullable(redo.peek()).map(Step::operation);
+    Platform.runLater(() -> {
+      undoable.set(toUndo);
+      redoable.set(toRedo);
+    });
+  }
+}
