@@ -257,6 +257,63 @@ class RefusalFollowerTest {
     awaitAbouts();
   }
 
+  // --- Refusals of a file ----------------------------------------------------
+
+  /** Has the undo of a change of A refused: an undo is for a file, and for no entry of it. */
+  private void refuseAnUndo() {
+    open(TWO);
+    locked = false;
+    markDone("A");
+    at.awaitFile(TWO.replace("TODO A", "DONE A"));
+    locked = true;
+    at.run(CommandId.UNDO);
+    awaitTitles("a.org was not changed");
+    assertEquals(List.of(""), abouts());
+    at.assertFile(TWO.replace("TODO A", "DONE A"));
+  }
+
+  private void awaitTitles(String... titles) {
+    HeadlessFx.waitUntil(
+        "banners " + List.of(titles),
+        () ->
+            at.window.banners().banners().stream()
+                .map(Banner::title)
+                .toList()
+                .equals(List.of(titles)));
+    HeadlessFx.awaitLayout(at.scene);
+  }
+
+  @Test
+  void theRefusalOfAnUndoGoesOnceItIsMade() {
+    refuseAnUndo();
+    locked = false;
+    at.run(CommandId.UNDO);
+    awaitTitles();
+    at.assertFile(TWO);
+  }
+
+  @Test
+  void anUndoInAnotherFileLeavesTheRefusalOfOne() {
+    Path other = files.write("b.org", "* TODO Other\n");
+    refuseAnUndo();
+    markDone("Other");
+    HeadlessFx.waitUntil("made", () -> files.read(other).equals("* DONE Other\n"));
+    at.run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> files.read(other).equals("* TODO Other\n"));
+    // What became of the undo is told before the next one is made.
+    at.run(CommandId.REDO);
+    HeadlessFx.waitUntil("made again", () -> files.read(other).equals("* DONE Other\n"));
+    HeadlessFx.awaitLayout(at.scene);
+    awaitTitles("a.org was not changed");
+
+    at.run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone again", () -> files.read(other).equals("* TODO Other\n"));
+    locked = false;
+    at.run(CommandId.UNDO);
+    awaitTitles();
+    at.assertFile(TWO);
+  }
+
   // --- Entries that go away --------------------------------------------------
 
   @Test
