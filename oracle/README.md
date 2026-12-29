@@ -351,8 +351,7 @@ In Java, `AgendaRun.all()` gives the runs, `entriesDump()` an `EntriesDump` and 
 
 The settings of `plan/CONFIG.md` that only matter here are translated by
 `orgami-oracle-agenda-settings` (`lisp/orgami-oracle-agenda.el`), so that the operations family is
-not affected. `agenda.skip_timestamp_if_done` is known to the oracle only: `plan/CONFIG.md` §7 has no
-such key yet.
+not affected.
 
 ### Format of the entries
 
