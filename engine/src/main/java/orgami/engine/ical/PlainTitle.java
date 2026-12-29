@@ -21,7 +21,7 @@ import orgami.orgcore.text.Span;
  * are dates of events, and so are priority and statistics cookies and footnotes. Inactive
  * timestamps, macros and entities stay as written.
  */
-final class PlainTitle {
+public final class PlainTitle {
   /** Deeper objects are kept as written. */
   private static final int MAX_DEPTH = 8;
 
@@ -35,7 +35,7 @@ final class PlainTitle {
   }
 
   /** Returns the title, empty if nothing remains of it. */
-  static String of(EntryInfo entry) {
+  public static String of(EntryInfo entry) {
     Optional<Span> title = entry.entry().headline().title();
     if (title.isEmpty()) {
       return "";
