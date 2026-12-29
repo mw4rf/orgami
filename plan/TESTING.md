@@ -218,9 +218,12 @@ beyond a stated tolerance fails the milestone review. Budgets: `ARCHITECTURE.md`
 
 ## 10. Corpus tool on real data
 
-`./og corpus <dir>` opens every Org file read-only and reports: number of files, lines and
-entries; round-trip and tiling failures (path and offset); read-only reasons; diagnostics by
-kind with counts; settings found in files. It never prints file content and never writes.
+`./og corpus <dir> [--keywords …] [--preferences <file.toml>] [--today YYYY-MM-DD]` opens
+every Org file read-only and reports: files, lines and entries; round-trip and tiling
+failures (path and offset); files that would be read-only; settings, keywords, tags,
+categories, priorities, repeaters and diagnostics as counts; occurrences in the 7 and 30
+days from `--today`. Only names that the preferences or Org declare are printed; the others
+are counted. It never prints file content and never writes.
 The owner runs it on the real directory at M1, M3, M4 and before release
 (`SAFETY.md` §12).
 

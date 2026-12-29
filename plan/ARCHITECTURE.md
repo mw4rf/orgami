@@ -174,7 +174,7 @@ machine:
 | Operation | Budget |
 |---|---|
 | Parse a 2,000-line file | under 10 ms once the code is compiled (M1-T10: 0.6 to 1.0 ms on a loaded M4 Pro; about 9 ns of CPU and 17 bytes allocated per byte of text, linear from 2,000 to 200,000 lines); the first parse of a process takes 26 to 82 ms |
-| Load a workspace of 200 files, 200,000 lines | under 1.5 s, off the UI thread |
+| Load a workspace of 200 files, 200,000 lines | under 1.5 s, off the UI thread. **Not met cold** at M2-T12 (`:engine:bench`, busy machine, bytes in memory, one thread, down to the view Today): 1.0 s once compiled, 2.4 s cold at best, most of it JIT compilation. Next: diagnostics and agenda dates per file in parallel, diagnostics after the first screen. To measure again on a quiet machine. |
 | Structured write, end to end | under 50 ms excluding durability flush |
 | Frame time while scrolling lists and calendar | 16 ms |
 

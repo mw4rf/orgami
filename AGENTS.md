@@ -116,7 +116,7 @@ Open questions / proposed plan edits
   | `./og package` | app image, AOT cache training, installer (PACKAGING.md) |
   | `./og package link` | link the app image without starting it (the only packaging command for agents) |
   | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
-  | `./og corpus <dir> [--keywords 'A,B\|C,D']` | read-only integrity report on a directory of Org files; counts only, never content |
+  | `./og corpus <dir> [--keywords 'A,B\|C,D'] [--preferences file.toml] [--today YYYY-MM-DD]` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
   | `./og format` | apply the formatter to all Java sources |
   | `./og hooks install` | install the pre-push hook, once per clone |
 

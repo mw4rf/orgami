@@ -175,7 +175,7 @@ duration and `LAST_REPEAT` a date without declaration.
 
 ```toml
 [agenda]
-deadline_warning_days = 14          # org-deadline-warning-days; 0 or less replaces every cookie by its absolute value
+deadline_warning_days = 14          # org-deadline-warning-days; 0 disables warnings, cookies included; -5 means 5 days for every deadline, whatever its cookie
 skip_scheduled_if_done = false      # org-agenda-skip-scheduled-if-done
 skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
 skip_timestamp_if_done = false      # org-agenda-skip-timestamp-if-done
@@ -184,6 +184,7 @@ default_span = "week"               # org-agenda-span
 day_start_hour = 7
 day_end_hour = 20
 default_event_minutes = 60          # displayed length of a time without range
+log_mode = []                       # org-agenda-log-mode-items: "closed", "clock", "state"; [] = off
 ```
 
 A **view** is the equivalent of an entry of `org-agenda-custom-commands`: a named page made
@@ -199,7 +200,7 @@ key = "r"
   [[view.block]]
   title = "Waiting"
   query = "todo:WAIT"
-  group_by = "category"             # day | category | keyword | tag | parent | file | none
+  group_by = "category"             # day | month | category | keyword | tag | parent | file | none | property:KEY
   sort = ["priority", "scheduled"]
   columns = ["Effort"]              # typed properties shown as columns
 
@@ -374,12 +375,14 @@ told so by the documentation, not surprised by the files.
 | Diagnostic | Trigger |
 |---|---|
 | Probable undeclared keyword | First word of a headline in capitals, at least three letters, repeated in the workspace, not a keyword. An acronym that starts several headings is reported too (three in the demo file): the diagnostic is information only, and `not_keywords` dismisses a word |
-| Unknown tag | Tag absent from the persistent list and from `#+TAGS:`; nothing is reported when no tag list exists at all, and `ARCHIVE` is exempt |
+| Unknown tag | Tag of a headline or of `#+FILETAGS:` absent from the persistent list and from `#+TAGS:`; nothing is reported when no tag list exists at all, and `ARCHIVE` is exempt |
 | Setup file ignored | A `#+SETUPFILE:` line (`ORG-FORMAT.md` §7) |
 | Invalid typed property | Value not matching its declared type |
 | Duplicate ID | Same `:ID:` on two entries, or on an entry and a file |
-| Day name mismatch | Day abbreviation that is not the configured locale's name for that date (information only) |
-| Planning-shaped line in body | `ORG-FORMAT.md` §3 |
+| Day name mismatch | Day abbreviation that is not the configured locale's name for that date, keyword lines included (information only) |
+| Planning-shaped line in body | `ORG-FORMAT.md` §3, in any letter case |
+| Planning word not in capitals | A date of a planning line whose word, or the first word of the line, is not in capitals: Emacs's agenda does not show it, its commands read it |
+| Priority not in capitals | A cookie such as `[#a]`: Emacs's agenda sorts the entry as if it had none |
 | Unknown preference key | Key not recognised by this version |
 
 ```toml
