@@ -13,7 +13,7 @@ public record DateMark(Kind kind, Tone tone, String text, String description) {
     DEADLINE,
     /** When the entry was closed. */
     CLOSED,
-    /** A plain timestamp, a day of a range. */
+    /** A plain timestamp, a day of a range, a clocked time, a change of state. */
     OTHER
   }
 

@@ -1,9 +1,10 @@
 package orgami.app.shell;
 
 /** What the status bar says. A value. */
-public record WindowStatus(Workspace workspace, Safety safety) {
+public record WindowStatus(Workspace workspace, Safety safety, Settings settings) {
   /** Before a workspace is chosen. */
-  public static final WindowStatus START = new WindowStatus(new NoWorkspace(), Safety.NORMAL);
+  public static final WindowStatus START =
+      new WindowStatus(new NoWorkspace(), Safety.NORMAL, Settings.GOOD);
 
   /** The state of the workspace. */
   public sealed interface Workspace {}
@@ -19,6 +20,16 @@ public record WindowStatus(Workspace workspace, Safety safety) {
    * @param diagnostics how many findings there are
    */
   public record Loaded(int files, int entries, int diagnostics) implements Workspace {}
+
+  /**
+   * What the user should know about the preferences.
+   *
+   * @param errors if there are some, the file is not used
+   * @param restart whether something of them applies at the next start only
+   */
+  public record Settings(int errors, int warnings, boolean restart) {
+    public static final Settings GOOD = new Settings(0, 0, false);
+  }
 
   /** Whether edits reach the files. */
   public enum Safety {

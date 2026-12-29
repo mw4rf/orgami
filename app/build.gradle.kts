@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import java.time.Duration
 
 plugins {
@@ -148,5 +149,91 @@ application {
     // JavaFX loads its native libraries itself; without this the JDK prints a warning.
     applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
+
+/**
+ * Runs the real `Main` in a JVM of its own, on the headless platform and on copies of examples, until
+ * its first page is shown. What it needs to stay off the screen and away from the files of the user
+ * is fixed here, and `Main` refuses to run this check without the headless platform.
+ */
+abstract class StartCheck : JavaExec() {
+    @get:Inject abstract val fileSystem: FileSystemOperations
+
+    /** Copied to the data directory of the application. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val data: ConfigurableFileCollection
+
+    /** Copied to the folder that is opened; no folder is opened if there are none. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val orgFiles: ConfigurableFileCollection
+
+    /** What the line of the report must match. */
+    @get:Input abstract val report: Property<String>
+
+    @get:OutputDirectory abstract val area: DirectoryProperty
+
+    override fun exec() {
+        val root = area.get().asFile
+        fileSystem.delete { delete(root) }
+        val dataDir = root.resolve("data")
+        val workspace = root.resolve("workspace")
+        val home = root.resolve("home")
+        listOf(dataDir, workspace, home).forEach { it.mkdirs() }
+        fileSystem.copy { from(data); into(dataDir) }
+        fileSystem.copy { from(orgFiles); into(workspace) }
+
+        systemProperty("glass.platform", "headless")
+        // The hardware pipelines do not work with the headless platform (JDK-8382148).
+        systemProperty("prism.order", "sw")
+        systemProperty("user.home", home.path)
+        systemProperty("orgami.data", dataDir.path)
+        if (!orgFiles.isEmpty) {
+            systemProperty("orgami.workspace", workspace.path)
+        }
+        setArgs(listOf("--smoke"))
+        val output = ByteArrayOutputStream()
+        standardOutput = output
+        super.exec()
+
+        val text = output.toString(Charsets.UTF_8).trim()
+        if (!Regex(report.get()).matches(text)) {
+            throw GradleException("Unexpected report of the start: $text")
+        }
+        if (!dataDir.resolve("state.toml").isFile) {
+            throw GradleException("The start left no state.toml in $dataDir")
+        }
+        // JavaFX unpacks its native libraries there.
+        val touched = home.list().orEmpty().filter { it != ".openjfx" }
+        if (touched.isNotEmpty()) {
+            throw GradleException("The start wrote in the home directory: $touched")
+        }
+        logger.quiet(text)
+    }
+}
+
+fun registerStartCheck(name: String, about: String, configure: StartCheck.() -> Unit) =
+    tasks.register<StartCheck>(name) {
+        group = "verification"
+        description = about
+        // Modules on the module path, as in the application image.
+        classpath = files(tasks.jar, configurations.runtimeClasspath)
+        mainModule = "orgami.app"
+        mainClass = "orgami.app.shell.Main"
+        jvmArgs("--enable-native-access=javafx.graphics")
+        area = layout.buildDirectory.dir(name)
+        timeout = Duration.ofMinutes(5)
+        configure()
+    }
+
+val examples = rootProject.layout.projectDirectory.dir("plan/examples")
+val checkStart = registerStartCheck("checkStart", "Starts the application on the example files.") {
+    data.from(examples.file("preferences.toml"))
+    orgFiles.from(examples.file("demo.org"))
+    report = "smoke: phase=Ready files=1 entries=[1-9][0-9]* rows=[0-9]+ problems=[0-9]+"
+}
+val checkFirstLaunch =
+    registerStartCheck("checkFirstLaunch", "Starts the application where it never ran.") {
+        report = "smoke: phase=NoWorkspace files=0 entries=0 rows=0 problems=0"
+    }
+tasks.check { dependsOn(checkStart, checkFirstLaunch) }
 
 apply(from = "packaging/packaging.gradle.kts")

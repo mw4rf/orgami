@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
@@ -156,6 +157,46 @@ class MainWindowTest {
   }
 
   @Test
+  void theStateIsToldAfterEachChangeAndRestored() {
+    show();
+    List<WindowState> told = new ArrayList<>();
+    HeadlessFx.run(() -> {
+      window.onStateChange(told::add);
+      stage.setX(40);
+      stage.setY(60);
+      stage.setWidth(900);
+    });
+    HeadlessFx.run(() -> window.commands().get(CommandId.TOGGLE_SIDEBAR).run());
+    HeadlessFx.awaitLayout(scene);
+    WindowState last = HeadlessFx.call(told::getLast);
+    assertEquals(HeadlessFx.call(window::state), last);
+    assertEquals(Optional.of(new WindowState.Position(40, 60)), last.position());
+    assertEquals(900, last.width());
+
+    // The size of the full screen is not that of the window.
+    HeadlessFx.run(() -> stage.setFullScreen(true));
+    HeadlessFx.awaitLayout(scene);
+    WindowState full = HeadlessFx.call(window::state);
+    assertTrue(full.fullScreen());
+    assertEquals(900, full.width());
+    assertEquals(last.position(), full.position());
+    HeadlessFx.run(stage::hide);
+
+    // Not shown by the helper of the tests, which puts every window in the corner.
+    MainWindow next =
+        HeadlessFx.call(() ->
+            new MainWindow(
+                StageStyle.EXTENDED,
+                () -> false,
+                InterfacePreferences.DEFAULTS,
+                Messages.load(Language.ENGLISH),
+                new Commands(Messages.load(Language.ENGLISH), Map.of()),
+                last));
+    assertEquals(40, HeadlessFx.call(next.stage()::getX));
+    assertEquals(60, HeadlessFx.call(next.stage()::getY));
+  }
+
+  @Test
   void aNarrowWindowKeepsItsContentAndItsControls() {
     show(Messages.load(Language.FRENCH), WindowState.DEFAULT, WindowState.MIN_WIDTH, 420);
 
@@ -221,7 +262,10 @@ class MainWindowTest {
     show(new Messages(Language.ENGLISH, key -> "[" + key + "]"), WindowState.DEFAULT, 1000, 700);
     HeadlessFx.run(() -> {
       window.showStatus(
-          new WindowStatus(new WindowStatus.Loaded(3, 2, 1), WindowStatus.Safety.ATTENTION));
+          new WindowStatus(
+              new WindowStatus.Loaded(3, 2, 1),
+              WindowStatus.Safety.ATTENTION,
+              WindowStatus.Settings.GOOD));
     });
     HeadlessFx.awaitLayout(scene);
 

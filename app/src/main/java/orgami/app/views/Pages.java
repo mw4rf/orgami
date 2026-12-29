@@ -20,6 +20,7 @@ import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.preferences.PreferenceProblem;
+import orgami.engine.preferences.Preferences;
 import orgami.store.FileSnapshot;
 import orgami.store.ReadOnlyReason;
 import orgami.store.ScanProblem;
@@ -112,27 +113,15 @@ public final class Pages {
       section(
           page,
           messages.text("problems.preferences.title"),
-          messages.text("problems.preferences.text"));
-      List<PreferenceProblem> errors =
-          state.preferenceProblems().stream()
-              .filter(problem -> problem.severity() == PreferenceProblem.Severity.ERROR)
-              .toList();
-      errors.stream()
-          .limit(ERRORS)
-          .forEach(error ->
-              page.getChildren()
-                  .add(
-                      text(
-                          messages.text(
-                              "problems.preferences.error",
-                              error.line(),
-                              error.column(),
-                              error.message()),
-                          "page-detail")));
-      if (errors.size() > ERRORS) {
-        page.getChildren()
-            .add(text(messages.count("problems.more", errors.size() - ERRORS), "page-detail"));
-      }
+          messages.text(
+              state.preferences().equals(Preferences.DEFAULTS)
+                  ? "problems.preferences.text"
+                  : "problems.preferences.kept"));
+      list(page, state, PreferenceProblem.Severity.ERROR);
+    } else if (!state.preferenceProblems().isEmpty()) {
+      section(
+          page, messages.text("problems.warnings.title"), messages.text("problems.warnings.text"));
+      list(page, state, PreferenceProblem.Severity.WARNING);
     }
     for (SessionProblem problem : state.problems()) {
       String key = "session.problem." + problem.kind().key();
@@ -154,6 +143,31 @@ public final class Pages {
       buttons.add(button("problems.continue", proceed));
     }
     return scrolled(page, buttons);
+  }
+
+  private void list(VBox page, SessionState state, PreferenceProblem.Severity severity) {
+    List<PreferenceProblem> found =
+        state.preferenceProblems().stream()
+            .filter(problem -> problem.severity() == severity)
+            .toList();
+    found.stream()
+        .limit(ERRORS)
+        .forEach(problem ->
+            page.getChildren()
+                .add(
+                    text(
+                        messages.text(
+                            "problems.preferences.error",
+                            problem.line(),
+                            problem.column(),
+                            problem.path().isEmpty()
+                                ? problem.message()
+                                : problem.path() + ": " + problem.message()),
+                        "page-detail")));
+    if (found.size() > ERRORS) {
+      page.getChildren()
+          .add(text(messages.count("problems.more", found.size() - ERRORS), "page-detail"));
+    }
   }
 
   // --- First look ------------------------------------------------------------

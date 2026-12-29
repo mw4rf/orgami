@@ -1,8 +1,12 @@
 package orgami.app.shell;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
+import javafx.beans.Observable;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
@@ -38,6 +42,11 @@ public final class MainWindow {
   private final Messages messages;
   private final ObjectProperty<Set<String>> sidebarGroups =
       new SimpleObjectProperty<>(this, "sidebarGroups");
+  private final ObjectProperty<Optional<WindowState.Shown>> shown =
+      new SimpleObjectProperty<>(this, "shown");
+
+  /** The last state in which size and place were those that the user gave to the window. */
+  private WindowState normal;
 
   /** Builds the window without showing it. */
   public MainWindow(
@@ -62,6 +71,8 @@ public final class MainWindow {
             messages.text("window.sidebar-width"), messages.text("window.inspector-width"));
     panes.layoutProperty().set(state.panes());
     sidebarGroups.set(state.sidebarGroups());
+    shown.set(state.shown());
+    normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
     root.setTop(
@@ -80,6 +91,12 @@ public final class MainWindow {
     stage.setMinWidth(WindowState.MIN_WIDTH);
     stage.setMinHeight(WindowState.MIN_HEIGHT);
     stage.setScene(scene);
+    state
+        .position()
+        .ifPresent(position -> {
+          stage.setX(position.x());
+          stage.setY(position.y());
+        });
     stage.setFullScreen(state.fullScreen());
     // Escape closes popovers and leaves fields; only the command leaves the full screen.
     stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
@@ -98,12 +115,54 @@ public final class MainWindow {
 
   /** Returns what to give to the next window to make it look like this one. */
   public WindowState state() {
-    return new WindowState(
-        scene.getWidth(),
-        scene.getHeight(),
-        stage.isFullScreen(),
-        panes.layoutProperty().get(),
-        sidebarGroups.get());
+    boolean usual = !stage.isFullScreen() && !stage.isMaximized() && !stage.isIconified();
+    normal =
+        new WindowState(
+            usual ? scene.getWidth() : normal.width(),
+            usual ? scene.getHeight() : normal.height(),
+            usual && Double.isFinite(stage.getX()) && Double.isFinite(stage.getY())
+                ? Optional.of(new WindowState.Position(stage.getX(), stage.getY()))
+                : normal.position(),
+            stage.isFullScreen(),
+            panes.layoutProperty().get(),
+            sidebarGroups.get(),
+            shown.get());
+    return normal;
+  }
+
+  /** Tells the state after each change, as long as the window is shown. */
+  public void onStateChange(Consumer<WindowState> listener) {
+    for (Observable value :
+        List.of(
+            scene.widthProperty(),
+            scene.heightProperty(),
+            stage.xProperty(),
+            stage.yProperty(),
+            stage.fullScreenProperty(),
+            panes.layoutProperty(),
+            sidebarGroups,
+            shown)) {
+      value.addListener(_ -> {
+        if (stage.isShowing()) {
+          listener.accept(state());
+        }
+      });
+    }
+  }
+
+  /** Follows a change of the preferences. The language and the shortcuts stay as they are. */
+  public void follow(InterfacePreferences preferences) {
+    Theme.apply(scene, preferences);
+  }
+
+  /** What the next window should show first; the middle pane keeps it up to date. */
+  public ObjectProperty<Optional<WindowState.Shown>> shownProperty() {
+    return shown;
+  }
+
+  /** What a click on the notice about the preferences does. */
+  public void setOnSettingsNotice(Runnable action) {
+    status.setOnSettings(action);
   }
 
   /**

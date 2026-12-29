@@ -1,0 +1,159 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import javafx.geometry.Rectangle2D;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import orgami.app.controls.PaneLayout;
+import orgami.app.shell.WindowState.Position;
+import orgami.app.shell.WindowState.ShownFile;
+import orgami.app.shell.WindowState.ShownView;
+
+class StateFileTest {
+  private static final Duration NEVER = Duration.ofHours(1);
+  private static final WindowState STATE =
+      new WindowState(
+          1010,
+          720.5,
+          Optional.of(new Position(-40, 30)),
+          true,
+          new PaneLayout(false, 250, true, 300),
+          Set.of("tags", "files"),
+          Optional.of(new ShownView("To \"bill\"")));
+
+  @TempDir private Path directory;
+
+  private Path file() {
+    return directory.resolve("data/state.toml");
+  }
+
+  private StateFile open(Duration calm) {
+    return new StateFile(directory.resolve("data"), calm);
+  }
+
+  private void write(String text) throws IOException {
+    Files.createDirectories(file().getParent());
+    Files.writeString(file(), text);
+  }
+
+  private void save(WindowState state) {
+    try (StateFile opened = open(NEVER)) {
+      opened.save(state);
+    }
+  }
+
+  @Test
+  void whatIsSavedIsReadAgain() {
+    assertEquals(WindowState.DEFAULT, open(NEVER).read());
+    assertFalse(Files.exists(file().getParent()));
+
+    save(STATE);
+    assertEquals(STATE, open(NEVER).read());
+
+    WindowState onFile =
+        new WindowState(
+            STATE.width(),
+            STATE.height(),
+            STATE.position(),
+            false,
+            STATE.panes(),
+            Set.of(),
+            Optional.of(new ShownFile(Path.of("/x/a.org"))));
+    save(onFile);
+    assertEquals(onFile, open(NEVER).read());
+  }
+
+  @Test
+  void theLastOfSeveralChangesIsWrittenOnceTheyStop() throws Exception {
+    try (StateFile opened = open(Duration.ofMillis(200))) {
+      opened.save(WindowState.DEFAULT);
+      opened.save(STATE);
+      assertFalse(Files.exists(file()));
+      long limit = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+      while (!STATE.equals(open(NEVER).read())) {
+        assertTrue(System.nanoTime() < limit, "not written");
+        Thread.sleep(20);
+      }
+    }
+  }
+
+  @Test
+  void otherKeysAndCommentsAreKept() throws IOException {
+    write("# mine\nfuture = [1, 2]\n\n[window]\nwidth = 900 # wide\ncolour = \"red\"\n");
+    assertEquals(900, open(NEVER).read().width());
+
+    save(STATE);
+
+    String text = Files.readString(file());
+    assertTrue(text.startsWith("# mine\nfuture = [1, 2]\n"), text);
+    assertTrue(text.contains("width = 1010.0 # wide\n"), text);
+    assertTrue(text.contains("colour = \"red\"\n"), text);
+    assertEquals(STATE, open(NEVER).read());
+  }
+
+  @Test
+  void aDamagedFileIsIgnoredAndReplaced() throws IOException {
+    write("[window\nwidth = ");
+    assertEquals(WindowState.DEFAULT, open(NEVER).read());
+    save(STATE);
+    assertEquals(STATE, open(NEVER).read());
+  }
+
+  /** One value that makes no sense does not cost the others. */
+  @Test
+  void aWrongValueIsReplacedByItsDefault() throws IOException {
+    write(
+        """
+        sidebar = 3
+        [window]
+        width = "wide"
+        height = 5
+        x = 10
+        full_screen = 1
+        [last]
+        file = "relative.org"
+        view = "Waiting"
+        """);
+    WindowState state = open(NEVER).read();
+    assertEquals(WindowState.DEFAULT.width(), state.width());
+    assertEquals(WindowState.MIN_HEIGHT, state.height());
+    assertEquals(Optional.empty(), state.position());
+    assertFalse(state.fullScreen());
+    assertEquals(PaneLayout.DEFAULT, state.panes());
+    assertEquals(Optional.of(new ShownView("Waiting")), state.shown());
+
+    // A key where a table must be: only a new file can hold the state.
+    save(STATE);
+    assertEquals(STATE, open(NEVER).read());
+  }
+
+  @Test
+  void aWindowOutOfSightComesBack() {
+    Rectangle2D screen = new Rectangle2D(0, 25, 1400, 800);
+    assertEquals(STATE, STATE.on(List.of(screen)));
+    // The screen on the left is gone.
+    assertEquals(
+        Optional.empty(), STATE.on(List.of(new Rectangle2D(1400, 0, 1400, 800))).position());
+    assertEquals(Optional.empty(), STATE.on(List.of(new Rectangle2D(0, 31, 1400, 800))).position());
+    assertEquals(WindowState.DEFAULT, WindowState.DEFAULT.on(List.of(screen)));
+  }
+
+  /** The check that opens files must never take a screen; see Main. */
+  @Test
+  void onlyTheHeadlessPlatformIsOffTheScreen() {
+    assertTrue(SmokeCheck.isHeadless("headless"));
+    assertFalse(SmokeCheck.isHeadless(null));
+    assertFalse(SmokeCheck.isHeadless(""));
+    assertFalse(SmokeCheck.isHeadless("mac"));
+  }
+}

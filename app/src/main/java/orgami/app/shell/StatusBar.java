@@ -1,7 +1,9 @@
 package orgami.app.shell;
 
 import java.util.Locale;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -14,7 +16,10 @@ final class StatusBar extends HBox {
   private final Messages messages;
   private final Label workspace = new Label();
   private final Label diagnostics = new Label();
+  private final Hyperlink settings = new Hyperlink();
+  private final Label restart = new Label();
   private final Label safety = new Label();
+  private Runnable onSettings = () -> {};
 
   StatusBar(Messages messages) {
     this.messages = messages;
@@ -27,8 +32,20 @@ final class StatusBar extends HBox {
     workspace.setMinWidth(0);
     diagnostics.setMinWidth(0);
     safety.setMinWidth(Region.USE_PREF_SIZE);
-    getChildren().addAll(workspace, diagnostics, space, safety);
+    settings.getStyleClass().add("status-notice");
+    settings.setMinWidth(0);
+    restart.setMinWidth(0);
+    settings.setOnAction(_ -> {
+      settings.setVisited(false);
+      onSettings.run();
+    });
+    getChildren().addAll(workspace, diagnostics, settings, restart, space, safety);
     show(WindowStatus.START);
+  }
+
+  /** What a click on the notice about the preferences does. */
+  void setOnSettings(Runnable action) {
+    onSettings = action;
   }
 
   void show(WindowStatus status) {
@@ -53,13 +70,22 @@ final class StatusBar extends HBox {
       }
     }
     show(diagnostics, findings > 0, messages.count("count.diagnostics", findings));
+    WindowStatus.Settings preferences = status.settings();
+    show(
+        settings,
+        preferences.errors() + preferences.warnings() > 0,
+        preferences.errors() > 0
+            ? messages.count("count.preference-errors", preferences.errors())
+            : messages.count("count.preference-warnings", preferences.warnings()));
+    settings.setDisable(!settings.isVisible());
+    show(restart, preferences.restart(), messages.text("status.restart"));
     show(
         safety,
         status.safety() != WindowStatus.Safety.NORMAL,
         messages.text("status.safety." + status.safety().name().toLowerCase(Locale.ROOT)));
   }
 
-  private static void show(Label label, boolean shown, String text) {
+  private static void show(Labeled label, boolean shown, String text) {
     label.setText(shown ? text : "");
     label.setVisible(shown);
     label.setManaged(shown);
