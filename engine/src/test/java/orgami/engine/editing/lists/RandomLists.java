@@ -56,10 +56,28 @@ final class RandomLists {
           "\\begin{a}",
           "#+attr_org: :radio t");
 
+  /** The first seed of the texts where most items have cookies. */
+  static final int MANY_COOKIES = 4_000;
+
+  private static final List<String> COOKIES =
+      List.of("", " [/]", " [%]", " [1/2]", " [/] and [%]", " [0/0]");
+  private static final List<String> INSIDE_WITH_COOKIES =
+      List.of(
+          "words [/]",
+          "",
+          "words",
+          "#+begin_quote\n%s- [ ] quoted [/]\n%s  - [X] under\n%swords [%]\n%s#+end_quote",
+          "#+begin_quote\n%swords [/]\n%s#+end_quote",
+          ":NOTE:\n%s- [X] in a drawer [/]\n%s- [ ] another\n%s:END:");
+
   private final Random random;
+  private final List<String> ends;
+  private final List<String> inside;
 
   private RandomLists(int seed) {
     this.random = new Random(1_000_003L * seed);
+    this.ends = seed < MANY_COOKIES ? ENDS : COOKIES;
+    this.inside = seed < MANY_COOKIES ? INSIDE : INSIDE_WITH_COOKIES;
   }
 
   static ListInput input(int seed) {
@@ -142,10 +160,10 @@ final class RandomLists {
       if (terms) {
         text.append(one(TERMS));
       }
-      text.append("item ").append(i).append(one(ENDS)).append('\n');
+      text.append("item ").append(i).append(one(ends)).append('\n');
       while (random.nextInt(5) == 0) {
         String inner = indentation(columns[random.nextInt(level + 2)]);
-        text.append(inner).append(one(INSIDE).replace("%s", inner)).append('\n');
+        text.append(inner).append(one(inside).replace("%s", inner)).append('\n');
       }
       if (disorder == 2 && random.nextInt(12) == 0) {
         text.append(one(ANYTHING)).append('\n');

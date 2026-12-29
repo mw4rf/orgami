@@ -30,14 +30,26 @@ class ListSpeedTest {
     BOXES("- [ ] ", false),
     PLAIN_NESTED("- ", true),
     NUMBERED_NESTED("1. ", true),
-    BOXES_NESTED("- [ ] ", true);
+    BOXES_NESTED("- [ ] ", true),
+    /** Every tenth item has a cookie. */
+    COOKIES_NESTED("- [ ] ", true, 10, " [0/3]"),
+    /** Every item has one. */
+    ONLY_COOKIES("- [ ] ", false, 1, " [0/0]");
 
     private final String start;
     private final boolean nested;
+    private final int cookieEvery;
+    private final String cookie;
 
     Shape(String start, boolean nested) {
+      this(start, nested, 1, "");
+    }
+
+    Shape(String start, boolean nested, int cookieEvery, String cookie) {
       this.start = start;
       this.nested = nested;
+      this.cookieEvery = cookieEvery;
+      this.cookie = cookie;
     }
 
     /** Returns a list that a repair leaves as it is, with the caret in the text of an item. */
@@ -58,7 +70,7 @@ class ListSpeedTest {
         columns[level + 1] = columns[level] + bullet.indexOf(' ') + 1;
         text.append(" ".repeat(columns[level])).append(bullet).append("some words ");
         caret = i == caretItem ? text.length() - 6 : caret;
-        text.append("of item ").append(i).append('\n');
+        text.append("of item ").append(i).append(i % cookieEvery == 0 ? cookie : "").append('\n');
       }
       return ListEditing.input(text.toString(), caret, Preferences.DEFAULTS);
     }

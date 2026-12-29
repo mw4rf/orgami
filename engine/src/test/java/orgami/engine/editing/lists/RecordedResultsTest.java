@@ -33,12 +33,13 @@ import orgami.orgcore.tree.Document;
  * The commands on lists, and the operations that share their code, give what they gave before
  * M8-T09 made them linear: {@code recorded-results.txt} has a line for each text of {@link
  * RandomLists}, with a digest of every result of the commands and one of those of the operations.
+ * In the last third most items have cookies.
  *
  * <p>The oracle says what is right, not this file. Where a result changes on purpose, the program
  * writes the file again.
  */
 class RecordedResultsTest {
-  private static final int TEXTS = 4_000;
+  private static final int TEXTS = RandomLists.MANY_COOKIES + 2_000;
   private static final String RECORDED = "recorded-results.txt";
 
   @Test

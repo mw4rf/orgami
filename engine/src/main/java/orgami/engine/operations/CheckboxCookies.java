@@ -3,8 +3,11 @@ package orgami.engine.operations;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import orgami.engine.operations.Checklists.Item;
 import orgami.orgcore.inline.InlineObject;
@@ -51,6 +54,12 @@ final class CheckboxCookies {
   private final SourceText source;
   private final boolean recursive;
 
+  /** The items with a box, in text order: no box comes or goes while they are counted. */
+  private final List<Item> withBox;
+
+  /** What was counted in the contents of a drawer, a block or the part, for all their cookies. */
+  private final Map<Span, Statistics.Count> counts = new HashMap<>();
+
   /**
    * @param recursive whether what is below what directly counts also does
    */
@@ -59,6 +68,7 @@ final class CheckboxCookies {
     this.part = lists.part();
     this.source = part.source();
     this.recursive = recursive;
+    this.withBox = lists.items().stream().filter(item -> item.state() != Checklists.NONE).toList();
   }
 
   /** Returns whether a text has the shape of a cookie somewhere; without one nothing is counted. */
@@ -219,35 +229,65 @@ final class CheckboxCookies {
    * checkbox-cookie-of-item-before-block}).
    */
   private Statistics.Count count(Span region, Optional<Container> container) {
+    return container.orElse(null) instanceof ListItem node
+        ? count(region, structure -> under(node, structure))
+        : counts.computeIfAbsent(
+            region, all -> count(all, recursive ? lists::structure : lists::top));
+  }
+
+  /**
+   * @param counted the items of a structure that count
+   */
+  private Statistics.Count count(Span region, IntFunction<List<Item>> counted) {
     int done = 0;
     int all = 0;
     int from = region.start();
-    for (Item found : lists.items()) {
-      int start = found.node().span().start();
-      if (start < from || start >= region.end() || found.state() == Checklists.NONE) {
-        continue;
-      }
-      for (Item item : counted(found.structure(), container)) {
+    for (Item found = firstWithBox(from);
+        found != null && found.node().span().start() < region.end();
+        found = firstWithBox(from)) {
+      for (Item item : counted.apply(found.structure())) {
         all += item.state() == Checklists.NONE ? 0 : 1;
         done += item.state() == Checklists.CHECKED ? 1 : 0;
       }
-      from = Math.max(from, lists.outermostEnd(found));
+      from = Math.max(found.node().span().start() + 1, lists.outermostEnd(found));
     }
     return new Statistics.Count(done, all);
   }
 
-  private List<Item> counted(int structure, Optional<Container> container) {
-    if (!(container.orElse(null) instanceof ListItem node)) {
-      return recursive ? lists.structure(structure) : lists.top(structure);
+  /** Returns the first item with a box that starts at an offset or after it, or null. */
+  private Item firstWithBox(int offset) {
+    int at = firstFrom(withBox, offset);
+    return at < withBox.size() ? withBox.get(at) : null;
+  }
+
+  /**
+   * Returns the place of the first item that starts at an offset or after it: they are in order.
+   */
+  private static int firstFrom(List<Item> items, int offset) {
+    int low = 0;
+    int high = items.size();
+    while (low < high) {
+      int middle = (low + high) >>> 1;
+      if (items.get(middle).node().span().start() < offset) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
     }
+    return low;
+  }
+
+  /** Returns the items of a structure that count for one of its items. */
+  private List<Item> under(ListItem node, int structure) {
     Item item = lists.item(node);
     if (item.structure() != structure) {
       return List.of();
     }
-    return recursive
-        ? lists.structure(structure).stream()
-            .filter(one -> one != item && node.span().contains(one.node().span()))
-            .toList()
-        : lists.children(item);
+    if (!recursive) {
+      return lists.children(item);
+    }
+    List<Item> items = lists.structure(structure);
+    Span span = node.span();
+    return items.subList(firstFrom(items, span.start() + 1), firstFrom(items, span.end()));
   }
 }
