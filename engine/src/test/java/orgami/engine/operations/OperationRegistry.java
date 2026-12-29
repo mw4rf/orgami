@@ -22,6 +22,8 @@ final class OperationRegistry {
   static final List<FeatureCases> FEATURES =
       List.of(
           new F01Cases(), //
+          new F03Cases(), //
+          new F04Cases(), //
           new F08Cases(), //
           new F09Cases(), //
           new F10Cases(), //

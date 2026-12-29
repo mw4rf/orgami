@@ -119,12 +119,16 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `repeat-lower-case-planning` | F02 | A repeater after scheduled: only works when log.done writes CLOSED above it, as under the sample preferences; under Org's defaults the entry stays done and the date does not move. |
 | `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
 | `priority-add-comment` | F03 | The cookie goes before COMMENT. |
+| `priority-add-comment-tags` | F03 | The tags of a COMMENT entry are aligned with COMMENT in the line. |
 | `priority-add-crlf` | F03 | A CRLF file. |
+| `priority-add-empty-headline` | F03 | An entry with nothing after the stars. |
 | `priority-add-empty-title` | F03 | An entry without title. |
 | `priority-add-lower-case` | F03 | A lower-case [#a] is taken for the cookie and replaced. |
 | `priority-add-no-keyword` | F03 | Without keyword, the cookie goes after the stars. |
 | `priority-add-spaces` | F03 | Extra spaces before the title stay after the new cookie. |
 | `priority-add-spaces-no-keyword` | F03 | Without keyword, extra spaces after the stars stay before the new cookie. |
+| `priority-add-tab-no-keyword` | F03 | Without keyword, the cookie goes before a tab that follows the stars. |
+| `priority-add-tags-only` | F03 | An entry with tags and no title. |
 | `priority-add-trailing-space` | F03 | White space at the end of the headline stays. |
 | `priority-add-undeclared-keyword` | F03 | After a word that is no keyword of the file, the cookie goes before that word. |
 | `priority-change` | F03 | The letter only is replaced, spaces around the cookie included. |
@@ -132,6 +136,12 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `priority-change-no-space` | F03 | A cookie not followed by a space. |
 | `priority-change-same` | F03 | Setting the priority the entry already has still realigns the tags. |
 | `priority-change-second-cookie` | F03 | With two cookies, the first is changed. |
+| `priority-cycle-lower-case` | F03 | A lower-case cookie is outside any range: up and down remove it. |
+| `priority-cycle-numbers` | F03 | Up and down with priorities that are numbers. |
+| `priority-cycle-outside-range` | F03 | From a cookie outside the range, one step into it is written, any other removes the cookie. |
+| `priority-default-out-of-range` | F03 | Up without cookie is refused when the default of the file is outside its range. |
+| `priority-down-from-lowest` | F03 | org-priority-down on the lowest priority removes the cookie; again, it gives the highest. |
+| `priority-down-from-none` | F03 | org-priority-down on an entry without cookie gives the default priority, then the next one down. |
 | `priority-number` | F03 | Priorities that are numbers. |
 | `priority-out-of-range` | F03 | A letter outside the range is refused. |
 | `priority-range-in-file` | F03 | A #+PRIORITIES: line extends the range. |
@@ -147,7 +157,11 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `priority-up-from-none` | F03 | org-priority-up on an entry without cookie gives the default priority, then the next one up. |
 | `tags-accents` | F04 | Accented and upper-case tags; the width counts characters. |
 | `tags-add` | F04 | The user types the whole list of tags at the prompt. |
+| `tags-add-commented` | F04 | The tags of a COMMENT entry are aligned with COMMENT in the line. |
+| `tags-add-empty-headline` | F04 | Tags on an entry with nothing after the stars. |
 | `tags-add-keeps-order` | F04 | The order typed is the order written, not an alphabetical one. |
+| `tags-add-keyword-only` | F04 | Tags on an entry with a keyword and no title. |
+| `tags-add-priority-only` | F04 | Tags on an entry with a keyword, a priority and no title. |
 | `tags-add-trailing-space` | F04 | White space at the end of the headline goes when the first tag is set. |
 | `tags-change-trailing-space` | F04 | White space after the tags goes when they change. |
 | `tags-column-20` | F04 | Positive column: the tags start at column 20, counted from 0. |

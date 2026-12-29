@@ -1,0 +1,2 @@
+#+PRIORITIES: A C E
+* TODO Walk :a:

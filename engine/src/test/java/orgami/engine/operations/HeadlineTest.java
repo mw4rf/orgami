@@ -136,7 +136,7 @@ class HeadlineTest {
           }
           int tags = line.line().tags().get().start();
           String left = line.text().substring(0, tags).stripTrailing();
-          Headline moved = line.changed(left.length(), tags, "\t \t");
+          Headline moved = line.changed(left.length(), tags, " \t \t");
           assertEquals(
               line.text(), moved.aligned(preferences.tags().column()).text(), one + profile);
           seen++;
