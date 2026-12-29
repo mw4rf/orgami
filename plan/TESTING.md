@@ -140,6 +140,10 @@ Purpose: establish what Emacs writes, instead of guessing.
   be left in the sources.
 - **Coordinator stress**: concurrent submissions on many files with a deterministic
   scheduler.
+- **Every step of every way of writing** (M9-T05): `EveryStepTest` runs each way of writing
+  through the real coordinator on `MemoryFileOps`, states the ordered backup, journal and
+  file calls of steps 9 to 14, and tries every fault at every call. A new way of writing is
+  added to its `Way` list by hand.
 
 ## 7. Architecture tests
 
@@ -265,8 +269,9 @@ The owner runs it on the real directory at M1, M3, M4 and before release
   run inside `./og check`; their files are drawn from the oracle cases, so a lot that adds
   cases can expose an older defect.
 - Before a milestone closes: one hour.
-- Before release: a continuous run whose length is set at M9-T05 (**Provisional**: 24 hours
-  across parser and operations).
+- Before release (set at M9-T05, see `RELEASE-SAFETY.md`): `--target all --minutes 720`, then
+  `--target operations --minutes 720`, on the released commit, with a new seed that is
+  noted: 24 hours in all.
 
 ## 12. Local gates (no hosted CI, DEC-031)
 
