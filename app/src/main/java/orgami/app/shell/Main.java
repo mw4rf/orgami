@@ -116,7 +116,7 @@ public final class Main {
     // However the application ends: its last window, its menu, or the end of the user's session.
     Runtime.getRuntime()
         .addShutdownHook(Thread.ofPlatform().name("orgami-state-end").unstarted(stateFile::close));
-    Session session = new Session(environment);
+    Session session = new Session(environment.keeping(stateFile.lastSeen()));
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform()

@@ -1,0 +1,71 @@
+/*
+ * The reminders, over orgami.css, whose tokens and scales it uses. No colour is written here.
+ */
+
+/* ---- In the status bar --------------------------------------------------------------------- */
+
+.status-bar .reminder-indicator:wrong {
+    -fx-text-fill: -og-notice;
+}
+
+/* ---- The list ------------------------------------------------------------------------------ */
+
+.reminder-sheet {
+    -fx-pref-width: 560px;
+}
+
+.reminder-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-fixed-cell-size: 5em;
+}
+
+.reminder-row {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-padding: 0 4px 0 10px;
+}
+
+.reminder-row:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.reminder-row:filled:selected {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.reminder-list:focused .reminder-row:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.reminder-line, .reminder-first-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.reminder-lines {
+    -fx-alignment: center-left;
+}
+
+.reminder-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.reminder-date {
+    -fx-text-fill: -og-text;
+}
+
+.reminder-when, .reminder-rule {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.reminder-row:missed .reminder-when {
+    -fx-text-fill: -og-notice;
+}
+
+.reminder-problem {
+    -fx-text-fill: -og-notice;
+}

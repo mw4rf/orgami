@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -51,6 +52,7 @@ import orgami.engine.preferences.PreferencesResult;
 import orgami.engine.preferences.SafetyPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
+import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.SyncRequest;
@@ -212,6 +214,9 @@ public final class Session implements AutoCloseable {
           () -> clock().instant());
 
   private final Synchronisation synchronisation;
+  private final Reminders reminders;
+  private final ReadOnlyObjectWrapper<ReminderState> due =
+      new ReadOnlyObjectWrapper<>(this, "due", ReminderState.NONE);
   private final CompletableFuture<Void> closed = new CompletableFuture<>();
 
   // For the thread of the session.
@@ -249,6 +254,12 @@ public final class Session implements AutoCloseable {
                 return readAgain();
               }
             });
+    this.reminders =
+        new Reminders(
+            clock(),
+            this::later,
+            environment.reminding(),
+            next -> Platform.runLater(() -> due.set(next)));
     this.latest = SessionState.starting(environment.today().get());
     this.state = new ReadOnlyObjectWrapper<>(this, "state", latest);
   }
@@ -282,6 +293,17 @@ public final class Session implements AutoCloseable {
   /** Where the synchronisations are. To be read on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<SyncState> syncProperty() {
     return synchronisation.stateProperty();
+  }
+
+  /** The reminders that are due. To be read on the JavaFX Application Thread. */
+  public ReadOnlyObjectProperty<ReminderState> remindersProperty() {
+    return due.getReadOnlyProperty();
+  }
+
+  /** Takes reminders off those that are due, for good; no Org file is written. */
+  public void dismissReminders(Collection<ReminderId> dismissed) {
+    List<ReminderId> all = List.copyOf(dismissed);
+    post(() -> reminders.dismiss(all));
   }
 
   /**
@@ -443,6 +465,7 @@ public final class Session implements AutoCloseable {
     post(() -> {
       checkDay();
       checkPreferences();
+      reminders.wake();
       if (opened != null) {
         opened.detector.rescan();
       }
@@ -472,6 +495,7 @@ public final class Session implements AutoCloseable {
   public void close() {
     post(() -> {
       leave();
+      reminders.close();
       CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
           .whenComplete((_, _) -> {
             writes.shutdown();
@@ -590,6 +614,7 @@ public final class Session implements AutoCloseable {
             || has(Kind.PREFERENCES_UNREADABLE) && has(known, Kind.NOT_SAVED);
     leave();
     writer.forgetSteps();
+    reminders.forget();
     opened =
         new Opened(
             roots,
@@ -622,6 +647,7 @@ public final class Session implements AutoCloseable {
   /** Closes what is open. */
   private void leave() {
     writer.close();
+    reminders.pause();
     if (opened != null) {
       opened.detector.close();
       opened.coordinator.ifPresent(coordinator -> released = coordinator.shutDown());
@@ -731,6 +757,7 @@ public final class Session implements AutoCloseable {
     leave();
     if (elsewhere) {
       writer.forgetSteps();
+      reminders.forget();
     }
     opened = new Opened(roots, result.preferences(), result.problems(), true);
     prepareWrites(opened);
@@ -1023,7 +1050,10 @@ public final class Session implements AutoCloseable {
           latest
               .with(new Ready())
               .with(List.of(new SessionProblem(Kind.DEFECT, e.getClass().getSimpleName()))));
+      return;
     }
+    // The files are in sight, whatever becomes of the reminders.
+    reminders.follow(from.preferences, latest.content());
   }
 
   /** Makes the content of a snapshot, from what is known of the files that did not change. */
@@ -1100,6 +1130,15 @@ public final class Session implements AutoCloseable {
       return true;
     } catch (RejectedExecutionException e) {
       return false;
+    }
+  }
+
+  /** Does work after a delay, if the session is still open then. */
+  private Runnable later(Runnable work, Duration delay) {
+    try {
+      return Scheduler.on(thread).schedule(() -> guarded(work), delay);
+    } catch (RejectedExecutionException e) {
+      return () -> {};
     }
   }
 

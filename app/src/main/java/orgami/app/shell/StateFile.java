@@ -5,8 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executors;
@@ -15,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
+import orgami.app.session.Environment;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
 import orgami.app.shell.WindowState.ShownFile;
@@ -27,8 +31,9 @@ import orgami.store.LogValue;
 
 /**
  * The file {@code state.toml} of the application directory, where the window is found again at the
- * next start (plan/ARCHITECTURE.md §9). Losing it loses nothing: a value that makes no sense is
- * replaced by the default one, a damaged file by a new one. Keys of other versions are kept.
+ * next start (plan/ARCHITECTURE.md §9), and the instant up to which reminders were shown. Losing it
+ * loses nothing: a value that makes no sense is replaced by the default one, a damaged file by a
+ * new one. Keys of other versions are kept.
  *
  * <p>Changes are written when they have stopped for a moment, on a thread of its own, and at the
  * latest by {@link #close}.
@@ -51,6 +56,8 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
 
+  private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
+
   private final ApplicationFile file;
   private final Duration calm;
   private final ScheduledExecutorService thread =
@@ -60,6 +67,11 @@ final class StateFile implements AutoCloseable {
   // Guarded by this.
   private WindowState wanted;
   private WindowState written;
+
+  /** As it is written; empty for none, null as long as nothing was said about it. */
+  private String wantedSeen;
+
+  private String writtenSeen;
   private long changes;
 
   StateFile(Path dataDirectory) {
@@ -102,6 +114,37 @@ final class StateFile implements AutoCloseable {
         Set.copyOf(texts(document, GROUPS)),
         shownFile.or(() -> text(document, VIEW).map(ShownView::new)),
         texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList());
+  }
+
+  /**
+   * Returns the place of the instant up to which reminders were shown. It is nothing but that:
+   * which ones they were is not kept.
+   */
+  Environment.LastSeen lastSeen() {
+    return new Environment.LastSeen() {
+      @Override
+      public Optional<Instant> read() {
+        try {
+          return text(document(file.read()), SEEN).flatMap(StateFile::instant);
+        } catch (IOException e) {
+          LOG.warning("The state of the reminders was not read: {0}", LogValue.type(e));
+          return Optional.empty();
+        }
+      }
+
+      @Override
+      public void save(Optional<Instant> seen) {
+        saveSeen(seen.map(Instant::toString).orElse(""));
+      }
+    };
+  }
+
+  private static Optional<Instant> instant(String text) {
+    try {
+      return Optional.of(Instant.parse(text));
+    } catch (DateTimeParseException e) {
+      return Optional.empty();
+    }
   }
 
   private static StateDocument document(Optional<byte[]> content) {
@@ -167,6 +210,18 @@ final class StateFile implements AutoCloseable {
       return;
     }
     wanted = state;
+    writeSoon();
+  }
+
+  private synchronized void saveSeen(String seen) {
+    if (thread.isShutdown() || seen.equals(wantedSeen)) {
+      return;
+    }
+    wantedSeen = seen;
+    writeSoon();
+  }
+
+  private void writeSoon() {
     long change = ++changes;
     thread.schedule(
         () -> {
@@ -188,29 +243,37 @@ final class StateFile implements AutoCloseable {
   }
 
   private synchronized void write() {
-    if (wanted == null || wanted.equals(written)) {
+    if (Objects.equals(wanted, written) && Objects.equals(wantedSeen, writtenSeen)) {
       return;
     }
     try {
       Optional<byte[]> before = file.read();
-      String text = text(document(before), wanted);
+      String text = text(document(before));
       byte[] content = text.getBytes(StandardCharsets.UTF_8);
       if (before.isEmpty() || !Arrays.equals(content, before.get())) {
         file.write(content, before);
       }
       written = wanted;
+      writtenSeen = wantedSeen;
     } catch (IOException e) {
       LOG.warning("The state of the window was not written: {0}", LogValue.type(e));
     }
   }
 
-  private static String text(StateDocument before, WindowState state) {
+  private String text(StateDocument before) {
     try {
-      return with(before, state).text();
+      return changed(before).text();
     } catch (IllegalArgumentException e) {
       // A key has the place of a table.
-      return with(StateDocument.EMPTY, state).text();
+      return changed(StateDocument.EMPTY).text();
     }
+  }
+
+  private StateDocument changed(StateDocument before) {
+    StateDocument after = wanted == null ? before : with(before, wanted);
+    return wantedSeen == null || wantedSeen.isEmpty() && after.value(SEEN).isEmpty()
+        ? after
+        : set(after, SEEN, wantedSeen);
   }
 
   private static StateDocument with(StateDocument before, WindowState state) {

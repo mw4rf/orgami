@@ -58,6 +58,9 @@ public final class TestWorkspace implements AutoCloseable {
 
   public Function<Preferences, WritePolicy> policy = Environment.Writing.DEFAULT.policy();
 
+  /** Nothing is kept or announced unless a test wants it. */
+  public Environment.Reminding reminding = Environment.Reminding.DEFAULT;
+
   /** There is no git unless a test gives one. */
   public GitSync git =
       new GitSync(
@@ -190,7 +193,8 @@ public final class TestWorkspace implements AutoCloseable {
                 loader,
                 timing,
                 new Environment.Writing(clock, policy),
-                git));
+                git,
+                reminding));
     sessions.add(session);
     return session;
   }

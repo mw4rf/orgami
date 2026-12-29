@@ -29,6 +29,7 @@ public final class Theme {
           "/orgami/app/theme/capture.css",
           "/orgami/app/theme/clock.css",
           "/orgami/app/theme/dates.css",
+          "/orgami/app/theme/reminders.css",
           "/orgami/app/theme/sync.css",
           "/orgami/app/theme/timeline.css",
           "/orgami/app/theme/safety.css");

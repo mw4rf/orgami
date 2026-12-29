@@ -22,6 +22,8 @@ public record Banner(
   public enum Tone {
     /** Goes after a few seconds. */
     INFORMATION,
+    /** Something waits for the user, who has asked to be told. */
+    REMINDER,
     /** Something was done, and something about it must be known. */
     WARNING,
     /** What was asked for was not done. */

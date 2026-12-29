@@ -68,6 +68,7 @@ final class MenuBars {
                     CommandId.SHOW_MONTH,
                     CommandId.SHOW_YEAR,
                     CommandId.SHOW_LIST),
+                List.of(CommandId.SHOW_REMINDERS),
                 List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
                 List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
                 List.of(

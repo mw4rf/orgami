@@ -45,6 +45,7 @@ public enum CommandId {
   SHOW_MONTH("Cmd-3"),
   SHOW_YEAR("Cmd-4"),
   SHOW_LIST("Cmd-5"),
+  SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
   GO_BACK("Cmd-Alt-Left"),
   GO_FORWARD("Cmd-Alt-Right"),
@@ -86,7 +87,7 @@ public enum CommandId {
   /** Returns whether the command exists only while a preference asks for it. */
   public boolean isOptional() {
     return switch (this) {
-      case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR -> true;
+      case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS -> true;
       default -> false;
     };
   }

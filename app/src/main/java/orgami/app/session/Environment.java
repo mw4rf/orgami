@@ -2,6 +2,7 @@ package orgami.app.session;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
@@ -9,6 +10,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import orgami.app.platform.ReminderNotifier;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
@@ -29,6 +31,7 @@ import orgami.store.WritePolicy;
  * @param timing how often to look for changes of other programs
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
+ * @param reminding what reminders need
  */
 public record Environment(
     Path dataDirectory,
@@ -38,7 +41,8 @@ public record Environment(
     Executor loader,
     ChangeDetector.Timing timing,
     Writing writing,
-    GitSync git) {
+    GitSync git,
+    Reminding reminding) {
   /**
    * What writes need.
    *
@@ -65,6 +69,42 @@ public record Environment(
     }
   }
 
+  /** The instant up to which reminders were shown, kept between two starts. */
+  public interface LastSeen {
+    /** Returns it; nothing if there is none, or none that makes sense. */
+    Optional<Instant> read();
+
+    /** Keeps another one, which may take a moment; nothing once there are no reminders. */
+    void save(Optional<Instant> seen);
+
+    /** Keeps nothing: what falls due while orgami is closed is never listed. */
+    LastSeen NOT_KEPT =
+        new LastSeen() {
+          @Override
+          public Optional<Instant> read() {
+            return Optional.empty();
+          }
+
+          @Override
+          public void save(Optional<Instant> seen) {}
+        };
+  }
+
+  /**
+   * What reminders need. Both are used on the thread of the session.
+   *
+   * @param notifier announces them outside the window
+   */
+  public record Reminding(ReminderNotifier notifier, LastSeen lastSeen) {
+    /** In the window only, and only while it is open. */
+    public static final Reminding DEFAULT = new Reminding(ReminderNotifier.NONE, LastSeen.NOT_KEPT);
+
+    public Reminding {
+      Objects.requireNonNull(notifier);
+      Objects.requireNonNull(lastSeen);
+    }
+  }
+
   public Environment {
     dataDirectory = dataDirectory.toAbsolutePath().normalize();
     home = home.toAbsolutePath().normalize();
@@ -74,6 +114,21 @@ public record Environment(
     Objects.requireNonNull(timing);
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
+    Objects.requireNonNull(reminding);
+  }
+
+  /** Returns this environment with a place for the instant up to which reminders were shown. */
+  public Environment keeping(LastSeen lastSeen) {
+    return new Environment(
+        dataDirectory,
+        home,
+        workspace,
+        today,
+        loader,
+        timing,
+        writing,
+        git,
+        new Reminding(reminding.notifier(), lastSeen));
   }
 
   /** Returns a path of the preferences, where a leading {@code ~} stands for the home directory. */
@@ -102,6 +157,7 @@ public record Environment(
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
         ChangeDetector.Timing.DEFAULT,
         Writing.DEFAULT,
-        new GitSync());
+        new GitSync(),
+        Reminding.DEFAULT);
   }
 }

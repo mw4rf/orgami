@@ -66,7 +66,7 @@ public final class BannerBar extends VBox {
 
     private static String style(Banner.Tone tone) {
       return switch (tone) {
-        case INFORMATION -> "banner-information";
+        case INFORMATION, REMINDER -> "banner-information";
         case WARNING -> "banner-warning";
         case REFUSAL -> "banner-refusal";
       };
@@ -104,6 +104,11 @@ public final class BannerBar extends VBox {
           return banner.tone() == Banner.Tone.REFUSAL
               && banner.file().filter(file::equals).isPresent();
         });
+  }
+
+  /** Removes the reminder that is there no longer. */
+  public void clearReminder() {
+    getChildren().removeIf(node -> ((Line) node).banner.tone() == Banner.Tone.REMINDER);
   }
 
   /** Returns what is shown, the latest first. */

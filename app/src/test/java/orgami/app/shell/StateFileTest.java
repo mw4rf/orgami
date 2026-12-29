@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -76,6 +77,32 @@ class StateFileTest {
             List.of());
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
+  }
+
+  @Test
+  void theInstantOfTheRemindersIsKeptBesideTheWindow() throws IOException {
+    Instant seen = Instant.parse("2026-12-02T09:30:00Z");
+    try (StateFile opened = open(NEVER)) {
+      assertEquals(Optional.empty(), opened.lastSeen().read());
+      opened.lastSeen().save(Optional.of(seen));
+    }
+    assertEquals(
+        "[reminders]\nseen = \"2026-12-02T09:30:00Z\"\n", Files.readString(file()).strip() + "\n");
+    assertEquals(WindowState.DEFAULT, open(NEVER).read());
+
+    save(STATE);
+    assertEquals(STATE, open(NEVER).read());
+    assertEquals(Optional.of(seen), open(NEVER).lastSeen().read());
+    try (StateFile opened = open(NEVER)) {
+      opened.lastSeen().save(Optional.empty());
+    }
+    assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
+    assertEquals(STATE, open(NEVER).read());
+
+    write("[reminders]\nseen = \"yesterday\"\n");
+    assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
+    write("[reminders]\nseen = 3\n");
+    assertEquals(Optional.empty(), open(NEVER).lastSeen().read());
   }
 
   @Test

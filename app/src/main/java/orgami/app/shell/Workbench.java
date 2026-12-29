@@ -307,6 +307,7 @@ public final class Workbench {
     new DiagnosticActions(window, session, background, messages);
     new CalendarActions(window, session, messages, ready);
     new SyncActions(window, session, messages, ready);
+    new ReminderActions(window, session, messages, ready, this::goTo);
     new ClockActions(
         window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
 
