@@ -193,6 +193,10 @@ final class StructureActions {
     actions.whenSettled(
         shown,
         settled -> {
+          if (busy.get()) {
+            // Both were asked for while the inspector had a change on its way.
+            return;
+          }
           busy.set(true);
           writer.alone(release -> {
             Runnable over =

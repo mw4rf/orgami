@@ -17,6 +17,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import javafx.scene.Node;
@@ -441,19 +443,102 @@ class StructureActionsTest {
     assertTrue(at.isEnabled(CommandId.MOVE_UP));
     assertFalse(at.isEnabled(CommandId.MOVE_DOWN));
     HeadlessFx.typeShortcut(KeyCode.A);
-    List<CommandId> all =
-        Stream.of(StructureActions.FILING, StructureActions.PLACE, StructureActions.REMOVAL)
-            .flatMap(List::stream)
-            .toList();
-    assertEquals(8, all.size());
-    for (CommandId id : all) {
+    assertEquals(8, all().size());
+    for (CommandId id : all()) {
       assertFalse(at.isEnabled(id), id.name());
     }
     // The text in the editor would not be the one of the file any more.
     at.edit("Walk");
-    for (CommandId id : all) {
+    for (CommandId id : all()) {
       assertFalse(at.isEnabled(id), id.name());
     }
+  }
+
+  private static List<CommandId> all() {
+    return Stream.of(StructureActions.FILING, StructureActions.PLACE, StructureActions.REMOVAL)
+        .flatMap(List::stream)
+        .toList();
+  }
+
+  /**
+   * The rows still show the files as they were: a second command would be for an entry that is
+   * about to be elsewhere, and a key held down would go on moving it after it was released.
+   */
+  @ParameterizedTest
+  @EnumSource(
+      value = CommandId.class,
+      names = {"MOVE_DOWN", "DELETE_ENTRY", "REFILE", "ARCHIVE"})
+  void aSecondCommandWaitsForTheEndOfTheFirst(CommandId id) throws Exception {
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch go = new CountDownLatch(1);
+    files.policy =
+        _ ->
+            (_, _) -> {
+              asked.countDown();
+              await(go);
+              return new WritePolicy.Answer.Allow();
+            };
+    files.write("a.org_archive", "* Old\n");
+    files.write("b.org", "* Plan\n");
+    open("* A\n* Walk\n* B\n* C\n* D\n", WORKSPACE_TARGETS);
+    at.select("Walk");
+    try {
+      ask(id);
+      assertTrue(asked.await(1, TimeUnit.MINUTES));
+      for (CommandId other : all()) {
+        assertFalse(at.isEnabled(other), other.name());
+        // As a key does that is held down.
+        HeadlessFx.run(at.window.commands().get(other)::run);
+      }
+    } finally {
+      go.countDown();
+    }
+    awaitOver();
+    at.awaitFile(
+        id == CommandId.MOVE_DOWN ? "* A\n* B\n* Walk\n* C\n* D\n" : "* A\n* B\n* C\n* D\n");
+    at.run(CommandId.UNDO);
+    at.awaitFile("* A\n* Walk\n* B\n* C\n* D\n");
+    HeadlessFx.waitUntil("one step", () -> !at.isEnabled(CommandId.UNDO));
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await(1, TimeUnit.MINUTES);
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The inspector hands an entry on only once what was typed in it is written. */
+  @Test
+  void twoCommandsThatWaitForTheInspectorAreOne() throws Exception {
+    CountDownLatch asked = new CountDownLatch(1);
+    CountDownLatch go = new CountDownLatch(1);
+    files.policy =
+        _ ->
+            (_, _) -> {
+              asked.countDown();
+              await(go);
+              return new WritePolicy.Answer.Allow();
+            };
+    open("* A\n* Walk\n* B\n* C\n* D\n");
+    at.select("Walk");
+    at.run(CommandId.TAGS);
+    HeadlessFx.run(() -> ((TextField) at.scene.getFocusOwner()).setText("home"));
+    HeadlessFx.type(KeyCode.ENTER);
+    try {
+      assertTrue(asked.await(1, TimeUnit.MINUTES));
+      HeadlessFx.run(at.window.commands().get(CommandId.MOVE_DOWN)::run);
+      HeadlessFx.run(at.window.commands().get(CommandId.MOVE_DOWN)::run);
+    } finally {
+      go.countDown();
+    }
+    HeadlessFx.waitUntil(
+        "moved", () -> files.read(at.file).matches("\\* A\n\\* B\n\\* Walk +:home:\n(.|\n)*"));
+    awaitOver();
+    at.run(CommandId.UNDO);
+    HeadlessFx.waitUntil(
+        "undone", () -> files.read(at.file).matches("\\* A\n\\* Walk +:home:\n(.|\n)*"));
   }
 
   @Test
