@@ -55,6 +55,16 @@ class RepeatingTest {
     assertEquals(reason, assertInstanceOf(Outcome.Refused.class, outcome(text)).reason(), text);
   }
 
+  /** Found by the fuzzer (seeds 6000222334, 5300013937). */
+  @Test
+  void refusesToEndARepeaterOnHalfABlock() {
+    String text = "* TODO a\n#+begin_exampleSCHEDULED: <2024-02-27 Tue +1w>\n";
+    assertRefused(Refusal.TIMESTAMP_NOT_MOVABLE, text);
+    Outcome ended = outcome(done(Repetition.END), "", text);
+    assertEquals(
+        Refusal.TIMESTAMP_NOT_MOVABLE, assertInstanceOf(Outcome.Refused.class, ended).reason());
+  }
+
   @Test
   void asksBeforeTheTenthStep() {
     assertInstanceOf(Outcome.Planned.class, outcome(scheduled("<2024-02-21 Wed ++1d>")));

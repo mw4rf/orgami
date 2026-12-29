@@ -135,7 +135,11 @@ public record InsertHeading(Place place, boolean child, boolean task, String tit
       return plan.build();
     }
     boolean inside = place instanceof Place.Below && offset < entries.get(target).ownSpan().end();
-    at.write(plan, List.of(inside ? cut(situation, plan, outline, offset) : outline), inside);
+    at.write(
+        plan,
+        List.of(inside ? cut(situation, plan, outline, offset) : outline),
+        inside,
+        situation.file().settings().syntax());
     if (keyword.isPresent()) {
       update(situation, plan, target, line, offset);
     }

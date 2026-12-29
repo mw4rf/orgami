@@ -151,6 +151,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `repeat-dot-plus-month` | F02 | .+1m from 31 January: the month after today overflows. |
 | `repeat-last-repeat-lower-case` | F02 | An existing :last_repeat: is written again in capitals. |
 | `repeat-log-repeat-none-clock-child` | F02 | log.repeat = none and a clock line in a child: no LAST_REPEAT. |
+| `repeat-lone-block-line` | F02 | A date with a repeater in a line that opens a block which nothing closes. |
 | `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
 | `priority-add-comment` | F03 | The cookie goes before COMMENT. |
 | `priority-add-comment-tags` | F03 | The tags of a COMMENT entry are aligned with COMMENT in the line. |
@@ -668,6 +669,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `capture-datetree-blank-always-under-heading` | F11 | The same under a heading that another one follows. |
 | `capture-datetree-month-exists-elsewhere` | F11 | A month outside its year, and a year without months. |
 | `capture-datetree-blank-start` | F11 | A date tree is created in a file that only has blank lines. |
+| `capture-datetree-tab-after-keyword` | F11 | A date tree after a headline that is a keyword and a tab: that one loses the tab and becomes a task. |
 | `datetree-create-day-exists` | F11 | org-datetree-find-date-create: The day exists: nothing is written. |
 | `datetree-create-day-after` | F11 | org-datetree-find-date-create: The day is created after an earlier one. |
 | `datetree-create-day-between` | F11 | org-datetree-find-date-create: The day is created between two others. |
@@ -693,6 +695,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `datetree-create-crlf` | F11 | org-datetree-find-date-create: CRLF line endings. |
 | `datetree-create-odd-levels` | F11 | org-datetree-find-date-create: #+STARTUP: odd: the levels of the tree are two stars apart. |
 | `datetree-create-hostile-block` | F11 | org-datetree-find-date-create: Look-alike years and months in blocks are not found. |
+| `datetree-create-tab-after-keyword` | F11 | org-datetree-find-date-create: The headline above is a keyword and a tab: it loses the tab and becomes a task. |
 | `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
 | `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
 | `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |
@@ -931,6 +934,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `archive-location-datetree-same-file` | F14 | A date tree in the same file. |
 | `archive-sibling-other-case` | F14 | A sibling called archive, in other letters, counts. |
 | `archive-sibling-last-child` | F14 | The entry was the last child. |
+| `archive-location-heading-tab-after-keyword` | F14 | The headline above is a keyword and a tab: it loses the tab and becomes a task. |
 | `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
 | `note-adapt-indentation-deep` | F15 | format.adapt_indentation = true at level 8: tabs in all lines. |
 | `note-adapt-indentation-tab-in-note` | F15 | format.adapt_indentation = true at level 5: the text of the note is at column 8, which is a tab. |

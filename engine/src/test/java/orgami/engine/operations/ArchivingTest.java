@@ -189,6 +189,16 @@ class ArchivingTest {
         inFile(at("::"), "#+FILETAGS: :a-b:\n* a\n* b\n", 0));
   }
 
+  /** Found by the fuzzer (seeds 6000014827, 6000111841). */
+  @Test
+  void refusesToChangeTheHeadlineAbove() {
+    for (String above : List.of("** TODO\t", "** a\r\t")) {
+      assertEquals(
+          refused(Refusal.HEADLINE_READ_DIFFERENTLY, 4),
+          add(at("archive.org::* X"), "* a\n", "* X\n" + above + "\n"));
+    }
+  }
+
   @Test
   void refusesWithOtherRules() {
     ArchiveRules reversed =

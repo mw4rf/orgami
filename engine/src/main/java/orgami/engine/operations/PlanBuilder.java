@@ -18,11 +18,13 @@ import orgami.orgcore.edit.Region;
 import orgami.orgcore.edit.Scope;
 import orgami.orgcore.edit.StructuralDelta;
 import orgami.orgcore.edit.TextEdit;
+import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.Entry;
 
 /**
  * Collects the edits of one operation and makes an {@link EditPlan} of them. Used by one thread.
@@ -126,6 +128,29 @@ final class PlanBuilder {
       refuse(Refusal.HEADLINE_READ_DIFFERENTLY, place.start());
     }
     withinLine(entry, place, line.text());
+  }
+
+  /**
+   * Removes the blanks at the end of a line of an entry, as Emacs does above what it inserts.
+   * Refuses if the headline would then be read as another one: {@code * TODO} followed by a tab is
+   * a title, and a task without the tab (oracle {@code capture-datetree-tab-after-keyword}, {@code
+   * archive-location-heading-tab-after-keyword}).
+   *
+   * @param syntax with which the document was parsed
+   */
+  void trimEnd(int entry, Span blanks, SyntaxSettings syntax) {
+    Entry old = document.allEntries().get(entry);
+    Span place = Headline.place(source, old);
+    if (blanks.start() <= place.end()) {
+      Headline trimmed =
+          Headline.of(source, old, syntax)
+              .changed(blanks.start() - place.start(), blanks.end() - place.start(), "");
+      if (!trimmed.matches(outline(entry))) {
+        refuse(Refusal.HEADLINE_READ_DIFFERENTLY, place.start());
+        return;
+      }
+    }
+    withinLine(entry, blanks, "");
   }
 
   /**

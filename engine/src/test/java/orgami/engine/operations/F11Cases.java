@@ -264,6 +264,11 @@ final class F11Cases implements FeatureCases {
             true),
         "capture-headline-created",
         Deviation.refuses(Refusal.TARGET_NOT_FOUND),
+        // Emacs makes a task of the headline above.
+        "capture-datetree-tab-after-keyword",
+        Deviation.refuses(Refusal.HEADLINE_READ_DIFFERENTLY),
+        "datetree-create-tab-after-keyword",
+        Deviation.refuses(Refusal.HEADLINE_READ_DIFFERENTLY),
         "heading-before-first-headline-blank-always",
         joined,
         "heading-file-without-headline-blank-always",
@@ -311,6 +316,7 @@ final class F11Cases implements FeatureCases {
           "datetree-create-no-final-newline",
           "datetree-create-odd-levels",
           "datetree-create-preamble-only",
+          "datetree-create-tab-after-keyword",
           "datetree-create-year-after",
           "heading-after-subtree-last-blank-no-final-newline",
           "heading-file-without-headline-blank-end");

@@ -65,7 +65,11 @@ public record CreateDay(LocalDate day) implements Operation {
     HeadingPlace place =
         new HeadingPlace(document.source(), tree.place(document), format.blankBeforeNewEntry());
     tree.create(place, document);
-    place.write(plan, tree.missing().stream().map(DateTree.Heading::outline).toList(), false);
+    place.write(
+        plan,
+        tree.missing().stream().map(DateTree.Heading::outline).toList(),
+        false,
+        situation.file().settings().syntax());
     return plan.build();
   }
 }

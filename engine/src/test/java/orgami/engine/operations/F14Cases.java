@@ -159,6 +159,10 @@ final class F14Cases implements FeatureCases {
   @Override
   public Map<String, Deviation> deviations() {
     return Map.ofEntries(
+        // Emacs makes a task of the headline above.
+        entry(
+            "archive-location-heading-tab-after-keyword",
+            Deviation.refuses(Refusal.HEADLINE_READ_DIFFERENTLY)),
         entry("archive-parent-cookie-last-child", everywhere("* Plan [0/0] :t:\n* B\n")),
         entry(
             "archive-olpath-forms",

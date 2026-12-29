@@ -36,11 +36,15 @@ final class F02Cases implements FeatureCases {
     return variant != Variant.MIXED_CARRIAGE_RETURNS || !one.input().contains("#+end_");
   }
 
-  /** Emacs never finishes on a date without repeater after one that has a repeater to end. */
+  /**
+   * Emacs never finishes on a date without repeater after one that has a repeater to end. The text
+   * put inside would close the block that is open.
+   */
   @Override
   public boolean surrounds(OperationCase one, HostileNeighbours neighbours) {
     return neighbours != HostileNeighbours.INSIDE
-        || !one.steps().getFirst().arguments().getFirst().equals(-1L);
+        || !one.steps().getFirst().arguments().getFirst().equals(-1L)
+            && !one.name().equals("repeat-lone-block-line");
   }
 
   @Override
@@ -60,6 +64,7 @@ final class F02Cases implements FeatureCases {
         entry("repeat-long-cookies", Deviation.refuses(Refusal.UNUSUAL_TIMESTAMP)),
         entry("repeat-lower-case-planning", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)),
         entry("repeat-caption", Deviation.refuses(Refusal.UNUSUAL_TIMESTAMP)),
+        entry("repeat-lone-block-line", Deviation.refuses(Refusal.TIMESTAMP_NOT_MOVABLE)),
         entry("repeat-cancel-in-block", Deviation.refuses(Refusal.UNUSUAL_TIMESTAMP)),
         entry("repeat-many-steps-refused", Deviation.asks(Outcome.Question.MANY_REPETITIONS)),
         // As schedule-remove-body: only the planning item goes away.

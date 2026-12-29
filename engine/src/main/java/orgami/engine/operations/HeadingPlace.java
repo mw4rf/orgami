@@ -6,6 +6,7 @@ import orgami.engine.preferences.FormatPreferences.BlankBeforeEntry;
 import orgami.orgcore.edit.EntryChange;
 import orgami.orgcore.edit.EntryOutline;
 import orgami.orgcore.edit.Scope;
+import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
@@ -370,8 +371,9 @@ final class HeadingPlace {
    *
    * @param added the structure of the new entries
    * @param inside whether they go into the text of the entry above, instead of after it
+   * @param syntax with which the document was parsed
    */
-  void write(PlanBuilder plan, List<EntryOutline> added, boolean inside) {
+  void write(PlanBuilder plan, List<EntryOutline> added, boolean inside, SyntaxSettings syntax) {
     Document document = plan.document();
     List<Entry> entries = document.allEntries();
     int position = 0;
@@ -402,7 +404,7 @@ final class HeadingPlace {
     if (start > textStart(source)) {
       int end = contentEnd(start);
       if (gap.isEmpty() || !gap.getFirst().equals(source.text(new Span(start, end)))) {
-        trimLine(plan, above, start, end);
+        trimLine(plan, above, start, end, syntax);
       }
       if (!gap.isEmpty()) {
         gap.removeFirst();
@@ -460,7 +462,7 @@ final class HeadingPlace {
   }
 
   /** Removes the blanks at the end of the last line above the headings. */
-  private void trimLine(PlanBuilder plan, Scope scope, int start, int end) {
+  private void trimLine(PlanBuilder plan, Scope scope, int start, int end, SyntaxSettings syntax) {
     if (start == end) {
       return;
     }
@@ -472,7 +474,7 @@ final class HeadingPlace {
       return;
     }
     if (scope instanceof Scope.EntryText(int entry)) {
-      plan.withinLine(entry, new Span(start, end), "");
+      plan.trimEnd(entry, new Span(start, end), syntax);
       return;
     }
     int line = source.lineStart(source.positionAt(start).line());

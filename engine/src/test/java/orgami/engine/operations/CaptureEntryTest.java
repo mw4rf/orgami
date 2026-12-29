@@ -228,6 +228,24 @@ class CaptureEntryTest {
     assertEquals(Refusal.UNKNOWN_STATE, capture(unknown, "", text));
   }
 
+  /** Found by the fuzzer (seed 6000014827): without its tab the title above would be a keyword. */
+  @Test
+  void refusesToMakeATaskOfTheHeadlineAbove() {
+    CaptureEntry tree =
+        new CaptureEntry(
+            new Target.InDateTree(LocalDate.of(2024, 2, 29), List.of()),
+            Position.FIRST,
+            NewEntry.titled("New"));
+    assertEquals(Refusal.HEADLINE_READ_DIFFERENTLY, result(tree, "", "* TODO\t\n"));
+    CreateDay day = new CreateDay(LocalDate.of(2024, 2, 29));
+    assertEquals(Refusal.HEADLINE_READ_DIFFERENTLY, result(day, "", "* TODO\t\n"));
+    assertEquals(
+        "* a\n* 2024\n** 2024-02 February\n*** 2024-02-29 Thursday\n", result(day, "", "* a\t\n"));
+    assertEquals(
+        "* a\n* 2024\n** 2024-02 February\n*** 2024-02-29 Thursday\n**** New\n",
+        result(tree, "", "* a\t\n"));
+  }
+
   @Test
   void refusesPropertiesAsTheirOwnOperationDoes() {
     String text = "* Plan\n:PROPERTIES:\n:ID: x\n:END:\n";

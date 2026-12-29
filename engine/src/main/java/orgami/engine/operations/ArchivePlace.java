@@ -418,7 +418,7 @@ final class ArchivePlace {
           plan.refuse(Refusal.ARCHIVE_PLACE, end);
           return;
         }
-        plan.withinLine(position - 1, new Span(end, line), "");
+        plan.trimEnd(position - 1, new Span(end, line), syntax);
       }
     }
     int kept = blanks;

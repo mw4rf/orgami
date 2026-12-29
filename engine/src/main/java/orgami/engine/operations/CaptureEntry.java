@@ -245,7 +245,7 @@ public record CaptureEntry(Target target, Position position, NewEntry entry) imp
       List<EntryOutline> added =
           Stream.concat(missing.stream().map(DateTree.Heading::outline), lines.outlines().stream())
               .toList();
-      place.write(plan, added, false);
+      place.write(plan, added, false, situation.file().settings().syntax());
       if (plan.isRefused()) {
         return;
       }
