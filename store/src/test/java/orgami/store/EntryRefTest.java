@@ -241,4 +241,24 @@ class EntryRefTest {
     }
     assertTrue(tried > 1_000, "tried: " + tried);
   }
+
+  // All at once.
+
+  @Test
+  void capturingEveryEntryAtOnceGivesTheSameReferences() {
+    String text =
+        "intro\n"
+            + withId("* a", "x1")
+            + "** x\none\n** x\ntwo\n*** deep\n* b\n** x\n"
+            + withId("* a", "x2")
+            + withId("** x", "x2")
+            + "*** x\n* a\n:PROPERTIES:\n:ID:\n:END:\n";
+    Document document = Change.parse(text);
+    List<EntryRef> one = new ArrayList<>();
+    for (int i = 0; i < document.allEntries().size(); i++) {
+      one.add(EntryRef.capture(document, i));
+    }
+    assertEquals(10, one.size());
+    assertEquals(one, EntryRef.captureAll(document));
+  }
 }

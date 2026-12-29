@@ -1,5 +1,7 @@
 package orgami.app.testing;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import orgami.app.platform.DataDirectory;
 
 /**
  * Runs JavaFX tests without a display. Use with {@link ExtendWith} on the test class, then call the
@@ -79,6 +82,10 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
 
   @Override
   public void afterEach(ExtensionContext context) {
+    // A test gives its session a temporary directory.
+    if (Files.exists(DataDirectory.current())) {
+      throw new AssertionError("A test wrote in " + DataDirectory.current());
+    }
     run(() -> List.copyOf(Window.getWindows()).forEach(Window::hide));
   }
 
@@ -267,6 +274,10 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
   private static synchronized void start() {
     if (started) {
       return;
+    }
+    if (!DataDirectory.home().endsWith(Path.of("build", "test-home"))) {
+      throw new IllegalStateException(
+          "UI tests need their own user.home, as set by ./og test :app");
     }
     // Checked first: with another platform the toolkit could open windows on the user's screen.
     if (!"headless".equalsIgnoreCase(System.getProperty("glass.platform"))) {

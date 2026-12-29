@@ -1,0 +1,404 @@
+package orgami.app.session;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.layout.Pane;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import orgami.app.session.SessionState.Loading;
+import orgami.app.session.SessionState.NoWorkspace;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.Preferences;
+import orgami.store.ChangeDetector;
+import orgami.store.ReadOnlyReason;
+import orgami.store.ScanProblem;
+
+@ExtendWith(HeadlessFx.class)
+class SessionTest {
+  @TempDir private Path directory;
+  private TestWorkspace files;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+  }
+
+  @AfterEach
+  void close() {
+    files.close();
+  }
+
+  private SessionState start(Optional<Path> override) {
+    Session session = files.session(override);
+    session.start();
+    return TestWorkspace.await(
+        session, state -> state.phase() instanceof Ready || state.phase() instanceof NoWorkspace);
+  }
+
+  private SessionState start() {
+    return start(Optional.empty());
+  }
+
+  // --- Preferences -----------------------------------------------------------
+
+  /** The engine's default folder is the user's: it is opened only if a file names it. */
+  @Test
+  void withoutPreferencesNoFolderIsOpened() {
+    files.write(files.home().resolve("org/a.org"), "* A\n".getBytes(StandardCharsets.UTF_8));
+
+    SessionState state = start();
+    assertInstanceOf(NoWorkspace.class, state.phase());
+    assertEquals(Preferences.DEFAULTS, state.preferences());
+    assertFalse(Files.exists(files.data()));
+
+    files.preferences("[tags]\ninherit = false\n");
+    state = start();
+    assertInstanceOf(NoWorkspace.class, state.phase());
+    assertFalse(state.preferences().tags().inherit());
+
+    files.preferences("[workspace]\nroots = [\"~/org\"]\n");
+    assertEquals(1, start().content().files().size());
+  }
+
+  @Test
+  void invalidPreferencesAreReportedAndNeverWritten() {
+    files.write("a.org", "* A\n");
+    String text = "[workspace]\nroots = 3 # mine\n";
+    files.preferences(text);
+    Session session = files.session(Optional.empty());
+    session.start();
+    SessionState state = TestWorkspace.await(session, now -> now.phase() instanceof NoWorkspace);
+    assertTrue(state.hasInvalidPreferences());
+    assertEquals(2, state.preferenceProblems().getFirst().line());
+
+    session.open(List.of(files.root()));
+    state = TestWorkspace.await(session, now -> now.phase() instanceof Ready);
+
+    assertEquals(1, state.content().entryCount());
+    assertEquals(SessionProblem.Kind.NOT_SAVED, state.problems().getFirst().kind());
+    assertTrue(state.hasInvalidPreferences());
+    assertEquals(text, files.read(files.preferencesFile()));
+
+    // Still unusable: the chosen folder stays. Then without error, but without a folder either.
+    session.retry();
+    TestWorkspace.await(session, now -> now.phase() instanceof Ready && now.problems().isEmpty());
+    files.preferences("[tags]\ninherit = false\n");
+    session.retry();
+    state =
+        TestWorkspace.await(
+            session, now -> now.phase() instanceof Ready && !now.hasInvalidPreferences());
+    assertEquals(List.of(files.root()), state.content().roots());
+  }
+
+  @Test
+  void theChosenFolderIsWrittenAndTheRestOfTheFileKept() {
+    files.write("a.org", "* A\n");
+    files.preferences("# mine\nfuture = 1\n\n[tags]\ninherit = false # so\n");
+    Session session = files.session(Optional.empty());
+    session.start();
+    TestWorkspace.await(session, now -> now.phase() instanceof NoWorkspace);
+
+    session.open(List.of(files.root()));
+    SessionState state = TestWorkspace.await(session, now -> now.phase() instanceof Ready);
+
+    assertTrue(state.firstLaunch());
+    assertEquals(List.of(), state.problems());
+    String text = files.read(files.preferencesFile());
+    assertTrue(text.startsWith("# mine\nfuture = 1\n\n[tags]\ninherit = false # so\n"), text);
+
+    state = start();
+    assertEquals(List.of(files.root()), state.content().roots());
+    assertFalse(state.firstLaunch());
+    assertFalse(state.preferences().tags().inherit());
+  }
+
+  @Test
+  void aFolderChosenWithoutPreferencesMakesTheFile() {
+    files.write("a.org", "* A\n");
+    Session session = files.session(Optional.empty());
+    session.start();
+    session.open(List.of(files.root()));
+    TestWorkspace.await(session, now -> now.phase() instanceof Ready);
+
+    assertEquals(1, start().content().files().size());
+  }
+
+  @Test
+  void theFolderOfTheCommandLineLeavesThePreferencesAlone() throws IOException {
+    files.write("a.org", "* A\n");
+    files.preferences("[workspace]\nroots = [\"/nowhere\"]\n");
+    byte[] before = Files.readAllBytes(files.preferencesFile());
+    Session session = files.session(Optional.of(files.root()));
+    session.start();
+    TestWorkspace.await(session, now -> now.phase() instanceof Ready);
+    Path other = files.write(directory.resolve("other/b.org"), new byte[0]).getParent();
+
+    session.open(List.of(other));
+    SessionState state =
+        TestWorkspace.await(
+            session,
+            now -> now.phase() instanceof Ready && now.content().roots().equals(List.of(other)));
+
+    assertEquals(List.of(), state.problems());
+    assertArrayEquals(before, Files.readAllBytes(files.preferencesFile()));
+  }
+
+  // --- Folders and files -----------------------------------------------------
+
+  @Test
+  void aMissingAndAnUnreadableFolderAreExplained() throws IOException {
+    Path closed = files.write("closed/a.org", "* A\n").getParent();
+    Path missing = directory.resolve("missing");
+    files.preferences("[workspace]\nroots = [\"" + files.root() + "\", \"" + missing + "\"]\n");
+    Set<java.nio.file.attribute.PosixFilePermission> permissions =
+        Files.getPosixFilePermissions(closed);
+    Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"));
+    try {
+      SessionState state = start();
+
+      assertInstanceOf(Ready.class, state.phase());
+      assertEquals(
+          Set.of(ScanProblem.Kind.UNREADABLE, ScanProblem.Kind.MISSING_ROOT),
+          Set.copyOf(state.content().problems().stream().map(ScanProblem::kind).toList()));
+    } finally {
+      Files.setPosixFilePermissions(closed, permissions);
+    }
+  }
+
+  @Test
+  void filesThatCannotBeWrittenSayWhy() {
+    files.write("latin.org", "* A\n");
+    files.write(files.root().resolve("latin.org"), new byte[] {'*', ' ', (byte) 0xe9, '\n'});
+    files.write("large.org", "* Large\n" + "text\n".repeat(400));
+    files.write("old.org_archive", "* Old\n");
+    files.preferences("[workspace]\nmax_file_size_kb = 1\nroots = [\"" + files.root() + "\"]\n");
+
+    WorkspaceContent content = start().content();
+
+    assertInstanceOf(ReadOnlyReason.NotUtf8.class, reason(content, "latin.org"));
+    assertInstanceOf(ReadOnlyReason.TooLarge.class, reason(content, "large.org"));
+    assertInstanceOf(ReadOnlyReason.Archive.class, reason(content, "old.org_archive"));
+    assertTrue(content.hasReadOnlyFiles());
+    assertEquals(2, content.index().files().size());
+    assertEquals(
+        List.of(files.root().resolve("large.org")),
+        content.listedFiles().stream().map(file -> file.file().path()).toList());
+  }
+
+  private ReadOnlyReason reason(WorkspaceContent content, String name) {
+    return content.files().get(files.root().resolve(name)).readOnlyReasons().getFirst();
+  }
+
+  /** The order of the folders in the preferences decides, before that of the paths. */
+  @Test
+  void onlyTheFilesOfAgendaAreasAndOfNoAreaAreListedInTheOrderOfTheFolders() {
+    files.write("z/agenda/one.org", "* A\n");
+    files.write("z/notes/two.org", "* B\n");
+    files.write("a/loose.org", "* C\n");
+    files.preferences(
+        """
+        [workspace]
+        roots = ["%1$s/z", "%1$s/a"]
+        [[workspace.area]]
+        name = "Agenda"
+        paths = ["agenda/**"]
+        [[workspace.area]]
+        name = "Notes"
+        paths = ["notes/**"]
+        agenda = false
+        """
+            .formatted(files.root()));
+
+    WorkspaceContent content = start().content();
+
+    assertEquals(3, content.index().files().size());
+    assertEquals(
+        List.of("one.org", "loose.org"),
+        content.listedFiles().stream()
+            .map(file -> file.file().path().getFileName().toString())
+            .toList());
+  }
+
+  // --- Threads ---------------------------------------------------------------
+
+  @Test
+  void everyStateIsPublishedOnTheJavaFxThreadAndNoFileIsReadThere() {
+    files.withDemo();
+    List<Boolean> loadedOnFx = Collections.synchronizedList(new ArrayList<>());
+    Executor pool = files.loader;
+    files.loader =
+        work ->
+            pool.execute(() -> {
+              loadedOnFx.add(Platform.isFxApplicationThread());
+              work.run();
+            });
+    Session session = files.session(Optional.empty());
+    List<Boolean> publishedOnFx = Collections.synchronizedList(new ArrayList<>());
+    HeadlessFx.run(() ->
+        session
+            .stateProperty()
+            .addListener((_, _, _) -> publishedOnFx.add(Platform.isFxApplicationThread())));
+
+    session.start();
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+
+    assertTrue(publishedOnFx.size() >= 2, "" + publishedOnFx);
+    assertFalse(publishedOnFx.contains(false), "a state was published on another thread");
+    assertTrue(loadedOnFx.size() >= 2);
+    assertFalse(loadedOnFx.contains(true), "a file was read on the JavaFX thread");
+  }
+
+  @Test
+  void theWindowStaysResponsiveWhileTheFilesAreRead() {
+    files.withDemo();
+    CountDownLatch gate = new CountDownLatch(1);
+    CountDownLatch blocked = new CountDownLatch(1);
+    Executor pool = files.loader;
+    files.loader =
+        work ->
+            pool.execute(() -> {
+              blocked.countDown();
+              try {
+                gate.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              work.run();
+            });
+    Session session = files.session(Optional.empty());
+    Scene scene = Snapshots.show(HeadlessFx.call(Pane::new), 200, 100);
+
+    session.start();
+    try {
+      TestWorkspace.await(
+          session, state -> state.phase() instanceof Loading && blocked.getCount() == 0);
+      for (int i = 0; i < 3; i++) {
+        HeadlessFx.awaitLayout(scene);
+      }
+      assertInstanceOf(Loading.class, HeadlessFx.call(() -> session.stateProperty().get().phase()));
+    } finally {
+      gate.countDown();
+    }
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+  }
+
+  @Test
+  void theProgressIsPublished() {
+    for (int i = 0; i < 20; i++) {
+      files.write("f" + i + ".org", "* A\n");
+    }
+    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    Session session = files.session(Optional.empty());
+    List<Loading> progress = new ArrayList<>();
+    HeadlessFx.run(() ->
+        session
+            .stateProperty()
+            .addListener((_, _, state) -> {
+              if (state.phase() instanceof Loading loading) {
+                progress.add(loading);
+              }
+            }));
+
+    session.start();
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+
+    assertEquals(new Loading(0, 0), progress.getFirst());
+    assertTrue(progress.stream().anyMatch(loading -> loading.total() == 20), "" + progress);
+    assertEquals(
+        progress.stream().map(Loading::read).sorted().toList(),
+        progress.stream().map(Loading::read).toList());
+  }
+
+  // --- Changes ---------------------------------------------------------------
+
+  @Test
+  void aChangeOfOneFileReadsThatFileOnly() throws IOException {
+    files.withDemo();
+    Path other = files.write("agenda/other.org", "* TODO A\n");
+    Session session = files.open();
+    WorkspaceContent before = HeadlessFx.call(() -> session.stateProperty().get()).content();
+    assertEquals(2, before.reread().size());
+
+    files.write(other, "* TODO A\n* TODO B\n".getBytes(StandardCharsets.UTF_8));
+    WorkspaceContent after = TestWorkspace.refresh(session).content();
+
+    assertEquals(Set.of(other), after.reread());
+    assertEquals(before.entryCount() + 1, after.entryCount());
+    assertSame(
+        before.index().file(files.demo()).orElseThrow(),
+        after.index().file(files.demo()).orElseThrow());
+    assertNotSame(
+        before.index().file(other).orElseThrow(), after.index().file(other).orElseThrow());
+
+    Files.delete(other);
+    after = TestWorkspace.refresh(session).content();
+    assertEquals(Set.of(), after.reread());
+    assertEquals(Set.of(files.demo()), after.files().keySet());
+  }
+
+  @Test
+  void aChangeIsFoundWithoutBeingAskedFor() {
+    files.withDemo();
+    files.timing =
+        new ChangeDetector.Timing(
+            Duration.ofMillis(100), Duration.ofMillis(10), Duration.ofSeconds(1));
+    Session session = files.open();
+
+    Path added = files.write("agenda/added.org", "* A\n");
+
+    TestWorkspace.await(session, state -> state.content().files().containsKey(added));
+  }
+
+  @Test
+  void anotherDayIsAnotherState() {
+    files.withDemo();
+    Session session = files.open();
+    WorkspaceContent content = HeadlessFx.call(() -> session.stateProperty().get()).content();
+
+    files.today = files.today.plusDays(1);
+    SessionState state = TestWorkspace.refresh(session);
+
+    assertEquals(files.today, state.today());
+    assertSame(content, state.content());
+  }
+
+  @Test
+  void whatADescriptionSaysIsNoContent() {
+    files.withDemo();
+    Session session = files.open();
+    SessionState state = HeadlessFx.call(() -> session.stateProperty().get());
+
+    assertEquals(
+        "SessionState[Ready[], WorkspaceContent[files=1, entries="
+            + state.content().entryCount()
+            + "], today=2026-12-02]",
+        state.toString());
+  }
+}

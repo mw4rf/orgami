@@ -2,6 +2,7 @@ package orgami.store;
 
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
@@ -15,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import orgami.store.FileLoader.LoadResult;
 import orgami.store.WorkspaceScanner.Scan;
@@ -58,6 +60,15 @@ public final class Workspace {
   private final FileLoader loader;
   private final Executor executor;
   private final List<Consumer<WorkspaceSnapshot>> listeners = new CopyOnWriteArrayList<>();
+  private final List<Consumer<Progress>> progressListeners = new CopyOnWriteArrayList<>();
+
+  /**
+   * How far a pass is.
+   *
+   * @param read files that need not be waited for any more
+   * @param total files that the pass loads, 1 or more
+   */
+  public record Progress(int read, int total) {}
 
   /** A snapshot that the listeners have not been told of. */
   private record News(
@@ -120,6 +131,18 @@ public final class Workspace {
   public Runnable addListener(Consumer<WorkspaceSnapshot> listener) {
     listeners.add(listener);
     return () -> listeners.remove(listener);
+  }
+
+  /**
+   * Calls the listener as the files of a pass are loaded: once when their number is known, then
+   * after each. It is called on several threads of the executor at a time, so the numbers may come
+   * out of order; it must return at once. A pass that loads nothing says nothing.
+   *
+   * @return what to run to stop it
+   */
+  public Runnable addProgressListener(Consumer<Progress> listener) {
+    progressListeners.add(listener);
+    return () -> progressListeners.remove(listener);
   }
 
   /** Loads what is new or changed, forgets what is gone. The first call loads everything. */
@@ -231,6 +254,8 @@ public final class Workspace {
   private CompletableFuture<WorkspaceSnapshot> loadAndPublish(Scan scan, Request request) {
     WorkspaceSnapshot before = current;
     Map<Path, CompletableFuture<LoadResult>> loads = new TreeMap<>();
+    List<Runnable> toLoad = new ArrayList<>();
+    AtomicInteger read = new AtomicInteger();
     scan.files()
         .forEach((path, stat) -> {
           Optional<FileSnapshot> known = before.file(path);
@@ -238,10 +263,22 @@ public final class Workspace {
           boolean unchanged = known.flatMap(FileSnapshot::stat).equals(Optional.of(stat));
           if (parse || request.verify || !unchanged) {
             Optional<FileSnapshot> reusable = parse ? Optional.empty() : known;
-            loads.put(
-                path, CompletableFuture.supplyAsync(() -> loader.load(path, reusable), executor));
+            toLoad.add(() ->
+                loads.put(
+                    path,
+                    CompletableFuture.supplyAsync(
+                        () -> {
+                          LoadResult result = loader.load(path, reusable);
+                          tellProgress(new Progress(read.incrementAndGet(), toLoad.size()));
+                          return result;
+                        },
+                        executor)));
           }
         });
+    if (!toLoad.isEmpty()) {
+      tellProgress(new Progress(0, toLoad.size()));
+    }
+    toLoad.forEach(Runnable::run);
     return CompletableFuture.allOf(loads.values().toArray(CompletableFuture<?>[]::new))
         .thenCompose(ignored -> {
           Map<Path, LoadResult> results = new TreeMap<>();
@@ -338,9 +375,13 @@ public final class Workspace {
     }
   }
 
-  private static void tell(Consumer<WorkspaceSnapshot> listener, WorkspaceSnapshot snapshot) {
+  private void tellProgress(Progress progress) {
+    progressListeners.forEach(listener -> tell(listener, progress));
+  }
+
+  private static <T> void tell(Consumer<T> listener, T news) {
     try {
-      listener.accept(snapshot);
+      listener.accept(news);
     } catch (RuntimeException e) {
       // Its message is not ours and may hold content.
       LOG.log(System.Logger.Level.ERROR, "a listener failed: " + e.getClass().getName());

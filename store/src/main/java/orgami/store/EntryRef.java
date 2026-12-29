@@ -1,15 +1,20 @@
 package orgami.store;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import orgami.orgcore.edit.DocumentOutline;
 import orgami.orgcore.edit.EntryOutline;
 import orgami.orgcore.tree.Document;
@@ -80,6 +85,51 @@ public record EntryRef(Reference reference) {
     List<EntryOutline> entries = DocumentOutline.of(document).entries();
     String hash = StructureDigest.of(document).entries().get(entry).body().textHash();
     return new EntryRef(new ByContent(path(entries, entry), ordinal(entries, entry), hash));
+  }
+
+  /**
+   * Captures every entry of a document, each as {@link #capture} does, in the order of {@code
+   * Document.allEntries}. The document is summarised once and not once for each entry.
+   */
+  public static List<EntryRef> captureAll(Document document) {
+    List<StructureDigest.EntryDigest> entries = StructureDigest.of(document).entries();
+    Map<String, Integer> holders = new HashMap<>();
+    for (StructureDigest.EntryDigest entry : entries) {
+      identifiers(entry).distinct().forEach(id -> holders.merge(id, 1, Integer::sum));
+    }
+    List<EntryRef> references = new ArrayList<>(entries.size());
+    // The entries that contain the next one or its siblings, the outermost first.
+    Deque<Ancestor> open = new ArrayDeque<>();
+    open.addLast(new Ancestor(0, List.of(), new HashMap<>()));
+    for (StructureDigest.EntryDigest entry : entries) {
+      while (open.size() > 1 && open.getLast().level() >= entry.level()) {
+        open.removeLast();
+      }
+      Ancestor parent = open.getLast();
+      int ordinal = parent.titles().merge(entry.title(), 1, Integer::sum) - 1;
+      List<String> path = new ArrayList<>(parent.path());
+      path.add(entry.title());
+      open.addLast(new Ancestor(entry.level(), path, new HashMap<>()));
+      references.add(
+          identifiers(entry)
+              .findFirst()
+              .filter(id -> holders.get(id) == 1)
+              .map(id -> new EntryRef(new ById(id)))
+              .orElseGet(
+                  () -> new EntryRef(new ByContent(path, ordinal, entry.body().textHash()))));
+    }
+    return references;
+  }
+
+  /**
+   * @param titles how many children had each title so far
+   */
+  private record Ancestor(int level, List<String> path, Map<String, Integer> titles) {}
+
+  private static Stream<String> identifiers(StructureDigest.EntryDigest entry) {
+    return entry.body().properties().stream()
+        .filter(property -> property.key().equalsIgnoreCase(ID) && !property.value().isBlank())
+        .map(StructureDigest.Property::value);
   }
 
   /** Finds the entry in a document, which may be newer than the one it was captured in. */

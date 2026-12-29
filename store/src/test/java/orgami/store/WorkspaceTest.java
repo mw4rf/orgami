@@ -85,6 +85,28 @@ class WorkspaceTest {
     return assertInstanceOf(OrgText.class, file.content()).source().text();
   }
 
+  // How far it is.
+
+  @Test
+  void theProgressCountsWhatAPassLoads() {
+    put("a.org", "* A\n");
+    put("b.org", "* B\n");
+    Workspace workspace = workspace();
+    List<Workspace.Progress> progress = new ArrayList<>();
+    workspace.addProgressListener(progress::add);
+
+    workspace.refresh().join();
+    assertEquals(
+        List.of(
+            new Workspace.Progress(0, 2),
+            new Workspace.Progress(1, 2),
+            new Workspace.Progress(2, 2)),
+        progress);
+
+    workspace.refresh().join();
+    assertEquals(3, progress.size(), "nothing to load");
+  }
+
   // Which files.
 
   @Test

@@ -1,0 +1,414 @@
+package orgami.app.session;
+
+import java.io.IOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import orgami.app.session.SessionProblem.Kind;
+import orgami.app.session.SessionState.Loading;
+import orgami.app.session.SessionState.NoWorkspace;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.session.WorkspaceContent.Places;
+import orgami.engine.diagnostics.WorkspaceDiagnostics;
+import orgami.engine.index.FileIndex;
+import orgami.engine.index.FileOutline;
+import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.WorkspacePreferences;
+import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.SettingsReader;
+import orgami.engine.view.WorkspaceAgenda;
+import orgami.store.ChangeDetector;
+import orgami.store.FileContent;
+import orgami.store.FileSnapshot;
+import orgami.store.OrgText;
+import orgami.store.Scheduler;
+import orgami.store.WakeUpSource;
+import orgami.store.Workspace;
+import orgami.store.WorkspaceSettings;
+import orgami.store.WorkspaceSnapshot;
+
+/**
+ * The preferences and the workspace that the application has open. It reads them, follows what
+ * other programs change in the files, and publishes each {@link SessionState} to the interface. It
+ * never writes an Org file; the only file it writes is {@code preferences.toml}, when the user
+ * chooses a folder.
+ *
+ * <p>Its methods return at once and may be called on any thread. The work is done by one thread of
+ * the session, which hands the reading and the parsing of files to the executor of the {@link
+ * Environment}. {@link #stateProperty} belongs to the JavaFX Application Thread and changes nowhere
+ * else.
+ */
+public final class Session implements AutoCloseable {
+  private static final Logger LOG = System.getLogger(Session.class.getName());
+  private static final Duration DAY_CHECK = Duration.ofMinutes(1);
+
+  /** A workspace that is open, with what was made of its files. For the thread of the session. */
+  private final class Opened {
+    private final Workspace workspace;
+    private final ChangeDetector detector;
+    private final List<Path> roots;
+    private final Preferences preferences;
+    private final SettingsReader reader;
+    private final Places places;
+
+    /** Set by the threads of the loader: only the last one matters. */
+    private final AtomicReference<WorkspaceSnapshot> toShow = new AtomicReference<>();
+
+    private final AtomicReference<Workspace.Progress> progress = new AtomicReference<>();
+
+    private Map<Path, Indexed> files = Map.of();
+    private Optional<WorkspaceDiagnostics> diagnostics = Optional.empty();
+    private Optional<WorkspaceAgenda> agenda = Optional.empty();
+
+    Opened(List<Path> roots, Preferences preferences) {
+      WorkspacePreferences wanted = preferences.workspace();
+      this.roots = roots;
+      this.preferences = preferences;
+      this.reader = new SettingsReader(preferences);
+      this.places = Places.of(roots, wanted.areas());
+      this.workspace =
+          Workspace.open(
+              new WorkspaceSettings(
+                  roots,
+                  wanted.include(),
+                  wanted.exclude(),
+                  wanted.archives(),
+                  wanted.maxFileSizeKb() * 1024L),
+              reader::syntax,
+              environment.loader());
+      this.detector =
+          new ChangeDetector(
+              workspace, environment.timing(), Scheduler.on(thread), WakeUpSource.NONE);
+      workspace.addListener(snapshot -> {
+        if (toShow.getAndSet(snapshot) == null) {
+          post(() -> show(this));
+        }
+      });
+      workspace.addProgressListener(read -> {
+        // The numbers come out of order, and faster than the interface can show them.
+        if (progress.getAndAccumulate(read, Opened::further) == null) {
+          post(() -> showProgress(this));
+        }
+      });
+    }
+
+    private static Workspace.Progress further(Workspace.Progress a, Workspace.Progress b) {
+      return a == null || a.total() != b.total() || b.read() > a.read() ? b : a;
+    }
+  }
+
+  /** What was made of a content; it stays valid as long as the store gives the same one. */
+  private record Indexed(FileContent content, FileIndex index) {}
+
+  private final Environment environment;
+  private final PreferencesFile preferencesFile;
+  private final ReadOnlyObjectWrapper<SessionState> state;
+  private final ScheduledExecutorService thread =
+      Executors.newSingleThreadScheduledExecutor(
+          work -> Thread.ofPlatform().daemon().name("orgami-session").unstarted(work));
+
+  // For the thread of the session.
+  private CompletionStage<?> toolkit = CompletableFuture.completedStage(null);
+  private SessionState latest;
+  private Opened opened;
+
+  /** Makes a session that has read nothing yet. */
+  public Session(Environment environment) {
+    this.environment = environment;
+    this.preferencesFile = new PreferencesFile(environment.dataDirectory());
+    this.latest = SessionState.starting(environment.today().get());
+    this.state = new ReadOnlyObjectWrapper<>(this, "state", latest);
+  }
+
+  /** The current state. To be read and listened to on the JavaFX Application Thread. */
+  public ReadOnlyObjectProperty<SessionState> stateProperty() {
+    return state.getReadOnlyProperty();
+  }
+
+  /** Reads the preferences, then the files of the folders that they name. To be called once. */
+  public void start() {
+    start(CompletableFuture.completedStage(null));
+  }
+
+  /**
+   * Does the same while JavaFX starts.
+   *
+   * @param toolkit completes when JavaFX can be used; nothing is published before
+   */
+  public void start(CompletionStage<?> toolkit) {
+    post(() -> {
+      this.toolkit = toolkit;
+      begin();
+    });
+    thread.scheduleWithFixedDelay(
+        () -> guarded(this::checkDay),
+        DAY_CHECK.toMillis(),
+        DAY_CHECK.toMillis(),
+        TimeUnit.MILLISECONDS);
+  }
+
+  /**
+   * Opens folders in place of those that are open, and writes them in the preferences. If that is
+   * not possible, or if the application was started on a folder of its own, they are open until the
+   * application stops.
+   */
+  public void open(List<Path> folders) {
+    List<Path> roots = folders.stream().map(path -> path.toAbsolutePath().normalize()).toList();
+    post(() -> choose(roots));
+  }
+
+  /** Looks for changes now, for instance because the window received the focus. */
+  public void refresh() {
+    post(() -> {
+      checkDay();
+      if (opened != null) {
+        opened.detector.rescan();
+      }
+    });
+  }
+
+  /**
+   * Looks for changes after a problem. Preferences that could not be used are read again, which
+   * {@link #refresh} does not do.
+   */
+  public void retry() {
+    post(() -> {
+      boolean unusable =
+          latest.hasInvalidPreferences()
+              || latest.problems().stream()
+                  .anyMatch(problem -> problem.kind() == Kind.PREFERENCES_UNREADABLE);
+      if (opened == null || unusable) {
+        begin();
+      } else {
+        opened.detector.rescan();
+      }
+    });
+  }
+
+  /** Stops following the files. Nothing is published any more. */
+  @Override
+  public void close() {
+    post(() -> {
+      if (opened != null) {
+        opened.detector.close();
+        opened = null;
+      }
+    });
+    thread.shutdown();
+  }
+
+  // --- On the thread of the session ------------------------------------------
+
+  private void begin() {
+    // Folders chosen while the preferences could not be used stay open.
+    Optional<List<Path>> named =
+        environment
+            .workspace()
+            .map(List::of)
+            .or(() -> Optional.ofNullable(opened).map(current -> current.roots));
+    PreferencesFile.Loaded loaded;
+    try {
+      loaded = preferencesFile.read();
+    } catch (IOException e) {
+      SessionState failed =
+          latest.with(List.of(new SessionProblem(Kind.PREFERENCES_UNREADABLE, e.getMessage())));
+      named.ifPresentOrElse(
+          roots -> openFolders(roots, failed), () -> publish(failed.with(new NoWorkspace())));
+      return;
+    }
+    SessionState known = with(loaded.result(), List.of(), false);
+    if (environment.workspace().isPresent()) {
+      openFolders(named.get(), known);
+    } else if (loaded.roots().isPresent()) {
+      openFolders(loaded.roots().get().stream().map(this::expanded).toList(), known);
+    } else if (named.isPresent()) {
+      openFolders(named.get(), known);
+    } else {
+      publish(known.with(new NoWorkspace()));
+    }
+  }
+
+  private void choose(List<Path> roots) {
+    boolean first = opened == null;
+    SessionState known = latest.with(List.of());
+    if (environment.workspace().isEmpty()) {
+      try {
+        known = with(preferencesFile.saveRoots(roots).result(), List.of(), first);
+      } catch (IOException e) {
+        LOG.log(Level.WARNING, "The preferences were not written: {0}", e.getMessage());
+        known = latest.with(List.of(new SessionProblem(Kind.NOT_SAVED, e.getMessage())));
+      }
+    }
+    openFolders(
+        roots,
+        new SessionState(
+            known.phase(),
+            known.preferences(),
+            known.preferenceProblems(),
+            known.problems(),
+            known.content(),
+            known.today(),
+            first));
+  }
+
+  private SessionState with(
+      PreferencesResult result, List<SessionProblem> problems, boolean firstLaunch) {
+    return new SessionState(
+        latest.phase(),
+        result.preferences(),
+        result.problems(),
+        problems,
+        latest.content(),
+        latest.today(),
+        firstLaunch);
+  }
+
+  private void openFolders(List<Path> roots, SessionState known) {
+    if (opened != null) {
+      opened.detector.close();
+    }
+    opened = new Opened(roots, known.preferences());
+    publish(known.with(new Loading(0, 0), WorkspaceContent.EMPTY));
+    opened.detector.start();
+  }
+
+  private void showProgress(Opened from) {
+    Workspace.Progress progress = from.progress.getAndSet(null);
+    // Later passes read what other programs have changed: the content stays in sight.
+    if (from == opened && latest.phase() instanceof Loading) {
+      publish(latest.with(new Loading(progress.read(), progress.total())));
+    }
+  }
+
+  private void show(Opened from) {
+    WorkspaceSnapshot snapshot = from.toShow.getAndSet(null);
+    if (from != opened) {
+      return;
+    }
+    try {
+      publish(latest.with(new Ready(), content(from, snapshot)));
+    } catch (RuntimeException e) {
+      // Its message may hold content.
+      LOG.log(Level.ERROR, "The files could not be indexed: {0}", e.getClass().getName());
+      publish(
+          latest
+              .with(new Ready())
+              .with(List.of(new SessionProblem(Kind.DEFECT, e.getClass().getSimpleName()))));
+    }
+  }
+
+  /** Makes the content of a snapshot, from what is known of the files that did not change. */
+  private WorkspaceContent content(Opened from, WorkspaceSnapshot snapshot) {
+    Map<Path, CompletableFuture<FileIndex>> toRead = new HashMap<>();
+    Map<Path, Indexed> files = new HashMap<>();
+    for (FileSnapshot file : snapshot.files().values()) {
+      Indexed known = from.files.get(file.path());
+      if (known != null && known.content() == file.content()) {
+        files.put(file.path(), known);
+      } else if (file.content() instanceof OrgText text) {
+        toRead.put(
+            file.path(),
+            CompletableFuture.supplyAsync(
+                () ->
+                    FileIndex.of(
+                        new OrgFile(
+                            file.path(), text.document(), from.reader.settings(text.document()))),
+                environment.loader()));
+      }
+    }
+    toRead.forEach((path, index) ->
+        files.put(path, new Indexed(snapshot.files().get(path).content(), index.join())));
+    Set<Path> reread = new HashSet<>(toRead.keySet());
+
+    WorkspaceIndex index = WorkspaceIndex.of(files.values().stream().map(Indexed::index).toList());
+    WorkspaceDiagnostics diagnostics =
+        from.diagnostics
+            .map(known -> known.update(index))
+            .orElseGet(() -> WorkspaceDiagnostics.of(index, from.preferences));
+    WorkspaceIndex listed = from.places.listed(snapshot.files(), index);
+    List<FileOutline> listedFiles = from.places.inOrder(listed);
+    WorkspaceAgenda agenda =
+        from.agenda
+            .map(known -> known.update(listedFiles))
+            .orElseGet(() -> WorkspaceAgenda.of(listedFiles, from.preferences.agenda()));
+    from.files = files;
+    from.diagnostics = Optional.of(diagnostics);
+    from.agenda = Optional.of(agenda);
+    return new WorkspaceContent(
+        from.places,
+        WorkspaceContent.sorted(snapshot.files()),
+        snapshot.problems(),
+        index,
+        diagnostics.all(),
+        listed,
+        listedFiles,
+        agenda,
+        reread);
+  }
+
+  private void checkDay() {
+    LocalDate today = environment.today().get();
+    if (!today.equals(latest.today())) {
+      if (latest.phase() instanceof SessionState.Starting) {
+        latest = latest.with(today);
+      } else {
+        publish(latest.with(today));
+      }
+    }
+  }
+
+  /** Returns a folder of the preferences as a path; the reader accepts no relative one. */
+  private Path expanded(String written) {
+    Path path =
+        written.equals("~")
+            ? environment.home()
+            : written.startsWith("~/")
+                ? environment.home().resolve(written.substring(2))
+                : Path.of(written);
+    return path.normalize();
+  }
+
+  /** The only way of a state to the interface; in order, as there is one thread. */
+  private void publish(SessionState next) {
+    latest = next;
+    toolkit.toCompletableFuture().join();
+    Platform.runLater(() -> state.set(next));
+  }
+
+  private void post(Runnable work) {
+    try {
+      thread.execute(() -> guarded(work));
+    } catch (RejectedExecutionException e) {
+      // The session is closed.
+    }
+  }
+
+  /** What this thread throws would vanish. */
+  private static void guarded(Runnable work) {
+    try {
+      work.run();
+    } catch (RuntimeException e) {
+      LOG.log(Level.ERROR, "The session failed: {0}", e.getClass().getName());
+    }
+  }
+}

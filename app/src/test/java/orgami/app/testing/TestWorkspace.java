@@ -1,0 +1,151 @@
+package orgami.app.testing;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.function.Predicate;
+import orgami.app.session.Environment;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState;
+import orgami.app.session.SessionState.Ready;
+import orgami.store.ChangeDetector;
+
+/**
+ * A home directory, a data directory and Org files in a temporary directory, with the sessions
+ * opened on them. The test closes it. The content is written here as another program would.
+ */
+public final class TestWorkspace implements AutoCloseable {
+  /** A session looks for changes when it is asked to, not by itself. */
+  private static final ChangeDetector.Timing ON_REQUEST =
+      new ChangeDetector.Timing(Duration.ofHours(1), Duration.ofMillis(1), Duration.ofHours(1));
+
+  private final Path directory;
+  private final List<Session> sessions = new ArrayList<>();
+
+  /** Asked by the sessions; may be changed at any time. */
+  public volatile LocalDate today = SampleAgenda.TODAY;
+
+  /** Used by the sessions opened next, as what follows. */
+  public ChangeDetector.Timing timing = ON_REQUEST;
+
+  public Executor loader =
+      Executors.newFixedThreadPool(4, work -> Thread.ofPlatform().daemon().unstarted(work));
+
+  public TestWorkspace(Path directory) {
+    this.directory = directory;
+  }
+
+  public Path home() {
+    return directory.resolve("home");
+  }
+
+  public Path data() {
+    return directory.resolve("data");
+  }
+
+  /** The folder of the Org files. */
+  public Path root() {
+    return directory.resolve("files");
+  }
+
+  public Path demo() {
+    return root().resolve("agenda/demo.org");
+  }
+
+  /** Writes a file under {@link #root}. */
+  public Path write(String name, String text) {
+    return write(root().resolve(name), text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  public Path write(Path file, byte[] content) {
+    try {
+      Files.createDirectories(file.getParent());
+      return Files.write(file, content);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  public String read(Path file) {
+    try {
+      return Files.readString(file);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /** Replaces a text that must be in a file once, as an editor does. */
+  public void edit(Path file, String before, String after) {
+    String text = read(file);
+    if (text.indexOf(before) < 0 || text.indexOf(before) != text.lastIndexOf(before)) {
+      throw new IllegalArgumentException("not there once");
+    }
+    write(file, text.replace(before, after).getBytes(StandardCharsets.UTF_8));
+  }
+
+  public Path preferencesFile() {
+    return data().resolve("preferences.toml");
+  }
+
+  public void preferences(String text) {
+    write(preferencesFile(), text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** Copies the demonstration file, and its preferences with the folder of this workspace. */
+  public TestWorkspace withDemo() {
+    write("agenda/demo.org", resource("/demo/demo.org"));
+    preferences(resource("/demo/preferences.toml").replace("[\"~/org\"]", "[\"" + root() + "\"]"));
+    return this;
+  }
+
+  public static String resource(String name) {
+    try (InputStream stream = TestWorkspace.class.getResourceAsStream(name)) {
+      return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /** Makes a session that is not started. */
+  public Session session(Optional<Path> override) {
+    Session session =
+        new Session(new Environment(data(), home(), override, () -> today, loader, timing));
+    sessions.add(session);
+    return session;
+  }
+
+  /** Starts a session and waits until its files are read. */
+  public Session open() {
+    Session session = session(Optional.empty());
+    session.start();
+    await(session, state -> state.phase() instanceof Ready);
+    return session;
+  }
+
+  /** Has a session look for changes and waits for what comes of them. */
+  public static SessionState refresh(Session session) {
+    SessionState before = HeadlessFx.call(() -> session.stateProperty().get());
+    session.refresh();
+    return await(session, state -> state != before);
+  }
+
+  public static SessionState await(Session session, Predicate<SessionState> condition) {
+    HeadlessFx.waitUntil("state", () -> condition.test(session.stateProperty().get()));
+    return HeadlessFx.call(() -> session.stateProperty().get());
+  }
+
+  @Override
+  public void close() {
+    sessions.forEach(Session::close);
+  }
+}

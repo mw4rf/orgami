@@ -6,13 +6,13 @@ import java.nio.file.PathMatcher;
 import java.util.List;
 
 /** A list of globs; see {@link WorkspaceSettings} for their meaning. */
-final class PathPatterns {
+public final class PathPatterns {
   private final List<PathMatcher> matchers;
 
   /**
    * @throws IllegalArgumentException if a pattern is not a glob
    */
-  PathPatterns(List<String> globs) {
+  public PathPatterns(List<String> globs) {
     matchers =
         globs.stream()
             .map(glob -> FileSystems.getDefault().getPathMatcher("glob:" + withOptional(glob)))
@@ -20,7 +20,7 @@ final class PathPatterns {
   }
 
   /** Tells whether a relative path matches one of the globs. */
-  boolean match(Path relative) {
+  public boolean match(Path relative) {
     for (PathMatcher matcher : matchers) {
       if (matcher.matches(relative)) {
         return true;

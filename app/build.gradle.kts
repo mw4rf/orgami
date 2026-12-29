@@ -124,6 +124,10 @@ tasks.test {
     // The hardware pipelines do not work with the headless platform (JDK-8382148).
     systemProperty("prism.order", "sw")
 
+    // Not that of the user: no test can reach the files of the application or a folder of Org files
+    // by a default. HeadlessFx checks it.
+    systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.path)
+
     // Images of the interface for whoever reviews it (orgami.app.testing.Snapshots). Declared, so
     // that the tests run again when the images are missing.
     outputs.dir(layout.buildDirectory.dir("snapshots")).withPropertyName("snapshots")

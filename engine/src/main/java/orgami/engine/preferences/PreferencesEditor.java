@@ -141,7 +141,7 @@ public final class PreferencesEditor {
     return copy;
   }
 
-  private static Optional<TomlNode> find(TomlNode node, List<Object> path) {
+  static Optional<TomlNode> find(TomlNode node, List<Object> path) {
     if (path.isEmpty()) {
       return Optional.of(node);
     }

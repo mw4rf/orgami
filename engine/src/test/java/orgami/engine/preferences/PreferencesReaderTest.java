@@ -1,6 +1,8 @@
 package orgami.engine.preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -322,5 +324,26 @@ class PreferencesReaderTest {
 
     assertThrows(
         UnsupportedOperationException.class, () -> result.preferences().shortcuts().clear());
+  }
+
+  @Test
+  void aValueWrittenIsToldFromADefault() {
+    PreferencePath roots = PreferencePath.of("workspace", "roots");
+
+    assertTrue(reader.isSet("[workspace]\nroots = [\"/a\"]\n", roots));
+    assertTrue(reader.isSet("\uFEFFworkspace.roots = []\n", roots));
+    assertFalse(reader.isSet("", roots));
+    assertFalse(reader.isSet("[workspace]\ninclude = [\"*.org\"]\n", roots));
+    assertFalse(reader.isSet("[workspace\nroots = [\"/a\"]\n", roots));
+  }
+
+  @Test
+  void aValueCanBeSetInAnEmptyText() {
+    PreferencePath roots = PreferencePath.of("workspace", "roots");
+    PreferencesEdit edit = new PreferencesEditor().set("", roots, List.of("/a b"));
+
+    String text = assertInstanceOf(PreferencesEdit.Done.class, edit).text();
+    assertTrue(reader.isSet(text, roots));
+    assertEquals(List.of("/a b"), reader.read(text).preferences().workspace().roots());
   }
 }

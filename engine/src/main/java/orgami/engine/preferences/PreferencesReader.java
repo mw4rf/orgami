@@ -55,6 +55,16 @@ public final class PreferencesReader {
         : new PreferencesResult(preferences, problems.sorted());
   }
 
+  /**
+   * Returns whether a text gives a value itself, where {@link #read} would put a default. False if
+   * the text is not TOML.
+   */
+  public boolean isSet(String text, PreferencePath path) {
+    TomlDocument document = SYNTAX.parse(text.substring(markLength(text)));
+    return document.errors().isEmpty()
+        && PreferencesEditor.find(document.root(), path.steps()).isPresent();
+  }
+
   /** Returns 1 if the text starts with a byte order mark, else 0. */
   static int markLength(String text) {
     return text.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
