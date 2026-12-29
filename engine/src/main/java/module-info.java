@@ -8,6 +8,7 @@ module orgami.engine {
   requires org.tomlj;
 
   exports orgami.engine.diagnostics;
+  exports orgami.engine.index;
   exports orgami.engine.preferences;
   exports orgami.engine.settings;
 }

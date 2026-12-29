@@ -15,6 +15,11 @@ public record Diagnostic(Kind kind, Path file, Span span) {
      * A {@code #+SETUPFILE:} line. Emacs reads settings from the file it names and orgami does not,
      * so the two may disagree on this file.
      */
-    SETUP_FILE_IGNORED
+    SETUP_FILE_IGNORED,
+
+    /**
+     * A word that looks like a task keyword and is none in its file. It stays title text (DEC-009).
+     */
+    PROBABLE_KEYWORD
   }
 }
