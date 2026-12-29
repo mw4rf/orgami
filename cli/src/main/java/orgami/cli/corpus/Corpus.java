@@ -37,6 +37,8 @@ final class Corpus {
   private final Keywords keywords;
   private final BiFunction<SourceText, SyntaxSettings, Document> parser;
 
+  private final EngineInventory engine;
+
   final Inventory inventory;
   final Tally lineEndings = new Tally();
   final List<Size> sizes = new ArrayList<>();
@@ -53,10 +55,15 @@ final class Corpus {
   /** Time spent decoding and parsing, without the reading of the files. */
   long nanos;
 
-  Corpus(Path root, Keywords keywords, BiFunction<SourceText, SyntaxSettings, Document> parser) {
+  Corpus(
+      Path root,
+      Keywords keywords,
+      BiFunction<SourceText, SyntaxSettings, Document> parser,
+      EngineInventory engine) {
     this.root = root;
     this.keywords = keywords;
     this.parser = parser;
+    this.engine = engine;
     this.inventory = new Inventory(keywords);
     for (LineEndings.Style style : LineEndings.Style.values()) {
       lineEndings.with(style.name());
@@ -77,7 +84,10 @@ final class Corpus {
     switch (decoded) {
       case Decoded.Invalid(int offset) ->
           notUtf8.add(new Problem(file, "not UTF-8 at byte " + offset));
-      case Decoded.Valid(SourceText source) -> addText(file, content, source);
+      case Decoded.Valid(SourceText source) -> {
+        addText(file, content, source);
+        engine.add(file, source);
+      }
     }
   }
 

@@ -8,8 +8,12 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -40,8 +44,9 @@ class ArchitectureTest {
   }
 
   /**
-   * The corpus command reads real files, so it must not reach the one class that A4 lets write:
-   * besides the JDK it uses {@code org-core} only, which A5 keeps from any I/O.
+   * The corpus command reads real files, so it must not reach the one class that A4 lets write: it
+   * uses no class of {@code store}, and none of those that its classes name, one after the other,
+   * is that writer.
    */
   @Test
   void theCorpusCommandCannotReachAFileWriter() {
@@ -55,7 +60,7 @@ class ArchitectureTest {
             "the corpus command only reads, plan/TESTING.md §10",
             Set.of(ProductionModule.CLI),
             Set.of(),
-            List.of("orgami.store.*", "orgami.engine.*"),
+            List.of("orgami.store.*"),
             List.of());
 
     assertFalse(classes.isEmpty(), "no class");
@@ -63,6 +68,32 @@ class ArchitectureTest {
       assertEquals(List.of(), rule.check(ProductionModule.CLI, type));
     }
     assertEquals(Set.of("orgami.store/orgami.store.RealFileOps"), ArchitectureRules.FILE_WRITERS);
+    Set<String> reached = reachable(classes.stream().map(ClassReferences::className).toList());
+    assertTrue(reached.contains("orgami.engine.view.WorkspaceAgenda"), "the engine is reached");
+    assertFalse(reached.contains("orgami.store.RealFileOps"));
+    // The search finds the writer from where it can be reached.
+    assertTrue(reachable(List.of("orgami.store.Workspace")).contains("orgami.store.RealFileOps"));
+  }
+
+  /** Returns the production classes that some classes name, directly or through others. */
+  private static Set<String> reachable(List<String> from) {
+    Map<String, ClassReferences> production =
+        Stream.of(ProductionModule.values())
+            .flatMap(module -> module.classes().stream())
+            .collect(Collectors.toMap(ClassReferences::className, type -> type));
+    Set<String> reached = new HashSet<>();
+    Deque<String> waiting = new ArrayDeque<>(from);
+    while (!waiting.isEmpty()) {
+      String name = waiting.pop();
+      if (production.containsKey(name) && reached.add(name)) {
+        for (Reference reference : production.get(name).references()) {
+          if (reference instanceof Reference.Type(String type)) {
+            waiting.push(type);
+          }
+        }
+      }
+    }
+    return reached;
   }
 
   // The tests below prove that the one above does not pass on nothing.

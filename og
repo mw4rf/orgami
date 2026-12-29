@@ -23,8 +23,9 @@ Usage: ./og <command>
   package measure [runs]
                    startup times of the last app image (default: 10 runs per condition)
   dist             macOS application in dist/, replaced at each run
-  corpus <dir> [--keywords 'A,B|C,D']
-                   read-only integrity report on a directory of Org files; prints no content
+  corpus <dir> [--keywords 'A,B|C,D'] [--preferences <file.toml>] [--today YYYY-MM-DD]
+                   read-only report on a directory of Org files: integrity, and what the engine
+                   finds under the preferences; prints no content
 EOF
 }
 
@@ -89,6 +90,20 @@ corpus() {
   [ -d "$1" ] || usage_error "not a directory: $1"
   directory=$(CDPATH='' cd -- "$1" && pwd -P)
   shift
+  # Gradle runs the application in another directory, so the path of the preferences is completed.
+  previous=
+  left=$#
+  while [ "$left" -gt 0 ]; do
+    argument=$1
+    shift
+    case $previous:$argument in
+      --preferences:/*) ;;
+      --preferences:*) argument=$PWD/$argument ;;
+    esac
+    set -- "$@" "$argument"
+    previous=$argument
+    left=$((left - 1))
+  done
   run_java :cli:run corpus "$directory" "$@"
 }
 

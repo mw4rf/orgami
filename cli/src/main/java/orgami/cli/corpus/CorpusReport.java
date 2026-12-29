@@ -4,6 +4,7 @@ import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Writes the report. The same files give the same text, so two reports can be compared, except for
@@ -18,7 +19,10 @@ final class CorpusReport {
     this.out = out;
   }
 
-  void print(OrgFiles found, Corpus corpus) {
+  /**
+   * @param failure why the engine could not finish, a text that never comes from a file
+   */
+  void print(OrgFiles found, Corpus corpus, EngineInventory engine, Optional<String> failure) {
     Inventory inventory = corpus.inventory;
     title("Files");
     count("found", found.files().size());
@@ -91,7 +95,49 @@ final class CorpusReport {
                     + size.lines()
                     + " lines: "
                     + printable(size.file())));
+    print(corpus, engine, failure);
     out.printf(Locale.ROOT, "Decoded and parsed in %.0f ms%n", corpus.nanos / 1e6);
+  }
+
+  private void print(Corpus corpus, EngineInventory engine, Optional<String> failure) {
+    title("Engine");
+    count("files that it could not read", engine.failures.size());
+    engine.failures.forEach(this::problem);
+    failure.ifPresent(what -> out.println("  the files together: " + what));
+
+    title("Files that would be read-only");
+    count("not UTF-8", corpus.notUtf8.size());
+    count("lines ended by a carriage return alone", engine.loneCarriageReturns);
+
+    title("Files with settings of their own");
+    engine.settings.counts().forEach(this::count);
+
+    title("Files by option of #+STARTUP");
+    engine.startup.counts().forEach(this::count);
+    hidden("unknown options", engine.otherStartup);
+
+    title("Entries by keyword, with the settings of the files");
+    engine.keywords.counts().forEach(this::count);
+    hidden("file-declared keywords", engine.otherKeywords);
+
+    title("Entries by tag of their own");
+    engine.tags.counts().forEach(this::count);
+    hidden("other tags", engine.otherTags);
+
+    title("Entries by category");
+    count("distinct", engine.categories.distinct());
+
+    title("Entries by priority");
+    engine.priorities.counts().forEach(this::count);
+
+    title("Repeaters where the agenda reads dates");
+    engine.repeaters.counts().forEach(this::count);
+
+    title("Diagnostics");
+    engine.diagnostics.counts().forEach(this::count);
+
+    title("Agenda");
+    engine.agenda.counts().forEach(this::count);
   }
 
   private void title(String title) {

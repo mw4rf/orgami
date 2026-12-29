@@ -108,3 +108,52 @@ Largest files
   269 bytes, 21 lines: synthetic/lists.org
   258 bytes, 20 lines: synthetic/blocks.org
   245 bytes, 9 lines: synthetic/planning-line-in-body.org
+Engine
+  files that it could not read                             0
+Files that would be read-only
+  not UTF-8                                                0
+  lines ended by a carriage return alone                   0
+Files with settings of their own
+  #+ARCHIVE                                                0
+  #+CATEGORY                                               2
+  #+FILETAGS                                               1
+  #+PRIORITIES                                             0
+  #+SETUPFILE                                              0
+  #+STARTUP                                                2
+  #+TAGS                                                   0
+  #+TODO, #+SEQ_TODO, #+TYP_TODO                           1
+Files by option of #+STARTUP
+  show2levels                                              2
+  unknown options                                          0
+  unknown options, distinct                                0
+Entries by keyword, with the settings of the files
+  DONE                                                     167
+  TODO                                                     7
+  file-declared keywords                                   0
+  file-declared keywords, distinct                         0
+Entries by tag of their own
+  ARCHIVE                                                  0
+  other tags                                               137
+  other tags, distinct                                     13
+Entries by category
+  distinct                                                 41
+Entries by priority
+  [#A]                                                     6
+  [#B]                                                     1
+Repeaters where the agenda reads dates
+  +                                                        1
+  ++                                                       0
+  .+                                                       1
+  with a limit, as in +2d/4d                               1
+Diagnostics
+  day-name-mismatch                                        7
+  duplicate-id                                             0
+  invalid-property                                         0
+  planning-in-body                                         4
+  planning-letter-case                                     0
+  priority-letter-case                                     0
+  probable-keyword                                         72
+  setup-file-ignored                                       0
+  unknown-tag                                              0
+Agenda
+  expressions of the diary, not evaluated                  1

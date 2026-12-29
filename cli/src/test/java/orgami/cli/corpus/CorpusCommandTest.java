@@ -22,7 +22,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,7 +61,12 @@ class CorpusCommandTest {
           "synthetic/tables.org",
           "synthetic/timestamp-forms.org");
 
+  /** The other ones that there were with the section on the engine. */
+  private static final List<String> MORE_FIXTURES =
+      List.of("synthetic/diagnostics.org", "synthetic/reading-log.org");
+
   @TempDir private Path directory;
+  @TempDir private Path elsewhere;
 
   private String out;
   private String err;
@@ -73,6 +80,83 @@ class CorpusCommandTest {
     assertEquals(
         new String(resource("fixtures-report.txt"), StandardCharsets.UTF_8), withoutTime(out));
     assertEquals("", err);
+  }
+
+  @Test
+  void theReportOnTheFixturesUnderTheSamplePreferences() throws IOException {
+    copyFixtures(FIXTURES);
+    copyFixtures(MORE_FIXTURES);
+
+    assertEquals(0, run("--preferences", samplePreferences(), "--today", "2026-12-01"));
+
+    assertEquals(
+        new String(resource("fixtures-sample-report.txt"), StandardCharsets.UTF_8),
+        withoutTime(out));
+    assertEquals("", err);
+  }
+
+  /**
+   * The first week is in the dump of Emacs {@code demo.org.upcoming.agenda}. The rest of the month
+   * has the appointments of lines 308 and 1407 of the file.
+   */
+  @Test
+  void theAgendaStartsOnTheDayGiven() throws IOException {
+    copyFixtures(List.of("demo/demo.org"));
+
+    run("--preferences", samplePreferences(), "--today", "2027-02-10");
+    assertEquals(4, counts().get("Agenda/occurrences in  7 days"));
+    assertEquals(6, counts().get("Agenda/occurrences in 30 days"));
+
+    run("--preferences", samplePreferences());
+    assertFalse(out.contains("occurrences"), out);
+  }
+
+  @Test
+  void theSettingsOfTheFilesApply() throws IOException {
+    write(
+        "a.org",
+        """
+        #+SEQ_TODO: OPEN | CLOSED
+        #+typ_todo: ME | YOU
+        #+STARTUP: overview LOGDONE nonsense
+        #+STARTUP: overview
+        #+PRIORITIES: 1 20 5
+        * OPEN [#12] a :x:ARCHIVE:
+        SCHEDULED: <2026-12-01 Tue .+2d/4d>
+        * TODO [#a] b <2026-12-01 Tue ++1w> <2026-12-01 Tue +1m>--<2026-12-02 Wed>
+        %%(diary-float t 4 2) c
+        """);
+    write("b.org", "* TODO [#A] a\n* DONE b\n");
+    write("c.org", "* a\r* b\r");
+
+    assertEquals(0, run());
+
+    Map<String, Integer> expected = new LinkedHashMap<>();
+    expected.put("Engine/files that it could not read", 0);
+    expected.put("Files that would be read-only/lines ended by a carriage return alone", 1);
+    expected.put("Files with settings of their own/#+TODO, #+SEQ_TODO, #+TYP_TODO", 1);
+    expected.put("Files with settings of their own/#+STARTUP", 1);
+    expected.put("Files with settings of their own/#+TAGS", 0);
+    expected.put("Files by option of #+STARTUP/overview", 1);
+    expected.put("Files by option of #+STARTUP/logdone", 1);
+    expected.put("Files by option of #+STARTUP/unknown options", 1);
+    expected.put("Entries by keyword, with the settings of the files/TODO", 1);
+    expected.put("Entries by keyword, with the settings of the files/DONE", 1);
+    expected.put("Entries by keyword, with the settings of the files/file-declared keywords", 1);
+    expected.put("Entries by tag of their own/ARCHIVE", 1);
+    expected.put("Entries by tag of their own/other tags", 1);
+    expected.put("Entries by category/distinct", 3);
+    expected.put("Entries by priority/[#12]", 1);
+    expected.put("Entries by priority/[#A]", 1);
+    expected.put("Entries by priority/[#a]", 1);
+    expected.put("Repeaters where the agenda reads dates/+", 1);
+    expected.put("Repeaters where the agenda reads dates/++", 1);
+    expected.put("Repeaters where the agenda reads dates/.+", 1);
+    expected.put("Repeaters where the agenda reads dates/with a limit, as in +2d/4d", 1);
+    expected.put("Diagnostics/priority-letter-case", 1);
+    expected.put("Agenda/expressions of the diary, not evaluated", 1);
+    Map<String, Integer> counts = counts();
+    expected.forEach((label, count) -> assertEquals(count, counts.get(label), label));
   }
 
   /** The figures of plan/examples/DEMO-NOTES.md §2. */
@@ -142,10 +226,108 @@ class CorpusCommandTest {
 
   /**
    * Every word, name and value of the file has a mark of its own, and none of them is printed. The
-   * file has the constructs where content could pass for syntax.
+   * file has the constructs where content could pass for syntax, and names that it declares itself
+   * and uses.
    */
   @Test
   void noContentIsPrinted() throws IOException {
+    List<String> marks = writeMarkedFiles();
+
+    assertEquals(0, run());
+    assertNoMark(marks);
+    // The declared names are in use, so not to see them says something.
+    assertEquals(
+        6,
+        counts().get("Entries by keyword, with the settings of the files/file-declared keywords"));
+    assertTrue(counts().get("Entries by tag of their own/other tags") >= 6);
+
+    // Neither with preferences that declare nothing.
+    assertEquals(0, run("--preferences", preferences(""), "--today", "2026-12-02"));
+    assertNoMark(marks);
+
+    // Neither when the parser fails with a message that quotes the file.
+    int status =
+        run((source, _) -> {
+          throw new IllegalStateException(source.text());
+        });
+    assertEquals(1, status);
+    assertTrue(out.contains("a.org: exception java.lang.IllegalStateException"), out);
+    assertNoMark(marks);
+  }
+
+  @Test
+  void onlyTheNamesThatThePreferencesDeclareArePrinted() throws IOException {
+    writeMarkedFiles();
+    String declared =
+        """
+        [[todo.sequence]]
+        type = "sequence"
+        active = ["%s"]
+        done = ["DONE"]
+        [tags]
+        persistent = ["%s"]
+        """
+            .formatted(OPEN, TAG);
+
+    assertEquals(0, run("--preferences", preferences(declared), "--today", "2026-12-02"));
+
+    Set<String> printed = new TreeSet<>();
+    Matcher mark = Pattern.compile("(?i)qz\\w*").matcher(out + err);
+    while (mark.find()) {
+      printed.add(mark.group());
+    }
+    assertEquals(Set.of(OPEN, TAG), printed);
+    assertEquals(2, counts().get("Entries by keyword, with the settings of the files/" + OPEN));
+    assertEquals(
+        4,
+        counts().get("Entries by keyword, with the settings of the files/file-declared keywords"));
+    assertEquals(
+        2,
+        counts()
+            .get(
+                "Entries by keyword, with the settings of the files/file-declared keywords,"
+                    + " distinct"));
+    assertEquals(4, counts().get("Entries by tag of their own/" + TAG));
+  }
+
+  /** What is wrong in the preferences is a value of theirs. */
+  @Test
+  void anErrorInThePreferencesIsNotQuoted() throws IOException {
+    write("a.org", "* a\n");
+
+    assertEquals(2, run("--preferences", preferences("[log]\ndone = \"qzsecret\"\n")));
+
+    assertEquals("", out);
+    assertTrue(err.contains("the preferences are invalid at line 2, column 8"), err);
+    assertFalse(err.contains("qz"), err);
+  }
+
+  private static final String OPEN = "QZOPENX";
+  private static final String TAG = "qztagx";
+
+  /** Names that a file declares and uses, which the engine knows from its settings. */
+  private static final String DECLARED =
+      """
+      #+TODO: QZOPENX QZWAITX | QZOVERX
+      #+TAGS: qztagx { qzgroupx : qzmemberx }
+      #+FILETAGS: :qzfiletagx:
+      #+CATEGORY: qzcategoryx
+      #+STARTUP: qzoptionx
+      #+ARCHIVE: qzarchivex::
+      #+SETUPFILE: qzsetupx.org
+      * QZOPENX [#A] qztitlex :qztagx:qzgroupx:
+      SCHEDULED: <2026-12-02 Wed +1w> DEADLINE: <2026-12-03 Qzdayx>
+      * QZWAITX qztitlex :qzmemberx:qztagx:
+      deadline: <2026-12-02 Wed>
+      :PROPERTIES:
+      :CATEGORY: qzothercategoryx
+      :END:
+      * QZOVERX qztitlex <2026-12-02 Wed>
+      <%%(qzdiaryx)>
+      """;
+
+  /** Writes files where every name has a mark, and returns the marks. */
+  private List<String> writeMarkedFiles() throws IOException {
     String[] constructs = {
       "@ before the first headline",
       "#+title: @",
@@ -212,17 +394,9 @@ class CorpusCommandTest {
     Files.write(
         directory.resolve("c.org"), (text + "\u00E9").getBytes(StandardCharsets.ISO_8859_1));
 
-    assertEquals(0, run());
-    assertNoMark(marks);
-
-    // Neither when the parser fails with a message that quotes the file.
-    int status =
-        run((source, _) -> {
-          throw new IllegalStateException(source.text());
-        });
-    assertEquals(1, status);
-    assertTrue(out.contains("a.org: exception java.lang.IllegalStateException"), out);
-    assertNoMark(marks);
+    write("d.org", DECLARED);
+    write("e.org", DECLARED);
+    return marks;
   }
 
   private void assertNoMark(List<String> marks) {
@@ -399,11 +573,23 @@ class CorpusCommandTest {
             List.of(directory.toString(), "--keywords"),
             List.of(directory.toString(), "--other", "A"),
             List.of(directory.toString(), "--keywords", "A,,B"),
-            List.of(directory.toString(), "--keywords", "A B"))) {
+            List.of(directory.toString(), "--keywords", "A B"),
+            List.of(directory.toString(), "--keywords", "A", "--keywords", "B"),
+            List.of(directory.toString(), "--today", "tomorrow"),
+            List.of(directory.toString(), "--preferences", "missing.toml"))) {
       assertEquals(2, run(arguments, OrgParser::parse), arguments.toString());
       assertEquals("", out);
       assertTrue(err.contains("usage: "), err);
     }
+  }
+
+  private String samplePreferences() throws IOException {
+    return preferences(new String(resource("/demo/preferences.toml"), StandardCharsets.UTF_8));
+  }
+
+  /** Writes preferences outside the directory examined and returns their path. */
+  private String preferences(String text) throws IOException {
+    return Files.writeString(elsewhere.resolve("preferences.toml"), text).toString();
   }
 
   private int run(String... options) {
