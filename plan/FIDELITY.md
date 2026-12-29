@@ -18,6 +18,13 @@ Rules common to all operations:
   **Verify** must be confirmed by an oracle case before implementation; when the oracle
   disagrees, the oracle wins and this file is corrected.
 
+- The reference is the file as Emacs **saves** it (M4 oracle): Org mode adds a missing
+  final newline when it saves, so an operation that changes a file without final newline
+  adds it, as a declared edit of its plan. An operation that changes nothing writes nothing
+  and the missing newline stays missing (`title-same-no-final-newline`).
+- `oracle/cases/INDEX.md` lists every case with the operation and the point it settles; the
+  statements below name the cases that carry a surprise.
+
 Every operation is specified for any value of the preferences. Oracle cases run under at
 least two settings profiles: Org's defaults (orgami's built-in defaults) and the sample
 `examples/preferences.toml` (log done = time, log into drawer = `LOGBOOK`, log reschedule
@@ -35,10 +42,20 @@ Replace, insert or remove the keyword of the headline.
 - The tags of the changed headline are realigned to the tags column; the other headlines are
   left as they are (oracle case `todo-done-log-time`, under Org's defaults and under the
   sample preferences).
-- Leaving a done state: remove the `CLOSED` pair; remove the planning line when it becomes
-  empty.
+- Leaving a done state: remove the `CLOSED` pair, and the planning line when it becomes
+  empty, if `log.done` is not `none` or any keyword of the file has a logging mark;
+  otherwise `CLOSED` stays (`todo-reopen-log-none`, `todo-reopen-log-none-with-marks`). From
+  one done state to another, `CLOSED` stays as it was.
 - Keywords configured with logging marks (`!`, `@`) add a record at the top of the logbook:
-  `- State "NEW"        from "OLD"        [now]`. **Verify** padding and wording.
+  `- State "NEW"        from "OLD"        [now]`, each quoted keyword padded to 12 columns
+  (`todo-mark-time`, `todo-mark-time-long-keyword`). From no keyword, blanks follow `from`.
+  The new state's mark wins over the old state's leave mark; leaving for no keyword records
+  nothing. `log.done = note` writes `- CLOSING NOTE [now] \\`; a cancelled note keeps the
+  state change and `CLOSED`.
+- Spaces after the keyword are reduced to one. Without logbook drawer, the record goes after
+  the blank lines that follow the headline; with a drawer, before them.
+- The `LOGGING` and `LOG_INTO_DRAWER` properties and `#+STARTUP: logdone`, `nologdone` are
+  honoured.
 - The target state must be a keyword valid for the file (`#+TODO:` overrides preferences).
 - Triggers F17 on the parent's statistics cookie.
 - When the entry has a repeater and the new state is done: F02 applies instead.
@@ -50,24 +67,36 @@ Replace, insert or remove the keyword of the headline.
 - Reset the keyword to the first keyword of the sequence, or to `REPEAT_TO_STATE`.
 - Set `:LAST_REPEAT: [now]` in the property drawer.
 - Log according to `log.repeat` (default `time`, as Org).
-- No `CLOSED` remains. **Verify** every point, including several repeaters in one entry and
-  a time-of-day range.
-
-Until the oracle cases pass, the application shows repeating entries and refuses to complete
-them, with a message saying so.
+- No `CLOSED` remains. Each planning item repeats by its own repeater; a `SCHEDULED`
+  without repeater is removed when the deadline repeats (`repeat-deadline-only-repeats`),
+  a `DEADLINE` without repeater stays. Time range and warning cookie are kept; a `--Nd`
+  cookie is removed. Active repeating timestamps of the body shift too, outside blocks and
+  children (`repeat-body-timestamps`).
+- `+N` is one step even if the result is still past; `++N` takes at least one step and goes
+  on to the future; `.+N` counts from now, to the minute for hours. A month step from the
+  31st overflows (31 January `+1m` gives 2 March) and the overflow persists.
+- `LAST_REPEAT` is written only if `log.repeat` is not `none` or the entry has a clock line.
+  `log.done = note` turns the record into a closing note. An entry without keyword ends
+  without one; an unknown `REPEAT_TO_STATE` is ignored; `+0d` is no repeater.
+- 40 oracle cases (`repeat-*`). Refused by orgami, see "Where orgami does not follow
+  Emacs": an hour repeater on a date without time, and more than ten `++` steps.
 
 ## F03 — Set priority · `org-priority`
 
 Insert, replace or remove `[#X] ` directly after the keyword (after the stars when there is
-no keyword). Range and default from the settings. Removing leaves exactly one space between
-keyword and title.
+no keyword). Range and default from the settings. The first cookie on the line is the one
+changed, wherever it is. Removing takes the cookie and one following space; other spaces
+stay (`priority-remove-spaces`). Setting the same value still realigns the tags.
 
 ## F04 — Set tags · `org-set-tags`
 
 Replace the tag group at the end of the headline. With tags column 0: one space, then
-`:a:b:`. With another column value: Emacs alignment rule (**Verify** for negative and
-positive columns and for wide characters). Empty set: remove the group and the spaces before
-it. Tags inherited from ancestors are not written on the entry. Tag order: as chosen by the
+`:a:b:`. With another column value: a negative column means the tags end at that column, a
+positive one that they start there, always with at least one space. Widths are display
+widths: accents 1, combining marks, joiners and variation selectors 0, CJK and emoji 2, a
+tab to the next multiple of 8, and the hidden part of a link counts for nothing
+(`tags-width-*`). Changing the tags removes trailing white space; setting the same tags
+keeps it. Empty set: remove the group and the spaces before it. Tags inherited from ancestors are not written on the entry. Tag order: as chosen by the
 user; existing order is kept when adding.
 
 ## F05 — Schedule · `org-schedule`
@@ -75,31 +104,37 @@ user; existing order is kept when adding.
 Add, change or remove the `SCHEDULED` pair of the planning line.
 
 - Adding to an entry without planning line: create the line directly under the headline.
-- Adding next to existing pairs: position as Emacs does. **Verify** the insertion order
-  relative to `CLOSED` and `DEADLINE`.
-- Changing: replace the timestamp in place; keep repeater and delay cookies unless the user
-  changed them.
+- Adding or changing: the item is written first on the planning line, the old one being
+  taken out (`schedule-change-moves-first`, `schedule-add-next-to-others`). Setting a date
+  removes `CLOSED`, even on a done entry (`schedule-add-to-closed`).
+- A date given without a time drops the old time and range; repeater and `-Nd` are kept
+  unless the new timestamp has a repeater; `--Nd` after a repeater is lost. Setting the
+  same date records nothing, unless it has a repeater.
 - Log reschedule = time: add to the top of the logbook
   `- Rescheduled from "[old]" on [now]`, the old timestamp printed as inactive, with its time
   when it had one. The demo file contains such records.
-- Removing: delete the pair; with logging, `- Not scheduled, was "[old]" on [now]`
-  (**Verify** wording).
+- Removing: delete the pair; with logging, `- Not scheduled, was "[old]" on [now]`. The
+  old text is copied whole in every record, cookies and foreign day name included.
 
 ## F06 — Deadline · `org-deadline`
 
 As F05 for the `DEADLINE` pair. Log records: `- New deadline from "[old]" on [now]`,
-`- Removed deadline, was "[old]" on [now]` (**Verify**).
+`- Removed deadline, was "[old]" on [now]`.
 
 ## F07 — Move or resize in a calendar view
 
 A drag in the calendar is F05 or F06 with a new date, a new start time or a new time range.
 Dragging the occurrence generated by a plain timestamp edits that timestamp in place, without
-log record (**Verify** `org-timestamp-change` side effects). Occurrences of a repeater other
+log record; the day name is rewritten and the tags are not realigned. Changing the start
+moves the end with it (`move-*`). Occurrences of a repeater other
 than the base date cannot be dragged.
 
 ## F08 — Edit the title
 
-Replace the title span. Keyword, priority, tags and trailing whitespace are kept. The new
+Replace the title span. Keyword, priority and tags are kept and the tags realigned; white
+space after the title goes (`title-no-tags`), white space after the tags stays; `COMMENT`
+and a cookie inside the title are part of the title and are replaced with it. Setting the
+same title writes nothing. The new
 title is a single line; a title that would be read as a keyword, a priority cookie or a tag
 group is refused or escaped by the UI (gate check G8).
 
@@ -109,8 +144,12 @@ group is refused or escaped by the UI (gate check G8).
   headline.
 - New key: appended as the last line of the drawer, formatted with the property format
   (`:KEY:` padded to ten characters, one space, value).
-- Existing key: value replaced in place; key spelling and position kept.
-- Delete: remove the line. **Verify** whether Emacs removes a drawer that becomes empty.
+- Existing key: the line is rewritten in the property format, at its place, with the
+  spelling of the command (`property-replace-other-case`); orgami passes the key as the
+  file spells it, so the spelling stays unless the user changes it.
+- Delete: remove the line, its `KEY+` lines and duplicates, and the drawer when it becomes
+  empty.
+- A misplaced or invalid drawer is ignored and a new one is created above it.
 - A key is never duplicated. Values are single-line.
 
 ## F10 — Ensure an ID · `org-id-get-create`
@@ -123,8 +162,11 @@ When it runs is governed by `ids.ensure` (DEC-028): on demand only (`never`), on
 orgami creates (`created`), on entries it modifies (`touched`), or on every heading of the
 file lacking an ID after each write to that file (`file`). The `file` mode reproduces a
 `before-save-hook` that calls `org-id-get-create` on all entries; it runs as a separate
-transaction (`SAFETY.md` §10). **Verify** with the oracle which headings such a hook
-reaches (inline tasks, headings inside archived subtrees, the zeroth section).
+transaction (`SAFETY.md` §10). The hook reaches every headline, archived, commented and
+empty ones included, and headline-like lines wherever they are, since they are headlines;
+it does not reach the text before the first headline (`id-everywhere`). An existing ID in
+any key case is kept; an empty one is filled. Emacs keeps the letter case of its generator
+(capitals from `uuidgen` on macOS), so `ids.case = "lower"` is orgami's own choice.
 
 ## F11 — Insert a heading · `org-insert-heading`, capture
 
@@ -170,7 +212,9 @@ Insert at the top of the logbook:
 ```
 
 Continuation lines are indented by two spaces. The drawer is created after the property
-drawer when absent.
+drawer when absent, above another drawer of the body (`note-before-other-drawer`). An empty
+note leaves the heading without `\\`; a cancelled one writes nothing; an indented logbook
+indents the record; `states_order_reversed = false` puts the note last.
 
 ## F16 — Clock · `org-clock-in`, `org-clock-out`
 
@@ -182,7 +226,10 @@ M7; reading clock lines is part of M1.
 
 When the state of a child changes, update `[n/m]` or `[p%]` in the parent's title, counting
 direct children with a keyword (or checkboxes for list cookies), as Emacs does with its
-default settings. **Verify** the recursive variants and `COOKIE_DATA`.
+default settings. Counted: the children of the changed entry's level that have a keyword;
+the percentage is rounded down. `COOKIE_DATA: recursive` counts all descendants and updates
+each level up to the entry that holds it; `checkbox` means a state change does not touch
+the cookie. The parent's tags are realigned only if the cookie text changes (`cookie-*`).
 
 ## F18 — Toggle a checkbox · `org-toggle-checkbox`
 
@@ -218,8 +265,24 @@ operation that writes a file without a previous version.
 
 Order inside an entry, top to bottom: headline line, planning line, property drawer, logbook
 drawer, body, children. A new logbook is inserted after the property drawer; a new property
-drawer after the planning line; a new planning line after the headline. **Verify** the
-position of a new logbook when the body starts with another drawer.
+drawer after the planning line; a new planning line after the headline. A new logbook goes
+before another drawer of the body.
+
+## Where orgami does not follow Emacs
+
+The oracle shows cases where the Emacs command destroys text outside its target or writes
+before it refuses. Rule 1 of this project outranks byte equality there. Each case keeps its
+`expected.org` as the record of what Emacs does; the Java tests name these cases in one list
+and assert orgami's own result instead (lead's decisions, DEC-037).
+
+| Case | What Emacs does | What orgami does |
+|---|---|---|
+| `schedule-remove-body`, `deadline-remove-body` | Removing the date also deletes every item of that kind in the body, inside blocks too, and joins the words around it | Removes the item of the planning line only |
+| `schedule-change-text-between` | Setting a date loses free text between two items of the planning line | Refuses: the planning line holds text it cannot keep; the user edits the line as text |
+| `todo-hostile-logbook-in-block`, `todo-hostile-logbook-unclosed` | A `:LOGBOOK:` line inside a block or without `:END:` receives the new record | Uses its own tree: the record goes to the real logbook or to a new one at the insertion point |
+| `note-drawer-like-line` | A note line reading `:END:` closes the logbook early | Refuses a note with a line that reads as `:END:` or as a headline (gate G8) |
+| `repeat-hour-without-time` | Resets and records the entry but does not move the date | Refuses, writes nothing |
+| `repeat-many-steps-refused` | Answering "no" leaves the date moved nine steps | Asks before writing; "no" writes nothing |
 
 ## Operations deliberately absent
 

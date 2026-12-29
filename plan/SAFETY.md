@@ -39,6 +39,8 @@ Each invariant has an identifier used by tests and code comments.
   kept as an ordinary leading character. Line endings are never normalised: `\n`, `\r\n` and
   mixed endings are preserved as found; a missing final newline stays missing. In a file
   with mixed line endings the carriage return is a character of its line, as in Emacs.
+  Reading never adds a final newline; a write adds the missing one, as Emacs does when it
+  saves, as a declared edit of the plan (`FIDELITY.md`, common rules).
 - A file that is not valid UTF-8 is read-only (S12). The reason is shown; the file is still
   displayed using a lenient decoding that is never written back.
 - The decoded text is immutable. Positions are offsets into it. The tree holds spans, never
