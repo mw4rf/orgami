@@ -1782,3 +1782,212 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-table-move-column-left-unclosed-row-aligned-first` | M8-T10 | org-table-move-column-left: The same after org-table-align: every row has the column. |
 | `edit-table-move-column-right-empty-cell-aligned-first` | M8-T10 | org-table-move-column-right: The same after org-table-align: every row has the column. |
 | `edit-table-move-column-right-short-row-aligned-first` | M8-T10 | org-table-move-column-right: The same after org-table-align: every row has the column. |
+| `edit-list-insert-end` | M8-T09 | org-meta-return: M-RET at the end of an item: a new one after it. |
+| `edit-list-insert-end-last` | M8-T09 | org-meta-return: The same after the last item. |
+| `edit-list-insert-middle` | M8-T09 | org-meta-return: In the text, what follows the caret goes to the new item. |
+| `edit-list-insert-middle-spaces` | M8-T09 | org-meta-return: The blanks around the caret go away. |
+| `edit-list-insert-start` | M8-T09 | org-meta-return: On the bullet: the new item goes before. |
+| `edit-list-insert-after-bullet` | M8-T09 | org-meta-return: Directly after the bullet: the new item goes before. |
+| `edit-list-insert-after-box` | M8-T09 | org-meta-return: Directly after the box: the new item goes before. |
+| `edit-list-insert-ordered` | M8-T09 | org-meta-return: The items after the new one are numbered again. |
+| `edit-list-insert-ordered-ten` | M8-T09 | org-meta-return: The number gets longer: the text of the item moves with it. |
+| `edit-list-insert-ordered-nine` | M8-T09 | org-meta-return: The item that becomes the tenth: its text and its child move. |
+| `edit-list-insert-counter` | M8-T09 | org-meta-return: An item with a counter is split. |
+| `edit-list-insert-counter-before` | M8-T09 | org-meta-return: Before an item with a counter, whose number stays. |
+| `edit-list-insert-box-plain` | M8-T09 | org-meta-return: M-RET in an item with a box: the new item has none. |
+| `edit-list-insert-box` | M8-T09 | org-insert-todo-heading: M-S-RET: the new item has an empty box. |
+| `edit-list-insert-box-split` | M8-T09 | org-insert-todo-heading: M-S-RET in the text. |
+| `edit-list-insert-box-cookies` | M8-T09 | org-insert-todo-heading: M-S-RET: the box above and the cookies follow. |
+| `edit-list-insert-box-without` | M8-T09 | org-insert-todo-heading: M-S-RET in a list without boxes. |
+| `edit-list-insert-description` | M8-T09 | org-meta-return: A list of terms: the new item waits for its term. |
+| `edit-list-insert-description-split` | M8-T09 | org-meta-return: The text after the caret follows the new term. |
+| `edit-list-insert-description-term` | M8-T09 | org-meta-return: In the term: the new item goes before. |
+| `edit-list-insert-description-box` | M8-T09 | org-insert-todo-heading: M-S-RET in a list of terms. |
+| `edit-list-insert-ordered-term` | M8-T09 | org-meta-return: An ordered item has no term: the text is split. |
+| `edit-list-insert-ordered-term-before` | M8-T09 | org-meta-return: On the text that looks like a term. |
+| `edit-list-insert-second-not-term` | M8-T09 | org-meta-return: The first item says whether the list has terms. |
+| `edit-list-insert-child` | M8-T09 | org-meta-return: In a nested item. |
+| `edit-list-insert-child-offset` | M8-T09 | org-meta-return: In a nested item, with list_indent_offset = 2. |
+| `edit-list-insert-parent-end` | M8-T09 | org-meta-return: At the end of the first line of an item with children, which go to the new one. |
+| `edit-list-insert-parent-end-offset` | M8-T09 | org-meta-return: At the end of the first line of an item with children, which go to the new one, with list_indent_offset = 2. |
+| `edit-list-insert-parent-split` | M8-T09 | org-meta-return: The text after the caret, the body and the children go to the new item. |
+| `edit-list-insert-parent-split-offset` | M8-T09 | org-meta-return: The text after the caret, the body and the children go to the new item, with list_indent_offset = 2. |
+| `edit-list-insert-parent-start` | M8-T09 | org-meta-return: Before an item with children. |
+| `edit-list-insert-continuation` | M8-T09 | org-meta-return: On a line of the body of an item. |
+| `edit-list-insert-continuation-start` | M8-T09 | org-meta-return: At the start of a line of the body. |
+| `edit-list-insert-after-children` | M8-T09 | org-meta-return: On the text after the children of an item. |
+| `edit-list-insert-blank-between` | M8-T09 | org-meta-return: Items with blank lines between them. |
+| `edit-list-insert-blank-last` | M8-T09 | org-meta-return: The same after the last one. |
+| `edit-list-insert-blank-inside` | M8-T09 | org-meta-return: A single item with a blank line in it. |
+| `edit-list-insert-blank-always` | M8-T09 | org-meta-return: blank_before_new_entry = always. |
+| `edit-list-insert-blank-line-after` | M8-T09 | org-meta-return: On the blank line after the list. |
+| `edit-list-insert-blank-line-end` | M8-T09 | org-meta-return: On the blank line at the end of the entry. |
+| `edit-list-insert-blank-line-between` | M8-T09 | org-meta-return: On a blank line between two items. |
+| `edit-list-insert-tabs` | M8-T09 | org-meta-return: At eight columns, Emacs indents with a tab. |
+| `edit-list-insert-tab-kept` | M8-T09 | org-meta-return: An item that is indented by a tab. |
+| `edit-list-insert-empty` | M8-T09 | org-meta-return: In an item without text: another one, before it. |
+| `edit-list-insert-empty-no-space` | M8-T09 | org-meta-return: In an item that is a bullet alone. |
+| `edit-list-insert-empty-box` | M8-T09 | org-insert-todo-heading: M-S-RET in an item with a box alone. |
+| `edit-list-insert-repairs` | M8-T09 | org-meta-return: The whole list is repaired at the same time. |
+| `edit-list-insert-fixes-box` | M8-T09 | org-meta-return: A wrong box above others is corrected. |
+| `edit-list-insert-bullet-spaces` | M8-T09 | org-meta-return: Several spaces after the bullets become one. |
+| `edit-list-insert-star` | M8-T09 | org-meta-return: A list with stars. |
+| `edit-list-insert-quote` | M8-T09 | org-meta-return: In a block of an item. |
+| `edit-list-insert-quote-last` | M8-T09 | org-meta-return: In a block, after its last item. |
+| `edit-list-insert-drawer` | M8-T09 | org-meta-return: In a drawer. |
+| `edit-list-insert-source` | M8-T09 | org-meta-return: An item with a source block, whose contents move with it. |
+| `edit-list-insert-link` | M8-T09 | org-meta-return: The caret is after a link. |
+| `edit-list-insert-adapt` | M8-T09 | org-meta-return: adapt_indentation = true changes nothing in a list. |
+| `edit-list-return-end` | M8-T09 | org-return: RET at the end of an item starts a line of its body, not an item. |
+| `edit-list-return-middle` | M8-T09 | org-return: RET in the text of an item: the rest stays in the item. |
+| `edit-list-return-empty` | M8-T09 | org-return: RET in an item without text does not end the list. |
+| `edit-list-return-empty-box` | M8-T09 | org-return: The same with a box. |
+| `edit-list-indent` | M8-T09 | org-indent-item: An item goes under the one before it. |
+| `edit-list-indent-offset` | M8-T09 | org-indent-item: An item goes under the one before it, with list_indent_offset = 2. |
+| `edit-list-indent-ordered` | M8-T09 | org-indent-item: The numbers of both lists are made again. |
+| `edit-list-indent-ordered-offset` | M8-T09 | org-indent-item: The numbers of both lists are made again, with list_indent_offset = 2. |
+| `edit-list-indent-children` | M8-T09 | org-indent-item: The children of the item stay where they are. |
+| `edit-list-indent-children-offset` | M8-T09 | org-indent-item: The children of the item stay where they are, with list_indent_offset = 2. |
+| `edit-list-indent-tree` | M8-T09 | org-indent-item-tree: The children move with the item. |
+| `edit-list-indent-tree-offset` | M8-T09 | org-indent-item-tree: The children move with the item, with list_indent_offset = 2. |
+| `edit-list-indent-joins` | M8-T09 | org-indent-item: The item before has children already: the bullet follows theirs. |
+| `edit-list-indent-tree-joins` | M8-T09 | org-indent-item-tree: The same with its children. |
+| `edit-list-indent-first` | M8-T09 | org-indent-item: The first item cannot be indented alone. |
+| `edit-list-indent-first-child` | M8-T09 | org-indent-item: The first child cannot be indented. |
+| `edit-list-indent-tree-first-child` | M8-T09 | org-indent-item-tree: The same with its children. |
+| `edit-list-indent-tree-top` | M8-T09 | org-indent-item-tree: On the first item the whole list moves, by one column. |
+| `edit-list-indent-tree-top-odd` | M8-T09 | org-indent-item-tree: The same with #+STARTUP: odd: two columns. |
+| `edit-list-indent-tree-top-tab` | M8-T09 | org-indent-item-tree: The whole list reaches the eighth column. |
+| `edit-list-outdent-tree-top` | M8-T09 | org-outdent-item-tree: The whole list moves back by one column. |
+| `edit-list-outdent-tree-top-star` | M8-T09 | org-outdent-item-tree: At the margin a star becomes a dash. |
+| `edit-list-outdent-tree-top-margin` | M8-T09 | org-outdent-item-tree: The whole list is at the margin. |
+| `edit-list-outdent-tree-top-margin-odd` | M8-T09 | org-outdent-item-tree: One column is not enough for a file with odd levels. |
+| `edit-list-indent-body` | M8-T09 | org-indent-item: The lines of the item move with it, blank ones and blocks too. |
+| `edit-list-indent-body-offset` | M8-T09 | org-indent-item: The lines of the item move with it, blank ones and blocks too, with list_indent_offset = 2. |
+| `edit-list-indent-body-left` | M8-T09 | org-indent-item: A line that is not under the text of its item. |
+| `edit-list-indent-boxes` | M8-T09 | org-indent-item: The boxes and the cookies follow. |
+| `edit-list-indent-boxes-offset` | M8-T09 | org-indent-item: The boxes and the cookies follow, with list_indent_offset = 2. |
+| `edit-list-indent-caret-start` | M8-T09 | org-indent-item: The caret at the start of the line. |
+| `edit-list-indent-caret-bullet` | M8-T09 | org-indent-item: The caret after the bullet. |
+| `edit-list-indent-caret-number` | M8-T09 | org-indent-item: The caret in a number that changes. |
+| `edit-list-indent-tabs` | M8-T09 | org-indent-item: The item reaches the eighth column: a tab. |
+| `edit-list-indent-adapt` | M8-T09 | org-indent-item: adapt_indentation = true changes nothing in a list. |
+| `edit-list-indent-star` | M8-T09 | org-indent-item: Stars under stars. |
+| `edit-list-indent-bullet-spaces` | M8-T09 | org-indent-item: Two spaces after the bullets. |
+| `edit-list-indent-quote` | M8-T09 | org-indent-item: In a block. |
+| `edit-list-indent-counter` | M8-T09 | org-indent-item: An item with a counter. |
+| `edit-list-outdent` | M8-T09 | org-outdent-item: The last child goes after its parent. |
+| `edit-list-outdent-offset` | M8-T09 | org-outdent-item: The last child goes after its parent, with list_indent_offset = 2. |
+| `edit-list-outdent-middle` | M8-T09 | org-outdent-item: The children after it become its children. |
+| `edit-list-outdent-middle-offset` | M8-T09 | org-outdent-item: The children after it become its children, with list_indent_offset = 2. |
+| `edit-list-outdent-ordered` | M8-T09 | org-outdent-item: The numbers of both lists are made again. |
+| `edit-list-outdent-ordered-offset` | M8-T09 | org-outdent-item: The numbers of both lists are made again, with list_indent_offset = 2. |
+| `edit-list-outdent-top` | M8-T09 | org-outdent-item: An item of the first level. |
+| `edit-list-outdent-tree-top-level` | M8-T09 | org-outdent-item-tree: The same with its children. |
+| `edit-list-outdent-children` | M8-T09 | org-outdent-item: An item with children cannot go without them. |
+| `edit-list-outdent-tree` | M8-T09 | org-outdent-item-tree: The children move with the item. |
+| `edit-list-outdent-tree-offset` | M8-T09 | org-outdent-item-tree: The children move with the item, with list_indent_offset = 2. |
+| `edit-list-outdent-boxes` | M8-T09 | org-outdent-item: The boxes and the cookies follow. |
+| `edit-list-outdent-star` | M8-T09 | org-outdent-item: A star under a dash that goes to the margin. |
+| `edit-list-outdent-text-after` | M8-T09 | org-outdent-item: Text after the children belongs to the parent. |
+| `edit-list-outdent-text-after-child` | M8-T09 | org-outdent-item: Text after the last child, with a child that moves out. |
+| `edit-list-indent-text-after` | M8-T09 | org-indent-item: Text of the item after its children. |
+| `edit-list-move-down` | M8-T09 | org-move-item-down: An item and the next one change places. |
+| `edit-list-move-up` | M8-T09 | org-move-item-up: An item and the one before change places. |
+| `edit-list-move-down-children` | M8-T09 | org-move-item-down: Children and body move with the item. |
+| `edit-list-move-up-children` | M8-T09 | org-move-item-up: The same upwards. |
+| `edit-list-move-down-ordered` | M8-T09 | org-move-item-down: The numbers stay in order. |
+| `edit-list-move-up-ordered-ten` | M8-T09 | org-move-item-up: The number gets shorter: the text moves and the caret keeps its column. |
+| `edit-list-move-up-counter` | M8-T09 | org-move-item-up: The first item has a counter. |
+| `edit-list-move-down-blank` | M8-T09 | org-move-item-down: The blank lines stay in their places. |
+| `edit-list-move-down-blank-uneven` | M8-T09 | org-move-item-down: One blank line, then none. |
+| `edit-list-move-down-last` | M8-T09 | org-move-item-down: The last item. |
+| `edit-list-move-up-first` | M8-T09 | org-move-item-up: The first item. |
+| `edit-list-move-up-first-child` | M8-T09 | org-move-item-up: The first child. |
+| `edit-list-move-up-child` | M8-T09 | org-move-item-up: A child among its siblings. |
+| `edit-list-move-up-child-offset` | M8-T09 | org-move-item-up: A child among its siblings, with list_indent_offset = 2. |
+| `edit-list-move-down-link` | M8-T09 | org-move-item-down: The caret after a link, whose hidden part has no column. |
+| `edit-list-move-down-wide` | M8-T09 | org-move-item-down: The caret after wide characters. |
+| `edit-list-move-down-caret-bullet` | M8-T09 | org-move-item-down: The caret at the start of the line. |
+| `edit-list-move-down-fixes` | M8-T09 | org-move-item-down: The list is repaired at the same time. |
+| `edit-list-move-down-cookies` | M8-T09 | org-move-item-down: The cookies are left as they are. |
+| `edit-list-move-down-tabs` | M8-T09 | org-move-item-down: Items at the eighth column. |
+| `edit-list-move-down-quote` | M8-T09 | org-move-item-down: In a block. |
+| `edit-list-repair-numbers` | M8-T09 | org-list-repair: Numbers, bullets and indentation are made right. |
+| `edit-list-repair-numbers-offset` | M8-T09 | org-list-repair: Numbers, bullets and indentation are made right, with list_indent_offset = 2. |
+| `edit-list-repair-counter` | M8-T09 | org-list-repair: Counters give the numbers. |
+| `edit-list-repair-counter-first` | M8-T09 | org-list-repair: A counter on the first item. |
+| `edit-list-repair-counter-letter` | M8-T09 | org-list-repair: A counter that is a letter. |
+| `edit-list-repair-body` | M8-T09 | org-list-repair: The body of an item keeps its shape. |
+| `edit-list-repair-body-offset` | M8-T09 | org-list-repair: The body of an item keeps its shape, with list_indent_offset = 2. |
+| `edit-list-repair-boxes` | M8-T09 | org-list-repair: A box above others follows them; the cookies are left. |
+| `edit-list-repair-right` | M8-T09 | org-list-repair: A list that is right. |
+| `edit-list-repair-caret-spaces` | M8-T09 | org-list-repair: The caret in the spaces after a bullet keeps those that follow it. |
+| `edit-list-repair-caret-start` | M8-T09 | org-list-repair: The caret before a bullet that changes. |
+| `edit-list-repair-caret-child` | M8-T09 | org-list-repair: The caret in the indentation of a child that moves. |
+| `edit-list-repair-caret-text` | M8-T09 | org-list-repair: The caret in the text of a child that moves. |
+| `edit-list-repair-drawer` | M8-T09 | org-list-repair: In a drawer. |
+| `edit-list-repair-example` | M8-T09 | org-list-repair: An example in an item that moves. |
+| `edit-list-repair-description` | M8-T09 | org-list-repair: A list of terms. |
+| `edit-list-repair-empty` | M8-T09 | org-list-repair: Items without text. |
+| `edit-list-repair-two-spaces-after` | M8-T09 | org-list-repair: Text after the children, deeper than they are. |
+| `edit-list-cycle-dash` | M8-T09 | org-cycle-list-bullet: From dash to plus. |
+| `edit-list-cycle-dash-offset` | M8-T09 | org-cycle-list-bullet: From dash to plus, with list_indent_offset = 2. |
+| `edit-list-cycle-plus-margin` | M8-T09 | org-cycle-list-bullet: At the margin there is no star: plus gives numbers. |
+| `edit-list-cycle-plus-margin-offset` | M8-T09 | org-cycle-list-bullet: At the margin there is no star: plus gives numbers, with list_indent_offset = 2. |
+| `edit-list-cycle-plus` | M8-T09 | org-cycle-list-bullet: Away from the margin: plus gives stars. |
+| `edit-list-cycle-star` | M8-T09 | org-cycle-list-bullet: Stars give numbers. |
+| `edit-list-cycle-number` | M8-T09 | org-cycle-list-bullet: From 1. to 1). |
+| `edit-list-cycle-parenthesis` | M8-T09 | org-cycle-list-bullet: From 1) to a dash. |
+| `edit-list-cycle-counter` | M8-T09 | org-cycle-list-bullet: Counters give the numbers. |
+| `edit-list-cycle-description` | M8-T09 | org-cycle-list-bullet: Terms have no numbers. |
+| `edit-list-cycle-previous` | M8-T09 | org-cycle-list-bullet: Backwards. |
+| `edit-list-cycle-previous-number` | M8-T09 | org-cycle-list-bullet: Backwards from numbers, at the margin. |
+| `edit-list-cycle-caret-start` | M8-T09 | org-cycle-list-bullet: The caret at the start of the line. |
+| `edit-list-cycle-caret-bullet` | M8-T09 | org-cycle-list-bullet: The caret between the bullet and the text. |
+| `edit-list-cycle-caret-indentation` | M8-T09 | org-cycle-list-bullet: The caret in the indentation. |
+| `edit-list-cycle-caret-text` | M8-T09 | org-cycle-list-bullet: The caret directly before the text. |
+| `edit-list-cycle-bullet-spaces` | M8-T09 | org-cycle-list-bullet: Several spaces after the bullets. |
+| `edit-list-cycle-child-first` | M8-T09 | org-cycle-list-bullet: The bullets of the children stay. |
+| `edit-list-toggle` | M8-T09 | org-toggle-checkbox: The caret stays in the text. |
+| `edit-list-toggle-caret-box` | M8-T09 | org-toggle-checkbox: The caret in the box goes before it. |
+| `edit-list-toggle-caret-box-end` | M8-T09 | org-toggle-checkbox: The caret before the closing bracket. |
+| `edit-list-toggle-caret-start` | M8-T09 | org-toggle-checkbox: The caret at the start of the line. |
+| `edit-list-toggle-caret-bullet` | M8-T09 | org-toggle-checkbox: The caret after the bullet. |
+| `edit-list-toggle-caret-spaces` | M8-T09 | org-toggle-checkbox: Spaces after the bullet go away around the caret. |
+| `edit-list-toggle-caret-after-spaces` | M8-T09 | org-toggle-checkbox: The same with the caret in the text. |
+| `edit-list-toggle-parents` | M8-T09 | org-toggle-checkbox: Boxes above and cookies follow. |
+| `edit-list-toggle-caret-cookie` | M8-T09 | org-toggle-checkbox: The caret after a cookie that gets longer. |
+| `edit-list-toggle-headline` | M8-T09 | org-toggle-checkbox: On the headline: every box, and the tags are aligned. |
+| `edit-list-toggle-add` | M8-T09 | org-toggle-checkbox: C-u: a box comes before the text. |
+| `edit-list-toggle-add-caret-text` | M8-T09 | org-toggle-checkbox: C-u with the caret directly before the text. |
+| `edit-list-toggle-add-counter` | M8-T09 | org-toggle-checkbox: C-u on an item with a counter. |
+| `edit-list-toggle-remove` | M8-T09 | org-toggle-checkbox: C-u: the box goes away. |
+| `edit-list-toggle-remove-caret-box` | M8-T09 | org-toggle-checkbox: C-u with the caret in the box. |
+| `edit-list-toggle-partial` | M8-T09 | org-toggle-checkbox: C-u C-u: the box becomes partial. |
+| `edit-list-toggle-ordered` | M8-T09 | org-toggle-checkbox: In an ordered entry a box waits for those before it. |
+| `edit-list-insert-box-children-shift` | M8-T09 | org-insert-todo-heading: M-S-RET: the number gets longer and a child has to move, whose place Emacs has lost. |
+| `edit-list-outdent-tree-stars` | M8-T09 | org-outdent-item-tree: Stars in the body reach the margin: Emacs makes a headline of them. |
+| `edit-list-insert-box-cookies-longer` | M8-T09 | org-insert-todo-heading: M-S-RET: a cookie above gets longer, and the caret is still in the new item. |
+| `edit-list-insert-bare-bullet-body` | M8-T09 | org-meta-return: The space after a bare bullet moves the body. |
+| `edit-list-insert-term-end` | M8-T09 | org-meta-return: After the two colons of a term. |
+| `edit-list-insert-description-child` | M8-T09 | org-meta-return: In a list of terms inside an item: both spaces before the two colons stay. |
+| `edit-list-insert-description-repaired` | M8-T09 | org-meta-return: The same where the bullet of the new item is not that of the list. |
+| `edit-list-toggle-caret-after-box` | M8-T09 | org-toggle-checkbox: The caret directly after the box stays there. |
+| `edit-list-toggle-text-after` | M8-T09 | org-toggle-checkbox: Emacs also moves the text after the children to their column; the operation F18 does not. |
+| `edit-list-cycle-tab` | M8-T09 | org-cycle-list-bullet: The caret in an item that is indented by a tab. |
+| `edit-list-cycle-tab-moved` | M8-T09 | org-cycle-list-bullet: The same where the item moves. |
+| `edit-list-repair-body-margin` | M8-T09 | org-list-repair: A line of the body does not go as far left as the bullet. |
+| `edit-list-move-down-link-hidden` | M8-T09 | org-move-item-down: The caret in the hidden part of a link. |
+| `edit-list-move-up-link-ten` | M8-T09 | org-move-item-up: The number gets shorter, and the caret after a link keeps its column. |
+| `edit-list-move-up-link-end` | M8-T09 | org-move-item-up: The same directly after the link. |
+| `edit-list-move-down-tab-lost` | M8-T09 | org-move-item-down: The item loses its tab, and the caret keeps its column as far as the line goes. |
+| `edit-list-toggle-headline-tags` | M8-T09 | org-toggle-checkbox: The caret in the tags moves with them. |
+| `edit-list-toggle-headline-blanks` | M8-T09 | org-toggle-checkbox: The caret in the blanks before the tags keeps its column. |
+| `edit-list-toggle-headline-cookie` | M8-T09 | org-toggle-checkbox: The caret in a cookie of the headline goes after it. |
+| `edit-list-toggle-radio` | M8-T09 | org-toggle-checkbox: In a radio list the other items lose their check. |
+| `edit-list-toggle-tab` | M8-T09 | org-toggle-checkbox: The box of an item that is indented by a tab. |
+| `edit-list-insert-box-parent-split` | M8-T09 | org-insert-todo-heading: M-S-RET in an item with children: the text after the caret takes them along. |
+| `edit-list-insert-box-parent-end` | M8-T09 | org-insert-todo-heading: M-S-RET at the end of the line of an item with children. |
+| `edit-list-insert-tab-parent-split` | M8-T09 | org-meta-return: M-RET in an item with a child, both indented by tabs. |
+| `edit-list-insert-description-parent-split` | M8-T09 | org-meta-return: M-RET in a term's text, with a child. |

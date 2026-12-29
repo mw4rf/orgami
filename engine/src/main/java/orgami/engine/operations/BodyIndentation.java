@@ -57,9 +57,6 @@ final class BodyIndentation {
   private static final Pattern SOURCE_SWITCHES =
       Pattern.compile("(?i)\\S+((?: +(?:-(?:l \".+\"|[ikr])|[-+]n(?: *[0-9]+)?))+)?");
 
-  /** {@code tab-width}, which Org wants to be 8. */
-  private static final int TAB = 8;
-
   private final SourceText source;
   private final FormatPreferences format;
   private final List<Span> places = new ArrayList<>();
@@ -225,30 +222,16 @@ final class BodyIndentation {
     return END.matcher(lines.get(line)).matches();
   }
 
-  /**
-   * {@code indent-line-to}: what is there already stays as far as it can, and what is new has tabs
-   * from the first tab stop on (oracle {@code *-adapt-indentation-tabs}).
-   */
+  /** Oracle {@code *-adapt-indentation-tabs}. */
   private void indent(int line, int column) {
     int old = indentation(line);
     if (old == column) {
       return;
     }
     String text = lines.get(line);
-    String kept = text.substring(0, blanks(line));
-    if (old > column) {
-      while (DisplayWidth.column(kept) > column) {
-        kept = kept.substring(0, kept.length() - 1);
-      }
-    } else if (column / TAB > old / TAB) {
-      while (kept.endsWith(" ")) {
-        kept = kept.substring(0, kept.length() - 1);
-      }
-      int from = DisplayWidth.column(kept);
-      kept += "\t".repeat(column / TAB - from / TAB);
-    }
     lines.set(
-        line, kept + " ".repeat(column - DisplayWidth.column(kept)) + text.substring(blanks(line)));
+        line,
+        Indentation.to(text.substring(0, blanks(line)), column) + text.substring(blanks(line)));
   }
 
   private int indentation(int line) {

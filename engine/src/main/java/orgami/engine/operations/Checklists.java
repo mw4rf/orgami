@@ -4,11 +4,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.IntStream;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -282,55 +284,85 @@ final class Checklists {
   }
 
   /**
-   * Makes the boxes of a structure agree, as {@code org-list-struct-fix-box}: a box above others
-   * follows them, and in an ordered list nothing is checked after an empty box.
+   * Makes the boxes of a structure agree: {@link #agree}.
    *
    * @return the empty box because of which others were unchecked, if any
    */
   Optional<Item> fix(List<Item> structure, boolean ordered) {
-    structure.stream()
-        .sorted(Comparator.comparingInt((Item item) -> item.column).reversed())
-        .filter(item -> item.state != NONE)
-        .forEach(this::follow);
+    int count = structure.size();
+    char[] states = new char[count];
+    int[] columns = new int[count];
+    int[] parents = new int[count];
+    Map<Integer, Integer> places = new HashMap<>();
+    for (int i = 0; i < count; i++) {
+      Item item = structure.get(i);
+      states[i] = item.state;
+      columns[i] = item.column;
+      places.put(item.index, i);
+      parents[i] = item.parent < 0 ? -1 : places.get(item.parent);
+    }
+    OptionalInt blocking = agree(states, columns, parents, ordered);
+    for (int i = 0; i < count; i++) {
+      structure.get(i).state = states[i];
+    }
+    return blocking.isPresent()
+        ? Optional.of(structure.get(blocking.getAsInt()))
+        : Optional.empty();
+  }
+
+  /**
+   * Makes the boxes of a list agree, as {@code org-list-struct-fix-box}: a box above others follows
+   * them, and in an ordered list nothing is checked after an empty box.
+   *
+   * @param states the box of each item in text order, changed here
+   * @param parents the place of the item above each one, or -1
+   * @return the place of the empty box because of which others were unchecked, if any
+   */
+  static OptionalInt agree(char[] states, int[] columns, int[] parents, boolean ordered) {
+    IntStream.range(0, states.length)
+        .boxed()
+        .sorted(Comparator.comparingInt((Integer item) -> columns[item]).reversed())
+        .filter(item -> states[item] != NONE)
+        .forEach(item -> follow(states, parents, item));
     if (!ordered) {
-      return Optional.empty();
+      return OptionalInt.empty();
     }
-    OptionalInt empty = first(structure, 0, EMPTY);
-    if (empty.isEmpty() || first(structure, empty.getAsInt(), CHECKED).isEmpty()) {
-      return Optional.empty();
+    int empty = first(states, 0, EMPTY);
+    if (empty == states.length || first(states, empty, CHECKED) == states.length) {
+      return OptionalInt.empty();
     }
-    structure.stream()
-        .skip(empty.getAsInt())
-        .filter(item -> item.state != NONE)
-        .forEach(item -> item.state = EMPTY);
-    fix(structure, false);
-    return Optional.of(structure.get(empty.getAsInt()));
+    for (int item = empty; item < states.length; item++) {
+      states[item] = states[item] == NONE ? NONE : EMPTY;
+    }
+    agree(states, columns, parents, false);
+    return OptionalInt.of(empty);
   }
 
-  private static OptionalInt first(List<Item> structure, int from, char state) {
-    for (int i = from; i < structure.size(); i++) {
-      if (structure.get(i).state == state) {
-        return OptionalInt.of(i);
-      }
+  private static int first(char[] states, int from, char state) {
+    int at = from;
+    while (at < states.length && states[at] != state) {
+      at++;
     }
-    return OptionalInt.empty();
+    return at;
   }
 
-  private void follow(Item item) {
+  private static void follow(char[] states, int[] parents, int item) {
     boolean empty = false;
     boolean checked = false;
     boolean partial = false;
-    for (Item child : children(item)) {
-      empty |= child.state == EMPTY;
-      checked |= child.state == CHECKED;
-      partial |= child.state == PARTIAL;
+    for (int child = item + 1; child < states.length; child++) {
+      if (parents[child] == item) {
+        empty |= states[child] == EMPTY;
+        checked |= states[child] == CHECKED;
+        partial |= states[child] == PARTIAL;
+      }
     }
     if (partial || empty && checked) {
-      item.state = PARTIAL;
+      states[item] = PARTIAL;
     } else if (checked) {
-      item.state = CHECKED;
+      states[item] = CHECKED;
     } else if (empty) {
-      item.state = EMPTY;
+      states[item] = EMPTY;
     }
   }
 

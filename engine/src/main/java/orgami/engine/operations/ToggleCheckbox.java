@@ -104,7 +104,7 @@ public record ToggleCheckbox(ItemPlace item, Change change, boolean everyLevel)
   }
 
   /** What the drawer of the entry, or of the file, says. */
-  private record Properties(boolean ordered, Optional<String> cookieData) {
+  record Properties(boolean ordered, Optional<String> cookieData) {
     static Properties of(Situation situation, Part part) {
       FileOutline outline = FileOutline.of(situation.file());
       return new Properties(
@@ -164,7 +164,7 @@ public record ToggleCheckbox(ItemPlace item, Change change, boolean everyLevel)
   }
 
   /** The parser here reads the lines of a LaTeX environment as any other; Org does not. */
-  private static boolean hasLatexAbove(Part part, int line) {
+  static boolean hasLatexAbove(Part part, int line) {
     for (int at = part.firstLine(); at < line; at++) {
       if (LATEX_BEGIN.matcher(part.line(at)).lookingAt()) {
         return true;
@@ -295,12 +295,34 @@ public record ToggleCheckbox(ItemPlace item, Change change, boolean everyLevel)
     PartEdits edits = new PartEdits(part);
     lists.write(edits);
     PlanBuilder plan = new PlanBuilder(part.document());
-    if (!Statistics.countsTasksOnly(properties.cookieData()) && CheckboxCookies.mayHaveSome(part)) {
-      CheckboxCookies cookies =
-          new CheckboxCookies(
-              lists, everyLevel || Statistics.isRecursiveForBoxes(properties.cookieData()));
-      cookies.fill(plan, edits, situation);
+    fillCookies(situation, lists, properties, everyLevel, plan, edits);
+    return outcome(part, plan, edits);
+  }
+
+  /** Brings the cookies of a text up to date, as {@code org-update-checkbox-count}. */
+  static Outcome cookies(Situation situation, Part part) {
+    PartEdits edits = new PartEdits(part);
+    PlanBuilder plan = new PlanBuilder(part.document());
+    fillCookies(situation, Checklists.of(part), Properties.of(situation, part), false, plan, edits);
+    return outcome(part, plan, edits);
+  }
+
+  private static void fillCookies(
+      Situation situation,
+      Checklists lists,
+      Properties properties,
+      boolean everyLevel,
+      PlanBuilder plan,
+      PartEdits edits) {
+    if (!Statistics.countsTasksOnly(properties.cookieData())
+        && CheckboxCookies.mayHaveSome(lists.part())) {
+      new CheckboxCookies(
+              lists, everyLevel || Statistics.isRecursiveForBoxes(properties.cookieData()))
+          .fill(plan, edits, situation);
     }
+  }
+
+  private static Outcome outcome(Part part, PlanBuilder plan, PartEdits edits) {
     if (part.entry().isEmpty()) {
       return plan.isRefused() ? plan.build() : edits.addTo(plan.build());
     }

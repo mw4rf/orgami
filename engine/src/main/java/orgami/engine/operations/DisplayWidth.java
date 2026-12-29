@@ -163,6 +163,54 @@ public final class DisplayWidth {
     return advance(column, text, at, text.length());
   }
 
+  /**
+   * Returns the column of an offset of a line, as {@code current-column}: that of the caret (oracle
+   * {@code edit-list-move-down-link}).
+   */
+  public static int column(String line, int offset) {
+    Matcher link = LINK.matcher(line);
+    int column = 0;
+    int at = 0;
+    while (link.find() && link.start() < offset) {
+      int shown = link.group(2) == null ? 1 : 2;
+      column = advance(column, line, at, link.start());
+      int start = link.start(shown);
+      column = advance(column, line, start, Math.max(start, Math.min(offset, link.end(shown))));
+      at = Math.min(offset, link.end());
+    }
+    return advance(column, line, at, offset);
+  }
+
+  /**
+   * Returns the offset of a column of a line, or its end, as {@code move-to-column}: inside a
+   * character of several columns it is the one after it, and before what is hidden the one after
+   * that.
+   */
+  public static int offset(String line, int column) {
+    Matcher link = LINK.matcher(line);
+    boolean found = link.find();
+    int at = 0;
+    while (at < line.length()) {
+      while (found && link.end() <= at) {
+        found = link.find();
+      }
+      if (found && link.start() <= at) {
+        int shown = link.group(2) == null ? 1 : 2;
+        if (at < link.start(shown)) {
+          at = link.start(shown);
+        } else if (at >= link.end(shown)) {
+          at = link.end();
+          continue;
+        }
+      }
+      if (column(line, at) >= column) {
+        return at;
+      }
+      at += Character.charCount(line.codePointAt(at));
+    }
+    return line.length();
+  }
+
   /** Returns the width of a text without tab nor link, such as a group of tags. */
   public static int of(String text) {
     return advance(0, text, 0, text.length());

@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.regex.Pattern;
 import orgami.orgcore.text.OrgCharacters;
 
@@ -17,6 +18,17 @@ import orgami.orgcore.text.OrgCharacters;
 final class EmacsList {
   /** An item: its line in the file, and the column of its bullet. */
   record Line(int line, int column) {}
+
+  /**
+   * A place where the items above it that are not to the left of a column end.
+   *
+   * @param inside whether the last line before it is the last one of a block or a drawer, whose
+   *     newline Org leaves out
+   */
+  record Ending(int column, int line, boolean inside) {}
+
+  /** A list, those nested in its items included, with every place where an item may end. */
+  record Reading(List<Line> items, List<Ending> endings) {}
 
   private static final Pattern ITEM =
       Pattern.compile("[ \\t]*(?:[-+]|[0-9]+[.)]|(?<=[ \\t])\\*)(?:[ \\t].*|)", Pattern.DOTALL);
@@ -51,7 +63,7 @@ final class EmacsList {
   }
 
   /** The lines from {@code start} to before {@code end} in which a list is looked for. */
-  private record Context(int start, int end, boolean literal) {}
+  private record Context(int start, int end, boolean literal, boolean enclosed) {}
 
   private boolean is(Pattern pattern, int line) {
     return pattern.matcher(lines.get(line)).matches();
@@ -89,6 +101,7 @@ final class EmacsList {
     int start = 0;
     int end = lines.size();
     boolean literal = false;
+    boolean enclosed = false;
     if (!isDrawerLine(at) && !is(DRAWER_END, at)) {
       int opening = at - 1;
       while (opening >= start && !isDrawerLine(opening)) {
@@ -100,6 +113,7 @@ final class EmacsList {
           closing++;
         }
         if (closing > at) {
+          enclosed = closing < end;
           start = opening + 1;
           end = closing;
         }
@@ -119,10 +133,11 @@ final class EmacsList {
           start = opening + 1;
           end = closing;
           literal = is(FORBIDDEN_BLOCK, opening);
+          enclosed = true;
         }
       }
     }
-    return new Context(start, end, literal);
+    return new Context(start, end, literal, enclosed);
   }
 
   /** Returns whether a line has the shape of an item, in a place where Org looks for some. */
@@ -132,11 +147,17 @@ final class EmacsList {
 
   /** Returns the items of the list that has one on a line, those nested in others included. */
   List<Line> structure(int line) {
+    return read(line).items();
+  }
+
+  /** Returns the same with the places where the items end. */
+  Reading read(int line) {
     int from = line - first;
     Context context = context(from);
     if (context.literal() || !is(ITEM, from)) {
-      return List.of();
+      return new Reading(List.of(), List.of());
     }
+    Deque<Ending> endings = new ArrayDeque<>();
     Deque<Integer> found = new ArrayDeque<>();
     int top = from;
     int least = Integer.MAX_VALUE;
@@ -154,6 +175,7 @@ final class EmacsList {
       }
       if (is(ITEM, at)) {
         found.push(at);
+        endings.push(new Ending(columns.get(at), at + first, false));
         if (columns.get(at) < least) {
           top = at;
         }
@@ -168,25 +190,105 @@ final class EmacsList {
         break;
       } else {
         least = Math.min(least, columns.get(at));
+        endings.push(new Ending(columns.get(at), at + first, false));
         at--;
       }
     }
     int highest = top;
     found.removeIf(item -> item < highest);
     List<Integer> items = new ArrayList<>(found);
+    List<Ending> places = new ArrayList<>(endings);
     at = from + 1;
     while (at < context.end() && !isTwoBlanks(at)) {
       if (is(ITEM, at)) {
         items.add(at);
+        places.add(new Ending(columns.get(at), at + first, false));
       } else if (!isBlank(at)) {
         if (columns.get(at) <= columns.get(top)) {
           break;
+        }
+        if (columns.get(at) <= columns.get(items.getLast())) {
+          places.add(new Ending(columns.get(at), at + first, false));
         }
         at = enclosedEnd(at, context.end());
       }
       at++;
     }
-    return items.stream().map(item -> new Line(item + first, columns.get(item))).toList();
+    // The list ends after its last line that is not blank.
+    int last = Math.min(at, context.end()) - 1;
+    while (isBlank(last)) {
+      last--;
+    }
+    places.add(new Ending(0, last + 1 + first, context.enclosed() && last + 1 == context.end()));
+    return new Reading(
+        items.stream().map(item -> new Line(item + first, columns.get(item))).toList(), places);
+  }
+
+  /**
+   * Returns the line of the item that a line belongs to, as {@code org-in-item-p}: also the blank
+   * line after a list belongs to its last item, but not the second one.
+   *
+   * @param line may be the empty line after the last newline of the text
+   * @param ended whether the last line ends with a newline
+   */
+  OptionalInt itemAround(int line, boolean ended) {
+    int from = line - first;
+    if (lines.isEmpty()) {
+      return OptionalInt.empty();
+    }
+    boolean after = from == lines.size();
+    Context context = context(after ? from - 1 : from);
+    if (context.literal() || after && isDrawerLine(from - 1) && !is(DRAWER_END, from - 1)) {
+      return OptionalInt.empty();
+    }
+    int at = from;
+    int least = Integer.MAX_VALUE;
+    if (!after) {
+      if (is(ITEM, at)) {
+        return OptionalInt.of(line);
+      }
+      if (!isBlank(at)) {
+        least = columns.get(at);
+      } else if (isTwoEnded(at, ended) || at > 0 && isTwoEnded(at - 1, ended)) {
+        // The first pair of blank lines from two lines above decides which one holds the caret.
+        int blank = at;
+        while (blank > Math.max(0, from - 2) && isTwoEnded(blank - 1, ended)) {
+          blank--;
+        }
+        if (from - blank >= 2) {
+          return OptionalInt.empty();
+        }
+        at = blank - 1;
+        if (at < 0) {
+          return OptionalInt.empty();
+        }
+      }
+    }
+    while (true) {
+      boolean blank = at == lines.size() || isBlank(at);
+      if (!blank && is(ITEM, at) && columns.get(at) < least) {
+        return OptionalInt.of(at + first);
+      }
+      if (at <= context.start() || blank && isTwoEnded(at, ended)) {
+        return OptionalInt.empty();
+      }
+      if (blank) {
+        at--;
+      } else if (is(BLOCK_END, at) && above(at, context.start(), BLOCK_BEGIN) >= 0) {
+        at = above(at, context.start(), BLOCK_BEGIN);
+      } else if (is(DRAWER_END, at) && drawerAbove(at, context.start()) >= 0) {
+        at = drawerAbove(at, context.start());
+      } else if (columns.get(at) == 0) {
+        return OptionalInt.empty();
+      } else {
+        least = Math.min(least, columns.get(at));
+        at--;
+      }
+    }
+  }
+
+  private boolean isTwoEnded(int line, boolean ended) {
+    return line + 1 < lines.size() && isTwoBlanks(line) && (ended || line + 2 < lines.size());
   }
 
   private int above(int line, int start, Pattern pattern) {

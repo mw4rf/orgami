@@ -10,6 +10,7 @@ module orgami.engine {
   exports orgami.engine.agenda;
   exports orgami.engine.clock;
   exports orgami.engine.diagnostics;
+  exports orgami.engine.editing.lists;
   exports orgami.engine.editing.structure;
   exports orgami.engine.editing.tables;
   exports orgami.engine.ical;
