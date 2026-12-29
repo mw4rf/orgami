@@ -3,6 +3,7 @@ package orgami.oracle;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -44,6 +45,18 @@ class OracleCasesTest {
     assertFalse(OracleFiles.cases().isEmpty());
   }
 
+  @ParameterizedTest
+  @MethodSource("orgami.oracle.OracleFiles#cases")
+  void unchangedSaysThatNothingIsWritten(OracleCase oracleCase) throws IOException {
+    for (String profile : oracleCase.profiles()) {
+      if (oracleCase.unchanged()) {
+        assertEquals(oracleCase.input(), oracleCase.expected(profile));
+      } else {
+        assertNotEquals(oracleCase.input(), oracleCase.expected(profile));
+      }
+    }
+  }
+
   /** {@code cases/INDEX.md} says what each case settles. */
   @Test
   void indexListsEveryCaseOnce() throws IOException {
@@ -64,8 +77,9 @@ class OracleCasesTest {
         () -> assertFalse(oracleCase.input().isEmpty()),
         () -> assertFalse(oracleCase.profiles().isEmpty()),
         () -> assertTrue(Files.exists(oracleCase.directory().resolve("expected.org"))),
-        oracleCase::target,
-        oracleCase::time);
+        oracleCase::settings,
+        oracleCase::ids,
+        () -> assertFalse(oracleCase.steps().isEmpty()));
   }
 
   @Test

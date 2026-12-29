@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -14,6 +15,8 @@ import orgami.oracle.LispReader.Symbol;
 record OracleCase(Path directory) {
   private static final DateTimeFormatter TIME =
       DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm[:ss]", Locale.ROOT);
+
+  private static final Symbol NIL = new Symbol("nil");
 
   String name() {
     return directory.getFileName().toString();
@@ -39,6 +42,7 @@ record OracleCase(Path directory) {
     return property(":target") instanceof String title ? Optional.of(title) : Optional.empty();
   }
 
+  /** The only command of a case without {@code :steps}; {@link #steps()} serves every case. */
   String command() throws IOException {
     return ((Symbol) property(":command")).name();
   }
@@ -51,8 +55,109 @@ record OracleCase(Path directory) {
     return ((List<?>) property(":profiles")).stream().map(p -> ((Symbol) p).name()).toList();
   }
 
+  /** TOML on top of each profile. */
+  Optional<String> settings() throws IOException {
+    return value(form(), ":settings").map(String.class::cast);
+  }
+
+  /** The identifiers that the commands create, in turn. */
+  List<String> ids() throws IOException {
+    return value(form(), ":ids").stream()
+        .flatMap(ids -> ((List<?>) ids).stream())
+        .map(String.class::cast)
+        .toList();
+  }
+
+  /** Whether the finding is that the commands write nothing. */
+  boolean unchanged() throws IOException {
+    return value(form(), ":unchanged").isPresent();
+  }
+
+  /**
+   * The commands to call in turn on the same text, at least one. A case without {@code :steps} is
+   * its own only step.
+   */
+  List<Step> steps() throws IOException {
+    List<?> form = form();
+    List<?> steps = value(form, ":steps").<List<?>>map(List.class::cast).orElse(List.of(form));
+    LocalDateTime time = time();
+    List<Step> result = new ArrayList<>();
+    for (Object element : steps) {
+      List<?> step = (List<?>) element;
+      // The clock stays where a step sets it.
+      time = value(step, ":time").map(own -> LocalDateTime.parse((String) own, TIME)).orElse(time);
+      result.add(
+          new Step(
+              time,
+              step.contains(new Symbol(":target"))
+                  ? value(step, ":target").map(String.class::cast)
+                  : target(),
+              value(step, ":at").map(String.class::cast),
+              value(step, ":command").map(command -> ((Symbol) command).name()).orElseThrow(),
+              argumentsOf(step),
+              value(step, ":prefix"),
+              value(step, ":input").map(String.class::cast),
+              value(step, ":note").map(Note::of),
+              value(step, ":fails").map(String.class::cast)));
+    }
+    return List.copyOf(result);
+  }
+
+  /**
+   * One call of a command.
+   *
+   * @param time the frozen time
+   * @param target title of the headline; empty for the start of the file
+   * @param at text of the entry in which one bar marks the cursor; empty for the headline itself
+   * @param arguments empty when the command asks for them itself
+   * @param prefix prefix argument as Emacs gets it: a {@link Long}, or a list of one for C-u
+   * @param input keys typed at the prompts, in the notation of {@code kbd}
+   * @param note what is done with the note the command asks for
+   * @param fails message of the error that ends the command; what it wrote before remains
+   */
+  record Step(
+      LocalDateTime time,
+      Optional<String> target,
+      Optional<String> at,
+      String command,
+      Optional<List<?>> arguments,
+      Optional<Object> prefix,
+      Optional<String> input,
+      Optional<Note> note,
+      Optional<String> fails) {}
+
+  /**
+   * The end of a note.
+   *
+   * @param text the text stored, which may be the empty string; empty when the note is cancelled
+   */
+  record Note(Optional<String> text) {
+    private static Note of(Object value) {
+      return new Note(value instanceof String text ? Optional.of(text) : Optional.empty());
+    }
+  }
+
+  private static Optional<List<?>> argumentsOf(List<?> step) {
+    if (!step.contains(new Symbol(":arguments"))) {
+      return Optional.empty();
+    }
+    return Optional.of(value(step, ":arguments").<List<?>>map(List.class::cast).orElse(List.of()));
+  }
+
+  private List<?> form() throws IOException {
+    return (List<?>) LispReader.read(Files.readString(directory.resolve("case.el")));
+  }
+
+  /** The value of {@code key} in a property list; empty when it is absent or {@code nil}. */
+  private static Optional<Object> value(List<?> form, String key) {
+    int index = form.indexOf(new Symbol(key));
+    return index < 0
+        ? Optional.empty()
+        : Optional.<Object>of(form.get(index + 1)).filter(value -> !value.equals(NIL));
+  }
+
   private Object property(String key) throws IOException {
-    List<?> form = (List<?>) LispReader.read(Files.readString(directory.resolve("case.el")));
+    List<?> form = form();
     int index = form.indexOf(new Symbol(key));
     if (index < 0) {
       throw new IllegalStateException(name() + ": no " + key);
