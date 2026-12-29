@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
  * column counts (oracle {@code tags-width-*}). The hidden part of a link takes none, and a sequence
  * that shows one emoji takes two ({@code tags-width-emoji-sequence}).
  *
- * <p>A combining mark takes one column, because {@code tags-width-combining} has it so. That case
- * is recorded in batch mode; the character table of Emacs gives no width to a mark.
+ * <p>A combining mark takes no column ({@code tags-width-combining}), as in an Emacs whose language
+ * is UTF-8. Under the C locale Emacs counts one column for it; the oracle does not run so.
  */
 final class DisplayWidth {
   private static final int TAB = 8;
@@ -182,17 +182,10 @@ final class DisplayWidth {
   }
 
   private static int width(int c) {
-    if (c < ZERO[0] || isMark(c)) {
+    if (c < ZERO[0]) {
       return 1;
     }
     return contains(ZERO, c) ? 0 : contains(TWO, c) ? 2 : 1;
-  }
-
-  private static boolean isMark(int c) {
-    int type = Character.getType(c);
-    return type == Character.NON_SPACING_MARK
-        || type == Character.ENCLOSING_MARK
-        || type == Character.COMBINING_SPACING_MARK;
   }
 
   /** In a sorted array of pairs, a character is in a range if its place is inside a pair. */
