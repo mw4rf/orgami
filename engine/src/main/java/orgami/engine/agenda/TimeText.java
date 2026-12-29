@@ -52,6 +52,12 @@ final class TimeText {
     return ranges.append(']').toString();
   }
 
+  /**
+   * One or more characters of a word. A repeated class does not recurse, unlike a repeated group: a
+   * day name may have any length.
+   */
+  private static final String WORDS = ranges(0, Character.MAX_CODE_POINT) + "+";
+
   private static final String TIME =
       "(?<!" + WORD + ")([012]?[0-9])(?::([0-5][0-9])([AaPp][Mm])?|([AaPp][Mm]))(?!" + WORD + ")";
   private static final Pattern FIRST_TIME = Pattern.compile(TIME);
@@ -62,8 +68,8 @@ final class TimeText {
   private static final Pattern STAMP =
       Pattern.compile(
           "<([0-9]{4}-[0-9]{2}-[0-9]{2} +"
-              + WORD
-              + "+ +)"
+              + WORDS
+              + " +)"
               + STAMP_TIME
               + "(?:-"
               + STAMP_TIME

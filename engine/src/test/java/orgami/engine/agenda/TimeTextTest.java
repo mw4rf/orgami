@@ -2,6 +2,7 @@ package orgami.engine.agenda;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import orgami.orgcore.text.OrgCharacters;
@@ -19,5 +20,12 @@ class TimeTextTest {
             Integer.toHexString(point));
       }
     }
+  }
+
+  @Test
+  void aDayNameOfAnyLengthIsRead() {
+    String date = "<2026-12-02 " + "a".repeat(50_000) + " 10:00-11:00>";
+
+    assertEquals(Optional.of(60), TimeText.find(date, "").orElseThrow().minutes());
   }
 }
