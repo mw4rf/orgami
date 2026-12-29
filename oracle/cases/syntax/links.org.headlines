@@ -1,0 +1,326 @@
+# Written by ./og oracle --update. Do not edit.
+source: links.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Double brackets
+element: paragraph 2-2
+object: link 2:1-2:10 bracket fuzzy target
+object: link 2:12-2:24 bracket fuzzy two words
+object: link 2:26-2:35 bracket fuzzy *Title
+object: link 2:37-2:45 bracket custom-id name
+object: link 2:47-2:61 bracket coderef reference
+object: link 2:63-2:85 bracket fuzzy target
+
+headline: 1
+line: 3
+title: Files between double brackets
+element: paragraph 4-4
+object: link 4:1-4:14 bracket file a.org
+object: link 4:16-4:31 bracket file a b.org
+object: link 4:33-4:45 bracket file /a/b
+object: link 4:47-4:58 bracket file ~/a
+object: link 4:60-4:70 bracket file ./a.org
+object: link 4:72-4:83 bracket file ../a.org
+object: link 4:85-4:92 bracket file /a/b
+object: link 4:94-4:100 bracket file ~/a
+object: link 4:102-4:107 bracket fuzzy .a
+object: link 4:109-4:115 bracket fuzzy a/b
+
+headline: 1
+line: 5
+title: Programs for files
+element: paragraph 6-6
+object: link 6:1-6:18 bracket file+sys a.org
+object: link 6:20-6:43 bracket file+emacs /a.org::3
+object: link 6:45-6:58 bracket file a.org
+object: link 6:60-6:77 bracket file+Sys a.org
+
+headline: 1
+line: 7
+title: Searches in files
+element: paragraph 8-8
+object: link 8:1-8:17 bracket file a.org::3
+object: link 8:19-8:40 bracket file a.org::*Title
+object: link 8:42-8:62 bracket file a.org::#name
+object: link 8:64-8:87 bracket file a.org::/regexp/
+object: link 8:89-8:108 bracket file a.org::a::b
+object: link 8:110-8:121 bracket file ::a
+object: link 8:123-8:139 bracket file ./a.org::text
+object: link 8:141-8:156 bracket file a.org::
+
+headline: 1
+line: 9
+title: Slashes at the start of a file
+element: paragraph 10-10
+object: link 10:1-10:13 bracket file /a
+object: link 10:15-10:28 bracket file //a/b
+object: link 10:30-10:43 bracket file /a
+object: link 10:45-10:60 bracket file C:/a
+object: link 10:62-10:76 bracket file C:/a
+object: link 10:78-10:84 bracket file //a
+object: link 10:86-10:93 bracket file /a
+object: link 10:95-10:107 bracket file C:/a
+
+headline: 1
+line: 11
+title: Identifiers
+element: paragraph 12-12
+object: link 12:1-12:11 bracket id AB-1
+object: link 12:13-12:36 bracket id AB-1
+object: link 12:38-12:48 bracket ID AB-1
+object: link 12:50-12:68 bracket id AB-1::*Title
+object: link 12:70-12:76 bracket id 
+
+headline: 1
+line: 13
+title: Other types
+element: paragraph 14-14
+object: link 14:1-14:29 bracket https //a.example/b?c=d#e
+object: link 14:31-14:52 bracket mailto a@b.example
+object: link 14:54-14:67 bracket doi 10.1/2
+object: link 14:69-14:89 bracket HTTPS //a.example
+object: link 14:91-14:108 bracket shell ls *.org
+object: link 14:110-14:122 bracket elisp (a)
+object: link 14:124-14:133 bracket help a
+object: link 14:135-14:146 bracket info a#b
+object: link 14:148-14:157 bracket news a
+
+headline: 1
+line: 15
+title: Attachments, known to Org once it has loaded org-attach
+element: paragraph 16-16
+object: link 16:1-16:16 bracket fuzzy attachment:a
+
+headline: 1
+line: 17
+title: Unknown types
+element: paragraph 18-18
+object: link 18:1-18:13 bracket fuzzy unknown:a
+object: link 18:15-18:26 bracket fuzzy httpss:a
+object: link 18:28-18:34 bracket fuzzy a:b
+
+headline: 1
+line: 19
+title: Protected brackets
+element: paragraph 20-20
+object: link 20:1-20:10 bracket fuzzy a[1]
+object: link 20:12-20:18 bracket fuzzy a]
+object: link 20:20-20:26 bracket fuzzy a\\
+object: link 20:28-20:37 bracket fuzzy a\\]b
+object: link 20:39-20:45 bracket fuzzy a\\b
+object: link 20:47-20:54 bracket fuzzy a\\\\b
+
+headline: 1
+line: 21
+title: Brackets that are not protected
+element: paragraph 22-22
+
+headline: 1
+line: 23
+title: Descriptions
+element: paragraph 24-24
+object: link 24:1-24:10 bracket fuzzy a
+object: link 24:12-24:21 bracket fuzzy a
+object: link 24:23-24:32 bracket fuzzy a
+object: link 24:35-24:42 bracket fuzzy a
+object: link 24:45-24:59 bracket fuzzy a
+object: link 24:62-24:69 bracket fuzzy a
+object: link 24:71-24:81 bracket fuzzy a
+
+headline: 1
+line: 25
+title: Empty targets
+element: paragraph 26-26
+object: link 26:14-26:18 bracket fuzzy  
+object: link 26:20-26:24 bracket custom-id 
+object: link 26:26-26:30 bracket fuzzy *
+object: link 26:32-26:37 bracket coderef 
+object: link 26:39-26:43 bracket fuzzy (
+
+headline: 1
+line: 27
+title: Over two lines
+element: paragraph 28-32
+object: link 28:1-29:7 bracket fuzzy two words
+object: link 29:9-31:16 bracket fuzzy two words
+object: link 31:18-32:9 bracket file a b.org
+
+headline: 1
+line: 33
+title: Objects in a description
+element: paragraph 34-34
+object: link 34:1-34:48 bracket fuzzy a
+object: bold 34:6-34:8
+object: italic 34:10-34:12
+object: verbatim 34:14-34:16
+object: code 34:18-34:20
+object: entity 34:22-34:27
+object: macro 34:29-34:35
+object: statistics-cookie 34:37-34:41
+
+headline: 1
+line: 35
+title: Objects that a description does not hold
+element: paragraph 36-36
+object: link 36:1-36:65 bracket fuzzy a
+
+headline: 1
+line: 37
+title: Links in the emphasis of a description
+element: paragraph 38-38
+object: link 38:1-38:34 bracket fuzzy a
+object: bold 38:6-38:32
+object: link 38:9-38:25 plain https //a.example
+object: target 38:27-38:31
+
+headline: 1
+line: 39
+title: Link in a link
+element: paragraph 40-40
+object: link 40:1-40:12 bracket fuzzy a
+object: link 40:22-40:26 bracket fuzzy b
+
+headline: 1
+line: 41
+title: Angle brackets
+element: paragraph 42-42
+object: link 42:1-42:21 angle https //a.example/b
+object: link 42:23-42:51 angle https //a.example/two words
+object: link 42:53-42:72 angle mailto a@b.example
+object: link 42:74-42:95 angle file a b.org::*Title
+object: link 42:97-42:115 angle HTTPS //a.example
+object: link 42:117-42:125 angle id AB-1
+object: link 42:127-42:134 angle https 
+
+headline: 1
+line: 43
+title: Angle brackets over two lines
+element: paragraph 44-47
+object: link 44:1-45:4 angle https //a.example/bc
+object: link 45:6-46:2 angle https //a.example/bc
+object: link 46:4-47:2 angle https //a.example/bc
+
+headline: 1
+line: 48
+title: Angle brackets with a line without text
+element: paragraph 49-50
+object: link 49:2-49:20 plain https //a.example/b
+
+headline: 1
+line: 51
+title: Without brackets
+element: paragraph 52-52
+object: link 52:1-52:19 plain https //a.example/b
+object: link 52:21-52:38 plain mailto a@b.example
+object: link 52:40-52:57 plain file a.org::*Title
+object: link 52:59-52:67 plain file /a/b
+object: link 52:69-52:82 plain file+sys a.org
+object: link 52:84-52:90 plain id AB-1
+object: link 52:92-52:101 plain doi 10.1/2
+object: link 52:103-52:119 plain HTTPS //a.example
+object: link 52:121-52:136 plain Http //a.example
+
+headline: 1
+line: 53
+title: Punctuation after a link
+element: paragraph 54-54
+object: link 54:1-54:19 plain https //a.example/b
+object: link 54:22-54:40 plain https //a.example/b
+object: link 54:43-54:61 plain https //a.example/b
+object: link 54:64-54:82 plain https //a.example/b
+object: link 54:85-54:103 plain https //a.example/b
+object: link 54:106-54:124 plain https //a.example/b
+object: link 54:127-54:145 plain https //a.example/b
+object: link 54:149-54:167 plain https //a.example/b
+object: link 54:170-54:188 plain https //a.example/b
+object: link 54:193-54:212 plain https //a.example/b/
+object: link 54:215-54:234 plain https //a.example/b-
+object: link 54:237-54:255 plain https //a.example/b
+object: link 54:258-54:276 plain https //a.example/b
+object: link 54:279-54:297 plain https //a.example/b
+
+headline: 1
+line: 55
+title: Brackets after a link
+element: paragraph 56-56
+object: link 56:2-56:20 plain https //a.example/b
+object: link 56:24-56:42 plain https //a.example/b
+object: link 56:46-56:64 plain https //a.example/b
+object: link 56:70-56:88 plain https //a.example/b
+
+headline: 1
+line: 57
+title: Brackets in a link
+element: paragraph 58-58
+object: link 58:1-58:23 plain https //a.example/b_(c)
+object: link 58:25-58:46 plain https //a.example/(b)c
+object: link 58:48-58:72 plain https //a.example/b(c(d))
+object: link 58:74-58:92 plain https //a.example/b
+object: link 58:103-58:121 plain https //a.example/b
+object: link 58:125-58:146 plain https //a.example/b[c]
+object: link 58:148-58:169 plain https //a.example/(b]c
+object: link 58:171-58:190 plain https //a.example/()
+
+headline: 1
+line: 59
+title: Short links
+element: paragraph 60-60
+object: link 60:9-60:16 plain https ab
+object: link 60:26-60:33 plain https //
+object: link 60:53-60:62 plain https a(b)
+
+headline: 1
+line: 61
+title: Characters before a link
+element: paragraph 62-62
+object: link 62:40-62:56 plain https //a.example
+object: link 62:59-62:75 plain https //a.example
+object: link 62:78-62:94 plain https //a.example
+object: link 62:97-62:113 plain https //a.example
+object: link 62:173-62:189 plain https //a.example
+object: link 62:192-62:208 plain https //a.example
+object: link 62:211-62:227 plain https //a.example
+object: link 62:249-62:265 plain https //a.example
+
+headline: 1
+line: 63
+title: Characters beyond ASCII in a link
+element: paragraph 64-64
+object: link 64:1-64:19 plain https //a.example/é
+object: link 64:21-64:41 plain https //a.example/été
+object: link 64:44-64:64 plain https //a.example/a—b
+object: link 64:66-64:84 plain https //a.example/a
+object: link 64:87-64:106 plain https //a.example/日本
+object: link 64:109-64:127 plain https //a.example/😀
+object: link 64:129-64:148 plain https //a.example/á
+object: link 64:150-64:170 plain https //a.example/a\u00a0b
+object: link 64:172-64:190 plain https //a.example/a
+
+headline: 1
+line: 65
+title: Links that meet
+element: paragraph 66-66
+object: link 66:1-66:5 bracket fuzzy a
+object: link 66:6-66:10 bracket fuzzy b
+object: link 66:12-66:34 plain https //a.example/[[b]]
+object: link 66:36-66:40 bracket fuzzy a
+object: link 66:41-66:59 plain https //a.example/b
+object: link 66:61-66:83 plain https https://a.example
+
+headline: 1
+line: 67
+title: Types beyond ASCII
+element: paragraph 68-68
+object: link 68:10-68:21 bracket fuzzy ſhell:ab
+object: link 68:34-68:46 bracket fuzzy Kshell:ab
+
+headline: 1
+line: 69
+title: Title with [[target][a description]] and https://a.example/b, then <https://a.example/c>
+object: link 69:14-69:38 bracket fuzzy target
+object: link 69:44-69:62 plain https //a.example/b
+object: link 69:70-69:90 angle https //a.example/c

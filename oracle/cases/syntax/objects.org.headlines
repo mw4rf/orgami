@@ -1,0 +1,209 @@
+# Written by ./og oracle --update. Do not edit.
+source: objects.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Timestamps
+element: paragraph 2-2
+object: timestamp 2:1-2:12
+object: timestamp 2:14-2:29
+object: timestamp 2:31-2:52
+object: timestamp 2:54-2:69
+object: timestamp 2:71-2:98
+object: timestamp 2:100-2:123
+
+headline: 1
+line: 3
+title: Ranges
+element: paragraph 4-4
+object: timestamp 4:1-4:34
+object: timestamp 4:36-4:69
+object: timestamp 4:71-4:104
+object: timestamp 4:106-4:121
+object: timestamp 4:123-4:138
+object: timestamp 4:140-4:155
+object: timestamp 4:159-4:174
+object: timestamp 4:176-4:191
+object: timestamp 4:195-4:210
+object: timestamp 4:212-4:237
+object: timestamp 4:240-4:251
+
+headline: 1
+line: 5
+title: Diary expressions
+element: paragraph 6-6
+object: timestamp 6:1-6:23
+object: timestamp 6:25-6:36
+
+headline: 1
+line: 7
+title: Diary expression that holds a bracket
+element: paragraph 8-8
+object: timestamp 8:1-8:8
+
+headline: 1
+line: 9
+title: Diary expression that holds the start of another
+element: paragraph 10-10
+object: timestamp 10:1-10:13
+
+headline: 1
+line: 11
+title: Not timestamps
+element: paragraph 12-13
+
+headline: 1
+line: 14
+title: Brackets that do not match
+element: paragraph 15-15
+object: timestamp 15:1-15:16
+object: timestamp 15:18-15:33
+
+headline: 1
+line: 16
+title: Text in a timestamp
+element: paragraph 17-17
+object: timestamp 17:1-17:21
+object: timestamp 17:23-17:39
+object: timestamp 17:41-17:56
+
+headline: 1
+line: 18
+title: Timestamp that holds the start of another
+element: paragraph 19-19
+object: timestamp 19:1-19:32
+
+headline: 1
+line: 20
+title: Statistics cookies
+element: paragraph 21-21
+object: statistics-cookie 21:1-21:5
+object: statistics-cookie 21:7-21:11
+object: statistics-cookie 21:13-21:17
+object: statistics-cookie 21:19-21:21
+object: statistics-cookie 21:23-21:25
+object: statistics-cookie 21:27-21:30
+object: statistics-cookie 21:32-21:35
+object: statistics-cookie 21:37-21:45
+object: statistics-cookie 21:47-21:52
+
+headline: 1
+line: 22
+title: Cookies that touch other text
+element: paragraph 23-24
+object: statistics-cookie 23:2-23:6
+object: bold 23:9-23:15
+object: statistics-cookie 23:10-23:14
+object: statistics-cookie 23:17-23:21
+object: statistics-cookie 23:22-23:26
+object: link 23:28-23:34 bracket fuzzy 1/2
+
+headline: 1
+line: 25
+title: Targets
+element: paragraph 26-26
+object: target 26:1-26:5
+object: target 26:7-26:19
+object: target 26:24-26:28
+object: target 26:38-26:42
+object: target 26:45-26:49
+object: target 26:52-26:58
+object: target 26:60-26:69
+
+headline: 1
+line: 27
+title: Not targets
+element: paragraph 28-29
+
+headline: 1
+line: 30
+title: Footnotes
+element: footnote-definition 31-31
+element: paragraph 31-31
+object: footnote-reference 31:9-31:14
+object: footnote-reference 31:16-31:25
+object: footnote-reference 31:27-31:34
+object: footnote-reference 31:75-31:80
+
+headline: 1
+line: 32
+title: Footnotes with a text
+element: paragraph 33-33
+object: footnote-reference 33:1-33:11
+object: footnote-reference 33:13-33:22
+object: footnote-reference 33:24-33:45
+object: bold 33:30-33:32
+object: link 33:34-33:38 bracket fuzzy c
+object: statistics-cookie 33:40-33:44
+object: footnote-reference 33:47-33:60
+object: footnote-reference 33:62-33:67
+object: footnote-reference 33:69-33:75
+
+headline: 1
+line: 34
+title: Footnotes that are not closed
+element: paragraph 35-35
+
+headline: 1
+line: 36
+title: Footnote over two lines
+element: paragraph 37-38
+object: footnote-reference 37:5-38:6
+
+headline: 1
+line: 39
+title: Footnote in a footnote
+element: paragraph 40-40
+object: footnote-reference 40:1-40:17
+object: footnote-reference 40:8-40:14
+
+headline: 1
+line: 41
+title: Macros
+element: paragraph 42-43
+object: macro 42:1-42:7
+object: macro 42:9-42:19
+object: macro 42:21-42:29
+object: macro 42:31-42:40
+object: macro 42:42-42:53
+object: macro 42:55-42:66
+object: macro 42:68-43:5
+object: macro 43:7-43:18
+
+headline: 1
+line: 44
+title: Not macros
+element: paragraph 45-45
+
+headline: 1
+line: 46
+title: Macro in more brackets
+element: paragraph 47-47
+object: macro 47:2-47:8
+object: macro 47:11-47:17
+
+headline: 1
+line: 48
+title: Characters outside the basic plane
+element: paragraph 49-49
+object: bold 49:3-49:5
+object: link 49:9-49:13 bracket fuzzy b
+object: target 49:18-49:22
+
+headline: 1
+line: 50
+title: Title with <2024-02-29 Thu>, [1/2], <<target>>, [fn:1] and {{{macro}}}
+object: timestamp 50:14-50:29
+object: statistics-cookie 50:32-50:36
+object: target 50:39-50:48
+object: footnote-reference 50:51-50:56
+object: macro 50:62-50:72
+
+headline: 1
+line: 51
+title: Two spaces after [1/2]
+tags: :tag:
+object: statistics-cookie 51:20-51:24

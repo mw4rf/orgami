@@ -1,0 +1,11 @@
+# Written by ./og oracle --update. Do not edit.
+source: file-properties-indented-comment.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: comment 1-1
+element: property-drawer 2-4
+
+headline: 1
+line: 5
+title: Entry

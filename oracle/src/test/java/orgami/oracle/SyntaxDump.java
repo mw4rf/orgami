@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  * @param profile name of the preferences under which Org read the file
  * @param active active keywords in force in the file, from the profile or from its own lines
  * @param done done keywords in force in the file
- * @param elements elements before the first headline; empty for a fixture, which has no such lines
+ * @param elements elements before the first headline; empty for the demonstration file, which has
+ *     no such lines
  * @param headlines headlines in document order
  */
 public record SyntaxDump(
@@ -51,8 +52,8 @@ public record SyntaxDump(
    * @param properties keys of the property drawer as written, repeated ones included; empty when
    *     there is no property drawer
    * @param components see above
-   * @param elements elements of the body in document order, a container before its contents; empty
-   *     for a fixture, which has no such lines
+   * @param objects objects of the title; empty for the demonstration file, like {@code elements}
+   * @param elements elements of the body in document order, a container before its contents
    */
   public record Headline(
       int level,
@@ -65,14 +66,35 @@ public record SyntaxDump(
       Map<String, String> planning,
       Optional<List<String>> properties,
       Map<String, String> components,
+      List<InlineObject> objects,
       List<Element> elements) {}
 
-  /** An element: its {@code org-element} type, its first and its last line that is not blank. */
-  public record Element(String type, int firstLine, int lastLine) {}
+  /**
+   * An element: its {@code org-element} type, its first and its last line that is not blank.
+   *
+   * @param objects objects of a paragraph or of a verse block
+   */
+  public record Element(String type, int firstLine, int lastLine, List<InlineObject> objects) {}
+
+  /**
+   * An object: its {@code org-element} type, its first and its last character, blanks after it
+   * excluded. An object comes before those inside it.
+   *
+   * @param link form, type and path of a link, as in the dump
+   */
+  public record InlineObject(String type, Place first, Place last, Optional<String> link) {}
+
+  /** A line and a column, both from 1; a column counts characters, not UTF-16 units. */
+  public record Place(int line, int column) {}
 
   private static final Pattern FIELD = Pattern.compile("([A-Za-z-]+):(?: (.+))?");
   private static final Pattern ELEMENT =
       Pattern.compile("([a-z-]+) ([1-9]\\d{0,8})-([1-9]\\d{0,8})");
+  private static final Pattern OBJECT =
+      Pattern.compile(
+          "([a-z-]+) ([1-9]\\d{0,8}):([1-9]\\d{0,8})-([1-9]\\d{0,8}):([1-9]\\d{0,8})"
+              + "(?: ((?:bracket|angle|plain) [^ ]+ .*))?",
+          Pattern.DOTALL);
   private static final Pattern ESCAPE = Pattern.compile("\\\\(?:(\\\\)|u([0-9a-f]{4})|)");
   private static final List<String> PLANNING = List.of("CLOSED", "DEADLINE", "SCHEDULED");
   private static final String COMPONENTS = "components-";
@@ -126,6 +148,7 @@ public record SyntaxDump(
         Map.copyOf(planning),
         properties,
         Map.copyOf(components),
+        reader.objects(),
         reader.elements());
   }
 
@@ -198,9 +221,33 @@ public record SyntaxDump(
             new Element(
                 element.group(1),
                 Integer.parseInt(element.group(2)),
-                Integer.parseInt(element.group(3))));
+                Integer.parseInt(element.group(3)),
+                objects()));
       }
       return List.copyOf(elements);
+    }
+
+    List<InlineObject> objects() {
+      List<InlineObject> objects = new ArrayList<>();
+      Optional<String> value;
+      while ((value = optional("object")).isPresent()) {
+        Matcher object = OBJECT.matcher(value.get());
+        if (!object.matches() || object.group(1).equals("link") != (object.group(6) != null)) {
+          throw failureAbove("not an object");
+        }
+        objects.add(
+            new InlineObject(
+                object.group(1),
+                place(object, 2),
+                place(object, 4),
+                Optional.ofNullable(object.group(6))));
+      }
+      return List.copyOf(objects);
+    }
+
+    private static Place place(Matcher object, int group) {
+      return new Place(
+          Integer.parseInt(object.group(group)), Integer.parseInt(object.group(group + 1)));
     }
 
     /** Skips the blank line that starts a headline, if there is one. */

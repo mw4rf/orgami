@@ -1,0 +1,57 @@
+# Written by ./og oracle --update. Do not edit.
+source: radio-targets.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Radio targets
+element: paragraph 2-2
+object: radio-target 2:1-2:16
+object: radio-target 2:18-2:24
+object: radio-target 2:26-2:32
+
+headline: 1
+line: 3
+title: Objects in a radio target
+object: link 3:16-3:27 plain radio radio target
+element: paragraph 4-4
+object: radio-target 4:1-4:24
+object: bold 4:4-4:6
+object: italic 4:8-4:10
+object: verbatim 4:12-4:14
+object: entity 4:16-4:21
+
+headline: 1
+line: 5
+title: Objects that a radio target does not hold
+object: link 5:18-5:29 plain radio radio target
+element: paragraph 6-6
+object: radio-target 6:1-6:27
+
+headline: 1
+line: 7
+title: Not radio targets
+element: paragraph 8-8
+object: target 8:27-8:31
+object: target 8:33-8:37
+
+headline: 1
+line: 9
+title: Occurrences
+element: paragraph 10-10
+object: link 10:5-10:14 plain radio first name
+object: link 10:20-10:20 plain radio b
+
+headline: 1
+line: 11
+title: Occurrence in an emphasis
+element: paragraph 12-12
+object: bold 12:1-12:12
+object: link 12:2-12:11 plain radio first name
+
+headline: 1
+line: 13
+title: Title with <<<radio target>>>
+object: radio-target 13:14-13:31

@@ -1,0 +1,52 @@
+* Running
+CLOCK: [2024-02-29 Thu 14:05]
+* Closed
+CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:05] =>  1:00
+* Closed without duration
+CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:05]
+* Duration alone
+CLOCK: => 1:00
+* Duration after a single timestamp
+CLOCK: [2024-02-29 Thu 14:05] => 1:00
+* Durations
+CLOCK: =>  0:00
+CLOCK: => 100:59
+CLOCK: => 1:0
+CLOCK: => 1
+CLOCK: => :30
+CLOCK: =>1:00
+CLOCK: => 1:00:00
+CLOCK: => -1:00
+* Nothing after the word
+CLOCK:
+* No space after the word
+CLOCK:[2024-02-29 Thu 14:05]
+* Active timestamps
+CLOCK: <2024-02-29 Thu 14:05>
+CLOCK: <2024-02-29 Thu 14:05>--<2024-02-29 Thu 15:05> =>  1:00
+* Text after the clock
+CLOCK: [2024-02-29 Thu 14:05] text
+CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:05] =>  1:00 text
+* Bracket after the clock
+CLOCK: [2024-02-29 Thu 14:05] [text]
+* Spaces and tabs
+	 CLOCK: 	[2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:05]	=>	1:00	
+* No space before the arrow
+CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:05]=> 1:00
+* No time
+CLOCK: [2024-02-29]
+* Space before the colon
+CLOCK : [2024-02-29 Thu 14:05]
+* Clock after text
+Text.
+CLOCK: [2024-02-29 Thu 14:05]
+Text.
+* Clock after a blank line and before text
+
+CLOCK: [2024-02-29 Thu 14:05]
+
+Text.
+* Not a clock after text
+Text.
+CLOCK: text
+Text.

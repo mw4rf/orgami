@@ -1,0 +1,104 @@
+# Written by ./og oracle --update. Do not edit.
+source: tables.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Table
+element: table 2-4
+element: table-row 2-2
+element: table-row 3-3
+element: table-row 4-4
+
+headline: 1
+line: 5
+title: Unusual rows
+element: table 6-13
+element: table-row 6-6
+element: table-row 7-7
+element: table-row 8-8
+element: table-row 9-9
+element: table-row 10-10
+element: table-row 11-11
+element: table-row 12-12
+element: table-row 13-13
+
+headline: 1
+line: 14
+title: Formulas
+element: table 15-17
+element: table-row 15-15
+element: paragraph 18-18
+
+headline: 1
+line: 19
+title: Formula after a blank line
+element: table 20-20
+element: table-row 20-20
+element: keyword 22-22
+
+headline: 1
+line: 23
+title: Formula without a space
+element: table 24-24
+element: table-row 24-24
+element: keyword 25-25
+
+headline: 1
+line: 26
+title: Indented formula
+element: table 27-28
+element: table-row 27-27
+
+headline: 1
+line: 29
+title: Row after a formula
+element: table 30-31
+element: table-row 30-30
+element: table 32-32
+element: table-row 32-32
+
+headline: 1
+line: 33
+title: Table after text
+element: paragraph 34-34
+element: table 35-35
+element: table-row 35-35
+element: paragraph 36-36
+
+headline: 1
+line: 37
+title: Table in a list
+element: plain-list 38-41
+element: item 38-40
+element: paragraph 38-38
+element: table 39-40
+element: table-row 39-39
+element: item 41-41
+element: paragraph 41-41
+
+headline: 1
+line: 42
+title: Tables apart
+element: table 43-43
+element: table-row 43-43
+element: table 45-45
+element: table-row 45-45
+
+headline: 1
+line: 46
+title: Rule only
+element: table 47-47
+element: table-row 47-47
+
+headline: 1
+line: 48
+title: Formula that is not in the item of its table
+element: plain-list 49-50
+element: item 49-50
+element: paragraph 49-49
+element: table 50-51
+element: table-row 50-50
+element: keyword 51-51

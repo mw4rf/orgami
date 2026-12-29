@@ -33,10 +33,10 @@ import orgami.orgcore.tree.TokenKind;
  * <p>An element that contains others is read with an explicit stack: nesting has no limit but the
  * memory. A line that opens something without closing it is paragraph text.
  *
- * <p>Verify: the rules follow the source of Org 9.8.7 and were probed with it; the committed oracle
- * cases cover drawers only. Not read as Org does: a LaTeX environment, a dynamic block, a diary
- * expression and a table of table.el are not elements, so their lines are read one by one; and an
- * affiliated keyword such as {@code #+NAME:} is a keyword line next to its element.
+ * <p>The sources of {@code oracle/cases/syntax} show what Emacs reads. Not read as Org does ({@code
+ * preserved-elements.org}): a LaTeX environment, a dynamic block, a diary expression and a table of
+ * table.el are not elements, so their lines are read one by one; and an affiliated keyword such as
+ * {@code #+NAME:} is a keyword line next to its element.
  */
 final class SectionParser {
   /** The blocks whose contents are not Org text. */
@@ -175,8 +175,8 @@ final class SectionParser {
   }
 
   /**
-   * Verify: probed with Org 9.8.7; an oracle case is to be added. One comment may come before the
-   * drawer, and blank lines before and after it.
+   * One comment may come before the drawer, and blank lines before and after it (oracle {@code
+   * syntax/file-properties*.org}).
    */
   private void readFileProperties(Frame section) {
     readIfBlank(section);
@@ -315,8 +315,17 @@ final class SectionParser {
 
   /** Reads a paragraph that starts on the next line, at an offset that may be inside the line. */
   private void readParagraph(Frame frame, int start) {
-    Span taken = takeLines(frame, line -> kind(line, frame.endLine) == Kind.TEXT);
+    Span taken = takeLines(frame, line -> goesOn(line, frame.endLine));
     frame.children.add(new Paragraph(new Span(start, taken.end())));
+  }
+
+  /** Returns whether a line belongs to the paragraph of the line before it. */
+  private boolean goesOn(int line, int limit) {
+    return switch (kind(line, limit)) {
+      case TEXT -> true;
+      case KEYWORD -> !blocks.interruptsParagraph(line);
+      default -> false;
+    };
   }
 
   /** The formulas belong to the table when they follow it directly. */
@@ -410,9 +419,8 @@ final class SectionParser {
   }
 
   /**
-   * A definition ends at the next one, at two blank lines or with the element that contains it.
-   *
-   * <p>Verify: probed with Org 9.8.7; an oracle case is to be added.
+   * A definition ends at the next one, at two blank lines or with the element that contains it
+   * (oracle {@code syntax/footnotes.org}).
    */
   private void openFootnote(Frame frame) {
     int first = frame.line;

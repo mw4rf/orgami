@@ -1,0 +1,49 @@
+# Written by ./og oracle --update. Do not edit.
+source: drawer-after-blank-line.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Planning line, blank line, drawer
+SCHEDULED: <2024-02-29 Thu>
+properties: Key
+element: planning 2-2
+element: property-drawer 4-6
+
+headline: 1
+line: 7
+title: Planning line, two blank lines, drawer
+SCHEDULED: <2024-02-29 Thu>
+properties: Key
+element: planning 8-8
+element: property-drawer 11-13
+
+headline: 1
+line: 14
+title: Planning line, blank line, invalid drawer
+SCHEDULED: <2024-02-29 Thu>
+element: planning 15-15
+element: drawer 17-19
+element: paragraph 18-18
+
+headline: 1
+line: 20
+title: Planning line, blank line, other drawer
+SCHEDULED: <2024-02-29 Thu>
+element: planning 21-21
+element: drawer 23-25
+element: plain-list 24-24
+element: item 24-24
+element: paragraph 24-24
+
+headline: 1
+line: 26
+title: Drawer after an entry without text
+
+headline: 1
+line: 27
+title: Blank line, drawer
+element: drawer 29-31
+element: paragraph 30-30

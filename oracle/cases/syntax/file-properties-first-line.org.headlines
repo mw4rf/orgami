@@ -1,0 +1,12 @@
+# Written by ./og oracle --update. Do not edit.
+source: file-properties-first-line.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: property-drawer 1-3
+element: drawer 5-7
+element: paragraph 6-6
+
+headline: 1
+line: 8
+title: Entry

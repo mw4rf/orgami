@@ -1,0 +1,87 @@
+# Written by ./og oracle --update. Do not edit.
+source: uninterpreted-objects.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Subscripts and superscripts
+element: paragraph 2-2
+object: subscript 2:2-2:3
+object: subscript 2:6-2:11
+object: superscript 2:14-2:15
+object: superscript 2:18-2:23
+object: bold 2:20-2:22
+object: subscript 2:26-2:33
+object: subscript 2:29-2:32
+object: superscript 2:36-2:37
+object: subscript 2:40-2:42
+
+headline: 1
+line: 3
+title: LaTeX
+element: paragraph 4-4
+object: latex-fragment 4:1-4:3
+object: latex-fragment 4:5-4:9
+object: latex-fragment 4:11-4:15
+object: latex-fragment 4:17-4:21
+object: latex-fragment 4:23-4:27
+object: latex-fragment 4:29-4:35
+object: latex-fragment 4:37-4:46
+
+headline: 1
+line: 5
+title: Objects in LaTeX
+element: paragraph 6-6
+object: latex-fragment 6:1-6:9
+object: latex-fragment 6:11-6:23
+object: latex-fragment 6:25-6:33
+
+headline: 1
+line: 7
+title: Citations
+element: paragraph 8-8
+object: citation 8:1-8:9
+object: citation-reference 8:7-8:8
+object: citation 8:11-8:38
+object: citation-reference 8:23-8:34
+object: citation-reference 8:35-8:37
+object: citation 8:40-8:52
+object: citation-reference 8:46-8:51
+object: bold 8:49-8:51
+
+headline: 1
+line: 9
+title: Source code in a line
+element: paragraph 10-10
+object: inline-src-block 10:1-10:11
+object: inline-src-block 10:13-10:31
+
+headline: 1
+line: 11
+title: Calls in a line
+element: paragraph 12-12
+object: inline-babel-call 12:1-12:8
+object: inline-babel-call 12:10-12:30
+
+headline: 1
+line: 13
+title: Export snippets
+element: paragraph 14-14
+object: export-snippet 14:1-14:12
+object: export-snippet 14:14-14:26
+
+headline: 1
+line: 15
+title: Line breaks
+element: paragraph 16-18
+object: line-break 16:2-16:4
+object: line-break 17:2-17:6
+
+headline: 1
+line: 19
+title: Title with a_b, $c$ and @@html:d@@
+object: subscript 19:15-19:16
+object: latex-fragment 19:19-19:21
+object: export-snippet 19:27-19:36

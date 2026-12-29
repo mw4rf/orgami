@@ -7,3 +7,11 @@ done: DONE
 headline: 1
 line: 1
 title: Tables
+element: table 2-6
+element: table-row 2-2
+element: table-row 3-3
+element: table-row 4-4
+element: table-row 5-5
+element: paragraph 7-7
+element: table 8-8
+element: table-row 8-8

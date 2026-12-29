@@ -3,7 +3,15 @@ source: fixtures/synthetic/keyword-lines.org
 profile: org-defaults
 active: TODO WAIT
 done: DONE
+element: keyword 1-1
+element: keyword 2-2
+element: keyword 3-3
+element: keyword 4-4
 
 headline: 1
 line: 6
 title: Entry
+element: paragraph 7-7
+element: keyword 8-8
+element: paragraph 9-9
+element: keyword 10-10

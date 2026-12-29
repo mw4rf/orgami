@@ -1,0 +1,89 @@
+* Affiliated keyword before a paragraph
+#+name: a
+Text.
+* Affiliated keywords before a table
+#+caption: a
+#+attr_html: :width 1
+| a |
+* Affiliated keyword before a block
+#+header: :var a=1
+#+begin_src
+#+end_src
+* Affiliated keyword before a list
+#+name: a
+- a
+* Affiliated keyword with a second value
+#+results[abc]: a
+: a
+* Affiliated keyword with a second value that holds spaces
+#+caption[a b]: c]: d
+Text.
+* Affiliated keyword before a blank line
+#+name: a
+
+Text.
+* Affiliated keyword before a clock
+#+name: a
+CLOCK: [2024-02-29 Thu 14:05]
+* Affiliated keyword before a comment
+#+name: a
+# comment
+* Affiliated keyword before a keyword
+#+name: a
+#+key: value
+* Affiliated keyword at the end
+#+name: a
+* Affiliated keyword before a footnote
+[fn:1] Text.
+
+#+name: a
+[fn:2] Text.
+* Table of table.el
++---+---+
+| a | b |
++---+---+
+* Table of table.el with text in between
++---+---+
+| a | b |
+Text.
++---+---+
+* LaTeX environment
+\begin{align}
+a
+\end{align}
+* LaTeX environment with a blank line and an item
+\begin{align}
+- a
+
+a
+\end{align}
+* LaTeX environment without an end
+\begin{align}
+a
+* LaTeX environment after text
+Text.
+  \begin{align*}
+a
+  \end{align*}
+Text.
+* Dynamic block
+#+begin: name :key value
+Text.
+#+end:
+* Dynamic block without an end
+#+begin: name
+Text.
+* Diary expression
+%%(diary-float t 4 2) Meeting
+Text.
+* Indented diary expression
+ %%(diary-float t 4 2) Meeting
+* Diary expression after text
+Text.
+%%(diary-float t 4 2) Meeting
+* Call
+#+call: name()
+* Inline task
+Text.
+*************** Not a task when the library is not loaded
+*************** END

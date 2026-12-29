@@ -20,6 +20,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.oracle.SyntaxDump.Element;
 import orgami.oracle.SyntaxDump.Headline;
+import orgami.oracle.SyntaxDump.InlineObject;
+import orgami.oracle.SyntaxDump.Place;
 
 /** The dumps of the syntax family are readable and complete. Needs no Emacs. */
 class SyntaxDumpTest {
@@ -36,7 +38,9 @@ class SyntaxDumpTest {
                 + "\nheadline: 2\nline: 3\nkeyword: A\npriority: 5\ncomment: yes\n"
                 + "title: a \\\\u0009 b\\u0009c\ntags: :x::é:\nCLOSED: [1]\nSCHEDULED: <2>\n"
                 + "properties: ID id\ncomponents-priority:\ncomponents-title: COMMENT a\n"
+                + "object: bold 3:3-3:5\n"
                 + "element: drawer 4-6\nelement: paragraph 5-5\n"
+                + "object: link 5:1-5:9 bracket file a b\nobject: code 5:2-5:4\n"
                 + "\nheadline: 1\nline: 7\ntitle:\nproperties:\n");
 
     assertEquals(
@@ -45,7 +49,7 @@ class SyntaxDumpTest {
             "p",
             List.of("A", "B"),
             List.of(),
-            List.of(new Element("keyword", 1, 1)),
+            List.of(new Element("keyword", 1, 1, List.of())),
             List.of(
                 new Headline(
                     2,
@@ -58,7 +62,23 @@ class SyntaxDumpTest {
                     Map.of("CLOSED", "[1]", "SCHEDULED", "<2>"),
                     Optional.of(List.of("ID", "id")),
                     Map.of("priority", "", "title", "COMMENT a"),
-                    List.of(new Element("drawer", 4, 6), new Element("paragraph", 5, 5))),
+                    List.of(
+                        new InlineObject(
+                            "bold", new Place(3, 3), new Place(3, 5), Optional.empty())),
+                    List.of(
+                        new Element("drawer", 4, 6, List.of()),
+                        new Element(
+                            "paragraph",
+                            5,
+                            5,
+                            List.of(
+                                new InlineObject(
+                                    "link",
+                                    new Place(5, 1),
+                                    new Place(5, 9),
+                                    Optional.of("bracket file a b")),
+                                new InlineObject(
+                                    "code", new Place(5, 2), new Place(5, 4), Optional.empty()))))),
                 new Headline(
                     1,
                     7,
@@ -70,6 +90,7 @@ class SyntaxDumpTest {
                     Map.of(),
                     Optional.of(List.of()),
                     Map.of(),
+                    List.of(),
                     List.of()))),
         dump);
   }
@@ -86,6 +107,9 @@ class SyntaxDumpTest {
         "\nheadline: 1\nline: 1\ntitle: t\ntags: x\n",
         "\nheadline: 1\nline: 1\ntitle: \\n\n",
         "\nheadline: 1\nline: 1\ntitle: t\nelement: drawer 1\n",
+        "\nheadline: 1\nline: 1\ntitle: t\nobject: bold 1-1\n",
+        "\nheadline: 1\nline: 1\ntitle: t\nobject: bold 1:1-1:3 plain file a\n",
+        "\nheadline: 1\nline: 1\ntitle: t\nobject: link 1:1-1:3\n",
         "\nheadline: 1\nline: 1\ntitle: t\n\n",
         "\nheadline: 1\nline: 1\ntitle: t",
       })

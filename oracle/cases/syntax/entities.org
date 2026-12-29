@@ -1,0 +1,37 @@
+* Names
+\alpha \Alpha \beta \deg \rarr \hellip \EUR \nbsp \AA
+* Unknown names
+\foo \ALPHA \alphabet \a \1 \é \ alpha \-
+* Braces after a name
+\alpha{} \alpha{}b \alpha{b} \alpha {} \alpha{ } \foo{}
+* Characters after a name
+\alpha1 \alpha. \alpha_1 \alpha-b \alphaé \alpha日 \alphá \alphaⅣ \alpha’ \alpha\beta
+* Names with digits
+\there4 \sup1 \sup2 \sup3 \sup4 \frac12 \frac14 \frac32 \frac34 \frac13 \frac1
+* Letter after a name with digits
+\there4x \sup1x \frac12x \frac12{}x
+* Digits after a name with digits
+\there44 \sup11 \frac123
+* Characters before a name
+a\alpha 1\alpha \\alpha \\\alpha é\alpha
+* One space
+a\_ b
+* One space at the end
+a\_ 
+* Two spaces
+a\_  b
+* Two spaces before a sign
+a\_  .
+* Spaces and braces
+a\_  {}b
+* Twenty spaces
+a\_                    .
+* Twenty-one spaces
+a\_                     .
+* Twenty-one spaces and a letter
+a\_                     b
+* No space
+a\_b
+* In an emphasis
+*\alpha* /\beta{}/
+* Title with \alpha and \foo

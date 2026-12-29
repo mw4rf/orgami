@@ -1,0 +1,108 @@
+# Written by ./og oracle --update. Do not edit.
+source: clocks.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Running
+element: clock 2-2
+
+headline: 1
+line: 3
+title: Closed
+element: clock 4-4
+
+headline: 1
+line: 5
+title: Closed without duration
+element: clock 6-6
+
+headline: 1
+line: 7
+title: Duration alone
+element: clock 8-8
+
+headline: 1
+line: 9
+title: Duration after a single timestamp
+element: paragraph 10-10
+object: timestamp 10:8-10:29
+
+headline: 1
+line: 11
+title: Durations
+element: clock 12-12
+element: clock 13-13
+element: paragraph 14-19
+
+headline: 1
+line: 20
+title: Nothing after the word
+element: paragraph 21-21
+
+headline: 1
+line: 22
+title: No space after the word
+element: paragraph 23-23
+object: timestamp 23:7-23:28
+
+headline: 1
+line: 24
+title: Active timestamps
+element: paragraph 25-26
+object: timestamp 25:8-25:29
+object: timestamp 26:8-26:53
+
+headline: 1
+line: 27
+title: Text after the clock
+element: paragraph 28-29
+object: timestamp 28:8-28:29
+object: timestamp 29:8-29:53
+
+headline: 1
+line: 30
+title: Bracket after the clock
+element: clock 31-31
+
+headline: 1
+line: 32
+title: Spaces and tabs
+element: clock 33-33
+
+headline: 1
+line: 34
+title: No space before the arrow
+element: paragraph 35-35
+object: timestamp 35:8-35:53
+
+headline: 1
+line: 36
+title: No time
+element: clock 37-37
+
+headline: 1
+line: 38
+title: Space before the colon
+element: paragraph 39-39
+object: timestamp 39:9-39:30
+
+headline: 1
+line: 40
+title: Clock after text
+element: paragraph 41-41
+element: clock 42-42
+element: paragraph 43-43
+
+headline: 1
+line: 44
+title: Clock after a blank line and before text
+element: clock 46-46
+element: paragraph 48-48
+
+headline: 1
+line: 49
+title: Not a clock after text
+element: paragraph 50-52

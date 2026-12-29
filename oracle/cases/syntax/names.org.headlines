@@ -1,0 +1,83 @@
+# Written by ./og oracle --update. Do not edit.
+source: names.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Names of drawers in ASCII
+element: drawer 2-3
+element: drawer 4-5
+element: drawer 6-7
+element: drawer 8-9
+element: paragraph 10-10
+element: drawer 11-13
+element: paragraph 12-12
+element: paragraph 14-14
+element: drawer 15-17
+element: paragraph 16-16
+element: paragraph 18-18
+element: drawer 19-21
+element: paragraph 20-20
+object: latex-fragment 20:3-20:4
+element: paragraph 22-23
+
+headline: 1
+line: 24
+title: Names of drawers beyond ASCII
+element: drawer 25-26
+element: drawer 27-28
+element: drawer 29-30
+element: drawer 31-32
+element: drawer 33-34
+element: paragraph 35-35
+element: drawer 36-38
+element: paragraph 37-37
+element: paragraph 39-39
+element: drawer 40-42
+element: paragraph 41-41
+element: paragraph 43-43
+element: drawer 44-46
+element: paragraph 45-45
+element: drawer 47-48
+element: paragraph 49-49
+element: drawer 50-52
+element: paragraph 51-51
+element: drawer 53-54
+element: paragraph 55-55
+element: drawer 56-58
+element: paragraph 57-57
+element: drawer 59-60
+element: drawer 61-62
+element: paragraph 63-63
+element: drawer 64-66
+element: paragraph 65-65
+
+headline: 1
+line: 67
+title: Names of footnotes in ASCII
+element: footnote-definition 68-68
+element: paragraph 68-68
+element: footnote-definition 70-70
+element: paragraph 70-70
+element: footnote-definition 72-80
+element: paragraph 72-72
+element: paragraph 74-74
+element: paragraph 76-76
+element: paragraph 78-78
+element: paragraph 80-80
+
+headline: 1
+line: 81
+title: Names of footnotes beyond ASCII
+element: footnote-definition 82-82
+element: paragraph 82-82
+element: footnote-definition 84-86
+element: paragraph 84-84
+element: paragraph 86-86
+element: footnote-definition 88-90
+element: paragraph 88-88
+element: paragraph 90-90
+element: footnote-definition 92-92
+element: paragraph 92-92

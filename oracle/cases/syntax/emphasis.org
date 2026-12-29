@@ -1,0 +1,47 @@
+* Each kind
+*a* /a/ _a_ +a+ =a= ~a~
+* Several words and lines
+*two words* /two
+lines/ =two
+lines= *on
+
+* Characters before
+a*b* 1*b* (*b*) '*b*' "*b*" {*b*} -*b*- [*b*] <*b*> .*b* ,*b* ;*b* :*b* !*b* ?*b* «*b*» \*b* $*b* %*b* &*b* é*b* —*b* ’*b*’
+* Characters after
+*b*a *b*1 *b*. *b*, *b*; *b*: *b*! *b*? *b*' *b*" *b*) *b*} *b*[ *b*] *b*\ *b*- *b*> *b*/ *b*« *b*… *b*’ *b*é *b*_
+* Spaces
+* b*
+* Spaces inside
+ * b* *b * * b * *b  c* *	b* *b	*
+* White space of Unicode around
+ *b*   *b*  ​*b*​ 　*b*　  *b*   *b*   *b* 
+* White space of Unicode inside
+* b* *b * *​b* *b​* * b* *b *
+* Markers alone
+** *** ** a ** *a** **a* **a** // //a// __ == ==a== ~~ ~~a~~ ++ ++a++
+* Marker inside
+*a*b* *a *b* c* *a * b* *a* b* /a/b/c/
+* Kinds in each other
+*a /b/ c* /a *b* c/ _a +b+ c_ */a/* *a /b _c +d+_/*
+* Kinds that cross
+*a /b* c/ =a *b= c* *a =b* c=
+* No object in code
+=a *b* c= ~a [[b]] c~ =a ~b= c~ =https://a.example=
+* Objects in an emphasis
+*a [[b][c]] <2024-02-29 Thu> [1/2] \alpha {{{d}}} <<e>> [fn:1] https://a.example*
+* Emphasis that starts at the end of another
+*a*/b/ *a* /b/ *a*-/b/ (*a*/b/)
+* Not closed
+*a /b _c =d ~e +f
+* Start of a line
+*a*
+/b/
+_c_
+* Paths and sums
+a/b/c /usr/bin/ls 1 * 2 * 3 a_b_c a+b+c snake_case_name
+* Title with *bold*, /italic/ and =verbatim=
+* /Italic/ at the start
+* At the end ~code~
+* TODO *Bold after a keyword*
+* [#A] /Italic after a cookie/
+* *Bold before tags* :tag:

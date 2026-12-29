@@ -143,6 +143,24 @@ location = \"%s_archive::\"
 (ert-deftest orgami-oracle-syntax-dump-without-headline ()
   (should (equal (orgami-oracle-tests--dump "Text\n") "")))
 
+(ert-deftest orgami-oracle-objects-of-titles-and-paragraphs ()
+  "Places count characters from 1 and leave out the blanks after an object."
+  (with-temp-buffer
+    (org-mode)
+    (insert "* 😀 *a /b/*  \n[[file+sys:a\n  b::c][d]] \\alpha <<e>>\n#+begin_verse\n=f=\n#+end_verse\n")
+    (let ((dump (orgami-oracle-syntax-dump "x.org" 'org-defaults t)))
+      (should (string-suffix-p
+               (concat "title: 😀 *a /b/*\n"
+                       "object: bold 1:5-1:11\n"
+                       "object: italic 1:8-1:10\n"
+                       "element: paragraph 2-3\n"
+                       "object: link 2:1-3:11 bracket file+sys a b::c\n"
+                       "object: entity 3:13-3:18\n"
+                       "object: target 3:20-3:24\n"
+                       "element: verse-block 4-6\n"
+                       "object: verbatim 5:1-5:3\n")
+               dump)))))
+
 ;; Letter case (oracle/README.md, "Letter case"; plan/ORG-FORMAT.md V-07)
 
 (defconst orgami-oracle-tests--lower-case

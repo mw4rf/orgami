@@ -1,0 +1,159 @@
+# Written by ./og oracle --update. Do not edit.
+source: preserved-elements.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Affiliated keyword before a paragraph
+element: paragraph 2-3
+
+headline: 1
+line: 4
+title: Affiliated keywords before a table
+element: table 5-7
+element: table-row 7-7
+
+headline: 1
+line: 8
+title: Affiliated keyword before a block
+element: src-block 9-11
+
+headline: 1
+line: 12
+title: Affiliated keyword before a list
+element: plain-list 13-14
+element: item 14-14
+element: paragraph 14-14
+
+headline: 1
+line: 15
+title: Affiliated keyword with a second value
+element: fixed-width 16-17
+
+headline: 1
+line: 18
+title: Affiliated keyword with a second value that holds spaces
+element: paragraph 19-20
+
+headline: 1
+line: 21
+title: Affiliated keyword before a blank line
+element: keyword 22-22
+element: paragraph 24-24
+
+headline: 1
+line: 25
+title: Affiliated keyword before a clock
+element: keyword 26-26
+element: clock 27-27
+
+headline: 1
+line: 28
+title: Affiliated keyword before a comment
+element: keyword 29-29
+element: comment 30-30
+
+headline: 1
+line: 31
+title: Affiliated keyword before a keyword
+element: keyword 32-33
+
+headline: 1
+line: 34
+title: Affiliated keyword at the end
+element: keyword 35-35
+
+headline: 1
+line: 36
+title: Affiliated keyword before a footnote
+element: footnote-definition 37-37
+element: paragraph 37-37
+element: footnote-definition 39-40
+element: paragraph 40-40
+
+headline: 1
+line: 41
+title: Table of table.el
+element: table 42-44
+
+headline: 1
+line: 45
+title: Table of table.el with text in between
+element: paragraph 46-46
+object: strike-through 46:1-46:5
+element: table 47-47
+element: table-row 47-47
+element: paragraph 48-48
+element: paragraph 49-49
+object: strike-through 49:1-49:5
+
+headline: 1
+line: 50
+title: LaTeX environment
+element: latex-environment 51-53
+
+headline: 1
+line: 54
+title: LaTeX environment with a blank line and an item
+element: latex-environment 55-59
+
+headline: 1
+line: 60
+title: LaTeX environment without an end
+element: paragraph 61-62
+object: latex-fragment 61:1-61:13
+
+headline: 1
+line: 63
+title: LaTeX environment after text
+element: paragraph 64-64
+element: latex-environment 65-67
+element: paragraph 68-68
+
+headline: 1
+line: 69
+title: Dynamic block
+element: dynamic-block 70-72
+element: paragraph 71-71
+
+headline: 1
+line: 73
+title: Dynamic block without an end
+element: paragraph 74-75
+
+headline: 1
+line: 76
+title: Diary expression
+element: diary-sexp 77-77
+element: paragraph 78-78
+
+headline: 1
+line: 79
+title: Indented diary expression
+element: paragraph 80-80
+
+headline: 1
+line: 81
+title: Diary expression after text
+element: paragraph 82-82
+element: diary-sexp 83-83
+
+headline: 1
+line: 84
+title: Call
+element: babel-call 85-85
+
+headline: 1
+line: 86
+title: Inline task
+element: paragraph 87-87
+
+headline: 15
+line: 88
+title: Not a task when the library is not loaded
+
+headline: 15
+line: 89
+title: END

@@ -1,0 +1,102 @@
+* Keyword lines
+#+key: value
+#+KEY:value
+#+key:
+#+key:two: value
+#+k-e_y.1: value
+  #+indented: value
+#+é: value
+* Not keyword lines
+#+key value
+
+#+
+
+#+ key: value
+
+#+:
+
+#+: value
+
+#+two words: value
+
+#+key : value
+* Options between brackets
+#+key[a]: value
+#+key[a b]: value
+#+key[a:b]: value
+* Options between brackets after text
+Text.
+#+key[a]: value
+Text.
+* Caption with a short form after text
+Text.
+#+caption[a]: value
+* Results with a value between brackets after text
+Text.
+#+Results[a b]: value
+* Caption with a short form of two words
+#+caption[a b]: value
+* Caption with an unclosed bracket
+#+caption[a b: value
+* Keyword line after text
+Text.
+#+key: value
+Text.
+#+two words: value
+Text.
+* Comments
+# text
+#
+  # indented
+#	tab
+#text
+#! text
+* Comment after text
+Text.
+# comment
+Text.
+* Comments apart
+# one
+
+# two
+* Fixed width
+: text
+:
+  : indented
+:	tab
+:text
+::
+* Fixed width after text
+Text.
+: fixed
+Text.
+* Rules
+-----
+----------
+  -----  
+----
+-----text
+- ----
+* Rule after text
+Text.
+-----
+Text.
+* Marks alone
+-
+
++
+
+*
+
+|
+
+:
+
+#
+* Form feed
+
+Text.
+* Line of no-break spaces
+Text.
+ 
+Text.

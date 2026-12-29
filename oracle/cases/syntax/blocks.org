@@ -1,0 +1,122 @@
+* Each kind of block
+#+begin_center
+Text.
+#+end_center
+#+begin_comment
+Text.
+#+end_comment
+#+begin_example
+- no item
+#+end_example
+#+begin_export html
+| no table |
+#+end_export
+#+begin_quote
+Text.
+#+end_quote
+#+begin_src java
+// text
+#+end_src
+#+begin_verse
+- no item
+#+end_verse
+#+begin_other
+- item
+#+end_other
+* Empty blocks
+#+begin_src
+#+end_src
+#+begin_quote
+#+end_quote
+#+begin_verse
+#+end_verse
+* Blank line alone in a block
+#+begin_quote
+
+#+end_quote
+* Blank line at the start of a block
+#+begin_quote
+
+Text.
+#+end_quote
+* Parameters
+#+begin_src java :results none
+#+end_src
+#+begin_quote text
+#+end_quote
+* Indented
+  #+begin_src
+  text
+    #+end_src
+* Text on the closing line
+#+begin_quote
+Text.
+#+end_quote text
+#+end_quote
+* Spaces after the closing line
+#+begin_quote
+Text.
+#+end_quote  
+* No closing line
+Text.
+#+begin_quote
+Text.
+
+- item
+* Closed under another name
+#+begin_quote
+Text.
+#+end_src
+* Closing line only
+#+end_quote
+Text.
+#+end_quote
+* No name
+#+begin_
+Text.
+#+end_
+* Space after the mark
+#+ begin_quote
+Text.
+#+ end_quote
+* Block in a block of the same name
+#+begin_quote
+#+begin_quote
+Text.
+#+end_quote
+#+end_quote
+* Block in a block
+#+begin_quote
+#+begin_src
+#+end_quote
+#+end_src
+#+end_quote
+* Crossed blocks
+#+begin_quote
+#+begin_center
+#+end_quote
+Text.
+#+end_center
+* Block that opens in a paragraph
+Text.
+#+begin_quote
+Text.
+#+end_quote
+Text.
+* Block in a drawer
+:NAME:
+#+begin_quote
+:END:
+#+end_quote
+:END:
+* Drawer in a block
+#+begin_quote
+:NAME:
+Text.
+:END:
+#+end_quote
+* Characters of a pattern in the name
+#+begin_a.c
+Text.
+#+end_abc
+#+end_a.c

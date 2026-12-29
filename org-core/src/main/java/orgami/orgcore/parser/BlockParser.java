@@ -14,6 +14,8 @@ final class BlockParser {
   private static final String MARK = "#+";
   private static final String BEGIN = "#+begin_";
   private static final String END = "#+end_";
+  private static final List<String> KEYS_WITH_BRACKETS = List.of("caption", "results");
+  private static final int KEY_WITH_BRACKETS_LENGTH = 7;
   private static final String TABLE_FORMULA = "#+tblfm: ";
 
   private final Lines lines;
@@ -70,6 +72,32 @@ final class BlockParser {
    */
   boolean isKeywordLine(int line) {
     return keyEnd(line) >= 0;
+  }
+
+  /**
+   * Returns whether a keyword line ends the paragraph before it. A key with a value in brackets,
+   * {@code #+key[value]: text}, does only when it is one of the two that Org knows to have some
+   * (oracle {@code syntax/lines.org}).
+   */
+  boolean interruptsParagraph(int line) {
+    int start = lines.indentEnd(line) + MARK.length();
+    int contentEnd = lines.contentEnd(line);
+    int close = contentEnd - 2;
+    while (close > start && !source.text().startsWith("]:", close)) {
+      close--;
+    }
+    int bracket = -1;
+    for (int at = start; at < close && !OrgCharacters.isWhitespace(source.charAt(at)); at++) {
+      if (at > start && source.charAt(at) == '[') {
+        bracket = at;
+      }
+    }
+    if (bracket < 0) {
+      return true;
+    }
+    return bracket - start == KEY_WITH_BRACKETS_LENGTH
+        && KEYS_WITH_BRACKETS.stream()
+            .anyMatch(key -> OrgCharacters.startsWithIgnoringCase(source.text(), start, key));
   }
 
   /** Returns whether a line that follows a table holds its formulas. */

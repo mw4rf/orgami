@@ -147,6 +147,7 @@ headline: 1
 line: 35
 title: Long s in the word
 element: paragraph 36-36
+object: timestamp 36:12-36:27
 
 headline: 1
 line: 37
@@ -162,6 +163,7 @@ headline: 1
 line: 41
 title: Clock with a Kelvin sign
 element: paragraph 42-42
+object: timestamp 42:8-42:29
 
 headline: 1
 line: 43
@@ -204,11 +206,15 @@ headline: 1
 line: 67
 title: Block closed by a look-alike
 element: paragraph 68-69
+object: subscript 68:8-68:11
+object: subscript 69:6-69:9
 
 headline: 1
 line: 70
 title: Block with a Kelvin sign
 element: paragraph 71-72
+object: subscript 71:8-71:12
+object: subscript 72:6-72:10
 
 headline: 1
 line: 73

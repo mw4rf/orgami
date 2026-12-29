@@ -1,0 +1,386 @@
+# Written by ./og oracle --update. Do not edit.
+source: lists.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Bullets
+element: plain-list 2-6
+element: item 2-2
+element: paragraph 2-2
+element: item 3-4
+element: paragraph 3-3
+element: plain-list 4-4
+element: item 4-4
+element: paragraph 4-4
+element: item 5-5
+element: paragraph 5-5
+element: item 6-6
+element: paragraph 6-6
+element: paragraph 7-7
+element: plain-list 8-8
+element: item 8-8
+element: paragraph 8-8
+
+headline: 1
+line: 9
+title: No space after the bullet
+element: paragraph 10-11
+element: plain-list 12-14
+element: item 12-12
+element: item 13-13
+element: item 14-14
+
+headline: 1
+line: 15
+title: Tab after the bullet
+element: plain-list 16-16
+element: item 16-16
+element: paragraph 16-16
+
+headline: 1
+line: 17
+title: Item that ends at text
+element: plain-list 18-18
+element: item 18-18
+element: paragraph 18-18
+element: paragraph 19-19
+
+headline: 1
+line: 20
+title: Item that goes on
+element: plain-list 21-26
+element: item 21-22
+element: paragraph 21-22
+element: item 23-26
+element: paragraph 23-23
+element: paragraph 25-26
+element: paragraph 27-27
+
+headline: 1
+line: 28
+title: One blank line
+element: plain-list 29-31
+element: item 29-29
+element: paragraph 29-29
+element: item 31-31
+element: paragraph 31-31
+element: paragraph 33-33
+
+headline: 1
+line: 34
+title: Two blank lines
+element: plain-list 35-35
+element: item 35-35
+element: paragraph 35-35
+element: plain-list 38-38
+element: item 38-38
+element: paragraph 38-38
+
+headline: 1
+line: 39
+title: Blank lines with spaces
+element: plain-list 40-40
+element: item 40-40
+element: paragraph 40-40
+element: plain-list 43-43
+element: item 43-43
+element: paragraph 43-43
+
+headline: 1
+line: 44
+title: Nested items
+element: plain-list 45-51
+element: item 45-50
+element: paragraph 45-45
+element: plain-list 46-49
+element: item 46-48
+element: paragraph 46-46
+element: plain-list 47-47
+element: item 47-47
+element: paragraph 47-47
+element: plain-list 48-48
+element: item 48-48
+element: paragraph 48-48
+element: item 49-49
+element: paragraph 49-49
+element: plain-list 50-50
+element: item 50-50
+element: paragraph 50-50
+element: item 51-51
+element: paragraph 51-51
+
+headline: 1
+line: 52
+title: Item less indented than the first
+element: plain-list 53-53
+element: item 53-53
+element: paragraph 53-53
+element: plain-list 54-54
+element: item 54-54
+element: paragraph 54-54
+element: plain-list 55-55
+element: item 55-55
+element: paragraph 55-55
+
+headline: 1
+line: 56
+title: Nested by a tab
+element: plain-list 57-59
+element: item 57-59
+element: paragraph 57-57
+element: plain-list 58-59
+element: item 58-58
+element: paragraph 58-58
+element: item 59-59
+element: paragraph 59-59
+
+headline: 1
+line: 60
+title: Nested by one space
+element: plain-list 61-63
+element: item 61-63
+element: paragraph 61-61
+element: plain-list 62-63
+element: item 62-63
+element: paragraph 62-62
+element: plain-list 63-63
+element: item 63-63
+element: paragraph 63-63
+
+headline: 1
+line: 64
+title: Text between items of another indentation
+element: plain-list 65-68
+element: item 65-68
+element: paragraph 65-65
+element: plain-list 66-66
+element: item 66-66
+element: paragraph 66-66
+element: paragraph 67-67
+element: plain-list 68-68
+element: item 68-68
+element: paragraph 68-68
+
+headline: 1
+line: 69
+title: Two blank lines in a nested item
+element: plain-list 70-71
+element: item 70-71
+element: paragraph 70-70
+element: plain-list 71-71
+element: item 71-71
+element: paragraph 71-71
+element: plain-list 74-74
+element: item 74-74
+element: paragraph 74-74
+element: plain-list 75-75
+element: item 75-75
+element: paragraph 75-75
+
+headline: 1
+line: 76
+title: Text on the first line
+element: plain-list 77-80
+element: item 77-77
+element: paragraph 77-77
+element: item 78-78
+element: paragraph 78-78
+element: item 79-80
+element: paragraph 79-80
+object: subscript 79:10-79:15
+object: subscript 80:8-80:13
+
+headline: 1
+line: 81
+title: Elements in an item
+element: plain-list 82-93
+element: item 82-93
+element: paragraph 82-82
+element: table 83-83
+element: table-row 83-83
+element: fixed-width 84-84
+element: comment 85-85
+element: keyword 86-86
+element: horizontal-rule 87-87
+element: quote-block 88-90
+element: paragraph 89-89
+element: drawer 91-93
+element: paragraph 92-92
+
+headline: 1
+line: 94
+title: Block in an item that is not indented
+element: plain-list 95-95
+element: item 95-95
+element: paragraph 95-95
+element: quote-block 96-98
+element: paragraph 97-97
+element: plain-list 99-99
+element: item 99-99
+element: paragraph 99-99
+
+headline: 1
+line: 100
+title: Indented block that holds text at the margin
+element: plain-list 101-109
+element: item 101-108
+element: paragraph 101-101
+element: quote-block 102-107
+element: paragraph 103-103
+element: paragraph 106-106
+element: paragraph 108-108
+element: item 109-109
+element: paragraph 109-109
+
+headline: 1
+line: 110
+title: Unclosed block in an item
+element: plain-list 111-112
+element: item 111-112
+element: paragraph 111-112
+object: subscript 112:10-112:15
+element: paragraph 113-113
+
+headline: 1
+line: 114
+title: Drawer in an item that holds text at the margin
+element: plain-list 115-119
+element: item 115-118
+element: paragraph 115-115
+element: drawer 116-118
+element: paragraph 117-117
+element: item 119-119
+element: paragraph 119-119
+
+headline: 1
+line: 120
+title: Dynamic block in an item
+element: plain-list 121-125
+element: item 121-124
+element: paragraph 121-121
+element: dynamic-block 122-124
+element: paragraph 123-123
+element: item 125-125
+element: paragraph 125-125
+
+headline: 1
+line: 126
+title: Checkboxes
+element: plain-list 127-133
+element: item 127-127
+element: paragraph 127-127
+element: item 128-128
+element: paragraph 128-128
+element: item 129-129
+element: paragraph 129-129
+element: item 130-130
+element: paragraph 130-130
+element: item 131-131
+element: paragraph 131-131
+element: item 132-132
+element: item 133-133
+element: paragraph 133-133
+
+headline: 1
+line: 134
+title: Counters
+element: plain-list 135-140
+element: item 135-135
+element: paragraph 135-135
+element: item 136-136
+element: paragraph 136-136
+element: item 137-137
+element: paragraph 137-137
+element: item 138-138
+element: paragraph 138-138
+element: item 139-139
+element: paragraph 139-139
+element: item 140-140
+element: paragraph 140-140
+
+headline: 1
+line: 141
+title: Terms
+element: plain-list 142-148
+element: item 142-142
+element: paragraph 142-142
+element: item 143-143
+element: item 144-144
+element: paragraph 144-144
+element: item 145-145
+element: paragraph 145-145
+element: item 146-146
+element: paragraph 146-146
+element: item 147-147
+element: paragraph 147-147
+element: item 148-148
+element: paragraph 148-148
+
+headline: 1
+line: 149
+title: Item without text
+element: plain-list 150-154
+element: item 150-151
+element: paragraph 151-151
+element: item 152-154
+element: paragraph 154-154
+
+headline: 1
+line: 155
+title: List after text
+element: paragraph 156-156
+element: plain-list 157-157
+element: item 157-157
+element: paragraph 157-157
+
+headline: 1
+line: 158
+title: List in a block
+element: quote-block 159-161
+element: plain-list 160-160
+element: item 160-160
+element: paragraph 160-160
+
+headline: 1
+line: 162
+title: Star at the margin after an item
+element: plain-list 163-164
+element: item 163-164
+element: paragraph 163-163
+element: plain-list 164-164
+element: item 164-164
+element: paragraph 164-164
+
+headline: 1
+line: 165
+title: Indented list
+element: plain-list 166-167
+element: item 166-166
+element: paragraph 166-166
+element: item 167-167
+element: paragraph 167-167
+element: paragraph 168-168
+
+headline: 1
+line: 169
+title: Item before a comment
+element: plain-list 170-170
+element: item 170-170
+element: paragraph 170-170
+element: comment 171-171
+element: plain-list 172-172
+element: item 172-172
+element: paragraph 172-172
+
+headline: 1
+line: 173
+title: Last item before blank lines
+element: plain-list 174-175
+element: item 174-175
+element: paragraph 174-174
+element: plain-list 175-175
+element: item 175-175
+element: paragraph 175-175

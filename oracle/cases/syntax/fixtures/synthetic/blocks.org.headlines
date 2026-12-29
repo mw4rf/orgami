@@ -7,3 +7,17 @@ done: DONE
 headline: 1
 line: 1
 title: Blocks
+element: quote-block 2-6
+element: paragraph 3-3
+element: plain-list 5-5
+element: item 5-5
+element: paragraph 5-5
+element: src-block 7-9
+element: verse-block 10-13
+element: special-block 14-16
+element: paragraph 15-15
+object: subscript 15:8-15:15
+element: paragraph 17-20
+object: subscript 17:6-17:13
+object: subscript 18:6-18:10
+object: subscript 19:8-19:13

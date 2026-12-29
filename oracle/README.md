@@ -174,6 +174,9 @@ SCHEDULED: <2024-02-29 Thu>
 properties: ID Effort
 element: planning 6-6
 element: property-drawer 7-10
+element: paragraph 11-12
+object: link 11:5-11:33 bracket file garden.org::*Roses
+object: bold 11:25-11:30
 ```
 
 | Field | Value |
@@ -189,10 +192,34 @@ element: property-drawer 7-10
 | `properties` | keys of the property drawer as written; empty for an empty drawer, absent without drawer |
 | `components-<field>` | see below |
 | `element` | type, first and last line of an element, a container before its contents |
+| `object` | type, first and last character of an object; see below |
 
 `\\` stands for a backslash and `\uXXXX` for a control character or an unusual or invisible space.
-Values of properties and body text are never dumped. `element` lines are written for the sources of
-`cases/syntax/` only; those before the first headline follow the header.
+Values of properties are never dumped. `element` and `object` lines are written for every source but
+`fixtures/demo/`, which stands for a real file; those before the first headline follow the header.
+
+### Objects
+
+The objects of a title come before the first `element` line; those of a paragraph or of a verse
+block follow its line. An object comes before those inside it. A place is `line:column`, both from
+1; a column counts characters, so an emoji is one, and the byte order mark none. The last character
+is included, the blanks after the object are not.
+
+A link has three more values: its form (`bracket`, `angle` or `plain`), its type and its path as
+`org-element` gives them. A file has `file+<program>` as its type when it names one, and `::` and the
+search after its path. A link of form `plain` and type `radio` is an occurrence of a radio target.
+Objects elsewhere, such as in a table cell or in the term of a list item, are not dumped.
+
+### Vocabulary
+
+`cases/syntax/vocabulary.txt` holds what the parser takes from tables of Emacs:
+
+| Name | Values |
+|---|---|
+| `word`, `space`, `letter` | ranges of code points of `[[:word:]]`, `[[:space:]]`, `[[:alpha:]]` in Org mode |
+| `before-letter` | word characters after which an ASCII letter does not start another word |
+| `link-type` | types of links known when Org starts |
+| `entity` | names of `org-entities` |
 
 ### Two readers in Org
 

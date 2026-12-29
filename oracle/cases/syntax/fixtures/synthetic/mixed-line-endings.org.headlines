@@ -9,9 +9,11 @@ line: 1
 keyword: TODO
 title: First heading
 components-title: First heading\u000d
+element: paragraph 2-2
 
 headline: 1
 line: 4
 keyword: DONE
 title: Second heading :tag:
 components-title: Second heading :tag:\u000d
+element: paragraph 5-5

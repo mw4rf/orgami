@@ -7,3 +7,12 @@ done: DONE
 headline: 1
 line: 1
 title: Lines
+element: comment 2-3
+element: paragraph 4-4
+element: fixed-width 5-6
+element: paragraph 7-7
+element: horizontal-rule 8-8
+element: paragraph 9-10
+element: comment 11-11
+element: fixed-width 12-12
+element: horizontal-rule 13-13

@@ -1,0 +1,166 @@
+# Written by ./og oracle --update. Do not edit.
+source: entities.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Names
+element: paragraph 2-2
+object: entity 2:1-2:6
+object: entity 2:8-2:13
+object: entity 2:15-2:19
+object: entity 2:21-2:24
+object: entity 2:26-2:30
+object: entity 2:32-2:38
+object: entity 2:40-2:43
+object: entity 2:45-2:49
+object: entity 2:51-2:53
+
+headline: 1
+line: 3
+title: Unknown names
+element: paragraph 4-4
+object: latex-fragment 4:1-4:4
+object: latex-fragment 4:6-4:11
+object: latex-fragment 4:13-4:21
+object: latex-fragment 4:23-4:24
+
+headline: 1
+line: 5
+title: Braces after a name
+element: paragraph 6-6
+object: entity 6:1-6:8
+object: entity 6:10-6:17
+object: entity 6:20-6:25
+object: entity 6:30-6:35
+object: entity 6:40-6:45
+object: latex-fragment 6:50-6:55
+
+headline: 1
+line: 7
+title: Characters after a name
+element: paragraph 8-8
+object: entity 8:1-8:6
+object: entity 8:9-8:14
+object: entity 8:17-8:22
+object: subscript 8:23-8:24
+object: entity 8:26-8:31
+object: latex-fragment 8:35-8:40
+object: latex-fragment 8:43-8:48
+object: latex-fragment 8:51-8:56
+object: latex-fragment 8:59-8:64
+object: entity 8:67-8:72
+object: entity 8:75-8:80
+object: entity 8:81-8:85
+
+headline: 1
+line: 9
+title: Names with digits
+element: paragraph 10-10
+object: entity 10:1-10:7
+object: entity 10:9-10:13
+object: entity 10:15-10:19
+object: entity 10:21-10:25
+object: entity 10:27-10:30
+object: entity 10:33-10:39
+object: entity 10:41-10:47
+object: latex-fragment 10:49-10:53
+object: entity 10:57-10:63
+object: latex-fragment 10:65-10:69
+object: latex-fragment 10:73-10:77
+
+headline: 1
+line: 11
+title: Letter after a name with digits
+element: paragraph 12-12
+object: latex-fragment 12:1-12:6
+object: entity 12:10-12:13
+object: latex-fragment 12:17-12:21
+object: entity 12:26-12:34
+
+headline: 1
+line: 13
+title: Digits after a name with digits
+element: paragraph 14-14
+object: entity 14:1-14:7
+object: entity 14:10-14:14
+object: entity 14:17-14:23
+
+headline: 1
+line: 15
+title: Characters before a name
+element: paragraph 16-16
+object: entity 16:2-16:7
+object: entity 16:10-16:15
+object: entity 16:18-16:23
+object: entity 16:27-16:32
+object: entity 16:35-16:40
+
+headline: 1
+line: 17
+title: One space
+element: paragraph 18-18
+object: entity 18:2-18:4
+
+headline: 1
+line: 19
+title: One space at the end
+element: paragraph 20-20
+object: entity 20:2-20:4
+
+headline: 1
+line: 21
+title: Two spaces
+element: paragraph 22-22
+object: entity 22:2-22:5
+
+headline: 1
+line: 23
+title: Two spaces before a sign
+element: paragraph 24-24
+object: entity 24:2-24:5
+
+headline: 1
+line: 25
+title: Spaces and braces
+element: paragraph 26-26
+object: entity 26:2-26:5
+
+headline: 1
+line: 27
+title: Twenty spaces
+element: paragraph 28-28
+object: entity 28:2-28:23
+
+headline: 1
+line: 29
+title: Twenty-one spaces
+element: paragraph 30-30
+
+headline: 1
+line: 31
+title: Twenty-one spaces and a letter
+element: paragraph 32-32
+
+headline: 1
+line: 33
+title: No space
+element: paragraph 34-34
+object: subscript 34:3-34:4
+
+headline: 1
+line: 35
+title: In an emphasis
+element: paragraph 36-36
+object: bold 36:1-36:8
+object: entity 36:2-36:7
+object: italic 36:10-36:18
+object: entity 36:11-36:17
+
+headline: 1
+line: 37
+title: Title with \\alpha and \\foo
+object: entity 37:14-37:19
+object: latex-fragment 37:25-37:28

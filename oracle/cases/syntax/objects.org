@@ -1,0 +1,51 @@
+* Timestamps
+<2024-02-29> <2024-02-29 Thu> <2024-02-29 Thu 10:00> [2024-02-29 Thu] <2024-02-29 Thu 10:00-11:00> <2024-02-29 Thu +1w -3d>
+* Ranges
+<2024-02-29 Thu>--<2024-03-01 Fri> [2024-02-29 Thu]--[2024-03-01 Fri] <2024-02-29 Thu>--[2024-03-01 Fri] <2024-02-29 Thu>-<2024-03-01 Fri> <2024-02-29 Thu>-- <2024-03-01 Fri> <2024-02-29 Thu>---<2024-03-01 Fri> <2024-02-29>--<2024-03-01>--<2024-03-02>
+* Diary expressions
+<%%(diary-float t 4 2)> <%%(a) text> <%%()> <%%(a> <%% (a)>
+* Diary expression that holds a bracket
+<%%(a[1])> text
+* Diary expression that holds the start of another
+<%%(a <%%(b)>
+* Not timestamps
+<2024-2-29> <24-02-29> <2024-02-29Thu> <2024-02-29 Thu <2024-02-29
+Thu> 2024-02-29 {2024-02-29}
+* Brackets that do not match
+<2024-02-29 Thu] [2024-02-29 Thu>
+* Text in a timestamp
+<2024-02-29 any text> <2024-02-29  Thu> <2024-02-29 *b*>
+* Timestamp that holds the start of another
+<2024-02-29 any <2024-03-01 Fri>
+* Statistics cookies
+[1/2] [0/0] [50%] [/] [%] [1/] [/2] [100/100] [150%] [1/2/3] [1 /2] [a/b] [1] [%1] [1%2] []
+* Cookies that touch other text
+a[1/2]b *[1/2]* [1/2][50%] [[1/2]] [1/2
+]
+* Targets
+<<a>> <<two words>> <<a<<b>> <<a>b>> <<é>> a<<b>>c <<*b*>> <<\alpha>>
+* Not targets
+<<>> << a>> <<a >> <<a
+b>> <<a> <a>> <<	a>>
+* Footnotes
+[fn:1] a[fn:1] [fn:a-b_c] [fn:été] [fn:a.b] [fn:a b] [fn:] [fn:1 ] [FN:1] [fN:1] [Fn:1]
+* Footnotes with a text
+[fn:a:text] [fn::text] [fn:: *b* [[c]] [1/2]] [fn:a:b [c] d] [fn::] [fn:a:]
+* Footnotes that are not closed
+[fn:a:b [fn::b [c] [fn:a
+* Footnote over two lines
+Text[fn:a: on two
+lines].
+* Footnote in a footnote
+[fn::a [fn::b] c]
+* Macros
+{{{a}}} {{{a-b_1}}} {{{a()}}} {{{a(b)}}} {{{a(b,c)}}} {{{a((b))}}} {{{a(b
+c)}}} {{{a(*b*)}}}
+* Not macros
+{{{1}}} {{{a b}}} {{{a(b}}} {{a}} {{{a(b)}} {{{}}} {{{é}}}
+* Macro in more brackets
+{{{{a}}}} {{{a}}}}
+* Characters outside the basic plane
+😀 *a* 😀 [[b]] 😀😀 <<c>>
+* Title with <2024-02-29 Thu>, [1/2], <<target>>, [fn:1] and {{{macro}}}
+* Two spaces after [1/2]  :tag:

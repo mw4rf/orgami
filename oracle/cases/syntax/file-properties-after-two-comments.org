@@ -1,0 +1,7 @@
+# One comment
+
+# Another comment
+:PROPERTIES:
+:Key: value
+:END:
+* Entry

@@ -9,7 +9,7 @@ import java.util.Deque;
  * Org, indentation decides: an item ends before the next line that is not more indented than its
  * bullet, and two blank lines end every item.
  *
- * <p>Verify: read in the source of Org 9.8.7 and probed; an oracle case is to be added.
+ * <p>The source {@code oracle/cases/syntax/lists.org} shows what Emacs reads.
  */
 final class ListStructure {
   private static final int NOT_AN_ITEM = 0;

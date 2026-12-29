@@ -55,6 +55,7 @@ title: Before the planning line
 properties: Key
 element: property-drawer 34-36
 element: paragraph 37-37
+object: timestamp 37:12-37:27
 
 headline: 1
 line: 38

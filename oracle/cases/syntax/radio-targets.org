@@ -1,0 +1,13 @@
+* Radio targets
+<<<first name>>> <<<b>>> <<<é>>>
+* Objects in a radio target
+<<<*a* /c/ =d= \alpha>>>
+* Objects that a radio target does not hold
+<<<e [1/2] {{{f}}} [[g]]>>>
+* Not radio targets
+<<<>>> <<< a>>> <<<a >>> <<<a>> <<a>>>
+* Occurrences
+The first name and b, but not bc.
+* Occurrence in an emphasis
+*first name*
+* Title with <<<radio target>>>

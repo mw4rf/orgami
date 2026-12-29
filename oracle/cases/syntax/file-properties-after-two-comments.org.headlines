@@ -1,0 +1,13 @@
+# Written by ./og oracle --update. Do not edit.
+source: file-properties-after-two-comments.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: comment 1-1
+element: comment 3-3
+element: drawer 4-6
+element: paragraph 5-5
+
+headline: 1
+line: 7
+title: Entry

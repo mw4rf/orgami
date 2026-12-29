@@ -10,8 +10,16 @@ keyword: TODO
 title: First heading
 DEADLINE: <2026-12-04 Fri 09:00-12:00>
 SCHEDULED: <2026-12-02 Wed>
+element: planning 2-2
+element: paragraph 3-4
+object: timestamp 4:9-4:30
+object: timestamp 4:43-4:58
+element: paragraph 6-6
+object: timestamp 6:11-6:26
 
 headline: 1
 line: 7
 keyword: DONE
 title: Second heading
+element: paragraph 9-9
+object: timestamp 9:9-9:30

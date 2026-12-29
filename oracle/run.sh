@@ -204,7 +204,7 @@ done
 
 # Every dump produced or committed, once.
 for directory in "$work/out/syntax" "$syntax"; do
-  (cd "$directory" && find . -type f -name '*.headlines')
+  (cd "$directory" && find . -type f \( -name '*.headlines' -o -name vocabulary.txt \))
 done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
 dumps=0
 while IFS= read -r file; do

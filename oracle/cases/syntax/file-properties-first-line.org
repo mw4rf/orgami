@@ -1,0 +1,8 @@
+:PROPERTIES:
+:Key: value
+:END:
+
+:PROPERTIES:
+:Second: value
+:END:
+* Entry

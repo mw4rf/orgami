@@ -27,10 +27,9 @@ final class ClockParser {
 
   /**
    * Returns the clock on a line: inactive timestamps, a duration, or both. A duration needs two
-   * timestamps or none. Any other line that starts with the word is paragraph text for Org.
-   *
-   * <p>Verify: the forms and the indifference to letter case were probed with Org 9.8.7; an oracle
-   * case is to be added.
+   * timestamps or none. Any other line that starts with the word is paragraph text for Org. The
+   * sources {@code clocks.org} and {@code letter-case.org} of {@code oracle/cases/syntax} have the
+   * forms.
    */
   Optional<Clock> parse(int line) {
     int start = lines.start(line);

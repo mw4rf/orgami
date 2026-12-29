@@ -359,6 +359,7 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
    (concat "# Written by ./og oracle --update. Do not edit.\n"
            "# Org's default values for the variables of plan/CONFIG.md section 12.\n"
            (orgami-oracle-default-lines)))
+  (orgami-oracle--write-file "syntax/vocabulary.txt" (orgami-oracle-syntax-vocabulary))
   (orgami-oracle--write-file
    "syntax-profiles.txt"
    (mapconcat (lambda (profile) (format "%s\n" profile))

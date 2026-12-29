@@ -1,0 +1,51 @@
+* Table
+| a | b |
+|---+---|
+| c | d |
+* Unusual rows
+|
+||
+|-
+|- text
+| no last bar
+  | indented |
+	| tab |
+| a \| b |
+* Formulas
+| a |
+#+TBLFM: $1=1
+#+TBLFM: $1=2
+Text.
+* Formula after a blank line
+| a |
+
+#+TBLFM: $1=1
+* Formula without a space
+| a |
+#+TBLFM:$1=1
+* Indented formula
+| a |
+  #+tblfm: $1=1
+* Row after a formula
+| a |
+#+TBLFM: $1=1
+| b |
+* Table after text
+Text.
+| a |
+Text.
+* Table in a list
+- item
+  | a |
+  #+TBLFM: $1=1
+- item
+* Tables apart
+| a |
+
+| b |
+* Rule only
+|---|
+* Formula that is not in the item of its table
+- item
+  | a |
+#+TBLFM: $1=1

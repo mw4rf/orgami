@@ -2,8 +2,8 @@ package orgami.orgcore.parser;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.Block;
 import orgami.orgcore.tree.Clock;
@@ -108,9 +108,9 @@ final class ElementLines {
   }
 
   private static String blockType(String name) {
-    return switch (name.toLowerCase(Locale.ROOT)) {
+    return switch (OrgCharacters.foldCase(name)) {
       case "center", "comment", "example", "export", "quote", "src", "verse" ->
-          name.toLowerCase(Locale.ROOT) + "-block";
+          OrgCharacters.foldCase(name) + "-block";
       default -> "special-block";
     };
   }

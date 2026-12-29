@@ -1,0 +1,176 @@
+* Bullets
+- a
++ b
+ * c
+1. d
+2) e
+a. f
+10. g
+* No space after the bullet
+-a
+1.a
+-
++
+1.
+* Tab after the bullet
+-	a
+* Item that ends at text
+- a
+Text.
+* Item that goes on
+- a
+  text of the item
+- b
+
+  text of the item
+ text of the item
+Text.
+* One blank line
+- a
+
+- b
+
+Text.
+* Two blank lines
+- a
+
+
+- b
+* Blank lines with spaces
+- a
+ 
+ 
+- b
+* Nested items
+- a
+  - b
+    - c
+   - d
+  - e
+ - f
+- g
+* Item less indented than the first
+  - a
+ - b
+- c
+* Nested by a tab
+- a
+	- b
+        - c
+* Nested by one space
+- a
+ - b
+  - c
+* Text between items of another indentation
+- a
+  - b
+ text of a
+  - c
+* Two blank lines in a nested item
+- a
+  - b
+
+
+  - c
+- d
+* Text on the first line
+- - a
+- | b |
+- #+begin_quote
+  #+end_quote
+* Elements in an item
+- a
+  | b |
+  : c
+  # d
+  #+key: value
+  -----
+  #+begin_quote
+  e
+  #+end_quote
+  :NAME:
+  f
+  :END:
+* Block in an item that is not indented
+- a
+#+begin_quote
+b
+#+end_quote
+- c
+* Indented block that holds text at the margin
+- a
+  #+begin_quote
+b
+
+
+c
+  #+end_quote
+  text of the item
+- d
+* Unclosed block in an item
+- a
+  #+begin_quote
+b
+* Drawer in an item that holds text at the margin
+- a
+  :NAME:
+b
+  :END:
+- c
+* Dynamic block in an item
+- a
+  #+begin: name
+b
+  #+end:
+- c
+* Checkboxes
+- [ ] a
+- [X] b
+- [-] c
+- [x] d
+- [ ]e
+- [ ]
+- [  ] f
+* Counters
+1. [@5] a
+2. [@start:7] b
+3. [@c] c
+4. [@5]d
+5. [@5] [ ] e
+6. [ ] [@5] f
+* Terms
+- a :: b
+- a ::
+- :: b
+- a::b
+- a :: b :: c
+- [ ] a :: b
+1. a :: b
+* Item without text
+-
+  text of the item
+-
+
+  text of the item
+* List after text
+Text.
+- a
+* List in a block
+#+begin_quote
+- a
+#+end_quote
+* Star at the margin after an item
+- a
+ * b
+* Indented list
+   - a
+   - b
+  text
+* Item before a comment
+- a
+# b
+- c
+* Last item before blank lines
+- a
+  - b
+

@@ -4,6 +4,7 @@ profile: org-defaults
 active: TODO
 done: DONE
 element: paragraph 1-2
+object: bold 2:1-2:6
 
 headline: 1
 line: 3
@@ -115,6 +116,8 @@ components-title: COMMENT
 headline: 1
 line: 27
 title: Cookies [1/2] and [50%]
+object: statistics-cookie 27:11-27:15
+object: statistics-cookie 27:21-27:25
 
 headline: 1
 line: 28
@@ -124,8 +127,10 @@ headline: 1
 line: 29
 title: In a block
 element: paragraph 30-30
+object: subscript 30:8-30:15
 
 headline: 1
 line: 31
 title: Headline inside the block
 element: paragraph 32-32
+object: subscript 32:6-32:13

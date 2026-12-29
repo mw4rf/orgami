@@ -1,0 +1,69 @@
+* Double brackets
+[[target]] [[two words]] [[*Title]] [[#name]] [[(reference)]] [[target][description]]
+* Files between double brackets
+[[file:a.org]] [[file:a b.org]] [[file:/a/b]] [[file:~/a]] [[./a.org]] [[../a.org]] [[/a/b]] [[~/a]] [[.a]] [[a/b]]
+* Programs for files
+[[file+sys:a.org]] [[file+emacs:/a.org::3]] [[FILE:a.org]] [[File+Sys:a.org]]
+* Searches in files
+[[file:a.org::3]] [[file:a.org::*Title]] [[file:a.org::#name]] [[file:a.org::/regexp/]] [[file:a.org::a::b]] [[file:::a]] [[./a.org::text]] [[file:a.org::]]
+* Slashes at the start of a file
+[[file:///a]] [[file://a/b]] [[file:////a]] [[file:///C:/a]] [[file://C:/a]] [[//a]] [[///a]] [[file:C:/a]]
+* Identifiers
+[[id:AB-1]] [[id:AB-1][description]] [[ID:AB-1]] [[id:AB-1::*Title]] [[id:]]
+* Other types
+[[https://a.example/b?c=d#e]] [[mailto:a@b.example]] [[doi:10.1/2]] [[HTTPS://a.example]] [[shell:ls *.org]] [[elisp:(a)]] [[help:a]] [[info:a#b]] [[news:a]]
+* Attachments, known to Org once it has loaded org-attach
+[[attachment:a]]
+* Unknown types
+[[unknown:a]] [[httpss:a]] [[a:b]] <unknown:a> unknown:a unknown://a.example
+* Protected brackets
+[[a\[1\]]] [[a\]]] [[a\\]] [[a\\\]b]] [[a\b]] [[a\\b]] [[a\]] [[a\\[b]]
+* Brackets that are not protected
+[[a[b]] [[a]b]] [[a] ] [[a]
+* Descriptions
+[[a][b c]] [[a][b]c]] [[a][b[c]]] [[a][b]]] [[a][]] [[a][]]] [[a][ ]] [[a][b][c]]
+* Empty targets
+[[]] [[][a]] [[ ]] [[#]] [[*]] [[()]] [[(]]
+* Over two lines
+[[two
+words]] [[two  
+  words][a description
+  on two lines]] [[file:a
+  b.org]]
+* Objects in a description
+[[a][*b* /c/ =d= ~e~ \alpha {{{f}}} [1/2] [50%]]]
+* Objects that a description does not hold
+[[a][<2024-02-29 Thu> https://a.example <<b>> [fn:1] <mailto:a>]]
+* Links in the emphasis of a description
+[[a][*b https://a.example <<c>>*]]
+* Link in a link
+[[a][b [[c]] d]] [[a [[b]] c]]
+* Angle brackets
+<https://a.example/b> <https://a.example/two words> <mailto:a@b.example> <file:a b.org::*Title> <HTTPS://a.example> <id:AB-1> <https:>
+* Angle brackets over two lines
+<https://a.example/b
+  c> <https://a.example/b
+c> <https://a.example/b  
+c>
+* Angle brackets with a line without text
+<https://a.example/b
+> text
+* Without brackets
+https://a.example/b mailto:a@b.example file:a.org::*Title file:/a/b file+sys:a.org id:AB-1 doi:10.1/2 HTTPS://a.example Http://a.example
+* Punctuation after a link
+https://a.example/b. https://a.example/b, https://a.example/b; https://a.example/b: https://a.example/b! https://a.example/b? https://a.example/b' "https://a.example/b" https://a.example/b... https://a.example/b/. https://a.example/b-. https://a.example/b_ https://a.example/b* https://a.example/b=
+* Brackets after a link
+(https://a.example/b) [https://a.example/b] {https://a.example/b} <a https://a.example/b>
+* Brackets in a link
+https://a.example/b_(c) https://a.example/(b)c https://a.example/b(c(d)) https://a.example/b(c(d(e))) https://a.example/b(c https://a.example/b[c] https://a.example/(b]c https://a.example/()
+* Short links
+https:a https:ab https:/ https:// https:- https:(a) https:a(b) https: a
+* Characters before a link
+ahttps://a.example 1https://a.example -https://a.example _https://a.example .https://a.example /https://a.example éhttps://a.example 'https://a.example $https://a.example €https://a.example 日https://a.example 😀https://a.example ²https://a.example дhttps://a.example éhttps://a.example
+* Characters beyond ASCII in a link
+https://a.example/é https://a.example/été… https://a.example/a—b https://a.example/a» https://a.example/日本。 https://a.example/😀 https://a.example/á https://a.example/a b https://a.example/a’
+* Links that meet
+[[a]][[b]] https://a.example/[[b]] [[a]]https://a.example/b https:https://a.example
+* Types beyond ASCII
+ſhell:ab [[ſhell:ab]] <ſhell:ab> [[Kshell:ab]]
+* Title with [[target][a description]] and https://a.example/b, then <https://a.example/c>

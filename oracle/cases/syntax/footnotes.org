@@ -1,0 +1,69 @@
+* Definition
+[fn:1] Text
+on two lines.
+* Definition that ends at the next one
+[fn:1] Text.
+[fn:2] Text.
+* Several paragraphs
+[fn:1] Text.
+
+Text of the definition.
+
+- item
+* Two blank lines
+[fn:1] Text.
+
+
+Text outside.
+* Blank line with spaces
+[fn:1] Text.
+ 
+	
+Text outside.
+* No text on the first line
+[fn:1]
+Text.
+* No text on the first line, then a blank line
+[fn:1]
+
+Text.
+* No text
+[fn:1]
+* No text, then another
+[fn:1]
+[fn:2] Text.
+* No text, then two blank lines
+[fn:1]
+
+
+Text outside.
+* Indented
+ [fn:1] Text.
+* Definition after text
+Text.
+[fn:1] Text.
+* Element on the first line
+[fn:1] - no item
+- item
+* Text without a space
+[fn:1]Text.
+* Block across the end
+[fn:1] Text.
+#+begin_quote
+
+
+#+end_quote
+Text outside.
+* Definition in a block
+#+begin_quote
+[fn:1] Text.
+#+end_quote
+* Definition in an item
+- item
+[fn:1] Text.
+* Keyword line before the next definition
+[fn:1] Text.
+#+key: value
+[fn:2] Text.
+* Inline definition at the start of a line
+[fn:a:text] is a reference.

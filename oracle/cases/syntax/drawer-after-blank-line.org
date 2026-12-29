@@ -1,0 +1,31 @@
+* Planning line, blank line, drawer
+SCHEDULED: <2024-02-29 Thu>
+
+:PROPERTIES:
+:Key: value
+:END:
+* Planning line, two blank lines, drawer
+SCHEDULED: <2024-02-29 Thu>
+
+
+:PROPERTIES:
+:Key: value
+:END:
+* Planning line, blank line, invalid drawer
+SCHEDULED: <2024-02-29 Thu>
+
+:PROPERTIES:
+Text.
+:END:
+* Planning line, blank line, other drawer
+SCHEDULED: <2024-02-29 Thu>
+
+:LOGBOOK:
+- note
+:END:
+* Drawer after an entry without text
+* Blank line, drawer
+
+:PROPERTIES:
+:Key: value
+:END:

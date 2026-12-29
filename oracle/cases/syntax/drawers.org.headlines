@@ -139,4 +139,6 @@ line: 104
 title: Block that opens in a drawer
 element: drawer 105-107
 element: paragraph 106-106
+object: subscript 106:8-106:15
 element: paragraph 108-108
+object: subscript 108:6-108:13

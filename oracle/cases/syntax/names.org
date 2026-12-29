@@ -1,0 +1,92 @@
+* Names of drawers in ASCII
+:a:
+:END:
+:A1_-:
+:END:
+:$:
+:END:
+:%':
+:END:
+:a/b:
+:END:
+:a=b:
+:END:
+:a~b:
+:END:
+:a&b:
+:END:
+:a*b:
+:END:
+:a\b:
+:END:
+:a"b:
+:END:
+* Names of drawers beyond ASCII
+:œuvre:
+:END:
+:á:
+:END:
+:x²:
+:END:
+:x¹⁰:
+:END:
+:a·b:
+:END:
+:nº:
+:END:
+:a b:
+:END:
+:a—b:
+:END:
+:a…:
+:END:
+:a’b:
+:END:
+:日本:
+:END:
+:Ⅳ:
+:END:
+:½:
+:END:
+:€:
+:END:
+:¥:
+:END:
+:→:
+:END:
+:☀:
+:END:
+:✓:
+:END:
+:😀:
+:END:
+:×:
+:END:
+:µ:
+:END:
+* Names of footnotes in ASCII
+[fn:1] Text.
+
+[fn:a-b_c] Text.
+
+[fn:$1] Text.
+
+[fn:a.b] Text.
+
+[fn:a/b] Text.
+
+[fn:a b] Text.
+
+[fn:] Text.
+* Names of footnotes beyond ASCII
+[fn:été] Text.
+
+[fn:x²] Text.
+
+[fn:nº] Text.
+
+[fn:日本] Text.
+
+[fn:→] Text.
+
+[fn:😀] Text.

@@ -1,0 +1,80 @@
+* Tab after the key
+:PROPERTIES:
+:Key:	value
+:END:
+* Several spaces after the key
+:PROPERTIES:
+:Key:    value
+:END:
+* Spaces after the value
+:PROPERTIES:
+:Key: value  
+:END:
+* Spaces and no value
+:PROPERTIES:
+:Key:   
+:END:
+* Indented with a tab
+:PROPERTIES:
+	:Key: value
+:END:
+* Space before the first colon only
+:PROPERTIES:
+ :Key: value
+:END:
+* Tab in the key
+:PROPERTIES:
+:a	b: value
+:END:
+* No-break space in the key
+:PROPERTIES:
+:a b: value
+:END:
+* Zero-width space in the key
+:PROPERTIES:
+:a​b: value
+:END:
+* Line separator in the key
+:PROPERTIES:
+:a b: value
+:END:
+* No-break space after the key
+:PROPERTIES:
+:Key: value
+:END:
+* Form feed after the key
+:PROPERTIES:
+:Key:value
+:END:
+* Colons only
+:PROPERTIES:
+:: value
+:END:
+* Three colons
+:PROPERTIES:
+::: value
+:END:
+* Colon at the end of the value
+:PROPERTIES:
+:Key: value:
+:END:
+* Word between colons after the key
+:PROPERTIES:
+:Key::Other: value
+:END:
+* Closing line with spaces around
+:PROPERTIES:
+:Key: value
+  :END:  
+* Opening line with spaces around
+  :PROPERTIES:  
+:Key: value
+:END:
+* Closing line as a key
+:PROPERTIES:
+:END: value
+:END:
+* Drawer line as a key
+:PROPERTIES:
+:LOGBOOK:
+:END:

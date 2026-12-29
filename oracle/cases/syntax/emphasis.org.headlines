@@ -1,0 +1,230 @@
+# Written by ./og oracle --update. Do not edit.
+source: emphasis.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Each kind
+element: paragraph 2-2
+object: bold 2:1-2:3
+object: italic 2:5-2:7
+object: underline 2:9-2:11
+object: strike-through 2:13-2:15
+object: verbatim 2:17-2:19
+object: code 2:21-2:23
+
+headline: 1
+line: 3
+title: Several words and lines
+element: paragraph 4-6
+object: bold 4:1-4:11
+object: italic 4:13-5:6
+object: verbatim 5:8-6:6
+
+headline: 1
+line: 8
+title: Characters before
+element: paragraph 9-9
+object: bold 9:12-9:14
+object: bold 9:18-9:20
+object: bold 9:24-9:26
+object: bold 9:30-9:32
+object: bold 9:36-9:38
+
+headline: 1
+line: 10
+title: Characters after
+element: paragraph 11-11
+object: bold 11:1-11:13
+object: bold 11:16-11:18
+object: bold 11:21-11:23
+object: bold 11:26-11:28
+object: bold 11:31-11:33
+object: bold 11:36-11:38
+object: bold 11:41-11:43
+object: bold 11:46-11:48
+object: bold 11:51-11:53
+object: bold 11:56-11:58
+object: bold 11:61-11:63
+object: bold 11:66-11:73
+object: bold 11:76-11:78
+
+headline: 1
+line: 12
+title: Spaces
+
+headline: 1
+line: 13
+title: b*
+
+headline: 1
+line: 14
+title: Spaces inside
+element: plain-list 15-15
+element: item 15-15
+element: paragraph 15-15
+object: bold 15:7-15:23
+
+headline: 1
+line: 16
+title: White space of Unicode around
+element: paragraph 17-17
+object: bold 17:2-17:4
+object: bold 17:8-17:10
+object: bold 17:14-17:16
+object: bold 17:20-17:22
+object: bold 17:38-17:40
+
+headline: 1
+line: 18
+title: White space of Unicode inside
+element: paragraph 19-19
+object: bold 19:6-19:14
+object: bold 19:16-19:24
+object: bold 19:26-19:29
+
+headline: 1
+line: 20
+title: Markers alone
+
+headline: 2
+line: 21
+title: *** ** a ** *a** **a* **a** // //a// __ == ==a== ~~ ~~a~~ ++ ++a++
+object: bold 21:4-21:6
+object: bold 21:8-21:14
+object: bold 21:16-21:19
+object: bold 21:21-21:24
+object: bold 21:26-21:30
+object: bold 21:27-21:29
+object: italic 21:32-21:39
+object: italic 21:35-21:38
+object: verbatim 21:44-21:51
+object: code 21:53-21:60
+object: strike-through 21:62-21:69
+object: strike-through 21:65-21:68
+
+headline: 1
+line: 22
+title: Marker inside
+element: paragraph 23-23
+object: bold 23:1-23:5
+object: bold 23:7-23:12
+object: bold 23:17-23:23
+object: bold 23:25-23:27
+object: italic 23:32-23:38
+
+headline: 1
+line: 24
+title: Kinds in each other
+element: paragraph 25-25
+object: bold 25:1-25:9
+object: italic 25:4-25:6
+object: italic 25:11-25:19
+object: bold 25:14-25:16
+object: underline 25:21-25:29
+object: strike-through 25:24-25:26
+object: bold 25:31-25:35
+object: italic 25:32-25:34
+object: bold 25:37-25:51
+object: italic 25:40-25:50
+object: underline 25:43-25:49
+object: strike-through 25:46-25:48
+
+headline: 1
+line: 26
+title: Kinds that cross
+element: paragraph 27-27
+object: bold 27:1-27:6
+object: verbatim 27:11-27:16
+object: bold 27:21-27:26
+
+headline: 1
+line: 28
+title: No object in code
+element: paragraph 29-29
+object: verbatim 29:1-29:9
+object: code 29:11-29:21
+object: verbatim 29:23-29:28
+object: verbatim 29:33-29:51
+
+headline: 1
+line: 30
+title: Objects in an emphasis
+element: paragraph 31-31
+object: bold 31:1-31:81
+object: link 31:4-31:11 bracket fuzzy b
+object: timestamp 31:13-31:28
+object: statistics-cookie 31:30-31:34
+object: entity 31:36-31:41
+object: macro 31:43-31:49
+object: target 31:51-31:55
+object: footnote-reference 31:57-31:62
+object: link 31:64-31:80 plain https //a.example
+
+headline: 1
+line: 32
+title: Emphasis that starts at the end of another
+element: paragraph 33-33
+object: bold 33:1-33:10
+object: italic 33:12-33:14
+object: bold 33:16-33:18
+object: italic 33:20-33:22
+
+headline: 1
+line: 34
+title: Not closed
+element: paragraph 35-35
+
+headline: 1
+line: 36
+title: Start of a line
+element: paragraph 37-39
+object: bold 37:1-37:3
+object: italic 38:1-38:3
+object: underline 39:1-39:3
+
+headline: 1
+line: 40
+title: Paths and sums
+element: paragraph 41-41
+object: subscript 41:30-41:31
+object: subscript 41:32-41:33
+object: subscript 41:46-41:50
+object: subscript 41:51-41:55
+
+headline: 1
+line: 42
+title: Title with *bold*, /italic/ and =verbatim=
+object: bold 42:14-42:19
+object: italic 42:22-42:29
+object: verbatim 42:35-42:44
+
+headline: 1
+line: 43
+title: /Italic/ at the start
+object: italic 43:3-43:10
+
+headline: 1
+line: 44
+title: At the end ~code~
+object: code 44:14-44:19
+
+headline: 1
+line: 45
+keyword: TODO
+title: *Bold after a keyword*
+object: bold 45:8-45:29
+
+headline: 1
+line: 46
+priority: A
+title: /Italic after a cookie/
+object: italic 46:8-46:30
+
+headline: 1
+line: 47
+title: *Bold before tags*
+tags: :tag:
+object: bold 47:3-47:20

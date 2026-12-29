@@ -1,0 +1,125 @@
+# Written by ./og oracle --update. Do not edit.
+source: property-keys.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Tab after the key
+properties: Key
+element: property-drawer 2-4
+
+headline: 1
+line: 5
+title: Several spaces after the key
+properties: Key
+element: property-drawer 6-8
+
+headline: 1
+line: 9
+title: Spaces after the value
+properties: Key
+element: property-drawer 10-12
+
+headline: 1
+line: 13
+title: Spaces and no value
+properties: Key
+element: property-drawer 14-16
+
+headline: 1
+line: 17
+title: Indented with a tab
+properties: Key
+element: property-drawer 18-20
+
+headline: 1
+line: 21
+title: Space before the first colon only
+properties: Key
+element: property-drawer 22-24
+
+headline: 1
+line: 25
+title: Tab in the key
+element: drawer 26-28
+element: paragraph 27-27
+
+headline: 1
+line: 29
+title: No-break space in the key
+element: drawer 30-32
+element: paragraph 31-31
+
+headline: 1
+line: 33
+title: Zero-width space in the key
+element: drawer 34-36
+element: paragraph 35-35
+
+headline: 1
+line: 37
+title: Line separator in the key
+properties: a\u2028b
+element: property-drawer 38-40
+
+headline: 1
+line: 41
+title: No-break space after the key
+element: drawer 42-44
+element: paragraph 43-43
+
+headline: 1
+line: 45
+title: Form feed after the key
+element: drawer 46-48
+element: paragraph 47-47
+
+headline: 1
+line: 49
+title: Colons only
+element: drawer 50-52
+element: paragraph 51-51
+
+headline: 1
+line: 53
+title: Three colons
+properties: :
+element: property-drawer 54-56
+
+headline: 1
+line: 57
+title: Colon at the end of the value
+properties: Key
+element: property-drawer 58-60
+
+headline: 1
+line: 61
+title: Word between colons after the key
+properties: Key::Other
+element: property-drawer 62-64
+
+headline: 1
+line: 65
+title: Closing line with spaces around
+properties: Key
+element: property-drawer 66-68
+
+headline: 1
+line: 69
+title: Opening line with spaces around
+properties: Key
+element: property-drawer 70-72
+
+headline: 1
+line: 73
+title: Closing line as a key
+properties: END
+element: property-drawer 74-76
+
+headline: 1
+line: 77
+title: Drawer line as a key
+properties: LOGBOOK
+element: property-drawer 78-80

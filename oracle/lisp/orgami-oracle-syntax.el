@@ -101,9 +101,50 @@ FIELDS is the list of level, keyword, priority, title and tags given by the pars
              (skip-chars-backward " \t\r\n" (org-element-begin element))
              (line-number-at-pos nil t)))))
 
+;; Objects
+
+(defun orgami-oracle-syntax--place (position)
+  "Return POSITION as a line and a column, both from 1; the column counts characters."
+  (save-excursion
+    (goto-char position)
+    (format "%d:%d" (line-number-at-pos nil t) (1+ (- position (line-beginning-position))))))
+
+(defun orgami-oracle-syntax--link (link)
+  "Return the format, the type and the path of LINK, with the program and the search of a file."
+  (let ((program (org-element-property :application link))
+        (search (org-element-property :search-option link)))
+    (concat " " (symbol-name (org-element-property :format link))
+            " " (org-element-property :type link)
+            (and program (concat "+" program))
+            " " (org-element-property :path link)
+            (and search (concat "::" search)))))
+
+(defun orgami-oracle-syntax--object (object)
+  "Return the line of OBJECT: its type and its first and last characters, blanks after it excluded."
+  (orgami-oracle-syntax--line
+   "object"
+   (format "%s %s-%s%s"
+           (org-element-type object)
+           (orgami-oracle-syntax--place (org-element-begin object))
+           (orgami-oracle-syntax--place
+            (- (org-element-end object) (or (org-element-post-blank object) 0) 1))
+           (if (org-element-type-p object 'link) (orgami-oracle-syntax--link object) ""))))
+
+(defun orgami-oracle-syntax--objects (element)
+  "Return the lines of the objects in the text of ELEMENT, each before those inside it.
+The text is the title of a headline, and the contents of a paragraph or of a verse block."
+  (mapconcat #'orgami-oracle-syntax--object
+             (pcase (org-element-type element)
+               ('headline (org-element-map (org-element-property :title element)
+                              org-element-all-objects #'identity))
+               ((or 'paragraph 'verse-block)
+                (org-element-map (org-element-contents element)
+                    org-element-all-objects #'identity)))
+             ""))
+
 (defun orgami-oracle-syntax-dump (source profile elements)
   "Return the dump of the current buffer, which holds SOURCE read under PROFILE.
-With ELEMENTS, add the types and lines of the elements."
+With ELEMENTS, add the types and lines of the elements, and the objects in their texts."
   (org-with-wide-buffer
    ;; `case-fold-search' is left alone: its default in a buffer is t, and the parser reads priorities
    ;; and planning lines under the value of its caller (oracle/README.md, "Letter case").
@@ -114,13 +155,47 @@ With ELEMENTS, add the types and lines of the elements."
     (orgami-oracle-syntax--line "active" (string-join org-not-done-keywords " "))
     (orgami-oracle-syntax--line "done" (string-join org-done-keywords " "))
     (apply #'concat
-           (org-element-map (org-element-parse-buffer 'element) org-element-all-elements
+           (org-element-map (org-element-parse-buffer (if elements 'object 'element))
+               org-element-all-elements
              (lambda (element)
-               (cond ((org-element-type-p element 'headline)
-                      (orgami-oracle-syntax--headline element))
-                     ((or (not elements) (org-element-type-p element '(section node-property)))
-                      nil)
-                     (t (orgami-oracle-syntax--element element)))))))))
+               (concat
+                (cond ((org-element-type-p element 'headline)
+                       (orgami-oracle-syntax--headline element))
+                      ((or (not elements) (org-element-type-p element '(section node-property)))
+                       nil)
+                      (t (orgami-oracle-syntax--element element)))
+                (and elements (orgami-oracle-syntax--objects element)))))))))
+
+(defun orgami-oracle-syntax-vocabulary ()
+  "Return the classes of characters and the names that the parser knows, one item per line.
+A class is a list of ranges of code points, in hexadecimal."
+  (with-temp-buffer
+    (org-mode)
+    (concat
+     "# Written by ./og oracle --update. Do not edit.\n"
+     (mapconcat
+      (pcase-lambda (`(,name . ,class))
+        (let (lines start)
+          (dotimes (code (+ (max-char t) 2))
+            ;; Surrogates are no characters of a file.
+            (let ((inside (and (characterp code) (<= code (max-char t))
+                               (not (<= #xd800 code #xdfff))
+                               (string-match-p class (concat (string code) "h")))))
+              (cond ((and inside (not start)) (setq start code))
+                    ((and start (not inside))
+                     (push (format "%s: %04X-%04X\n" name start (1- code)) lines)
+                     (setq start nil)))))
+          (apply #'concat (nreverse lines))))
+      '(("word" . "\\`[[:word:]]")
+        ("space" . "\\`[[:space:]]")
+        ("letter" . "\\`[[:alpha:]]")
+        ;; The h is not the start of a word.
+        ("before-letter" . "\\`[[:word:]]\\Bh"))
+      "")
+     (mapconcat (lambda (type) (format "link-type: %s\n" type))
+                (sort (org-link-types) #'string<) "")
+     (mapconcat (lambda (name) (format "entity: %s\n" name))
+                (sort (delete-dups (delq nil (mapcar #'car-safe org-entities))) #'string<) ""))))
 
 (defun orgami-oracle-syntax-sources ()
   "Return the alist (SOURCE . PROFILE) of the files to dump, in alphabetical order."
@@ -154,8 +229,8 @@ With ELEMENTS, add the types and lines of the elements."
                             (expand-file-name (concat "syntax/" source) orgami-oracle-root))
         (orgami-oracle--write-file
          (format "syntax/%s.headlines" source)
-         ;; Fixtures may stand for a real file: their dumps say nothing about the text.
-         (orgami-oracle-syntax-dump source profile (not (string-prefix-p "fixtures/" source))))
+         ;; This fixture stands for a real file: its dump says nothing about the text.
+         (orgami-oracle-syntax-dump source profile (not (string-prefix-p "fixtures/demo/" source))))
         (kill-buffer)))))
 
 (provide 'orgami-oracle-syntax)

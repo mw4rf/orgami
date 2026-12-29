@@ -1,0 +1,12 @@
+# Written by ./og oracle --update. Do not edit.
+source: file-properties-after-keyword.org
+profile: org-defaults
+active: TODO
+done: DONE
+element: keyword 1-1
+element: drawer 2-4
+element: paragraph 3-3
+
+headline: 1
+line: 5
+title: Entry

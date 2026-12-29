@@ -24,12 +24,18 @@ import orgami.orgcore.text.Utf8;
  *
  * @param name path below that directory, which starts with {@code fixtures/} for a fixture
  * @param elements the elements before the first headline
+ * @param objects the objects in their texts
  */
 public record SyntaxDump(
-    String name, SyntaxSettings settings, List<String> elements, List<Headline> headlines) {
+    String name,
+    SyntaxSettings settings,
+    List<String> elements,
+    List<String> objects,
+    List<Headline> headlines) {
   private static final Path DIRECTORY =
       Path.of(Objects.requireNonNull(System.getProperty("orgami.syntax.directory")));
   private static final String FIXTURES = "fixtures/";
+  private static final String DEMO = FIXTURES + "demo/";
   private static final String EXTENSION = ".headlines";
   private static final Pattern ESCAPE = Pattern.compile("\\\\(?:(\\\\)|u([0-9a-f]{4}))");
 
@@ -37,10 +43,13 @@ public record SyntaxDump(
    * One headline.
    *
    * @param line line number, from 1
-   * @param fields the values by name, except those of the repeated field {@code element}
+   * @param fields the values by name, except those of the repeated fields {@code element} and
+   *     {@code object}
    * @param elements the elements of the body, each {@code type first-last}
+   * @param objects the objects of the title and of the body, in text order
    */
-  public record Headline(int line, Map<String, String> fields, List<String> elements) {
+  public record Headline(
+      int line, Map<String, String> fields, List<String> elements, List<String> objects) {
     public Optional<String> field(String name) {
       return Optional.ofNullable(fields.get(name));
     }
@@ -60,9 +69,21 @@ public record SyntaxDump(
     }
   }
 
-  /** Returns the dumps that have element lines: those of the synthetic cases. */
+  /** Returns the dumps that have element and object lines: all but that of the demonstration. */
   public static List<SyntaxDump> withElements() {
-    return all().stream().filter(dump -> !dump.name.startsWith(FIXTURES)).toList();
+    return all().stream().filter(dump -> !dump.name.startsWith(DEMO)).toList();
+  }
+
+  /** Returns the values of a list of {@code vocabulary.txt}: ranges of characters, or names. */
+  public static List<String> vocabulary(String kind) {
+    try {
+      return Files.readAllLines(DIRECTORY.resolve("vocabulary.txt")).stream()
+          .filter(line -> line.startsWith(kind + ": "))
+          .map(line -> line.substring(kind.length() + 2))
+          .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /** Returns the text that Emacs read. */
@@ -96,7 +117,7 @@ public record SyntaxDump(
         header = read;
       } else {
         int line = Integer.parseInt(read.fields.get("line"));
-        headlines.add(new Headline(line, read.fields, read.elements));
+        headlines.add(new Headline(line, read.fields, read.elements, read.objects));
       }
     }
     Set<String> keywords = new HashSet<>();
@@ -104,7 +125,11 @@ public record SyntaxDump(
       keywords.addAll(List.of(header.fields.get(kind).split(" ")));
     }
     return new SyntaxDump(
-        name, new SyntaxSettings(keywords), header.elements, List.copyOf(headlines));
+        name,
+        new SyntaxSettings(keywords),
+        header.elements,
+        header.objects,
+        List.copyOf(headlines));
   }
 
   @Override
@@ -112,10 +137,11 @@ public record SyntaxDump(
     return name;
   }
 
-  private record Block(Map<String, String> fields, List<String> elements) {
+  private record Block(Map<String, String> fields, List<String> elements, List<String> objects) {
     static Block read(String text) {
       Map<String, String> fields = new HashMap<>();
       List<String> elements = new ArrayList<>();
+      List<String> objects = new ArrayList<>();
       for (String line : text.split("\n")) {
         if (line.startsWith("#")) {
           continue;
@@ -124,11 +150,13 @@ public record SyntaxDump(
         String value = parts[1].isEmpty() ? "" : unescape(parts[1].substring(1));
         if (parts[0].equals("element")) {
           elements.add(value);
+        } else if (parts[0].equals("object")) {
+          objects.add(value);
         } else {
           fields.put(parts[0], value);
         }
       }
-      return new Block(fields, elements);
+      return new Block(fields, elements, objects);
     }
 
     private static String unescape(String value) {

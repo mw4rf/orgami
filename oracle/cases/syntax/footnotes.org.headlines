@@ -1,0 +1,141 @@
+# Written by ./og oracle --update. Do not edit.
+source: footnotes.org
+profile: org-defaults
+active: TODO
+done: DONE
+
+headline: 1
+line: 1
+title: Definition
+element: footnote-definition 2-3
+element: paragraph 2-3
+
+headline: 1
+line: 4
+title: Definition that ends at the next one
+element: footnote-definition 5-5
+element: paragraph 5-5
+element: footnote-definition 6-6
+element: paragraph 6-6
+
+headline: 1
+line: 7
+title: Several paragraphs
+element: footnote-definition 8-12
+element: paragraph 8-8
+element: paragraph 10-10
+element: plain-list 12-12
+element: item 12-12
+element: paragraph 12-12
+
+headline: 1
+line: 13
+title: Two blank lines
+element: footnote-definition 14-14
+element: paragraph 14-14
+element: paragraph 17-17
+
+headline: 1
+line: 18
+title: Blank line with spaces
+element: footnote-definition 19-19
+element: paragraph 19-19
+element: paragraph 22-22
+
+headline: 1
+line: 23
+title: No text on the first line
+element: footnote-definition 24-25
+element: paragraph 25-25
+
+headline: 1
+line: 26
+title: No text on the first line, then a blank line
+element: footnote-definition 27-29
+element: paragraph 29-29
+
+headline: 1
+line: 30
+title: No text
+element: footnote-definition 31-31
+
+headline: 1
+line: 32
+title: No text, then another
+element: footnote-definition 33-33
+element: footnote-definition 34-34
+element: paragraph 34-34
+
+headline: 1
+line: 35
+title: No text, then two blank lines
+element: footnote-definition 36-36
+element: paragraph 39-39
+
+headline: 1
+line: 40
+title: Indented
+element: paragraph 41-41
+object: footnote-reference 41:2-41:7
+
+headline: 1
+line: 42
+title: Definition after text
+element: paragraph 43-43
+element: footnote-definition 44-44
+element: paragraph 44-44
+
+headline: 1
+line: 45
+title: Element on the first line
+element: footnote-definition 46-47
+element: paragraph 46-46
+element: plain-list 47-47
+element: item 47-47
+element: paragraph 47-47
+
+headline: 1
+line: 48
+title: Text without a space
+element: footnote-definition 49-49
+element: paragraph 49-49
+
+headline: 1
+line: 50
+title: Block across the end
+element: footnote-definition 51-52
+element: paragraph 51-52
+object: subscript 52:8-52:13
+element: paragraph 55-56
+object: subscript 55:6-55:11
+
+headline: 1
+line: 57
+title: Definition in a block
+element: quote-block 58-60
+element: footnote-definition 59-59
+element: paragraph 59-59
+
+headline: 1
+line: 61
+title: Definition in an item
+element: plain-list 62-62
+element: item 62-62
+element: paragraph 62-62
+element: footnote-definition 63-63
+element: paragraph 63-63
+
+headline: 1
+line: 64
+title: Keyword line before the next definition
+element: footnote-definition 65-66
+element: paragraph 65-65
+element: keyword 66-66
+element: footnote-definition 67-67
+element: paragraph 67-67
+
+headline: 1
+line: 68
+title: Inline definition at the start of a line
+element: paragraph 69-69
+object: footnote-reference 69:1-69:11

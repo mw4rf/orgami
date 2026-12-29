@@ -1,0 +1,19 @@
+* Subscripts and superscripts
+a_b a_{b c} a^2 a^{*b*} a_{b_{c}} a^* a_-1 _a ^a
+* LaTeX
+$a$ $a b$ $$a$$ \(a\) \[a\] \foo{b} \foo[b]{c} $a $1 and $2
+* Objects in LaTeX
+$a *b* c$ \(a [[b]] c\) \foo{*b*}
+* Citations
+[cite:@a] [cite/style:see @a p. 1; @b] [cite:@a *b*]
+* Source code in a line
+src_java{a} src_java[:a b]{*c*}
+* Calls in a line
+call_a() call_a[:b c](d)[:e f]
+* Export snippets
+@@html:<b>@@ @@latex:*a*@@
+* Line breaks
+a\\
+b\\  
+c \\ d
+* Title with a_b, $c$ and @@html:d@@
