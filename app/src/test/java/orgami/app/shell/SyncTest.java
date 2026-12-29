@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -17,7 +18,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -39,6 +43,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
@@ -669,6 +674,127 @@ class SyncTest {
     assertFalse(early.get());
     assertTrue(repositories.pushed("a.org").contains("One"));
     assertTrue(repositories.pushed("a.org").contains("Two"));
+  }
+
+  /**
+   * An export of the calendar and an Org write overtake each other: the coordinator gives its jobs
+   * to the executor one by one. Here the earlier write ends when the test says so.
+   */
+  @Test
+  void gitWaitsForAnEarlierWriteThatALaterOneHasOvertaken() throws InterruptedException {
+    open(GIT);
+    CompletableFuture<Void> earlier = new CompletableFuture<>();
+    session.writer().besides(() -> earlier, () -> fail("held"));
+    SelectedEntry entry = entry("First");
+    Outcome later = ask(done -> session.writer().submit(Change.title(entry, "Later"), done));
+    assertInstanceOf(Outcome.Finished.class, later);
+    assertTrue(files.read(file).contains("Later"));
+
+    run(CommandId.SYNC);
+    awaitStep(SyncStep.STATUS);
+    // Long enough for a git that does not wait.
+    Thread.sleep(300);
+    assertEquals(List.of(), repositories.commands);
+    earlier.complete(null);
+    assertTrue(awaitEnd(0).isGood());
+    assertTrue(repositories.pushed("a.org").contains("Later"));
+  }
+
+  /** What the user would change is not yet what the files have. */
+  @Test
+  void aWriteIsRefusedUntilWhatGitHasLeftIsShown() {
+    AtomicBoolean closed = new AtomicBoolean();
+    List<Runnable> waiting = new CopyOnWriteArrayList<>();
+    Executor loader = files.loader;
+    files.loader =
+        work -> {
+          if (closed.get()) {
+            waiting.add(work);
+          } else {
+            loader.execute(work);
+          }
+        };
+    ProcessStarter starter = repositories.starter();
+    use(builder -> {
+      // From here on, only the reading after git needs the loader.
+      closed.compareAndSet(false, builder.command().contains("pull"));
+      return starter.start(builder);
+    });
+    open(GIT);
+    repositories.pushFromThere("a.org", "* TODO New one\n" + TEXT);
+    files.write("b.org", "* TODO Local\n");
+    SelectedEntry entry = entry("Second");
+    run(CommandId.SYNC);
+    HeadlessFx.waitUntil("reading", () -> !waiting.isEmpty());
+    // Git has ended: this is its last step.
+    assertEquals("* TODO Local", repositories.pushed("b.org"));
+    String pulled = files.read(file);
+    assertTrue(pulled.contains("New one"));
+
+    assertHeld(ask(done -> session.writer().submit(Change.title(entry, "Other"), done)));
+    assertEquals(pulled, files.read(file));
+    assertEquals(List.of(), sync().records());
+
+    closed.set(false);
+    waiting.forEach(loader::execute);
+    assertTrue(awaitEnd(0).isGood());
+    awaitRow("New one");
+    SelectedEntry now = entry("Second");
+    Outcome after = ask(done -> session.writer().submit(Change.title(now, "Other"), done));
+    assertInstanceOf(Outcome.Finished.class, after);
+    assertEquals(pulled.replace("Second", "Other"), files.read(file));
+  }
+
+  /** The second is asked for before the command is disabled, as by two quick clicks. */
+  @Test
+  void askingTwiceSynchronisesOnce() {
+    open(GIT);
+    files.edit(file, "First", "Edited");
+    holdAt("pre-commit");
+    HeadlessFx.waitUntil("enabled", () -> !command(CommandId.SYNC).disabled().get());
+    HeadlessFx.run(() -> {
+      command(CommandId.SYNC).run();
+      command(CommandId.SYNC).run();
+    });
+    awaitHeld();
+    awaitStep(SyncStep.COMMIT);
+    // What the user sees: the one that runs, and why there is no other.
+    assertEquals("Synchronising: commit", status());
+    assertEquals(
+        Optional.of("No folder is open, or a synchronisation is running"),
+        HeadlessFx.call(() -> command(CommandId.SYNC).disabledReason()));
+    session.synchronise();
+    SelectedEntry entry = entry("Second");
+    assertHeld(ask(done -> session.writer().submit(Change.title(entry, "Other"), done)));
+    assertEquals(List.of(), sync().records());
+
+    letGo();
+    assertTrue(awaitEnd(0).isGood());
+    session.refresh();
+    awaitRow("Edited");
+    assertEquals(1, sync().records().size());
+    assertEquals(Optional.empty(), sync().running());
+    assertEquals(
+        1, repositories.commands.stream().filter(command -> command.contains("push")).count());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aRunnerThatFailsLeavesWritesPossible(boolean error) {
+    use(_ -> {
+      if (error) {
+        throw new StackOverflowError();
+      }
+      throw new IllegalStateException();
+    });
+    open(GIT);
+    assertEquals(new SyncRecord.NotStarted(SyncRecord.Reason.DEFECT), synchronise().end());
+    assertTrue(status().startsWith("Not synchronised: orgami has made an error"));
+    SelectedEntry entry = entry("First");
+    Outcome after = ask(done -> session.writer().submit(Change.title(entry, "Other"), done));
+    assertInstanceOf(Outcome.Finished.class, after);
+    assertTrue(files.read(file).contains("Other"));
+    assertFalse(HeadlessFx.call(() -> command(CommandId.SYNC).disabled().get()));
   }
 
   @Test

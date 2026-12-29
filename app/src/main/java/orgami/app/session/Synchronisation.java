@@ -116,17 +116,19 @@ final class Synchronisation {
   private void run(SyncRequest request) {
     Instant time = clock.instant();
     Steps steps = new Steps();
-    SyncRecord.End end;
+    SyncRecord.End end = new SyncRecord.NotStarted(SyncRecord.Reason.DEFECT);
     try {
       end = new SyncRecord.Ran(git.run(request, steps));
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | Error e) {
+      // Its message may have names of files.
       LOG.log(Level.ERROR, "The synchronisation failed: {0}", e.getClass().getName());
-      end = new SyncRecord.NotStarted(SyncRecord.Reason.DEFECT);
+    } finally {
+      // Whatever happened: until then no write is let through.
+      steps.end();
+      SyncRecord record = new SyncRecord(time, steps.durations, end);
+      host.post(() ->
+          host.resume().whenComplete((_, _) -> host.post(() -> publish(latest.after(record)))));
     }
-    steps.end();
-    SyncRecord record = new SyncRecord(time, steps.durations, end);
-    host.post(
-        () -> host.resume().whenComplete((_, _) -> host.post(() -> publish(latest.after(record)))));
   }
 
   /** Holds the writes of the application, and measures the steps. */
