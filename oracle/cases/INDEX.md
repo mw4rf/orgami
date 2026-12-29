@@ -388,6 +388,88 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `heading-byte-order-mark` | F11 | The byte order mark stays first. |
 | `heading-odd-levels` | F11 | #+STARTUP: odd: a child has two stars more. |
 | `heading-hostile-block` | F11 | A look-alike headline in a block belongs to the entry. |
+| `capture-first-child` | F11 | position = first-child: above the first child, below the text of the parent. |
+| `capture-last-child` | F11 | position = last-child: after the last child, before the next headline. |
+| `capture-top-level-first` | F11 | A target without outline, first-child: before the first headline; auto deletes the blank line that was above it, never keeps it. |
+| `capture-top-level-last` | F11 | A target without outline, last-child: at the end of the file. |
+| `capture-first-child-spaced` | F11 | Blank lines around the entries: auto deletes the one between the text of the parent and the new entry, never keeps it. |
+| `capture-last-child-spaced` | F11 | Blank lines around the entries: auto deletes the one at the end of the parent, never keeps it. |
+| `capture-top-level-first-spaced` | F11 | Before the first headline of a file with blank lines: as in capture-top-level-first. |
+| `capture-top-level-last-spaced` | F11 | At the end of a file with blank lines: auto adds one, never adds none. |
+| `capture-first-child-blank-always` | F11 | blank_before_new_entry = always: a blank line before the new entry, none after it. |
+| `capture-last-child-blank-always` | F11 | blank_before_new_entry = always, last child: a blank line before the new entry, none after it. |
+| `capture-first-child-blank-never-spaced` | F11 | blank_before_new_entry = never: existing blank lines stay. |
+| `capture-last-child-blank-never-spaced` | F11 | blank_before_new_entry = never, last child: existing blank lines stay. |
+| `capture-child-of-empty` | F11 | The parent has neither text nor children. |
+| `capture-last-child-of-empty` | F11 | The same, last-child. |
+| `capture-child-blank-after-text` | F11 | Two blank lines at the end of the parent: auto deletes both, never keeps both. |
+| `capture-last-child-blank-after-text` | F11 | The same, last-child. |
+| `capture-child-drawers` | F11 | Below planning line, property drawer and logbook of the parent. |
+| `capture-no-final-newline` | F11 | The parent ends the file without final newline: no line is merged. |
+| `capture-top-level-no-final-newline` | F11 | At the end of a file without final newline. |
+| `capture-top-level-blank-end` | F11 | Two blank lines at the end of the file: auto deletes both, never keeps both. |
+| `capture-top-level-starts-with-headline` | F11 | The file starts with a headline: the new entry goes above it. |
+| `capture-top-level-spaced-starts-with-headline` | F11 | The same with a blank line between the entries: auto writes a blank line at the start of the file. |
+| `capture-top-level-preamble-only` | F11 | A file that has only a keyword line. |
+| `capture-top-level-empty-file` | F11 | An empty file. |
+| `capture-deep-path` | F11 | An outline of two headings. |
+| `capture-path-with-keyword` | F11 | A heading is found by its title, without keyword, priority and tags. |
+| `capture-path-duplicate` | F11 | Two headings match the outline: refused, nothing written. |
+| `capture-path-missing` | F11 | No heading matches the outline: refused, nothing written. |
+| `capture-cookie` | F11 | A captured entry with a keyword: the cookie of the parent is updated and its tags realigned. |
+| `capture-cookie-without-keyword` | F11 | A captured entry without keyword: the cookie of the parent is brought up to date all the same. |
+| `capture-full` | F11 | Keyword, tags, deadline, schedule, properties and text: DEADLINE stands before SCHEDULED, property values are aligned. |
+| `capture-tags` | F11 | The tags of the new headline are aligned to the preference. |
+| `capture-scheduled-ask-date` | F11 | scheduled = ask: the date given. |
+| `capture-scheduled-ask-default` | F11 | scheduled = ask, empty answer: today. |
+| `capture-body-special-characters` | F11 | Percent signs, backslashes and quotes of text and properties are written as they are. |
+| `capture-body-tab` | F11 | Tabs of the text become spaces, up to the next multiple of eight columns. |
+| `capture-body-blank-lines` | F11 | Blank lines at the start of the text and trailing spaces stay; blank lines at its end go. |
+| `capture-body-headline` | F11 | Headlines in the text are shifted with the entry. |
+| `capture-body-drawer-look-alike` | F11 | An unclosed drawer in the text is written as it is. |
+| `capture-empty-title` | F11 | An empty title: the stars and one space. |
+| `capture-selected` | F11 | selected = true: first child of the selected entry. |
+| `capture-selected-last` | F11 | selected = true, last-child. |
+| `capture-selected-no-final-newline` | F11 | selected = true, the entry ends the file without final newline. |
+| `capture-crlf` | F11 | CRLF line endings. |
+| `capture-byte-order-mark` | F11 | The byte order mark stays first. |
+| `capture-hostile-look-alike` | F11 | Look-alike headlines in blocks are neither the target nor its first child. |
+| `capture-property-long-key` | F11 | A key longer than the alignment, and an empty value, which leaves trailing spaces. |
+| `capture-by-id` | F11 | The parent given by ID. |
+| `capture-headline-created` | F11 | Target file+headline of Org: a heading that does not exist is created at the end of the file, which had no final newline. Templates of orgami refuse instead. |
+| `capture-empty-lines` | F11 | :empty-lines 1 of Org: a blank line on both sides. No preference exists for it. |
+| `capture-stamps` | F11 | The time stamps that Org's templates %t, %T, %u and %U write. |
+| `capture-datetree-day-exists` | F11 | The day exists: first child. |
+| `capture-datetree-day-exists-last` | F11 | The day exists, last-child. |
+| `capture-datetree-day-after` | F11 | The day is created after an earlier one. |
+| `capture-datetree-day-between` | F11 | The day is created between two others, although the later one belongs to another month. |
+| `capture-datetree-day-before` | F11 | The day is created before a later one. |
+| `capture-datetree-month-before` | F11 | The month is created before a later one; never leaves a blank line that auto does not. |
+| `capture-datetree-month-after` | F11 | The month is created after an earlier one. |
+| `capture-datetree-year-before` | F11 | The year is created before a later one, at the start of the file: a blank line comes first. |
+| `capture-datetree-year-after` | F11 | The year is created after an earlier one, in a file without final newline. |
+| `capture-datetree-preamble-only` | F11 | A file that has only a keyword line: no blank line. |
+| `capture-datetree-empty-file` | F11 | An empty file: a blank line comes first. |
+| `capture-datetree-other-headlines` | F11 | Headlines that are no year are passed over. |
+| `capture-datetree-blank-lines` | F11 | Blank lines between the headlines of the tree. |
+| `capture-datetree-blank-lines-between-days` | F11 | Blank lines between two days are deleted when a day is created there. |
+| `capture-datetree-blank-always` | F11 | blank_before_new_entry = always: a blank line before each new headline. |
+| `capture-datetree-blank-never-spaced` | F11 | blank_before_new_entry = never: the blank line at the insertion is deleted. |
+| `capture-datetree-other-day-names` | F11 | Existing months and days with names in another language are found. |
+| `capture-datetree-day-without-name` | F11 | A day without its name is not found: another one is created. |
+| `capture-datetree-day-with-keyword-and-tags` | F11 | Tags on the year, a keyword on the month and words after the day do not prevent finding them. |
+| `capture-datetree-under-heading` | F11 | A date tree under a heading, one level lower. |
+| `capture-datetree-under-heading-existing` | F11 | A date tree under a heading: a year at the top level is not taken for its own. |
+| `capture-datetree-property` | F11 | The DATE_TREE property of a heading moves the date tree under it. |
+| `capture-datetree-no-final-newline` | F11 | The file ends in the tree without final newline. |
+| `capture-datetree-crlf` | F11 | CRLF line endings. |
+| `capture-datetree-odd-levels` | F11 | #+STARTUP: odd: the levels of the tree are two stars apart. |
+| `capture-datetree-text-under-day` | F11 | Text under the day stays above the entry. |
+| `capture-datetree-hostile-block` | F11 | Look-alike years and months in blocks are not found. |
+| `capture-datetree-two-years-unsorted` | F11 | Unsorted years: the new year goes before the first later one, although the year exists further down. |
+| `capture-datetree-end-of-year` | F11 | The last minute of the year. |
+| `capture-first-child-blank-always-spaced` | F11 | blank_before_new_entry = always and a blank line that is there: Emacs deletes it and adds none. |
+| `capture-last-child-blank-always-spaced` | F11 | The same, last-child. |
 | `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
 | `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
 | `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |
@@ -739,3 +821,10 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `cut-hostile-block` | F20 | An unescaped star at the start of a line in a block is a headline: the entry ends there and the block is cut in two. |
 | `cut-hostile-comma-block` | F20 | Lines that start with an escaped star in a block belong to the entry. |
 | `cut-deeper-child-first` | F20 | Children that skip a level go with the entry. |
+| `capture-new-file` | F21 | A file that does not exist: it contains the entry and nothing else. |
+| `capture-new-file-last` | F21 | The same, last-child. |
+| `capture-new-file-full` | F21 | The same with keyword, schedule and text. |
+| `capture-new-file-blank-always` | F21 | blank_before_new_entry = always: the new file starts with a blank line. |
+| `capture-new-file-in-new-directory` | F21 | Emacs asks before it creates the directory of the new file. |
+| `capture-new-file-path` | F21 | An outline in a file that does not exist: refused, no file is created. |
+| `capture-new-file-datetree` | F21 | A date tree in a file that does not exist: the file starts with a blank line. |

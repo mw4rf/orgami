@@ -1,0 +1,13 @@
+#+title: Other
+
+* Plan :p:
+Text of plan.
+** New
+:PROPERTIES:
+:K:        %U 100%
+:END:
+100% %U %? %^{x} \%t \ "q"
+second 5%
+** One
+Text.
+* End

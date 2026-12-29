@@ -1,0 +1,12 @@
+#+title: Other
+
+* Plan :p:
+Text of plan.
+** New
+:PROPERTIES:
+:LONGER_THAN_TEN: v
+:A:        
+:END:
+** One
+Text.
+* End

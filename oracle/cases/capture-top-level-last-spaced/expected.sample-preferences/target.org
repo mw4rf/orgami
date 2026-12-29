@@ -1,0 +1,10 @@
+#+title: Other
+
+* Plan
+Text of plan.
+
+** One
+Text.
+
+* End
+* New

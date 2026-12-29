@@ -1,0 +1,15 @@
+#+title: Other
+
+* Plan :p:
+Text of plan.
+** TODO New entry :a:b:
+DEADLINE: <2024-03-04 Mon 10:00-11:30> SCHEDULED: <2024-02-29 Thu>
+:PROPERTIES:
+:Effort:   0:30
+:KEY:      v
+:END:
+Line one.
+  Line two.
+** One
+Text.
+* End

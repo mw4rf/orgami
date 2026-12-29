@@ -1,0 +1,9 @@
+#+title: Other
+
+* Plan :p:
+Text of plan.
+** New
+SCHEDULED: <2024-02-29 Thu>
+** One
+Text.
+* End

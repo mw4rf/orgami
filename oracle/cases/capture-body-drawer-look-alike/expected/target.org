@@ -1,0 +1,10 @@
+#+title: Other
+
+* Plan :p:
+Text of plan.
+** New
+:LOGBOOK:
+Text.
+** One
+Text.
+* End
