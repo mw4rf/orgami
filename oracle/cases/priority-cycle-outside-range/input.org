@@ -1,0 +1,6 @@
+#+PRIORITIES: C E D
+* TODO [#F] Walk
+* TODO [#H] Swim
+* TODO [#B] Run
+* TODO [#A] Row
+* TODO Read

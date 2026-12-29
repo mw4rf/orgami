@@ -19,6 +19,12 @@ public enum Refusal {
    * title, and would remove it with the title.
    */
   PRIORITY_IN_TITLE,
+  /** The priority, or the default one that is asked for, is not in the range of the file. */
+  PRIORITY_OUT_OF_RANGE,
+  /** There is no priority to remove. */
+  NO_PRIORITY,
+  /** A tag is empty, or has a character that Org does not accept in one. */
+  INVALID_TAG,
   /** The new headline would be read as another one than the one meant. */
   HEADLINE_READ_DIFFERENTLY,
   /** A title is a part of one line. */

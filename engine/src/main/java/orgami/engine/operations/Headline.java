@@ -113,7 +113,8 @@ final class Headline {
       int end = line.keyword().get().end();
       return changed(end, end, " " + cookie.get());
     }
-    int start = blanksEnd(line.level());
+    // Before a tab (oracle priority-add-tab-no-keyword).
+    int start = spacesEnd(line.level());
     return changed(start, start, cookie.get() + " ");
   }
 

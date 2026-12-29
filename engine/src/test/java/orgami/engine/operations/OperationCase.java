@@ -56,6 +56,7 @@ record OperationCase(
    * @param type what is typed where the command leaves the cursor, such as a title
    * @param fails the message of the error that ends the command
    * @param ids the identifiers that {@code org-id} creates during the whole case, in turn
+   * @param again whether the command before it was the same, which some commands look at
    */
   record Step(
       LocalDateTime time,
@@ -69,7 +70,8 @@ record OperationCase(
       NoteInput note,
       Optional<String> type,
       Optional<String> fails,
-      List<String> ids) {
+      List<String> ids,
+      boolean again) {
     /** Returns an argument that is a string; a symbol gives its name. */
     String text(int argument) {
       return switch (arguments.get(argument)) {
@@ -128,6 +130,7 @@ record OperationCase(
       List<?> step = (List<?>) element;
       // The clock stays where a step sets it.
       time = CaseForm.string(step, ":time").map(own -> LocalDateTime.parse(own, TIME)).orElse(time);
+      String command = ((Symbol) CaseForm.value(step, ":command").orElseThrow()).name();
       steps.add(
           new Step(
               time,
@@ -135,7 +138,7 @@ record OperationCase(
               CaseForm.string(
                   CaseForm.written(step, ":target").isPresent() ? step : form, ":target"),
               CaseForm.string(step, ":at"),
-              ((Symbol) CaseForm.value(step, ":command").orElseThrow()).name(),
+              command,
               CaseForm.list(step, ":arguments"),
               CaseForm.value(step, ":prefix"),
               CaseForm.string(step, ":input"),
@@ -144,7 +147,8 @@ record OperationCase(
                   .orElse(new NoteInput.Unasked()),
               CaseForm.string(step, ":type"),
               CaseForm.string(step, ":fails"),
-              CaseForm.list(form, ":ids").stream().map(String.class::cast).toList()));
+              CaseForm.list(form, ":ids").stream().map(String.class::cast).toList(),
+              !steps.isEmpty() && steps.getLast().command().equals(command)));
     }
     return new OperationCase(
         directory,
