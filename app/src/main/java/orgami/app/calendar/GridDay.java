@@ -2,6 +2,7 @@ package orgami.app.calendar;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import orgami.app.calendar.layout.TimedOccurrence;
 
 /**
@@ -24,6 +25,12 @@ public record GridDay(
 
   public int count() {
     return timed.size() + allDay.size() + deadlines.size();
+  }
+
+  /** Returns everything, from the top. */
+  Stream<GridItem> items() {
+    return Stream.of(allDay.stream(), deadlines.stream(), timed.stream().map(TimedOccurrence::key))
+        .flatMap(items -> items);
   }
 
   boolean contains(GridItem item) {

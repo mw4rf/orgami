@@ -1,0 +1,463 @@
+package orgami.app.calendar;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import orgami.app.calendar.DayArrangement.Place;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.model.EntryMatches;
+import orgami.engine.index.EntryInfo;
+
+/**
+ * Moves and resizes entries: what is held now, what was dropped and is being written, and what the
+ * user is told of it. It knows days and minutes, not pixels, and holds items, never their nodes,
+ * which show other items while the grid scrolls.
+ */
+final class DateGestures {
+  /** What of an item is held. */
+  enum Part {
+    WHOLE,
+    START,
+    END
+  }
+
+  /**
+   * What the user is told, in the grid itself.
+   *
+   * @param refusal whether something was not possible; else it says where a key has taken an entry
+   */
+  record Notice(String text, boolean refusal) {
+    static final Notice NONE = new Notice("", false);
+
+    /** Describes the size only. */
+    @Override
+    public String toString() {
+      return "Notice[length=" + text.length() + "]";
+    }
+  }
+
+  /**
+   * Where an item is drawn that is not there in the file, or not yet.
+   *
+   * @param origin the item of the model
+   * @param shown the same with the time of the new place
+   * @param writing whether it was dropped
+   */
+  record Ghost(GridItem origin, GridItem shown, Place place, Slot slot, boolean writing) {}
+
+  /** An item that is held or was dropped. */
+  private static final class Move {
+    private GridItem item;
+    private MovableDate date;
+    private final Place place;
+
+    /** Whether its time can change too. */
+    private final boolean timed;
+
+    /** The day of the part that is held. */
+    private final LocalDate day;
+
+    private final Slot from;
+    private Slot to;
+
+    Move(GridItem item, MovableDate date, Place place, boolean timed, LocalDate day, Slot from) {
+      this.item = item;
+      this.date = date;
+      this.place = place;
+      this.timed = timed;
+      this.day = day;
+      this.from = from;
+      this.to = from;
+    }
+  }
+
+  /** What the user holds, with the pointer or with the keyboard. */
+  private static final class Hold {
+    private final Move move;
+    private final Part part;
+    private final boolean keys;
+
+    Hold(Move move, Part part, boolean keys) {
+      this.move = move;
+      this.part = part;
+      this.keys = keys;
+    }
+  }
+
+  /** What was dropped, until the grid shows the file that has it. */
+  private static final class Writing {
+    private final Move move;
+
+    /** The entry in the model that is shown, and whether its file was read again since. */
+    private EntryInfo entry;
+
+    private boolean readAgain;
+    private boolean written;
+
+    /** Nothing if the days shown do not have the item. */
+    private boolean inSight = true;
+
+    Writing(Move move) {
+      this.move = move;
+      this.entry = move.item.row().entry();
+    }
+
+    boolean isOver() {
+      return written && readAgain;
+    }
+  }
+
+  private final Messages messages;
+
+  /** Draws again what depends on this. */
+  private Runnable changed = () -> {};
+
+  private Optional<DateChanges> changes = Optional.empty();
+  private TimeGridModel model = TimeGridModel.EMPTY;
+  private DateWords words;
+  private Hold hold;
+  private final List<Writing> writings = new ArrayList<>();
+  private final ReadOnlyObjectWrapper<Notice> notice =
+      new ReadOnlyObjectWrapper<>(this, "notice", Notice.NONE);
+
+  DateGestures(Messages messages) {
+    this.messages = messages;
+    this.words = new DateWords(messages, model.today());
+  }
+
+  void setChanges(DateChanges value) {
+    changes = Optional.of(value);
+  }
+
+  void setOnChanged(Runnable action) {
+    changed = action;
+  }
+
+  ReadOnlyObjectProperty<Notice> noticeProperty() {
+    return notice.getReadOnlyProperty();
+  }
+
+  /** Forgets what the user was told. Returns whether there was something. */
+  boolean clearNotice() {
+    boolean shown = !notice.get().equals(Notice.NONE);
+    notice.set(Notice.NONE);
+    return shown;
+  }
+
+  private void refuse(String text) {
+    notice.set(new Notice(text, true));
+  }
+
+  // --- What is possible --------------------------------------------------------
+
+  /** Whether anything can be changed at all from this grid. */
+  boolean isEnabled() {
+    return changes.isPresent();
+  }
+
+  /** Returns why an item stays where it is, in words for the user; nothing if it can be moved. */
+  Optional<String> obstacle(GridItem item) {
+    return changes.flatMap(outside -> obstacle(new MovableDate(item), item, outside));
+  }
+
+  private Optional<String> obstacle(MovableDate date, GridItem item, DateChanges outside) {
+    return outside
+        .obstacle(date.entry())
+        .or(() ->
+            date.obstacle()
+                .map(reason ->
+                    reason == MovableDate.Obstacle.REPEAT
+                        ? messages.text(
+                            reason.key(), words.full(item.reason().date().orElseThrow()))
+                        : messages.text(reason.key())))
+        .or(() ->
+            writings.stream().anyMatch(writing -> writing.entry == item.row().entry())
+                ? Optional.of(messages.text("calendar.move.writing"))
+                : Optional.empty());
+  }
+
+  /** Returns the parts of an item on the grid that can be held apart from the whole. */
+  List<Part> edges(GridItem item) {
+    if (!isEnabled() || obstacle(item).isPresent()) {
+      return List.of();
+    }
+    Optional<Slot> slot = timedSlot(new MovableDate(item), item);
+    // Without a range, the end that is drawn is only that of the default length.
+    return slot.isEmpty()
+        ? List.of()
+        : slot.get().end().isEmpty() ? List.of(Part.END) : List.of(Part.START, Part.END);
+  }
+
+  /** Returns where an item is on the grid if its time is the one written in its timestamp. */
+  private Optional<Slot> timedSlot(MovableDate date, GridItem item) {
+    return gridSlot(item).filter(slot -> date.written().filter(slot::equals).isPresent());
+  }
+
+  private Optional<Slot> gridSlot(GridItem item) {
+    return model.days().stream()
+        .flatMap(day -> day.timed().stream())
+        .filter(occurrence -> occurrence.key() == item)
+        .findFirst()
+        .map(occurrence -> new Slot(occurrence.start(), occurrence.end()));
+  }
+
+  // --- Holding -----------------------------------------------------------------
+
+  boolean isHolding() {
+    return hold != null;
+  }
+
+  boolean isHoldingWithKeys() {
+    return hold != null && hold.keys;
+  }
+
+  /** Whether the height of the pointer matters to what is held. */
+  boolean isHoldingTime() {
+    return hold != null && !hold.keys && hold.move.timed;
+  }
+
+  /**
+   * Takes hold of an item, or says why not.
+   *
+   * @param day the day of the part that the user has taken
+   * @param keys whether it is with the keyboard
+   */
+  boolean take(GridItem item, Place place, LocalDate day, Part part, boolean keys) {
+    hold = null;
+    clearNotice();
+    if (!isEnabled() || model.days().stream().noneMatch(shown -> shown.contains(item))) {
+      return false;
+    }
+    MovableDate date = new MovableDate(item);
+    Optional<String> obstacle = obstacle(date, item, changes.get());
+    if (obstacle.isPresent()) {
+      refuse(obstacle.get());
+      return false;
+    }
+    boolean timed = place == Place.HOURS && timedSlot(date, item).isPresent();
+    Slot from = place == Place.HOURS ? gridSlot(item).orElseThrow() : Slot.day(day);
+    hold = new Hold(new Move(item, date, place, timed, day, from), timed ? part : Part.WHOLE, keys);
+    if (place == Place.HOURS && !timed && !keys) {
+      sayDayOnly();
+    }
+    return true;
+  }
+
+  private void sayDayOnly() {
+    refuse(
+        messages.text(
+            hold.move.place == Place.HOURS
+                ? "calendar.move.title-time"
+                : "calendar.move.day-only"));
+  }
+
+  /**
+   * Follows the pointer.
+   *
+   * @param day the one under the pointer
+   * @param minutes how far it is from where it took hold, on the grid
+   * @param fine whether to take the finer steps
+   */
+  void drag(LocalDate day, double minutes, boolean fine) {
+    Move move = hold.move;
+    long days = ChronoUnit.DAYS.between(move.day, day);
+    int step = fine ? Slot.FINE_STEP : Slot.STEP;
+    LocalDateTime end = move.from.shownEnd(model.hours().defaultLength());
+    place(
+        switch (hold.part) {
+          case WHOLE ->
+              move.timed
+                  ? move.from.moved(move.day, days, minutes, step, move.date.lastEnd())
+                  : move.from.plusDays(days);
+          case START -> move.from.withStart(minutes, step);
+          case END -> move.from.withEnd(end, move.day, minutes, step, move.date.lastEnd());
+        });
+  }
+
+  /** Puts what is held back in its place, without letting it go. */
+  void dragHome() {
+    place(hold.move.from);
+  }
+
+  private void place(Slot slot) {
+    if (!slot.equals(hold.move.to)) {
+      hold.move.to = slot;
+      changed.run();
+    }
+  }
+
+  /** Moves what the keyboard holds by one day, not out of the days shown. */
+  void stepDay(int direction) {
+    Move move = hold.move;
+    long days = ChronoUnit.DAYS.between(move.from.start().toLocalDate(), move.to.start());
+    LocalDate day = move.day.plusDays(days + direction);
+    if (model.days().stream().anyMatch(shown -> shown.date().equals(day))) {
+      place(move.to.plusDays(direction));
+    }
+    sayPlace();
+  }
+
+  /** Moves what the keyboard holds to the next step of time. */
+  void stepTime(int direction, boolean end) {
+    Move move = hold.move;
+    if (!move.timed) {
+      sayDayOnly();
+      return;
+    }
+    long limit = move.date.lastEnd();
+    place(
+        end
+            ? move.to.endStepped(move.to.shownEnd(model.hours().defaultLength()), direction, limit)
+            : move.to.stepped(direction, limit));
+    sayPlace();
+  }
+
+  private void sayPlace() {
+    Move move = hold.move;
+    String day = words.full(move.to.start().toLocalDate());
+    String time = time(move);
+    notice.set(
+        new Notice(time.isEmpty() ? day : messages.text("calendar.move.to", day, time), false));
+  }
+
+  private String time(Move move) {
+    return move.timed ? move.date.time(move.to, words) : move.item.time();
+  }
+
+  /** Lets go, and nothing has happened. */
+  void cancel() {
+    if (hold != null) {
+      hold = null;
+      changed.run();
+    }
+  }
+
+  /** Lets go where the item is now. Writes nothing if that is where it was. */
+  void drop() {
+    if (hold == null) {
+      return;
+    }
+    Move move = hold.move;
+    if (isHoldingWithKeys() && !notice.get().refusal()) {
+      clearNotice();
+    }
+    hold = null;
+    changed.run();
+    if (move.to.equals(move.from)) {
+      return;
+    }
+    Writing writing = new Writing(move);
+    writings.add(writing);
+    changes
+        .orElseThrow()
+        .submit(
+            move.date.change(move.from, move.to),
+            result -> {
+              switch (result) {
+                case DateChanges.Result.Written _ -> writing.written = true;
+                case DateChanges.Result.Nothing _ -> writings.remove(writing);
+                case DateChanges.Result.Refused(String text) -> {
+                  writings.remove(writing);
+                  refuse(text);
+                }
+              }
+              writings.removeIf(Writing::isOver);
+              changed.run();
+            });
+  }
+
+  // --- Drawing -----------------------------------------------------------------
+
+  /** Whether an item is drawn elsewhere too. */
+  boolean isAway(GridItem item) {
+    return away().anyMatch(move -> move.item == item);
+  }
+
+  private Stream<Move> away() {
+    return Stream.concat(
+            writings.stream().filter(writing -> writing.inSight).map(writing -> writing.move),
+            Stream.ofNullable(hold).map(held -> held.move))
+        .filter(move -> !move.to.equals(move.from));
+  }
+
+  List<Ghost> ghosts() {
+    return away()
+        .map(move ->
+            new Ghost(
+                move.item,
+                move.item.at(time(move)),
+                move.place,
+                move.to,
+                hold == null || hold.move != move))
+        .toList();
+  }
+
+  // --- Another model -------------------------------------------------------------
+
+  /**
+   * Finds in another model what is held and what was dropped.
+   *
+   * @param selected the item of the cursor so far
+   * @return where the cursor goes, if that item was dropped and is now where the file has it
+   */
+  Optional<GridCursor> show(
+      TimeGridModel value, EntryMatches matches, Optional<GridItem> selected) {
+    model = value;
+    words = new DateWords(messages, value.today());
+    if (hold != null && !find(hold.move, matches.now(hold.move.item.row().entry()))) {
+      hold = null;
+      refuse(messages.text("calendar.move.changed"));
+    }
+    Optional<GridCursor> cursor = Optional.empty();
+    for (Writing writing : List.copyOf(writings)) {
+      Optional<EntryInfo> now = matches.now(writing.entry);
+      writing.readAgain |= now.filter(entry -> entry == writing.entry).isEmpty();
+      if (writing.readAgain && selected.filter(item -> item == writing.move.item).isPresent()) {
+        cursor = now.flatMap(entry -> dropped(writing.move, entry));
+      }
+      now.ifPresent(entry -> writing.entry = entry);
+      writing.inSight = find(writing.move, now);
+    }
+    writings.removeIf(Writing::isOver);
+    return cursor;
+  }
+
+  /** Looks for the item of the same date of the same entry, which is not the same object. */
+  private boolean find(Move move, Optional<EntryInfo> entry) {
+    for (GridDay day : model.days()) {
+      for (GridItem item : day.items().toList()) {
+        if (entry.filter(now -> now == item.row().entry()).isPresent()) {
+          MovableDate date = new MovableDate(item);
+          if (date.obstacle().isEmpty() && date.isSameDateAs(move.date)) {
+            move.item = item;
+            move.date = date;
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  private Optional<GridCursor> dropped(Move move, EntryInfo entry) {
+    LocalDate day = move.to.start().toLocalDate();
+    return model.days().stream()
+        .filter(shown -> shown.date().equals(day))
+        .flatMap(shown ->
+            shown
+                .items()
+                .filter(item ->
+                    item.row().entry() == entry
+                        && item.reason().kind() == move.item.reason().kind()
+                        && (!move.timed || gridSlot(item).equals(Optional.of(move.to))))
+                .map(item -> GridCursor.on(day, item)))
+        .findFirst();
+  }
+}

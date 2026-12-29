@@ -1,0 +1,62 @@
+package orgami.app.calendar;
+
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
+import orgami.app.session.SessionState;
+import orgami.app.views.ReadOnlyTexts;
+import orgami.app.views.WriteBanners;
+import orgami.app.write.Change;
+import orgami.app.write.Outcome;
+import orgami.app.write.SelectedEntry;
+import orgami.app.write.Writer;
+import orgami.store.WriteResult;
+
+/** What the window will give a calendar: the writer of the session, and its words. */
+final class WriterChanges implements DateChanges {
+  private final Writer writer;
+  private final Supplier<SessionState> state;
+  private final Messages messages;
+  private final WriteBanners banners;
+
+  WriterChanges(Writer writer, Supplier<SessionState> state, Messages messages) {
+    this.writer = writer;
+    this.state = state;
+    this.messages = messages;
+    this.banners = new WriteBanners(messages, writer::submitOverriding);
+  }
+
+  @Override
+  public Optional<String> obstacle(SelectedEntry entry) {
+    SessionState now = state.get();
+    if (now.hasInvalidPreferences()) {
+      return Optional.of(messages.text("write.blocked.invalid-preferences"));
+    }
+    return Optional.ofNullable(now.content().files().get(entry.path()))
+        .map(file -> file.readOnlyReasons())
+        .filter(reasons -> !reasons.isEmpty())
+        .map(reasons ->
+            reasons.stream()
+                .map(reason -> ReadOnlyTexts.text(reason, messages))
+                .collect(Collectors.joining(" ")));
+  }
+
+  @Override
+  public void submit(Change change, Consumer<Result> done) {
+    writer.submit(change, outcome -> done.accept(result(outcome)));
+  }
+
+  private Result result(Outcome outcome) {
+    return switch (outcome) {
+      case Outcome.Finished finished when finished.result() instanceof WriteResult.Written _ ->
+          new Result.Written();
+      case Outcome.Finished finished when finished.result() instanceof WriteResult.NoChange _ ->
+          new Result.Nothing();
+      case Outcome.GivenUp _ -> new Result.Nothing();
+      default -> new Result.Refused(banners.of(outcome).map(Banner::text).orElseThrow());
+    };
+  }
+}

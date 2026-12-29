@@ -152,6 +152,40 @@
     -fx-shape: "M0 0L4 4L8 0z";
 }
 
+/* A repeat of a date: the date itself is what can be moved */
+.chip-repeat {
+    -fx-shape: "M6 0A6 6 0 1 0 12 6L10 6A4 4 0 1 1 6 2L6 4L10 1L6 -2z";
+    -fx-background-color: -og-text-faint;
+}
+
+.entry-chip:repeat > .chip-bar {
+    -fx-opacity: 0.4;
+}
+
+/* An entry that is moved: what is left in its place, then where it goes */
+.entry-chip:away {
+    -fx-opacity: 0.35;
+}
+
+.chip-ghost {
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+/* Dropped, and not in the file yet */
+.chip-ghost:waiting {
+    -fx-opacity: 0.6;
+}
+
+.grid-notice {
+    -fx-padding: 6px 12px 7px 12px;
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text;
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
 .entry-chip:selected > .chip-background, .entry-chip:selected:deadline > .chip-background {
     -fx-opacity: 0.32;
 }

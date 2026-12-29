@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -175,6 +176,19 @@ class MonthGridRequestTest {
 
     assertEquals("One", text(model, MONDAY));
     assertEquals(1, model.rows().rows());
+  }
+
+  @Test
+  void theDescriptionOfARepeatNamesItsDate() {
+    MonthGridModel model = model("* Title\n<2026-03-02 Mon 09:00 +1d>\n", MARCH);
+
+    assertEquals(
+        List.of(
+            "Title, Monday 2 March 2026, 9:00, demo",
+            "Title, Tuesday 3 March 2026, 9:00, repeat of Monday 2 March 2026, demo"),
+        Stream.of(MONDAY, MONDAY.plusDays(1))
+            .map(day -> model.days().get(model.indexOf(day)).items().getFirst().description())
+            .toList());
   }
 
   @Test

@@ -60,6 +60,16 @@ public final class GridItem {
     return description;
   }
 
+  /** Whether the day is a repeat of the date, which is written for another day. */
+  boolean isRepeat() {
+    return reason.repeat();
+  }
+
+  /** Returns the same item as it is drawn while it is moved, with another time. */
+  GridItem at(String anotherTime) {
+    return new GridItem(rank, row, reason, tint, anotherTime, description);
+  }
+
   /** Whether a chip shows the same for both, although the entry may be another one. */
   boolean looksLike(GridItem other) {
     return other == this

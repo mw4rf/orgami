@@ -131,6 +131,8 @@ final class CalendarItems {
                 lead.stream(),
                 Stream.of(words.full(reason.day().orElseThrow())),
                 Stream.of(said),
+                reason.date().filter(_ -> reason.repeat()).stream()
+                    .map(date -> messages.text("calendar.item.repeat", words.full(date))),
                 row.tags().stream().map(TagMark::name),
                 row.category().stream())
             .flatMap(texts -> texts)

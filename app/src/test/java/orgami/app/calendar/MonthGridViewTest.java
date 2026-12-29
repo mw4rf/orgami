@@ -749,6 +749,34 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
     }
   }
 
+  /** The same signs as in the time grid: they are of the chip. */
+  @Test
+  void aRepeatIsToldFromItsDate() {
+    String text =
+        "* Choir\n<2026-03-02 Mon 09:00 +2d>\n* TODO Rent\nDEADLINE: <2026-03-03 Tue +1w>\n";
+    show(model(text, MARCH, DayOfWeek.MONDAY, MONDAY));
+    EntryChip date = chips(MONDAY).getFirst();
+    EntryChip repeat = chips(MONDAY.plusDays(2)).getFirst();
+
+    assertFalse(states(date).contains("repeat"));
+    assertNull(HeadlessFx.call(() -> date.lookup(".chip-repeat")));
+    assertTrue(states(repeat).contains("repeat"));
+    assertTrue(HeadlessFx.call(() -> repeat.lookup(".chip-repeat").isVisible()));
+    assertTrue(
+        HeadlessFx.call(
+            () -> repeat.lookup(".chip-bar").getOpacity() < date.lookup(".chip-bar").getOpacity()));
+    assertEquals(List.of("9:00", "Choir"), texts(repeat));
+    assertTrue(
+        HeadlessFx.call(repeat::getAccessibleText).contains("repeat of Monday 2 March 2026"));
+    Snapshots.save("month-repeats", scene);
+
+    // The time and the title come before the sign.
+    show(model(text, MARCH, DayOfWeek.MONDAY, MONDAY), Language.ENGLISH, 420, 600);
+    EntryChip narrow = chips(MONDAY.plusDays(2)).getFirst();
+    assertFalse(HeadlessFx.call(() -> narrow.lookup(".chip-repeat").isVisible()));
+    Snapshots.save("month-repeats-narrow", scene);
+  }
+
   @Test
   void snapshotsOfACrowdedMonth() {
     LocalDate first = LocalDate.of(2026, 2, 23);

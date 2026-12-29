@@ -30,10 +30,16 @@ import orgami.app.model.RowIntent;
  * and one for deadlines. It shows a {@link TimeGridModel}, remembers where the user is, and hands
  * what the user asks for to a {@link RowIntent.Handler}; it changes nothing by itself.
  *
+ * <p>With {@link DateChanges}, an entry can be dragged to another time or day, and its start and
+ * end apart; the date that puts it there changes when it is dropped, and it looks pending until
+ * {@link #show} is given the days of the file as it is then.
+ *
  * <p>Keys: Left and Right go from day to day, Up and Down through the entries of the day, Home and
  * End to its first and last one, with Command to the first and last day; Page Up and Down scroll;
  * Enter opens an entry, or the list of those behind a "+N"; {@code +} and {@code -} change the
- * height of the hours, {@code 0} restores it, with Command or without.
+ * height of the hours, {@code 0} restores it, with Command or without. With Alt held, the arrows
+ * move the selected entry by a step or a day, and Shift with Up and Down its end; it is dropped
+ * when Alt is released, and Escape puts it back.
  *
  * <p>The heights come from the stylesheet: {@code -og-hour-height}, {@code -og-lane-height}.
  */
@@ -68,6 +74,7 @@ public final class TimeGridView extends Control {
   private final StyleableProperty<Number> laneHeight =
       FACTORY.createStyleableNumberProperty(
           this, "laneHeight", "-og-lane-height", view -> view.laneHeight, 22);
+  private final DateGestures gestures;
   private RowIntent.Handler handler = intent -> {};
   private boolean following;
 
@@ -78,6 +85,7 @@ public final class TimeGridView extends Control {
   public TimeGridView(Messages messages, Supplier<LocalDateTime> clock) {
     this.messages = messages;
     this.clock = clock;
+    this.gestures = new DateGestures(messages);
     this.now = new ReadOnlyObjectWrapper<>(this, "now", clock.get());
     getStyleClass().add("time-grid");
     setAccessibleRole(AccessibleRole.LIST_VIEW);
@@ -101,7 +109,10 @@ public final class TimeGridView extends Control {
    * @param matches says what the entries shown so far are in the new model
    */
   public void show(TimeGridModel value, EntryMatches matches) {
-    GridCursor moved = moved(cursor.get(), value, matches);
+    GridCursor moved =
+        gestures
+            .show(value, matches, cursor.get().item())
+            .orElseGet(() -> moved(cursor.get(), value, matches));
     updateNow();
     model.set(value);
     follow(moved);
@@ -131,20 +142,12 @@ public final class TimeGridView extends Control {
   /** Finds an item on a day, one that is there for the same reason if there are several. */
   private static Optional<GridCursor> find(
       GridDay day, Predicate<EntryRow> condition, GridItem like) {
-    List<GridItem> found = items(day).filter(item -> condition.test(item.row())).toList();
+    List<GridItem> found = day.items().filter(item -> condition.test(item.row())).toList();
     return found.stream()
         .filter(item -> like != null && item.reason().kind() == like.reason().kind())
         .findFirst()
         .or(() -> found.stream().findFirst())
         .map(item -> GridCursor.on(day.date(), item));
-  }
-
-  private static Stream<GridItem> items(GridDay day) {
-    return Stream.of(
-            day.allDay().stream(),
-            day.deadlines().stream(),
-            day.timed().stream().map(occurrence -> occurrence.key()))
-        .flatMap(items -> items);
   }
 
   public ReadOnlyObjectProperty<TimeGridModel> modelProperty() {
@@ -214,6 +217,15 @@ public final class TimeGridView extends Control {
 
   public void setHandler(RowIntent.Handler handler) {
     this.handler = handler;
+  }
+
+  /** Lets the user move and resize entries; before that, nothing can be dragged. */
+  public void setDateChanges(DateChanges changes) {
+    gestures.setChanges(changes);
+  }
+
+  DateGestures gestures() {
+    return gestures;
   }
 
   void emit(RowIntent intent) {

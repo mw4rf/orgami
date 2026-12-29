@@ -19,11 +19,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Orientation;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
@@ -31,6 +33,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.SkinBase;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -45,6 +48,7 @@ import orgami.app.calendar.layout.DayPart;
 import orgami.app.calendar.layout.LayoutLimits;
 import orgami.app.calendar.layout.Overflow;
 import orgami.app.calendar.layout.Placement;
+import orgami.app.calendar.layout.TimedOccurrence;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.KeywordMark;
@@ -66,11 +70,29 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     ARRANGEMENT,
     SCROLL,
     CURSOR,
-    NOW
+    NOW,
+    /** What is moved, or what the user is told of it. */
+    GESTURE
   }
 
   /** What a node is for: an entry on one of the days. */
   private record Spot(int day, GridItem item) {}
+
+  /**
+   * A chip under the pointer. The item is what a drag holds: the node may show another one as soon
+   * as the grid scrolls.
+   *
+   * @param day the column in which it was taken
+   * @param minute the minute of that day under the pointer
+   */
+  private record Press(
+      GridItem item,
+      Place place,
+      LocalDate day,
+      DateGestures.Part part,
+      double x,
+      double y,
+      double minute) {}
 
   /** Lines of a lane, the one of "+N" included. */
   private static final int LANE_LINES = 4;
@@ -79,6 +101,18 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private static final double CHIP_GAP = 2;
   private static final double NOW_DOT = 9;
   private static final double MIN_THUMB = 32;
+
+  /** The pointer moves by so much before a press is a drag. */
+  private static final double DRAG_START = 4;
+
+  /** The height at the start and the end of a chip that resizes it. */
+  private static final double EDGE = 6;
+
+  /** The height at the top and the bottom of the hours where a drag scrolls. */
+  private static final double SCROLL_ZONE = 28;
+
+  /** Hours per second, when the pointer is at the end of that zone or beyond. */
+  private static final double SCROLL_SPEED = 8;
 
   /** Of a title in the list of what is hidden: a menu is as wide as its longest line. */
   private static final int MENU_TITLE = 60;
@@ -119,6 +153,21 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private final Pool chips;
   private final Pool laneChips;
 
+  private final DateGestures gestures;
+
+  /** The chips of what is moved, where it goes; those not needed now are hidden. */
+  private final List<EntryChip> hourGhosts = new ArrayList<>();
+
+  private final List<EntryChip> laneGhosts = new ArrayList<>();
+  private final Label notice = new Label();
+  private final AnimationTimer scroller =
+      new AnimationTimer() {
+        @Override
+        public void handle(long now) {
+          scrollAtTheEdge(now);
+        }
+      };
+
   private TimeGridModel model = TimeGridModel.EMPTY;
   private List<DayArrangement> arrangements = List.of();
   private GridGeometry geometry = new GridGeometry(0, 1, 1, 1);
@@ -150,9 +199,28 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private boolean ticking;
   private int bindings;
 
+  /** A press that may become a drag, then where the chip was taken. */
+  private Press press;
+
+  private Press grip;
+  private double pointerX;
+  private double pointerY;
+
+  /** Whether the finer steps are asked for. */
+  private boolean fine;
+
+  /** Whether a drag scrolls, and when it last did, in nanoseconds; 0 if it has not yet. */
+  private boolean scrolling;
+
+  private long scrolledAt;
+
+  /** The chip that says to a screen reader why it cannot be moved, or where it goes. */
+  private EntryChip explained;
+
   TimeGridSkin(TimeGridView view) {
     super(view);
     messages = view.messages();
+    gestures = view.gestures();
     chips = new Pool(hours);
     laneChips = new Pool(lanes);
     headings.getStyleClass().add("grid-headings");
@@ -174,7 +242,12 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     makeHours();
     scrollBar.setOrientation(Orientation.VERTICAL);
     scrollBar.setFocusTraversable(false);
-    getChildren().setAll(todayColumn, headings, lanes, lanesLine, viewport, scrollBar);
+    notice.getStyleClass().add("grid-notice");
+    notice.setWrapText(true);
+    notice.setMouseTransparent(true);
+    notice.setManaged(false);
+    notice.setVisible(false);
+    getChildren().setAll(todayColumn, headings, lanes, lanesLine, viewport, scrollBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
     registerChangeListener(view.zoomProperty(), _ -> changed(Change.ARRANGEMENT));
@@ -182,11 +255,18 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> changed(Change.SCROLL));
     registerChangeListener(view.sceneProperty(), _ -> sceneChanged());
+    registerChangeListener(gestures.noticeProperty(), _ -> changed(Change.GESTURE));
+    registerChangeListener(view.focusedProperty(), _ -> focusChanged());
+    gestures.setOnChanged(() -> changed(Change.GESTURE));
 
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(MouseEvent.MOUSE_MOVED, this::pointed);
+    view.addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
+    view.addEventHandler(MouseEvent.MOUSE_RELEASED, this::released);
     view.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
     view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
+    view.addEventHandler(KeyEvent.KEY_RELEASED, this::keyReleased);
     view.addEventHandler(KeyEvent.KEY_TYPED, this::keyTyped);
     sceneChanged();
     modelChanged();
@@ -198,6 +278,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       listened.removePreLayoutPulseListener(beforePulse);
       listened = null;
     }
+    release();
+    gestures.cancel();
+    gestures.setOnChanged(() -> {});
     super.dispose();
   }
 
@@ -319,7 +402,16 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     if (current.contains(Change.ARRANGEMENT) || current.contains(Change.NOW)) {
       placeNow();
     }
+    if (current.contains(Change.ARRANGEMENT) || current.contains(Change.GESTURE)) {
+      placeGhosts(styled);
+      placeNotice();
+    }
     markCursor();
+    explain();
+    if (current.contains(Change.GESTURE)) {
+      // What the chip of the cursor says has changed.
+      getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
+    }
   }
 
   // --- Drawing ---------------------------------------------------------------
@@ -581,6 +673,112 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
   }
 
+  /** Draws what is moved over the rest, in the whole width of its day. */
+  private void placeGhosts(boolean styled) {
+    int inHours = 0;
+    int inLanes = 0;
+    for (DateGestures.Ghost ghost : gestures.ghosts()) {
+      for (int i = 0; i < arrangements.size(); i++) {
+        LocalDate date = model.days().get(i).date();
+        double x = geometry.x(i) + CHIP_GAP + 1;
+        double chipWidth = Math.max(1, geometry.width(i) - 2 * CHIP_GAP - 1);
+        if (ghost.place() != Place.HOURS) {
+          if (ghost.slot().start().toLocalDate().equals(date)) {
+            EntryChip chip = ghost(laneGhosts, inLanes++, lanes);
+            chip.show(ghost.shown(), ghost.place(), false, false);
+            double y = laneTop(ghost.place()) + 2 + lineOf(ghost) * laneHeight;
+            place(chip, ghost, x, y, chipWidth, laneHeight - 2, styled);
+          }
+          continue;
+        }
+        Optional<DayPart<GridItem>> part =
+            DayPart.of(
+                new TimedOccurrence<>(ghost.shown(), ghost.slot().start(), ghost.slot().end()),
+                date,
+                model.hours().defaultLength());
+        if (part.isPresent()) {
+          EntryChip chip = ghost(hourGhosts, inHours++, hours);
+          chip.show(
+              ghost.shown(),
+              Place.HOURS,
+              part.get().continuesBefore(),
+              part.get().continuesAfter());
+          double y = geometry.y(part.get().start());
+          double chipHeight =
+              Math.max(Math.ceil(1.36 * em) + 5, geometry.y(part.get().end()) - y - 1);
+          y = Math.min(y, geometry.height() - chipHeight - 1);
+          place(chip, ghost, x, y + 1, chipWidth, chipHeight, styled);
+        }
+      }
+    }
+    hideFrom(hourGhosts, inHours);
+    hideFrom(laneGhosts, inLanes);
+  }
+
+  private EntryChip ghost(List<EntryChip> ghosts, int index, Pane parent) {
+    if (index == ghosts.size()) {
+      EntryChip chip = new EntryChip(messages);
+      chip.getStyleClass().add("chip-ghost");
+      chip.setMouseTransparent(true);
+      chip.setViewOrder(-0.5);
+      ghosts.add(chip);
+      parent.getChildren().add(chip);
+    }
+    return ghosts.get(index);
+  }
+
+  private void place(
+      EntryChip chip,
+      DateGestures.Ghost ghost,
+      double x,
+      double y,
+      double chipWidth,
+      double chipHeight,
+      boolean styled) {
+    chip.markWriting(ghost.writing());
+    chip.mark(cursor().item().filter(item -> item == ghost.origin()).isPresent(), -1);
+    chip.place(x, y, chipWidth, chipHeight);
+    chip.setVisible(true);
+    if (styled) {
+      chip.applyCss();
+    }
+  }
+
+  private static void hideFrom(List<EntryChip> ghosts, int used) {
+    ghosts.subList(used, ghosts.size()).forEach(chip -> chip.setVisible(false));
+  }
+
+  private double laneTop(Place place) {
+    return place == Place.ALL_DAY ? 0 : laneEnd(lines(DayArrangement::allDay));
+  }
+
+  /** What is moved in a lane stays on its line. */
+  private int lineOf(DateGestures.Ghost ghost) {
+    return arrangements.stream()
+        .flatMap(day -> day.stopOf(ghost.origin()).stream())
+        .mapToInt(Stop::at)
+        .findFirst()
+        .orElse(0);
+  }
+
+  /** At the bottom, over the hours: it takes no room from them, and nothing moves. */
+  private void placeNotice() {
+    DateGestures.Notice told = gestures.noticeProperty().get();
+    notice.setText(told.text());
+    notice.setVisible(!told.text().isEmpty());
+    if (notice.isVisible()) {
+      notice.applyCss();
+      double most = Math.max(1, Math.min(width - 2 * CHIP_GAP, 40 * em));
+      double noticeWidth = Math.min(most, Math.ceil(notice.prefWidth(-1)));
+      double noticeHeight = Math.ceil(notice.prefHeight(noticeWidth));
+      notice.resizeRelocate(
+          Math.round((width - noticeWidth) / 2),
+          Math.max(0, height - noticeHeight - 12),
+          noticeWidth,
+          noticeHeight);
+    }
+  }
+
   private double scrolled() {
     return Math.round(scrollBar.getValue());
   }
@@ -634,7 +832,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
     void mark(GridCursor cursor) {
       GridItem selected = cursor.item().orElse(null);
-      shown.forEach((spot, chip) -> chip.mark(spot.item() == selected, positions.get(spot)));
+      shown.forEach((spot, chip) -> {
+        chip.mark(spot.item() == selected, positions.get(spot));
+        chip.markAway(gestures.isAway(spot.item()));
+      });
       for (MoreMark mark : marks.subList(0, marksUsed)) {
         mark.mark(
             selected != null && mark.items().contains(selected),
@@ -729,6 +930,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     model = getSkinnable().modelProperty().get();
     // Until the next pulse, keys and clicks find no days rather than those of the last model.
     arrangements = List.of();
+    press = null;
+    if (!gestures.isHolding()) {
+      release();
+    }
     menu.hide();
     changed(Change.ARRANGEMENT);
     getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.ITEM_COUNT);
@@ -775,15 +980,17 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private void bringCursorIntoView() {
     stop()
         .filter(stop -> stop.place() == Place.HOURS)
-        .ifPresent(stop -> {
-          double from = geometry.y(stop.at());
-          double to = geometry.y(stop.to()) + 1;
-          if (from < scrolled() || to - from > viewHeight) {
-            scrollTo(from);
-          } else if (to > scrolled() + viewHeight) {
-            scrollTo(to - viewHeight);
-          }
-        });
+        .ifPresent(stop -> bringIntoView(stop.at(), stop.to()));
+  }
+
+  private void bringIntoView(double fromMinute, double toMinute) {
+    double from = geometry.y(fromMinute);
+    double to = geometry.y(toMinute) + 1;
+    if (from < scrolled() || to - from > viewHeight) {
+      scrollTo(from);
+    } else if (to > scrolled() + viewHeight) {
+      scrollTo(to - viewHeight);
+    }
   }
 
   /** Goes to an entry of a day, to the day itself above the first one. */
@@ -834,8 +1041,34 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   // --- Keyboard --------------------------------------------------------------
 
   private void keyPressed(KeyEvent event) {
-    if (arrangements.isEmpty() || event.isAltDown()) {
+    if (event.getCode() == KeyCode.ESCAPE) {
+      boolean held = press != null || gestures.isHolding();
+      release();
+      gestures.cancel();
+      if (gestures.clearNotice() || held) {
+        event.consume();
+      }
       return;
+    }
+    if (event.getCode() == KeyCode.ALT && !gestures.isHoldingWithKeys()) {
+      fine = true;
+      followPointer();
+      return;
+    }
+    if (arrangements.isEmpty()) {
+      return;
+    }
+    if (event.isAltDown()) {
+      moveByKey(event);
+      return;
+    }
+    if (gestures.isHolding()) {
+      // The pointer holds an entry, which stays selected.
+      event.consume();
+      return;
+    }
+    if (!event.getCode().isModifierKey()) {
+      gestures.clearNotice();
     }
     boolean ends = event.isShortcutDown();
     switch (event.getCode()) {
@@ -871,6 +1104,68 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     event.consume();
   }
 
+  /** Several steps are one change, which is made when Alt is released. */
+  private void moveByKey(KeyEvent event) {
+    boolean vertical = event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN;
+    boolean horizontal = event.getCode() == KeyCode.LEFT || event.getCode() == KeyCode.RIGHT;
+    Optional<Stop> stop = stop().filter(at -> !at.more());
+    if (!vertical && !horizontal
+        || horizontal && event.isShiftDown()
+        || event.isShortcutDown()
+        || event.isControlDown()
+        || event.isMetaDown()
+        || !gestures.isEnabled()
+        || stop.isEmpty()) {
+      return;
+    }
+    event.consume();
+    if (!gestures.isHoldingWithKeys()) {
+      LocalDate day = model.days().get(day()).date();
+      if (gestures.isHolding()
+          || !gestures.take(
+              stop.get().first(), stop.get().place(), day, DateGestures.Part.WHOLE, true)) {
+        return;
+      }
+    }
+    int direction = event.getCode() == KeyCode.DOWN || event.getCode() == KeyCode.RIGHT ? 1 : -1;
+    if (horizontal) {
+      gestures.stepDay(direction);
+    } else {
+      gestures.stepTime(direction, event.isShiftDown());
+      GridItem held = stop.get().first();
+      gestures.ghosts().stream()
+          .filter(ghost -> ghost.origin() == held)
+          .findFirst()
+          .ifPresent(ghost -> {
+            LocalDateTime start = ghost.slot().start();
+            int from = start.getHour() * 60 + start.getMinute();
+            long length =
+                ChronoUnit.MINUTES.between(
+                    start, ghost.slot().shownEnd(model.hours().defaultLength()));
+            bringIntoView(from, Math.min(from + length, DayPart.DAY_MINUTES));
+          });
+    }
+  }
+
+  private void keyReleased(KeyEvent event) {
+    if (event.getCode() == KeyCode.ALT) {
+      fine = false;
+      if (gestures.isHoldingWithKeys()) {
+        gestures.drop();
+      } else {
+        followPointer();
+      }
+    }
+  }
+
+  /** The release of Alt goes elsewhere now: what the keyboard holds would stay held. */
+  private void focusChanged() {
+    if (!getSkinnable().isFocused() && gestures.isHoldingWithKeys()) {
+      gestures.cancel();
+      gestures.clearNotice();
+    }
+  }
+
   private void keyTyped(KeyEvent event) {
     if (event.isShortcutDown() || event.isControlDown() || event.isMetaDown()) {
       return;
@@ -891,6 +1186,13 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private void pressed(MouseEvent event) {
     getSkinnable().requestFocus();
     menu.hide();
+    if (gestures.isHolding() && !gestures.isHoldingWithKeys()) {
+      // Another button, while an entry is dragged.
+      return;
+    }
+    gestures.cancel();
+    gestures.clearNotice();
+    press = null;
     if (event.getButton() != MouseButton.PRIMARY
         || arrangements.isEmpty()
         // The names of the hours and the scroll bar belong to no day.
@@ -903,6 +1205,15 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     MoreMark mark = ancestor(event, MoreMark.class);
     if (chip != null) {
       getSkinnable().moveTo(GridCursor.on(day, chip.item()));
+      press =
+          new Press(
+              chip.item(),
+              chip.where(),
+              day,
+              partAt(chip, event),
+              event.getX(),
+              event.getY(),
+              minuteAt(event.getY()));
     } else if (mark != null) {
       getSkinnable()
           .moveTo(new GridCursor(Optional.of(day), Optional.of(mark.items().getFirst()), true));
@@ -926,9 +1237,108 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
   }
 
+  /** The edges that resize an entry show it. */
+  private void pointed(MouseEvent event) {
+    EntryChip chip = ancestor(event, EntryChip.class);
+    boolean edge = chip != null && partAt(chip, event) != DateGestures.Part.WHOLE;
+    getSkinnable().setCursor(edge ? Cursor.V_RESIZE : null);
+  }
+
+  /** Returns what a drag from there would hold. */
+  private DateGestures.Part partAt(EntryChip chip, MouseEvent event) {
+    if (chip.where() != Place.HOURS) {
+      return DateGestures.Part.WHOLE;
+    }
+    double y = chip.sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
+    double zone = Math.min(EDGE, chip.getHeight() / 4);
+    DateGestures.Part part =
+        y < zone && !chip.continuesBefore()
+            ? DateGestures.Part.START
+            : y >= chip.getHeight() - zone && !chip.continuesAfter()
+                ? DateGestures.Part.END
+                : DateGestures.Part.WHOLE;
+    return part == DateGestures.Part.WHOLE || gestures.edges(chip.item()).contains(part)
+        ? part
+        : DateGestures.Part.WHOLE;
+  }
+
+  /** Returns the minute of the day at a height of the control, inside the hours in sight. */
+  private double minuteAt(double y) {
+    return geometry.minuteAt(Math.clamp(y - top, 0, viewHeight) + scrolled());
+  }
+
+  private void dragged(MouseEvent event) {
+    pointerX = event.getX();
+    pointerY = event.getY();
+    fine = event.isAltDown();
+    if (press != null
+        && Math.hypot(pointerX - press.x(), pointerY - press.y()) >= DRAG_START
+        && !arrangements.isEmpty()) {
+      grip = press;
+      press = null;
+      gestures.take(grip.item(), grip.place(), grip.day(), grip.part(), false);
+    }
+    followPointer();
+  }
+
+  /** Puts what the pointer holds where the pointer is now, also after the grid has scrolled. */
+  private void followPointer() {
+    if (!gestures.isHolding() || gestures.isHoldingWithKeys() || arrangements.isEmpty()) {
+      return;
+    }
+    LocalDate day = model.days().get(geometry.dayAt(pointerX)).date();
+    if (grip.place() != Place.HOURS && pointerY > top + laneHeight) {
+      // Over the hours, where a date without time has no place.
+      gestures.dragHome();
+    } else {
+      gestures.drag(day, minuteAt(pointerY) - grip.minute(), fine);
+    }
+    boolean atTheEdge = gestures.isHoldingTime() && scrollPace() != 0;
+    if (atTheEdge && !scrolling) {
+      scrolledAt = 0;
+      scroller.start();
+    } else if (!atTheEdge && scrolling) {
+      scroller.stop();
+    }
+    scrolling = atTheEdge;
+  }
+
+  /** Returns how fast a drag scrolls, from -1 at the top to 1 at the bottom. */
+  private double scrollPace() {
+    double zone = Math.min(SCROLL_ZONE, viewHeight / 4);
+    double above = top + zone - pointerY;
+    double below = pointerY - (top + viewHeight - zone);
+    return above > 0 ? -Math.min(1, above / zone) : below > 0 ? Math.min(1, below / zone) : 0;
+  }
+
+  private void scrollAtTheEdge(long now) {
+    // After a long pulse, not further than the eye can follow.
+    double seconds = scrolledAt == 0 ? 0 : Math.min((now - scrolledAt) / 1e9, 0.05);
+    scrolledAt = now;
+    scrollTo(scrollBar.getValue() + scrollPace() * SCROLL_SPEED * hourHeight * seconds);
+    followPointer();
+  }
+
+  private void released(MouseEvent event) {
+    if (event.getButton() == MouseButton.PRIMARY) {
+      release();
+      if (!gestures.isHoldingWithKeys()) {
+        gestures.drop();
+      }
+    }
+  }
+
+  /** Forgets the pointer. */
+  private void release() {
+    press = null;
+    scroller.stop();
+    scrolling = false;
+  }
+
   private void scrolled(ScrollEvent event) {
     if (event.getDeltaY() != 0 && scrollBar.isVisible()) {
       scrollTo(scrollBar.getValue() - event.getDeltaY());
+      followPointer();
       event.consume();
     }
   }
@@ -989,6 +1399,19 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     return cursor().item().isEmpty()
         ? Optional.of(dayHeadings.get(day))
         : nodeOf(new Spot(day, cursor().item().get()));
+  }
+
+  /** Has the chip of the cursor say what the notice says, or why it cannot be moved. */
+  private void explain() {
+    EntryChip chip = node().orElse(null) instanceof EntryChip shown ? shown : null;
+    if (explained != null && explained != chip) {
+      explained.setAccessibleHelp(null);
+    }
+    explained = chip;
+    if (chip != null) {
+      String told = gestures.noticeProperty().get().text();
+      chip.setAccessibleHelp(told.isEmpty() ? gestures.obstacle(chip.item()).orElse(null) : told);
+    }
   }
 
   private Optional<Node> nodeOf(Spot spot) {

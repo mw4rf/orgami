@@ -20,6 +20,9 @@ final class EntryChip extends Region {
   private static final PseudoClass DEADLINE = PseudoClass.getPseudoClass("deadline");
   private static final PseudoClass BEFORE = PseudoClass.getPseudoClass("continues-before");
   private static final PseudoClass AFTER = PseudoClass.getPseudoClass("continues-after");
+  private static final PseudoClass REPEAT = PseudoClass.getPseudoClass("repeat");
+  private static final PseudoClass AWAY = PseudoClass.getPseudoClass("away");
+  private static final PseudoClass WRITING = PseudoClass.getPseudoClass("waiting");
   private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
 
   /**
@@ -34,6 +37,7 @@ final class EntryChip extends Region {
   private static final double TOP = 2;
   private static final double GAP = 5;
   private static final double ARROW = 8;
+  private static final double SIGN = 9;
 
   private final Messages messages;
 
@@ -52,6 +56,9 @@ final class EntryChip extends Region {
   private Region arrowBefore;
 
   private Region arrowAfter;
+
+  /** Only a repeat of a date has it. */
+  private Region sign;
 
   private GridItem item;
   private DayArrangement.Place place;
@@ -117,6 +124,7 @@ final class EntryChip extends Region {
     after = continuesAfter;
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
     pseudoClassStateChanged(DONE, value.row().done());
+    pseudoClassStateChanged(REPEAT, value.isRepeat());
     pseudoClassStateChanged(BEFORE, before);
     pseudoClassStateChanged(AFTER, after);
     value.tint().apply(this);
@@ -129,6 +137,10 @@ final class EntryChip extends Region {
     }
     if (after && arrowAfter == null) {
       arrowAfter = arrow("chip-arrow-after");
+    }
+    if (value.isRepeat() && sign == null) {
+      sign = part("chip-repeat");
+      getChildren().add(sign);
     }
     setAccessibleRoleDescription(
         messages.text(
@@ -158,6 +170,28 @@ final class EntryChip extends Region {
     }
   }
 
+  /** Whether the item is drawn elsewhere, where the user has moved it. */
+  void markAway(boolean value) {
+    pseudoClassStateChanged(AWAY, value);
+  }
+
+  /** Whether the item was dropped here, and the file does not have it yet. */
+  void markWriting(boolean writing) {
+    pseudoClassStateChanged(WRITING, writing);
+  }
+
+  DayArrangement.Place where() {
+    return place;
+  }
+
+  boolean continuesBefore() {
+    return before;
+  }
+
+  boolean continuesAfter() {
+    return after;
+  }
+
   void place(double x, double y, double width, double height) {
     pseudoClassStateChanged(NARROW, Math.min(width, height) < NARROW_SIZE);
     resizeRelocate(x, y, width, height);
@@ -174,10 +208,21 @@ final class EntryChip extends Region {
     placeArrow(arrowAfter, after, height - 5);
     double top = TOP + (before ? 4 : 0);
     double bottom = height - 1 - (after ? 5 : 0);
-    double room = width - LEFT - RIGHT;
     double line = title.lineHeight();
     double metaLine = Math.max(keyword.lineHeight(), time.lineHeight());
     boolean lane = place != DayArrangement.Place.HOURS;
+    double room = width - LEFT - RIGHT;
+    if (sign != null) {
+      // Without room for it, the pale bar says it.
+      double timeRoom = timeFirst ? time.wantedWidth() : 0;
+      sign.setVisible(item.isRepeat() && room - timeRoom > SIGN + 3 * line);
+      if (sign.isVisible()) {
+        double signLine = lane ? height : Math.min(bottom - top, metaLine);
+        sign.resizeRelocate(
+            LEFT + room - SIGN, Math.round((lane ? 0 : top) + (signLine - SIGN) / 2), SIGN, SIGN);
+        room -= SIGN + GAP;
+      }
+    }
     if (lane || bottom - top < metaLine + line) {
       placeLine(lane ? 0 : top, lane ? height : Math.min(bottom - top, line), room);
     } else {

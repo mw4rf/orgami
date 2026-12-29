@@ -353,6 +353,12 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `move-new-range-past-midnight` | F07 | org-timestamp on a timestamp of the body: a range typed as 23:00+2 gives 25:00. |
 | `move-new-time-at-timestamp` | F07 | org-timestamp on a timestamp of the body without a time: a time is added. |
 | `move-new-date-habit` | F07 | org-timestamp on a timestamp with .+2d/4d -1d: a typed date loses the end of the cookies. |
+| `move-schedule-keeps-length` | F07 | A drag to another day and time with org-schedule and its prompt: a range as long as before, repeater kept, record written. |
+| `move-schedule-end` | F07 | org-schedule and its prompt give the same day and start another end: a record. |
+| `move-deadline-keeps-time` | F07 | A deadline goes to another day with org-deadline and its prompt: the time stays, record written. |
+| `move-minute-range-both` | F07 | The times of both timestamps of a date range, one after the other: each date follows its own time over midnight. |
+| `move-new-end-at-timestamp` | F07 | org-timestamp on a timestamp of the body with a time and no range: an end is added. |
+| `move-new-range-to-midnight` | F07 | org-timestamp on a timestamp of the body: a range that now passes midnight gives 24:30. |
 | `title-accents-crlf` | F08 | Accents, in a CRLF file. |
 | `title-comment` | F08 | COMMENT belongs to the title: the new title replaces it. |
 | `title-cookie-like` | F08 | A new title that starts with a priority cookie. |

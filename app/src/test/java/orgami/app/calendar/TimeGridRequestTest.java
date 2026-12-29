@@ -290,4 +290,73 @@ class TimeGridRequestTest {
         EntryColors.byCategory().of(entries.get(0)), EntryColors.byCategory().of(entries.get(1)));
     assertFalse(EntryColors.byCategory().of(entries.get(0)).styleClass().equals("tint-gray"));
   }
+
+  /**
+   * The repeats of the visible days are those of the agenda, each once, and only the day that is
+   * written is not one.
+   */
+  @Test
+  void repeatsAreThoseOfTheAgenda() {
+    var file =
+        SampleAgenda.outline(
+            Preferences.DEFAULTS,
+            "* Two\n<2026-03-03 Tue 10:00-11:00 +2d>\n"
+                + "* Week\n<2026-02-25 Wed +1w>\n"
+                + "* TODO Month\nDEADLINE: <2026-02-05 Thu 9:00 ++1m>\n"
+                + "* TODO Day\nSCHEDULED: <2026-03-05 Thu 8:00 .+1d>\n"
+                + "* Later\n<2026-03-09 Mon +1d>\n"
+                + "* Once\n<2026-03-04 Wed 12:00>\n");
+    var today = LocalDate.of(2026, 2, 1);
+    TimeGridModel model =
+        SampleGrid.model(
+            file, Preferences.DEFAULTS, MONDAY, 7, today, Filter.NONE, Language.ENGLISH);
+
+    List<String> found = new ArrayList<>();
+    List<AgendaItem> reasons = new ArrayList<>();
+    for (GridDay day : model.days()) {
+      day.items()
+          .forEach(item -> {
+            assertEquals(Optional.of(day.date()), item.reason().day());
+            reasons.add(item.reason());
+            found.add(
+                day.date().getDayOfMonth()
+                    + " "
+                    + item.row().plainTitle()
+                    + (item.isRepeat() ? " again" : ""));
+          });
+    }
+
+    assertEquals(
+        List.of(
+            "3 Two",
+            "4 Once",
+            "4 Week again",
+            "5 Day",
+            "5 Month again",
+            "5 Two again",
+            "6 Day again",
+            "7 Day again",
+            "7 Two again",
+            "8 Day again"),
+        found.stream().sorted().toList());
+    List<AgendaItem> expected =
+        WorkspaceAgenda.of(List.of(file), Preferences.DEFAULTS.agenda())
+            .items(List.of(file), MONDAY, MONDAY.plusDays(6), today)
+            .stream()
+            .filter(item -> item.kind() != AgendaItem.Kind.DEADLINE_WARNING)
+            .toList();
+    assertEquals(expected.size(), reasons.size());
+    assertTrue(reasons.containsAll(expected));
+  }
+
+  @Test
+  void theDescriptionOfARepeatNamesItsDate() {
+    TimeGridModel model = model("* Title\n<2026-03-02 Mon 09:00 +1d>\n", MONDAY, 2);
+
+    assertEquals(
+        List.of(
+            "Title, Monday 2 March 2026, 9:00, demo",
+            "Title, Tuesday 3 March 2026, 9:00, repeat of Monday 2 March 2026, demo"),
+        model.days().stream().flatMap(GridDay::items).map(GridItem::description).toList());
+  }
 }

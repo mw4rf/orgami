@@ -3,6 +3,7 @@ package orgami.app.calendar;
 import java.time.LocalDate;
 import java.util.Optional;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.write.SelectedEntry;
 
 /**
  * Where the user is in a time grid.
@@ -29,5 +30,13 @@ public record GridCursor(Optional<LocalDate> day, Optional<GridItem> item, boole
   /** Returns the selected entry, which has no chip of its own if it is behind a "+N". */
   public Optional<EntryRow> row() {
     return more ? Optional.empty() : item.map(GridItem::row);
+  }
+
+  /**
+   * Returns the selected entry for the commands that change entries. A repeat stands for its entry:
+   * to complete it is to complete the entry, whose date then goes on (plan/FIDELITY.md, F02).
+   */
+  public Optional<SelectedEntry> entry() {
+    return row().map(selected -> new SelectedEntry(selected.entry()));
   }
 }
