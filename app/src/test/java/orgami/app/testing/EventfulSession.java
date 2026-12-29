@@ -22,15 +22,18 @@ import orgami.app.write.Change;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
+import orgami.store.BackupComparison;
+import orgami.store.BackupList;
 import orgami.store.Log;
 import orgami.store.LogFile;
 import orgami.store.WritePolicy;
+import orgami.store.WriteRequest;
 
 /**
  * A session in which all that is worth a line in the log happens, on a workspace whose words are
- * looked for afterwards: changes, an undo, refusals, a conflict, a defect, a change of another
- * program, a synchronisation without git and an export that has no place to go. The log goes to a
- * file as in the application; what the console gets is kept too, at every level.
+ * looked for afterwards: changes, an undo, refusals, of backups too, a conflict, a defect, a change
+ * of another program, a synchronisation without git and an export that has no place to go. The log
+ * goes to a file as in the application; what the console gets is kept too, at every level.
  */
 public final class EventfulSession implements AutoCloseable {
   /** Of the marked workspace: in every name, title, tag, value and line of it. */
@@ -172,8 +175,10 @@ public final class EventfulSession implements AutoCloseable {
     SelectedEntry old = entry(title);
     Path file = old.path();
     String before = files.read(file);
+    WriteRequest backup = lastBackup(file);
     files.edit(file, title, title + " zqxoutside");
     expect(false, submit(Change.title(old, "zqx never")));
+    expect(false, ask(answer -> session.writer().restore(file, backup, answer)));
     TestWorkspace.await(session, state -> has(title + " zqxoutside"));
     files.write(file, before.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     session.refresh();
@@ -182,6 +187,8 @@ public final class EventfulSession implements AutoCloseable {
     policy.set((_, _) ->
         new WritePolicy.Answer.Refuse(new WritePolicy.Reason("test.held", "held by zqxperson")));
     expect(false, submit(Change.title(entry(title), "zqx never")));
+    WriteRequest held = lastBackup(file);
+    expect(false, ask(answer -> session.writer().restore(file, held, answer)));
     // As the note editor does.
     Passage passage = Passage.section(entry(title));
     expect(
@@ -251,6 +258,24 @@ public final class EventfulSession implements AutoCloseable {
     if (outcome.goesOn() != good) {
       throw new AssertionError("another outcome than expected");
     }
+  }
+
+  /** The request that restores the last backup of a file as it is now. */
+  private WriteRequest lastBackup(Path file) {
+    BackupList.Found found =
+        (BackupList.Found)
+            EventfulSession.<BackupList>ask(
+                answer -> session.writer().backups(file, answer, blocked()));
+    BackupComparison comparison =
+        EventfulSession.<BackupComparison>ask(answer ->
+            session.writer().compare(file, found.backups().getFirst(), answer, blocked()));
+    return comparison.restore().orElseThrow();
+  }
+
+  private static Consumer<Outcome.Obstacle> blocked() {
+    return why -> {
+      throw new AssertionError(why);
+    };
   }
 
   private Outcome submit(Change change) {

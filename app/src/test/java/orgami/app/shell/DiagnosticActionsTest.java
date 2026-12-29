@@ -141,13 +141,16 @@ class DiagnosticActionsTest {
         List.of(
             " set-title: EntryNotResolved NOT_FOUND",
             " set-title: ByPolicy test.held",
+            // Backups that were not restored.
+            " restore-backup: restore.changed-since",
+            " restore-backup: ByPolicy test.held",
             // A save of the note editor.
             " edit-body: ByPolicy test.held",
             " set-title: CHANGED_ON_DISK",
             " ?: java.lang.IllegalStateException")) {
       assertTrue(refusals.contains(expected), text);
     }
-    assertEquals(5, refusals.lines().filter(line -> line.startsWith("20")).count(), text);
+    assertEquals(7, refusals.lines().filter(line -> line.startsWith("20")).count(), text);
     assertTrue(text.contains(": FAILED at status: GIT_NOT_FOUND"), text);
     assertTrue(
         text.substring(text.indexOf("[log]")).contains("refused, file untouched: ByPolicy"), text);
