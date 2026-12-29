@@ -51,6 +51,10 @@ itself work.
   time since its start, changed each minute without animation, and "Clock Out". A clock
   that starts in the future, or several that run, are named as a problem, without a
   duration.
+- The status bar shows the synchronisation while `git.enabled` is set: never run, running
+  with its step, or the last result with its time or short reason. A click opens the log of
+  the last runs. After an export of the calendar it shows the number of events and the
+  file, or the reason of the failure (M7-T06, M7-T07).
 - The header is a unified title bar when the pinned JavaFX provides it as a final API
   (DEC-025); otherwise a toolbar under the system title bar.
 - The system menu bar is used on macOS, with the standard application, Edit, View and
@@ -376,7 +380,8 @@ As built (M8-T11). The behaviour tables are `MacTableTest`, `EmacsTableTest` and
 Empty workspace (first launch: choose a directory, declare keywords); loading; file
 read-only (reason); Emacs lock file present; write refused (reason, retry on fresh content);
 conflict in the editor; external change reloaded; diagnostics present; Git operation
-running or failed; no results.
+running or failed (a write asked for meanwhile is refused with the reason and can be asked
+for again; a failure says what to do); no results.
 
 ## 11. Accessibility and localisation
 
@@ -418,7 +423,8 @@ A move by keys in the time grid is written when Alt is released; Escape cancels 
 The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-done`,
 `show-week`). A shortcut needs a modifier unless it is a function key. `add-note`,
 `mark-done-stop-repeating`, `clock-in`, `clock-out`, `clock-cancel`,
-`remove-scheduled` and `remove-deadline` have no default shortcut.
+`remove-scheduled` and `remove-deadline` have no default shortcut; neither have `sync`,
+`show-sync-log` and `export-calendar`, which exist only while their preference is on.
 
 ## 13. Presence while running (DEC-033)
 

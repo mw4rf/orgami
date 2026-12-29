@@ -92,7 +92,7 @@ Replace, insert or remove the keyword of the headline.
   the command writes the key itself; the rule of F09 is about a key the user names.
 - The prefix argument -1 completes the entry and makes every repeater zero
   (`Repetition.END`, `repeat-cancel-*`).
-- 74 oracle cases (`repeat-*`). From ten `++` steps on, orgami asks before it writes. For
+- 75 oracle cases (`repeat-*`). From ten `++` steps on, orgami asks before it writes. For
   what it refuses, see "Where orgami does not follow Emacs". Refused without a case, because
   Emacs does not finish or the result cannot be shown: ending the repeaters when a plain
   active timestamp follows a repeating one; a kind twice or a range of dates on the planning
@@ -124,7 +124,10 @@ Replace the tag group at the end of the headline. With tags column 0: one space,
 positive one that they start there, always with at least one space. Widths are display
 widths: accents 1, combining marks, joiners and variation selectors 0, CJK and emoji 2, a
 tab to the next multiple of 8, and the hidden part of a link counts for nothing
-(`tags-width-*`). Changing the tags removes trailing white space; setting the same tags
+(`tags-width-*`). A keycap takes one column, a pictograph with either selector two, and a
+skin tone after a sign that takes none is a character of its own (`tags-width-keycap`,
+`tags-width-text-selector`, `tags-width-skin-tone`); emoji joined into no standard sequence
+are counted as one emoji, unlike in Emacs. Changing the tags removes trailing white space; setting the same tags
 keeps it. Empty set: remove the group and the spaces before it. Tags inherited from ancestors are not written on the entry. Tag order: as chosen by the
 user; existing order is kept when adding.
 
@@ -195,7 +198,9 @@ where it is and records nothing, on a planning line too; dragging a scheduled da
 deadline that must be logged is `SetDate`. orgami's own choices: `DateMove.To` refuses a
 whole range and cookies more than one space apart; `MoveTimestamp` refuses timestamps in
 property drawers, keyword lines and clock lines; the start of a range may move past its
-end.
+end. A timestamp with more than 16 characters after its time is refused
+(`UNUSUAL_TIMESTAMP`): Org does not find it (`move-day-long-cookies`,
+`move-hour-long-cookies`); with 16 it moves (`move-day-sixteen-characters`).
 
 In the calendar (M6-T03), a scheduled date or a deadline is changed with `SetDate` and its
 record (`move-schedule-keeps-length`, `move-schedule-end`, `move-deadline-keeps-time`). A
@@ -477,7 +482,8 @@ its line in the entry and the text the user saw; a line that changed since is re
 orgami refuses lists that Org's commands and its parser read differently, a radio list with
 a prefix or `ORDERED`, and cookies in captions, formulas and dynamic blocks (no case shows
 Emacs there). `org-checkbox-hierarchical-statistics` has no preference yet: the default of
-Org applies.
+Org applies. Emacs also moves the text after the children of an item to their column;
+orgami leaves it (`edit-list-toggle-text-after`; lead's decision, a possible small task).
 
 ## F19 — Edit body text (note editor)
 
@@ -504,6 +510,34 @@ Editor commands that transform text are edits inside the buffer, saved by F19: s
 commands, list commands, and table commands (alignment as `org-table-align`, row and
 column insertion, deletion and moves; formulas are never evaluated, DEC-034). Each is
 checked against the oracle output of the corresponding Emacs command (M8).
+
+As built, structure commands (`StructureCommands`, cases `edit-structure-*`): a command
+changes the buffer only. It is refused before F19 would refuse the save when it would change
+the file outside the buffer (a statistics cookie of the parent, for instance), change the
+level of the edited entry, let a headline leave it, or put a headline, a planning line or a
+property drawer into the text of a section. Commands use the operations where one has the
+same effect (state, promotion, move of a subtree). The final newline is left to the save,
+except where a blank last line would be lost without it. New lines end as those of the
+buffer do. With the caret in the body, `org-do-promote` and `org-do-demote` write a stray
+headline at the end; orgami does nothing, as M-left and M-right do in Emacs. Not reproduced,
+without a case: a second press of the timestamp key, which makes a range; `org-todo` on
+every headline of a selection (only the entry of the caret changes); the keyword sequence
+remembered from an earlier state; the empty line and the caret that `C-u C-c C-x d` adds;
+the fast selection of a state.
+
+List commands (`ListCommands`) follow `org-list.el`, caret included (`edit-list-*`). Enter in
+an item is `org-insert-item`, with a checkbox if the item has one; in an item without text,
+on a blank line and in a table it is a plain newline, as Emacs never ends a list by itself
+(`edit-list-return-empty`). orgami refuses what Emacs refuses, and also: a split after which
+Emacs would lose the place of the children (`edit-list-insert-box-children-shift`), a move
+that would make a headline of a body line (`edit-list-outdent-tree-stars`), timer lists, and
+lists with `[x]` (except for the toggle).
+
+Table commands (`TableEditor`, cases `edit-table-*`). Formulas are neither computed nor
+changed: with a `#+TBLFM:` line below the table, inserting, deleting or moving a row or a
+column is refused, and so is Enter where it would add a row above others; alignment, the
+other moves of the caret, a new last row by Tab or Enter, and inserting, deleting or
+crossing a rule are not.
 
 ## F20 — Delete a subtree · `org-cut-subtree`
 
@@ -577,6 +611,30 @@ and the expected files of every case of the table).
 | `clock-out-before-start` | Writes a negative duration that is also wrong (`=> -2:55` for 65 minutes) | Refuses |
 | `demote-subtree-empty-headline` | Demotes correctly, then signals an error | Demotes without error |
 | `todo-done-lower-case-planning` | `org-todo` does not see a planning line whose words are not in capitals: `CLOSED:` goes on a second planning line above it, and the lower-case line becomes body text | Refuses the change of state (`UNUSUAL_PLANNING_LINE`): the user puts the line in capitals first (diagnostic `planning-letter-case`). Reopening, which leaves the lower-case `closed:` as Emacs does, is replayed byte for byte (`todo-reopen-lower-case-closed`) |
+| `move-new-date-long-cookies` | More than 16 characters after the time: does not find the timestamp, and writes the new one inside the old one | Refuses (`UNUSUAL_TIMESTAMP`) |
+| `repeat-lone-block-line` | Moves a repeater on a line that opens a block which nothing closes | Refuses (`TIMESTAMP_NOT_MOVABLE`): that line stays as it is |
+| `capture-datetree-tab-after-keyword`, `datetree-create-tab-after-keyword`, `archive-location-heading-tab-after-keyword` | Removes the blanks at the end of the line above the new heading: a headline whose title is `TODO` and a tab becomes a task | Refuses (`HEADLINE_READ_DIFFERENTLY`) |
+| `edit-structure-toggle-text-in-block`, `edit-structure-toggle-item-in-block`, `edit-structure-toggle-planning` | Puts stars before a line inside a block, which cuts the block, or before the planning line | Refuses (`CUTS_STRUCTURE`) |
+| `edit-structure-toggle-region-items-line-start` | A selection that ends at the start of another item of the list: writes an empty headline and puts the text of that item on a line of its own | Refuses (`UNUSUAL_ITEM`) |
+| `edit-structure-toggle-region-items-body`, `edit-structure-toggle-region-items-two-lists` | Takes the indentation from the text below an item; makes the second list a child of the first one's last item | Refuses (`UNUSUAL_ITEM`): not reproduced |
+| `edit-structure-toggle-item-markup`, `edit-structure-toggle-item-text-timestamp`, `edit-structure-toggle-item-text-diary` | Doubles the blank after a timestamp in the item | Refuses (`ITEM_TEXT_REWRITTEN`) |
+| `edit-structure-toggle-item-text-dateonly`, `edit-structure-toggle-item-text-call`, `edit-structure-toggle-item-text-macrospaces` | Adds the day name to a timestamp; drops the empty brackets of a call; drops blanks in the arguments of a macro | Refuses (`ITEM_TEXT_REWRITTEN`) |
+| `edit-structure-toggle-item-text-snippet` | Loses an export snippet | Refuses (`ITEM_TEXT_REWRITTEN`) |
+| `edit-structure-promote-region-top-level` | Promotes the headlines before the one of the first level, then fails | Refuses before writing (`FIRST_LEVEL`) |
+| `edit-structure-move-paragraph-up-over-planning`, `edit-structure-move-paragraph-up-over-properties` | Moves a paragraph above the planning line or the property drawer, which then no longer belong to the entry | Refuses (`NO_ELEMENT_TO_PASS`) |
+| `edit-structure-drawer-region-mid-line` | A selection that ends inside a line: cuts the line there | Refuses (`PART_OF_LINE`) |
+| `edit-structure-drawer-region-indented`, `edit-structure-drawer-region-after-indented`, `edit-structure-drawer-region-adapt-indentation` | Indents the two lines of the drawer as the text around it | Refuses (`INDENTED_DRAWER`): not reproduced |
+| `edit-structure-drawer-region-indented-first` | Takes the indentation from the first line only | Refuses (`INDENTED_DRAWER`) |
+| `edit-list-insert-box-children-shift` | M-S-RET, or M-RET behind tabs, splits an item whose children must then move, and loses their place | Refuses (`CHILDREN_MISPLACED`) |
+| `edit-table-next-formula-cell`, `edit-table-next-marked-row` | Computes the formula of a cell, or of a row marked `#` | Moves only (DEC-034) |
+| `edit-table-next-row-formulas-before-rule`, `edit-table-next-row-formulas-on-rule` | Enter adds a row above others and shifts the references of `#+TBLFM:` | Refuses (`TABLE_WITH_FORMULAS`); a new last row is allowed, as Emacs shifts nothing |
+| `edit-table-insert-row-formulas`, `edit-table-delete-row-formulas`, `edit-table-delete-row-formulas-reference`, `edit-table-move-row-up-formulas`, `edit-table-move-row-down-formulas`, `edit-table-insert-column-formulas`, `edit-table-delete-column-formulas`, `edit-table-move-column-left-formulas`, `edit-table-move-column-right-formulas`, `edit-table-rule-and-move-formulas-last` | Changes the table, and the references where needed | Refuses (`TABLE_WITH_FORMULAS`) |
+| `edit-table-insert-rule-no-final-newline`, `edit-table-rule-and-move-no-final-newline` | Writes the rule at the end of the last row | Writes the rule on a line of its own |
+| `edit-table-insert-column-unclosed`, `edit-table-delete-column-empty-cell`, `edit-table-delete-column-unclosed-row`, `edit-table-move-column-left-unclosed-row`, `edit-table-move-column-right-empty-cell`, `edit-table-move-column-right-short-row` | Leaves out rows that are short, unclosed or have a cell without a space; their cells end up in other columns | Aligns first, as the cases `*-aligned-first` show |
+| `edit-table-delete-column-unclosed-end` | Deletes the column before the one of the caret | Refuses (`NOT_IN_A_CELL`) |
+| `edit-table-align-rule-text` | Loses the text of a line that starts with a bar and a hyphen | Refuses (`TEXT_IN_RULE`) |
+| `edit-table-align-mixed-endings` | Takes the carriage return for a cell | Keeps it as a part of the line ending |
+| `edit-table-align-link-across`, `edit-table-align-link-lines`, `edit-table-align-marks-first`, `edit-table-align-marks-script`, `edit-table-align-unassigned` | Aligns by the width drawn | Refuses (`UNKNOWN_WIDTH`) |
 
 orgami's own refusals where no case shows Emacs (M4-T02; each is a refusal, nothing is
 written): a tab before the keyword; a planning line that is irregular (free text it cannot
@@ -589,7 +647,9 @@ drawers are indented as Emacs does, with tabs of 8 columns and then spaces (F05)
 the records of a logbook. From M4-T07 and the operation fuzzing: a record on a line that
 holds a carriage return alone; a note with half of a character; a timestamp or a cookie to
 change on a line that opens or closes a block alone; a change that would leave a carriage
-return next to the newline; an indentation that would give the text another structure. New lines in a file with mixed line
+return next to the newline; an indentation that would give the text another structure; a new
+heading below a headline that ends in a carriage return and blanks, in a file with mixed
+line endings. New lines in a file with mixed line
 endings get `\n`. `* TODO` without a title becomes `* DONE ` with its trailing space, as Org's
 source has it. From M4-T09: a change of indentation that would take other characters than
 blanks from a logbook line, move a carriage return of its line, or leave a property that is

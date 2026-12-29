@@ -26,6 +26,9 @@ here is not done.
   of every module (`/demo/demo.org`, `/synthetic/<name>.org`). The demo file is anonymised: names, places,
   identifiers, links and dates were replaced or shifted; the syntax is untouched.
 - Other fixtures are synthetic and small, one construct per file, named after the construct.
+- `fixtures/second-sample/` is an invented lending library of tools: preferences and a
+  workspace unrelated to the demo file, for the scenarios that must work under any
+  configuration (M7-T11).
 - No file from a user's real directory is ever added. `./og check` fails if an Org file
   (`.org`, `.org_archive`, any letter case, or an Emacs backup or auto-save of one) exists
   outside `plan/examples/`, `fixtures/` and `oracle/cases/`, tracked by git or not. Skipped:
@@ -159,6 +162,15 @@ Known limits: a forbidden member called through a subclass, what a child process
 code writes, and a property name built by concatenation are not seen. In `org-core`, a
 `null` locale and the default time zone read by `DateFormat` and `SimpleDateFormat` are not
 seen either.
+
+**Generality** (DEC-026, M7-T11). `GeneralityTest` of `checks` reads the names of
+`plan/examples` and of `fixtures/second-sample` with orgami's own readers and looks for
+them, as whole words, in every file and file path below `*/src/main`. A finding names the
+file, the line, the kind and the rank of the name; a name of `demo.org` is never shown. A
+word that is Org's, orgami's or common has a line with its reason in
+`GeneralityTest.ALLOWED`; a line that nothing needs fails the test. Not seen: names of one
+character, names inside a compound identifier, names built at run time or broken over two
+lines.
 
 Open points:
 

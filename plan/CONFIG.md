@@ -378,6 +378,9 @@ histories are joined is the user's own configuration of git (`pull.rebase`, `pul
 the pending point of DEC-036. `ical.output` is created, or replaced when it is a file that
 orgami made (it starts with orgami's mark); any other file there is left alone and the
 export is refused, as is the name of an Org file or of a file of the workspace.
+`git.repository` and `ical.output` are whole paths (`/…` or `~/…`); the command refuses
+another one. With `safety.dry_run`, Sync and Export Calendar are refused. The calendar is
+written only by its command.
 
 The file is read again when it changes. `language` and `[shortcuts]` apply at the next
 start, and the status bar says so; the rest applies at once (M5-T02).

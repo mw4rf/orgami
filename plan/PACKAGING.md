@@ -89,9 +89,12 @@ Rules:
    (`--aot-training <directory>`), which loads `examples/demo.org`, shows each main view once
    (list, week, month, inspector, editor), performs one dry-run operation, and exits. It
    writes nothing outside a temporary directory. As built (M9-T02): the build prepares
-   `data/preferences.toml` and `workspace/` in the directory (the demonstration file and a
-   file with dates around today); data, workspace and home are resolved from this directory
-   only; a directory that lacks them is refused. `./og check` makes the same run on the
+   `data/preferences.toml` and `home/org/` in the directory (the demonstration file and a
+   file with dates around today). The preferences name the folder `~/org`, and `~` is
+   `<directory>/home`; data, workspace and home are resolved from this directory only
+   (`AotTraining.Area.environment()`), the run fails if any other folder is open, and a
+   directory that lacks them is refused. The JVM of the packaged run gets a home that does
+   not exist. `./og check` makes the same run on the
    headless platform and fails if the Org files change or if anything is written elsewhere.
 3. The training run uses the same JVM options as the launcher (heap, garbage collector).
    It goes through the native launcher with `-XX:AOTCacheOutput` in `JAVA_TOOL_OPTIONS`; the

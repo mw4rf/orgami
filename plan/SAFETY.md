@@ -218,6 +218,9 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 - **Reload.** When a fingerprint changes, the file is reparsed and views update. Selection
   and scroll position are restored through entry references.
 - Recommended Emacs setting, stated in the user documentation: `global-auto-revert-mode`.
+- **Synchronisation.** While a synchronisation runs, `Writer` refuses every write, the
+  calendar export included. Git starts once the last write has ended; writes are let through
+  again after the files have been read again (M7-T06).
 
 ## 8. Backups, journal, undo, recovery
 
@@ -327,4 +330,8 @@ titles).
 - The fault-injection suite covers every step of §3.
 - `./og corpus` on the owner's real directory reports zero round-trip differences, zero
   tiling errors, and the diagnostics the owner expects. Only counts and positions are shown.
-- A dry-run mode exists: any operation can display its diff without writing.
+- A dry-run mode exists: any operation can display its diff without writing. From the command
+  line `./og apply` is a dry run unless `--write` is given: same plan, gate and policy, and no
+  journal, backup or file is created. `--write` uses the coordinator, with a journal and
+  backups in a directory that is named explicitly and is outside the Org files.
+  `safety.dry_run = true` forbids it.
