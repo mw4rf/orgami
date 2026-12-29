@@ -67,11 +67,26 @@ public final class WriteCoordinator {
     private UndoRefusals() {}
   }
 
+  /** Keys of {@link Operation.Outcome.Refused} for the restoration of a backup. */
+  public static final class RestoreRefusals {
+    /** The file is not the one that the backup was compared with. */
+    public static final String CHANGED_SINCE = "restore.changed-since";
+
+    /** The backup is not there, or no longer. */
+    public static final String BACKUP_GONE = "restore.backup-gone";
+
+    /** The backup cannot be read, or does not hold what was stored. */
+    public static final String BACKUP_UNREADABLE = "restore.backup-unreadable";
+
+    private RestoreRefusals() {}
+  }
+
   /** The key of the refusal to create a file whose text does not end with a newline. */
   public static final String NO_FINAL_NEWLINE = "create.no-final-newline";
 
   private static final Log LOG = Log.of(WriteCoordinator.class);
   private static final String UNDO = "undo";
+  private static final String RESTORE = "restore-backup";
   private static final Duration MAINTENANCE = Duration.ofDays(1);
 
   private final Workspace workspace;
@@ -101,6 +116,7 @@ public final class WriteCoordinator {
   private BackupVault vault;
   private Journal journal;
   private Transactions transactions;
+  private Backups backups;
   private Instant maintained = Instant.MIN;
 
   WriteCoordinator(
@@ -198,6 +214,26 @@ public final class WriteCoordinator {
    */
   public CompletableFuture<PairResult> undoPair(UndoToken first, UndoToken second) {
     return submitPair(undoing(second), undoing(first));
+  }
+
+  /** Lists what the application keeps of a file: what it held before each of the writes. */
+  public CompletableFuture<BackupList> backups(Path file) {
+    return submit(() -> listBackups(file), BackupList.Unavailable::new);
+  }
+
+  /** Says what a backup would change in its file, without writing anything. */
+  public CompletableFuture<BackupComparison> compare(Path file, StoredBackup backup) {
+    return submit(
+        () -> comparison(file, backup),
+        reason -> new BackupComparison(new Preview.Refused(List.of(reason)), Optional.empty()));
+  }
+
+  /**
+   * Says what a write changed. Empty if the journal does not have it, or no longer, or cannot be
+   * read.
+   */
+  public CompletableFuture<Optional<WriteDetails>> details(UndoToken write) {
+    return submit(() -> detailsOf(write), reason -> Optional.empty());
   }
 
   /**
@@ -348,6 +384,7 @@ public final class WriteCoordinator {
     vault = BackupVault.open(directory, clock);
     journal = Journal.open(directory, clock);
     transactions = new Transactions(workspace, evaluator, directory, vault, journal);
+    backups = new Backups(ops, vault, journal);
     Recovery.Report report = Recovery.run(ops, vault, journal, directoriesOfFiles());
     List<String> problems = new ArrayList<>(report.failures());
     List<StartUp.HalfPair> halfPairs = List.of();
@@ -518,7 +555,68 @@ public final class WriteCoordinator {
     }
   }
 
+  private BackupList listBackups(Path file) {
+    if (backups == null) {
+      return new BackupList.Unavailable(obstacle.orElseThrow());
+    }
+    try {
+      return new BackupList.Found(backups.list(transactions.realPath(file)));
+    } catch (FileOpsException e) {
+      return new BackupList.Unavailable(
+          new Refusal.WorkspaceReadOnly(Refusal.Part.BACKUPS, e.getMessage()));
+    }
+  }
+
+  private BackupComparison comparison(Path file, StoredBackup backup) {
+    if (backups == null) {
+      return new BackupComparison(
+          new Preview.Refused(List.of(obstacle.orElseThrow())), Optional.empty());
+    }
+    List<Fingerprint> seen = new ArrayList<>();
+    Preview preview =
+        dryRun.of(
+            restoring(
+                file,
+                base -> {
+                  base.text().fingerprint().ifPresent(seen::add);
+                  return restore(base, backup, Optional.empty());
+                }));
+    boolean possible =
+        preview instanceof Preview.Change(_, GateVerdict verdict, _)
+            && verdict instanceof GateVerdict.Passed;
+    return new BackupComparison(
+        preview,
+        possible
+            ? Optional.of(
+                restoring(file, base -> restore(base, backup, Optional.of(seen.getFirst()))))
+            : Optional.empty());
+  }
+
+  private Optional<WriteDetails> detailsOf(UndoToken write) {
+    if (backups == null) {
+      return Optional.empty();
+    }
+    try {
+      return backups.details(write.transaction());
+    } catch (FileOpsException e) {
+      return Optional.empty();
+    }
+  }
+
   // Operations of the store itself.
+
+  private static WriteRequest restoring(Path file, Operation operation) {
+    // There are backups of an archive only where the archive operation wrote it.
+    return new WriteRequest(RESTORE, file, new WriteTarget.WholeFile(true), operation, false);
+  }
+
+  private Outcome restore(Operation.Base base, StoredBackup backup, Optional<Fingerprint> seen) {
+    try {
+      return backups.restore(base, transactions.realPath(base.file()), backup, seen);
+    } catch (FileOpsException e) {
+      return new Outcome.Refused(RestoreRefusals.BACKUP_GONE);
+    }
+  }
 
   private static Outcome creation(Operation.Base base, String text) {
     if (!text.isEmpty() && !text.endsWith("\n")) {

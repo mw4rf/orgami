@@ -139,6 +139,14 @@ class LogTest {
     desk.write(WriteRequest.wholeFile("defect", FILE, throwing()));
     desk.write(WriteRequest.wholeFile("no", FILE, base -> new Outcome.Refused("not.here")));
     desk.write(WriteRequest.wholeFile("nothing", FILE, base -> new Outcome.NoChange()));
+    StoredBackup first =
+        assertInstanceOf(BackupList.Found.class, desk.coordinator.backups(FILE).join())
+            .backups()
+            .getLast();
+    WriteRequest restore = desk.coordinator.compare(FILE, first).join().restore().orElseThrow();
+    desk.write(restore);
+    desk.write(restore);
+    desk.coordinator.details(locked.undo()).join();
     Desk strict =
         new Desk(
             ops,
@@ -165,6 +173,8 @@ class LogTest {
             "defect: refused, file untouched: java.lang.IllegalStateException",
             "not.here",
             "nothing: no change",
+            "restore-backup: written",
+            "restore.changed-since",
             "ByPolicy emacs.locked",
             "replaced, not confirmed at FLUSH",
             "an earlier write has no conclusion",
