@@ -198,8 +198,11 @@ form 2.
 
 A file is read-only, with the reason displayed, when: it is not valid UTF-8; S1 fails; it is
 larger than the configured limit; it lives outside the configured directories; it is an
-archive file (written only by the archive operation, DEC-029); the file system refuses writes; its fingerprint
-cannot be computed. A workspace is read-only when the journal or the vault cannot be written:
+archive file (written only by the archive operation, DEC-029); the file system refuses writes
+to it or to its directory; its fingerprint cannot be computed; its only line ends are lone
+carriage returns (V-08); its syntax settings cannot be computed. Every reason that applies
+is kept, not only the first. Writable content exists as a type (`OrgText`) that only strict
+decoding followed by the S1 check can build (M3-T02). A workspace is read-only when the journal or the vault cannot be written:
 no backup, no write.
 
 ## 10. What the code must never do

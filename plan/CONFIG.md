@@ -26,6 +26,9 @@ roots = ["~/org"]                   # directories scanned recursively
 include = ["**/*.org"]
 exclude = ["**/.*"]
 archives = ["**/*.org_archive"]     # loaded read-only (DEC-029)
+                                    # patterns are globs relative to a root; `**/` also matches
+                                    # no directory; an excluded directory is not entered;
+                                    # exclude wins over include and archives
 max_file_size_kb = 4096             # larger files are read-only
 
 [[workspace.area]]                  # optional grouping in the sidebar
