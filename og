@@ -25,7 +25,8 @@ Usage: ./og <command>
   package dmg [-Pname=value...]
                    the app image and its installer; signed and notarised only on request
   package measure [runs]
-                   startup times of the last app image (default: 10 runs per condition)
+                   startup times and memory of the last app image (default: 10 runs per
+                   condition); opens many windows, on generated files only
   dist             macOS application in dist/, replaced at each run
   corpus <dir> [--keywords 'A,B|C,D'] [--preferences <file.toml>] [--today YYYY-MM-DD]
                    read-only report on a directory of Org files: integrity, and what the engine

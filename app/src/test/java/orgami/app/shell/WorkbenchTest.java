@@ -134,6 +134,16 @@ class WorkbenchTest {
     awaitReady();
   }
 
+  @Test
+  void theStylesheetOfTheUserIsFoundBelowTheHomeOfTheSession() {
+    Path own =
+        files.write(files.home().resolve("own.css"), ".root { }".getBytes(StandardCharsets.UTF_8));
+    files.preferences("[ui]\nuser_stylesheet = \"~/own.css\"\n");
+    show(Language.ENGLISH, 1000, 760);
+    HeadlessFx.waitUntil(
+        "stylesheet", () -> scene.getStylesheets().getLast().equals(own.toUri().toString()));
+  }
+
   private void awaitReady() {
     TestWorkspace.await(session, state -> state.phase() instanceof Ready);
     awaitSidebar();

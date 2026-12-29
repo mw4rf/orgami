@@ -25,7 +25,7 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache |
 | `./og package link` | build that image without its AOT cache and check it without starting anything |
 | `./og package dmg` | build that image, then its installer `app/build/package/orgami-<version>.dmg` |
-| `./og package measure [runs]` | startup times of that image and of the plain JVM, 10 runs per condition by default |
+| `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory, of that image and of the plain JVM, 10 runs per condition by default |
 | `./og dist` | build the application and put it in `dist/orgami.app`, ready for a double click; a new run replaces it |
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
@@ -35,6 +35,7 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | Option | Effect |
 |---|---|
 | `--smoke` | show the window, print one line about the first rendered frame, exit (0 on success) |
+| `--smoke --area <directory>` | the run that `./og package measure` makes: open the workspace of the directory, print one line about the first rendered frame and one about the loaded workspace (counts and times, never content), exit once the standard input ends. Everything is read and written in the directory, which the build prepares |
 | `--aot-training <directory>` | the run that `./og package` makes to train the AOT cache: show each main view once, rehearse one change, exit. Everything is read and written in the directory, which the build prepares |
 | `--stage=extended` | header bar in the title bar (default; standard title bar where unsupported) |
 | `--stage=decorated` | standard title bar |
@@ -63,7 +64,10 @@ uses the network.
 
 For representative figures from `./og package measure`, keep the display on and the machine idle.
 The output says whether the display was active. Each run is a new process; the files are already in
-the file cache.
+the file cache. With 10 runs the command opens a window 66 times, for some eight minutes, on two
+workspaces that the build makes under `app/build/measure`: a generated one of 200 files and
+200,000 lines, and a small sample.
+It never opens your files or your preferences. Its table is in the form of `plan/PACKAGING.md` §4.
 
 ## Pre-push hook
 

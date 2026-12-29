@@ -123,6 +123,25 @@ class PreferencesWindowTest {
     return PreferencePath.of(keys.split("\\."));
   }
 
+  @Test
+  void hasTheStylesheetOfTheUserBelowTheHomeOfTheSession() {
+    Path own =
+        files.write(files.home().resolve("own.css"), ".root { }".getBytes(StandardCharsets.UTF_8));
+    Path other =
+        files.write(files.home().resolve("two.css"), ".root { }".getBytes(StandardCharsets.UTF_8));
+    files.preferences("[ui]\nuser_stylesheet = \"~/own.css\"\n");
+    show();
+    assertEquals(own.toUri().toString(), lastStylesheet());
+
+    files.preferences("[ui]\nuser_stylesheet = \"~/two.css\"\n");
+    TestWorkspace.refresh(session);
+    assertEquals(other.toUri().toString(), lastStylesheet());
+  }
+
+  private String lastStylesheet() {
+    return HeadlessFx.call(() -> scene.getStylesheets().getLast());
+  }
+
   // --- Acting as a user ------------------------------------------------------
 
   /** Writes a text in a field and leaves the field. */

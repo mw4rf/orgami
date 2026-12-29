@@ -76,6 +76,15 @@ public record Environment(
     Objects.requireNonNull(git);
   }
 
+  /** Returns a path of the preferences, where a leading {@code ~} stands for the home directory. */
+  Path expanded(String written) {
+    Path path =
+        written.equals("~")
+            ? home
+            : written.startsWith("~/") ? home.resolve(written.substring(2)) : Path.of(written);
+    return path.normalize();
+  }
+
   /** Returns the environment of the application. */
   public static Environment of(Path dataDirectory, Path home, Optional<Path> workspace) {
     return new Environment(

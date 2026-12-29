@@ -51,14 +51,14 @@ final class AotTraining {
   private static final javafx.util.Duration LOOK = javafx.util.Duration.millis(50);
 
   /**
-   * The directory of the run, prepared by the build: {@code data} with the preferences, {@code
-   * home} in place of the home directory of the user, with the Org files in {@code home/org}. The
-   * preferences name that folder {@code ~/org}, and the run fails if anything else is opened.
+   * The directory of a run, prepared by the build: {@code data} with the preferences, {@code home}
+   * in place of the home directory of the user, with the Org files in {@code home/org}. The
+   * preferences name that folder {@code ~/org}, and the run fails if anything else is opened. Also
+   * for the runs of ./og package measure, see {@link SmokeCheck#reportLoading}.
    */
   record Area(Path directory) {
     /**
-     * Checks a directory. One that was not made for a training run is refused, as files are written
-     * in it.
+     * Checks a directory. One that was not made for a run is refused, as files are written in it.
      *
      * @throws IllegalArgumentException if something is missing
      */
@@ -67,7 +67,7 @@ final class AotTraining {
       if (!Files.isDirectory(area.workspace())
           || !Files.isRegularFile(area.data().resolve("preferences.toml"))) {
         throw new IllegalArgumentException(
-            "Not the directory of a training run, which has home/org/ and data/preferences.toml: "
+            "Not the directory of a run, which has home/org/ and data/preferences.toml: "
                 + area.directory());
       }
       return area;

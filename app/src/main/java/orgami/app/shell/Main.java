@@ -51,32 +51,30 @@ public final class Main {
       System.exit(2);
       return;
     }
-    boolean checkSession = options.smoke() && path("orgami.data").isPresent();
+    // Neither run has a place outside its area.
+    Optional<AotTraining.Area> area;
+    try {
+      area = options.training().or(options::area).map(AotTraining.Area::of);
+    } catch (IllegalArgumentException e) {
+      System.err.println(e.getMessage());
+      System.exit(2);
+      return;
+    }
+    boolean checkSession = options.smoke() && area.isEmpty() && path("orgami.data").isPresent();
     if (checkSession && !SmokeCheck.isHeadless(System.getProperty("glass.platform"))) {
       // This check opens files and would take the screen of whoever runs the build.
       System.err.println("smoke: with orgami.data, -Dglass.platform=headless is required");
       System.exit(1);
       return;
     }
-    if (options.smoke()) {
-      SmokeCheck.startWatchdog(checkSession);
-    }
-    Optional<AotTraining.Area> training;
-    try {
-      training = options.training().map(AotTraining.Area::of);
-    } catch (IllegalArgumentException e) {
-      System.err.println(e.getMessage());
-      System.exit(2);
-      return;
-    }
-    if (training.isPresent()) {
-      SmokeCheck.startWatchdog(true);
+    if (options.smoke() || area.isPresent()) {
+      SmokeCheck.startWatchdog(checkSession || area.isPresent());
     }
     try {
       // The preferences are read while JavaFX starts.
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
       Optional<Opening> opening =
-          training.isPresent() ? Optional.of(open(training.get().environment())) : opening(options);
+          area.isPresent() ? Optional.of(open(area.get().environment())) : opening(options);
       opening.ifPresent(opened -> opened.session().start(toolkit));
       Platform.startup(() -> {
         start(options, opening);
@@ -174,7 +172,9 @@ public final class Main {
           new MainWindow(
               options.stageStyle(),
               SystemMenu.current(),
-              preferences.ui(),
+              opening
+                  .map(opened -> opened.session().appearance(preferences))
+                  .orElse(preferences.ui()),
               messages,
               new Commands(messages, preferences.shortcuts()),
               opening
@@ -187,7 +187,19 @@ public final class Main {
               new Workbench(window, opened.session(), background, messages, FolderChooser.SYSTEM));
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {
-        if (workbench.isPresent()) {
+        if (options.area().isPresent()) {
+          SmokeCheck.reportLoading(
+              window.stage(),
+              opening.orElseThrow().session(),
+              workbench.orElseThrow(),
+              AotTraining.Area.of(options.area().get()).workspace(),
+              System.out,
+              SmokeCheck::exitAtEndOfInput,
+              problem -> {
+                System.err.println("smoke: " + problem);
+                System.exit(1);
+              });
+        } else if (workbench.isPresent()) {
           SmokeCheck.reportFirstPage(
               window.stage(),
               opening.get().session(),

@@ -44,6 +44,7 @@ import orgami.engine.ical.CalendarFile;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -257,6 +258,22 @@ public final class Session implements AutoCloseable {
     return state.getReadOnlyProperty();
   }
 
+  /**
+   * Returns the section {@code ui} of preferences for the windows, which know no home directory:
+   * with the path of the stylesheet that it means.
+   */
+  public InterfacePreferences appearance(Preferences preferences) {
+    InterfacePreferences ui = preferences.ui();
+    return new InterfacePreferences(
+        ui.theme(),
+        ui.userStylesheet().map(written -> environment.expanded(written).toString()),
+        ui.language(),
+        ui.density(),
+        ui.fontScale(),
+        ui.menuBarItem(),
+        ui.globalCaptureShortcut());
+  }
+
   /** What writes the Org files. */
   public Writer writer() {
     return writer;
@@ -284,7 +301,7 @@ public final class Session implements AutoCloseable {
         synchronisation.refuse(SyncRecord.Reason.DRY_RUN);
         return;
       }
-      Path repository = expanded(opened.preferences.git().repository());
+      Path repository = environment.expanded(opened.preferences.git().repository());
       if (!repository.isAbsolute()) {
         synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
       } else {
@@ -523,7 +540,7 @@ public final class Session implements AutoCloseable {
     if (environment.workspace().isPresent()) {
       openFolders(named.get(), known);
     } else if (loaded.roots().isPresent()) {
-      openFolders(loaded.roots().get().stream().map(this::expanded).toList(), known);
+      openFolders(loaded.roots().get().stream().map(environment::expanded).toList(), known);
     } else if (named.isPresent()) {
       openFolders(named.get(), known);
     } else {
@@ -684,7 +701,8 @@ public final class Session implements AutoCloseable {
         environment
             .workspace()
             .map(List::of)
-            .or(() -> loaded.roots().map(named -> named.stream().map(this::expanded).toList()))
+            .or(() ->
+                loaded.roots().map(named -> named.stream().map(environment::expanded).toList()))
             .orElse(opened.roots);
     if (result.hasErrors()
         || opened.writes
@@ -878,7 +896,7 @@ public final class Session implements AutoCloseable {
       end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.DRY_RUN));
       return;
     }
-    Path file = expanded(preferences.ical().output());
+    Path file = environment.expanded(preferences.ical().output());
     if (!file.isAbsolute() || file.getFileName() == null) {
       end.accept(new CalendarOutcome.NotStarted(CalendarOutcome.Reason.INCOMPLETE_PATH));
       return;
@@ -1067,17 +1085,6 @@ public final class Session implements AutoCloseable {
         publish(latest.with(today));
       }
     }
-  }
-
-  /** Returns a folder of the preferences as a path; the reader accepts no relative one. */
-  private Path expanded(String written) {
-    Path path =
-        written.equals("~")
-            ? environment.home()
-            : written.startsWith("~/")
-                ? environment.home().resolve(written.substring(2))
-                : Path.of(written);
-    return path.normalize();
   }
 
   /** The only way of a state to the interface; in order, as there is one thread. */

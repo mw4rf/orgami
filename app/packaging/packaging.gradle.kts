@@ -2,7 +2,7 @@
 // ./og package, ./og package link and ./og dist. The application is started only by appImage (the AOT
 // training run), packageApp, dist and measureStartup; packageLink depends on none of them, because
 // agents run it (AGENTS.md §2, rule 8). macOS only; `check` runs none of it except the tasks check...,
-// which test the plain code on small directories. Everything is written under app/build/package, and
+// which test the plain code on small directories, and make the runs of measureStartup off the screen. Everything is written under app/build/package, and
 // ./og dist also writes dist/orgami.app.
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -1027,23 +1027,142 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
     }
 }
 
-tasks.named("check") { dependsOn(checkBundleReplacement, checkPackagingRules) }
+// What ./og package measure opens: a generated workspace of the size in the budget of
+// plan/ARCHITECTURE.md §8, and the small one of the training run, both under the preferences of that.
+val benchWorkspace = ":org-core:benchWorkspace"
+val benchFiles = project(":org-core").layout.buildDirectory.dir("bench-workspace")
+val measureInputs = listOf(benchWorkspace, "trainingInput")
+val measureScript = file("packaging/measure-startup.sh")
+
+/** Prepares a new directory for the script: two areas of AotTraining.Area, generated and sample. */
+fun prepareMeasure(area: File) {
+    tools.files.delete { delete(area) }
+    val sample = tasks.named("trainingInput").get().outputs.files.singleFile
+    tools.files.copy { from(sample); into(area.resolve("sample")) }
+    tools.files.copy { from(sample.resolve("data")); into(area.resolve("generated/data")) }
+    tools.files.copy { from(benchFiles); into(area.resolve("generated/home/org/agenda")) }
+}
+
+/** The arguments of the script, given the launchers without and with the cache. */
+fun measureArguments(runs: String, quietSeconds: Int, area: File, launchers: List<File>) =
+    listOf(
+        runs,
+        quietSeconds.toString(),
+        area.path,
+        jdkTool("java"),
+        runtimeJars.joinToString(":") { it.path },
+        "$mainModule/$mainClass",
+    ) + launchers.map { it.path }
+
+// The script itself, with the headless platform and without an image: a stand-in for its launchers
+// starts the plain JVM. Its figures say nothing of a start on a screen.
+val checkMeasure = tasks.register("checkMeasure") {
+    group = "verification"
+    description = "Makes the runs of ./og package measure off the screen and checks where they write."
+    val hostOs = providers.systemProperty("os.name")
+    onlyIf("the script is for macOS") { hostOs.get() == "Mac OS X" }
+    dependsOn("jar", measureInputs)
+    inputs.files(measureScript, runtimeJars, benchFiles, tasks.named("trainingInput"))
+    val directory = layout.buildDirectory.dir(name)
+    outputs.dir(directory)
+    timeout = java.time.Duration.ofMinutes(10)
+    doLast {
+        fun contents(files: File) =
+            files.walkTopDown().filter { it.isFile }
+                .associate { it.relativeTo(files).path to it.readBytes().toList() }
+
+        val root = directory.get().asFile
+        tools.files.delete { delete(root) }
+        val area = root.resolve("area")
+        // Nothing may appear in these two: the script has a home of its own for the JVM.
+        val user = root.resolve("user")
+        val temporary = root.resolve("tmp")
+        listOf(user, temporary).forEach { it.mkdirs() }
+        val javaOptions = listOf(
+            "-Dglass.platform=headless",
+            // The hardware pipelines do not work with the headless platform (JDK-8382148).
+            "-Dprism.order=sw",
+            "-Duser.home=$user",
+            "-Djava.io.tmpdir=$temporary",
+        )
+        val environment = mapOf(
+            "JAVA_TOOL_OPTIONS" to javaOptions.joinToString(" ") { "\"$it\"" },
+            "TMPDIR" to temporary.path,
+        )
+        logger.quiet(output(listOf(measureScript.path, "--self-test"), environment).trim())
+
+        prepareMeasure(area)
+        val workspaces = listOf("generated", "sample").map { area.resolve("$it/home/org") }
+        val before = workspaces.map(::contents)
+        val launcher = root.resolve("launcher")
+        launcher.writeText(
+            """
+            #!/bin/sh
+            exec '${jdkTool("java")}' ${launcherOptions.joinToString(" ")} \
+              --module-path '${runtimeJars.joinToString(":") { it.path }}' \
+              --module $mainModule/$mainClass "$@"
+            """.trimIndent() + "\n",
+        )
+        launcher.setExecutable(true)
+        // The second of rest shows that the application stays until its input ends.
+        val arguments = measureArguments("1", 1, area, listOf(launcher, launcher))
+        val text = output(listOf(measureScript.path) + arguments, environment)
+
+        fun expect(condition: Boolean, problem: String) {
+            if (!condition) throw GradleException("./og package measure: $problem\n$text")
+        }
+        val milliseconds = "[1-9][0-9]*(\\.5)? ms \\([1-9][0-9]* to [1-9][0-9]*\\)"
+        val memory = "[1-9][0-9]* MB \\([1-9][0-9]* to [1-9][0-9]*\\)"
+        val rows = text.lines().filter { it.startsWith("| ") }.drop(1)
+        val names = listOf("Generated", "Sample").flatMap { workspace ->
+            listOf(
+                "Plain JVM, module path",
+                "Application image, cache missing",
+                "Application image, with cache",
+            ).map { "| $workspace | $it |" }
+        }
+        expect(rows.size == names.size, "not one row for each workspace and condition")
+        rows.zip(names).forEach { (row, name) ->
+            val figures = Regex(" $milliseconds \\| $milliseconds \\| $memory \\|")
+            expect(row.startsWith(name) && figures.matches(row.removePrefix(name)), "row $row")
+        }
+        expect(
+            Regex("(?m)^Generated: 200 files, [1-9][0-9]{4} entries, 200000 lines, [1-9][0-9]{6,} bytes$")
+                .containsMatchIn(text),
+            "not the size of the budget",
+        )
+        expect(workspaces.map(::contents) == before, "the runs changed the Org files")
+
+        // The state of the window is saved, so the runs did have their data in the area.
+        val areas = listOf("generated", "sample").map(area::resolve)
+        expect(areas.all { it.resolve("data/state.toml").isFile }, "no state.toml in the areas")
+        fun others(files: File, vararg expected: String) =
+            files.listFiles().orEmpty().filter { it.name !in expected }
+        val stray =
+            others(user) + others(temporary) + others(root, "area", "user", "tmp", "launcher") +
+                others(area, "generated", "sample", "user", "results") +
+                others(area.resolve("user"), ".openjfx") +
+                areas.flatMap { others(it, "data", "home") + others(it.resolve("home"), "org") }
+        expect(stray.isEmpty(), "written outside the areas: $stray")
+        logger.info(text)
+    }
+}
+
+tasks.named("check") { dependsOn(checkBundleReplacement, checkPackagingRules, checkMeasure) }
 
 tasks.register<Exec>("measureStartup") {
     group = "verification"
-    description = "Measures the time to the first frame; needs the output of packageApp."
-    dependsOn(requireMacOs, "jar")
+    description = "Measures the start of the output of packageApp: times and memory."
+    dependsOn(requireMacOs, "jar", measureInputs)
     val runs = providers.gradleProperty("runs").orElse("10")
-    val script = file("packaging/measure-startup.sh")
-    executable = script.path
+    val area = layout.buildDirectory.dir("measure")
+    executable = measureScript.path
     doFirst {
-        args(
-            runs.get(),
-            jdkTool("java"),
-            runtimeJars.joinToString(":") { it.path },
-            "$mainModule/$mainClass",
-            noCacheDir.get().file("$appName.app/Contents/MacOS/$appName").asFile.path,
-            imageDir.get().file("Contents/MacOS/$appName").asFile.path,
-        )
+        prepareMeasure(area.get().asFile)
+        val launchers = listOf(
+            noCacheDir.get().file("$appName.app/Contents/MacOS/$appName"),
+            imageDir.get().file("Contents/MacOS/$appName"),
+        ).map { it.asFile }
+        args(measureArguments(runs.get(), quietSeconds = 5, area.get().asFile, launchers))
     }
 }

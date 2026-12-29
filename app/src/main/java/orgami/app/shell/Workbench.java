@@ -442,7 +442,7 @@ public final class Workbench {
       built = after.preferences();
     }
     if (before != null && !before.preferences().ui().equals(after.preferences().ui())) {
-      window.follow(after.preferences().ui());
+      window.follow(session.appearance(after.preferences()));
     }
     showStatus();
     boolean another = false;

@@ -4,10 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
@@ -43,6 +50,22 @@ class ParserBenchmarkTest {
     assertBetween(entries / 2, 3 * entries, count(document, Paragraph.class));
     assertBetween(entries / 20, entries / 5, count(document, Table.class));
     assertBetween(entries / 20, entries / 5, count(document, Block.class));
+  }
+
+  @Test
+  void theFilesOfTheWorkspaceDiffer(@TempDir Path directory) throws IOException {
+    SyntheticWorkspace.write(directory, 3, 100);
+
+    Set<String> texts = new HashSet<>();
+    for (String name : List.of("bench1.org", "bench2.org", "bench3.org")) {
+      String text = Files.readString(directory.resolve(name));
+      assertEquals(100, text.lines().count());
+      texts.add(text);
+    }
+    assertEquals(3, texts.size());
+    try (Stream<Path> files = Files.list(directory)) {
+      assertEquals(3, files.count());
+    }
   }
 
   private static int count(Document document, Class<? extends Node> kind) {

@@ -13,30 +13,46 @@ class LaunchOptionsTest {
   @Test
   void defaultIsAnInteractiveExtendedWindow() {
     assertEquals(
-        new LaunchOptions(false, Optional.empty(), StageStyle.EXTENDED),
+        new LaunchOptions(false, Optional.empty(), Optional.empty(), StageStyle.EXTENDED),
         LaunchOptions.parse(List.of()));
   }
 
   @Test
   void optionsAreRecognised() {
     assertEquals(
-        new LaunchOptions(true, Optional.empty(), StageStyle.DECORATED),
+        new LaunchOptions(true, Optional.empty(), Optional.empty(), StageStyle.DECORATED),
         LaunchOptions.parse(List.of("--smoke", "--stage=decorated")));
     assertEquals(
-        new LaunchOptions(false, Optional.empty(), StageStyle.EXTENDED),
+        new LaunchOptions(false, Optional.empty(), Optional.empty(), StageStyle.EXTENDED),
         LaunchOptions.parse(List.of("--stage=extended")));
   }
 
   @Test
   void trainingTakesADirectory() {
     assertEquals(
-        new LaunchOptions(false, Optional.of(Path.of("area")), StageStyle.EXTENDED),
+        new LaunchOptions(
+            false, Optional.empty(), Optional.of(Path.of("area")), StageStyle.EXTENDED),
         LaunchOptions.parse(List.of("--aot-training", "area")));
     assertThrows(
         IllegalArgumentException.class, () -> LaunchOptions.parse(List.of("--aot-training")));
     assertThrows(
         IllegalArgumentException.class,
         () -> LaunchOptions.parse(List.of("--aot-training", "area", "--smoke")));
+  }
+
+  @Test
+  void theCheckOfTheStartMayTakeADirectory() {
+    assertEquals(
+        new LaunchOptions(
+            true, Optional.of(Path.of("area")), Optional.empty(), StageStyle.EXTENDED),
+        LaunchOptions.parse(List.of("--smoke", "--area", "area")));
+    for (List<String> wrong :
+        List.of(
+            List.of("--smoke", "--area"),
+            List.of("--area", "area"),
+            List.of("--area", "area", "--aot-training", "area"))) {
+      assertThrows(IllegalArgumentException.class, () -> LaunchOptions.parse(wrong));
+    }
   }
 
   @Test

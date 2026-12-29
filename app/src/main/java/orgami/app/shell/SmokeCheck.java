@@ -1,9 +1,16 @@
 package orgami.app.shell;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.scene.Group;
@@ -63,10 +70,7 @@ final class SmokeCheck {
     look.setOnFinished(_ -> {
       SessionState state = session.stateProperty().get();
       boolean wrong =
-          workbench.hasFailed()
-              || state.hasInvalidPreferences()
-              || !state.problems().isEmpty()
-              || !state.content().problems().isEmpty()
+          hasProblem(state, workbench)
               || (workspace
                   ? state.phase() instanceof NoWorkspace
                   : !(state.phase() instanceof NoWorkspace));
@@ -80,6 +84,82 @@ final class SmokeCheck {
       }
     });
     look.play();
+  }
+
+  private static boolean hasProblem(SessionState state, Workbench workbench) {
+    return workbench.hasFailed()
+        || state.hasInvalidPreferences()
+        || !state.problems().isEmpty()
+        || !state.content().problems().isEmpty();
+  }
+
+  /**
+   * Prints a line when the first frame has been rendered, and another when the workspace has been
+   * read and its first list rendered: what ./og package measure reads. The second time is exact to
+   * a frame or two. On the JavaFX Application Thread, before the stage is shown.
+   *
+   * @param workspace the only folder that may be open
+   * @param onLoaded runs after the second line
+   * @param onProblem receives what went wrong, without any text of the files
+   */
+  static void reportLoading(
+      Stage stage,
+      Session session,
+      Workbench workbench,
+      Path workspace,
+      PrintStream out,
+      Runnable onLoaded,
+      Consumer<String> onProblem) {
+    // It ends with the pulse that follows, so this looks once in each frame.
+    PauseTransition look = new PauseTransition(javafx.util.Duration.millis(1));
+    look.setOnFinished(_ -> {
+      SessionState state = session.stateProperty().get();
+      if (hasProblem(state, workbench) || state.phase() instanceof NoWorkspace) {
+        onProblem.accept("the workspace was not loaded, " + state);
+      } else if (!workbench.isComplete()) {
+        look.playFromStart();
+      } else if (!state.content().roots().equals(List.of(workspace))) {
+        onProblem.accept("another folder is open than that of the area");
+      } else {
+        onNextFrame(
+            stage,
+            () -> {
+              long millis = millisSinceStart();
+              out.printf(
+                  Locale.ROOT,
+                  "smoke: loaded files=%d entries=%d rows=%d loaded-ms=%d%n",
+                  state.content().files().size(),
+                  state.content().entryCount(),
+                  workbench.list().list().listProperty().get().rows(),
+                  millis);
+              onLoaded.run();
+            });
+      }
+    });
+    onNextFrame(
+        stage,
+        () -> {
+          printFirstFrame(stage, out);
+          look.play();
+        });
+  }
+
+  /**
+   * Leaves the application as it is until its standard input ends, then ends the process with
+   * status 0. Whoever measures it holds the input open; if they are killed, no window stays.
+   */
+  static void exitAtEndOfInput() {
+    Thread.ofPlatform()
+        .daemon()
+        .name("smoke-input")
+        .start(() -> {
+          try (InputStream input = System.in) {
+            input.transferTo(OutputStream.nullOutputStream());
+          } catch (IOException e) {
+            // There is nothing to wait for then.
+          }
+          System.exit(0);
+        });
   }
 
   private static void report(SessionState state, Workbench workbench) {
@@ -96,7 +176,12 @@ final class SmokeCheck {
 
   /** Call before showing the stage, on the JavaFX Application Thread. */
   static void reportFirstFrame(Stage stage) {
-    onNextFrame(stage, () -> report(stage));
+    onNextFrame(
+        stage,
+        () -> {
+          printFirstFrame(stage, System.out);
+          System.exit(0);
+        });
   }
 
   /** Runs something once the next frame of a window that is shown has been rendered. */
@@ -123,20 +208,23 @@ final class SmokeCheck {
     new Group().snapshot(null, new WritableImage(1, 1));
   }
 
-  private static void report(Stage stage) {
-    Instant firstFrame = Instant.now();
-    Instant jvmStart = ProcessHandle.current().info().startInstant().orElseThrow();
+  private static long millisSinceStart() {
+    Instant now = Instant.now();
+    Instant start = ProcessHandle.current().info().startInstant().orElseThrow();
+    return Duration.between(start, now).toMillis();
+  }
 
+  private static void printFirstFrame(Stage stage, PrintStream out) {
+    long millis = millisSinceStart();
     String javafxVersion =
         Objects.requireNonNull(System.getProperty("javafx.runtime.version"), "JavaFX version");
-    System.out.printf(
+    out.printf(
         Locale.ROOT,
         "smoke: javafx=%s java=%s scheme=%s stage=%s first-frame-ms=%d%n",
         javafxVersion,
         Runtime.version(),
         Platform.getPreferences().getColorScheme(),
         stage.getStyle(),
-        Duration.between(jvmStart, firstFrame).toMillis());
-    System.exit(0);
+        millis);
   }
 }

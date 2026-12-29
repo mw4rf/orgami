@@ -56,19 +56,27 @@ final class SyntheticAgenda {
   private final StringBuilder out = new StringBuilder();
   private int written;
 
-  private SyntheticAgenda(int lines) {
-    this.random = new SplittableRandom(lines);
+  private SyntheticAgenda(int lines, int seed) {
+    this.random = new SplittableRandom(seed);
     this.lines = lines;
   }
 
   static String ofLines(int lines) {
-    SyntheticAgenda agenda = new SyntheticAgenda(lines);
-    agenda.line("#+title: Synthetic agenda");
-    agenda.line("#+CATEGORY: bench");
-    while (agenda.written < lines) {
-      agenda.entry();
+    return new SyntheticAgenda(lines, lines).write("bench");
+  }
+
+  /** Returns one of the files of a workspace: another text and another category for each number. */
+  static String ofLines(int lines, int number) {
+    return new SyntheticAgenda(lines, number).write("bench" + number);
+  }
+
+  private String write(String category) {
+    line("#+title: Synthetic agenda");
+    line("#+CATEGORY: " + category);
+    while (written < lines) {
+      entry();
     }
-    return agenda.out.toString();
+    return out.toString();
   }
 
   private void entry() {

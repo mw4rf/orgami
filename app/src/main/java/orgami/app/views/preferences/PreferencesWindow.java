@@ -66,7 +66,7 @@ public final class PreferencesWindow {
     this.messages = messages;
     this.store = new PreferenceStore(session, this::refresh);
     this.context = new Context(store, messages, chooser, this::say, this::showPane);
-    this.appearance = session.stateProperty().get().preferences().ui();
+    this.appearance = session.appearance(session.stateProperty().get().preferences());
 
     navigation.getStyleClass().add("preference-navigation");
     navigation.setAccessibleText(messages.text("preferences.panes"));
@@ -176,8 +176,9 @@ public final class PreferencesWindow {
   }
 
   private void follow(SessionState state) {
-    if (!state.preferences().ui().equals(appearance)) {
-      appearance = state.preferences().ui();
+    InterfacePreferences asked = session.appearance(state.preferences());
+    if (!asked.equals(appearance)) {
+      appearance = asked;
       Theme.apply(scene, appearance);
     }
     if (usable.isEmpty() || usable.get() != isUsable()) {

@@ -181,6 +181,10 @@ abstract class StartCheck : JavaExec() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val orgFiles: ConfigurableFileCollection
 
+    /** Copied to the home directory of the user. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val homeFiles: ConfigurableFileCollection
+
     /** What the line of the report must match. */
     @get:Input abstract val report: Property<String>
 
@@ -195,6 +199,7 @@ abstract class StartCheck : JavaExec() {
         listOf(dataDir, workspace, home).forEach { it.mkdirs() }
         fileSystem.copy { from(data); into(dataDir) }
         fileSystem.copy { from(orgFiles); into(workspace) }
+        fileSystem.copy { from(homeFiles); into(home) }
 
         systemProperty("glass.platform", "headless")
         // The hardware pipelines do not work with the headless platform (JDK-8382148).
@@ -207,17 +212,26 @@ abstract class StartCheck : JavaExec() {
         setArgs(listOf("--smoke"))
         val output = ByteArrayOutputStream()
         standardOutput = output
+        val errors = ByteArrayOutputStream()
+        errorOutput = errors
         super.exec()
 
         val text = output.toString(Charsets.UTF_8).trim()
+        val messages = errors.toString(Charsets.UTF_8)
+        System.err.print(messages)
         if (!Regex(report.get()).matches(text)) {
             throw GradleException("Unexpected report of the start: $text")
+        }
+        // The class that logs what is wrong with a stylesheet, such as one that is not found.
+        if ("com.sun.javafx.css" in messages) {
+            throw GradleException("The start had a problem with a stylesheet")
         }
         if (!dataDir.resolve("state.toml").isFile) {
             throw GradleException("The start left no state.toml in $dataDir")
         }
         // JavaFX unpacks its native libraries there.
-        val touched = home.list().orEmpty().filter { it != ".openjfx" }
+        val expected = homeFiles.files.map { it.name } + ".openjfx"
+        val touched = home.list().orEmpty().filter { it !in expected }
         if (touched.isNotEmpty()) {
             throw GradleException("The start wrote in the home directory: $touched")
         }
@@ -250,7 +264,22 @@ val checkFirstLaunch =
     registerStartCheck("checkFirstLaunch", "Starts the application where it never ran.") {
         report = "smoke: phase=NoWorkspace files=0 entries=0 rows=0 problems=0"
     }
-tasks.check { dependsOn(checkStart, checkFirstLaunch) }
+val stylesheetInput = tasks.register("stylesheetInput") {
+    val output = layout.buildDirectory.dir(name)
+    outputs.dir(output)
+    doLast {
+        val root = output.get().asFile
+        root.resolve("preferences.toml").writeText("[ui]\nuser_stylesheet = \"~/own.css\"\n")
+        root.resolve("own.css").writeText(".root { }\n")
+    }
+}
+val checkStylesheet =
+    registerStartCheck("checkStylesheet", "Starts the application with a stylesheet of the user.") {
+        data.from(stylesheetInput.map { it.outputs.files.singleFile.resolve("preferences.toml") })
+        homeFiles.from(stylesheetInput.map { it.outputs.files.singleFile.resolve("own.css") })
+        report = "smoke: phase=NoWorkspace files=0 entries=0 rows=0 problems=0"
+    }
+tasks.check { dependsOn(checkStart, checkFirstLaunch, checkStylesheet) }
 
 // The AOT training run (plan/PACKAGING.md §3). What it opens is prepared here for the application
 // image (packaging.gradle.kts) and for the checks below, which make the same run off the screen.
