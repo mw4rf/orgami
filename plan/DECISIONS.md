@@ -718,6 +718,11 @@ single list; the documents named hold the detail.
     each shown by an oracle case; a habit's limit and `--` delays are kept, never offered;
     a loss of cookies is announced before the date is set; timestamps of the text only
     move. In the capture sheet a picked date replaces the word of the title line.
+50. **A late repeating date is shown on today when its repeat is due** (M6-T07), in the
+    time grid, the month and the year, as a repeat that cannot be dragged. The agenda's
+    arithmetic decides (steps from the written date, for `.+` too). Rejected: showing
+    nothing (a weekly entry left undone vanished from the calendar on its own day), and
+    showing every late reminder (the calendar would repeat the Today list).
 
 Later decisions of the run are appended here with the next number.
 

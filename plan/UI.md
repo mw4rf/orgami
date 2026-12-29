@@ -128,7 +128,9 @@ Rules:
   continues on the next day. A range whose end is before its start is drawn the same way,
   as the agenda reads it: orgami does not guess that it ends the next day.
 - A deadline is always in the deadline lane, with its time as text. The reminders of Today
-  (late scheduled entries, deadline warnings, overdue deadlines) are not in the calendar.
+  (late scheduled entries, deadline warnings, overdue deadlines) are not in the calendar,
+  except a late date whose repeat is due today, which is shown on today as that repeat: at
+  its time, or after the other entries without one (lead's decision, DEC-038 item 50).
 - A range over one midnight and shorter than 24 hours is on the grid on both days; a longer
   range is in the all-day lane of each of its days, with its part ("1/3") and its time.
 - The grid has all 24 hours, opens at `day_start_hour` and shades the hours outside the
@@ -159,7 +161,8 @@ Rules:
   entry looks pending until the days shown come from the file that has it; until then it
   cannot be moved again.
 - A repeat has a small sign and a paler bar, in the time grid and in the month, and its
-  description names the date it repeats.
+  description names the date it repeats. A repeating deadline, which has no bar, has a
+  dashed frame. Where a chip has not room for both, the keyword stays and the sign goes.
 - Colour comes from category by default, from keyword or tag by preference.
 - "Today" and "now" indicators; week numbers; first day of week from settings.
 
