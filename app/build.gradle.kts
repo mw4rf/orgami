@@ -120,6 +120,8 @@ tasks.test {
         },
     )
     jvmArgs("--enable-native-access=javafx.graphics")
+    // The default of 512 MB is too little: the windows of finished tests are not all collected yet.
+    maxHeapSize = "2g"
 
     systemProperty("glass.platform", "headless")
     // The hardware pipelines do not work with the headless platform (JDK-8382148).
