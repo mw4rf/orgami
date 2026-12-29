@@ -1,0 +1,123 @@
+package orgami.engine.ical;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.query.ParsedQuery;
+import orgami.engine.query.QueryError;
+import orgami.engine.query.QueryMatcher;
+import orgami.engine.query.QueryParser;
+
+/**
+ * The entries that the query {@code ical.include} matches, as the text of a calendar (RFC 5545).
+ *
+ * <p><b>Which entries.</b> Those of the files given, without the archived and commented ones, which
+ * lists leave out too. Done entries stay unless a setting {@code agenda.skip_*_if_done} leaves
+ * their kind of date out of the agenda.
+ *
+ * <p><b>Which dates.</b> The scheduled date, the deadline and each active timestamp of the title,
+ * the body and the properties, where {@link orgami.engine.index.InlineTimestamps} finds them.
+ * Inactive timestamps, {@code CLOSED} and clock lines give nothing. Diary expressions are not
+ * evaluated; they are counted. A date that is not in the calendar overflows when it is planned and
+ * is left out when it is not, as in the agenda. A range that ends before the day it starts gives
+ * nothing, unless it is planned: its first date then counts.
+ *
+ * <p><b>Times</b> are floating: no time zone, as in Org. Hours of 24 and more are in the next day.
+ * A date without time is a whole day, even if the title has a time. A time without end lasts {@code
+ * agenda.default_event_minutes}, as in the views of the application, but a deadline is an instant
+ * and has no end. A range with a time at one end only goes from midnight or to midnight at the
+ * other. An end that is not after its start is ignored.
+ *
+ * <p><b>Repeaters.</b> {@code +N} becomes a rule when each step is on a day that the rule gives as
+ * well. That excludes months and years from a day that some of them lack, where Org overflows into
+ * the next month and a rule skips. A repeater of hours is on each of its days once, as in the
+ * agenda. The other repeaters, {@code ++} and {@code .+} among them since their next date depends
+ * on when the entry is done, become one event per date: the first date, then the repeats up to
+ * {@value #HORIZON_DAYS} days after today, from today for a planned date, and from {@value
+ * #HORIZON_DAYS} days before today for another one. A planned date of a done entry does not repeat,
+ * and neither does a range outside the planning line. A plain timestamp repeats only if its
+ * repeater is the last thing in it.
+ *
+ * <p><b>{@code UID}</b>: {@code SC-}, {@code DL-} or {@code TS}<i>n</i>{@code -} for the <i>n</i>th
+ * active timestamp of the entry, then what {@link EntryIdentities} gives for the entry, then
+ * {@code @orgami}. A repeat that is an event of its own has its date before the hyphen.
+ *
+ * <p>There is no alarm: warning periods and delays are not exported.
+ */
+public sealed interface CalendarExport {
+  /** How far the repeats that have no exact rule are written out, in days from today. */
+  int HORIZON_DAYS = 366;
+
+  /**
+   * The start of every calendar that orgami writes, by which it knows its own files. Changing it
+   * makes orgami refuse to replace the files it wrote before.
+   */
+  String MARKER =
+      "BEGIN:VCALENDAR\r\n"
+          + "PRODID:-//orgami//iCalendar export//EN\r\n"
+          + "X-ORGAMI-EXPORT:TRUE\r\n";
+
+  /**
+   * A calendar.
+   *
+   * @param text starts with {@link #MARKER}; holds titles and tags, so it never goes to a log
+   * @param events how many events it has
+   * @param unevaluated how many diary expressions of the matching entries are not in it
+   */
+  record Calendar(String text, int events, int unevaluated) implements CalendarExport {
+    /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Calendar[events=" + events + ", unevaluated=" + unevaluated + "]";
+    }
+  }
+
+  /** The preferences do not turn the export on. */
+  record Disabled() implements CalendarExport {}
+
+  /** {@code ical.include} is not a query. */
+  record InvalidQuery(QueryError error) implements CalendarExport {}
+
+  /**
+   * Returns the calendar of some files. A pure function of its arguments.
+   *
+   * @param files those that contribute to the agenda, in the order in which their events are
+   *     written
+   * @param roots the folders of the workspace, absolute; see {@link EntryIdentities}
+   * @param clock read once: its instant stamps the events, its zone tells which day is today
+   */
+  static CalendarExport of(
+      List<FileOutline> files, List<Path> roots, Preferences preferences, Clock clock) {
+    if (!preferences.ical().enabled()) {
+      return new Disabled();
+    }
+    return switch (QueryParser.parse(preferences.ical().include(), preferences.properties())) {
+      case ParsedQuery.Invalid(QueryError error) -> new InvalidQuery(error);
+      case ParsedQuery.Valid(var query) -> {
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.ofInstant(now, clock.getZone());
+        QueryMatcher matcher =
+            new QueryMatcher(
+                query, preferences.properties(), today, preferences.agenda().weekStart());
+        EntryIdentities identities = new EntryIdentities(files, roots);
+        EntryEvents dates = new EntryEvents(preferences.agenda(), today);
+        List<EntryEvents.Event> events = new ArrayList<>();
+        for (FileOutline file : files) {
+          for (EntryInfo entry : file.entries()) {
+            if (!entry.hidden() && matcher.test(entry)) {
+              events.addAll(dates.of(entry));
+            }
+          }
+        }
+        yield new Calendar(
+            CalendarText.of(events, identities, now), events.size(), dates.unevaluated());
+      }
+    };
+  }
+}

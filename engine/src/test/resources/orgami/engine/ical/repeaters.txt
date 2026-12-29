@@ -1,0 +1,33 @@
+* TODO Every two weeks
+SCHEDULED: <2026-11-02 Mon 9:00-10:00 +2w>
+:PROPERTIES:
+:ID: a
+:END:
+* TODO Every day, month and year
+DEADLINE: <2026-11-28 Sat +1m -3d>
+:PROPERTIES:
+:ID: b
+:END:
+<2026-01-31 Sat +1y>
+<2026-12-02 Wed 8:00 +1d>
+<2026-12-02 Wed 8:00 +48h>
+* End of the month
+:PROPERTIES:
+:ID: c
+:END:
+<2026-08-31 Mon +4m>
+* TODO After completion
+SCHEDULED: <2026-11-01 Sun .+5m/6m> DEADLINE: <2026-11-01 Sun ++5m>
+:PROPERTIES:
+:ID: d
+:END:
+* DONE No longer repeated
+SCHEDULED: <2026-11-01 Sun +1w>
+:PROPERTIES:
+:ID: e
+:END:
+* Neither of these repeats
+:PROPERTIES:
+:ID: f
+:END:
+<2026-12-02 Wed +1w -1d> <2026-12-02 Wed +0d> <2026-12-02 Wed +1w>--<2026-12-03 Thu>

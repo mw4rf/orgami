@@ -1,0 +1,420 @@
+package orgami.engine.ical;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.Files;
+import orgami.engine.ical.CalendarExport.Calendar;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.query.QueryError;
+import orgami.engine.view.AgendaItem;
+import orgami.engine.view.WorkspaceAgenda;
+
+class CalendarExportTest {
+  private static final Path ROOT = Path.of("/work");
+  private static final String ALL = "[ical]\nenabled = true\ninclude = \"date:any\"\n";
+
+  /** Still the second of December in UTC, but not in Paris. */
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2026-12-02T23:30:00Z"), ZoneId.of("Europe/Paris"));
+
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
+
+  // --- Whole calendars ---------------------------------------------------------
+
+  /** The expected files have LF, which Git leaves alone; the rules check the CR LF. */
+  @ParameterizedTest
+  @ValueSource(strings = {"dates", "repeaters", "texts"})
+  void theCalendarIsTheExpectedOne(String name) {
+    Calendar calendar = export(ALL, resource(name + ".txt"));
+
+    IcalendarRules.check(calendar.text());
+    assertEquals(resource(name + ".ics"), calendar.text().replace("\r\n", "\n"));
+    assertEquals(IcalendarRules.events(calendar.text()).size(), calendar.events());
+  }
+
+  /** Without repeater in the file, there is an event for each line of the agenda of all times. */
+  @Test
+  void theDemonstrationFileHasTheDatesOfItsAgenda() {
+    for (boolean everything : List.of(false, true)) {
+      Preferences demo = Files.preferences(Files.resource("/demo/preferences.toml"));
+      AgendaPreferences agenda = everything ? AgendaPreferences.DEFAULTS : demo.agenda();
+      List<FileOutline> files = List.of(FileOutline.of(Files.demo()));
+
+      Calendar calendar =
+          assertInstanceOf(
+              Calendar.class,
+              CalendarExport.of(files, List.of(ROOT), withExport(demo, agenda), CLOCK));
+
+      TreeMap<LocalDate, Integer> expected = new TreeMap<>();
+      LocalDate last = LocalDate.of(2040, 1, 1);
+      for (AgendaItem item :
+          WorkspaceAgenda.of(files, agenda).items(files, LocalDate.EPOCH, last, last)) {
+        boolean counts =
+            switch (item.kind()) {
+              case SCHEDULED, DEADLINE, TIMESTAMP -> true;
+              case RANGE -> item.part().map(part -> part.day() == 1).orElse(true);
+              default -> false;
+            };
+        if (counts) {
+          expected.merge(item.day().orElseThrow(), 1, Integer::sum);
+        }
+      }
+      TreeMap<LocalDate, Integer> found = new TreeMap<>();
+      for (IcalendarRules.Component event : IcalendarRules.events(calendar.text())) {
+        LocalDate day = IcalendarRules.time(event.all("DTSTART").getFirst()).toLocalDate();
+        found.merge(day, 1, Integer::sum);
+      }
+      assertEquals(expected, found);
+      assertTrue(calendar.events() > (everything ? 100 : 10));
+    }
+  }
+
+  private static Preferences withExport(Preferences p, AgendaPreferences agenda) {
+    return new Preferences(
+        p.workspace(),
+        p.todo(),
+        p.tags(),
+        p.priorities(),
+        p.log(),
+        p.format(),
+        p.ids(),
+        p.startup(),
+        p.properties(),
+        agenda,
+        p.views(),
+        p.capture(),
+        p.refile(),
+        p.archive(),
+        p.notes(),
+        p.reminders(),
+        p.git(),
+        Files.preferences(ALL).ical(),
+        p.safety(),
+        p.emacs(),
+        p.ui(),
+        p.editor(),
+        p.diagnostics(),
+        p.shortcuts());
+  }
+
+  @Test
+  void aCalendarWithoutEventIsValidToo() {
+    Calendar calendar = export(ALL, "* Nothing\n");
+
+    IcalendarRules.check(calendar.text());
+    assertEquals(0, calendar.events());
+  }
+
+  @Test
+  void theDescriptionHasNoContent() {
+    assertEquals(
+        "Calendar[events=1, unevaluated=1]",
+        export(ALL, "* secret <2026-12-02 Wed>\n<%%(diary-float t 4 2)>\n").toString());
+  }
+
+  // --- Preferences -------------------------------------------------------------
+
+  @Test
+  void theQueryAndTheSwitchDecide() {
+    String text = "* a <2026-12-02 Wed> :x:\n* b <2026-12-02 Wed>\n";
+
+    assertEquals(
+        List.of("a"), summaries(export("[ical]\nenabled = true\ninclude = \"tag:x\"\n", text)));
+    assertInstanceOf(
+        CalendarExport.Disabled.class,
+        CalendarExport.of(List.of(), List.of(), Files.preferences(""), CLOCK));
+    assertEquals(
+        new CalendarExport.InvalidQuery(new QueryError(QueryError.Kind.UNCLOSED_PARENTHESIS, 0, 1)),
+        CalendarExport.of(
+            List.of(),
+            List.of(),
+            Files.preferences("[ical]\nenabled = true\ninclude = \"(done\"\n"),
+            CLOCK));
+  }
+
+  /** The zone of the clock, not UTC, tells the day. */
+  @Test
+  void todayIsTheDayOfTheClock() {
+    assertEquals(
+        List.of("b"),
+        summaries(
+            export(
+                "[ical]\nenabled = true\ninclude = \"date:today\"\n",
+                "* a <2026-12-02 Wed>\n* b <2026-12-03 Thu>\n")));
+  }
+
+  @Test
+  void datesThatTheAgendaSkipsAreSkipped() {
+    String text =
+        "* DONE a\nSCHEDULED: <2026-12-02 Wed> DEADLINE: <2026-12-03 Thu>\n<2026-12-04 Fri>\n";
+    assertEquals(List.of("SC", "DL", "TS1"), kinds(export(ALL, text)));
+    for (String[] skip :
+        new String[][] {{"scheduled", "SC"}, {"deadline", "DL"}, {"timestamp", "TS1"}}) {
+      List<String> kinds =
+          kinds(export(ALL + "[agenda]\nskip_" + skip[0] + "_if_done = true\n", text));
+      assertEquals(2, kinds.size());
+      assertFalse(kinds.contains(skip[1]));
+    }
+  }
+
+  @Test
+  void aTimeWithoutEndHasTheLengthOfTheViews() {
+    String text = "* a <2026-12-02 Wed 23:50>\nDEADLINE: <2026-12-02 Wed 9:00>\n";
+    List<IcalendarRules.Component> events =
+        IcalendarRules.events(
+            export(
+                    ALL + "[agenda]\ndefault_event_minutes = 15\n",
+                    "* b\nDEADLINE: " + "<2026-12-02 Wed 9:00>\n" + text)
+                .text());
+
+    assertEquals(List.of(), events.getFirst().all("DTEND"));
+    assertEquals("20261203T000500", events.get(2).value("DTEND"));
+  }
+
+  // --- Repeaters ---------------------------------------------------------------
+
+  /**
+   * The rule, read as the RFC says, or the events written out have the days of the agenda, which
+   * the oracle proves.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "2026-11-30 Mon, false", "2026-01-31 Sat, false", "2024-02-29 Thu, false",
+    "2025-12-28 Sun, false", "2025-02-30 Sun, false", "2026-10-12 Mon 21:15, false",
+    "2027-01-31 Sun, false", "2026-11-30 Mon, true", "2026-01-31 Sat 7:00, true",
+    "2024-02-29 Thu, true"
+  })
+  void repeatsAreOnTheDaysOfTheAgenda(String date, boolean planned) {
+    for (String kind : List.of("+", "++", ".+")) {
+      for (String step :
+          List.of(
+              "1h",
+              "5h",
+              "24h",
+              "25h",
+              "36h",
+              "48h",
+              "100h",
+              "1d",
+              "3d",
+              "1w",
+              "2w",
+              "1m",
+              "5m",
+              "12m",
+              "1y",
+              "2y",
+              "999999999y",
+              "999999999w")) {
+        String stamp = "<" + date + " " + kind + step + ">";
+        List<FileOutline> files =
+            List.of(outline("a.org", "* TODO a\n" + (planned ? "SCHEDULED: " : "") + stamp + "\n"));
+        LocalDate first = planned ? TODAY.plusDays(1) : TODAY.minusDays(366);
+        LocalDate last = TODAY.plusDays(366);
+
+        TreeSet<LocalDate> expected = new TreeSet<>();
+        for (AgendaItem item :
+            WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS)
+                .items(files, first, last, TODAY)) {
+          if (item.kind() != AgendaItem.Kind.SCHEDULED_REMINDER) {
+            expected.add(item.day().orElseThrow());
+          }
+        }
+
+        assertEquals(expected, days(export(ALL, files), first, last), stamp);
+      }
+    }
+  }
+
+  /** Reads rules without the code of the export: a day that a month lacks is skipped. */
+  private static TreeSet<LocalDate> days(Calendar calendar, LocalDate first, LocalDate last) {
+    TreeSet<LocalDate> days = new TreeSet<>();
+    for (IcalendarRules.Component event : IcalendarRules.events(calendar.text())) {
+      LocalDate start = IcalendarRules.time(event.all("DTSTART").getFirst()).toLocalDate();
+      days.add(start);
+      if (event.all("RRULE").isEmpty()) {
+        continue;
+      }
+      String[] rule = event.value("RRULE").split("[=;]");
+      long interval = rule.length > 2 ? Long.parseLong(rule[3]) : 1;
+      for (long i = interval; i < 4000; i += interval) {
+        LocalDate day =
+            switch (rule[1]) {
+              case "DAILY" -> start.plusDays(i);
+              case "WEEKLY" -> start.plusWeeks(i);
+              case "MONTHLY" -> start.plusMonths(i);
+              default -> start.plusYears(i);
+            };
+        boolean sameDay = day.getDayOfMonth() == start.getDayOfMonth();
+        if (sameDay || rule[1].equals("DAILY") || rule[1].equals("WEEKLY")) {
+          days.add(day);
+        }
+      }
+    }
+    days.removeIf(day -> day.isBefore(first) || day.isAfter(last));
+    return days;
+  }
+
+  /** A plain sign is a rule where it can be; the other kinds never are. */
+  @ParameterizedTest
+  @CsvSource({
+    "2026-12-28 Mon, +1m, FREQ=MONTHLY",
+    "2026-12-29 Tue, +1m, ",
+    "2026-12-31 Thu, +24m, FREQ=MONTHLY;INTERVAL=24",
+    "2024-02-29 Thu, +1y, ",
+    "2024-02-29 Thu, +12m, ",
+    "2026-12-31 Thu, +1y, FREQ=YEARLY",
+    "2026-12-28 Mon 25:00, +1m, ",
+    "2026-12-28 Mon 25:00, +1w, FREQ=WEEKLY",
+    "2026-12-28 Mon, +1h, FREQ=DAILY",
+    "2026-12-28 Mon, +48h, FREQ=DAILY;INTERVAL=2",
+    "2026-12-28 Mon, +25h, ",
+    "2026-02-30 Mon, +1w, ",
+    "2026-12-28 Mon, ++1w, ",
+    "2026-12-28 Mon, .+1w, ",
+  })
+  void aRepeaterIsARuleOnlyWhenItIsExact(String date, String repeater, String rule) {
+    List<IcalendarRules.Component> events =
+        IcalendarRules.events(
+            export(ALL, "* a\nSCHEDULED: <" + date + " " + repeater + ">\n").text());
+
+    if (rule == null) {
+      assertTrue(events.stream().allMatch(event -> event.all("RRULE").isEmpty()));
+      assertTrue(events.size() > 1);
+    } else {
+      assertEquals(1, events.size());
+      assertEquals(rule, events.getFirst().value("RRULE"));
+    }
+  }
+
+  // --- Identifiers -------------------------------------------------------------
+
+  private static final String TARGET = "* Part\n** Task <2026-12-02 Wed>\n";
+
+  @Test
+  void theIdentifierOfAnEntryWithoutIdIgnoresOtherText() {
+    String uid = uid(TARGET);
+
+    assertTrue(uid.matches("TS1-place-[0-9a-f]{32}@orgami"));
+    for (String same :
+        List.of(
+            "* New <2026-12-01 Tue>\nbody\n" + TARGET + "* Other\n",
+            "* Part\n** Before\n** Task <2026-12-02 Wed>\n",
+            "* TODO [#A] Part [1/2] :x:\n** DONE [#B] *Task* <2027-01-09 Sat 9:00> :y:\nbody\n",
+            "* Part\n** Task <2026-12-02 Wed>\n** Task\n")) {
+      assertEquals(uid, uid(same));
+    }
+    for (String other :
+        List.of(
+            "* Part\n** Task renamed <2026-12-02 Wed>\n",
+            "* Renamed\n** Task <2026-12-02 Wed>\n",
+            "* Task <2026-12-02 Wed>\n",
+            "* Part\n** Task\n** Task <2026-12-02 Wed>\n")) {
+      assertNotEquals(uid, uid(other));
+    }
+  }
+
+  /** The folder of the workspace may be anywhere; the place of the file in it counts. */
+  @Test
+  void theIdentifierDependsOnThePathInTheWorkspace() {
+    assertEquals(uid("/work", "/work/a.org"), uid("/other/place", "/other/place/a.org"));
+    assertNotEquals(uid("/work", "/work/a.org"), uid("/work", "/work/sub/a.org"));
+  }
+
+  private static String uid(String root, String file) {
+    Calendar calendar =
+        (Calendar)
+            CalendarExport.of(
+                List.of(FileOutline.of(Files.file(file, ALL, TARGET))),
+                List.of(Path.of(root)),
+                Files.preferences(ALL),
+                CLOCK);
+    return IcalendarRules.events(calendar.text()).getFirst().value("UID");
+  }
+
+  @Test
+  void anEntryWithAnIdKeepsItWhateverChanges() {
+    String drawer = ":PROPERTIES:\n:ID: x\n:END:\n";
+    String uid = uid("* Task <2026-12-02 Wed>\n" + drawer);
+
+    assertEquals("TS1-x@orgami", uid);
+    assertEquals(uid, uid("* Before\n* Part\n** Renamed <2027-01-01 Fri +1w>\n" + drawer));
+  }
+
+  @Test
+  void anIdUsedTwiceNamesNoEntry() {
+    String entry = "* a <2026-12-02 Wed>\n:PROPERTIES:\n:ID: x\n:END:\n";
+
+    Calendar calendar = export(ALL, entry + entry.replace("* a", "* b"));
+
+    for (IcalendarRules.Component event : IcalendarRules.events(calendar.text())) {
+      assertTrue(event.value("UID").startsWith("TS1-place-"));
+    }
+  }
+
+  @Test
+  void entriesWithTheSamePlaceDiffer() {
+    IcalendarRules.check(export(ALL, "* a <2026-12-02 Wed>\n* a <2026-12-02 Wed>\n").text());
+  }
+
+  // --- Helpers -----------------------------------------------------------------
+
+  private static String uid(String text) {
+    return IcalendarRules.events(export(ALL, text).text()).stream()
+        .filter(event -> !event.value("DTSTART").equals("20261201"))
+        .findFirst()
+        .orElseThrow()
+        .value("UID");
+  }
+
+  private static List<String> summaries(Calendar calendar) {
+    return IcalendarRules.events(calendar.text()).stream()
+        .map(event -> event.value("SUMMARY"))
+        .toList();
+  }
+
+  private static List<String> kinds(Calendar calendar) {
+    return IcalendarRules.events(calendar.text()).stream()
+        .map(event -> event.value("UID").replaceAll("-.*", ""))
+        .toList();
+  }
+
+  private static Calendar export(String preferences, String text) {
+    return assertInstanceOf(
+        Calendar.class,
+        CalendarExport.of(
+            List.of(outline("a.org", text)), List.of(ROOT), Files.preferences(preferences), CLOCK));
+  }
+
+  private static Calendar export(String preferences, List<FileOutline> files) {
+    return assertInstanceOf(
+        Calendar.class,
+        CalendarExport.of(files, List.of(ROOT), Files.preferences(preferences), CLOCK));
+  }
+
+  private static FileOutline outline(String name, String text) {
+    return FileOutline.of(Files.file(ROOT.resolve(name).toString(), "", text));
+  }
+
+  private static String resource(String name) {
+    return Files.resource("/orgami/engine/ical/" + name);
+  }
+}

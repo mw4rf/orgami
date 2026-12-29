@@ -1,0 +1,16 @@
+* TODO [#A] *Bold* /italic/ =a;b= [[https://example.org/a,b][a link]] back\slash [1/2] <2026-12-02 Wed>
+:PROPERTIES:
+:ID: a;b,c\d
+:END:
+* Réunion à l’Élysée 🎉🎉🎉 avec un titre bien trop long pour tenir sur une seule ligne du fichier 👩‍👩‍👧 été <2026-12-02 Wed> :été:
+:PROPERTIES:
+:ID: b
+:END:
+* [[https://example.org/plain]] [2026-12-01 Tue] \alpha <<target>> note[fn:1] <2026-12-02 Wed>
+:PROPERTIES:
+:ID: c
+:END:
+* <2026-12-02 Wed>
+:PROPERTIES:
+:ID: d
+:END:

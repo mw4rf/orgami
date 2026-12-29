@@ -1,0 +1,30 @@
+#+FILETAGS: :shared:
+* TODO Scheduled on a day                                              :one:two:
+SCHEDULED: <2026-12-02 Wed>
+:PROPERTIES:
+:ID: a-scheduled
+:END:
+* Scheduled at a time, due later; both count
+DEADLINE: <2026-12-04 Fri 17:30> SCHEDULED: <2026-12-02 Wed 13:00-18:00>
+:PROPERTIES:
+:ID: b-both
+:END:
+Seen <2026-12-03 Thu 9:05> and [2026-12-01 Tue], then <2026-12-05 Sat>--<2026-12-07 Mon>.
+* DONE Finished [2/3]
+CLOSED: [2026-12-02 Wed 10:00] DEADLINE: <2026-12-01 Tue>
+:PROPERTIES:
+:ID: c-done
+:END:
+* Night <2026-12-31 Thu 22:00-26:00>
+:PROPERTIES:
+:ID: d-night
+:END:
+<2026-12-08 Tue 14:00>--<2026-12-09 Wed 12:00>
+<2026-12-08 Tue 14:00>--<2026-12-09 Wed>
+<2026-12-10 Thu 14:00-13:00>
+<2026-02-30 Mon>
+<2026-12-09 Wed>--<2026-12-08 Tue>
+<%%(diary-float t 4 2)>
+* Without date
+* Archived <2026-12-02 Wed> :ARCHIVE:
+* COMMENT Commented <2026-12-02 Wed>
