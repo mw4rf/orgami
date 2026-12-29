@@ -20,6 +20,9 @@ public record Diagnostic(Kind kind, Path file, Span span) {
     /**
      * A word that looks like a task keyword and is none in its file. It stays title text (DEC-009).
      */
-    PROBABLE_KEYWORD
+    PROBABLE_KEYWORD,
+
+    /** The value of a property that does not match its type. It stays text, as written. */
+    INVALID_PROPERTY
   }
 }

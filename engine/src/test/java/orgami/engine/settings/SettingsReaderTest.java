@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.diagnostics.FileDiagnostics;
+import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
@@ -234,7 +235,7 @@ class SettingsReaderTest {
         List.of(
             new Diagnostic(
                 Kind.SETUP_FILE_IGNORED, FILE, new Span(start, text.indexOf("\n#+SETUP")))),
-        FileDiagnostics.of(file));
+        FileDiagnostics.of(FileOutline.of(file)));
     assertEquals(List.of("TODO", "DONE"), file.settings().keywords().words());
   }
 

@@ -10,5 +10,6 @@ module orgami.engine {
   exports orgami.engine.diagnostics;
   exports orgami.engine.index;
   exports orgami.engine.preferences;
+  exports orgami.engine.properties;
   exports orgami.engine.settings;
 }
