@@ -3,11 +3,16 @@ package orgami.engine.operations;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import orgami.engine.links.LinkWriter;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.settings.OrgFile;
 
-/** F19: {@link ReplaceBody}. No command of Emacs does it, and no case shows it. */
+/**
+ * F19: {@link ReplaceBody}. No command of Emacs does it. The cases show the links that are typed
+ * into the text, which {@link LinkWriter} writes.
+ */
 final class F19Cases implements FeatureCases {
   /** What a user may type, structure and halves of it included. */
   private static final String[] LINES = {
@@ -42,6 +47,20 @@ final class F19Cases implements FeatureCases {
   @Override
   public String feature() {
     return "F19";
+  }
+
+  @Override
+  public Map<String, Translation> commands() {
+    return Map.of(
+        "org-insert-link",
+        (step, file, entry) -> {
+          String link =
+              LinkWriter.text(step.text(1), step.arguments().size() > 2 ? step.text(2) : "");
+          String text = step.at().orElseThrow();
+          String body = ReplaceBody.body(file, entry, Extent.SECTION);
+          return new ReplaceBody(
+              Extent.SECTION, body, body.replace(text.replace("|", ""), text.replace("|", link)));
+        });
   }
 
   @Override

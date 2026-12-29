@@ -22,7 +22,6 @@ import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.timestamp.OrgTimestamp;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
-import orgami.orgcore.tree.ZerothSection;
 
 /**
  * Adds an entry to a file, as {@code org-capture} does with a template (plan/FIDELITY.md, F11).
@@ -121,8 +120,6 @@ public record CaptureEntry(Target target, Position position, NewEntry entry) imp
     }
   }
 
-  private static final String DATE_TREE = "DATE_TREE";
-
   public CaptureEntry {
     Objects.requireNonNull(target);
     Objects.requireNonNull(position);
@@ -174,17 +171,8 @@ public record CaptureEntry(Target target, Position position, NewEntry entry) imp
       case Target.UnderSelected() -> parent = situation.target();
       case Target.UnderOutline(List<String> titles) -> parent = find(plan, levels, titles);
       case Target.InDateTree(LocalDate day, List<String> outline) -> {
-        if (outline.isEmpty() && hasTreeProperty(document)) {
-          // Emacs fails: there is no heading that has the tree.
-          plan.refuse(Refusal.TARGET_NOT_FOUND, 0);
-        }
-        if (day.getYear() < 1000 || day.getYear() > 2999) {
-          // Org does not find such a year again, and would add another tree each time.
-          plan.refuse(Refusal.INVALID_DATE, 0);
-        }
-        if (!new Stamps(situation.preferences().format()).canWriteDayNames()) {
-          plan.refuse(Refusal.DAY_NAMES_MISSING, 0);
-        }
+        DateTree.obstacle(document, day, situation.preferences().format(), outline.isEmpty())
+            .ifPresent(reason -> plan.refuse(reason, 0));
         Optional<Integer> base =
             outline.isEmpty() ? Optional.empty() : Optional.of(find(plan, levels, outline));
         if (!plan.isRefused()) {
@@ -218,14 +206,6 @@ public record CaptureEntry(Target target, Position position, NewEntry entry) imp
         yield -1;
       }
     };
-  }
-
-  private static boolean hasTreeProperty(Document document) {
-    SourceText source = document.source();
-    return document.zerothSection().flatMap(ZerothSection::propertyDrawer).stream()
-        .flatMap(drawer -> drawer.properties().stream())
-        .flatMap(line -> line.name(source).stream())
-        .anyMatch(name -> PropertyDrawer.isSameKey(source.text(name), DATE_TREE));
   }
 
   /**

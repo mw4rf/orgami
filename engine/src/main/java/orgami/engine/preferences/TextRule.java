@@ -1,7 +1,9 @@
 package orgami.engine.preferences;
 
+import java.util.List;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * What a text must look like. The rules on words that are written into Org files are those of Org's
@@ -54,6 +56,18 @@ record TextRule(String expected, Predicate<String> accepts) {
       matching("a duration such as 30min, 2h, 1d or 1w", "[1-9][0-9]{0,3}(min|h|d|w)");
   static final TextRule TIME_OF_DAY =
       matching("a time such as 09:00", "([01][0-9]|2[0-3]):[0-5][0-9]");
+
+  static final TextRule NOTE_LINE = placeholders(Placeholders.OF_NOTES, text -> true);
+  static final TextRule DAY_LINE = placeholders(Placeholders.OF_DAYS, text -> true);
+  static final TextRule DAY_FILE = placeholders(Placeholders.OF_DAYS, text -> !text.isBlank());
+
+  private static TextRule placeholders(List<String> names, Predicate<String> others) {
+    return new TextRule(
+        "a text whose only words in braces are "
+            + names.stream().map(name -> "{" + name + "}").collect(Collectors.joining(", "))
+            + " ({{ and }} are braces)",
+        others.and(text -> Placeholders.in(text).allMatch(names::contains)));
+  }
 
   private static TextRule matching(String expected, String regex) {
     Pattern pattern = Pattern.compile(regex);

@@ -1,0 +1,6 @@
+* A
+* Journal
+:PROPERTIES:
+:DATE_TREE: t
+:END:
+* End

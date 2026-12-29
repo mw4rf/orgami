@@ -8,11 +8,13 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import orgami.engine.preferences.FormatPreferences;
 import orgami.orgcore.edit.BodyOutline;
 import orgami.orgcore.edit.EntryOutline;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
+import orgami.orgcore.tree.ZerothSection;
 
 /**
  * The heading of a day in the date tree of a file, as {@code org-datetree-find-date-create} finds
@@ -59,6 +61,34 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
 
   DateTree {
     missing = List.copyOf(missing);
+  }
+
+  /**
+   * Returns why Org cannot create the tree, or not find it again.
+   *
+   * @param ofFile whether the tree is not under a heading that is given
+   */
+  static Optional<Refusal> obstacle(
+      Document document, LocalDate day, FormatPreferences format, boolean ofFile) {
+    if (ofFile && hasFileProperty(document)) {
+      // Emacs fails: there is no heading that has the tree.
+      return Optional.of(Refusal.TARGET_NOT_FOUND);
+    }
+    if (day.getYear() < 1000 || day.getYear() > 2999) {
+      // Org does not find such a year again, and would add another tree each time.
+      return Optional.of(Refusal.INVALID_DATE);
+    }
+    return new Stamps(format).canWriteDayNames()
+        ? Optional.empty()
+        : Optional.of(Refusal.DAY_NAMES_MISSING);
+  }
+
+  static boolean hasFileProperty(Document document) {
+    SourceText source = document.source();
+    return document.zerothSection().flatMap(ZerothSection::propertyDrawer).stream()
+        .flatMap(drawer -> drawer.properties().stream())
+        .flatMap(line -> line.name(source).stream())
+        .anyMatch(name -> PropertyDrawer.isSameKey(source.text(name), PROPERTY));
   }
 
   /**

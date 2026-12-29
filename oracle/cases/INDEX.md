@@ -620,6 +620,31 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `capture-datetree-blank-always-under-heading` | F11 | The same under a heading that another one follows. |
 | `capture-datetree-month-exists-elsewhere` | F11 | A month outside its year, and a year without months. |
 | `capture-datetree-blank-start` | F11 | A date tree is created in a file that only has blank lines. |
+| `datetree-create-day-exists` | F11 | org-datetree-find-date-create: The day exists: nothing is written. |
+| `datetree-create-day-after` | F11 | org-datetree-find-date-create: The day is created after an earlier one. |
+| `datetree-create-day-between` | F11 | org-datetree-find-date-create: The day is created between two others. |
+| `datetree-create-day-before` | F11 | org-datetree-find-date-create: The day is created before a later one. |
+| `datetree-create-day-before-spaced` | F11 | org-datetree-find-date-create: The day is created directly under its month, with blank lines between the headlines. |
+| `datetree-create-day-without-name` | F11 | org-datetree-find-date-create: A day without its name is not found: another one is created. |
+| `datetree-create-month-before` | F11 | org-datetree-find-date-create: The month is created before a later one. |
+| `datetree-create-month-after` | F11 | org-datetree-find-date-create: The month is created after an earlier one. |
+| `datetree-create-year-before` | F11 | org-datetree-find-date-create: The year is created before a later one, at the start of the file. |
+| `datetree-create-year-before-spaced` | F11 | org-datetree-find-date-create: The same with blank lines between the headlines. |
+| `datetree-create-year-after` | F11 | org-datetree-find-date-create: The year is created after an earlier one, in a file without final newline. |
+| `datetree-create-preamble-only` | F11 | org-datetree-find-date-create: A file that has only a keyword line. |
+| `datetree-create-empty-file` | F11 | org-datetree-find-date-create: An empty file: a blank line comes first. |
+| `datetree-create-blank-start` | F11 | org-datetree-find-date-create: A file that only has blank lines. |
+| `datetree-create-other-headlines` | F11 | org-datetree-find-date-create: Headlines that are no year are passed over. |
+| `datetree-create-blank-lines` | F11 | org-datetree-find-date-create: Blank lines between the headlines of the tree. |
+| `datetree-create-blank-lines-between-days` | F11 | org-datetree-find-date-create: Blank lines between two days. |
+| `datetree-create-blank-always` | F11 | org-datetree-find-date-create: blank_before_new_entry = always: a blank line before each new headline. |
+| `datetree-create-blank-always-following` | F11 | org-datetree-find-date-create: blank_before_new_entry = always: the headlines are created before another one. |
+| `datetree-create-blank-never-spaced` | F11 | org-datetree-find-date-create: blank_before_new_entry = never, with a blank line at the place. |
+| `datetree-create-property` | F11 | org-datetree-find-date-create: The DATE_TREE property of a heading has the tree under it. |
+| `datetree-create-no-final-newline` | F11 | org-datetree-find-date-create: The file ends in the tree without final newline. |
+| `datetree-create-crlf` | F11 | org-datetree-find-date-create: CRLF line endings. |
+| `datetree-create-odd-levels` | F11 | org-datetree-find-date-create: #+STARTUP: odd: the levels of the tree are two stars apart. |
+| `datetree-create-hostile-block` | F11 | org-datetree-find-date-create: Look-alike years and months in blocks are not found. |
 | `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
 | `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
 | `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |
@@ -1100,6 +1125,10 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `checkbox-file-properties` | F18 | ORDERED and COOKIE_DATA of the drawer before the first headline. |
 | `checkbox-in-item-block` | F18 | A list in a block of an item: the item around the block does not follow it. |
 | `checkbox-on-headline-several-lists` | F18 | On the headline: every list follows, in blocks and drawers of the text too, but not in the drawers directly under the headline. |
+| `link-insert-plain` | F19 | org-insert-link: A file and a title, with a description. |
+| `link-insert-no-description` | F19 | org-insert-link: No description. |
+| `link-insert-brackets` | F19 | org-insert-link: Brackets in the target and in the description, whose blanks go away. |
+| `link-insert-backslashes` | F19 | org-insert-link: Backslashes before a bracket and at the end of the target are doubled, the others stay. |
 | `cut-middle` | F20 | Without blank lines: the entry with its children, nothing else. |
 | `cut-blank-lines` | F20 | Blank lines after the entry go with it, those before stay. |
 | `cut-last` | F20 | The last entry of a file: the blank line before it stays at the end of the file. |

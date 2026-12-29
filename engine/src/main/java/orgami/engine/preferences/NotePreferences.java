@@ -6,7 +6,7 @@ import java.util.List;
  * Section {@code notes}.
  *
  * @param roots directories of notes, relative to a workspace root
- * @param newNoteTemplate the first lines of a new note
+ * @param newNoteTemplate the first lines of a new note, with {@link Placeholders#OF_NOTES}
  * @param fileId whether a new note has an identifier for the whole file
  */
 public record NotePreferences(
@@ -50,8 +50,8 @@ public record NotePreferences(
    * Section {@code notes.daily}.
    *
    * @param directory where the files of {@link DailyMode#FILE_PER_DAY} are
-   * @param fileName their name, with date placeholders
-   * @param template the first lines of a new one
+   * @param fileName their name, with {@link Placeholders#OF_DAYS}
+   * @param template the first lines of a new one, with the same placeholders
    * @param datetreeFile the file of {@link DailyMode#DATETREE}
    */
   public record Daily(

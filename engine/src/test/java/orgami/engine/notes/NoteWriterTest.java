@@ -1,0 +1,235 @@
+package orgami.engine.notes;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
+import orgami.engine.Files;
+import orgami.engine.index.FileIndex;
+import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.operations.CreateDay;
+import orgami.engine.operations.CreateFile;
+import orgami.engine.operations.Refusal;
+
+class NoteWriterTest {
+  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path OTHER = Path.of("/home/anna/other");
+  private static final Path FOLDER = ROOT.resolve("notes");
+  private static final LocalDate DAY = LocalDate.of(2024, 2, 9);
+  private static final String ID = "11111111-1111-4111-8111-000000000001";
+  private static final String DRAWER = ":PROPERTIES:\n:ID:       " + ID + "\n:END:\n";
+  private static final String TREE = "notes.daily.mode = \"datetree\"\n";
+
+  private static NoteWriter writer(String preferences) {
+    return new NoteWriter(Files.preferences(preferences), () -> ID);
+  }
+
+  private static NewNote note(String preferences, String title, Path... taken) {
+    return writer(preferences).note(title, FOLDER, List.of(taken), DAY);
+  }
+
+  private static String text(String preferences, String title) {
+    return assertInstanceOf(NewNote.Planned.class, note(preferences, title)).operation().text();
+  }
+
+  /** The drawer is that of the oracle case id-file-level. */
+  @Test
+  void aNoteIsTheTemplateByteForByte() {
+    assertEquals(DRAWER + "#+title: Caf\u00E9 & [Co]\n", text("", "  Caf\u00E9 & [Co] "));
+    assertEquals("#+title: a $1 \\ {dd}\n", text("notes.file_id = false", "a $1 \\ {dd}"));
+    String template =
+        "notes.new_note_template = [\"#+title: {title}\", \"#+date: {yyyy}-{MM}-{dd}\", \"\","
+            + " \"{{{{x}} { }\", \"* {title} \"]\n";
+    String filled = "#+title: T\n#+date: 2024-02-09\n\n{{x} { }\n* T \n";
+    assertEquals(DRAWER + filled, text(template, "T"));
+    assertEquals(filled, text(template + "notes.file_id = false", "T"));
+    assertEquals("\n", text("notes = { new_note_template = [], file_id = false }", "T"));
+  }
+
+  @Test
+  void aTemplateKeepsItsIdentifier() {
+    String drawer = ":PROPERTIES:\\n:ID: own\\n:END:";
+    assertEquals(
+        ":PROPERTIES:\n:ID: own\n:END:\n",
+        text("notes.new_note_template = [\"" + drawer + "\"]", "T"));
+  }
+
+  /** No oracle case shows the drawer of a file above a headline, or in a file without text. */
+  @Test
+  void aTemplateWithoutTextBeforeItsHeadlineHasNoPlaceForAnIdentifier() {
+    for (String template : List.of("[\"* {title}\"]", "[]")) {
+      assertEquals(
+          new NewNote.Refused(Refusal.NO_TEXT_BEFORE_HEADLINES),
+          note("notes.new_note_template = " + template, "T"),
+          template);
+    }
+  }
+
+  @Test
+  void aTemplateThatIsHalfABlockIsRefused() {
+    assertEquals(
+        new NewNote.Refused(Refusal.UNUSUAL_NEW_TEXT),
+        note("notes.new_note_template = [\"#+begin_quote\"]", "T"));
+  }
+
+  @Test
+  void unusualTitles() {
+    assertEquals(new NewNote.Refused(Refusal.EMPTY_TITLE), note("", " \t\u2003"));
+    assertEquals(new NewNote.Refused(Refusal.TITLE_OF_SEVERAL_LINES), note("", "a\nb"));
+    assertEquals(new NewNote.Refused(Refusal.TITLE_OF_SEVERAL_LINES), note("", "a\rb"));
+    assertEquals(new NewNote.Refused(Refusal.INVALID_CHARACTER), note("", "a\u0000b"));
+    assertEquals(new NewNote.Refused(Refusal.INVALID_CHARACTER), note("", "a\uD83Db"));
+  }
+
+  @Test
+  void theNameOfTheFile() {
+    Map<String, String> names =
+        Map.ofEntries(
+            Map.entry("Water the Plants", "water-the-plants"),
+            Map.entry("  \u00C9t\u00E9: l'\u0153uvre, n\u00B0 2!", "ete-l-\u0153uvre-n-2"),
+            Map.entry("E\u0301te\u0301", "ete"),
+            Map.entry("../a/b\\c.org", "a-b-c-org"),
+            Map.entry(".hidden", "hidden"),
+            Map.entry("a -- b --", "a-b"),
+            Map.entry("~#*?\uD83D\uDE00", "note"),
+            Map.entry("\u0130stanbul", "istanbul"),
+            // The short sign of this letter is no accent to remove.
+            Map.entry("\u0418\u0306\u043E\u0434", "\u0439\u043E\u0434"),
+            Map.entry("\u6771\u4EAC 1", "\u6771\u4EAC-1"));
+    names.forEach((title, name) -> assertEquals(name, NoteWriter.name(title), name));
+    assertEquals("x".repeat(100), NoteWriter.name("x".repeat(300)));
+    assertEquals("x".repeat(99), NoteWriter.name("x".repeat(99) + " y"));
+    String cut = NoteWriter.name("\u6771".repeat(100));
+    assertEquals(99, cut.getBytes(StandardCharsets.UTF_8).length);
+  }
+
+  @Test
+  void aNameThatIsTakenGetsANumber() {
+    assertEquals(FOLDER.resolve("a-b.org"), file(note("", "A b", ROOT.resolve("a-b.org"))));
+    assertEquals(FOLDER.resolve("a-b-2.org"), file(note("", "A b", FOLDER.resolve("A-B.org"))));
+    assertEquals(
+        FOLDER.resolve("a-b-4.org"),
+        file(
+            note(
+                "",
+                "A b",
+                FOLDER.resolve("a-b.org"),
+                FOLDER.resolve("a-b-2.org"),
+                FOLDER.resolve("x/../a-b-3.org"))));
+    assertEquals(
+        FOLDER.resolve("\u0439-2.org"),
+        file(note("", "\u0439", FOLDER.resolve("\u0438\u0306.org"))));
+  }
+
+  private static Path file(NewNote note) {
+    return assertInstanceOf(NewNote.Planned.class, note).file();
+  }
+
+  @Test
+  void noDailyNotes() {
+    Supplier<String> none =
+        () -> {
+          throw new AssertionError("no identifier is needed");
+        };
+    NoteWriter off = new NoteWriter(Files.preferences("notes.daily.mode = \"off\""), none);
+    WorkspaceIndex index = index(ROOT, Map.of("journal/2024-02-09.org", "x\n"));
+    assertEquals(Optional.empty(), off.daily(index, List.of(ROOT), DAY));
+  }
+
+  @Test
+  void aFilePerDay() {
+    DailyNote.Missing missing = missing("", WorkspaceIndex.EMPTY);
+    assertEquals(ROOT.resolve("journal/2024-02-09.org"), missing.file());
+    assertEquals(new CreateFile(DRAWER + "#+title: 2024-02-09\n"), missing.operation());
+    assertTrue(missing.newFile());
+
+    WorkspaceIndex index = index(OTHER, Map.of("journal/2024-02-09.org", "x\n"));
+    assertEquals(new DailyNote.InFile(OTHER.resolve("journal/2024-02-09.org")), daily("", index));
+
+    String named =
+        "notes.file_id = false\nnotes.daily = { directory = \"\", file_name = \"{dd}{MM}.org\","
+            + " template = [\"* {yyyy}\"] }";
+    missing = missing(named, index);
+    assertEquals(ROOT.resolve("0902.org"), missing.file());
+    assertEquals(new CreateFile("* 2024\n"), missing.operation());
+    assertEquals(
+        new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
+        daily("notes.daily.file_name = \"{dd}.txt\"", index));
+    assertEquals(
+        new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
+        daily("notes.daily.directory = \"\\u0000\"", index));
+  }
+
+  @Test
+  void aDateTree() {
+    DailyNote.Missing missing = missing(TREE, WorkspaceIndex.EMPTY);
+    assertEquals(ROOT.resolve("journal.org"), missing.file());
+    assertEquals(new CreateDay(DAY), missing.operation());
+    assertTrue(missing.newFile());
+
+    for (String end : List.of("\n", "\r\n")) {
+      String text =
+          "* 2024\n** 2024-02 February\n*** 2024-02-08 Thursday\n*** 2024-02-09 vendredi\nx\n"
+              .replace("\n", end);
+      WorkspaceIndex index = index(OTHER, Map.of("journal.org", text));
+      DailyNote.AtHeading found = assertInstanceOf(DailyNote.AtHeading.class, daily(TREE, index));
+      assertEquals("2024-02-09 vendredi", found.day().title());
+
+      // The day goes into the file that is there, not into a new one of the first folder.
+      DailyNote.Missing next =
+          assertInstanceOf(
+              DailyNote.Missing.class,
+              writer(TREE).daily(index, List.of(ROOT, OTHER), DAY.plusDays(1)).orElseThrow());
+      assertEquals(OTHER.resolve("journal.org"), next.file());
+      assertFalse(next.newFile());
+    }
+    assertEquals(
+        new DailyNote.Refused(Refusal.TARGET_NOT_FOUND),
+        daily(
+            TREE,
+            index(ROOT, Map.of("journal.org", ":PROPERTIES:\n:DATE_TREE: t\n:END:\n* 2024\n"))));
+    assertEquals(
+        new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
+        daily(TREE + "notes.daily.datetree_file = \"journal.txt\"", WorkspaceIndex.EMPTY));
+  }
+
+  @Test
+  void describesNothingOfTheUser() {
+    NewNote note = note("", "Secret");
+    assertFalse(note.toString().toLowerCase().contains("secret"), note.toString());
+    String named = "notes.daily.directory = \"secret\"";
+    WorkspaceIndex index = index(ROOT, Map.of("secret/2024-02-09.org", "secret\n"));
+    for (DailyNote daily : List.of(daily(named, index), daily(named, WorkspaceIndex.EMPTY))) {
+      assertFalse(daily.toString().contains("secret"), daily.toString());
+    }
+    WorkspaceIndex tree =
+        index(ROOT, Map.of("journal.org", "* 2024\n** 2024-02 F\n*** 2024-02-09 secret\n"));
+    assertFalse(daily(TREE, tree).toString().contains("secret"));
+  }
+
+  private static DailyNote daily(String preferences, WorkspaceIndex index) {
+    return writer(preferences).daily(index, List.of(ROOT, OTHER), DAY).orElseThrow();
+  }
+
+  private static DailyNote.Missing missing(String preferences, WorkspaceIndex index) {
+    return assertInstanceOf(DailyNote.Missing.class, daily(preferences, index));
+  }
+
+  private static WorkspaceIndex index(Path root, Map<String, String> texts) {
+    return WorkspaceIndex.of(
+        texts.entrySet().stream()
+            .map(text ->
+                FileIndex.of(
+                    Files.file(root.resolve(text.getKey()).toString(), "", text.getValue())))
+            .toList());
+  }
+}

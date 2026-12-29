@@ -1,0 +1,3 @@
+#+STARTUP: odd
+* 2024
+*** 2024-02 February

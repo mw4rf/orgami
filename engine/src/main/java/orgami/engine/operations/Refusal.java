@@ -36,6 +36,8 @@ public enum Refusal {
   HEADLINE_READ_DIFFERENTLY,
   /** A title is a part of one line. */
   TITLE_OF_SEVERAL_LINES,
+  /** A new note needs a title. */
+  EMPTY_TITLE,
   /** The planning line has items that Org reads in several ways. */
   UNUSUAL_PLANNING_LINE,
   /** The planning line would be read as another one than the one meant. */

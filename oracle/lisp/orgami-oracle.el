@@ -322,6 +322,12 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
   (interactive)
   (org-map-entries #'org-id-get-create))
 
+(defun orgami-oracle-datetree-find-today ()
+  "Create the day of today in the date tree of the buffer: no command of Org does only that."
+  (interactive)
+  (require 'org-datetree)
+  (org-datetree-find-date-create (calendar-current-date)))
+
 (defun orgami-oracle--file-bytes (file)
   "Return the bytes of FILE."
   (with-temp-buffer

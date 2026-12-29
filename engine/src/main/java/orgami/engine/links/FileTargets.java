@@ -20,7 +20,6 @@ import orgami.orgcore.tree.Clock;
 import orgami.orgcore.tree.Comment;
 import orgami.orgcore.tree.Container;
 import orgami.orgcore.tree.Element;
-import orgami.orgcore.tree.HeadlineLine;
 import orgami.orgcore.tree.KeywordLine;
 import orgami.orgcore.tree.Node;
 import orgami.orgcore.tree.PropertyDrawer;
@@ -83,7 +82,7 @@ final class FileTargets {
     for (EntryInfo entry : outline.entries()) {
       Optional<EntryInfo> holder = Optional.of(entry);
       Span span = entry.entry().span();
-      add(titles, wordsKey(title(entry.entry().headline())), new Spot(holder, span, ""));
+      add(titles, wordsKey(title(entry)), new Spot(holder, span, ""));
       entry.entry().headline().title().ifPresent(title -> readObjects(title, holder));
       entry.entry().propertyDrawer().ifPresent(drawer -> readProperties(drawer, holder, span));
       entry.entry().section().ifPresent(section -> readBody(section, holder));
@@ -136,8 +135,10 @@ final class FileTargets {
    * Returns the title that a link must have: without keyword, {@code COMMENT}, tags and statistics
    * cookies. A priority that is not directly after the keyword is part of it.
    */
-  private String title(HeadlineLine headline) {
-    return COOKIE.matcher(headline.title().map(source::text).orElse("")).replaceAll(" ");
+  static String title(EntryInfo entry) {
+    SourceText source = entry.file().document().source();
+    String title = entry.entry().headline().title().map(source::text).orElse("");
+    return COOKIE.matcher(title).replaceAll(" ");
   }
 
   /**
@@ -239,10 +240,15 @@ final class FileTargets {
 
   /** Returns the words of a text, one blank between them, in one letter case. */
   private static String wordsKey(String text) {
+    return OrgCharacters.foldCase(words(text));
+  }
+
+  /** Returns the words of a text, one blank between them. */
+  static String words(String text) {
     String words = BLANKS.matcher(text).replaceAll(" ");
     int start = words.startsWith(" ") ? 1 : 0;
     int end = words.endsWith(" ") ? Math.max(start, words.length() - 1) : words.length();
-    return OrgCharacters.foldCase(words.substring(start, end));
+    return words.substring(start, end);
   }
 
   private static void add(Map<String, List<Spot>> table, String key, Spot spot) {

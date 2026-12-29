@@ -590,13 +590,13 @@ final class PreferencesDecoder {
     NotePreferences.Daily day = defaults.daily();
     return new NotePreferences(
         in.texts("roots", defaults.roots(), TextRule.NOT_BLANK),
-        in.texts("new_note_template", defaults.newNoteTemplate(), TextRule.ANY),
+        in.texts("new_note_template", defaults.newNoteTemplate(), TextRule.NOTE_LINE),
         in.flag("file_id", defaults.fileId()),
         new NotePreferences.Daily(
             daily.word("mode", day.mode(), NotePreferences.DailyMode.values()),
             daily.text("directory", day.directory(), TextRule.ANY),
-            daily.text("file_name", day.fileName(), TextRule.NOT_BLANK),
-            daily.texts("template", day.template(), TextRule.ANY),
+            daily.text("file_name", day.fileName(), TextRule.DAY_FILE),
+            daily.texts("template", day.template(), TextRule.DAY_LINE),
             daily.text("datetree_file", day.datetreeFile(), TextRule.NOT_BLANK)));
   }
 

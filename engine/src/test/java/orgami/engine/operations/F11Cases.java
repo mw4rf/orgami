@@ -29,7 +29,9 @@ import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.tree.StructureDigest.Property;
 
-/** F11: {@link InsertHeading}, {@link CaptureEntry} and {@link CaptureTemplates}. */
+/**
+ * F11: {@link InsertHeading}, {@link CaptureEntry}, {@link CaptureTemplates}, {@link CreateDay}.
+ */
 final class F11Cases implements FeatureCases {
   private static final String TEMPLATES = "org-capture-templates";
   private static final String RESPECT_CONTENT = "org-insert-heading-respect-content";
@@ -60,7 +62,10 @@ final class F11Cases implements FeatureCases {
                 false,
                 step),
         "org-insert-todo-heading-respect-content",
-        (step, _, _) -> heading(new Place.AfterSubtree(), false, true, step));
+        (step, _, _) -> heading(new Place.AfterSubtree(), false, true, step),
+        // Of the oracle: org-datetree-find-date-create is no command.
+        "orgami-oracle-datetree-find-today",
+        (step, _, _) -> new CreateDay(step.time().toLocalDate()));
   }
 
   private static InsertHeading heading(Place place, boolean child, boolean task, Step step) {
@@ -294,6 +299,19 @@ final class F11Cases implements FeatureCases {
           "capture-top-level-last",
           "capture-top-level-last-blank-always-spaced",
           "capture-top-level-last-spaced",
+          "datetree-create-blank-always",
+          "datetree-create-blank-never-spaced",
+          "datetree-create-blank-start",
+          "datetree-create-crlf",
+          "datetree-create-day-after",
+          "datetree-create-day-without-name",
+          "datetree-create-empty-file",
+          "datetree-create-hostile-block",
+          "datetree-create-month-after",
+          "datetree-create-no-final-newline",
+          "datetree-create-odd-levels",
+          "datetree-create-preamble-only",
+          "datetree-create-year-after",
           "heading-after-subtree-last-blank-no-final-newline",
           "heading-file-without-headline-blank-end");
 
@@ -301,10 +319,15 @@ final class F11Cases implements FeatureCases {
   private static final Set<String> SAME_LINES =
       Set.of("capture-datetree-month-exists-elsewhere", "capture-datetree-two-years-unsorted");
 
-  /** The first headline of the file is the place, or decides on the blank line. */
+  /** The first headline or the start of the file is the place, or decides on the blank line. */
   private static final Set<String> AT_THE_START =
       Set.of(
-          "heading-after-subtree-first-of-file-spaced", "heading-start-of-headline-first-of-file");
+          "datetree-create-blank-always-following",
+          "datetree-create-empty-file",
+          "datetree-create-year-before",
+          "datetree-create-year-before-spaced",
+          "heading-after-subtree-first-of-file-spaced",
+          "heading-start-of-headline-first-of-file");
 
   /** The new heading is directly below the text of the entry, or is its first child. */
   private static final Set<String> UNDER_THE_TEXT =
@@ -364,6 +387,7 @@ final class F11Cases implements FeatureCases {
   @Override
   public List<Sample> samples() {
     return List.of(
+        (random, _, _) -> new CreateDay(LocalDate.of(2023 + random.nextInt(3), 2, 27)),
         (random, _, _) ->
             new InsertHeading(place(random), false, false, F08Cases.any(random, TITLES)),
         (random, _, _) ->
