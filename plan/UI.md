@@ -459,6 +459,18 @@ way (files done, files not done, why, and whether Undo takes back what was done)
 in the order of writing. A command on entries waits for the one before it; while the note
 editor has the keyboard the structure commands of the window are disabled.
 
+Banners, as built (M5-T16): at most three, the latest first. If there are more, the least
+important goes: reminders, then information, then warnings, the oldest first within each.
+Only information leaves by itself. A refusal, a change that is not certain and a command
+stopped on the way never go for lack of room: the oldest wait, a last line says how many
+("and 2 more, in the list of notices") and opens that list, where they are all in words.
+A refusal names its entry and what was asked for, and each has its own "Write anyway". It
+goes when the user closes it, when its entry is changed after all, or when orgami deletes
+or moves that entry away; a refusal for several entries goes when the same command succeeds
+on them. If another program removed the entry, it stays. A change of an entry that is
+refused again is offered once, with the values given last. With several folders, a title
+names the file with its folder.
+
 ## 11. Accessibility and localisation
 
 - Full keyboard operation, visible focus, sufficient contrast in both themes, accessible

@@ -200,6 +200,13 @@ Automated (M9-T09): `LogGuard` checks that every log line is a literal with type
 the second sample in the log and in the diagnostics. Not automated: what is printed to the
 console without the log, and what a reviewed `LogValue.key` holds at run time.
 
+Automated (M5-T16): `MergeMarkGuard` looks for the marks of an unfinished merge at the start
+of the lines of every text file of the repository (`java`, `properties`, `css`, `toml`,
+`md`, `kts`, `sh`, `el`, `org`), untracked ones included, alone or followed by a name,
+whatever ends the lines, and reports path and line only. A line of equal signs counts only
+after an opening mark. Signs inside a line are allowed. `MessagesTest` refuses a key that
+starts with such a sign.
+
 ## 8. UI tests
 
 - Controls are tested in isolation with synthetic models: layout of overlapping entries,
