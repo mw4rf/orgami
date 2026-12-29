@@ -10,4 +10,12 @@ tasks.test {
     val agendaCases = rootProject.layout.projectDirectory.dir("oracle/cases/agenda")
     systemProperty("orgami.agenda.directory", agendaCases.asFile.path)
     inputs.dir(agendaCases)
+
+    // The cases that the operations are replayed on (oracle/README.md, "Operations family").
+    val oracle = rootProject.layout.projectDirectory.dir("oracle")
+    systemProperty("orgami.oracle.directory", oracle.asFile.path)
+    inputs.dir(oracle.dir("cases"))
+    val examples = rootProject.layout.projectDirectory.dir("plan/examples")
+    systemProperty("orgami.examples.directory", examples.asFile.path)
+    inputs.dir(examples)
 }

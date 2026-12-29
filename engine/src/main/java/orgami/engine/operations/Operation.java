@@ -1,0 +1,32 @@
+package orgami.engine.operations;
+
+/**
+ * A change that the user asks for. Its arguments are the components of the class.
+ *
+ * <p>Pure and total: the same situation gives the same outcome, nothing is read from the clock, the
+ * disk or the system settings, and what a user can ask by mistake is an {@link Outcome}, never an
+ * exception. Immutable.
+ */
+public interface Operation {
+  /** Which entries a change may touch, besides the statistics cookies of the ancestors. */
+  enum Reach {
+    /** The own text of the entry of the situation. */
+    ENTRY,
+    /** That entry and those it contains. */
+    SUBTREE,
+    /** Any part of the file: no entry is designated. */
+    WHOLE_FILE
+  }
+
+  /** Returns what the gate may let this operation change. */
+  default Reach reach() {
+    return Reach.ENTRY;
+  }
+
+  /**
+   * Computes the change.
+   *
+   * @throws IllegalArgumentException if the operation needs an entry and the situation has none
+   */
+  Outcome plan(Situation situation);
+}
