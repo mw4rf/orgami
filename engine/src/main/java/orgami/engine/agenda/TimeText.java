@@ -18,13 +18,23 @@ final class TimeText {
    */
   static final String WORD = wordClass();
 
-  /** The class is built from the table of {@code org-core}, so that it cannot differ from it. */
+  /**
+   * The expression is built from the table of {@code org-core}, so that it cannot differ from it.
+   * ASCII has a class of its own: Java tries the hundreds of ranges of the rest one after the
+   * other, which took most of the time of the agenda.
+   */
   private static String wordClass() {
+    String ascii = ranges(0, 0x7F);
+    String rest = ranges(0x80, Character.MAX_CODE_POINT);
+    return "(?:" + ascii + "|(?![\\x00-\\x7F])" + rest + ")";
+  }
+
+  private static String ranges(int from, int to) {
     StringBuilder ranges = new StringBuilder("[");
     int first = -1;
-    for (int point = 0; point <= Character.MAX_CODE_POINT + 1; point++) {
+    for (int point = from; point <= to + 1; point++) {
       boolean word =
-          point <= Character.MAX_CODE_POINT
+          point <= to
               && (point < Character.MIN_SURROGATE || point > Character.MAX_SURROGATE)
               && OrgCharacters.isWord(point);
       if (word && first < 0) {

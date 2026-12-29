@@ -19,3 +19,11 @@ tasks.test {
     systemProperty("orgami.examples.directory", examples.asFile.path)
     inputs.dir(examples)
 }
+
+/** Not part of any check; "--args=parallel" shares the files between the processors. */
+tasks.register<JavaExec>("bench") {
+    group = "verification"
+    description = "How long it takes to open a workspace, step by step"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "orgami.engine.bench.WorkspaceBenchmark"
+}
