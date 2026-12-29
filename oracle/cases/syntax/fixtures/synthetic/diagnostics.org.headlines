@@ -3,6 +3,14 @@ source: fixtures/synthetic/diagnostics.org
 profile: org-defaults
 active: TODO
 done: DONE
+element: property-drawer 1-4
+element: keyword 5-5
+element: keyword 6-6
+element: keyword 7-7
+element: keyword 8-8
+element: keyword 9-9
+element: keyword 10-10
+element: keyword 11-11
 
 headline: 1
 line: 13
@@ -26,24 +34,41 @@ headline: 1
 line: 17
 title: Invalid value
 properties: Hours Pages
+element: property-drawer 18-21
 
 headline: 1
 line: 22
 title: Day names
 DEADLINE: <2026-12-03 Thu>
 SCHEDULED: <2026-12-02 Tue>
+element: planning 23-23
+element: drawer 24-26
+element: clock 25-25
+element: paragraph 27-27
+object: timestamp 27:9-27:42
+object: timestamp 27:45-27:61
+object: timestamp 27:64-27:79
 
 headline: 1
 line: 28
 title: Planning in the body
 SCHEDULED: <2026-12-08 Tue>
+element: planning 29-29
+element: paragraph 30-32
+object: timestamp 31:13-31:28
+element: plain-list 33-33
+element: item 33-33
+element: paragraph 33-33
+object: timestamp 33:14-33:29
 
 headline: 1
 line: 34
 title: One identifier
 properties: ID
+element: property-drawer 35-37
 
 headline: 1
 line: 38
 title: The same identifier
 properties: ID
+element: property-drawer 39-41

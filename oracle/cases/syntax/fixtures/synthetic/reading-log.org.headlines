@@ -3,6 +3,8 @@ source: fixtures/synthetic/reading-log.org
 profile: org-defaults
 active: TODO
 done: DONE
+element: keyword 1-1
+element: keyword 2-2
 
 headline: 1
 line: 4
@@ -16,6 +18,8 @@ title: One hour and a half
 tags: :travel:
 CLOSED: [2026-03-04 Wed 21:00]
 properties: Time Pages Read_on Format
+element: planning 6-6
+element: property-drawer 7-12
 
 headline: 2
 line: 13
@@ -23,6 +27,8 @@ keyword: DONE
 title: The same in minutes
 CLOSED: [2026-03-20 Fri 21:00]
 properties: Time Pages Read_on Format
+element: planning 14-14
+element: property-drawer 15-20
 
 headline: 2
 line: 21
@@ -31,6 +37,8 @@ title: Hours with a unit
 tags: :travel:
 CLOSED: [2026-04-02 Thu 21:00]
 properties: Time Pages Read_on Format
+element: planning 22-22
+element: property-drawer 23-28
 
 headline: 2
 line: 29
@@ -38,12 +46,15 @@ keyword: DONE
 title: Invalid values
 CLOSED: [2026-04-30 Thu 21:00]
 properties: Time Pages Read_on Format
+element: planning 30-30
+element: property-drawer 31-36
 
 headline: 2
 line: 37
 keyword: TODO
 title: Not finished
 properties: Time Read_on
+element: property-drawer 38-41
 
 headline: 2
 line: 42
@@ -52,11 +63,14 @@ title: Archived
 tags: :ARCHIVE:
 CLOSED: [2026-03-05 Thu 21:00]
 properties: Time Pages
+element: planning 43-43
+element: property-drawer 44-47
 
 headline: 1
 line: 48
 title: Essays
 properties: CATEGORY
+element: property-drawer 49-51
 
 headline: 2
 line: 52
@@ -64,6 +78,8 @@ keyword: DONE
 title: Two units
 CLOSED: [2026-04-12 Sun 21:00]
 properties: Time Pages Read_on Format
+element: planning 53-53
+element: property-drawer 54-59
 
 headline: 2
 line: 60
@@ -71,3 +87,5 @@ keyword: DONE
 title: Without values
 CLOSED: [2026-04-15 Wed 21:00]
 properties: Time
+element: planning 61-61
+element: property-drawer 62-64
