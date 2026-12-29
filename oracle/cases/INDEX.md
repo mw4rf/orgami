@@ -343,6 +343,51 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `id-force` | F10 | With a prefix argument, a new ID replaces the old one in place. |
 | `id-not-inherited` | F10 | The ID of the parent does not count. |
 | `id-upper-case` | F10 | The identifier is written as the generator gives it: on macOS uuidgen gives capitals and Org keeps them. |
+| `heading-after-subtree` | F11 | org-insert-heading-respect-content: a sibling after the whole subtree; no blank line where there is none before the entry. |
+| `heading-after-subtree-blank-lines` | F11 | blank_before_new_entry = auto: a blank line above the entry gives one on both sides of the new heading; never deletes the one that was there. |
+| `heading-after-subtree-blank-always` | F11 | blank_before_new_entry = always adds a blank line on both sides of the new heading. |
+| `heading-after-subtree-blank-never` | F11 | blank_before_new_entry = never deletes the blank line at the end of the entry. |
+| `heading-after-subtree-blank-always-spaced` | F11 | blank_before_new_entry = always uses the blank line that is there and adds one after the new heading. |
+| `heading-after-subtree-two-blanks` | F11 | Two blank lines before the insertion: auto keeps both, never deletes both. |
+| `heading-after-subtree-blank-only-before` | F11 | auto looks above the current entry, not at its end: a blank line on both sides of the new heading. |
+| `heading-after-subtree-blank-only-after` | F11 | auto, no blank line above the current entry: the one at its end is deleted. |
+| `heading-after-subtree-last` | F11 | After the last entry of the file. |
+| `heading-after-subtree-last-no-final-newline` | F11 | After the last entry of a file without final newline: no line is merged. |
+| `heading-after-subtree-last-blank-no-final-newline` | F11 | The same with a blank line above the entry: auto adds one before the new heading. |
+| `heading-after-subtree-last-blank-end` | F11 | Blank lines at the end of the file are deleted when the rule asks for none. |
+| `heading-after-subtree-first-of-file` | F11 | First entry of the file: auto looks above the next headline. |
+| `heading-after-subtree-first-of-file-spaced` | F11 | First entry of the file: a blank line above the next headline gives one on both sides. |
+| `heading-after-subtree-crlf` | F11 | CRLF line endings, no final newline. |
+| `heading-after-subtree-level-two` | F11 | The new heading has the level of the entry; a heading without keyword does not touch the cookie of the parent. |
+| `heading-after-subtree-variable` | F11 | org-insert-heading with org-insert-heading-respect-content does the same as the command of that name. |
+| `heading-after-subtree-command` | F11 | org-insert-heading-after-current gives the same result. |
+| `heading-end-of-headline` | F11 | org-insert-heading at the end of the headline: directly below it; the text and the children go to the new heading. |
+| `heading-end-of-headline-spaced` | F11 | The same with blank lines around the entries: auto adds one above the new heading. |
+| `heading-end-of-headline-tags` | F11 | At the end of a headline with tags, the tags stay. |
+| `heading-end-of-headline-drawer` | F11 | org-insert-heading at the end of the headline takes planning line, properties and text away from the entry. |
+| `heading-start-of-headline` | F11 | org-insert-heading at the start of the headline: a sibling above it. |
+| `heading-start-of-headline-spaced` | F11 | The same with blank lines around the entries: auto keeps one on both sides, never deletes the one above. |
+| `heading-middle-of-title` | F11 | org-insert-heading inside the title splits it; keyword and tags stay on the first line. |
+| `heading-end-of-text` | F11 | org-insert-heading at the end of the text: a sibling there; the children go to the new heading. |
+| `heading-middle-of-text` | F11 | org-insert-heading inside a line of text splits it. |
+| `heading-end-of-parent` | F11 | Prefix C-u C-u: after the last sibling, at the end of the parent. |
+| `heading-child` | F11 | org-insert-subheading at the end of the headline: a child directly below it, which takes the text of the entry. |
+| `heading-child-end-of-text` | F11 | org-insert-subheading at the end of the text: first child, the text stays with the parent. |
+| `heading-child-spaced` | F11 | The same with blank lines: auto adds one after the new heading. |
+| `heading-child-takes-drawer` | F11 | org-insert-subheading at the end of the headline takes the properties and the text away from the entry. |
+| `heading-child-respect-content` | F11 | org-insert-subheading with C-u: last child. |
+| `heading-todo` | F11 | org-insert-todo-heading-respect-content: a sibling with the keyword of the entry. |
+| `heading-todo-from-done` | F11 | From an entry in a done state: the first keyword. |
+| `heading-todo-from-none` | F11 | From an entry without keyword: the first keyword. |
+| `heading-todo-second-keyword` | F11 | The keyword of the entry is taken, not the first one of the sequence. |
+| `heading-todo-cookie` | F11 | With a keyword, the cookie of the parent is updated. |
+| `heading-empty-file` | F11 | In an empty file, respecting content. |
+| `heading-file-without-headline` | F11 | In a file without headline and without final newline: at the end. |
+| `heading-before-first-headline` | F11 | From the text above the first headline: before that headline; auto leaves three blank lines in all. |
+| `heading-empty-file-insert` | F11 | org-insert-heading in an empty file. |
+| `heading-byte-order-mark` | F11 | The byte order mark stays first. |
+| `heading-odd-levels` | F11 | #+STARTUP: odd: a child has two stars more. |
+| `heading-hostile-block` | F11 | A look-alike headline in a block belongs to the entry. |
 | `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
 | `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
 | `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |
