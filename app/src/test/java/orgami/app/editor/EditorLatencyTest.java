@@ -12,8 +12,12 @@ import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.StyledRange;
+import orgami.app.editor.org.OrgMode;
+import orgami.app.editor.org.OrgSample;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.testing.HeadlessFx;
@@ -42,6 +46,27 @@ class EditorLatencyTest {
     driver.run(() -> driver.editor.setStyler(EditorLatencyTest::style));
     driver.run(() -> driver.editor.moveTo(end));
     report("plain paragraph, wrapped", measure(driver, end, lines.get(line)));
+  }
+
+  /**
+   * The same with the styles and the folds of Org: a file of short entries, then the worst case,
+   * one entry of 5,000 lines, all of which is parsed at each key.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void typesInTheMiddleOfALongOrgFile(boolean oneEntry) {
+    List<String> lines = SampleText.orgLines(5_000, oneEntry);
+    EditorDriver driver = EditorDriver.show(String.join("\n", lines));
+    driver.run(() -> OrgMode.install(driver.editor, OrgSample.SETTINGS));
+    int line = 3_999;
+    while (lines.get(line).length() < 300) {
+      line++;
+    }
+    TextPoint end = new TextPoint(line, lines.get(line).length());
+    driver.run(() -> driver.editor.moveTo(end));
+    report(
+        oneEntry ? "Org, one entry of 5,000 lines" : "Org, 5,000 lines of entries",
+        measure(driver, end, lines.get(line)));
   }
 
   /** As many runs as an Org line has at most in practice. */

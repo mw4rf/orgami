@@ -28,7 +28,6 @@ final class RowView extends TextFlow {
   /** The height of a line of text is not known before the first layout. */
   static final double NO_WRAP = -1;
 
-  private static final String FOLD_MARK = " …";
   private static final List<String> COMPOSED = List.of("composed");
 
   /** A run of characters of one style. */
@@ -36,6 +35,9 @@ final class RowView extends TextFlow {
 
   /** Called when something else than this class makes the layout void, such as a new font. */
   private final Runnable stale;
+
+  /** The last child of a line whose fold hides others. */
+  private final FoldMark foldMark;
 
   private int line = -1;
   private TextLine text;
@@ -52,8 +54,9 @@ final class RowView extends TextFlow {
 
   int measures;
 
-  RowView(Runnable stale) {
+  RowView(Runnable stale, FoldMark.Folds folds) {
     this.stale = stale;
+    foldMark = new FoldMark(this::line, folds);
     // Its parent would give it its preferred width, on one line.
     setManaged(false);
     setMouseTransparent(true);
@@ -121,10 +124,7 @@ final class RowView extends TextFlow {
     if (!composition.isEmpty() && composedAt >= displayedLength) {
       addComposition(runs);
     }
-    if (folded) {
-      runs.add(new Run(FOLD_MARK, List.of("fold-mark")));
-    }
-    if (runs.isEmpty()) {
+    if (runs.isEmpty() && !folded) {
       runs.add(new Run("", List.of()));
     }
     return runs;
@@ -165,6 +165,7 @@ final class RowView extends TextFlow {
   /** Changes the nodes that differ, so that a key typed creates none. */
   private void show(List<Run> runs) {
     ObservableList<Node> nodes = getChildren();
+    nodes.remove(foldMark);
     if (nodes.size() > runs.size()) {
       nodes.remove(runs.size(), nodes.size());
     }
@@ -185,6 +186,9 @@ final class RowView extends TextFlow {
         classes.addFirst("text");
         node.getStyleClass().setAll(classes);
       }
+    }
+    if (folded) {
+      nodes.add(foldMark);
     }
   }
 
@@ -240,7 +244,12 @@ final class RowView extends TextFlow {
   }
 
   boolean isOnFoldMark(double x, double y) {
-    return folded && getChildren().getLast().getBoundsInParent().contains(x, y);
+    return folded && foldMark.getBoundsInParent().contains(x, y);
+  }
+
+  /** The sign that this line hides others, or null. */
+  FoldMark foldMark() {
+    return folded ? foldMark : null;
   }
 
   /** The lines of the screen that this line takes. */

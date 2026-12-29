@@ -26,6 +26,7 @@
     -og-control-raised: #ffffff;
     -og-control-pressed: #e4e4e9;
     -og-chip: #eeeef2;
+    -og-block: #1f202409; /* over the surface: the selection is behind the text */
 
     /* Text and lines */
     -og-text: #1f2024;
@@ -85,6 +86,7 @@
         -og-control-raised: #55555f;
         -og-control-pressed: #45454e;
         -og-chip: #323238;
+        -og-block: #ececf00f;
 
         -og-text: #ececf0;
         -og-text-secondary: #b1b2bb;

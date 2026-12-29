@@ -4,6 +4,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
@@ -80,6 +81,9 @@ public final class EditorControl extends Region {
 
   private boolean blockCaret;
 
+  /** What the help of the control says of the line of the caret: see {@link #tellFold}. */
+  private String foldAtCaret = "";
+
   /** After a key that did something: the character that it types must not go in the text. */
   private boolean swallowTyped;
 
@@ -137,6 +141,16 @@ public final class EditorControl extends Region {
     @Override
     public Composition composition() {
       return composition;
+    }
+
+    @Override
+    public String describe(int line) {
+      return foldText(line);
+    }
+
+    @Override
+    public void open(int line) {
+      unfold(line);
     }
   }
 
@@ -197,6 +211,7 @@ public final class EditorControl extends Region {
       upstream = false;
     }
     viewport.invalidate();
+    tellFold();
   }
 
   private TextPoint outOfFolds(TextPoint point) {
@@ -208,6 +223,22 @@ public final class EditorControl extends Region {
   public void unfold(int header) {
     if (document.unfold(header)) {
       viewport.invalidate();
+      tellFold();
+    }
+  }
+
+  /** What the fold of a line hides, in words; empty if it has none. */
+  private String foldText(int line) {
+    OptionalInt last = document.foldOf(line);
+    return last.isEmpty() ? "" : messages.count("editor.fold", last.getAsInt() - line);
+  }
+
+  /** Tells a screen reader that the line of the caret is folded, or no longer is. */
+  private void tellFold() {
+    String text = foldText(selection.get().caret().line());
+    if (!text.equals(foldAtCaret)) {
+      foldAtCaret = text;
+      announcer.accept(AccessibleAttribute.HELP);
     }
   }
 
@@ -299,6 +330,7 @@ public final class EditorControl extends Region {
     upstream = caretUpstream;
     wantedX = Double.NaN;
     setSelection(inside);
+    tellFold();
     showOrHideCaret();
   }
 
@@ -735,6 +767,10 @@ public final class EditorControl extends Region {
 
   @Override
   public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+    if (attribute == AccessibleAttribute.HELP && foldAtCaret != null && !foldAtCaret.isEmpty()) {
+      Object help = super.queryAccessibleAttribute(attribute, parameters);
+      return help == null ? foldAtCaret : foldAtCaret + " " + help;
+    }
     return accessibility != null && EditorAccessibility.answers(attribute)
         ? accessibility.query(attribute, parameters)
         : super.queryAccessibleAttribute(attribute, parameters);

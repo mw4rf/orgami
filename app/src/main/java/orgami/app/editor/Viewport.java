@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -46,7 +47,7 @@ final class Viewport extends Region {
   private static final PseudoClass BLOCK = PseudoClass.getPseudoClass("block");
 
   /** What the control knows and this draws. */
-  interface Model {
+  interface Model extends FoldMark.Folds {
     Selection selection();
 
     boolean caretUpstream();
@@ -311,7 +312,7 @@ final class Viewport extends Region {
     RowView view = views.get(text);
     if (view == null) {
       if (free.isEmpty()) {
-        view = new RowView(this::invalidate);
+        view = new RowView(this::invalidate, model);
         rows.getChildren().add(view);
         createdViews++;
       } else {
@@ -705,8 +706,13 @@ final class Viewport extends Region {
     return new Place(new TextPoint(view.line(), hit.column()), hit.upstream());
   }
 
-  /** What a screen reader finds here: not the lines, whose text the editor gives as a whole. */
+  /**
+   * What a screen reader finds here: the signs of the folds, but not the lines, whose text the
+   * editor gives as a whole.
+   */
   ObservableList<Node> accessibleChildren() {
-    return FXCollections.observableArrayList(vertical, horizontal);
+    ObservableList<Node> children = FXCollections.observableArrayList(vertical, horizontal);
+    shown.stream().map(RowView::foldMark).filter(Objects::nonNull).forEach(children::add);
+    return children;
   }
 }

@@ -1,7 +1,8 @@
 /*
  * The editor control, loaded by the control itself under every other stylesheet. The colours are
  * tokens of theme/orgami.css. Style classes: .line (one line of the document), .text (its runs),
- * .selection, .caret, .composed and .composed-selected (input methods), .fold-mark.
+ * .selection, .caret, .composed and .composed-selected (input methods), .fold-mark. Those of Org
+ * text are below.
  */
 .org-editor {
     -fx-font-family: "Menlo", "monospace";
@@ -25,3 +26,77 @@
 
 /* Over the character, which stays readable. */
 .org-editor .caret:block { -fx-opacity: 0.45; }
+
+/*
+ * Org text (orgami.app.editor.org). These names are stable: a stylesheet of the user may use them.
+ * The first rules are those of whole lines, the others those of parts of a line.
+ */
+/* All of one size, and level 1 in the colour of the text: tags are aligned by column. */
+.org-editor .org-headline .text { -fx-font-weight: bold; }
+.org-editor .org-level-2 .text { -fx-fill: -og-purple; }
+.org-editor .org-level-3 .text { -fx-fill: -og-teal; }
+.org-editor .org-level-4 .text { -fx-fill: -og-brown; }
+.org-editor .org-level-5 .text { -fx-fill: -og-pink; }
+.org-editor .org-level-6 .text { -fx-fill: -og-green; }
+.org-editor .org-level-7 .text { -fx-fill: -og-orange; }
+.org-editor .org-level-8 .text { -fx-fill: -og-gray; }
+.org-editor .org-headline-done .text { -fx-fill: -og-text-secondary; }
+.org-editor .org-headline .fold-mark { -fx-fill: -og-text-faint; }
+.org-editor .org-block-line { -fx-background-color: -og-block; }
+
+.org-editor .text.org-stars { -fx-fill: -og-text-faint; }
+.org-editor .text.org-todo { -fx-fill: -og-open; }
+.org-editor .text.org-done { -fx-fill: -og-done; }
+.org-editor .text.org-priority { -fx-fill: -og-orange; }
+.org-editor .text.org-comment-keyword { -fx-fill: -og-text-faint; }
+.org-editor .text.org-tags { -fx-fill: -og-text-secondary; -fx-font-weight: normal; }
+
+.org-editor .text.org-planning,
+.org-editor .text.org-clock,
+.org-editor .text.org-drawer,
+.org-editor .text.org-property-key { -fx-fill: -og-text-faint; }
+.org-editor .text.org-property-value { -fx-fill: -og-text-secondary; }
+.org-editor .text.org-timestamp-active { -fx-fill: -og-teal; }
+.org-editor .text.org-timestamp-inactive { -fx-fill: -og-text-secondary; }
+
+.org-editor .text.org-block-mark,
+.org-editor .text.org-meta-key { -fx-fill: -og-text-faint; }
+.org-editor .text.org-block-parameters,
+.org-editor .text.org-meta-value { -fx-fill: -og-text-secondary; }
+
+.org-editor .text.org-bold { -fx-font-weight: bold; }
+.org-editor .text.org-italic { -fx-font-style: italic; }
+.org-editor .text.org-underline { -fx-underline: true; }
+.org-editor .text.org-strike-through { -fx-strikethrough: true; }
+.org-editor .text.org-verbatim,
+.org-editor .text.org-code { -fx-fill: -og-brown; }
+.org-editor .text.org-markup {
+    -fx-fill: -og-text-faint;
+    -fx-underline: false;
+    -fx-strikethrough: false;
+}
+
+.org-editor .text.org-link { -fx-fill: -og-accent-text; -fx-underline: true; }
+.org-editor .text.org-link-target { -fx-fill: -og-text-faint; }
+
+.org-editor .text.org-bullet,
+.org-editor .text.org-counter { -fx-fill: -og-accent-text; }
+.org-editor .text.org-checkbox { -fx-fill: -og-orange; }
+.org-editor .text.org-checkbox-checked { -fx-fill: -og-green; }
+.org-editor .text.org-term { -fx-font-weight: bold; }
+.org-editor .text.org-cookie { -fx-fill: -og-orange; }
+
+.org-editor .text.org-table-line,
+.org-editor .text.org-rule { -fx-fill: -og-text-faint; }
+.org-editor .text.org-comment { -fx-fill: -og-text-faint; -fx-font-style: italic; }
+.org-editor .text.org-fixed-width { -fx-fill: -og-text-secondary; }
+.org-editor .text.org-footnote,
+.org-editor .text.org-target,
+.org-editor .text.org-macro { -fx-fill: -og-purple; }
+.org-editor .text.org-entity { -fx-fill: -og-teal; }
+
+/* The code of source blocks. */
+.org-editor .text.code-keyword { -fx-fill: -og-purple; }
+.org-editor .text.code-string { -fx-fill: -og-green; }
+.org-editor .text.code-comment { -fx-fill: -og-text-faint; -fx-font-style: italic; }
+.org-editor .text.code-number { -fx-fill: -og-orange; }

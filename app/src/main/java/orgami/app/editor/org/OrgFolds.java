@@ -1,0 +1,104 @@
+package orgami.app.editor.org;
+
+import java.util.List;
+import java.util.Optional;
+import orgami.app.editor.EditorAction;
+import orgami.app.editor.EditorControl;
+import orgami.app.editor.org.OrgText.Fold;
+import orgami.app.editor.org.OrgText.Update;
+import orgami.app.editor.text.TextDocument;
+
+/** Folds the drawers, the blocks and the subtrees of an editor. */
+final class OrgFolds {
+  private final EditorControl editor;
+  private final TextDocument document;
+  private final OrgText text;
+
+  OrgFolds(EditorControl editor, OrgText text) {
+    this.editor = editor;
+    this.document = editor.document();
+    this.text = text;
+  }
+
+  void foldDrawers() {
+    List<Fold> drawers = text.drawers();
+    // The document first, which costs nothing, then the control once, for the caret and the view.
+    drawers.forEach(fold -> document.fold(fold.first(), fold.last()));
+    if (!drawers.isEmpty()) {
+      editor.fold(drawers.getFirst().first(), drawers.getFirst().last());
+    }
+  }
+
+  /**
+   * Opens the folds that no longer hide what their line has below it: the end of the drawer is
+   * gone, or lines came into the subtree. Folding them too would hide what is being written.
+   */
+  void follow(Update update) {
+    for (int header : document.foldHeaders()) {
+      boolean touched = header >= update.first() && header < update.end();
+      if ((touched || (update.reshaped() && text.isHeadline(header)))
+          && !document.foldOf(header).equals(text.lastOfFold(header))) {
+        editor.unfold(header);
+      }
+    }
+  }
+
+  private boolean isFolded(int line) {
+    return document.foldOf(line).isPresent();
+  }
+
+  private void fold(int line) {
+    text.lastOfFold(line).ifPresent(last -> editor.fold(line, last));
+  }
+
+  /**
+   * Opens or folds what a line has below it. A headline goes, as in Org, from folded to its text
+   * with its children folded, then to all of its subtree, then back.
+   *
+   * @return false if the line is neither a headline nor the first one of a drawer or a block
+   */
+  boolean cycle(int line) {
+    boolean headline = text.isHeadline(line);
+    if (text.lastOfFold(line).isEmpty()) {
+      return headline;
+    }
+    List<Integer> children =
+        headline
+            ? text.children(line).stream()
+                .filter(child -> text.lastOfFold(child).isPresent())
+                .toList()
+            : List.of();
+    if (isFolded(line)) {
+      editor.unfold(line);
+      children.forEach(this::fold);
+    } else if (!children.isEmpty() && children.stream().allMatch(this::isFolded)) {
+      int last = text.lastOfFold(line).getAsInt();
+      document.foldHeaders().stream()
+          .filter(header -> header > line && header <= last && text.isHeadline(header))
+          .forEach(editor::unfold);
+    } else {
+      fold(line);
+    }
+    return true;
+  }
+
+  /**
+   * What Tab does: {@link #cycle}, and elsewhere what it did before.
+   *
+   * @param otherwise the action that the key had
+   */
+  record Cycle(OrgFolds folds, Optional<EditorAction> otherwise) implements EditorAction {
+    @Override
+    public String id() {
+      return "cycle-fold";
+    }
+
+    @Override
+    public boolean perform(EditorControl editor) {
+      if (editor.selection().isEmpty() && folds.cycle(editor.selection().caret().line())) {
+        return true;
+      }
+      return otherwise.map(action -> action.perform(editor)).orElse(false);
+    }
+  }
+}
