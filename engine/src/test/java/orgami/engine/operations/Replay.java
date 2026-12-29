@@ -129,7 +129,9 @@ final class Replay {
   }
 
   /** Org has a cookie that it does not read as a priority, such as {@code [#a]}, in the title. */
-  static boolean isTitled(OrgFile file, Entry entry, String title) {
+  static boolean isTitled(OrgFile file, Entry entry, String written) {
+    // A tab before the title is a part of it for Org (oracle title-tab-before).
+    String title = PropertyDrawer.trimmed(written);
     SourceText source = file.document().source();
     HeadlineLine line = entry.headline();
     int end = line.title().or(line::priority).map(Span::end).orElse(0);

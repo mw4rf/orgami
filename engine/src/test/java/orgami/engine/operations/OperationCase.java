@@ -55,6 +55,7 @@ record OperationCase(
    * @param note what is done with the note that the command asks for
    * @param type what is typed where the command leaves the cursor, such as a title
    * @param fails the message of the error that ends the command
+   * @param ids the identifiers that {@code org-id} creates during the whole case, in turn
    */
   record Step(
       LocalDateTime time,
@@ -67,7 +68,8 @@ record OperationCase(
       Optional<String> input,
       NoteInput note,
       Optional<String> type,
-      Optional<String> fails) {
+      Optional<String> fails,
+      List<String> ids) {
     /** Returns an argument that is a string; a symbol gives its name. */
     String text(int argument) {
       return switch (arguments.get(argument)) {
@@ -141,7 +143,8 @@ record OperationCase(
                   .map(OperationCase::note)
                   .orElse(new NoteInput.Unasked()),
               CaseForm.string(step, ":type"),
-              CaseForm.string(step, ":fails")));
+              CaseForm.string(step, ":fails"),
+              CaseForm.list(form, ":ids").stream().map(String.class::cast).toList()));
     }
     return new OperationCase(
         directory,

@@ -14,14 +14,57 @@ public enum Refusal {
   NOTE_READ_AS_STRUCTURE,
   /** There is a tab between the stars and the keyword, where Org wants spaces. */
   TAB_BEFORE_KEYWORD,
+  /**
+   * The priority cookie is in lower case, or no space follows it: Org takes it for a part of the
+   * title, and would remove it with the title.
+   */
+  PRIORITY_IN_TITLE,
   /** The new headline would be read as another one than the one meant. */
   HEADLINE_READ_DIFFERENTLY,
+  /** A title is a part of one line. */
+  TITLE_OF_SEVERAL_LINES,
   /** The planning line has items that Org reads in several ways. */
   UNUSUAL_PLANNING_LINE,
   /** The planning line would be read as another one than the one meant. */
   PLANNING_READ_DIFFERENTLY,
   /** Without the planning line, the text below it would become one. */
   TEXT_BECOMES_PLANNING,
+  /** The name is empty, has white space in it, or is the one that ends a drawer. */
+  INVALID_PROPERTY_NAME,
+  /** The value has a line break; that of a property is a part of one line. */
+  PROPERTY_VALUE_OF_SEVERAL_LINES,
+  /** The value does not match the type that the preferences or the file give to the property. */
+  INVALID_PROPERTY_VALUE,
+  /** The line would not be read as that property, because of the format of the preferences. */
+  PROPERTY_READ_DIFFERENTLY,
+  /** Several lines add to the value of the property: which one is meant is not known. */
+  SEVERAL_PROPERTY_LINES,
+  /** The property is the state of the entry: {@link SetState}. */
+  PROPERTY_IS_STATE,
+  /** The property is the priority cookie of the headline. */
+  PROPERTY_IS_PRIORITY,
+  /** The property is the tags of the headline. */
+  PROPERTY_IS_TAGS,
+  /** The property is the title: {@link SetTitle}. */
+  PROPERTY_IS_TITLE,
+  /** The property is the date {@code SCHEDULED} of the planning line. */
+  PROPERTY_IS_SCHEDULED,
+  /** The property is the date {@code DEADLINE} of the planning line. */
+  PROPERTY_IS_DEADLINE,
+  /** Org computes the property from the entry: nothing sets it. */
+  PROPERTY_IS_COMPUTED,
+  /** Without the property drawer, the text below it would become one. */
+  TEXT_BECOMES_PROPERTIES,
+  /** The commands of Org do not find the drawer of the file where it is, and would add another. */
+  UNUSUAL_PROPERTY_DRAWER,
+  /** The file starts with a headline: there is no text that could have properties. */
+  NO_TEXT_BEFORE_HEADLINES,
+  /** The identifier is empty, has white space in it, or is the word that stands for no value. */
+  INVALID_ID,
+  /** Another entry of the file, or the file itself, has this identifier. */
+  ID_ALREADY_USED,
+  /** There are more entries without identifier than identifiers. */
+  NOT_ENOUGH_IDS,
   /**
    * The change would move a carriage return that is a character of its line, or make a line ending
    * of it: the file has mixed line endings, or ends in one.

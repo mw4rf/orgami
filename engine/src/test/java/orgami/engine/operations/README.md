@@ -117,6 +117,7 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 | `PlanBuilder` | the edits and the delta, see above; `addEntries` for new entries |
 | `Headline` | `of`, `withKeyword`, `withPriority`, `withTitle`, `withTags`, `withComment`, `withCookies`; `aligned(column)` places the tags, only when the cases show that Emacs does |
 | `Metadata` | the planning line: `add` puts an item first and creates the line, `remove` drops an item and the text after it, `removeDates` leaves that text; the places `planningEnd()` and `end()`; `indentation()` |
+| `PropertyDrawer` | `ofEntry`, `ofFile`, then `set`, `delete` as often as needed and one `write()`; after `Metadata`, before `Logbook`; `newLines` for an entry that is not in the file yet |
 | `Logbook` | `add(record, rules)` puts a record in the drawer or the body; after the change of the planning line |
 | `LogRules`, `LogText` | what is recorded for this entry; the lines of a record |
 | `Stamps` | timestamps; ask `canWriteDayNames()` first |
@@ -128,7 +129,6 @@ The counts are printed in `engine/build/test-results/test/`. `./og check` once b
 ## Limits
 
 - `Metadata` makes only one change of the planning line per plan.
-- Nothing writes a property drawer or a property yet; `Metadata.planningEnd()` is where Emacs puts a
-  new drawer.
-- `OperationCase` does not read `:ids`. `:empty-lines`, `:immediate-finish` and `:prepend` are options
+- `Step.ids()` has every identifier of the case (`:ids`), not only those that are left for the step.
+- `:empty-lines`, `:immediate-finish` and `:prepend` are options
   of a capture template inside `:variables`, given as data.

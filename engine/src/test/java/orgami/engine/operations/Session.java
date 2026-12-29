@@ -20,6 +20,7 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
+import orgami.orgcore.tree.Document;
 import orgami.store.EntryRef;
 import orgami.store.Retention;
 import orgami.store.UndoToken;
@@ -103,10 +104,21 @@ final class Session implements AutoCloseable {
     return change.entry() < 0
         ? requests(now).onFile(change.operation(), path)
         : requests(now)
-            .onEntry(
-                change.operation(),
-                path,
-                EntryRef.capture(displayed(path).document(), change.entry()));
+            .onEntry(change.operation(), path, reference(change, displayed(path).document()));
+  }
+
+  /** An entry cannot be designated by the identifier that the change gives or takes away. */
+  private static EntryRef reference(FileChange change, Document document) {
+    boolean identifier =
+        switch (change.operation()) {
+          case EnsureId _ -> true;
+          case SetProperty set -> set.key().equalsIgnoreCase(Identifiers.KEY);
+          case DeleteProperty delete -> delete.key().equalsIgnoreCase(Identifiers.KEY);
+          default -> false;
+        };
+    return identifier
+        ? EntryRef.captureByContent(document, change.entry())
+        : EntryRef.capture(document, change.entry());
   }
 
   WriteResult write(Operation operation, int entry) {

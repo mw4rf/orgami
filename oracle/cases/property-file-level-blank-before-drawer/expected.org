@@ -1,0 +1,9 @@
+:PROPERTIES:
+:B:        2
+:END:
+
+:PROPERTIES:
+:A:        1
+:END:
+#+title: Notes
+* Walk

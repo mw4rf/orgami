@@ -1,0 +1,4 @@
+* Walk
+:PROPERTIES:
+:Effort_note: :END:
+:END:

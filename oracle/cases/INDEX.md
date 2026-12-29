@@ -283,37 +283,58 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `title-cookie-like` | F08 | A new title that starts with a priority cookie. |
 | `title-from-empty` | F08 | An entry with tags and no title. |
 | `title-from-empty-bare` | F08 | An entry with stars and one space only. |
+| `title-from-empty-bare-spaces` | F08 | No title and no tags, several spaces after the stars. |
+| `title-from-empty-spaces` | F08 | No title, several spaces before the tags: one space stays before the new title. |
 | `title-keyword-like` | F08 | A new title that starts with a keyword is written as it is: on the next reading it is a keyword. |
+| `title-lower-case-cookie` | F08 | A cookie in lower case is no cookie for this command: it belongs to the title. |
 | `title-no-tags` | F08 | White space after the title of an entry without tags goes with it. |
 | `title-priority-in-title` | F08 | A priority cookie inside the title is replaced with it. |
+| `title-priority-in-title-kept` | F08 | A new title with the same cookie inside. |
 | `title-replace` | F08 | Keyword, priority and tags stay; the tags are realigned. |
 | `title-same` | F08 | The same title: nothing is written, not even the alignment. |
 | `title-same-no-final-newline` | F08 | The same title, no final newline: nothing is written, so none is added. |
 | `title-spaces-before` | F08 | Extra spaces between keyword and title stay. |
+| `title-tab-before` | F08 | A tab between the spaces after the stars and the title belongs to the title. |
 | `title-tags-like` | F08 | A new title that ends with a tag group: it becomes the tags, and is aligned as such. |
 | `title-tags-like-before-tags` | F08 | A new title that ends with a tag group, before existing tags. |
 | `title-to-empty` | F08 | An empty new title. |
+| `title-to-empty-no-tags` | F08 | An empty new title in an entry without tags: the space after the stars stays. |
 | `title-trailing-space-after-tags` | F08 | White space after the tags stays. |
 | `title-trimmed` | F08 | White space around the new title is removed; that inside stays. |
 | `property-adapt-indentation` | F09 | format.adapt_indentation = true. |
+| `property-adapt-indentation-deep` | F09 | format.adapt_indentation = true under a headline of level 8: nine columns. |
 | `property-append` | F09 | A new key goes last. |
+| `property-append-indented-like-previous` | F09 | A new line has the indentation of the property above it, not that of the drawer. |
+| `property-append-tab-indentation` | F09 | A drawer indented by a tab. |
 | `property-append-to-empty-drawer` | F09 | An empty drawer. |
+| `property-category-inherited` | F09 | CATEGORY set to the category that the file already gives: nothing is written. |
 | `property-create` | F09 | The drawer is created under the headline. |
 | `property-create-after-planning` | F09 | The drawer is created under the planning line. |
 | `property-create-before-blank-line` | F09 | A blank line follows the headline: it stays below the drawer. |
 | `property-create-before-logbook` | F09 | The drawer goes above an existing logbook. |
+| `property-create-indented-planning` | F09 | A new drawer has the indentation of the planning line. |
 | `property-create-no-final-newline` | F09 | Creating the drawer at the end of a file without final newline adds one. |
 | `property-delete-absent` | F09 | A key that is not there: nothing is written. |
 | `property-delete-absent-empty-drawer` | F09 | Deleting an absent key from an empty drawer removes the drawer. |
 | `property-delete-last` | F09 | Deleting the last property removes the drawer. |
+| `property-delete-last-before-drawer` | F09 | Deleting the last property: an ordinary drawer below becomes the property drawer. |
+| `property-delete-last-before-planning` | F09 | Deleting the last property: the planning-shaped line below the drawer becomes the planning line. |
 | `property-delete-no-final-newline` | F09 | Deleting the last property when the drawer ends the file without newline. |
 | `property-delete-one` | F09 | The line goes; key in any letter case. |
+| `property-delete-plus-key` | F09 | Deleting A+ removes the A+ lines only. |
 | `property-delete-plus-lines` | F09 | Deleting A removes the A+ lines and the duplicates too. |
 | `property-empty-value` | F09 | An empty value: no trailing white space. |
 | `property-file-level` | F09 | Before the first headline: the drawer goes to the top of the file, above the keywords. |
+| `property-file-level-append` | F09 | Before the first headline: a new key goes last in the drawer below the comments. |
+| `property-file-level-blank-before-drawer` | F09 | Before the first headline: the commands do not find a drawer below a blank line, though Org reads it as the drawer of the file. A second one goes above it. |
+| `property-file-level-blank-line` | F09 | Before the first headline: a blank line at the top of the file stays below the drawer. |
 | `property-file-level-comments` | F09 | Before the first headline: comments at the top of the file stay above the drawer. |
+| `property-file-level-delete-last` | F09 | Before the first headline: deleting the last property removes the drawer. |
+| `property-file-level-replace` | F09 | Before the first headline: the value is replaced in place. |
 | `property-format` | F09 | format.property_format. |
+| `property-format-aligned-right` | F09 | format.property_format with the key aligned to the right and the value padded: the white space at both ends goes. |
 | `property-format-no-padding` | F09 | format.property_format without padding. |
+| `property-format-wide-key` | F09 | The key is padded by its width on the screen, not by its number of characters. |
 | `property-hostile-blank-before-drawer` | F09 | A property drawer after a blank line is an ordinary drawer. |
 | `property-hostile-crlf` | F09 | A CRLF file. |
 | `property-hostile-invalid-line` | F09 | A drawer with a line that is no property is an ordinary drawer: a new one goes above it. |
@@ -324,12 +345,19 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `property-lower-case-drawer` | F09 | A drawer written in lower case is a property drawer. |
 | `property-plus-key` | F09 | The key A+ : a line :A+: is written, beside :A:. |
 | `property-plus-key-again` | F09 | The key A+ when the entry has one already. |
+| `property-plus-key-same` | F09 | The key A+ with the value its line already has: nothing is written. |
+| `property-plus-key-several` | F09 | The key A+ when the entry has several: Emacs fails and writes nothing. |
 | `property-replace` | F09 | The value is replaced in place. |
 | `property-replace-badly-aligned` | F09 | The line is written again in the format, its indentation and spacing included. |
 | `property-replace-duplicate` | F09 | A key present twice: the first line is replaced. |
+| `property-replace-duplicate-same` | F09 | A key present twice, set to the value of the last line, which is the one that counts: nothing is written. |
+| `property-replace-indented-like-previous` | F09 | A line written again has the indentation of the property above it. |
+| `property-replace-nil` | F09 | The value nil is no value: the same text is written again in the format. |
 | `property-replace-other-case` | F09 | The key found in another letter case takes the case of the command, not that of the file. |
 | `property-replace-same` | F09 | The value it already has: nothing is written. |
+| `property-replace-same-with-plus-lines` | F09 | The value it has together with its A+ line: nothing is written. |
 | `property-replace-with-plus-lines` | F09 | Setting A when A+ lines exist: they stay. |
+| `property-value-hostile-end` | F09 | A value that reads :END:. |
 | `property-value-kept` | F09 | A value with accents; the white space around it is removed. |
 | `id-append` | F10 | In an existing drawer, :ID: goes last. |
 | `id-create` | F10 | A new drawer under the planning line. |
@@ -339,6 +367,9 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `id-everywhere-inline-task` | F10 | ids.ensure = "file": an inline task and its END line are headlines like others when org-inlinetask is not loaded, which is the default. |
 | `id-existing` | F10 | An entry with an ID, in any letter case, is left alone. |
 | `id-existing-empty` | F10 | An empty :ID: is filled. |
+| `id-existing-nil` | F10 | The identifier nil is none: it is replaced. |
+| `id-existing-plus` | F10 | A line :ID+: alone is an identifier. |
+| `id-existing-then-empty` | F10 | An identifier, then an empty :ID: line, which is the one that counts: the first line is replaced. |
 | `id-file-level` | F10 | Before the first headline: a drawer at the top of the file. |
 | `id-force` | F10 | With a prefix argument, a new ID replaces the old one in place. |
 | `id-not-inherited` | F10 | The ID of the parent does not count. |
