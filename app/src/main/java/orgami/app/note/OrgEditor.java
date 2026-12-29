@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -113,6 +114,9 @@ public final class OrgEditor {
 
   /** Changes each time that another text is opened: an answer that comes later is not for it. */
   private int opening;
+
+  /** How many times the text of the file was taken in place of another one. */
+  private int taken;
 
   /** Where the text and the caret were after the last change of state, or null. */
   private Cycled cycled;
@@ -547,26 +551,59 @@ public final class OrgEditor {
   }
 
   /**
-   * The place of a new link while the user looks for what it leads to. It follows the text, which
-   * may change meanwhile: what it leads to may get an identifier, in this file too.
+   * The place of a new link while the user looks for what it leads to. What is typed meanwhile
+   * moves it. If the text of the file is taken meanwhile, it stays where the user has asked for it
+   * only if some lines were added and nothing else has changed, as for the identifier of another
+   * entry of this file; there is no link otherwise.
    */
   private final class LinkPlace implements LinkCommands.Place {
     private final int asked = opening;
+    private final int known = taken;
     private final String selected;
     private final Mark start;
     private final Mark end;
 
+    /** The text and the places in it when the user asked. */
+    private final String before = control.document().text();
+
+    private final int from;
+    private final int to;
+
     LinkPlace(Selection selection) {
+      TextDocument document = control.document();
       selected = selected(selection);
-      start = control.document().mark(selection.start(), true);
-      end = control.document().mark(selection.end(), selected.isEmpty());
+      start = document.mark(selection.start(), true);
+      end = document.mark(selection.end(), selected.isEmpty());
+      from = document.offsetOf(selection.start());
+      to = document.offsetOf(selection.end());
+    }
+
+    /** Where the link goes now, if that is certain. */
+    private Optional<Selection> place() {
+      TextDocument document = control.document();
+      Selection place = new Selection(document.pointOf(start), document.pointOf(end));
+      if (known != taken) {
+        Optional<InsertedLines> inserted = InsertedLines.between(before, document.text());
+        OptionalInt first = inserted.map(lines -> lines.now(from)).orElseGet(OptionalInt::empty);
+        OptionalInt last = inserted.map(lines -> lines.now(to)).orElseGet(OptionalInt::empty);
+        if (first.isEmpty() || last.isEmpty()) {
+          return Optional.empty();
+        }
+        place =
+            new Selection(document.pointAt(first.getAsInt()), document.pointAt(last.getAsInt()));
+      }
+      return Optional.of(place)
+          .filter(now -> document.text(now.start(), now.end()).equals(selected));
     }
 
     @Override
     public Optional<String> obstacle(String link) {
-      TextDocument document = control.document();
+      Optional<Selection> place = place();
+      if (place.isEmpty()) {
+        return Optional.of(messages.text("editor.link.moved"));
+      }
       return link.contains("|")
-              && Stream.of(start, end).map(document::pointOf).anyMatch(mode::isInTable)
+              && Stream.of(place.get().start(), place.get().end()).anyMatch(mode::isInTable)
           ? Optional.of(messages.text("editor.link.bar"))
           : Optional.empty();
     }
@@ -576,17 +613,16 @@ public final class OrgEditor {
       if (asked != opening) {
         return;
       }
-      TextDocument document = control.document();
-      TextPoint from = document.pointOf(start);
-      TextPoint to = document.pointOf(end);
+      Optional<Selection> place = place();
       release();
       control.requestFocus();
       if (hasChoice) {
         layer.tell(messages.text("editor.command.choice"));
-      } else if (!isReady() || !document.text(from, to).equals(selected)) {
-        layer.tell(messages.text("editor.command.changed"));
+      } else if (!isReady() || place.isEmpty()) {
+        layer.tell(messages.text("editor.link.moved"));
       } else {
-        document.asOneStep(() -> control.replace(from, to, link));
+        TextPoint from = place.get().start();
+        control.document().asOneStep(() -> control.replace(from, place.get().end(), link));
         control.moveTo(from.after(link));
       }
     }
@@ -825,6 +861,7 @@ public final class OrgEditor {
     if (text.equals(text())) {
       return;
     }
+    taken++;
     Selection before = control.selection();
     TextDocument document = control.document();
     Map<Integer, String> folded = new TreeMap<>();

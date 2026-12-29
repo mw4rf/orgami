@@ -544,6 +544,87 @@ class NoteLinksTest {
     note.assertFile("* Two\n" + drawer + "Here.\n* One\nSee .\n");
   }
 
+  /** Each {@code |} is a place of the caret; the link goes there, whatever the drawer moves. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "|* Two\nHere.\n* One\nSee.\n",
+        "* Two|\nHere.\n* One\nSee.\n",
+        "* Two\n|Here.\n* One\nSee.\n",
+        "* Two\nHe|re.\n* One\nSee.\n",
+        "* Two\n|* One\nSee.\n",
+        "* Two\nSCHEDULED: <2026-12-02 Wed>\n|Here.\n* One\n",
+        "* Two\n:PROPERTIES:\n:X: 1\n:END:\n|Here.\n* One\n",
+        "* One\nSee.|\n* Two\nHere.\n",
+        "* One\nSee.\n* Two|",
+        "* One\nSee |.\n* Two"
+      })
+  void theLinkIsWhereTheUserAskedThoughADrawerWasAdded(String marked) {
+    int caret = marked.indexOf('|');
+    String text = marked.replace("|", "");
+    open(text, "[ids]\nlink_with_id = true\n");
+    HeadlessFx.run(() -> note.editor().moveTo(caret));
+
+    link("two");
+
+    String target = "[[id:" + NEW + "][Two]]";
+    HeadlessFx.waitUntil("link", () -> note.text().contains(target));
+    // Without the link it is the file, byte by byte, and the file is the old one and a drawer.
+    String written = files.read(note.file);
+    assertEquals(written, note.text().replace(target, ""));
+    String id = ":ID:       " + NEW + "\n";
+    assertTrue(written.contains(id));
+    assertEquals(
+        text.stripTrailing(),
+        written.replace(id, "").replace(":PROPERTIES:\n:END:\n", "").stripTrailing());
+    // What is on each side of the caret is what was there.
+    int at = note.text().indexOf(target);
+    String left = text.substring(text.lastIndexOf('\n', caret - 1) + 1, caret);
+    int end = text.indexOf('\n', caret);
+    String right = text.substring(caret, end < 0 ? text.length() : end);
+    String line = note.text().lines().filter(one -> one.contains(target)).findFirst().orElseThrow();
+    assertEquals(left + target + right, line);
+    assertTrue(at > 0 || caret == 0);
+    // Undo takes the link away and leaves the identifier, which the file has.
+    HeadlessFx.run(note.editor()::undo);
+    assertEquals(written, note.text());
+  }
+
+  @Test
+  void theFoldsStayWhenAnIdentifierIsAdded() {
+    open("* Two\nHere.\n* One\nSee .\n* Three\nHidden.\n", "[ids]\nlink_with_id = true\n");
+    HeadlessFx.run(() -> note.control().document().fold(4, 5));
+    caretAt("See ", 4);
+
+    link("two");
+
+    HeadlessFx.waitUntil("link", () -> note.text().contains("See [[id:" + NEW + "][Two]]."));
+    assertEquals(
+        List.of("* Three"),
+        NoteWindow.fx(() ->
+            note.control().document().foldHeaders().stream()
+                .map(note.control().document()::line)
+                .toList()));
+  }
+
+  /** Another program has changed the file: where the user wanted the link is not certain. */
+  @Test
+  void aPlaceThatIsNotCertainGetsNoLinkAndNoIdentifier() {
+    open("* Two\nHere.\n* One\nSee .\n", "[ids]\nlink_with_id = true\n");
+    caretAt("See ", 4);
+    find("two");
+    String other = "* Two\nHere.\n* One\nI see .\n";
+    files.write(note.file, other.getBytes(StandardCharsets.UTF_8));
+    files.refresh(note.session, note.file);
+    awaitText(other);
+
+    choose();
+
+    awaitTold("editor.link.moved");
+    assertEquals(other, note.text());
+    note.assertFile(other);
+  }
+
   @Test
   void anIdentifierDoesNotChangeAFileWhoseTextIsNotSaved() {
     String text = "* Two\nHere.\n* One\nSee .\n";
