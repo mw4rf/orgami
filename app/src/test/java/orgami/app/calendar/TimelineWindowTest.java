@@ -83,6 +83,39 @@ class TimelineWindowTest {
     assertEquals(Optional.of(wider(now, 60, 0)), window.near(true, false));
   }
 
+  /** The first and the last day shown so far are not among those that were added. */
+  @Test
+  void anEndWhoseOwnDayHasEntriesBecomesQuietToo() {
+    for (boolean atEnd : new boolean[] {false, true}) {
+      TimelineWindow other = new TimelineWindow();
+      LocalDate[] days = {FIRST.first(), TODAY, FIRST.last()};
+      other.show(model(FIRST, days));
+      TimelinePeriod now = other.near(!atEnd, atEnd).orElseThrow();
+      assertEquals(wider(FIRST, atEnd ? 0 : 60, atEnd ? 60 : 0), now);
+
+      other.show(model(now, days));
+      assertEquals(Optional.empty(), other.near(!atEnd, atEnd), "at the end: " + atEnd);
+      assertEquals(Optional.of(wider(now, atEnd ? 0 : 120, atEnd ? 120 : 0)), other.push(atEnd));
+    }
+  }
+
+  /** The day next to those shown so far is a new one. */
+  @Test
+  void anEntryOnTheNearestNewDayKeepsAnEndAwake() {
+    for (boolean atEnd : new boolean[] {false, true}) {
+      TimelineWindow other = new TimelineWindow();
+      other.show(model(FIRST, TODAY));
+      TimelinePeriod now = other.near(!atEnd, atEnd).orElseThrow();
+      other.show(
+          atEnd
+              ? model(now, TODAY, FIRST.last().plusDays(1))
+              : model(now, FIRST.first().minusDays(1), TODAY));
+
+      assertEquals(
+          Optional.of(wider(now, atEnd ? 0 : 60, atEnd ? 60 : 0)), other.near(!atEnd, atEnd));
+    }
+  }
+
   /** A change of the files does not make it ask again, or it would grow with each of them. */
   @Test
   void theSameDaysReadAgainChangeNothing() {

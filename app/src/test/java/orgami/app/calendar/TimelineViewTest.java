@@ -36,6 +36,8 @@ import javafx.scene.text.Text;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.EntryMatches;
@@ -455,6 +457,30 @@ class TimelineViewTest extends ShownView<TimelineView> {
     // As there was something at last, it has looked further by itself, once.
     assertEquals(before + 4, asked.size());
     assertEquals("old", title(entries().getFirst()));
+  }
+
+  /** Every day shown has an entry, also the first and the last one, and there is no other. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void anEmptyEndIsAskedForOnce(boolean atEnd) {
+    String text = daily(PERIOD.first(), 121);
+    show(model(text, PERIOD, MONDAY));
+    on(() ->
+        view.setOnDaysWanted(period -> {
+          asked.add(period);
+          view.show(model(text, period, MONDAY));
+        }));
+    scrollTo(atEnd ? Double.MAX_VALUE : 0);
+
+    for (int i = 0; i < 10; i++) {
+      on(() -> view.requestLayout());
+    }
+    assertEquals(
+        List.of(
+            atEnd
+                ? new TimelinePeriod(PERIOD.first(), PERIOD.last().plusDays(60))
+                : new TimelinePeriod(PERIOD.first().minusDays(60), PERIOD.last())),
+        asked);
   }
 
   @Test
