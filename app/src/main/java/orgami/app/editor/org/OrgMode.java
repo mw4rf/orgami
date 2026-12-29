@@ -109,6 +109,24 @@ public final class OrgMode {
     }
   }
 
+  /** Returns the link that a place of the text is in, or at the end of. */
+  public Optional<LinkText> linkAt(TextPoint point) {
+    return text.linkAt(point);
+  }
+
+  /** Whether a place of the text is in a row of a table. */
+  public boolean isInTable(TextPoint point) {
+    return text.isInTable(point);
+  }
+
+  /**
+   * Whether a link would be one for Org if it were in the place of a part of the text: it is none
+   * in a block of code, and one with a bar ends with its cell in a table.
+   */
+  public boolean wouldRead(TextPoint start, TextPoint end, String link) {
+    return text.wouldRead(start, end, link);
+  }
+
   /**
    * Returns a key map in which Tab opens and folds on a headline and on the first line of a drawer
    * or a block, and does what it did elsewhere. For an editor without a key layer: whoever gives it

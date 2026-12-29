@@ -10,6 +10,7 @@ import orgami.app.editor.LineStyler;
 import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextLine;
+import orgami.app.editor.text.TextPoint;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.parser.OrgParser;
@@ -434,5 +435,57 @@ final class OrgText implements LineStyler {
       part.folds = Collections.unmodifiableList(found);
     }
     return part.folds;
+  }
+
+  // Links
+
+  /** Returns the link that a place is in or at the end of. */
+  Optional<LinkText> linkAt(TextPoint point) {
+    Part part = parts.get(partAt(point.line()));
+    Document tree = tree(part);
+    return LinkFinder.at(tree, offset(part, point))
+        .map(link ->
+            new LinkText(
+                tree.source(),
+                link,
+                point(part, link.span().start()),
+                point(part, link.span().end())));
+  }
+
+  private TextPoint point(Part part, int offset) {
+    var position = tree(part).source().positionAt(offset);
+    int line = position.line() + part.start;
+    return line < part.end()
+        ? new TextPoint(line, position.column())
+        : document.endOf(part.end() - 1);
+  }
+
+  boolean isInTable(TextPoint point) {
+    Part part = parts.get(partAt(point.line()));
+    // At the end of a line the character is its line break, which is of the row too.
+    return LinkFinder.isInTable(tree(part), offset(part, new TextPoint(point.line(), 0)));
+  }
+
+  /** The line of the tree may have less characters where line ends are mixed, never more. */
+  private int offset(Part part, TextPoint point) {
+    SourceText source = tree(part).source();
+    int line = point.line() - part.start;
+    return line < source.lineCount()
+        ? Math.min(source.length(), source.lineStart(line) + point.column())
+        : source.length();
+  }
+
+  /** Whether a link would be one for Org if it were in the place of a part of the text. */
+  boolean wouldRead(TextPoint start, TextPoint end, String link) {
+    Part first = parts.get(partAt(start.line()));
+    Part last = parts.get(partAt(end.line()));
+    String before = document.text(new TextPoint(first.start, 0), start);
+    TextPoint after =
+        last.end() < document.lineCount() ? new TextPoint(last.end(), 0) : document.end();
+    String all = before + link + document.text(end, after);
+    return LinkFinder.at(OrgParser.parse(SourceText.of(all), syntax), before.length())
+        .filter(found ->
+            found.span().equals(new Span(before.length(), before.length() + link.length())))
+        .isPresent();
   }
 }

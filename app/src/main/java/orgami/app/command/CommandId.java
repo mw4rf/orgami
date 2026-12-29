@@ -56,6 +56,8 @@ public enum CommandId {
   CYCLE_STATE("Cmd-Shift-K"),
   INSERT_TIMESTAMP("Cmd-;"),
   INSERT_DRAWER(""),
+  INSERT_LINK("Cmd-L"),
+  FOLLOW_LINK("Cmd-Shift-O"),
   INSERT_PROPERTIES(""),
   INSERT_ROW(""),
   DELETE_ROW(""),

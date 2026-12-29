@@ -29,6 +29,7 @@ import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
 import orgami.app.model.Findings;
@@ -41,6 +42,7 @@ import orgami.app.model.ViewNames;
 import orgami.app.note.Passage;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
+import orgami.app.platform.LinkOpener;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Loading;
@@ -66,6 +68,8 @@ import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.links.Resolution;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -169,6 +173,7 @@ public final class Workbench {
   private final CaptureActions captures;
   private final NoteActions notes;
   private final ReportActions reports;
+  private final LinkActions links;
 
   private SessionState state;
   private Place place = new Start();
@@ -229,6 +234,8 @@ public final class Workbench {
             state,
             session.clock(),
             this::closeNote);
+    this.links = new LinkActions(window, session, background, messages, actions, this::follow);
+    notes.editor().setLinks(links);
     RowIntent.Handler handler = this::handle;
     this.list = new ListPage(background, messages, handler);
     this.outline = new OutlinePage(background, messages, pages, handler);
@@ -554,6 +561,52 @@ public final class Workbench {
             CaptureForm.follow(entry, state.content()).map(Passage::subtree).ifPresent(this::edit));
   }
 
+  /**
+   * Goes where a link leads, and opens the text there. What is typed is saved first, as whenever
+   * the editor is left: the files may be other ones after that.
+   */
+  private void follow(Resolution.Found target) {
+    leaveNote(() -> {
+      Optional<FileOutline> file = state.content().outline(target.file());
+      Optional<SelectedEntry> entry =
+          target
+              .entry()
+              .map(SelectedEntry::new)
+              .flatMap(found ->
+                  CaptureForm.follow(found, state.content())
+                      // What was typed may be in the text of the entry itself.
+                      .or(() ->
+                          file.flatMap(now ->
+                              Optional.of(found.among(now.entries()))
+                                  .filter(one -> one.file() == now.file()))));
+      if (file.isEmpty() || entry.isPresent() != target.entry().isPresent()) {
+        showPage();
+        String text = messages.text("editor.link.gone");
+        var subject = new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text);
+        window.banners().show(new Banner(Banner.Tone.REFUSAL, subject, text, "", List.of()));
+        return;
+      }
+      if (entry.isPresent()) {
+        goTo(entry.get().info());
+      } else {
+        go(new File(target.file()));
+      }
+      Passage passage = entry.map(Passage::subtree).orElseGet(() -> Passage.wholeFile(file.get()));
+      edit(passage);
+      if (target instanceof Resolution.ToPlace place) {
+        // Its entry may have moved, but not the place in it unless its text has changed too.
+        int moved =
+            entry.map(now -> start(now.info())).orElse(0)
+                - target.entry().map(Workbench::start).orElse(0);
+        notes.editor().moveTo(passage.offsetOf(place.offset() + moved));
+      }
+    });
+  }
+
+  private static int start(EntryInfo entry) {
+    return entry.entry().span().start();
+  }
+
   private void closeWindow() {
     leaveNote(window.stage()::close);
   }
@@ -741,6 +794,16 @@ public final class Workbench {
   /** Sets what asks where a report goes. */
   public void setFileSaver(FileSaver saver) {
     reports.setFileSaver(saver);
+  }
+
+  /** Sets what opens the links that lead to the web or to a mail address. */
+  public void setLinkOpener(LinkOpener opener) {
+    links.setOpener(opener);
+  }
+
+  /** The links of the text that is edited. */
+  LinkActions links() {
+    return links;
   }
 
   /** Sets what opens when the user wants to change a date, in place of the popover. */

@@ -376,6 +376,8 @@ final class VimProfile extends Profile {
       case "g" -> {
         if (key.equals("g")) {
           move(text.motion("gg", wanted()));
+        } else if (operator.isEmpty()) {
+          layer.bound(List.of(before, key)).ifPresent(action -> action.perform(editor));
         }
       }
       case "f", "t" -> move(text.find(key, before.equals("t")));

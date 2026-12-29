@@ -1,0 +1,10 @@
+/* Links and notes. The tokens are those of orgami.css, which is loaded before. */
+
+.link-sheet {
+    -fx-pref-width: 560px;
+}
+
+.link-shown {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}

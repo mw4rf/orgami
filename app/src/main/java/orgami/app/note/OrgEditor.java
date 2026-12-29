@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -31,12 +32,14 @@ import orgami.app.controls.DiffView;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.keys.ModeIndicator;
+import orgami.app.editor.org.LinkText;
 import orgami.app.editor.org.OrgMode;
 import orgami.app.editor.text.Mark;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
+import orgami.app.links.WebAddress;
 import orgami.app.session.SessionState;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.ReadOnlyTexts;
@@ -44,6 +47,7 @@ import orgami.app.write.DateDraft;
 import orgami.engine.editing.lists.ListCommands;
 import orgami.engine.editing.structure.EditResult;
 import orgami.engine.editing.structure.StructureCommands;
+import orgami.engine.links.LinkWriter;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Refusal;
@@ -55,7 +59,10 @@ import orgami.engine.settings.Settings;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.edit.TextEdit;
+import orgami.orgcore.inline.InlineParser;
+import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
 import orgami.orgcore.tree.Document;
@@ -99,6 +106,7 @@ public final class OrgEditor {
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
   private Questions questions;
+  private LinkCommands links;
 
   /** Whether the user is asked what becomes of the text: it is another one in the file. */
   private boolean hasChoice;
@@ -120,6 +128,8 @@ public final class OrgEditor {
     layer.setOnSave(() -> onSave.run());
     CommandKeys.bind(layer, new Keys());
     control.setClickTaker(this::clicked);
+    control.setCommandClickTaker(point -> mode.linkAt(point).map(this::follow).isPresent());
+    control.setPasteAs(this::pasted);
 
     control
         .document()
@@ -204,6 +214,11 @@ public final class OrgEditor {
   /** Sets what answers the questions of the commands. */
   public void setQuestions(Questions asked) {
     questions = asked;
+  }
+
+  /** Sets what follows links and makes new ones. */
+  public void setLinks(LinkCommands commands) {
+    links = commands;
   }
 
   /** Sets what is told of each change of the text. */
@@ -369,6 +384,16 @@ public final class OrgEditor {
     public void insertDrawer() {
       OrgEditor.this.insertDrawer();
     }
+
+    @Override
+    public void followLink() {
+      OrgEditor.this.followLink();
+    }
+
+    @Override
+    public void insertLink() {
+      OrgEditor.this.insertLink();
+    }
   }
 
   /** Runs a command at the caret or on what is selected, and says so if it cannot. */
@@ -457,6 +482,150 @@ public final class OrgEditor {
                   ? new Answer.Refused("editor.drawer.invalid")
                   : answer;
             })));
+  }
+
+  // --- Links -----------------------------------------------------------------
+
+  /** Goes where the link at the caret leads. The text may be one that cannot be written. */
+  public void followLink() {
+    if (passage == null || isComposing()) {
+      return;
+    }
+    mode.linkAt(control.selection().caret())
+        .ifPresentOrElse(this::follow, () -> layer.tell(messages.text("editor.link.none")));
+  }
+
+  private boolean follow(LinkText link) {
+    int asked = opening;
+    links.follow(
+        passage,
+        link,
+        why -> {
+          if (asked == opening) {
+            layer.tell(why);
+          }
+        });
+    return true;
+  }
+
+  /** Asks what to link to, and writes the link at the caret or in place of what is selected. */
+  public void insertLink() {
+    if (!mayAsk()) {
+      return;
+    }
+    Selection selection = control.selection();
+    if (touchesLink(selection)) {
+      layer.tell(messages.text("editor.link.inside"));
+      return;
+    }
+    links.ask(passage, this::isModified, selected(selection), new LinkPlace(selection));
+  }
+
+  private String selected(Selection selection) {
+    return control.document().text(selection.start(), selection.end());
+  }
+
+  /** Whether a part of a link would be replaced, or have another one in it. */
+  private boolean touchesLink(Selection selection) {
+    boolean cut =
+        Stream.of(selection.start(), selection.end())
+            .anyMatch(point ->
+                mode.linkAt(point)
+                    .filter(link ->
+                        link.start().compareTo(point) < 0 && point.compareTo(link.end()) < 0)
+                    .isPresent());
+    SourceText text = SourceText.of(selected(selection));
+    return cut
+        || !selection.isEmpty()
+            && InlineParser.all(text, new Span(0, text.length())).stream()
+                .anyMatch(Link.class::isInstance);
+  }
+
+  /**
+   * The place of a new link while the user looks for what it leads to. It follows the text, which
+   * may change meanwhile: what it leads to may get an identifier, in this file too.
+   */
+  private final class LinkPlace implements LinkCommands.Place {
+    private final int asked = opening;
+    private final String selected;
+    private final Mark start;
+    private final Mark end;
+
+    LinkPlace(Selection selection) {
+      selected = selected(selection);
+      start = control.document().mark(selection.start(), true);
+      end = control.document().mark(selection.end(), selected.isEmpty());
+    }
+
+    @Override
+    public Optional<String> obstacle(String link) {
+      TextDocument document = control.document();
+      return link.contains("|")
+              && Stream.of(start, end).map(document::pointOf).anyMatch(mode::isInTable)
+          ? Optional.of(messages.text("editor.link.bar"))
+          : Optional.empty();
+    }
+
+    @Override
+    public void insert(String link) {
+      if (asked != opening) {
+        return;
+      }
+      TextDocument document = control.document();
+      TextPoint from = document.pointOf(start);
+      TextPoint to = document.pointOf(end);
+      release();
+      control.requestFocus();
+      if (hasChoice) {
+        layer.tell(messages.text("editor.command.choice"));
+      } else if (!isReady() || !document.text(from, to).equals(selected)) {
+        layer.tell(messages.text("editor.command.changed"));
+      } else {
+        document.asOneStep(() -> control.replace(from, to, link));
+        control.moveTo(from.after(link));
+      }
+    }
+
+    @Override
+    public void leave(String why) {
+      if (asked != opening) {
+        return;
+      }
+      release();
+      control.requestFocus();
+      if (!why.isEmpty()) {
+        layer.tell(why);
+      }
+    }
+
+    private void release() {
+      control.document().release(start);
+      control.document().release(end);
+    }
+  }
+
+  /**
+   * Returns what a text becomes where it is pasted: an address over some words of one line is a
+   * link with these words, if Org would read it as one there.
+   */
+  private String pasted(String text) {
+    Selection selection = control.selection();
+    String words = selected(selection);
+    Optional<String> address = WebAddress.alone(text);
+    if (address.isEmpty()
+        || passage == null
+        || words.isBlank()
+        || selection.start().line() != selection.end().line()
+        || touchesLink(selection)) {
+      return text;
+    }
+    // What is around the words stays around the link.
+    String before = words.substring(0, words.indexOf(words.strip()));
+    String after = words.substring(before.length() + words.strip().length());
+    String link = LinkWriter.text(address.get(), words.strip());
+    TextPoint start = selection.start().after(before);
+    TextPoint end = start.after(words.strip());
+    return mode.wouldRead(start, end, link) ? before + link + after : text;
   }
 
   /** Checks or unchecks the box that is clicked; the caret stays where it is in the text. */
@@ -824,6 +993,11 @@ public final class OrgEditor {
       control.moveTo(control.document().pointOf(refused));
     }
     control.requestFocus();
+  }
+
+  /** Puts the caret at a place of {@link #text}. */
+  public void moveTo(int offset) {
+    control.moveTo(control.document().pointAt(offset));
   }
 
   /** Gives the keyboard to the choices that are offered. */

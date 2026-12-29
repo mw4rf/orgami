@@ -19,8 +19,8 @@ import orgami.engine.preferences.EditorPreferences.Keymap;
  * Which key runs which command of the text. Those of the first group are the same in the three key
  * maps, but for the arrows to the left and right; where their command does not apply, the key does
  * what the map has for it. Shift-Enter is left alone: it always begins a line and nothing else.
- * Emacs also has the keys of Org that begin with C-c, and Vim has {@code <<} and {@code >>}. The
- * commands of the menu have the shortcuts of the application, in every map.
+ * Emacs also has the keys of Org that begin with C-c, and Vim has {@code <<}, {@code >>} and {@code
+ * gx}. The commands of the menu have the shortcuts of the application, in every map.
  */
 final class CommandKeys {
   private record Bound(String id, BooleanSupplier command) implements EditorAction {
@@ -43,6 +43,10 @@ final class CommandKeys {
     void insertTimestamp(boolean active);
 
     void insertDrawer();
+
+    void followLink();
+
+    void insertLink();
   }
 
   private final KeyLayer layer;
@@ -110,11 +114,14 @@ final class CommandKeys {
     after("C-c .", "insert-timestamp", () -> commands.insertTimestamp(true));
     after("C-c !", "insert-inactive-timestamp", () -> commands.insertTimestamp(false));
     after("C-c C-x d", "insert-drawer", commands::insertDrawer);
+    after("C-c C-o", "follow-link", commands::followLink);
+    after("C-c C-l", "insert-link", commands::insertLink);
   }
 
   private void bindVim() {
     after(Keymap.VIM, "< <", TextCommand.SHIFT_LEFT);
     after(Keymap.VIM, "> >", TextCommand.SHIFT_RIGHT);
+    layer.bind(Keymap.VIM, "g x", bound("follow-link", commands::followLink));
   }
 
   private void after(Keymap keymap, String keys, TextCommand command) {

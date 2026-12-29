@@ -218,8 +218,13 @@ final class NoteActions {
             CommandId.DELETE_COLUMN, TextCommand.DELETE_COLUMN,
             CommandId.INSERT_RULE, TextCommand.INSERT_RULE)
         .forEach((id, command) -> commands.put(id, () -> editor.run(command)));
+    commands.put(CommandId.INSERT_LINK, editor::insertLink);
     ObservableBooleanValue available = editor.takesCommands();
     String reason = messages.text("palette.reason.no-text");
+    // A link can be followed in a file that must not be written too.
+    window
+        .commands()
+        .on(CommandId.FOLLOW_LINK, editor::followLink, editor.focusedProperty(), reason);
     commands.forEach((id, action) -> window.commands().on(id, action, available, reason));
   }
 

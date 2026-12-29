@@ -82,6 +82,15 @@ final class MouseSelection {
       origin = null;
       return;
     }
+    boolean follow =
+        event.isShortcutDown()
+            && !event.isShiftDown()
+            && !event.isAltDown()
+            && event.getClickCount() <= 1;
+    if (follow && editor.takesCommandClick(place.point())) {
+      origin = null;
+      return;
+    }
     unit =
         switch (event.getClickCount()) {
           case 0, 1 -> Unit.CHARACTER;

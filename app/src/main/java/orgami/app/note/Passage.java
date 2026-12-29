@@ -86,6 +86,12 @@ public final class Passage {
     return text;
   }
 
+  /** Returns where a place of the file is in the text, or the nearest one. */
+  public int offsetOf(int offsetInFile) {
+    int start = ReplaceBody.span(file(), entry, extent).start();
+    return Math.clamp((long) offsetInFile - start, 0, text.length());
+  }
+
   /** What ends the lines that are added. */
   String newLine() {
     return source().lineEndings().style() == LineEndings.Style.CRLF ? "\r\n" : "\n";

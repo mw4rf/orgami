@@ -1,0 +1,308 @@
+package orgami.app.shell;
+
+import java.net.URI;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import orgami.app.editor.org.LinkText;
+import orgami.app.i18n.Messages;
+import orgami.app.links.PlaceNames;
+import orgami.app.links.WebAddress;
+import orgami.app.links.WorkspaceLinks;
+import orgami.app.note.LinkCommands;
+import orgami.app.note.LinkSheet;
+import orgami.app.note.Passage;
+import orgami.app.platform.LinkOpener;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
+import orgami.app.work.Background;
+import orgami.app.write.CaptureForm;
+import orgami.app.write.Outcome;
+import orgami.app.write.SelectedEntry;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.NewIdentifiers;
+import orgami.engine.links.LinkCompletion;
+import orgami.engine.links.LinkCompletion.Candidate;
+import orgami.engine.links.LinkResolver;
+import orgami.engine.links.LinkWriter;
+import orgami.engine.links.LinkWriter.Written;
+import orgami.engine.links.Resolution;
+import orgami.engine.links.Resolution.Found;
+import orgami.engine.preferences.Preferences;
+import orgami.store.EntryRef;
+import orgami.store.Log;
+import orgami.store.LogValue;
+import orgami.store.WriteResult;
+
+/**
+ * The links of the text that is edited: where they lead, and new ones. A link to the web or to a
+ * mail address goes to the system; whatever else leaves the workspace is refused, and orgami never
+ * runs code from a link. Used on the JavaFX Application Thread.
+ */
+final class LinkActions implements LinkCommands {
+  private static final Log LOG = Log.of(LinkActions.class);
+
+  /** Org runs what these links hold. */
+  private static final Set<String> CODE = Set.of("shell", "elisp");
+
+  private final MainWindow window;
+  private final Session session;
+  private final Background background;
+  private final Messages messages;
+  private final EntryActions actions;
+  private final Consumer<Found> goTo;
+  private final WorkspaceLinks links;
+  private final Background.Slot following;
+  private final Background.Slot writing;
+  private LinkOpener opener = LinkOpener.NONE;
+  private Supplier<UUID> identifiers = UUID::randomUUID;
+
+  /**
+   * @param goTo goes to a place of the files
+   */
+  LinkActions(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      EntryActions actions,
+      Consumer<Found> goTo) {
+    this.window = window;
+    this.session = session;
+    this.background = background;
+    this.messages = messages;
+    this.actions = actions;
+    this.goTo = goTo;
+    this.links = new WorkspaceLinks(session.home());
+    this.following = background.slot();
+    this.writing = background.slot();
+  }
+
+  /** Sets what opens an address outside of orgami. */
+  void setOpener(LinkOpener value) {
+    opener = value;
+  }
+
+  /** Sets where the new identifiers come from. */
+  void setIdentifiers(Supplier<UUID> source) {
+    identifiers = source;
+  }
+
+  private SessionState state() {
+    return session.stateProperty().get();
+  }
+
+  private Consumer<Throwable> failed(Consumer<String> tell) {
+    return failure -> {
+      // The message of an exception may hold a text of a file.
+      LOG.error("A link could not be looked up: {0}", LogValue.type(failure));
+      tell.accept(messages.text("editor.link.failed"));
+    };
+  }
+
+  // --- Following -------------------------------------------------------------
+
+  @Override
+  public void follow(Passage passage, LinkText link, Consumer<String> tell) {
+    links.ask(
+        following,
+        state().content(),
+        resolver -> resolver.resolve(passage.path(), link.source(), link.link()),
+        found -> {
+          switch (found) {
+            case Found place -> goTo.accept(place);
+            case Resolution.External(String type, String path) -> open(type, path, tell);
+            case Resolution.Unresolved unresolved -> tell.accept(reason(unresolved));
+          }
+        },
+        failed(tell));
+  }
+
+  private void open(String type, String path, Consumer<String> tell) {
+    if (CODE.contains(type)) {
+      tell.accept(messages.text("editor.link.code", type));
+    } else if (!WebAddress.isOpened(type)) {
+      tell.accept(messages.text("editor.link.other-type", type));
+    } else {
+      Optional<URI> address = WebAddress.of(type, path);
+      if (address.isPresent()) {
+        opener.open(address.get());
+      } else {
+        tell.accept(messages.text("editor.link.no-address"));
+      }
+    }
+  }
+
+  private String reason(Resolution.Unresolved unresolved) {
+    String key =
+        "editor.link." + unresolved.reason().name().toLowerCase(Locale.ROOT).replace('_', '-');
+    return unresolved
+        .path()
+        .map(path -> messages.text(key + ".named", path))
+        .orElseGet(() -> messages.text(key));
+  }
+
+  // --- New links -------------------------------------------------------------
+
+  @Override
+  public void ask(Passage passage, BooleanSupplier unsaved, String selected, Place place) {
+    WorkspaceContent content = state().content();
+    AtomicReference<LinkCompletion> completion = new AtomicReference<>();
+    Background.Slot searching = background.slot();
+    LinkSheet.Search search =
+        (typed, found) ->
+            searching.submit(
+                () -> {
+                  if (completion.get() == null) {
+                    completion.set(LinkCompletion.of(content.index(), content.roots()));
+                  }
+                  // Its title and its identifier may both find an entry.
+                  Set<Object> known = new HashSet<>();
+                  return completion
+                      .get()
+                      .candidates(typed, passage.path(), LinkSheet.LIMIT)
+                      .stream()
+                      .filter(one ->
+                          known.add(one.entry().<Object>map(entry -> entry).orElseGet(one::file)))
+                      .map(candidate -> row(candidate, content))
+                      .toList();
+                },
+                found,
+                failure -> {
+                  LOG.error("The places could not be found: {0}", LogValue.type(failure));
+                  found.accept(List.of());
+                });
+    actions.<Optional<LinkSheet.Choice>>open(
+        chosen -> {
+          searching.cancel();
+          chosen.ifPresentOrElse(
+              choice ->
+                  write(
+                      passage,
+                      unsaved,
+                      choice.candidate().file(),
+                      choice.candidate().entry(),
+                      choice.shown(),
+                      place),
+              () -> place.leave(""));
+        },
+        answer -> new LinkSheet(messages, selected, search, answer));
+  }
+
+  private static LinkSheet.Row row(Candidate candidate, WorkspaceContent content) {
+    String place = PlaceNames.place(candidate.file(), candidate.entry(), content);
+    return new LinkSheet.Row(
+        PlaceNames.name(candidate.file(), candidate.entry(), content),
+        candidate.kind() == LinkCompletion.Kind.IDENTIFIER
+            ? PlaceNames.join(List.of(candidate.text(), place))
+            : place,
+        candidate);
+  }
+
+  /**
+   * Writes a link to an entry or to a file. An identifier that it needs is written first, as a
+   * change of its own; if it is not, there is no link: it would lead nowhere.
+   *
+   * @param shown blank for the name of the place
+   */
+  void write(
+      Passage passage,
+      BooleanSupplier unsaved,
+      Path file,
+      Optional<EntryInfo> chosen,
+      String shown,
+      Place place) {
+    SessionState now = state();
+    WorkspaceContent content = now.content();
+    // The files may have changed while the user was choosing.
+    Optional<EntryInfo> entry =
+        chosen
+            .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), content))
+            .map(SelectedEntry::info);
+    if (content.outline(file).isEmpty() || entry.isPresent() != chosen.isPresent()) {
+      place.leave(messages.text("editor.link.gone"));
+      return;
+    }
+    String text = shown.isBlank() ? PlaceNames.name(file, entry, content) : shown;
+    links.ask(
+        writing,
+        content,
+        resolver -> written(resolver, now.preferences(), passage.path(), file, entry, text),
+        link -> {
+          switch (link) {
+            case Written.Ready(String ready) -> insert(ready, place);
+            case Written.Impossible _ -> place.leave(messages.text("editor.link.impossible"));
+            case Written.AfterIdentifier first -> identify(passage, unsaved, first, place);
+          }
+        },
+        failed(place::leave));
+  }
+
+  private Written written(
+      LinkResolver resolver,
+      Preferences preferences,
+      Path from,
+      Path file,
+      Optional<EntryInfo> entry,
+      String shown) {
+    LinkWriter writer =
+        new LinkWriter(
+            resolver,
+            preferences,
+            new NewIdentifiers(identifiers, preferences.ids(), resolver.index().workspace()));
+    return entry.isPresent()
+        ? writer.toEntry(from, entry.get(), shown)
+        : writer.toFile(from, file, shown);
+  }
+
+  private static void insert(String link, Place place) {
+    place.obstacle(link).ifPresentOrElse(place::leave, () -> place.insert(link));
+  }
+
+  private void identify(
+      Passage passage, BooleanSupplier unsaved, Written.AfterIdentifier link, Place place) {
+    Optional<String> obstacle = place.obstacle(link.text());
+    if (obstacle.isPresent()) {
+      place.leave(obstacle.get());
+      return;
+    }
+    if (link.file().equals(passage.path()) && unsaved.getAsBoolean()) {
+      // The file would change under the text that is typed.
+      place.leave(messages.text("editor.link.save-first"));
+      return;
+    }
+    session
+        .writer()
+        .save(
+            link.file(),
+            requests ->
+                link.entry()
+                    .map(SelectedEntry::new)
+                    .map(entry ->
+                        requests.onEntry(
+                            link.operation(),
+                            link.file(),
+                            EntryRef.captureByContent(entry.file().document(), entry.index())))
+                    .orElseGet(() -> requests.onFile(link.operation(), link.file())),
+            outcome -> {
+              if (outcome instanceof Outcome.Finished finished
+                  && finished.result() instanceof WriteResult.Written) {
+                place.insert(link.text());
+              } else if (outcome instanceof Outcome.Rehearsed && outcome.goesOn()) {
+                place.leave(messages.text("editor.link.dry-run"));
+                actions.tell(outcome);
+              } else {
+                place.leave(messages.text("editor.link.no-identifier", actions.reason(outcome)));
+              }
+            });
+  }
+}

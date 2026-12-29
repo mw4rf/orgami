@@ -8,6 +8,7 @@ import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -92,6 +93,9 @@ public final class EditorControl extends Region {
 
   /** Asked where a click of the primary button goes; it may take the click. */
   private Predicate<TextPoint> clickTaker = _ -> false;
+
+  private Predicate<TextPoint> commandClickTaker = _ -> false;
+  private UnaryOperator<String> pasteAs = text -> text;
 
   /** After a key that did something: the character that it types must not go in the text. */
   private boolean swallowTyped;
@@ -380,6 +384,23 @@ public final class EditorControl extends Region {
 
   boolean takesClick(TextPoint point) {
     return clickTaker.test(point);
+  }
+
+  /**
+   * Sets what gets a click with the shortcut key before the caret does, such as a link to follow.
+   * It answers whether it has used it; the caret then stays.
+   */
+  public void setCommandClickTaker(Predicate<TextPoint> taker) {
+    commandClickTaker = taker;
+  }
+
+  boolean takesCommandClick(TextPoint point) {
+    return commandClickTaker.test(point);
+  }
+
+  /** Sets what a text of the clipboard becomes where it is pasted. */
+  public void setPasteAs(UnaryOperator<String> becomes) {
+    pasteAs = becomes;
   }
 
   /** Brings the caret in view, and returns what is drawn there, to open something beside it. */
@@ -701,7 +722,8 @@ public final class EditorControl extends Region {
   public boolean paste() {
     Optional<String> text = isEditable() ? TextClipboard.text() : Optional.empty();
     return text.isPresent()
-        && edit(withOwnLineBreaks(TextClipboard.lines(text.get())), EditKind.OTHER);
+        && edit(
+            withOwnLineBreaks(pasteAs.apply(TextClipboard.lines(text.get()))), EditKind.OTHER);
   }
 
   private String withOwnLineBreaks(String text) {

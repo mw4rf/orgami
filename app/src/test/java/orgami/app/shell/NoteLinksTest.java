@@ -1,0 +1,690 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.command.CommandId;
+import orgami.app.editor.EditorControl;
+import orgami.app.editor.text.TextPoint;
+import orgami.app.i18n.Messages;
+import orgami.app.note.LinkSheet;
+import orgami.app.note.Passage;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.EditorPreferences.Keymap;
+import orgami.store.WritePolicy;
+
+/** The links of the note editor. No test opens one: a recorder takes what would be opened. */
+@ExtendWith(HeadlessFx.class)
+class NoteLinksTest {
+  private static final String OTHER =
+      """
+      #+title: Shelves
+
+      Before the entries, <<spot>> here.
+      * Oak
+      :PROPERTIES:
+      :ID: oak-1
+      :CUSTOM_ID: tree
+      :END:
+      Strong wood.
+      ** Acorn
+      Small.
+      * Pine
+      Soft wood.
+      """;
+
+  private static final UUID NEW = UUID.fromString("00000000-0000-4000-8000-000000000001");
+
+  @TempDir private Path directory;
+  private final List<URI> opened = new CopyOnWriteArrayList<>();
+  private TestWorkspace files;
+  private Path other;
+  private NoteWindow note;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    other = files.write("sub/b.org", OTHER);
+  }
+
+  @AfterEach
+  void close() {
+    if (note != null) {
+      note.close();
+    }
+    files.close();
+  }
+
+  private void open(String text, String settings) {
+    open(text, settings, Messages.Language.ENGLISH);
+  }
+
+  /** Opens a whole file in the editor. */
+  private void open(String text, String settings, Messages.Language language) {
+    note = new NoteWindow(files, text.getBytes(StandardCharsets.UTF_8), settings, language);
+    HeadlessFx.run(() -> {
+      note.workbench.setLinkOpener(opened::add);
+      note.workbench.links().setIdentifiers(() -> NEW);
+      note.workbench.edit(
+          Passage.wholeFile(
+              note.session.stateProperty().get().content().outline(note.file).orElseThrow()));
+    });
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  private void caretAt(String text, int after) {
+    select(text, after, after);
+  }
+
+  private void select(String text) {
+    select(text, 0, text.length());
+  }
+
+  private void select(String text, int from, int to) {
+    HeadlessFx.run(() -> {
+      EditorControl control = note.control();
+      int start = control.text().indexOf(text);
+      assertTrue(start >= 0, "there");
+      control.select(
+          control.document().pointAt(start + from), control.document().pointAt(start + to));
+    });
+  }
+
+  private String told() {
+    return NoteWindow.fx(() ->
+        note.control().lookup(".editor-prompt") instanceof Label label && label.getText() != null
+            ? label.getText()
+            : "");
+  }
+
+  private void awaitTold(String key, Object... arguments) {
+    String text = note.messages.text(key, arguments);
+    HeadlessFx.waitUntil("told " + key, () -> told().equals(text));
+  }
+
+  private Optional<Passage> passage() {
+    return NoteWindow.fx(() -> note.editor().passage());
+  }
+
+  private void press(KeyCode code, String typed, boolean control) {
+    HeadlessFx.run(() -> {
+      note.control()
+          .fireEvent(
+              new KeyEvent(
+                  KeyEvent.KEY_PRESSED,
+                  KeyEvent.CHAR_UNDEFINED,
+                  "",
+                  code,
+                  false,
+                  control,
+                  false,
+                  false));
+      if (!typed.isEmpty()) {
+        note.control()
+            .fireEvent(
+                new KeyEvent(
+                    KeyEvent.KEY_TYPED,
+                    typed,
+                    "",
+                    KeyCode.UNDEFINED,
+                    false,
+                    control,
+                    false,
+                    false));
+      }
+    });
+  }
+
+  // --- Following -------------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource(
+      quoteCharacter = '"',
+      value = {
+        "[[id:oak-1]], Oak, 0",
+        "[[file:sub/b.org::#tree][a tree]], Oak, 0",
+        "[[file:sub/b.org::*Pine]], Pine, 0",
+        "<file:sub/b.org>, , 0",
+        "file:sub/b.org, , 0",
+        "[[file:sub/b.org::spot]], , 38",
+        "[[file:sub/b.org::11]], Acorn, 0",
+      })
+  void aLinkGoesToItsPlaceInTheEditor(String link, String title, int caret) {
+    open("* One\nSee " + link + " now.\n", "");
+    caretAt(link, 3);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil(
+        "other file", () -> passage().filter(one -> one.path().equals(other)).isPresent());
+    assertEquals(
+        Optional.ofNullable(title), passage().orElseThrow().entry().map(entry -> entry.title()));
+    assertEquals(
+        caret,
+        NoteWindow.fx(
+            () -> note.control().document().offsetOf(note.control().selection().caret())));
+    assertTrue(opened.isEmpty());
+    note.assertFile("* One\nSee " + link + " now.\n");
+  }
+
+  @Test
+  void whatIsTypedIsSavedBeforeTheEditorIsLeft() {
+    open("* One\nSee [[id:oak-1]] now.\n", "");
+    note.replace("now", "later");
+    caretAt("[[id:oak-1]]", 2);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil(
+        "other file", () -> passage().filter(one -> one.path().equals(other)).isPresent());
+    note.assertFile("* One\nSee [[id:oak-1]] later.\n");
+  }
+
+  @Test
+  void aLinkOfTheSameTextThatWasTypedAboveItsTargetGoesThere() {
+    open("* One\nSee [[Two]] now.\n* Two\nHere is <<it>>.\n", "");
+    note.replace("[[Two]]", "well before that, on\nlines of their own, [[it]]");
+    caretAt("[[it]]", 2);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil("entry", () -> passage().flatMap(Passage::entry).isPresent());
+    assertEquals("Two", passage().orElseThrow().entry().orElseThrow().title());
+    assertEquals(
+        "Here is ".length(),
+        NoteWindow.fx(
+            () -> note.control().document().offsetOf(note.control().selection().caret())));
+  }
+
+  @Test
+  void aLinkToTheEntryThatIsTypedInGoesToItsStart() {
+    open("* One\nSee [[One]] now.\n", "");
+    note.replace("now", "later");
+    caretAt("[[One]]", 2);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil("entry", () -> passage().flatMap(Passage::entry).isPresent());
+    note.assertFile("* One\nSee [[One]] later.\n");
+    assertEquals("See [[One]] later.\n", note.text());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://example.org/a?b=c#d, https://example.org/a?b=c#d",
+    "http://example.org, http://example.org",
+    "[[https://example.org/a b][words]], https://example.org/a%20b",
+    "[[HTTPS://example.org/é]], https://example.org/%C3%A9",
+    "[[mailto:a@example.org]], mailto:a@example.org",
+  })
+  void anAddressIsHandedOver(String link, String address) {
+    open("* One\nSee " + link + " now.\n", "");
+    caretAt(link, 3);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil("opened", () -> !opened.isEmpty());
+    assertEquals(List.of(URI.create(address)), opened);
+    assertEquals("", told());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "[[shell:touch x]], editor.link.code, shell",
+    "[[SHELL:touch x]], editor.link.code, shell",
+    "[[elisp:(message \"x\")]], editor.link.code, elisp",
+    "[[ftp://example.org/x]], editor.link.other-type, ftp",
+    "[[doi:10.1000/182]], editor.link.other-type, doi",
+    "[[attachment:x.pdf]], editor.link.other-type, attachment",
+    "[[docview:x.pdf]], editor.link.other-type, docview",
+    "[[info:org]], editor.link.other-type, info",
+    "[[help:car]], editor.link.other-type, help",
+    "[[https:nothing]], editor.link.no-address, ",
+    "[[id:nobody]], editor.link.no-such-id, ",
+    "[[#nobody]], editor.link.no-such-custom-id, ",
+    "[[*Nobody]], editor.link.no-such-heading, ",
+    "[[nobody]], editor.link.no-such-target, ",
+    "[[file:sub/b.org::/x/]], editor.link.unsupported-search, ",
+  })
+  void whatOrgamiDoesNotOpenIsRefusedWithItsReason(String link, String key, String type) {
+    open("* One\nSee " + link + " now.\n", "");
+    caretAt(link, 3);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    awaitTold(key, type);
+    assertTrue(opened.isEmpty());
+    assertEquals(note.file, passage().orElseThrow().path());
+  }
+
+  @Test
+  void aFileOutsideTheWorkspaceIsNeverOpened() {
+    Path outside = directory.resolve("outside.org");
+    files.write(outside, "* Out\n".getBytes(StandardCharsets.UTF_8));
+    String above = "[[file:../outside.org]]";
+    String missing = "[[file:nobody.org]]";
+    open("* One\n" + above + " " + missing + " [[file:" + outside + "]]\n", "");
+    caretAt(above, 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.outside-workspace.named", outside);
+
+    caretAt("[[file:" + outside, 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.outside-workspace.named", outside);
+
+    caretAt(missing, 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.not-a-workspace-file.named", files.root().resolve("nobody.org"));
+    assertTrue(opened.isEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "#+begin_src sh\necho [[https://example.org]]\n#+end_src\n",
+        "=[[https://example.org]]=\n",
+        ": [[https://example.org]]\n"
+      })
+  void whatIsNoLinkForOrgIsNone(String text) {
+    open("* One\n" + text, "");
+    caretAt("[[https", 3);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    awaitTold("editor.link.none");
+    assertTrue(opened.isEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "* One\n# see https://example.org\n",
+        "* https://example.org\n",
+        "* One\n| a | https://example.org | b |\n",
+        "* One\n- https://example.org :: a term\n",
+        "* One\n:PROPERTIES:\n:URL: https://example.org\n:END:\n",
+        "https://example.org",
+      })
+  void aLinkIsFoundWhereverItIsAndAtItsEnd(String text) {
+    open(text, "");
+    caretAt("https://example.org", "https://example.org".length());
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil("opened", () -> !opened.isEmpty());
+    assertEquals(List.of(URI.create("https://example.org")), opened);
+  }
+
+  @ParameterizedTest
+  @EnumSource(Keymap.class)
+  void eachMapHasAKeyToFollowALink(Keymap keymap) {
+    open("* One\nhttps://example.org\n", "[editor]\nkeymap = \"" + keymap.word() + "\"\n");
+    caretAt("https://example.org", 3);
+
+    switch (keymap) {
+      case MACOS -> note.run(CommandId.FOLLOW_LINK);
+      case EMACS -> {
+        press(KeyCode.C, "", true);
+        press(KeyCode.O, "", true);
+      }
+      case VIM -> note.typeKeys("gx");
+    }
+
+    HeadlessFx.waitUntil("opened", () -> !opened.isEmpty());
+    assertEquals("* One\nhttps://example.org\n", note.text());
+  }
+
+  @Test
+  void aClickWithCommandFollowsALinkAndAPlainOneDoesNot() {
+    open("https://example.org\nPlain words here.\n", "");
+    HeadlessFx.run(() -> note.control().moveTo(note.control().document().end()));
+    var caret = note.caret();
+
+    click(0, 5, true);
+    HeadlessFx.waitUntil("opened", () -> opened.size() == 1);
+    assertEquals(caret, note.caret());
+
+    click(0, 5, false);
+    assertEquals(0, note.caret().line());
+    // Beside a link it is a click like another.
+    click(1, 5, true);
+    assertEquals(1, note.caret().line());
+    HeadlessFx.awaitLayout(note.scene);
+    assertEquals(1, opened.size());
+  }
+
+  private void click(int line, int column, boolean command) {
+    EditorControl control = note.control();
+    var before = NoteWindow.fx(control::selection);
+    HeadlessFx.run(() -> control.moveTo(new TextPoint(line, column)));
+    HeadlessFx.awaitLayout(note.scene);
+    HeadlessFx.run(() -> {
+      Node caret = control.caretPlace();
+      Point2D scene =
+          caret.localToScene(
+              caret.getLayoutBounds().getCenterX(), caret.getLayoutBounds().getCenterY());
+      control.select(before.anchor(), before.caret());
+      for (var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED)) {
+        control.fireEvent(
+            new MouseEvent(
+                type,
+                scene.getX(),
+                scene.getY(),
+                scene.getX(),
+                scene.getY(),
+                MouseButton.PRIMARY,
+                1,
+                false,
+                false,
+                false,
+                command,
+                type == MouseEvent.MOUSE_PRESSED,
+                false,
+                false,
+                false,
+                false,
+                true,
+                new PickResult(control, scene.getX(), scene.getY())));
+      }
+    });
+  }
+
+  @Test
+  void aLinkOfAFileThatCannotBeWrittenIsFollowed() {
+    files.write("old.org_archive", "* Gone\nSee https://example.org\n");
+    open("* One\n", "");
+    Path archive = files.root().resolve("old.org_archive");
+    var outline = note.session.stateProperty().get().content().outline(archive);
+    HeadlessFx.run(() -> note.workbench.edit(Passage.wholeFile(outline.orElseThrow())));
+    HeadlessFx.waitUntil(
+        "archive", () -> passage().filter(one -> one.path().equals(archive)).isPresent());
+    assertFalse(NoteWindow.fx(() -> note.editor().isWritable()));
+    caretAt("https://example.org", 3);
+
+    assertFalse(note.isEnabled(CommandId.INSERT_LINK));
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil("opened", () -> !opened.isEmpty());
+  }
+
+  // --- New links -------------------------------------------------------------
+
+  private LinkSheet sheet() {
+    return NoteWindow.fx(() -> (LinkSheet) note.scene.getRoot().lookup(".link-sheet"));
+  }
+
+  private void find(String typed) {
+    note.run(CommandId.INSERT_LINK);
+    HeadlessFx.waitUntil("sheet", () -> sheet() != null);
+    HeadlessFx.run(() -> sheet().field().setText(typed));
+    HeadlessFx.waitUntil("places", () -> !sheet().isSearching());
+  }
+
+  private void choose() {
+    HeadlessFx.run(() ->
+        sheet()
+            .field()
+            .fireEvent(
+                new KeyEvent(
+                    KeyEvent.KEY_PRESSED, "\r", "", KeyCode.ENTER, false, false, false, false)));
+    HeadlessFx.waitUntil("sheet closed", () -> sheet() == null);
+  }
+
+  private void link(String typed) {
+    find(typed);
+    choose();
+  }
+
+  private void awaitText(String expected) {
+    HeadlessFx.waitUntil("text", () -> note.text().equals(expected));
+  }
+
+  @Test
+  void theSelectedWordsBecomeTheTextOfTheLinkInOneStep() {
+    open("* One\nSee these words now.\n", "[ids]\nlink_with_id = false\n");
+    select("these words");
+
+    find("pine");
+    LinkSheet sheet = sheet();
+    assertEquals("Pine", NoteWindow.fx(() -> sheet.rows().getFirst().name()));
+    assertEquals("sub/b.org", NoteWindow.fx(() -> sheet.rows().getFirst().note()));
+    assertEquals("these words", NoteWindow.fx(() -> sheet.shown().getText()));
+    choose();
+
+    awaitText("* One\nSee [[file:sub/b.org::*Pine][these words]] now.\n");
+    HeadlessFx.run(note.editor()::undo);
+    assertEquals("* One\nSee these words now.\n", note.text());
+    assertEquals(OTHER, files.read(other));
+  }
+
+  @Test
+  void aLinkToAFileOrToAnEntryWithoutWordsShowsItsTitle() {
+    open("* One\nSee .\n* Two\n", "[ids]\nlink_with_id = false\n");
+    caretAt("See ", 4);
+
+    link("file:sub");
+    awaitText("* One\nSee [[file:sub/b.org][Shelves]].\n* Two\n");
+    link("*two");
+
+    awaitText("* One\nSee [[file:sub/b.org][Shelves]][[*Two][Two]].\n* Two\n");
+  }
+
+  @Test
+  void thePathsOfTheListHaveTheOutline() {
+    open("* One\n", "");
+    find("acorn");
+    assertEquals("sub/b.org › Oak", NoteWindow.fx(() -> sheet().rows().getFirst().note()));
+    HeadlessFx.run(() ->
+        sheet()
+            .field()
+            .fireEvent(
+                new KeyEvent(
+                    KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false)));
+    HeadlessFx.waitUntil("sheet closed", () -> sheet() == null);
+    assertEquals("* One\n", note.text());
+    assertTrue(NoteWindow.fx(() -> note.control().isFocused()));
+  }
+
+  @Test
+  void anIdentifierIsWrittenFirstAsAChangeOfItsOwn() {
+    open("* One\nSee .\n", "[ids]\nlink_with_id = true\n");
+    caretAt("See ", 4);
+
+    link("pine");
+
+    awaitText("* One\nSee [[id:" + NEW + "][Pine]].\n");
+    assertEquals(
+        OTHER.replace("* Pine\n", "* Pine\n:PROPERTIES:\n:ID:       " + NEW + "\n:END:\n"),
+        files.read(other));
+    // The text of the editor is not saved by that.
+    note.assertFile("* One\nSee .\n");
+    // An entry that has one gets no other.
+    link("oak");
+    awaitText("* One\nSee [[id:" + NEW + "][Pine]][[id:oak-1][Oak]].\n");
+  }
+
+  @Test
+  void anIdentifierOfTheSameFileMovesThePlaceOfTheLink() {
+    open("* Two\nHere.\n* One\nSee .\n", "[ids]\nlink_with_id = true\n");
+    caretAt("See ", 4);
+
+    link("two");
+
+    String drawer = ":PROPERTIES:\n:ID:       " + NEW + "\n:END:\n";
+    awaitText("* Two\n" + drawer + "Here.\n* One\nSee [[id:" + NEW + "][Two]].\n");
+    note.assertFile("* Two\n" + drawer + "Here.\n* One\nSee .\n");
+  }
+
+  @Test
+  void anIdentifierDoesNotChangeAFileWhoseTextIsNotSaved() {
+    String text = "* Two\nHere.\n* One\nSee .\n";
+    open(text, "[ids]\nlink_with_id = true\n");
+    note.replace("Here", "There");
+    caretAt("See ", 4);
+
+    link("two");
+
+    awaitTold("editor.link.save-first");
+    assertEquals(text.replace("Here", "There"), note.text());
+    note.assertFile(text);
+  }
+
+  @Test
+  void aRefusedIdentifierMakesNoLink() {
+    WritePolicy.Reason held = new WritePolicy.Reason("test.held", "", Optional.empty());
+    files.policy =
+        _ ->
+            (path, _) ->
+                path.equals(other)
+                    ? new WritePolicy.Answer.Refuse(List.of(held))
+                    : new WritePolicy.Answer.Allow();
+    open("* One\nSee .\n", "[ids]\nlink_with_id = true\n");
+    caretAt("See ", 4);
+
+    link("pine");
+
+    HeadlessFx.waitUntil("told", () -> !told().isEmpty());
+    assertTrue(
+        told().startsWith(note.messages.text("editor.link.no-identifier", "").strip()), "reason");
+    assertEquals("* One\nSee .\n", note.text());
+    assertEquals(OTHER, files.read(other));
+  }
+
+  @Test
+  void aDryRunShowsTheIdentifierAndMakesNoLink() {
+    open("* One\nSee .\n", "[ids]\nlink_with_id = true\n[safety]\ndry_run = true\n");
+    caretAt("See ", 4);
+
+    link("pine");
+
+    awaitTold("editor.link.dry-run");
+    note.awaitSaid("write.dry-run.title");
+    assertEquals("* One\nSee .\n", note.text());
+    assertEquals(OTHER, files.read(other));
+  }
+
+  @Test
+  void aLinkWithABarIsRefusedInATable() {
+    files.write("sub/c.org", "* This | that\n");
+    String table = "* One\n| a | words |\n";
+    open(table, "[ids]\nlink_with_id = false\n");
+    select("words");
+
+    find("that");
+    HeadlessFx.run(() -> sheet().shown().setText("x"));
+    choose();
+    awaitTold("editor.link.bar");
+    assertEquals(table, note.text());
+
+    link("pine");
+    awaitText("* One\n| a | [[file:sub/b.org::*Pine][words]] |\n");
+  }
+
+  @Test
+  void aLinkIsNotWrittenInAnotherOne() {
+    open("* One\nSee [[id:oak-1][the oak]] now.\n", "");
+    caretAt("the oak", 3);
+    note.run(CommandId.INSERT_LINK);
+    awaitTold("editor.link.inside");
+    select("See [[id:oak-1][the oak]] now");
+    note.run(CommandId.INSERT_LINK);
+    awaitTold("editor.link.inside");
+    assertTrue(sheet() == null);
+  }
+
+  // --- Paste -----------------------------------------------------------------
+
+  private void paste(String text) {
+    HeadlessFx.run(() -> {
+      ClipboardContent content = new ClipboardContent();
+      content.putString(text);
+      Clipboard.getSystemClipboard().setContent(content);
+      note.control().paste();
+    });
+  }
+
+  @Test
+  void anAddressPastedOverWordsMakesALinkInOneStep() {
+    open("* One\nSee these words now.\n", "");
+    select(" these words ");
+
+    paste("https://example.org/a\n");
+
+    assertEquals("* One\nSee [[https://example.org/a][these words]] now.\n", note.text());
+    HeadlessFx.run(note.editor()::undo);
+    assertEquals("* One\nSee these words now.\n", note.text());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "words, two words",
+    "words, https://a.org https://b.org",
+    "words, shell:ls",
+    "words, file:x.org",
+    "[[id:oak-1]], https://example.org",
+    "id:oak, https://example.org",
+    "'words\nmore', https://example.org",
+    "code, https://example.org",
+    "cell, https://example.org/a|b",
+    "'', https://example.org",
+  })
+  void anyOtherPasteIsPlain(String selected, String pasted) {
+    String text =
+        "* One\nSee words\nmore [[id:oak-1]].\n#+begin_src sh\ncode\n#+end_src\n| cell |\n";
+    open(text, "");
+    if (selected.isEmpty()) {
+      caretAt("words", 0);
+      paste(pasted);
+      assertEquals(text.replace("words", pasted + "words"), note.text());
+    } else {
+      select(selected);
+      paste(pasted);
+      assertEquals(text.replace(selected, pasted), note.text());
+    }
+  }
+
+  // --- What it looks like ----------------------------------------------------
+
+  @ParameterizedTest
+  @EnumSource(Messages.Language.class)
+  void theSheetIsReadable(Messages.Language language) {
+    open("* One\nSee these words now.\n* Oaken door\n", "", language);
+    select("these words");
+    find("oa");
+    HeadlessFx.awaitLayout(note.scene);
+
+    Snapshots.save("link-sheet-" + language.name().toLowerCase(java.util.Locale.ROOT), note.scene);
+
+    // The entry that its title and its identifier find is there once.
+    assertEquals(2, NoteWindow.fx(() -> sheet().rows().size()));
+  }
+}
