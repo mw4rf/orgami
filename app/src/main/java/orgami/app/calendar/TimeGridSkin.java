@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import javafx.event.Event;
 import javafx.geometry.Orientation;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
@@ -33,6 +34,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.SkinBase;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -287,6 +289,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     view.addEventHandler(MouseEvent.MOUSE_MOVED, this::pointed);
     view.addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
     view.addEventHandler(MouseEvent.MOUSE_RELEASED, this::released);
@@ -1307,6 +1310,29 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
   }
 
+  /**
+   * What to do with an entry is chosen on its chip, which is selected first, or on the selected.
+   */
+  private void menuRequested(ContextMenuEvent event) {
+    if (gestures.isHolding()) {
+      return;
+    }
+    if (!event.isKeyboardTrigger()) {
+      EntryChip chip = ancestor(event, EntryChip.class);
+      if (chip == null) {
+        return;
+      }
+      getSkinnable()
+          .moveTo(
+              GridCursor.on(model.days().get(geometry.dayAt(event.getX())).date(), chip.item()));
+    }
+    GridCursor cursor = getSkinnable().selectionProperty().get();
+    if (!cursor.more() && cursor.item().isPresent()) {
+      getSkinnable().emit(new RowIntent.ShowMenu(cursor.item().get().row()));
+      event.consume();
+    }
+  }
+
   private void create(When when) {
     getSkinnable().onCreate().ifPresent(action -> action.accept(when));
   }
@@ -1446,7 +1472,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   /** JavaFX has already found the node under the pointer: it is what is looked for, or in it. */
-  private static <T extends Node> T ancestor(MouseEvent event, Class<T> type) {
+  private static <T extends Node> T ancestor(Event event, Class<T> type) {
     Node node = event.getTarget() instanceof Node target ? target : null;
     while (node != null && !type.isInstance(node)) {
       node = node.getParent();

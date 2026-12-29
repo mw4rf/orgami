@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import javafx.event.Event;
 import javafx.geometry.Orientation;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -19,6 +20,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.SkinBase;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -91,6 +93,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     registerChangeListener(scrollBar.pressedProperty(), _ -> view.requestLayout());
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     view.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
     view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
     modelChanged();
@@ -509,6 +512,23 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     }
   }
 
+  /**
+   * What to do with an entry is chosen on its line, which is selected first, or on the selected.
+   */
+  private void menuRequested(ContextMenuEvent event) {
+    if (!event.isKeyboardTrigger()) {
+      if (!(target(event).orElse(null) instanceof TimelineEntry entry)) {
+        return;
+      }
+      getSkinnable().moveTo(GridCursor.on(entry.item().reason().day().orElseThrow(), entry.item()));
+    }
+    Optional<GridItem> item = getSkinnable().selectionProperty().get().item();
+    if (item.isPresent()) {
+      getSkinnable().emit(new RowIntent.ShowMenu(item.get().row()));
+      event.consume();
+    }
+  }
+
   private void clicked(MouseEvent event) {
     if (event.getButton() == MouseButton.PRIMARY
         && event.isStillSincePress()
@@ -519,7 +539,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
   }
 
   /** JavaFX has already found the node under the pointer: it is a line, or in it. */
-  private static Optional<TimelineLine> target(MouseEvent event) {
+  private static Optional<TimelineLine> target(Event event) {
     Node node = event.getTarget() instanceof Node found ? found : null;
     while (node != null && !(node instanceof TimelineLine)) {
       node = node.getParent();

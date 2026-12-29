@@ -27,6 +27,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +42,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
@@ -49,12 +51,14 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
 import javafx.scene.robot.Robot;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,6 +77,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.DateTimePopover;
+import orgami.app.controls.RequirementsSheet;
 import orgami.app.editor.EditorControl;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
@@ -966,6 +971,156 @@ class CalendarWindowTest {
                 .filter(line -> line.kind() != LineDiff.Kind.KEPT)
                 .map(line -> line.text().strip())
                 .toList()));
+  }
+
+  private static ContextMenu menu() {
+    return fx(() ->
+        Window.getWindows().stream()
+            .filter(ContextMenu.class::isInstance)
+            .map(ContextMenu.class::cast)
+            .filter(ContextMenu::isShowing)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no menu")));
+  }
+
+  private static void requestMenu(Node node, boolean withKeys) {
+    HeadlessFx.run(() -> {
+      Bounds bounds = node.localToScene(node.getLayoutBounds());
+      double x = bounds.getCenterX();
+      double y = bounds.getMinY() + 3;
+      Event.fireEvent(
+          node,
+          new ContextMenuEvent(
+              ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+              x,
+              y,
+              x,
+              y,
+              withKeys,
+              new PickResult(node, x, y)));
+    });
+  }
+
+  private static void choose(ContextMenu menu, String title) {
+    HeadlessFx.run(() ->
+        menu.getItems().stream()
+            .filter(item -> title.equals(item.getText()))
+            .findFirst()
+            .orElseThrow()
+            .fire());
+    HeadlessFx.run(menu::hide);
+  }
+
+  private RequirementsSheet awaitValues() {
+    HeadlessFx.waitUntil(
+        "values",
+        () -> fx(() -> all(scene.getRoot()).anyMatch(RequirementsSheet.class::isInstance)));
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(RequirementsSheet.class::isInstance)
+            .map(RequirementsSheet.class::cast)
+            .findFirst()
+            .orElseThrow());
+  }
+
+  /** The menu of the rows, for the entry under the pointer: the one that was selected is not. */
+  @ParameterizedTest
+  @EnumSource(
+      value = Kind.class,
+      names = {"DAY", "WEEK", "MONTH", "LIST"})
+  void theMenuOfAnEntryIsThatOfTheRows(Kind kind) {
+    String run = "* TODO Run\n<2024-02-29 Thu 08:00-09:00>\n";
+    String walk = "* TODO Walk\n<2024-02-29 Thu 10:00-12:00>\n";
+    open(run + walk, "todo.keyword.DONE.requires = [\"Effort\"]");
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "view",
+        () ->
+            calendar().kind() == kind
+                && calendar().statusProperty().get() == CalendarPage.Status.READY);
+    Function<String, Node> entry = title -> kind == Kind.LIST ? line(title) : chip(title);
+    HeadlessFx.click(entry.apply("Run"));
+    HeadlessFx.waitUntil("selected", () -> selected().equals(List.of("Run")));
+    requestMenu(entry.apply("Walk"), false);
+    assertEquals(List.of("Walk"), selected());
+    ContextMenu shown = menu();
+    assertTrue(
+        fx(() ->
+            shown.getItems().stream()
+                .anyMatch(item -> "Delete Entry…".equals(item.getText()) && !item.isDisable())));
+
+    // What the state wants is asked for, as anywhere else.
+    choose(shown, "DONE");
+    RequirementsSheet sheet = awaitValues();
+    assertEquals(run + walk, files.read(file));
+    TextField effort =
+        fx(() ->
+            all(sheet)
+                .filter(TextField.class::isInstance)
+                .map(TextField.class::cast)
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.run(() -> effort.setText("1:00"));
+    HeadlessFx.typeShortcut(KeyCode.ENTER);
+    String done =
+        run + "* DONE Walk\n:PROPERTIES:\n:Effort:   1:00\n:END:\n<2024-02-29 Thu 10:00-12:00>\n";
+    HeadlessFx.waitUntil("done", () -> files.read(file).equals(done));
+  }
+
+  @Test
+  void theKeyboardAsksForTheMenuOfTheSelectedEntry() {
+    Node chip = openWeek("* TODO Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    HeadlessFx.click(chip);
+    HeadlessFx.waitUntil("selected", () -> selected().equals(List.of("Walk")));
+    requestMenu(calendar().grid(), true);
+    choose(menu(), "DONE");
+    HeadlessFx.waitUntil("done", () -> files.read(file).startsWith("* DONE Walk\n"));
+  }
+
+  @Test
+  void aStateThatWantsValuesAsksForThemFromTheWeek() {
+    String text = "* TODO Walk\n<2024-02-29 Thu 10:00-12:00>\n";
+    Node chip = openWeek(text, "todo.keyword.DONE.requires = [\"Effort\"]");
+    HeadlessFx.click(chip);
+    HeadlessFx.waitUntil("selected", () -> selected().equals(List.of("Walk")));
+    run(CommandId.MARK_DONE);
+    awaitValues();
+    assertEquals(text, files.read(file));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil(
+        "closed",
+        () -> fx(() -> all(scene.getRoot()).noneMatch(RequirementsSheet.class::isInstance)));
+    assertEquals(text, files.read(file));
+  }
+
+  /** It is kept, says which entry stayed, and goes once that one is moved after all. */
+  @Test
+  void theBannerOfARefusedMoveNamesTheEntryAndGoesWithIt() {
+    Node chip = openWeek("* Walk\n<2024-02-28 Wed 10:00-12:00>\n", "");
+    String other = "* Walk\n<2024-02-28 Wed 10:00-12:00>\nA line.\n";
+    files.write("a.org", other);
+    HeadlessFx.drag(chip, dayWidth(), 0);
+    HeadlessFx.waitUntil("banner", () -> !banners().isEmpty());
+    Banner banner = fx(() -> window.banners().banners().getFirst());
+    assertEquals(Banner.Tone.REFUSAL, banner.tone());
+    assertEquals("“Walk”: move of a date", banner.about());
+    assertEquals(Optional.of(file), banner.subject().file());
+    assertEquals(1, banner.subject().concern().entries().size());
+
+    files.refresh(session, file);
+    HeadlessFx.waitUntil("read", () -> !fx(this::hasGhost));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.waitUntil("the new text", () -> selectedIsOf(other));
+    assertEquals(List.of("a.org was not changed"), banners());
+    HeadlessFx.drag(chip("Walk"), dayWidth(), 0);
+    HeadlessFx.waitUntil("moved", () -> files.read(file).equals(other.replace("28 Wed", "29 Thu")));
+    HeadlessFx.waitUntil("settled", () -> banners().isEmpty());
+  }
+
+  private boolean selectedIsOf(String text) {
+    return fx(() ->
+        workbench.selectedEntriesProperty().get().stream()
+            .anyMatch(entry -> entry.file().document().text().equals(text)));
   }
 
   /**

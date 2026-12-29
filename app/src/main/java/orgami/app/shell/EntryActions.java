@@ -397,7 +397,7 @@ final class EntryActions {
   }
 
   /** What can be done with an entry, which is selected. */
-  private void showMenu(EntryInfo entry, Node place) {
+  void showMenu(EntryInfo entry, Node place) {
     ContextMenu menu = stateMenu(entry);
     for (List<CommandId> section :
         List.of(StructureActions.FILING, StructureActions.PLACE, StructureActions.REMOVAL)) {

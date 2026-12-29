@@ -498,6 +498,8 @@ public final class Workbench {
       if (ready.get() && actions.available().get()) {
         editEntry(row.entry());
       }
+    } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && shown == calendar.node()) {
+      actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
     }

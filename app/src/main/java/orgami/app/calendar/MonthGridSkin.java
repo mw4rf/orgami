@@ -5,12 +5,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import javafx.collections.FXCollections;
+import javafx.event.Event;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.SkinBase;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -87,6 +89,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     gestures.setOnChanged(this::gestureChanged);
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+    view.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     view.addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
     view.addEventHandler(MouseEvent.MOUSE_RELEASED, this::released);
     view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
@@ -545,6 +548,28 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     }
   }
 
+  /**
+   * What to do with an entry is chosen on its chip, which is selected first, or on the selected.
+   */
+  private void menuRequested(ContextMenuEvent event) {
+    if (gestures.isHolding()) {
+      return;
+    }
+    if (!event.isKeyboardTrigger()) {
+      EntryChip chip = ancestor(event, EntryChip.class);
+      if (chip == null) {
+        return;
+      }
+      getSkinnable()
+          .moveTo(GridCursor.on(ancestor(event, MonthCell.class).day().date(), chip.item()));
+    }
+    GridCursor cursor = getSkinnable().selectionProperty().get();
+    if (!cursor.more() && cursor.item().isPresent()) {
+      getSkinnable().emit(new RowIntent.ShowMenu(cursor.item().get().row()));
+      event.consume();
+    }
+  }
+
   private void clicked(MouseEvent event) {
     if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) {
       return;
@@ -562,7 +587,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   }
 
   /** JavaFX has already found the node under the pointer: it is what is looked for, or in it. */
-  private static <T extends Node> T ancestor(MouseEvent event, Class<T> type) {
+  private static <T extends Node> T ancestor(Event event, Class<T> type) {
     Node node = event.getTarget() instanceof Node target ? target : null;
     while (node != null && !type.isInstance(node)) {
       node = node.getParent();
