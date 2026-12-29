@@ -49,7 +49,10 @@ public record RemoveArchived(String text) implements Operation {
     Document document = steps.document();
     int offset = document.allEntries().get(target).span().start();
     int parent = parent(document, target);
-    steps.add(SubtreeRemoval.plan(document, target, SubtreeRemoval.end(document, target)), offset);
+    steps.add(
+        SubtreeRemoval.plan(
+            document, target, OutlinePaths.subtreeEnd(document.allEntries(), target)),
+        offset);
     if (parent < 0 || steps.isRefused()) {
       return;
     }

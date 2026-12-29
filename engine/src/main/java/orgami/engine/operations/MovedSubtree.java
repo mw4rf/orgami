@@ -4,7 +4,6 @@ import java.util.List;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.SourceText;
-import orgami.orgcore.tree.Entry;
 
 /**
  * The text of an entry and of those it contains, to be put in another file: {@link RefileAdd} adds
@@ -33,15 +32,6 @@ public record MovedSubtree(List<String> lines) {
       text = text.substring(0, text.length() - 1);
     }
     return new MovedSubtree(List.of(text.split("\n", -1)));
-  }
-
-  /** Returns the place after the last entry that an entry contains. */
-  static int end(List<Entry> entries, int entry) {
-    int end = entry + 1;
-    while (end < entries.size() && entries.get(end).level() > entries.get(entry).level()) {
-      end++;
-    }
-    return end;
   }
 
   /** Returns whether a line has a carriage return, which another file would read otherwise. */

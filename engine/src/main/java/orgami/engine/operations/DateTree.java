@@ -139,19 +139,32 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
   }
 
   private static List<Step> steps(LocalDate day, Locale language) {
+    List<String> titles = titles(day, language);
+    return List.of(
+        new Step(titles.get(0), titles.get(0), Pattern.compile("([12][0-9]{3})")),
+        new Step(
+            number(titles.get(1)),
+            titles.get(1),
+            Pattern.compile("([12][0-9]{3}-[01][0-9]) [\\p{L}\\p{M}\\p{N}]")),
+        new Step(
+            number(titles.get(2)),
+            titles.get(2),
+            Pattern.compile("([12][0-9]{3}-[01][0-9]-[0123][0-9]) [\\p{L}\\p{M}\\p{N}]")));
+  }
+
+  private static String number(String title) {
+    return title.substring(0, title.indexOf(' '));
+  }
+
+  /** Returns the titles that Org gives to the headings of a day: year, month and day. */
+  static List<String> titles(LocalDate day, Locale language) {
     String year = String.format(Locale.ROOT, "%04d", day.getYear());
     String month = String.format(Locale.ROOT, "%s-%02d", year, day.getMonthValue());
     String date = String.format(Locale.ROOT, "%s-%02d", month, day.getDayOfMonth());
     return List.of(
-        new Step(year, year, Pattern.compile("([12][0-9]{3})")),
-        new Step(
-            month,
-            month + " " + day.getMonth().getDisplayName(TextStyle.FULL, language),
-            Pattern.compile("([12][0-9]{3}-[01][0-9]) [\\p{L}\\p{M}\\p{N}]")),
-        new Step(
-            date,
-            date + " " + day.getDayOfWeek().getDisplayName(TextStyle.FULL, language),
-            Pattern.compile("([12][0-9]{3}-[01][0-9]-[0123][0-9]) [\\p{L}\\p{M}\\p{N}]")));
+        year,
+        month + " " + day.getMonth().getDisplayName(TextStyle.FULL, language),
+        date + " " + day.getDayOfWeek().getDisplayName(TextStyle.FULL, language));
   }
 
   /** Returns the first heading that has the property, whatever its value; -1 for none. */

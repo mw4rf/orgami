@@ -18,7 +18,7 @@ final class RefilePosition {
     if (heading.isPresent()) {
       return switch (place) {
         case FIRST -> heading.get() + 1;
-        case LAST -> MovedSubtree.end(entries, heading.get());
+        case LAST -> OutlinePaths.subtreeEnd(entries, heading.get());
       };
     }
     return switch (place) {
@@ -43,7 +43,7 @@ final class RefilePosition {
     if (!before.isEmpty() && !before.equals("\uFEFF")) {
       return 0;
     }
-    int next = moved == 1 ? MovedSubtree.end(entries, moved) : 1;
+    int next = moved == 1 ? OutlinePaths.subtreeEnd(entries, moved) : 1;
     boolean hasChildren =
         next < entries.size() && entries.get(next).level() > entries.getFirst().level();
     return hasChildren ? 0 : next;

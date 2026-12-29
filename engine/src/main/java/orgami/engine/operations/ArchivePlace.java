@@ -1,7 +1,6 @@
 package orgami.engine.operations;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,8 +40,6 @@ final class ArchivePlace {
           Pattern.compile("([12][0-9]{3}-[01][0-9]) \\w+", Pattern.UNICODE_CHARACTER_CLASS),
           Pattern.compile(
               "([12][0-9]{3}-[01][0-9]-[0123][0-9]) \\w+", Pattern.UNICODE_CHARACTER_CLASS));
-
-  private static final List<String> TITLES = List.of("uuuu", "uuuu-MM MMMM", "uuuu-MM-dd EEEE");
 
   private final PlanBuilder plan;
   private final Document document;
@@ -216,7 +213,7 @@ final class ArchivePlace {
       lines.add("");
     } else {
       level = all.get(found).level() + 1;
-      position = SubtreeRemoval.end(document, found);
+      position = OutlinePaths.subtreeEnd(all, found);
       space(1);
     }
   }
@@ -266,7 +263,7 @@ final class ArchivePlace {
         return;
       }
       from = found;
-      to = SubtreeRemoval.end(document, found);
+      to = OutlinePaths.subtreeEnd(all, found);
     }
     underDay(from, to, heading);
   }
@@ -275,7 +272,7 @@ final class ArchivePlace {
     int found = heading.map(text -> find(text, day, end)).orElse(-1);
     if (found >= 0) {
       level = all.get(found).level() + 1;
-      position = SubtreeRemoval.end(document, found);
+      position = OutlinePaths.subtreeEnd(all, found);
       space(0);
       blankAfter = position == end && end < all.size();
       return;
@@ -334,7 +331,7 @@ final class ArchivePlace {
   }
 
   private static String title(LocalDate day, int depth) {
-    return DateTimeFormatter.ofPattern(TITLES.get(depth), Locale.ENGLISH).format(day);
+    return DateTree.titles(day, Locale.ENGLISH).get(depth);
   }
 
   /** Makes the headlines of a day from a level on. */
@@ -344,7 +341,7 @@ final class ArchivePlace {
       plan.refuse(Refusal.UNUSUAL_DATE_TREE, 0);
       return;
     }
-    for (int depth = from; depth < TITLES.size(); depth++) {
+    for (int depth = from; depth < DATES.size(); depth++) {
       if (depth > from
           && format.blankBeforeNewEntry() == FormatPreferences.BlankBeforeEntry.ALWAYS) {
         lines.add("");

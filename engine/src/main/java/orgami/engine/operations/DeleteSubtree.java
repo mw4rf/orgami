@@ -42,12 +42,12 @@ public record DeleteSubtree(int count) implements Operation {
     int first = situation.target();
     Document document = situation.file().document();
     List<Entry> all = document.allEntries();
-    int end = SubtreeRemoval.end(document, first);
+    int end = OutlinePaths.subtreeEnd(document.allEntries(), first);
     for (int i = 1; i < count; i++) {
       if (end == all.size() || all.get(end).level() != all.get(first).level()) {
         return new Outcome.Refused(Refusal.TOO_FEW_SIBLINGS, all.get(first).span().start());
       }
-      end = SubtreeRemoval.end(document, end);
+      end = OutlinePaths.subtreeEnd(document.allEntries(), end);
     }
     return SubtreeRemoval.plan(document, first, end);
   }

@@ -34,7 +34,7 @@ public record Promote(boolean withChildren) implements Operation {
     }
     StructureOptions options = StructureOptions.of(file.document());
     LevelShift levels = new LevelShift(plan, file.settings().syntax(), situation.preferences());
-    int end = withChildren ? MovedSubtree.end(entries, target) : target + 1;
+    int end = withChildren ? OutlinePaths.subtreeEnd(entries, target) : target + 1;
     for (int i = target; i < end; i++) {
       Entry entry = entries.get(i);
       levels.to(i, options.above(entry.level()));

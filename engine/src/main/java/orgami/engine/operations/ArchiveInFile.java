@@ -83,8 +83,8 @@ public record ArchiveInFile(Path home, ArchiveRules rules) implements Operation 
       return steps.build();
     }
     int moved = place.position() <= target ? target + place.added(written.get()) : target;
-    int size = SubtreeRemoval.end(document, target) - target;
-    if (SubtreeRemoval.end(steps.document(), moved) != moved + size) {
+    int size = OutlinePaths.subtreeEnd(document.allEntries(), target) - target;
+    if (OutlinePaths.subtreeEnd(steps.document().allEntries(), moved) != moved + size) {
       // The copy is in the entry itself, and would go away with it.
       return new Outcome.Refused(Refusal.ARCHIVE_INSIDE_ENTRY, offset);
     }

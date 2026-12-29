@@ -71,7 +71,7 @@ public record ArchiveToSibling() implements Operation {
     if (sibling == target) {
       return new Outcome.Refused(Refusal.ARCHIVE_INSIDE_ENTRY, offset);
     }
-    int position = sibling < 0 ? end : SubtreeRemoval.end(document, sibling);
+    int position = sibling < 0 ? end : OutlinePaths.subtreeEnd(document.allEntries(), sibling);
 
     Optional<ArchivedEntry.Written> written =
         ArchivedEntry.of(file, target, Path.of(""))
@@ -112,7 +112,7 @@ public record ArchiveToSibling() implements Operation {
       return steps.build();
     }
     int moved = position <= target ? target + outlines.size() : target;
-    int size = SubtreeRemoval.end(document, target) - target;
+    int size = OutlinePaths.subtreeEnd(document.allEntries(), target) - target;
     steps.add(SubtreeRemoval.plan(steps.document(), moved, moved + size), offset);
     if (steps.isRefused()) {
       return steps.build();

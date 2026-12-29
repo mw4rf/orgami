@@ -47,9 +47,6 @@ final class PropertyDrawer {
   private static final String CLOSING = ":END:";
   private static final String NIL = "nil";
 
-  /** The width of a tab, of which Emacs makes indentation. */
-  private static final int TAB = 8;
-
   /**
    * A line of the drawer.
    *
@@ -278,14 +275,14 @@ final class PropertyDrawer {
       if (now.isEmpty()) {
         delete(old.span());
       } else if (now.get().written().isPresent()) {
-        replace(old.span(), indented(now.get().written().get(), now.get().column()));
+        replace(old.span(), Metadata.margin(now.get().column()) + now.get().written().get());
       }
     }
     insert(
         existing.orElseThrow().contents().end(),
         lines.stream()
             .filter(line -> line.old().isEmpty())
-            .map(line -> indented(line.written().orElseThrow(), line.column()))
+            .map(line -> Metadata.margin(line.column()) + line.written().orElseThrow())
             .toList());
   }
 
@@ -376,13 +373,8 @@ final class PropertyDrawer {
   private static List<String> enclosed(List<String> texts, int column) {
     return Stream.of(Stream.of(OPENING), texts.stream(), Stream.of(CLOSING))
         .flatMap(part -> part)
-        .map(text -> indented(text, column))
+        .map(text -> Metadata.margin(column) + text)
         .collect(Collectors.toUnmodifiableList());
-  }
-
-  /** Emacs indents with tabs as far as they go. */
-  private static String indented(String text, int column) {
-    return "\t".repeat(column / TAB) + " ".repeat(column % TAB) + text;
   }
 
   /**

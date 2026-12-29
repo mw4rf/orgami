@@ -35,7 +35,7 @@ public record MoveSubtree(int siblings) implements Operation {
         return new Outcome.Refused(Refusal.NO_SIBLING_TO_PASS, entries.get(target).span().start());
       }
     }
-    int position = siblings > 0 ? MovedSubtree.end(entries, at) : at;
+    int position = siblings > 0 ? OutlinePaths.subtreeEnd(entries, at) : at;
     MovedSubtree moved = MovedSubtree.of(situation.file(), target);
     return new SubtreePlan(document, target)
         .move(
@@ -44,7 +44,7 @@ public record MoveSubtree(int siblings) implements Operation {
             moved.lines(),
             DocumentOutline.of(document)
                 .entries()
-                .subList(target, MovedSubtree.end(entries, target)));
+                .subList(target, OutlinePaths.subtreeEnd(entries, target)));
   }
 
   /**
@@ -52,7 +52,7 @@ public record MoveSubtree(int siblings) implements Operation {
    * move-subtree-down-over-deeper}).
    */
   private static int next(List<Entry> entries, int entry) {
-    int next = MovedSubtree.end(entries, entry);
+    int next = OutlinePaths.subtreeEnd(entries, entry);
     return next < entries.size() && entries.get(next).level() == entries.get(entry).level()
         ? next
         : -1;

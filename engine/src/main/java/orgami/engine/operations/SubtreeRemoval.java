@@ -12,7 +12,6 @@ import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
-import orgami.orgcore.tree.Entry;
 
 /**
  * Entries that go away with those they contain, as {@code org-cut-subtree} removes them: the blank
@@ -30,17 +29,6 @@ final class SubtreeRemoval {
     boolean marked =
         span.start() == 0 && !span.isEmpty() && document.source().charAt(0) == BYTE_ORDER_MARK;
     return marked ? new Span(1, span.end()) : span;
-  }
-
-  /** Returns the place in {@code allEntries} after the last entry of a subtree. */
-  static int end(Document document, int entry) {
-    List<Entry> all = document.allEntries();
-    int level = all.get(entry).level();
-    int next = entry + 1;
-    while (next < all.size() && all.get(next).level() > level) {
-      next++;
-    }
-    return next;
   }
 
   /** States in a plan that entries go away. */

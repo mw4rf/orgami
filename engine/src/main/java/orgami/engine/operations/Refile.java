@@ -50,7 +50,7 @@ public record Refile(Optional<EntryRef> heading, RefilePlace place, LogMode log,
       if (!(heading.get().resolve(document) instanceof EntryRef.Resolution.Found(int found))) {
         return new Outcome.Refused(Refusal.DESTINATION_NOT_FOUND, start);
       }
-      if (target <= found && found < MovedSubtree.end(entries, target)) {
+      if (target <= found && found < OutlinePaths.subtreeEnd(entries, target)) {
         // Oracle refile-into-itself.
         return new Outcome.Refused(Refusal.DESTINATION_INSIDE_ENTRY, start);
       }

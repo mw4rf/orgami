@@ -3,7 +3,6 @@ package orgami.engine.operations;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.IntStream;
 import orgami.orgcore.edit.EditPlan;
 import orgami.orgcore.edit.EntryChange;
 import orgami.orgcore.edit.EntryOutline;
@@ -32,7 +31,7 @@ final class SubtreePlan {
     this.document = document;
     this.entries = document.allEntries();
     this.first = entry;
-    this.end = MovedSubtree.end(entries, entry);
+    this.end = OutlinePaths.subtreeEnd(entries, entry);
   }
 
   Outcome remove() {
@@ -75,11 +74,7 @@ final class SubtreePlan {
     if (!lines.isEmpty()) {
       plan.addEntries(position, lines, outlines);
     }
-    IntStream.range(first, end)
-        .forEach(entry -> {
-          plan.entries(new EntryChange.Removed(entry));
-          plan.deleteLines(entry, entries.get(entry).ownSpan());
-        });
+    SubtreeRemoval.remove(plan, first, end);
     return plan.build();
   }
 
