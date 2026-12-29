@@ -1,6 +1,7 @@
 package orgami.engine.toml;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Reads and edits TOML texts. The library in use stays behind this interface (DEP-012).
@@ -22,4 +23,24 @@ public interface TomlSyntax {
    *     cannot express the value
    */
   String set(String text, List<Object> path, Object value);
+
+  /**
+   * Returns {@code text} without a value, its key and the comments that belong to it. A table that
+   * is removed takes with it the tables above that hold nothing else. The caller verifies the
+   * result.
+   *
+   * @throws IllegalArgumentException if there is no such value
+   */
+  String remove(String text, List<Object> path);
+
+  /**
+   * Returns {@code text} with one more table in an array of tables, which is made if the text has
+   * none. The caller verifies the result.
+   *
+   * @param index the place of the new table, from 0 to the number of tables
+   * @param item its values: as for {@link #set}, or a map for a table on one line, or a list of
+   *     maps for an array of tables
+   * @throws IllegalArgumentException if there is no such place
+   */
+  String insert(String text, List<Object> path, int index, Map<String, ?> item);
 }

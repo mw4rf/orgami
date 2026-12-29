@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.tomlj.MutableTomlArray;
 import org.tomlj.MutableTomlTable;
 import org.tomlj.Toml;
@@ -82,13 +83,115 @@ public final class TomljSyntax implements TomlSyntax {
 
   @Override
   public String set(String text, List<Object> path, Object value) {
+    return edit(text, root -> set(root, path, value));
+  }
+
+  @Override
+  public String remove(String text, List<Object> path) {
+    return edit(text, root -> remove(root, path));
+  }
+
+  private static void remove(MutableTomlTable root, List<Object> path) {
+    List<Object> above = path.subList(0, path.size() - 1);
+    Object removed =
+        switch (at(root, above)) {
+          case MutableTomlTable table when path.getLast() instanceof String key ->
+              table.remove(List.of(key));
+          case MutableTomlArray array when path.getLast() instanceof Integer index ->
+              array.remove(Objects.checkIndex(index, array.size()));
+          case null, default -> null;
+        };
+    if (removed == null) {
+      throw new IllegalArgumentException("there is nothing to remove");
+    }
+    // Else the library would write a header for a table that only the names of others made.
+    if ((removed instanceof TomlTable || removed instanceof TomlArray array && holdsTables(array))
+        && !above.isEmpty()
+        && above.getLast() instanceof String
+        && at(root, above) instanceof TomlTable table
+        && table.elements().isEmpty()) {
+      remove(root, above);
+    }
+  }
+
+  private static boolean holdsTables(TomlArray array) {
+    return array.elements().stream()
+        .anyMatch(
+            item -> item instanceof TomlEntry entry && entry.value().get() instanceof TomlTable);
+  }
+
+  @Override
+  public String insert(String text, List<Object> path, int index, Map<String, ?> item) {
+    return edit(
+        text,
+        root -> {
+          switch (at(root, path)) {
+            case null -> {
+              Objects.checkIndex(index, 1);
+              MutableTomlArray array = MutableTomlArray.create();
+              array.add(table(MutableTomlTable.create(), item));
+              set(root, path, array);
+            }
+            case MutableTomlArray array -> {
+              Objects.checkIndex(index, array.size() + 1);
+              MutableTomlTable table = table(MutableTomlTable.create(), item);
+              if (index == array.size()) {
+                array.add(table);
+              } else {
+                array.insertBefore(index, table);
+              }
+            }
+            default -> throw new IllegalArgumentException("not an array");
+          }
+        });
+  }
+
+  private static MutableTomlTable table(MutableTomlTable table, Map<String, ?> values) {
+    values.forEach((key, value) -> table.set(List.of(key), libraryValue(value)));
+    return table;
+  }
+
+  private static Object libraryValue(Object value) {
+    return switch (value) {
+      case Map<?, ?> map -> table(MutableTomlTable.createInline(), texts(map));
+      case List<?> list when !list.isEmpty() && list.getFirst() instanceof Map<?, ?> -> {
+        MutableTomlArray array = MutableTomlArray.create();
+        list.forEach(item -> array.add(table(MutableTomlTable.create(), texts((Map<?, ?>) item))));
+        yield array;
+      }
+      default -> value;
+    };
+  }
+
+  private static Map<String, Object> texts(Map<?, ?> map) {
+    Map<String, Object> copy = new LinkedHashMap<>();
+    map.forEach((key, value) -> copy.put((String) key, value));
+    return copy;
+  }
+
+  /** Returns what is at a path, or null. */
+  private static Object at(Object container, List<Object> path) {
+    Object current = container;
+    for (Object step : path) {
+      current =
+          switch (current) {
+            case TomlTable table when step instanceof String key -> table.get(List.of(key));
+            case TomlArray array when step instanceof Integer index && index < array.size() ->
+                array.get(index);
+            case null, default -> null;
+          };
+    }
+    return current;
+  }
+
+  private static String edit(String text, Consumer<MutableTomlTable> change) {
     TomlParseResult root = Toml.parse(text);
     if (root.hasErrors()) {
       // The library would leave the invalid lines out of what it writes.
       throw new IllegalArgumentException("the text has syntax errors");
     }
     try {
-      set(root, path, value);
+      change.accept((MutableTomlTable) root);
     } catch (TomlInvalidTypeException e) {
       throw new IllegalArgumentException(e.getMessage(), e);
     }

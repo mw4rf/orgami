@@ -1,17 +1,21 @@
 package orgami.engine.preferences;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import orgami.engine.toml.ItemOrder;
 import orgami.engine.toml.TomlDocument;
 import orgami.engine.toml.TomlNode;
 import orgami.engine.toml.ValueText;
 
 /**
- * Changes one value in the text of a preferences file. Pure: it returns the new text and writes no
+ * Changes values in the text of a preferences file. Pure: it returns the new text and writes no
  * file.
  *
  * <p>Guarantees: comments, order, layout and unknown keys stay as they are; a file with an error is
@@ -21,7 +25,8 @@ import orgami.engine.toml.ValueText;
  * change; the comment of a removed item goes with it.
  *
  * <p>A key that is not in the file is added to its table, which is created if necessary. An item of
- * an array must exist.
+ * an array must exist. What {@link #apply} adds or removes is one piece of the text, and the rest
+ * stays; two items that change places take the comments that touch them along.
  */
 public final class PreferencesEditor {
   private final PreferencesReader reader = new PreferencesReader();
@@ -55,30 +60,164 @@ public final class PreferencesEditor {
   }
 
   private PreferencesEdit change(String text, PreferencePath path, Object value) {
-    if (path.steps().isEmpty()) {
-      return new PreferencesEdit.Refused("no value is named", List.of());
-    }
+    return apply(text, List.of(new PreferencesChange.Set(path, value)));
+  }
+
+  /**
+   * Makes several changes, one after the other, all or none. Only the text that results of all of
+   * them has to be valid: two values that depend on each other can change together.
+   */
+  public PreferencesEdit apply(String text, List<PreferencesChange> changes) {
     PreferencesResult before = reader.read(text);
     if (before.hasErrors()) {
       return new PreferencesEdit.Refused("the file has errors", before.errors());
     }
     int mark = PreferencesReader.markLength(text);
-    String oldText = text.substring(mark);
-    String newText;
-    try {
-      newText = PreferencesReader.SYNTAX.set(oldText, path.steps(), value);
-    } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
-      return new PreferencesEdit.Refused(path + " cannot be set: " + e.getMessage(), List.of());
+    String newText = text.substring(mark);
+    for (PreferencesChange change : changes) {
+      PreferencePath path = change.path();
+      if (path.steps().isEmpty()) {
+        return new PreferencesEdit.Refused("no value is named", List.of());
+      }
+      String oldText = newText;
+      boolean exact;
+      try {
+        newText = edited(oldText, change);
+        exact = isExactly(oldText, newText, change);
+      } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+        return new PreferencesEdit.Refused(path + " cannot be set: " + e.getMessage(), List.of());
+      }
+      if (!exact) {
+        return new PreferencesEdit.Refused(
+            path + " cannot be set without changing something else", List.of());
+      }
     }
-    if (!isExactly(oldText, newText, path.steps(), value)) {
-      return new PreferencesEdit.Refused(
-          path + " cannot be set without changing something else", List.of());
+    if (!StandardCharsets.UTF_8.newEncoder().canEncode(newText)) {
+      // Half of a surrogate pair: the file would hold another character.
+      return new PreferencesEdit.Refused("a file cannot hold one of the characters", List.of());
     }
     PreferencesResult after = reader.read(newText);
     if (after.hasErrors()) {
       return new PreferencesEdit.Refused("the file would become invalid", after.errors());
     }
     return new PreferencesEdit.Done(text.substring(0, mark) + newText, after);
+  }
+
+  private static String edited(String text, PreferencesChange change) {
+    List<Object> path = change.path().steps();
+    return switch (change) {
+      case PreferencesChange.Set(_, Object value) ->
+          PreferencesReader.SYNTAX.set(text, path, value);
+      case PreferencesChange.Remove _ ->
+          PreferencesReader.SYNTAX.remove(text, removed(root(text), path));
+      case PreferencesChange.Insert(_, int index, Map<String, ?> item) ->
+          PreferencesReader.SYNTAX.insert(text, path, index, item);
+      case PreferencesChange.Exchange(_, int first) -> {
+        if (find(root(text), path).orElse(null) instanceof TomlNode.Sequence array) {
+          yield ItemOrder.exchangeWithNext(text, array, first);
+        }
+        throw new IllegalArgumentException("not an array");
+      }
+    };
+  }
+
+  private static TomlNode.Table root(String text) {
+    return PreferencesReader.SYNTAX.parse(text).root();
+  }
+
+  /** Returns the path of what goes: with its only item, the array goes. */
+  private static List<Object> removed(TomlNode root, List<Object> path) {
+    List<Object> above = path.subList(0, path.size() - 1);
+    return path.getLast() instanceof Integer
+            && find(root, above).orElse(null) instanceof TomlNode.Sequence array
+            && array.items().size() == 1
+        ? above
+        : path;
+  }
+
+  /** Does for any change what {@link #isExactly(String, String, List, Object)} does for a value. */
+  static boolean isExactly(String oldText, String newText, PreferencesChange change) {
+    List<Object> path = change.path().steps();
+    if (change instanceof PreferencesChange.Set(_, Object value)) {
+      return isExactly(oldText, newText, path, value);
+    }
+    TomlDocument before = PreferencesReader.SYNTAX.parse(oldText);
+    TomlDocument after = PreferencesReader.SYNTAX.parse(newText);
+    if (!after.errors().isEmpty()) {
+      return false;
+    }
+    Object was = before.root().plain();
+    Object is = after.root().plain();
+    int start = commonPrefix(oldText, newText);
+    int kept = start + commonSuffix(oldText, newText);
+    return switch (change) {
+      case PreferencesChange.Set _ -> throw new AssertionError();
+      case PreferencesChange.Remove _ -> {
+        List<Object> removed = removed(before.root(), path);
+        yield kept >= newText.length()
+            && is.equals(without(was, removed, holdsTables(find(before.root(), removed))))
+            && isSubsequence(after.comments(), before.comments());
+      }
+      case PreferencesChange.Insert(_, int index, Map<String, ?> item) ->
+          kept >= oldText.length()
+              && is.equals(with(was, path, inserted(find(before.root(), path), index, item)))
+              && after.comments().equals(before.comments());
+      case PreferencesChange.Exchange(_, int first) -> {
+        List<Object> items = new ArrayList<>((List<?>) find(before.root(), path).get().plain());
+        Collections.swap(items, first, first + 1);
+        yield is.equals(with(was, path, items))
+            && Arrays.equals(oldText.chars().sorted().toArray(), newText.chars().sorted().toArray())
+            && sorted(after.comments()).equals(sorted(before.comments()));
+      }
+    };
+  }
+
+  /** Whether what goes may be all that made the table above it. */
+  private static boolean holdsTables(Optional<TomlNode> node) {
+    return node.orElse(null) instanceof TomlNode.Table
+        || node.orElse(null) instanceof TomlNode.Sequence array
+            && array.items().stream().anyMatch(TomlNode.Table.class::isInstance);
+  }
+
+  private static List<String> sorted(List<String> texts) {
+    return texts.stream().sorted().toList();
+  }
+
+  private static List<Object> inserted(Optional<TomlNode> array, int index, Map<String, ?> item) {
+    List<Object> items = new ArrayList<>();
+    array.ifPresent(node -> items.addAll((List<?>) node.plain()));
+    items.add(index, item);
+    return items;
+  }
+
+  /**
+   * Returns a copy of a plain value without one part.
+   *
+   * @param prune whether a table that the removal leaves empty goes too
+   */
+  private static Object without(Object container, List<Object> path, boolean prune) {
+    Object step = path.getFirst();
+    if (container instanceof List<?> list && step instanceof Integer index) {
+      List<Object> copy = new ArrayList<>(list);
+      if (path.size() == 1) {
+        copy.remove((int) index);
+      } else {
+        copy.set(index, without(list.get(index), path.subList(1, path.size()), prune));
+      }
+      return copy;
+    }
+    Map<Object, Object> copy = new LinkedHashMap<>((Map<?, ?>) container);
+    if (path.size() == 1) {
+      copy.remove(step);
+      return copy;
+    }
+    Object rest = without(copy.get(step), path.subList(1, path.size()), prune);
+    if (prune && rest instanceof Map<?, ?> map && map.isEmpty()) {
+      copy.remove(step);
+    } else {
+      copy.put(step, rest);
+    }
+    return copy;
   }
 
   /**
@@ -149,7 +288,8 @@ public final class PreferencesEditor {
     return switch (node) {
       case TomlNode.Table table when table.entries().containsKey(path.getFirst()) ->
           find(table.entries().get(path.getFirst()).value(), rest);
-      case TomlNode.Sequence sequence when path.getFirst() instanceof Integer index ->
+      case TomlNode.Sequence sequence
+          when path.getFirst() instanceof Integer index && index < sequence.items().size() ->
           find(sequence.items().get(index), rest);
       default -> Optional.empty();
     };
