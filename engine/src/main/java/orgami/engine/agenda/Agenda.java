@@ -105,6 +105,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                 Optional.empty(),
                 record.time(),
                 Optional.empty(),
+                Optional.empty(),
                 LOG_URGENCY);
           }
         }
@@ -186,7 +187,17 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           Optional.of(LocalDate.ofEpochDay(planned.day())),
           kind.isReminder() ? Optional.empty() : planned.time(),
           Optional.empty(),
+          due(planned, kind),
           urgency);
+    }
+
+    /** Only a late date has it: the date of a warning is still to come. */
+    private Optional<DueRepeat> due(Planned planned, OccurrenceKind kind) {
+      boolean late =
+          kind == OccurrenceKind.SCHEDULED_REMINDER || kind == OccurrenceKind.DEADLINE_OVERDUE;
+      return late && planned.repetition().filter(found -> found.occursOn(today)).isPresent()
+          ? Optional.of(new DueRepeat(planned.time()))
+          : Optional.empty();
     }
 
     /** Unlike a planned date, it has its repeats before today too, and for done entries. */
@@ -216,6 +227,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           Optional.of(date),
           plain.time(),
           Optional.empty(),
+          Optional.empty(),
           plain.entry().priority());
     }
 
@@ -238,6 +250,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
             length == 1
                 ? Optional.empty()
                 : Optional.of(new RangePart((int) (day - range.first() + 1), (int) length)),
+            Optional.empty(),
             range.entry().priority());
       }
     }
@@ -280,6 +293,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         Optional<LocalDate> date,
         Optional<TimeOfDay> time,
         Optional<RangePart> part,
+        Optional<DueRepeat> due,
         long urgency) {
       int distance = kind.isReminder() ? (int) Math.abs(day - date.orElseThrow().toEpochDay()) : 0;
       days.get((int) (day - start))
@@ -293,6 +307,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                   time,
                   distance,
                   part,
+                  due,
                   urgency));
     }
 

@@ -81,7 +81,8 @@ public final class WorkspaceAgenda implements AgendaSource {
         occurrence.isRepeat(),
         occurrence.time(),
         occurrence.distance(),
-        occurrence.part());
+        occurrence.part(),
+        occurrence.due());
   }
 
   private static AgendaItem item(UnevaluatedDate date) {
@@ -94,6 +95,7 @@ public final class WorkspaceAgenda implements AgendaSource {
         false,
         Optional.empty(),
         0,
+        Optional.empty(),
         Optional.empty());
   }
 

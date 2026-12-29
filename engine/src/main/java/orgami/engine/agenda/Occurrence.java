@@ -19,6 +19,8 @@ import orgami.orgcore.text.Span;
  * @param distance for a reminder, the number of days between {@code date} and today, positive; else
  *     0. Emacs shows it as {@code Sched. 3x}, {@code In 3 d.} and {@code 3 d. ago}
  * @param part which day of a range of several days it is
+ * @param due for a reminder of a late date with a repeater, if today is one of its days: the repeat
+ *     of today; else nothing
  * @param urgency the number by which Org sorts the occurrences of a day that have the same time:
  *     the priority, corrected by how long the entry waits or how near its deadline is
  */
@@ -31,6 +33,7 @@ public record Occurrence(
     Optional<TimeOfDay> time,
     int distance,
     Optional<RangePart> part,
+    Optional<DueRepeat> due,
     long urgency) {
 
   /**

@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +27,7 @@ import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.GroupKey;
 import orgami.engine.view.AgendaItem.Kind;
 import orgami.engine.view.ViewResult.Row;
+import orgami.orgcore.timestamp.ClockTime;
 
 /** The rows of the views are the lines of the agenda of Emacs. */
 class WorkspaceAgendaTest {
@@ -117,6 +120,30 @@ class WorkspaceAgendaTest {
         agenda.items(files, TODAY, TODAY.plusDays(1), TODAY).stream()
             .map(item -> item.entry().title().replaceAll("^(..).*", "$1"))
             .toList());
+  }
+
+  /** TODAY is a Wednesday, a week after the first date and eight days after the second. */
+  @Test
+  void aReminderSaysThatARepeatIsDueToday() {
+    List<FileOutline> files =
+        List.of(
+            outline(
+                "a.org",
+                "* TODO a\nSCHEDULED: <2026-11-25 Wed 9:30 .+1w>\n"
+                    + "* TODO b\nDEADLINE: <2026-11-25 Wed +1w>\n"
+                    + "* TODO c\nSCHEDULED: <2026-11-24 Tue 9:30 ++1w>\n"));
+    List<AgendaItem> items =
+        WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS).items(files, TODAY, TODAY, TODAY);
+
+    Map<String, Optional<Optional<ClockTime>>> due = new TreeMap<>();
+    items.forEach(item ->
+        due.put(item.entry().title(), item.due().map(found -> found.time().map(TimeOfDay::start))));
+    assertEquals(
+        Map.of(
+            "a", Optional.of(Optional.of(new ClockTime(9, 30))),
+            "b", Optional.of(Optional.empty()),
+            "c", Optional.empty()),
+        due);
   }
 
   // --- Expressions of the diary ----------------------------------------------

@@ -2,6 +2,7 @@ package orgami.engine.view;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import orgami.engine.agenda.DueRepeat;
 import orgami.engine.agenda.RangePart;
 import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.EntryInfo;
@@ -22,6 +23,8 @@ import orgami.orgcore.text.Span;
  * @param distance for a reminder, the days between {@code date} and today, positive; else 0. Emacs
  *     shows it as {@code Sched. 3x}, {@code In 3 d.} and {@code 3 d. ago}
  * @param part which day of a range of several days it is, shown as {@code (2/3)}
+ * @param due for a reminder of a late date with a repeater, if today is one of its days: the repeat
+ *     of today; else nothing
  */
 public record AgendaItem(
     EntryInfo entry,
@@ -32,7 +35,8 @@ public record AgendaItem(
     boolean repeat,
     Optional<TimeOfDay> time,
     int distance,
-    Optional<RangePart> part) {
+    Optional<RangePart> part,
+    Optional<DueRepeat> due) {
   /** Why it is listed. */
   public enum Kind {
     SCHEDULED,

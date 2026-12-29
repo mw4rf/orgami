@@ -10,9 +10,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import orgami.engine.Files;
 import orgami.engine.index.FileOutline;
@@ -166,6 +168,92 @@ class AgendaTest {
     TimeOfDay time = agenda.days().getFirst().occurrences().getFirst().time().orElseThrow();
     assertEquals(-1260, time.minutes().orElseThrow());
     assertTrue(time.end().isPresent());
+  }
+
+  /** Today is Wednesday the 14th: a week after the 7th, not after the 6th. */
+  @ParameterizedTest
+  @CsvSource({
+    "2024-02-07, +1w, true",
+    "2024-02-07, ++1w, true",
+    "2024-02-07, .+1w, true",
+    "2024-02-06, +1w, false",
+    "2024-02-06, ++1w, false",
+    "2024-02-06, .+1w, false",
+    "2024-01-14, +1m, true",
+    "2024-01-13, +1m, false",
+    "2024-02-07, +0d, false",
+    "2024-02-07, -0d, false",
+  })
+  void aLateDateSaysWhetherARepeatIsDueToday(String date, String cookie, boolean due) {
+    for (String keyword : List.of("SCHEDULED", "DEADLINE")) {
+      for (String time : List.of("", " 09:30")) {
+        String text = "* TODO A\n" + keyword + ": <" + date + time + " " + cookie + ">\n";
+        List<Occurrence> found = today(text);
+
+        assertEquals(1, found.size());
+        Occurrence reminder = found.getFirst();
+        assertEquals(
+            keyword.equals("SCHEDULED")
+                ? OccurrenceKind.SCHEDULED_REMINDER
+                : OccurrenceKind.DEADLINE_OVERDUE,
+            reminder.kind());
+        assertEquals(Optional.empty(), reminder.time());
+        assertFalse(reminder.isRepeat());
+        assertEquals(due, reminder.due().isPresent(), text);
+        assertEquals(
+            due && !time.isEmpty() ? Optional.of(new ClockTime(9, 30)) : Optional.empty(),
+            reminder.due().flatMap(DueRepeat::time).map(TimeOfDay::start));
+      }
+    }
+  }
+
+  /** The deadline at 24:30 is tomorrow's, although its repeats are counted from today. */
+  @ParameterizedTest
+  @CsvSource({
+    "TODO, SCHEDULED: <2024-02-14 Wed +1w>, SCHEDULED",
+    "TODO, DEADLINE: <2024-02-14 Wed +1w>, DEADLINE",
+    "TODO, DEADLINE: <2024-02-15 Thu +1w>, DEADLINE_WARNING",
+    "TODO, DEADLINE: <2024-02-14 Wed 24:30 +1w>, DEADLINE_WARNING",
+    "TODO, <2024-02-07 Wed +1w>, TIMESTAMP",
+    "DONE, <2024-02-07 Wed +1w>, TIMESTAMP",
+  })
+  void whatIsNotLateHasNoRepeatDue(String keyword, String date, OccurrenceKind kind) {
+    List<Occurrence> found = today("* " + keyword + " A\n" + date + "\n");
+
+    assertEquals(List.of(kind), found.stream().map(Occurrence::kind).toList());
+    assertEquals(Optional.empty(), found.getFirst().due());
+  }
+
+  /** A done entry has no reminder, so nothing is due; its own day has none either. */
+  @ParameterizedTest
+  @CsvSource({"SCHEDULED", "DEADLINE"})
+  void aDoneEntryHasNoRepeatDue(String keyword) {
+    AgendaPeriod period = new AgendaPeriod(TODAY.minusDays(7), 15);
+    Agenda agenda = agenda(period, "* DONE A\n" + keyword + ": <2024-02-07 Wed 09:30 +1w>\n");
+
+    List<Occurrence> found =
+        agenda.days().stream().flatMap(day -> day.occurrences().stream()).toList();
+    assertEquals(List.of(TODAY.minusDays(7)), found.stream().map(Occurrence::day).toList());
+    assertEquals(Optional.empty(), found.getFirst().due());
+  }
+
+  /** The days around today are listed for themselves, and say nothing of today. */
+  @ParameterizedTest
+  @CsvSource({"SCHEDULED", "DEADLINE"})
+  void onlyTheReminderHasTheRepeatDue(String keyword) {
+    AgendaPeriod period = new AgendaPeriod(TODAY.minusDays(7), 15);
+    Agenda agenda = agenda(period, "* TODO A\n" + keyword + ": <2024-02-07 Wed 09:30 +1w>\n");
+
+    assertEquals(
+        List.of(TODAY.minusDays(7) + " false", TODAY + " true", TODAY.plusDays(7) + " false"),
+        agenda.days().stream()
+            .flatMap(day -> day.occurrences().stream())
+            .map(found -> found.day() + " " + found.due().isPresent())
+            .toList());
+  }
+
+  private static List<Occurrence> today(String text) {
+    return agenda(new AgendaPeriod(TODAY, 1), text).days().getFirst().occurrences();
   }
 
   private static Agenda agenda(AgendaPeriod period, String... texts) {
