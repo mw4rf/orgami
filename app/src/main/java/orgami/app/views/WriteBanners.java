@@ -11,9 +11,9 @@ import java.util.stream.Collectors;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.Banner.Tone;
+import orgami.app.model.DiffRows;
 import orgami.app.write.Outcome;
 import orgami.app.write.Outcome.Finished;
-import orgami.orgcore.edit.LineDiff;
 import orgami.store.Assessment;
 import orgami.store.EntryRef;
 import orgami.store.GateFailure;
@@ -44,19 +44,8 @@ public final class WriteBanners {
     return switch (outcome) {
       case Outcome.GivenUp _ -> Optional.empty();
       case Outcome.Blocked(Path file, Outcome.Obstacle obstacle) ->
-          Optional.of(
-              refusal(
-                  file,
-                  messages.text(
-                      switch (obstacle) {
-                        case INVALID_PREFERENCES -> "write.blocked.invalid-preferences";
-                        case DRY_RUN -> "write.blocked.dry-run";
-                        case CLOSED -> "write.blocked.closed";
-                        case SYNCHRONISING -> "write.blocked.synchronising";
-                      }),
-                  List.of()));
-      case Outcome.Rehearsed(_, Path file, Preview preview) ->
-          Optional.of(rehearsed(file, preview));
+          Optional.of(refusal(file, text(obstacle), List.of()));
+      case Outcome.Rehearsed(_, Path file, Preview preview) -> rehearsed(file, preview);
       case Finished finished -> finished(finished);
     };
   }
@@ -119,40 +108,75 @@ public final class WriteBanners {
         actions);
   }
 
-  private Banner rehearsed(Path file, Preview preview) {
+  /** A change that is possible is shown line by line elsewhere: see {@link #judgement}. */
+  private Optional<Banner> rehearsed(Path file, Preview preview) {
     return switch (preview) {
       case Preview.Refused(List<Refusal> reasons) ->
-          refusal(
-              file,
-              reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n")),
-              List.of());
-      case Preview.NoChange _ -> dryRun(file, messages.text("write.dry-run.same"));
-      case Preview.Change(LineDiff diff, var verdict, _) -> {
-        long added = count(diff, LineDiff.Kind.ADDED);
-        long removed = count(diff, LineDiff.Kind.REMOVED);
-        yield dryRun(
-            file,
-            verdict instanceof GateVerdict.Refused(List<GateFailure> failures)
-                ? messages.text("write.reason.gate", failures.getFirst().reason())
-                : messages.text(
-                    "write.dry-run.lines",
-                    name(file),
-                    messages.whole(added),
-                    messages.whole(removed)));
-      }
+          Optional.of(
+              refusal(
+                  file,
+                  reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n")),
+                  List.of()));
+      case Preview.NoChange _ ->
+          Optional.of(
+              new Banner(
+                  Tone.INFORMATION,
+                  messages.text("write.dry-run.title"),
+                  messages.text("write.dry-run.same"),
+                  Optional.of(file),
+                  List.of()));
+      case Preview.Change _ -> Optional.empty();
     };
   }
 
-  private Banner dryRun(Path file, String text) {
-    return new Banner(
-        Tone.INFORMATION, messages.text("write.dry-run.title"), text, Optional.of(file), List.of());
+  /** Says how many lines a change that was only tried would add and remove. */
+  public String lines(Path file, Preview.Change change) {
+    DiffRows rows = DiffRows.of(change.diff());
+    return messages.text(
+        "write.dry-run.lines",
+        file.getFileName().toString(),
+        messages.whole(rows.added()),
+        messages.whole(rows.removed()));
   }
 
-  private static long count(LineDiff diff, LineDiff.Kind kind) {
-    return diff.lines().stream().filter(line -> line.kind() == kind).count();
+  /** Says whether a change that was only tried would be written now. */
+  public String judgement(Preview.Change change) {
+    if (change.verdict() instanceof GateVerdict.Refused(List<GateFailure> failures)) {
+      return messages.text("write.reason.gate", failures.getFirst().reason());
+    }
+    return switch (change.policy().orElse(null)) {
+      case WritePolicy.Answer.Warn(List<WritePolicy.Reason> reasons) ->
+          messages.text("change.warned", words(reasons));
+      case WritePolicy.Answer.Refuse(List<WritePolicy.Reason> reasons) ->
+          messages.text("change.refused", words(reasons));
+      case null, default -> messages.text("change.allowed");
+    };
+  }
+
+  /** Returns what the policy has to say of a change that can be asked for; may be empty. */
+  public String remark(Preview.Change change) {
+    return switch (change.policy().orElse(null)) {
+      case WritePolicy.Answer.Warn(List<WritePolicy.Reason> reasons) -> words(reasons);
+      case WritePolicy.Answer.Refuse(List<WritePolicy.Reason> reasons) -> words(reasons);
+      case null, default -> "";
+    };
   }
 
   // --- Reasons ---------------------------------------------------------------
+
+  public String text(Outcome.Obstacle obstacle) {
+    return messages.text(
+        switch (obstacle) {
+          case INVALID_PREFERENCES -> "write.blocked.invalid-preferences";
+          case DRY_RUN -> "write.blocked.dry-run";
+          case CLOSED -> "write.blocked.closed";
+          case SYNCHRONISING -> "write.blocked.synchronising";
+        });
+  }
+
+  private String words(List<WritePolicy.Reason> reasons) {
+    return reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n"));
+  }
 
   /** Returns the words for a reason; one that is not known here is named. */
   public String text(Refusal refusal) {

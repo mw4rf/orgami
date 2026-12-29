@@ -13,7 +13,10 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import orgami.app.write.Capture.Ready;
@@ -36,6 +39,9 @@ import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.engine.write.OperationRequests.Pair;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.Document;
+import orgami.store.BackupComparison;
+import orgami.store.BackupList;
 import orgami.store.FileSnapshot;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -43,8 +49,10 @@ import orgami.store.OrgText;
 import orgami.store.PairResult;
 import orgami.store.Preview;
 import orgami.store.Refusal;
+import orgami.store.StoredBackup;
 import orgami.store.UndoToken;
 import orgami.store.WriteCoordinator;
+import orgami.store.WriteDetails;
 import orgami.store.WriteRequest;
 import orgami.store.WriteResult;
 import orgami.store.WriteResult.ReplacedNotConfirmed;
@@ -76,6 +84,9 @@ public final class Writer {
      * gives its news later, on a thread of its own.
      */
     void catchUp();
+
+    /** Returns a file as it was read last. */
+    Optional<FileSnapshot> current(Path file);
 
     /** Looks for changes in the files, after a write that did not take place. */
     void rescan();
@@ -114,7 +125,7 @@ public final class Writer {
   /** Changes that were asked for together. */
   private static final class Batch {
     private final Deque<Change> changes = new ArrayDeque<>();
-    private final Target target;
+    private Target target;
     private final int history;
     private final Consumer<List<Outcome>> done;
     private final List<Outcome> outcomes = new ArrayList<>();
@@ -138,12 +149,24 @@ public final class Writer {
   private final ReadOnlyObjectWrapper<Optional<String>> redoable =
       new ReadOnlyObjectWrapper<>(this, "redoable", Optional.empty());
 
+  private final ReadOnlyBooleanWrapper written = new ReadOnlyBooleanWrapper(this, "written");
+
   // For the JavaFX Application Thread.
   private Prompt prompt =
       new Prompt() {
         @Override
         public void askNote(
             Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
+          answer.accept(Optional.empty());
+        }
+
+        @Override
+        public void askAgain(
+            Question question,
+            SelectedEntry entry,
+            NoteInput.Text typed,
+            Outcome refused,
+            Consumer<Optional<Again>> answer) {
           answer.accept(Optional.empty());
         }
 
@@ -162,6 +185,9 @@ public final class Writer {
   private final List<Waiting> waiting = new ArrayList<>();
   private final Deque<Step> undo = new ArrayDeque<>();
   private final Deque<Step> redo = new ArrayDeque<>();
+
+  /** The last write of all, an undo included; both of them if two went together. */
+  private List<UndoToken> last = List.of();
 
   /** Counts the folders: a write in one is no step of the next. */
   private int history;
@@ -273,28 +299,65 @@ public final class Writer {
 
   /** Writes what the policy has refused, once the user has decided so. */
   public void submitOverriding(Finished refused) {
-    WriteRequest request = refused.overriding().orElseThrow();
+    write(
+        refused.operation(),
+        refused.file(),
+        refused.overriding().orElseThrow(),
+        outcome -> Platform.runLater(() -> listener.accept(outcome)));
+  }
+
+  /**
+   * Gives a file the content of a backup.
+   *
+   * @param request that of {@link #compare}
+   * @param done receives what became of it, in place of the listener
+   */
+  public void restore(Path file, WriteRequest request, Consumer<Outcome> done) {
+    write(request.name(), file, request, outcome -> Platform.runLater(() -> done.accept(outcome)));
+  }
+
+  private void write(
+      String operation, Path file, WriteRequest request, Consumer<Outcome> outcomes) {
+    Consumer<Outcome> done =
+        outcome -> {
+          settle(outcome);
+          outcomes.accept(outcome);
+        };
     host.post(() -> {
       Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
       if (blocked.isPresent()) {
-        tell(new Blocked(refused.file(), blocked.get()));
+        done.accept(new Blocked(file, blocked.get()));
+        return;
+      }
+      running++;
+      Consumer<Obstacle> refused =
+          why -> {
+            done.accept(new Blocked(file, why));
+            ended();
+          };
+      if (target.get().preferences().safety().dryRun()) {
+        whenOpen(
+            open ->
+                open.dryRun(request)
+                    .thenAccept(preview ->
+                        host.post(() -> {
+                          done.accept(new Rehearsed(operation, file, preview));
+                          ended();
+                        })),
+            () -> refused.accept(Obstacle.CLOSED));
         return;
       }
       int asked = history;
-      running++;
       toWrite(
           open ->
               open.submit(request)
                   .thenAccept(result ->
                       host.post(() -> {
-                        record(refused.operation(), result, asked);
-                        tell(Finished.of(refused.operation(), refused.file(), result, request));
+                        record(operation, result, asked);
+                        done.accept(Finished.of(operation, file, result, request));
                         ended();
                       })),
-          why -> {
-            tell(new Blocked(refused.file(), why));
-            ended();
-          });
+          refused);
     });
   }
 
@@ -419,6 +482,76 @@ public final class Writer {
     });
   }
 
+  // What is known of the writes. These read, and never write.
+
+  /** Whether something was written in the folders that are open. */
+  public ReadOnlyBooleanProperty writtenProperty() {
+    return written.getReadOnlyProperty();
+  }
+
+  /**
+   * Says what the last write changed, or the last two if they went together, in their order.
+   *
+   * @param answer receives those that are still on record
+   */
+  public void describeLast(Consumer<List<WriteDetails>> answer) {
+    host.post(() -> {
+      List<UndoToken> writes = last;
+      if (writes.isEmpty()) {
+        Platform.runLater(() -> answer.accept(List.of()));
+        return;
+      }
+      look(
+          open -> {
+            CompletableFuture<List<WriteDetails>> all =
+                CompletableFuture.completedFuture(List.of());
+            for (UndoToken write : writes) {
+              all =
+                  all.thenCombine(
+                      open.details(write),
+                      (before, one) -> Stream.concat(before.stream(), one.stream()).toList());
+            }
+            return all;
+          },
+          answer,
+          _ -> answer.accept(List.of()));
+    });
+  }
+
+  /**
+   * Lists the backups of a file.
+   *
+   * @param blocked receives why there is no answer
+   */
+  public void backups(Path file, Consumer<BackupList> answer, Consumer<Obstacle> blocked) {
+    host.post(() -> look(open -> open.backups(file), answer, blocked));
+  }
+
+  /** Says what a backup would change in its file. */
+  public void compare(
+      Path file,
+      StoredBackup backup,
+      Consumer<BackupComparison> answer,
+      Consumer<Obstacle> blocked) {
+    host.post(() -> look(open -> open.compare(file, backup), answer, blocked));
+  }
+
+  private <T> void look(
+      Function<WriteCoordinator, CompletableFuture<T>> question,
+      Consumer<T> answer,
+      Consumer<Obstacle> blocked) {
+    // With an obstacle from the start, no coordinator comes: there is nothing to wait for.
+    if (coordinator.isEmpty() && (target.isEmpty() || obstacle.isPresent())) {
+      Obstacle reason = target.isEmpty() ? Obstacle.CLOSED : obstacle.orElseThrow();
+      Platform.runLater(() -> blocked.accept(reason));
+      return;
+    }
+    whenOpen(
+        open ->
+            question.apply(open).thenAccept(found -> Platform.runLater(() -> answer.accept(found))),
+        () -> Platform.runLater(() -> blocked.accept(Obstacle.CLOSED)));
+  }
+
   /** Undoes the last write. */
   public void undo() {
     host.post(() -> whenIdle(() -> back(undo, redo)));
@@ -534,6 +667,7 @@ public final class Writer {
       case PairResult.Done(Written first, Written second) -> {
         if (asked == history) {
           String started = pair.second().name();
+          last = List.of(first.undo(), second.undo());
           push(
               undo,
               new Step(
@@ -645,6 +779,7 @@ public final class Writer {
   /** Forgets what can be undone: other folders are opened. */
   public void forgetSteps() {
     history++;
+    last = List.of();
     undo.clear();
     redo.clear();
     showSteps();
@@ -727,7 +862,7 @@ public final class Writer {
               .requests()
               .question(operation, change.entry().file(), change.entry().place());
       if (question.isEmpty()) {
-        send(batch, change, operation);
+        send(batch, change, operation, Optional.empty(), change.overriding());
       } else {
         Platform.runLater(() -> ask(batch, change, answers, question.get()));
       }
@@ -757,51 +892,129 @@ public final class Writer {
               note ->
                   host.post(() -> {
                     if (note.isPresent()) {
-                      send(batch, change, change.operation().apply(answers.with(note.get())));
+                      sendNote(batch, change, answers.with(note.get()), question, false);
                     } else {
                       finish(batch, new GivenUp(false));
                     }
                   }));
       // Whoever starts a clock says what becomes of the other: this one has started since.
-      case RUNNING_CLOCK -> host.post(() -> send(batch, change, change.operation().apply(answers)));
+      case RUNNING_CLOCK ->
+          host.post(() ->
+              send(
+                  batch,
+                  change,
+                  change.operation().apply(answers),
+                  Optional.empty(),
+                  change.overriding()));
     }
   }
 
-  /** Ends a batch that cannot go on: the user may have taken long to answer a question. */
+  /** A note that the user has typed, to be asked for again if the change is refused. */
+  private record Typed(Question question, Answers answers, NoteInput.Text text) {}
+
+  private void sendNote(
+      Batch batch, Change change, Answers answers, Question question, boolean overriding) {
+    Optional<Typed> typed =
+        answers.note() instanceof NoteInput.Text text && !text.text().isBlank()
+            ? Optional.of(new Typed(question, answers, text))
+            : Optional.empty();
+    Operation operation;
+    try {
+      operation = change.operation().apply(answers);
+    } catch (RuntimeException e) {
+      end(batch, change, typed, defect(change.entry().path(), e));
+      return;
+    }
+    send(batch, change, operation, typed, overriding);
+  }
+
+  /** Ends a change; one that is refused with a note goes back to the user, note included. */
+  private void end(Batch batch, Change change, Optional<Typed> typed, Outcome outcome) {
+    if (typed.isEmpty() || !outcome.isRefusal()) {
+      finish(batch, outcome);
+      return;
+    }
+    settle(outcome);
+    Typed note = typed.get();
+    Platform.runLater(() ->
+        prompt.askAgain(
+            note.question(),
+            change.entry(),
+            note.text(),
+            outcome,
+            again ->
+                host.post(() -> {
+                  if (again.isEmpty()) {
+                    finish(batch, new GivenUp(false));
+                    return;
+                  }
+                  if (batch.history == history) {
+                    // The preferences may have been read again since.
+                    target.ifPresent(now -> batch.target = now);
+                  }
+                  sendNote(
+                      batch,
+                      onFreshContent(change),
+                      note.answers().with(again.get().note()),
+                      note.question(),
+                      again.get().overriding());
+                })));
+  }
+
+  private Change onFreshContent(Change change) {
+    return host.current(change.entry().path())
+        .filter(file -> file.content() instanceof OrgText)
+        .map(file -> change.of(change.entry().among(entries(file))))
+        .orElse(change);
+  }
+
+  /** Why a batch cannot go on: the user may have taken long to answer a question. */
+  private Optional<Obstacle> blocking(Batch batch) {
+    return target.filter(now -> now == batch.target).isEmpty()
+        ? Optional.of(Obstacle.CLOSED)
+        : obstacle;
+  }
+
+  /** Ends a batch that cannot go on. */
   private boolean isBlocked(Batch batch, Path file) {
-    Optional<Obstacle> blocked =
-        target.filter(now -> now == batch.target).isEmpty()
-            ? Optional.of(Obstacle.CLOSED)
-            : obstacle;
+    Optional<Obstacle> blocked = blocking(batch);
     blocked.ifPresent(reason -> finish(batch, new Blocked(file, reason)));
     return blocked.isPresent();
   }
 
-  private void send(Batch batch, Change change, Operation operation) {
+  private void send(
+      Batch batch, Change change, Operation operation, Optional<Typed> typed, boolean overriding) {
     Path file = change.entry().path();
-    if (isBlocked(batch, file)) {
+    Optional<Obstacle> blocked = blocking(batch);
+    if (blocked.isPresent()) {
+      end(batch, change, typed, new Blocked(file, blocked.get()));
       return;
     }
     WriteRequest request;
     try {
-      request =
+      WriteRequest plain =
           batch
               .target
               .requests()
               .onEntry(
                   operation, file, change.entry().reference(Change.changesIdentifier(operation)));
+      request = overriding ? plain.overridingPolicy() : plain;
     } catch (RuntimeException e) {
-      finish(batch, defect(change.entry().path(), e));
+      end(batch, change, typed, defect(change.entry().path(), e));
       return;
     }
-    Consumer<Obstacle> refused = why -> finish(batch, new Blocked(file, why));
+    Consumer<Obstacle> refused = why -> end(batch, change, typed, new Blocked(file, why));
     if (batch.target.preferences().safety().dryRun()) {
       whenOpen(
           open ->
               open.dryRun(request)
                   .thenAccept(preview ->
-                      host.post(
-                          () -> finish(batch, new Rehearsed(operation.name(), file, preview)))),
+                      host.post(() ->
+                          end(
+                              batch,
+                              change,
+                              typed,
+                              new Rehearsed(operation.name(), file, preview)))),
           () -> refused.accept(Obstacle.CLOSED));
       return;
     }
@@ -814,7 +1027,11 @@ public final class Writer {
                       if (result instanceof Written written) {
                         follow(batch, written.snapshot());
                       }
-                      finish(batch, Finished.of(operation.name(), file, result, request));
+                      end(
+                          batch,
+                          change,
+                          typed,
+                          Finished.of(operation.name(), file, result, request));
                     })),
         refused);
   }
@@ -843,7 +1060,10 @@ public final class Writer {
     Platform.runLater(() -> listener.accept(outcome));
   }
 
-  /** Has the session look at what a change has left, and keeps what went wrong. */
+  /**
+   * Has the state of the session follow the files before an outcome is told, and keeps what went
+   * wrong.
+   */
   private void settle(Outcome outcome) {
     note(outcome);
     if (outcome instanceof Finished finished) {
@@ -862,24 +1082,30 @@ public final class Writer {
    */
   private static void follow(Batch batch, FileSnapshot written) {
     if (batch.changes.stream().noneMatch(change -> change.entry().path().equals(written.path()))
-        || !(written.content() instanceof OrgText text)) {
+        || !(written.content() instanceof OrgText)) {
       return;
     }
-    OrgFile file =
-        new OrgFile(
-            written.path(),
-            text.document(),
-            new SettingsReader(batch.target.preferences()).settings(text.document()));
-    List<EntryInfo> now = FileOutline.of(file).entries();
+    List<EntryInfo> now = entries(written, batch.target);
     List<Change> changes = List.copyOf(batch.changes);
     batch.changes.clear();
     for (Change change : changes) {
       SelectedEntry entry = change.entry();
       int index = entry.path().equals(written.path()) ? entry.index() : now.size();
       boolean same = index < now.size() && ownText(now.get(index)).equals(ownText(entry.info()));
-      batch.changes.add(
-          same ? new Change(new SelectedEntry(now.get(index)), change.operation()) : change);
+      batch.changes.add(same ? change.of(new SelectedEntry(now.get(index))) : change);
     }
+  }
+
+  private List<EntryInfo> entries(FileSnapshot file) {
+    return target.map(now -> entries(file, now)).orElse(List.of());
+  }
+
+  private static List<EntryInfo> entries(FileSnapshot file, Target target) {
+    Document document = ((OrgText) file.content()).document();
+    return FileOutline.of(
+            new OrgFile(
+                file.path(), document, new SettingsReader(target.preferences()).settings(document)))
+        .entries();
   }
 
   private static String ownText(EntryInfo entry) {
@@ -894,6 +1120,7 @@ public final class Writer {
     token(result)
         .filter(_ -> asked == history)
         .ifPresent(token -> {
+          last = List.of(token);
           push(undo, new Step(operation, token));
           redo.clear();
           showSteps();
@@ -943,7 +1170,10 @@ public final class Writer {
                     host.post(() -> {
                       if (asked == history) {
                         token(ended)
-                            .ifPresent(token -> push(to, new Step(step.operation(), token)));
+                            .ifPresent(token -> {
+                              last = List.of(token);
+                              push(to, new Step(step.operation(), token));
+                            });
                         if (mayPass(ended)) {
                           push(from, step);
                         }
@@ -976,6 +1206,7 @@ public final class Writer {
                       switch (ended) {
                         case PairResult.Done(Written undone, Written other) -> {
                           if (asked == history) {
+                            this.last = List.of(undone.undo(), other.undo());
                             push(
                                 to,
                                 new Step(
@@ -1000,7 +1231,10 @@ public final class Writer {
                           open.settle(half.pair());
                           if (asked == history) {
                             token(half.first())
-                                .ifPresent(token -> push(to, new Step(last.operation(), token)));
+                                .ifPresent(token -> {
+                                  this.last = List.of(token);
+                                  push(to, new Step(last.operation(), token));
+                                });
                             if (half.second().filter(result -> !mayPass(result)).isEmpty()) {
                               push(from, new Step(last.before(), first));
                             }
@@ -1047,7 +1281,9 @@ public final class Writer {
   private void showSteps() {
     Optional<String> toUndo = Optional.ofNullable(undo.peek()).map(Step::operation);
     Optional<String> toRedo = Optional.ofNullable(redo.peek()).map(Step::operation);
+    boolean any = !last.isEmpty();
     Platform.runLater(() -> {
+      written.set(any);
       undoable.set(toUndo);
       redoable.set(toRedo);
     });

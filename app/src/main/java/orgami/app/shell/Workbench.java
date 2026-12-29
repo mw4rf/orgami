@@ -13,9 +13,11 @@ import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
@@ -137,6 +139,11 @@ public final class Workbench {
   private final BooleanProperty editing = new SimpleBooleanProperty();
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
+
+  /** The file that is shown, or that the selected entries are in; empty if it is not one. */
+  private final ObjectProperty<Optional<Path>> file =
+      new SimpleObjectProperty<>(this, "file", Optional.empty());
+
   private final EntryActions actions;
   private final CaptureActions captures;
   private final NoteActions notes;
@@ -302,6 +309,17 @@ public final class Workbench {
     new SyncActions(window, session, messages, ready);
     new ClockActions(
         window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
+
+    commands.on(
+        CommandId.SHOW_LAST_CHANGE,
+        actions::showLast,
+        actions.lastAvailable(),
+        messages.text("palette.reason.no-change"));
+    commands.on(
+        CommandId.SHOW_BACKUPS,
+        () -> actions.showBackups(file.get().orElseThrow()),
+        actions.available().and(Bindings.createBooleanBinding(() -> file.get().isPresent(), file)),
+        messages.text("palette.reason.no-file"));
 
     session.stateProperty().addListener((_, before, after) -> follow(before, after));
     follow(null, state);
@@ -500,6 +518,11 @@ public final class Workbench {
                 ? outline.outline().selectedRows()
                 : shown == search.node() ? search.list().selectedRows() : List.of();
     selected.set(rows.stream().map(EntryRow::entry).distinct().toList());
+    List<Path> of = selected.get().stream().map(entry -> entry.file().path()).distinct().toList();
+    file.set(
+        shown == outline.node() && place instanceof File(Path path)
+            ? Optional.of(path)
+            : of.size() == 1 ? Optional.of(of.getFirst()) : Optional.empty());
   }
 
   public SidebarView sidebar() {

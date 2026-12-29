@@ -1,5 +1,7 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import javafx.scene.Node;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.NoteSheet;
@@ -30,8 +33,10 @@ import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
 import orgami.app.note.OrgEditor;
 import orgami.app.session.SessionState;
+import orgami.app.views.BackupSheet;
 import orgami.app.views.InspectorPane;
 import orgami.app.views.WriteBanners;
+import orgami.app.views.WriteTexts;
 import orgami.app.work.Background;
 import orgami.app.write.Change;
 import orgami.app.write.DateEditor;
@@ -50,6 +55,12 @@ import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.DiarySexp;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.BackupComparison;
+import orgami.store.BackupList;
+import orgami.store.Preview;
+import orgami.store.StoredBackup;
+import orgami.store.WriteDetails;
+import orgami.store.WriteRequest;
 import orgami.store.WriteResult;
 
 /**
@@ -73,6 +84,9 @@ final class EntryActions {
 
   /** Changes with that text, and with what can be undone in it. */
   private final LongProperty steps = new SimpleLongProperty();
+
+  /** What a dry run has shown and the user has not closed yet, or null. */
+  private ChangeSheet rehearsals;
 
   EntryActions(
       MainWindow window,
@@ -100,6 +114,16 @@ final class EntryActions {
           public void askNote(
               Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
             EntryActions.this.askNote(question, entry, answer);
+          }
+
+          @Override
+          public void askAgain(
+              Question question,
+              SelectedEntry entry,
+              NoteInput.Text typed,
+              Outcome refused,
+              Consumer<Optional<Again>> answer) {
+            EntryActions.this.askAgain(question, entry, typed, refused, answer);
           }
 
           @Override
@@ -427,12 +451,111 @@ final class EntryActions {
         && finished.result() instanceof WriteResult.Written) {
       window.banners().clearRefusals(finished.file());
     }
+    if (outcome instanceof Outcome.Rehearsed(String name, Path file, Preview.Change change)) {
+      showRehearsal(name, file, change);
+    }
     banners.of(outcome).ifPresent(window.banners()::show);
   }
 
   /** Returns why something was not done, in words. */
   String reason(Outcome outcome) {
     return banners.of(outcome).map(Banner::text).orElse("");
+  }
+
+  // --- What a change does ----------------------------------------------------
+
+  /** Shows what a change would do; the changes of several entries are in one sheet. */
+  private void showRehearsal(String name, Path file, Preview.Change change) {
+    ChangeSheet.Page page =
+        new ChangeSheet.Page(
+            messages.text(
+                "change.about",
+                file.getFileName().toString(),
+                WriteTexts.operation(name, messages)),
+            List.of(banners.lines(file, change)),
+            banners.judgement(change),
+            Optional.of(change.diff()));
+    if (rehearsals != null) {
+      rehearsals.add(page);
+      return;
+    }
+    rehearsals =
+        new ChangeSheet(
+            messages,
+            messages.text("write.dry-run.title"),
+            "",
+            page,
+            () -> {
+              ChangeSheet closed = rehearsals;
+              rehearsals = null;
+              window.sheets().close(closed);
+            });
+    window.sheets().open(rehearsals);
+  }
+
+  /** Whether {@link #showLast} has something to show. */
+  BooleanBinding lastAvailable() {
+    return available().and(writer.writtenProperty());
+  }
+
+  /** Shows what the last write changed; two that went together are in one sheet. */
+  void showLast() {
+    writer.describeLast(found -> {
+      List<ChangeSheet.Page> pages =
+          found.isEmpty()
+              ? List.of(
+                  new ChangeSheet.Page(
+                      messages.text("change.not-on-record"), List.of(), "", Optional.empty()))
+              : found.stream().map(this::page).toList();
+      ChangeSheet[] sheet = new ChangeSheet[1];
+      sheet[0] =
+          new ChangeSheet(
+              messages,
+              messages.text("change.last.title"),
+              found.isEmpty() ? "" : messages.text("change.no-diff"),
+              pages.getFirst(),
+              () -> window.sheets().close(sheet[0]));
+      pages.stream().skip(1).forEach(sheet[0]::add);
+      window.sheets().open(sheet[0]);
+    });
+  }
+
+  private ChangeSheet.Page page(WriteDetails details) {
+    return new ChangeSheet.Page(
+        messages.text(
+            "change.about",
+            details.file().getFileName().toString(),
+            WriteTexts.operation(details.operation(), messages)),
+        WriteTexts.facts(details, details.time().atZone(ZoneId.systemDefault()), messages),
+        "",
+        details.diff());
+  }
+
+  /** Shows the backups of a file, one of which may be restored. */
+  void showBackups(Path file) {
+    BackupSheet.Source source =
+        new BackupSheet.Source() {
+          @Override
+          public void list(Consumer<BackupList> answer, Consumer<Outcome.Obstacle> blocked) {
+            writer.backups(file, answer, blocked);
+          }
+
+          @Override
+          public void compare(
+              StoredBackup backup,
+              Consumer<BackupComparison> answer,
+              Consumer<Outcome.Obstacle> blocked) {
+            writer.compare(file, backup, answer, blocked);
+          }
+
+          @Override
+          public void restore(WriteRequest request, Consumer<Outcome> done) {
+            writer.restore(file, request, done);
+          }
+        };
+    this.<Optional<Outcome>>open(
+        written -> written.ifPresent(this::tell),
+        close -> new BackupSheet(file, messages, banners, source, close));
   }
 
   /** Returns the key of the title of what asks a question. */
@@ -455,7 +578,17 @@ final class EntryActions {
     open(answer, given -> noteSheet(question, entry, given));
   }
 
-  private Node noteSheet(
+  /** Asks for a note again, with what was typed, after its change was refused. */
+  void askAgain(
+      Question question,
+      SelectedEntry entry,
+      NoteInput.Text typed,
+      Outcome refused,
+      Consumer<Optional<Prompt.Again>> answer) {
+    open(answer, given -> refusedNote(question, entry, typed, refused, given));
+  }
+
+  private NoteSheet noteSheet(
       Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer) {
     return new NoteSheet(
         messages,
@@ -463,6 +596,26 @@ final class EntryActions {
         entry.info().title(),
         question != Question.NOTE,
         answer);
+  }
+
+  private Node refusedNote(
+      Question question,
+      SelectedEntry entry,
+      NoteInput.Text typed,
+      Outcome refused,
+      Consumer<Optional<Prompt.Again>> answer) {
+    NoteSheet sheet =
+        noteSheet(
+            question,
+            entry,
+            note -> answer.accept(note.map(given -> new Prompt.Again(given, false))));
+    sheet.showRefused(typed.text(), banners.of(refused).map(Banner::text).orElse(""));
+    if (refused instanceof Outcome.Finished finished && finished.overriding().isPresent()) {
+      sheet.setOnAnyway(
+          messages.text("write.anyway"),
+          note -> answer.accept(Optional.of(new Prompt.Again(note, true))));
+    }
+    return sheet;
   }
 
   private Node confirmSheet(Question question, SelectedEntry entry, Consumer<Boolean> answer) {

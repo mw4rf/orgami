@@ -771,9 +771,15 @@ class CaptureTest {
     title("New");
     awaitLines("New");
     HeadlessFx.type(KeyCode.ENTER);
-    assertTrue(awaitProblem().startsWith("Dry run: nothing was written"));
+    assertEquals(
+        "Dry run: nothing was written\nIn a.org, lines added: 1, lines removed: 0.",
+        awaitProblem());
     assertTrue(isOpen());
     assertEquals("* A\n", text(file));
+    // The sheet of the capture shows the lines itself: no other one waits behind it.
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitClosed();
+    assertFalse(HeadlessFx.call(() -> window.sheets().openProperty().get()));
   }
 
   // --- The draft, the recent places and the dates ----------------------------

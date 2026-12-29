@@ -24,8 +24,10 @@ import orgami.engine.operations.SetTitle;
  *
  * @param operation makes the operation with what the user has answered; it is first asked with
  *     {@link Answers#NONE}, and again after each question of the operation
+ * @param overriding whether to write against the advice of the policy
  */
-public record Change(SelectedEntry entry, Function<Answers, Operation> operation) {
+public record Change(
+    SelectedEntry entry, Function<Answers, Operation> operation, boolean overriding) {
   /**
    * What the user has answered so far.
    *
@@ -46,6 +48,15 @@ public record Change(SelectedEntry entry, Function<Answers, Operation> operation
   public Change {
     Objects.requireNonNull(entry);
     Objects.requireNonNull(operation);
+  }
+
+  public Change(SelectedEntry entry, Function<Answers, Operation> operation) {
+    this(entry, operation, false);
+  }
+
+  /** Returns the same change of an entry that was read again. */
+  Change of(SelectedEntry now) {
+    return new Change(now, operation, overriding);
   }
 
   /** Makes a change with an operation that never asks anything. */

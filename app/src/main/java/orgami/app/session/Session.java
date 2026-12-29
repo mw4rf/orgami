@@ -198,6 +198,11 @@ public final class Session implements AutoCloseable {
             }
 
             @Override
+            public Optional<FileSnapshot> current(Path file) {
+              return opened == null ? Optional.empty() : opened.workspace.current().file(file);
+            }
+
+            @Override
             public void rescan() {
               if (opened != null) {
                 opened.detector.rescan();

@@ -35,6 +35,7 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.edit.LineDiff;
+import orgami.store.FileSnapshot;
 import orgami.store.Retention;
 import orgami.store.Workspace;
 import orgami.store.WorkspaceSettings;
@@ -98,6 +99,11 @@ class CaptureActionsTest {
 
               @Override
               public void catchUp() {}
+
+              @Override
+              public Optional<FileSnapshot> current(Path file) {
+                return Optional.empty();
+              }
 
               @Override
               public void rescan() {}

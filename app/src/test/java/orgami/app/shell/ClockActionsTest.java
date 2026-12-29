@@ -46,6 +46,7 @@ import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ClockIndicator;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.RunningClockSheet;
@@ -798,10 +799,114 @@ class ClockActionsTest {
     run(CommandId.CLOCK_IN);
     awaitSheet(RunningClockSheet.class);
     HeadlessFx.run(button("Stop It Now")::fire);
-    awaitBanner(Banner.Tone.INFORMATION);
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    HeadlessFx.waitUntil("both", () -> sheet.pages().size() == 2);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(List.of("a.org: stop of a clock", "b.org: start of a clock"), abouts(sheet));
+    assertTrue(texts().contains("Change 1 of 2"));
     assertEquals(text, files.read(file));
     assertEquals("* C\n", files.read(other));
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    assertTrue(fx(() -> command(CommandId.SHOW_LAST_CHANGE).disabled().get()));
     HeadlessFx.waitUntil("over", () -> !command(CommandId.CLOCK_IN).disabled().get());
+  }
+
+  private static List<String> abouts(ChangeSheet sheet) {
+    return fx(() -> sheet.pages().stream().map(ChangeSheet.Page::about).toList());
+  }
+
+  private List<String> lastChange() {
+    run(CommandId.SHOW_LAST_CHANGE);
+    ChangeSheet sheet = awaitSheet(ChangeSheet.class);
+    List<String> pages = abouts(sheet);
+    assertTrue(fx(() -> sheet.pages().stream().allMatch(page -> page.diff().isPresent())));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    return pages;
+  }
+
+  @Test
+  void theLastChangeIsBothWritesOfASwitchAndOfItsUndo() {
+    files.write("b.org", "* C\n");
+    open("* A\nCLOCK: [2024-02-29 Thu 13:00]\n");
+    awaitClock("A");
+    select("C");
+    run(CommandId.CLOCK_IN);
+    awaitSheet(RunningClockSheet.class);
+    HeadlessFx.run(button("Stop It Now")::fire);
+    awaitClock("C");
+    List<String> switched = List.of("a.org: stop of a clock", "b.org: start of a clock");
+    assertEquals(switched, lastChange());
+    run(CommandId.UNDO);
+    awaitClock("A");
+    assertEquals(List.of("b.org: undo", "a.org: undo"), lastChange());
+    run(CommandId.REDO);
+    awaitClock("C");
+    assertEquals(List.of("a.org: undo", "b.org: undo"), lastChange());
+  }
+
+  /** In one file it is one write, in two files two. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aNoteOfAClockOutlivesARefusal(boolean oneFile) {
+    AtomicReference<Boolean> locked = new AtomicReference<>(true);
+    files.policy =
+        _ ->
+            (path, _) ->
+                locked.get()
+                    ? new WritePolicy.Answer.Refuse(
+                        new WritePolicy.Reason("emacs.locked", "/x/.#a.org"))
+                    : new WritePolicy.Answer.Allow();
+    Path other = files.write("b.org", oneFile ? "" : "* C\nText\n");
+    open(
+        "#+STARTUP: lognoteclock-out\n* A\nCLOCK: [2024-02-29 Thu 13:00]\n"
+            + (oneFile ? "* C\nText\n" : ""));
+    awaitClock("A");
+    String before = files.read(file);
+    select("C");
+    run(CommandId.CLOCK_IN);
+    awaitSheet(RunningClockSheet.class);
+    HeadlessFx.run(button("Stop It Now")::fire);
+    NoteSheet first = awaitSheet(NoteSheet.class);
+    HeadlessFx.run(() -> first.text().setText("Rainy."));
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+
+    NoteSheet second = awaitNoteAfter(first);
+    assertEquals("Rainy.", fx(() -> second.text().getText()));
+    assertTrue(texts().stream().anyMatch(text -> text != null && text.contains("/x/.#a.org")));
+    assertEquals(before, files.read(file));
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+
+    // Another reason: the entry to start has changed. The next attempt is for what it is now.
+    locked.set(false);
+    files.edit(oneFile ? file : other, "Text\n", "Other text\n");
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+    NoteSheet third = awaitNoteAfter(second);
+    assertEquals("Rainy.", fx(() -> third.text().getText()));
+    TestWorkspace.await(
+        session,
+        state ->
+            state.content().outline(oneFile ? file : other).stream()
+                .flatMap(outline -> outline.entries().stream())
+                .anyMatch(entry -> entry.file().document().source().text().contains("Other text")));
+
+    locked.set(true);
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+    awaitNoteAfter(third);
+    HeadlessFx.run(button("Write anyway")::fire);
+    awaitClock("C");
+    awaitNoSheet();
+    assertTrue(files.read(file).contains("Rainy."));
+    assertEquals(1, running());
+  }
+
+  private NoteSheet awaitNoteAfter(NoteSheet before) {
+    HeadlessFx.waitUntil(
+        "note again", () -> node(NoteSheet.class).filter(sheet -> sheet != before).isPresent());
+    HeadlessFx.awaitLayout(scene);
+    return node(NoteSheet.class).orElseThrow();
   }
 
   /** It could mark the entry done and leave its clock running. No command archives yet. */

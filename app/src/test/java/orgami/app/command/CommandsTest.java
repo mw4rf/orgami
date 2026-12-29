@@ -36,7 +36,9 @@ class CommandsTest {
           CommandId.CLOCK_OUT,
           CommandId.CLOCK_CANCEL,
           CommandId.COPY_DIAGNOSTICS,
-          CommandId.SHOW_DIAGNOSTICS);
+          CommandId.SHOW_DIAGNOSTICS,
+          CommandId.SHOW_LAST_CHANGE,
+          CommandId.SHOW_BACKUPS);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {

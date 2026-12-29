@@ -352,12 +352,9 @@ final class CaptureActions {
   }
 
   private Optional<String> text(Outcome outcome) {
-    return banners
-        .of(outcome)
-        .map(banner ->
-            outcome instanceof Outcome.Rehearsed(_, _, Preview.Change _)
-                ? banner.title() + "\n" + banner.text()
-                : banner.text());
+    return outcome instanceof Outcome.Rehearsed(_, Path file, Preview.Change change)
+        ? Optional.of(messages.text("write.dry-run.title") + "\n" + banners.lines(file, change))
+        : banners.of(outcome).map(Banner::text);
   }
 
   // --- The write -------------------------------------------------------------

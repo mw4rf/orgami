@@ -52,6 +52,8 @@ public enum CommandId {
   FOLD_ALL("Cmd-Alt-Up"),
   UNFOLD_ALL("Cmd-Alt-Down"),
   SHOW_DIAGNOSTICS(""),
+  SHOW_LAST_CHANGE(""),
+  SHOW_BACKUPS(""),
   TOGGLE_SIDEBAR("Cmd-Alt-S"),
   TOGGLE_INSPECTOR("Cmd-Alt-I"),
 

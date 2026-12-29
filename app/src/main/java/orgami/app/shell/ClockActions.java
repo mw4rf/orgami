@@ -271,11 +271,11 @@ final class ClockActions {
                   if (note.isEmpty()) {
                     over.run();
                   } else {
-                    replace(entry, running, with(stop, note.get()), over);
+                    replace(entry, running, with(stop, note.get()), false, over);
                   }
                 });
           } else {
-            replace(entry, running, answer, over);
+            replace(entry, running, answer, false, over);
           }
         });
   }
@@ -284,9 +284,17 @@ final class ClockActions {
     return new ClockIn.Answer.Close(new ClockOut(stop.end(), note));
   }
 
-  /** Stops one clock and starts the other, unless the files say something else by now. */
+  /**
+   * Stops one clock and starts the other, unless the files say something else by now.
+   *
+   * @param overriding whether to write against the advice of the policy
+   */
   private void replace(
-      SelectedEntry entry, RunningClock asked, ClockIn.Answer answer, Runnable over) {
+      SelectedEntry entry,
+      RunningClock asked,
+      ClockIn.Answer answer,
+      boolean overriding,
+      Runnable over) {
     look(
         entry,
         entry,
@@ -299,24 +307,92 @@ final class ClockActions {
           RunningClock running = found.running().getFirst();
           Path file = found.entry().path();
           if (running.file().equals(file)) {
-            submit(found.entry(), answer, over);
+            Change change = new Change(found.entry(), _ -> new ClockIn(answer), overriding);
+            actions.submit(
+                List.of(change),
+                outcomes -> {
+                  Outcome outcome = outcomes.getLast();
+                  if (!keepNote(found.entry(), running, answer, outcome, over)) {
+                    over.run();
+                  } else {
+                    // The sheet says it, with the note.
+                    window.banners().clearRefusals(file);
+                  }
+                });
             return;
           }
           SelectedEntry other = new SelectedEntry(running.entry());
           writer.submitPair(
               file,
-              requests ->
-                  requests.switchingClock(
-                      answer,
-                      running.file(),
-                      ClockChanges.reference(other),
-                      file,
-                      ClockChanges.reference(found.entry())),
+              requests -> {
+                OperationRequests.Pair pair =
+                    requests.switchingClock(
+                        answer,
+                        running.file(),
+                        ClockChanges.reference(other),
+                        file,
+                        ClockChanges.reference(found.entry()));
+                return overriding
+                    ? new OperationRequests.Pair(
+                        pair.first().overridingPolicy(), pair.second().overridingPolicy())
+                    : pair;
+              },
               outcome -> {
-                tell(outcome, running, answer);
-                over.run();
+                if (!(outcome instanceof PairOutcome.NotMade(Outcome cause, _))
+                    || !keepNote(found.entry(), running, answer, cause, over)) {
+                  tell(outcome, running, answer);
+                  over.run();
+                }
               });
         });
+  }
+
+  /**
+   * Asks again for a note that was typed, if its change was refused.
+   *
+   * @return whether it does, and so sees to {@code over}
+   */
+  private boolean keepNote(
+      SelectedEntry entry,
+      RunningClock running,
+      ClockIn.Answer answer,
+      Outcome outcome,
+      Runnable over) {
+    if (!outcome.isRefusal()
+        || !(answer instanceof ClockIn.Answer.Close(ClockOut stop))
+        || !(stop.note() instanceof NoteInput.Text typed)
+        || typed.text().isBlank()) {
+      return false;
+    }
+    actions.askAgain(
+        Question.CLOCK_NOTE,
+        new SelectedEntry(running.entry()),
+        typed,
+        outcome,
+        again -> {
+          if (again.isEmpty()) {
+            over.run();
+          } else {
+            replace(
+                asItIsNow(entry),
+                running,
+                with(stop, again.get().note()),
+                again.get().overriding(),
+                over);
+          }
+        });
+    return true;
+  }
+
+  private SelectedEntry asItIsNow(SelectedEntry entry) {
+    return session
+        .stateProperty()
+        .get()
+        .content()
+        .index()
+        .file(entry.path())
+        .map(file -> entry.among(file.outline().entries()))
+        .orElse(entry);
   }
 
   private static boolean isStill(List<RunningClock> now, RunningClock asked) {

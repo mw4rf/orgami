@@ -15,6 +15,27 @@ public interface Prompt {
   void askNote(Question question, SelectedEntry entry, Consumer<Optional<NoteInput>> answer);
 
   /**
+   * Asks for a note again after its change was refused, so that the text is not lost.
+   *
+   * @param typed what the user had written
+   * @param refused what became of the change
+   * @param answer to be called once with what the user says; with nothing if the change is given up
+   */
+  void askAgain(
+      Question question,
+      SelectedEntry entry,
+      NoteInput.Text typed,
+      Outcome refused,
+      Consumer<Optional<Again>> answer);
+
+  /**
+   * The note of a second attempt.
+   *
+   * @param overriding whether to write against the advice of the policy
+   */
+  record Again(NoteInput note, boolean overriding) {}
+
+  /**
    * Asks for a yes or a no.
    *
    * @param answer to be called once; no leaves the entry as it is

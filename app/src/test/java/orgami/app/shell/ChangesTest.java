@@ -1174,8 +1174,9 @@ class ChangesTest {
     open("* TODO A\n", "safety.dry_run = true");
     select("A");
     run(CommandId.MARK_DONE);
-    Banner banner = awaitBanner(Banner.Tone.INFORMATION);
-    assertEquals("In a.org, lines added: 1, lines removed: 1.", banner.text());
+    HeadlessFx.waitUntil(
+        "sheet", () -> texts().anyMatch("In a.org, lines added: 1, lines removed: 1."::equals));
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
     assertEquals("* TODO A\n", files.read(file));
     assertEquals("TODO", keyword("A"));
     assertTrue(fx(() -> window.commands().get(CommandId.UNDO).disabled().get()));

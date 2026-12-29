@@ -43,6 +43,24 @@ public record SelectedEntry(EntryInfo info) {
     throw new IllegalStateException("the entry is not in its file");
   }
 
+  /**
+   * Returns the entry as it is now: the only one with its title and those above it. One that has an
+   * identifier, or that is not the only one, stays as it was, and is found or refused as such.
+   *
+   * @param entries those of its file now
+   */
+  public SelectedEntry among(List<EntryInfo> entries) {
+    if (info.ownProperty("ID").isPresent()) {
+      return this;
+    }
+    List<EntryInfo> namesakes =
+        entries.stream()
+            .filter(now ->
+                now.title().equals(info.title()) && now.outlinePath().equals(info.outlinePath()))
+            .toList();
+    return namesakes.size() == 1 ? new SelectedEntry(namesakes.getFirst()) : this;
+  }
+
   OptionalInt place() {
     return OptionalInt.of(index());
   }

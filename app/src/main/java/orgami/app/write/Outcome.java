@@ -13,6 +13,26 @@ public sealed interface Outcome {
   /** Returns whether the changes that were asked for with this one may go on. */
   boolean goesOn();
 
+  /** Returns whether the change was refused, and so nothing was written, for certain. */
+  default boolean isRefusal() {
+    return switch (this) {
+      case Finished finished ->
+          switch (finished.result()) {
+            case WriteResult.Refused _,
+                WriteResult.ChangedOnDisk _,
+                WriteResult.RecoveryPending _ ->
+                true;
+            case WriteResult.Written _,
+                WriteResult.NoChange _,
+                WriteResult.ReplacedNotConfirmed _ ->
+                false;
+          };
+      case Rehearsed _ -> !goesOn();
+      case Blocked _ -> true;
+      case GivenUp _ -> false;
+    };
+  }
+
   /**
    * The coordinator has answered.
    *
