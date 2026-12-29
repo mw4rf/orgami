@@ -141,7 +141,12 @@ contents
   `syntax/drawers.org`).
 - A `:PROPERTIES:` drawer in legal position that holds a line which is not `:KEY:` or
   `:KEY: value` is an ordinary drawer (oracle `syntax/property-drawers.org`).
-- Drawer names are made of word characters, `-`, `_` and `@`.
+- Drawer names are made of word characters (letters, digits, `'`, `$`, `%`), `-` and `_`;
+  `@` and `.` are not allowed (oracle `syntax/drawers.org`).
+- The file's own property drawer, before the first headline, may follow blank lines and one
+  comment.
+- Org's parser also accepts blank lines between the planning line and the property drawer;
+  orgami requires the drawer directly after (known difference, M1-T06).
 
 Special properties with meaning for the application: `ID`, `CATEGORY`, `ARCHIVE`,
 `LAST_REPEAT`, `REPEAT_TO_STATE`, `STYLE`, `COOKIE_DATA`, `ORDERED`, `Effort`. Properties
@@ -156,7 +161,9 @@ CLOCK: [2026-03-21 Sat 07:26]
 ```
 
 Read everywhere in a section, usually inside `LOGBOOK`. Duration is displayed; the stored
-text is preserved.
+text is preserved. A clock line may hold a duration alone; a duration after a single
+timestamp makes the line paragraph text; `clock:` in lower case is a clock (probed in Emacs
+at M1-T06, not yet oracle cases).
 
 ## 7. File-level settings
 
@@ -237,8 +244,10 @@ Interpreted in v1 (DEC-034):
   arguments are preserved. Nothing is executed; results blocks are ordinary text.
 
 Preserved as text only: Babel results and calls, dynamic blocks, inline tasks, LaTeX
-fragments, export settings, macros, citations, radio targets, column view definitions,
-table formulas.
+fragments and environments, export settings, macros, citations, radio targets, column view
+definitions, table formulas, affiliated keywords (`#+name:`, `#+caption:`: separate keyword
+lines here, part of the next element in Emacs), `%%(` diary lines, table.el tables,
+subscripts and superscripts, inline code and calls, export snippets.
 
 ## 11. Open points
 
@@ -251,4 +260,5 @@ table formulas.
 | V-05 | Effect of `#+TODO:` lines placed after the first headline | Resolved (M2 oracle): §7 |
 | V-06 | Whether a drawer may contain a headline-like line (it cannot: headlines win) and how Emacs displays the remainder | Resolved (M1-T12): §5 |
 | V-07 | Case folding. Org's parser reads `[#a]` as a priority and `scheduled:` as a planning keyword when the caller folds case, which is Emacs's default in a buffer; orgami reads both case-sensitively, as Org writes them. Decide whether to follow the folded reading | M2-T03, oracle |
+| V-09 | Inline objects (links, emphasis, targets, footnote references) are read from Org's source, not compared with Emacs: the oracle dumps no objects yet | M1-T12, oracle |
 | V-08 | A file whose only line ends are lone carriage returns: Emacs reads each as a line end, orgami sees one line. Such a file should be read-only | M3-T02 |

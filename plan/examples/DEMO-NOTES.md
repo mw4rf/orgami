@@ -44,7 +44,7 @@ The file must be treated as a fixture. It is not a description of real matters.
 | `CLOCK` lines | 1 |
 | Timestamps with a time range | 31 |
 | Timestamps with a start time only | 4 |
-| Links | 6 |
+| Links in double brackets | 6 (plus one plain URL, line 1287) |
 | Blocks | 1 (`#+begin_quote`) |
 | List items | 5 (2 in a body, 3 logbook records) |
 
