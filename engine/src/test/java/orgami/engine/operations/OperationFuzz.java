@@ -6,6 +6,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * The command {@code ./og fuzz --target operations}. Its exit status is 0 without a finding, 1 with
@@ -44,9 +46,14 @@ public final class OperationFuzz {
     }
   }
 
+  /** Kept, or its level would go with it. */
+  private static final Logger STORE = Logger.getLogger("orgami");
+
   private OperationFuzz() {}
 
   public static void main(String[] arguments) throws InterruptedException {
+    // It would say each refusal, of which there are many.
+    STORE.setLevel(Level.OFF);
     Path directory = Path.of(System.getProperty("orgami.fuzz.directory", "build/fuzz"));
     System.exit(
         run(
@@ -73,7 +80,8 @@ public final class OperationFuzz {
       return 2;
     }
     out.println("seed " + options.seed());
-    OperationFuzzer fuzzer = new OperationFuzzer(OperationRegistry.FEATURES, directory, out);
+    OperationFuzzer fuzzer =
+        new OperationFuzzer(OperationRegistry.FEATURES, FileChecks.ALL, directory, out);
     long nanos = (long) (options.minutes() * TimeUnit.MINUTES.toNanos(1));
     Throwable[] failure = new Throwable[1];
     Thread worker = new Thread(() -> fuzzer.runFor(options.seed(), nanos), "fuzz");

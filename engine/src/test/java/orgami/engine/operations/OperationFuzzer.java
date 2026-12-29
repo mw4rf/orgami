@@ -45,7 +45,7 @@ final class OperationFuzzer {
 
   /**
    * @param property what does not hold; for an exception, its class and where it was thrown
-   * @param entry the place of the target in {@code allEntries}
+   * @param entry the place of the target in {@code allEntries}; -1 for the file
    */
   record Finding(String feature, int sample, String property, long seed, int entry) {}
 
@@ -53,6 +53,7 @@ final class OperationFuzzer {
   record Current(String feature, int sample, long seed, int entry, long startNanos) {}
 
   private final List<FeatureCases> features;
+  private final List<FileChecks.Named> checks;
   private final Optional<Path> directory;
   private final PrintStream out;
   private final Set<List<Object>> known = new HashSet<>();
@@ -66,7 +67,19 @@ final class OperationFuzzer {
    * @param directory where the files that break a property are written; empty for nowhere
    */
   OperationFuzzer(List<FeatureCases> features, Optional<Path> directory, PrintStream out) {
+    this(features, List.of(), directory, out);
+  }
+
+  /**
+   * @param checks what is looked for in each file as a whole, once per sample
+   */
+  OperationFuzzer(
+      List<FeatureCases> features,
+      List<FileChecks.Named> checks,
+      Optional<Path> directory,
+      PrintStream out) {
     this.features = features;
+    this.checks = checks;
     this.directory = directory;
     this.out = out;
   }
@@ -101,16 +114,50 @@ final class OperationFuzzer {
       for (FeatureCases feature : features) {
         for (int sample = 0; sample < feature.samples().size(); sample++) {
           current = new Current(feature.feature(), sample, seed, entry, System.nanoTime());
-          Random random =
-              new Random(List.of(seed, feature.feature(), sample, entry).hashCode() * 31L + seed);
+          Random random = random(seed, feature.feature(), sample, entry);
           Optional<String> broken =
               brokenProperty(feature, sample, random, file, entry, input.preferences());
-          current = null;
-          if (broken.isPresent() && known.add(List.of(feature.feature(), sample, broken.get()))) {
-            report(new Finding(feature.feature(), sample, broken.get(), seed, entry), input.text());
-          }
+          found(feature.feature(), sample, broken, seed, entry, input);
         }
       }
+    }
+    for (FileChecks.Named check : checks) {
+      for (int sample = 0; sample < check.samples().size(); sample++) {
+        current = new Current(check.name(), sample, seed, -1, System.nanoTime());
+        Random random = random(seed, check.name(), sample, -1);
+        Optional<String> broken = brokenProperty(check, sample, random, file, input.preferences());
+        found(check.name(), sample, broken, seed, -1, input);
+      }
+    }
+  }
+
+  private static Random random(long seed, String feature, int sample, int entry) {
+    return new Random(List.of(seed, feature, sample, entry).hashCode() * 31L + seed);
+  }
+
+  private void found(
+      String feature,
+      int sample,
+      Optional<String> broken,
+      long seed,
+      int entry,
+      FuzzedFiles.Input input) {
+    current = null;
+    if (broken.isPresent() && known.add(List.of(feature, sample, broken.get()))) {
+      report(new Finding(feature, sample, broken.get(), seed, entry), input.text());
+    }
+  }
+
+  private Optional<String> brokenProperty(
+      FileChecks.Named check, int sample, Random random, OrgFile file, Preferences preferences) {
+    try {
+      FileChecks.Verdict verdict = check.samples().get(sample).check(random, file, preferences);
+      outcomes
+          .computeIfAbsent(check.name(), _ -> new TreeMap<>())
+          .merge(verdict.outcome(), 1L, Long::sum);
+      return verdict.broken();
+    } catch (RuntimeException | StackOverflowError | AssertionError e) {
+      return Optional.of(e.getClass().getName() + where(e));
     }
   }
 

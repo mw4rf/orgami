@@ -53,7 +53,12 @@ class OperationFuzzerTest {
   }
 
   private List<OperationFuzzer.Finding> findings(List<FeatureCases> features) {
-    OperationFuzzer fuzzer = new OperationFuzzer(features, Optional.of(directory), out());
+    return findings(features, List.of());
+  }
+
+  private List<OperationFuzzer.Finding> findings(
+      List<FeatureCases> features, List<FileChecks.Named> checks) {
+    OperationFuzzer fuzzer = new OperationFuzzer(features, checks, Optional.of(directory), out());
     for (int seed = 0; seed < FILES; seed++) {
       fuzzer.runFile(seed);
     }
@@ -71,6 +76,25 @@ class OperationFuzzerTest {
   @Test
   void registeredFeaturesHold() {
     assertEquals(List.of(), findings(OperationRegistry.FEATURES));
+  }
+
+  @Test
+  void theChecksOfWholeFilesHold() {
+    assertEquals(List.of(), findings(List.of(), FileChecks.ALL));
+  }
+
+  @Test
+  void aCheckOfAFileThatFailsIsAFinding() {
+    FileChecks.Named wrong =
+        new FileChecks.Named(
+            "Wrong",
+            List.of(
+                (_, _, _) -> FileChecks.Verdict.holds("Held"),
+                (_, _, _) -> FileChecks.Verdict.broken("never")));
+    assertEquals(
+        List.of(new OperationFuzzer.Finding("Wrong", 1, "never", 0, -1)),
+        findings(List.of(), List.of(wrong)));
+    assertTrue(printed().contains("FINDING Wrong, sample 1: never"), printed());
   }
 
   /** An operation that removes its entry: there may be nothing left to run it on again. */
