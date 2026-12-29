@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.engine.editing.structure.EditResult.Edits;
 import orgami.engine.editing.structure.EditResult.NothingToDo;
 import orgami.engine.editing.structure.EditResult.Refused;
@@ -19,6 +22,7 @@ import orgami.engine.operations.Refusal;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.When;
 import orgami.engine.preferences.Preferences;
+import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
 
@@ -119,6 +123,54 @@ final class StructureCommandsTest {
         "",
         Extent.SUBTREE,
         StructureCommands::demote);
+  }
+
+  @Test
+  void anEntryThatLeavesBeyondTheOldEndIsSeen() {
+    // The tags of the first one go to their column: the second starts after the old end.
+    refuses(
+        OfEditor.LEAVES_ENTRY,
+        "* Garden\n",
+        "** Water\n<@>**** Can :a:\n*** B<!>ed\n",
+        "* Shed\n",
+        Extent.SUBTREE,
+        StructureCommands::promote);
+  }
+
+  /** No command does this to a section, so the edits are given to the guard itself. */
+  @ParameterizedTest
+  @EnumSource(names = {"SUBTREE", "SECTION"})
+  void aHeadlineInTheAddedTextLeavesTheEntry(Extent extent) {
+    String before = "* Garden\n";
+    MarkedText marked = MarkedText.of(extent == Extent.SUBTREE ? "** Wa<!>ter\n" : "Wa<!>ter\n");
+    Frame frame = Frame.of(text(before, marked, "* Shed\n", extent), marked.selection());
+    int end = before.length() + marked.text().length();
+    assertInstanceOf(
+        Edits.class, frame.edits(List.of(TextEdit.insert(end, "Mow\nDig\n")), end, _ -> true));
+    EditResult result = frame.edits(List.of(TextEdit.insert(end, "Mow\n** Dig\n")), end, _ -> true);
+    assertEquals(OfEditor.LEAVES_ENTRY, assertInstanceOf(Refused.class, result).reason());
+  }
+
+  @Test
+  void aSiblingAfterAShorterSubtreeIsNotInIt() {
+    gives(
+        "** Water\nC<!>an\n",
+        "* Garden\n",
+        "** Water\n*** C<!>an\n",
+        "** Mow\n",
+        Extent.SUBTREE,
+        StructureCommands::toggleHeading);
+  }
+
+  @Test
+  void aHeadlineAfterAShorterSectionIsNotInIt() {
+    gives(
+        "<2024-03-05 Tue><!>\n",
+        "* Garden\n",
+        "<2024-02-29<!> Thu 10:00>\n",
+        "* Shed\n",
+        Extent.SECTION,
+        stamp(DAY));
   }
 
   @Test

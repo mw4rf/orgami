@@ -1,6 +1,8 @@
 package orgami.engine.editing.structure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -12,10 +14,13 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import orgami.engine.editing.structure.EditResult.Edits;
+import orgami.engine.editing.structure.EditResult.Refused;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.When;
@@ -25,7 +30,9 @@ import orgami.engine.settings.Settings;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.OrgDate;
+import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
 
 /** Properties of every command, on texts made at random and on the files of {@code fixtures}. */
@@ -142,7 +149,17 @@ final class StructurePropertyTest {
           "\uD83D\uDE00 e\u0301",
           "a\rb");
 
+  /** Short, so that tags that go to their column move the next headline behind the old end. */
+  private static final List<String> HEADLINES =
+      List.of("* A", "** B", "** C :c:", "*** D", "*** E :e:", "**** F :f:", "***** G :g:", "Text");
+
   private final Map<Command, Integer> changes = new EnumMap<>(Command.class);
+
+  /** How often a headline that leaves the entry was in what an edit has added to the length. */
+  private int leavesBeyondTheOldEnd;
+
+  /** How often a text became shorter with a headline of the file directly after it. */
+  private final Map<Extent, Integer> shorterBeforeAHeadline = new EnumMap<>(Extent.class);
 
   @Test
   void onRandomTexts() {
@@ -158,12 +175,16 @@ final class StructurePropertyTest {
         int anchor = random.nextInt(3) == 0 ? random.nextInt(text.length() + 1) : caret;
         EditorText editor = EditorText.file(text, settings, preferences);
         check(command, editor, new Selection(anchor, caret), "text " + i);
-        checkSubtree(command, editor, new Selection(anchor, caret), "text " + i);
+        checkParts(command, editor, new Selection(anchor, caret), "text " + i);
       }
     }
     for (Command command : Command.values()) {
       assertTrue(changes.getOrDefault(command, 0) > TEXTS / 50, () -> "seldom used: " + command);
     }
+    System.out.println("beyond the old end: " + leavesBeyondTheOldEnd);
+    System.out.println("shorter before a headline: " + shorterBeforeAHeadline);
+    assertTrue(leavesBeyondTheOldEnd > 0);
+    assertEquals(Set.of(Extent.SUBTREE, Extent.SECTION), shorterBeforeAHeadline.keySet());
   }
 
   @Test
@@ -198,8 +219,9 @@ final class StructurePropertyTest {
     StringBuilder text = new StringBuilder(random.nextInt(20) == 0 ? "\uFEFF" : "");
     int endings = random.nextInt(4);
     int count = random.nextInt(14);
+    List<String> lines = random.nextInt(5) == 0 ? HEADLINES : LINES;
     for (int i = 0; i < count; i++) {
-      text.append(LINES.get(random.nextInt(LINES.size())));
+      text.append(lines.get(random.nextInt(lines.size())));
       boolean last = i == count - 1 && random.nextInt(3) == 0;
       boolean carriage = endings == 1 || endings == 2 && random.nextBoolean();
       text.append(last ? "" : carriage ? "\r\n" : "\n");
@@ -291,34 +313,117 @@ final class StructurePropertyTest {
     return new int[] {text.lastIndexOf('\n', from - 1) + 1, end < 0 ? text.length() : end + 1};
   }
 
-  /** The first entry that has the caret, as the text of an editor. */
-  private static void checkSubtree(Command command, EditorText file, Selection at, String where) {
-    String text = file.text();
-    for (Entry entry :
-        OrgParser.parse(SourceText.of(text), file.settings().syntax()).allEntries()) {
-      int start = entry.span().start();
-      int end = entry.span().end();
-      if (start <= at.start() && at.end() <= end) {
-        EditorText editor =
-            new EditorText(
-                text.substring(0, start),
-                text.substring(start, end),
-                text.substring(end),
-                Extent.SUBTREE,
-                file.settings(),
-                file.preferences());
-        Selection own = new Selection(at.anchor() - start, at.caret() - start);
-        if (command.run(editor, own) instanceof Edits edits) {
-          String after = edits.apply(editor.text());
-          List<Entry> now =
-              OrgParser.parse(SourceText.of(after), file.settings().syntax()).allEntries();
-          String what = command + " in an entry of " + where;
-          assertEquals(0, now.getFirst().span().start(), what);
-          assertEquals(entry.level(), now.getFirst().level(), what);
-          assertTrue(now.stream().skip(1).allMatch(one -> one.level() > entry.level()), what);
-        }
-        return;
-      }
+  /**
+   * The first entry that has the selection, then the text of one, as what the editor has. The
+   * command does what it does in the whole file, or is refused if that leaves the part.
+   */
+  private void checkParts(Command command, EditorText file, Selection at, String where) {
+    if (file.text().contains("\r") || file.text().startsWith("\uFEFF")) {
+      return; // A part may have other line endings than its file.
     }
+    List<Entry> entries = parse(file, file.text()).allEntries();
+    entries.stream()
+        .map(Entry::span)
+        .filter(span -> has(span, at))
+        .findFirst()
+        .ifPresent(span -> checkPart(command, file, at, span, Extent.SUBTREE, where));
+    int first = entries.isEmpty() ? file.text().length() : entries.getFirst().span().start();
+    Stream.concat(
+            Stream.of(new Span(0, first)),
+            entries.stream()
+                .map(entry -> new Span(Frame.bodyStart(entry), entry.ownSpan().end()))
+                // After a headline without newline the editor is given one more line.
+                .filter(span -> file.text().charAt(span.start() - 1) == '\n'))
+        .filter(span -> has(span, at))
+        .findFirst()
+        .ifPresent(span -> checkPart(command, file, at, span, Extent.SECTION, where));
+  }
+
+  private static boolean has(Span span, Selection at) {
+    return span.start() <= at.start() && at.end() <= span.end();
+  }
+
+  private void checkPart(
+      Command command, EditorText file, Selection at, Span part, Extent extent, String where) {
+    String text = file.text();
+    int start = part.start();
+    int end = part.end();
+    EditorText editor =
+        new EditorText(
+            text.substring(0, start),
+            text.substring(start, end),
+            text.substring(end),
+            extent,
+            file.settings(),
+            file.preferences());
+    EditResult result = command.run(editor, new Selection(at.anchor() - start, at.caret() - start));
+    String what = command + " in a " + extent + " of " + where;
+    if (!(command.run(file, at) instanceof Edits whole)) {
+      assertFalse(result instanceof Edits, what);
+      return;
+    }
+    if (whole.edits().stream().anyMatch(edit -> edit.start() < start || edit.end() > end)) {
+      assertInstanceOf(Refused.class, result, what);
+      return;
+    }
+    int level =
+        parse(file, text).allEntries().stream()
+            .filter(entry -> entry.span().start() == start)
+            .mapToInt(Entry::level)
+            .findFirst()
+            .orElse(0);
+    int newEnd = end + whole.edits().stream().mapToInt(TextEdit::growth).sum();
+    List<Entry> now =
+        parse(file, whole.apply(text).substring(0, newEnd)).allEntries().stream()
+            .filter(entry -> entry.span().start() >= start)
+            .toList();
+    OptionalInt leaving = leaving(extent, start, level, now);
+    if (leaving.isPresent()) {
+      Refused refused = assertInstanceOf(Refused.class, result, what);
+      assertEquals(Obstacle.OfEditor.LEAVES_ENTRY, refused.reason(), what);
+      if (leaving.getAsInt() >= end) {
+        leavesBeyondTheOldEnd++;
+      }
+    } else if (result instanceof Edits edits) {
+      List<TextEdit> moved =
+          edits.edits().stream()
+              .map(edit ->
+                  new TextEdit(edit.start() + start, edit.end() + start, edit.replacement()))
+              .toList();
+      assertEquals(whole.edits(), moved, what);
+      if (newEnd < end && text.startsWith("*", end)) {
+        shorterBeforeAHeadline.merge(extent, 1, Integer::sum);
+      }
+    } else {
+      // Only the text of an entry can get what belongs to the entry itself.
+      assertEquals(Extent.SECTION, extent, what);
+      assertEquals(Command.PROPERTIES, command, what);
+    }
+  }
+
+  /**
+   * Returns where the first headline is that the part cannot have, or its start if the entry has
+   * lost its own.
+   *
+   * @param level that of the entry before the change
+   * @param now the entries of the new text
+   */
+  private static OptionalInt leaving(Extent extent, int start, int level, List<Entry> now) {
+    boolean subtree = extent == Extent.SUBTREE;
+    if (subtree
+        && (now.isEmpty()
+            || now.getFirst().span().start() != start
+            || now.getFirst().level() != level)) {
+      return OptionalInt.of(start);
+    }
+    return now.stream()
+        .skip(subtree ? 1 : 0)
+        .filter(entry -> !subtree || entry.level() <= level)
+        .mapToInt(entry -> entry.span().start())
+        .findFirst();
+  }
+
+  private static Document parse(EditorText file, String text) {
+    return OrgParser.parse(SourceText.of(text), file.settings().syntax());
   }
 }
