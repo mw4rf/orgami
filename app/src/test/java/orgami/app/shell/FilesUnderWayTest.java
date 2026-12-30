@@ -38,6 +38,7 @@ import orgami.app.note.Passage;
 import orgami.app.session.SessionProblem;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
 import orgami.app.write.Change;
 import orgami.app.write.SelectedEntry;
 import orgami.store.FileCommand;
@@ -366,7 +367,9 @@ class FilesUnderWayTest extends FileWindow {
 
     Banner banner = window.banners().getFirst();
     assertEquals(Banner.Tone.UNCONFIRMED, banner.tone());
-    assertEquals(window.messages.text("files.half.title", "notes/ash.org"), banner.title());
+    assertEquals(
+        window.messages.text("files.half.title", TestWorkspace.shown("notes/ash.org")),
+        banner.title());
     assertTrue(banner.text().contains(window.messages.text("files.half.text")), banner.text());
     Map<String, String> half = new TreeMap<>(before);
     half.put("a.org", "* One\n[[file:notes/elm.org]]\n");
