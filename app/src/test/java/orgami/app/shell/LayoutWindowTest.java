@@ -696,8 +696,11 @@ class LayoutWindowTest {
 
   // --- What is seen -------------------------------------------------------------------
 
+  /** The strip has no week; see {@link StripWindowTest}. */
   @ParameterizedTest
-  @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "PANES")
+  @EnumSource(
+      mode = EnumSource.Mode.EXCLUDE,
+      names = {"PANES", "STRIP"})
   void nothingIsWorseThanWithThreePanes(Layout layout) {
     open(layout);
     AccessibilityAudit audit = new AccessibilityAudit();

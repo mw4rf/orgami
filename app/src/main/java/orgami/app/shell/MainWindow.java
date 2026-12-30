@@ -6,17 +6,22 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.beans.Observable;
+import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.css.PseudoClass;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextField;
@@ -27,6 +32,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import orgami.app.command.CommandId;
@@ -34,6 +40,7 @@ import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
 import orgami.app.controls.AboutSheet;
 import orgami.app.controls.BannerBar;
+import orgami.app.controls.ClockIndicator;
 import orgami.app.controls.CommandPalette;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.SheetPane;
@@ -50,6 +57,7 @@ import orgami.app.platform.SystemVersions;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.StripPreferences;
 
 /**
  * The main window: menu bar, header, three panes and status bar (plan/UI.md §3). It starts empty
@@ -80,6 +88,10 @@ public final class MainWindow {
   private final CommandPalette palette;
   private final BooleanProperty viewsReady = new SimpleBooleanProperty();
   private Supplier<List<PaletteItem>> views = List::of;
+
+  /** The window is a strip. */
+  private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
+
   private final ReadOnlyObjectWrapper<Arrangement> arrangement =
       new ReadOnlyObjectWrapper<>(this, "arrangement");
   private PageWidth width = PageWidth.TEXT;
@@ -118,6 +130,9 @@ public final class MainWindow {
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
 
+  /** Whether size and place are on their way from one frame to another, and are of neither. */
+  private boolean moving;
+
   /** Builds the window without showing it. */
   public MainWindow(
       StageStyle requestedStyle,
@@ -153,11 +168,16 @@ public final class MainWindow {
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
+    // A window takes its new size after a moment, its width and its height one after the other.
+    for (ReadOnlyDoubleProperty size : List.of(scene.widthProperty(), scene.heightProperty())) {
+      size.addListener((_, _, _) -> Platform.runLater(() -> moving = false));
+    }
     MenuKey.install(scene, OperatingSystem.current());
     root.setTop(
         new VBox(
             MenuBars.of(commands, messages, systemMenu, scene),
-            style == StageStyle.EXTENDED ? header.inTitleBar() : header));
+            style == StageStyle.EXTENDED ? header.inTitleBar() : header,
+            header.searchRow()));
     VBox.setVgrow(panes, Priority.ALWAYS);
     banners = new BannerBar(messages);
     sheets = new SheetPane(new VBox(banners, panes));
@@ -201,16 +221,25 @@ public final class MainWindow {
 
     stage.initStyle(style);
     stage.setTitle(messages.text("app.name"));
-    stage.setMinWidth(WindowState.MIN_WIDTH);
     stage.setMinHeight(WindowState.MIN_HEIGHT);
     stage.setScene(scene);
-    state
-        .position()
-        .ifPresent(position -> {
-          stage.setX(position.x());
-          stage.setY(position.y());
+    if (arrangement.get().frame() == Arrangement.Frame.WIDE) {
+      state
+          .position()
+          .ifPresent(position -> {
+            stage.setX(position.x());
+            stage.setY(position.y());
+          });
+      stage.setFullScreen(state.fullScreen());
+    }
+    // The system may offer it on the window itself.
+    stage
+        .fullScreenProperty()
+        .subscribe(full -> {
+          if (full && arrangement.get().frame() == Arrangement.Frame.STRIP) {
+            Platform.runLater(() -> stage.setFullScreen(false));
+          }
         });
-    stage.setFullScreen(state.fullScreen());
     // Escape closes popovers and leaves fields; only the command leaves the full screen.
     stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
     stage.setFullScreenExitHint("");
@@ -228,12 +257,15 @@ public final class MainWindow {
 
   /** Returns what to give to the next window to make it look like this one. */
   public WindowState state() {
-    boolean usual = !stage.isFullScreen() && !stage.isMaximized() && !stage.isIconified();
+    boolean usual =
+        !moving && !stage.isFullScreen() && !stage.isMaximized() && !stage.isIconified();
+    boolean placed = usual && Double.isFinite(stage.getX()) && Double.isFinite(stage.getY());
+    boolean strip = arrangement.get().frame() == Arrangement.Frame.STRIP;
     normal =
         new WindowState(
-            usual ? scene.getWidth() : normal.width(),
-            usual ? scene.getHeight() : normal.height(),
-            usual && Double.isFinite(stage.getX()) && Double.isFinite(stage.getY())
+            usual && !strip ? scene.getWidth() : normal.width(),
+            usual && !strip ? scene.getHeight() : normal.height(),
+            placed && !strip
                 ? Optional.of(new WindowState.Position(stage.getX(), stage.getY()))
                 : normal.position(),
             stage.isFullScreen(),
@@ -245,7 +277,11 @@ public final class MainWindow {
             systemEvents.get(),
             sidebarOrders.get(),
             entriesColumn.get(),
-            tags.get());
+            tags.get(),
+            placed && strip
+                ? Optional.of(
+                    new StripFrame(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()))
+                : normal.strip());
     return normal;
   }
 
@@ -258,6 +294,7 @@ public final class MainWindow {
             stage.xProperty(),
             stage.yProperty(),
             stage.fullScreenProperty(),
+            arrangement,
             panes.layoutProperty(),
             sidebarGroups,
             shown,
@@ -283,26 +320,105 @@ public final class MainWindow {
 
   /** Moves what the window has to where the layout wants it; the page is not made again. */
   private void arrange(InterfacePreferences preferences) {
-    Arrangement wanted = Arrangement.of(preferences.layout(), preferences.fontScale());
-    header.arrange(wanted);
-    panes.setDrawers(wanted.sides() == Arrangement.Sides.DRAWERS);
-    panes.setMeasure(measure(wanted));
-    arrangement.set(wanted);
+    Arrangement now = Arrangement.of(preferences.layout(), preferences.fontScale());
+    header.arrange(now);
+    boolean narrow = now.frame() == Arrangement.Frame.STRIP;
+    root.pseudoClassStateChanged(NARROW, narrow);
+    status.setNarrow(narrow);
+    panes.setDrawerRest(now.drawerRest());
+    panes.setDrawers(now.sides() == Arrangement.Sides.DRAWERS);
+    showWidth(width, now);
+    frame(now.frame(), preferences.strip());
+    arrangement.set(now);
   }
 
-  /** What the layout asks of the window; it changes once the header and the panes have followed. */
+  /** How the window is arranged; it changes once the header and the panes have followed. */
   ReadOnlyObjectProperty<Arrangement> arrangementProperty() {
     return arrangement.getReadOnlyProperty();
   }
 
-  /** Says how wide the page in the middle pane is. */
-  void showWidth(PageWidth value) {
-    width = value;
-    panes.setMeasure(measure(arrangement.get()));
+  // --- Size and place ----------------------------------------------------------
+
+  /** Gives the window the size and place of a kind of frame, if it has those of another one. */
+  private void frame(Arrangement.Frame wanted, StripPreferences strip) {
+    Arrangement before = arrangement.get();
+    if (before == null || before.frame() != wanted) {
+      if (before != null) {
+        state();
+      }
+      switch (wanted) {
+        case STRIP -> enterStrip(strip);
+        case WIDE -> leaveStrip(before != null);
+      }
+    }
+    boolean onTop = wanted == Arrangement.Frame.STRIP && strip.onTop();
+    if (stage.isAlwaysOnTop() != onTop) {
+      stage.setAlwaysOnTop(onTop);
+    }
   }
 
-  private double measure(Arrangement asked) {
-    return width == PageWidth.WHOLE ? Double.POSITIVE_INFINITY : asked.measure();
+  private void enterStrip(StripPreferences strip) {
+    Optional<Rectangle2D> window =
+        normal
+            .position()
+            .map(place -> new Rectangle2D(place.x(), place.y(), normal.width(), normal.height()));
+    // Until the end: what the system says meanwhile is the size of no frame.
+    moving = true;
+    stage.setFullScreen(false);
+    stage.setMaximized(false);
+    StripFrame frame = StripFrame.on(screens(), strip.side(), normal.strip(), window);
+    stage.setMinWidth(StripFrame.MIN_WIDTH);
+    stage.setMaxWidth(StripFrame.MAX_WIDTH);
+    stage.setX(frame.x());
+    stage.setY(frame.y());
+    stage.setWidth(frame.width());
+    stage.setHeight(frame.height());
+    moving = false;
+  }
+
+  /**
+   * @param wasStrip whether the window has the frame of a strip, and not that of a new window
+   */
+  private void leaveStrip(boolean wasStrip) {
+    // Before the limits change the size of the window, which its content follows later.
+    double besideScene = stage.isShowing() ? stage.getWidth() - scene.getWidth() : 0;
+    double aboveScene = stage.isShowing() ? stage.getHeight() - scene.getHeight() : 0;
+    moving = wasStrip && stage.isShowing();
+    stage.setMaxWidth(Double.MAX_VALUE);
+    stage.setMinWidth(WindowState.MIN_WIDTH);
+    if (!wasStrip) {
+      return;
+    }
+    WindowState wide = normal.on(screens());
+    stage.setMaximized(false);
+    stage.setWidth(wide.width() + besideScene);
+    stage.setHeight(wide.height() + aboveScene);
+    wide.position()
+        .ifPresentOrElse(
+            place -> {
+              stage.setX(place.x());
+              stage.setY(place.y());
+            },
+            stage::centerOnScreen);
+  }
+
+  /** Returns what a window may cover on each screen, the main one first. */
+  private static List<Rectangle2D> screens() {
+    Screen main = Screen.getPrimary();
+    return Stream.concat(
+            Stream.of(main), Screen.getScreens().stream().filter(screen -> !screen.equals(main)))
+        .map(Screen::getVisualBounds)
+        .toList();
+  }
+
+  /** Says how wide the page in the middle pane is. */
+  void showWidth(PageWidth value) {
+    showWidth(value, arrangement.get());
+  }
+
+  private void showWidth(PageWidth value, Arrangement arranged) {
+    width = value;
+    panes.setMeasure(value == PageWidth.WHOLE ? Double.POSITIVE_INFINITY : arranged.measure());
   }
 
   /**
@@ -416,7 +532,7 @@ public final class MainWindow {
   }
 
   /** Puts the clock that runs in the line under the panes. */
-  public void showClock(Node clock) {
+  public void showClock(ClockIndicator clock) {
     status.setClock(clock);
   }
 
@@ -463,6 +579,7 @@ public final class MainWindow {
         stage.fullScreenProperty().not(),
         messages.text("palette.reason.full-screen"));
     commands.on(CommandId.FULL_SCREEN, () -> stage.setFullScreen(!stage.isFullScreen()));
+    commands.refuseWhile(CommandId.FULL_SCREEN, isStrip(), messages.text("palette.reason.strip"));
     commands.on(CommandId.TOGGLE_SIDEBAR, panes::toggleSidebar);
     commands.on(CommandId.TOGGLE_INSPECTOR, panes::toggleInspector);
     // A sheet keeps the keyboard until it is answered.
@@ -488,6 +605,12 @@ public final class MainWindow {
         messages.text("palette.reason.no-folder"));
     commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()), noSheet, sheetFirst);
     commands.on(CommandId.ABOUT, this::showAbout, noSheet, sheetFirst);
+  }
+
+  /** Whether the window is too narrow for what needs a wide one. */
+  BooleanBinding isStrip() {
+    return Bindings.createBooleanBinding(
+        () -> arrangement.get().frame() == Arrangement.Frame.STRIP, arrangement);
   }
 
   // --- Search and palette ----------------------------------------------------

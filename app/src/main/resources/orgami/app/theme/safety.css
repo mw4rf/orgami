@@ -170,7 +170,8 @@
 }
 
 .backup-panes {
-    -fx-spacing: 12px;
+    -fx-hgap: 12px;
+    -fx-vgap: 12px;
 }
 
 .backup-list {

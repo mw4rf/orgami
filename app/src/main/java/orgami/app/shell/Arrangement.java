@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import orgami.app.controls.PaneLayout;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 
 /**
@@ -14,6 +15,7 @@ import orgami.engine.preferences.InterfacePreferences.Layout;
  * @param frame which size and place the window has and remembers
  * @param opening what a window shows when it starts, and when this is asked of it later
  * @param column when the entries are beside the calendar
+ * @param drawerRest how much of the content a drawer leaves in sight, in pixels
  */
 record Arrangement(
     Sides sides,
@@ -22,7 +24,8 @@ record Arrangement(
     double measure,
     Frame frame,
     Opening opening,
-    EntriesColumn column) {
+    EntriesColumn column,
+    double drawerRest) {
   /** The width of a column of text of the usual size. */
   static final double COLUMN = 760;
 
@@ -75,6 +78,7 @@ record Arrangement(
    */
   static Arrangement of(Layout layout, double fontScale) {
     double none = Double.POSITIVE_INFINITY;
+    double rest = PaneLayout.DRAWER_REST;
     return switch (layout) {
       case PANES ->
           new Arrangement(
@@ -84,7 +88,8 @@ record Arrangement(
               none,
               Frame.WIDE,
               Opening.REMEMBERED,
-              EntriesColumn.AS_CHOSEN);
+              EntriesColumn.AS_CHOSEN,
+              rest);
       case FOCUS ->
           new Arrangement(
               Sides.DRAWERS,
@@ -93,7 +98,8 @@ record Arrangement(
               COLUMN * fontScale,
               Frame.WIDE,
               Opening.REMEMBERED,
-              EntriesColumn.AS_CHOSEN);
+              EntriesColumn.AS_CHOSEN,
+              rest);
       case PLANNER ->
           new Arrangement(
               Sides.DRAWERS,
@@ -102,7 +108,8 @@ record Arrangement(
               none,
               Frame.WIDE,
               Opening.TODAY_BY_DAY,
-              EntriesColumn.ALWAYS);
+              EntriesColumn.ALWAYS,
+              rest);
       case STRIP ->
           new Arrangement(
               Sides.DRAWERS,
@@ -111,7 +118,8 @@ record Arrangement(
               none,
               Frame.STRIP,
               Opening.REMEMBERED,
-              EntriesColumn.AS_CHOSEN);
+              EntriesColumn.AS_CHOSEN,
+              0);
     };
   }
 }

@@ -13,15 +13,19 @@ import java.util.stream.Stream;
 import javafx.beans.value.ChangeListener;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
+import javafx.geometry.HPos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.TraversalDirection;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -141,6 +145,9 @@ public final class DateTimePopover extends Region {
   private static final double GAP = 4;
   private static final double MARGIN = 8;
 
+  /** The month and the fields beside it, with their margins. */
+  private static final double SIDE_BY_SIDE = 600;
+
   private final Messages messages;
   private final StackPane overlay;
   private final Request request;
@@ -249,7 +256,7 @@ public final class DateTimePopover extends Region {
 
     VBox fields = new VBox(typed, reading);
     fields.getStyleClass().add("date-fields");
-    HBox.setHgrow(fields, Priority.ALWAYS);
+    GridPane.setHgrow(fields, Priority.ALWAYS);
     if (request.timed()) {
       timeFields.getStyleClass().add("date-row");
       timeFields.getChildren().addAll(start, label("–", "field-name"), end);
@@ -279,7 +286,16 @@ public final class DateTimePopover extends Region {
                   warning.kind,
                   warning.interval));
     }
-    HBox body = new HBox(month, fields);
+    GridPane body = new GridPane();
+    body.add(month, 0, 0);
+    // A narrow window has no room for both in a line.
+    boolean stacked = overlay.getWidth() > 0 && overlay.getWidth() < SIDE_BY_SIDE;
+    body.add(fields, stacked ? 0 : 1, stacked ? 1 : 0);
+    if (stacked) {
+      GridPane.setHalignment(month, HPos.CENTER);
+      GridPane.setFillWidth(month, false);
+      fields.setMinWidth(0);
+    }
     body.getStyleClass().add("date-body");
 
     set.setText(messages.text("popover.date.set"));
@@ -289,13 +305,25 @@ public final class DateTimePopover extends Region {
     remove.setOnAction(_ -> answer(new Removed()));
     cancel.setText(messages.text("popover.date.cancel"));
     cancel.setOnAction(_ -> close());
-    HBox actions = new HBox(set, cancel);
+    FlowPane actions = new FlowPane(set, cancel);
     if (request.removable()) {
       actions.getChildren().add(1, remove);
     }
     actions.getStyleClass().add("date-actions");
 
-    card.getChildren().addAll(heading, about, body, advice, actions);
+    Node content = body;
+    if (stacked) {
+      // One above the other, they may be higher than the window.
+      ScrollPane scroll = new ScrollPane(body);
+      scroll.getStyleClass().add("date-scroll");
+      scroll.setFitToWidth(true);
+      scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+      scroll.setFocusTraversable(false);
+      scroll.setMinHeight(0);
+      VBox.setVgrow(scroll, Priority.ALWAYS);
+      content = scroll;
+    }
+    card.getChildren().addAll(heading, about, content, advice, actions);
     card.getStyleClass().add("date-card");
     card.setAccessibleRole(AccessibleRole.PARENT);
     card.setAccessibleText(messages.text(request.kind().key()) + ", " + request.about());
@@ -741,6 +769,8 @@ public final class DateTimePopover extends Region {
     Scene scene = overlay.getScene();
     before = scene.getFocusOwner();
     overlay.getChildren().add(this);
+    // What scrolls has its content once it has its style.
+    applyCss();
     typed.requestFocus();
     scene.focusOwnerProperty().addListener(focus);
   }

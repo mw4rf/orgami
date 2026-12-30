@@ -22,7 +22,14 @@
 }
 
 .date-body {
-    -fx-spacing: 16px;
+    -fx-hgap: 16px;
+    -fx-vgap: 16px;
+}
+
+.date-scroll, .date-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
 }
 
 .date-fields {
@@ -66,7 +73,8 @@
 }
 
 .date-actions {
-    -fx-spacing: 8px;
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
     -fx-padding: 8px 0 0 0;
 }
 

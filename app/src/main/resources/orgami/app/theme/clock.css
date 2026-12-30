@@ -41,7 +41,8 @@
 
 .running-clock-sheet > .earlier-stop {
     -fx-alignment: center-left;
-    -fx-spacing: 8px;
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
     -fx-padding: 8px 0 0 0;
 }
 

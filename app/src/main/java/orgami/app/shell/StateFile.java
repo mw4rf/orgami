@@ -55,6 +55,10 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath X = PreferencePath.of("window", "x");
   private static final PreferencePath Y = PreferencePath.of("window", "y");
   private static final PreferencePath FULL_SCREEN = PreferencePath.of("window", "full_screen");
+  private static final PreferencePath STRIP_X = PreferencePath.of("strip", "x");
+  private static final PreferencePath STRIP_Y = PreferencePath.of("strip", "y");
+  private static final PreferencePath STRIP_WIDTH = PreferencePath.of("strip", "width");
+  private static final PreferencePath STRIP_HEIGHT = PreferencePath.of("strip", "height");
   private static final PreferencePath SIDEBAR = PreferencePath.of("sidebar", "shown");
   private static final PreferencePath SIDEBAR_WIDTH = PreferencePath.of("sidebar", "width");
   private static final PreferencePath GROUPS = PreferencePath.of("sidebar", "groups");
@@ -151,7 +155,19 @@ final class StateFile implements AutoCloseable {
         new TagFilter(
             text(document, TAGS_MATCH).filter(ANY::equals).isPresent(),
             texts(document, TAGS),
-            texts(document, WITHOUT_TAGS)));
+            texts(document, WITHOUT_TAGS)),
+        strip(document));
+  }
+
+  /** A strip without a place has none of the rest either: it goes where a first one goes. */
+  private static Optional<StripFrame> strip(StateDocument document) {
+    Optional<Double> x = number(document, STRIP_X);
+    Optional<Double> y = number(document, STRIP_Y);
+    Optional<Double> width = number(document, STRIP_WIDTH);
+    Optional<Double> height = number(document, STRIP_HEIGHT);
+    return x.isPresent() && y.isPresent() && width.isPresent() && height.isPresent()
+        ? Optional.of(new StripFrame(x.get(), y.get(), width.get(), height.get()))
+        : Optional.empty();
   }
 
   /**
@@ -354,6 +370,13 @@ final class StateFile implements AutoCloseable {
       after = set(after, Y, state.position().get().y());
     }
     after = set(after, FULL_SCREEN, state.fullScreen());
+    if (state.strip().isPresent()) {
+      StripFrame strip = state.strip().get();
+      after = set(after, STRIP_X, strip.x());
+      after = set(after, STRIP_Y, strip.y());
+      after = set(after, STRIP_WIDTH, strip.width());
+      after = set(after, STRIP_HEIGHT, strip.height());
+    }
     after = set(after, SIDEBAR, panes.sidebarShown());
     after = set(after, SIDEBAR_WIDTH, panes.sidebarWidth());
     after = set(after, GROUPS, state.sidebarGroups().stream().sorted().toList());

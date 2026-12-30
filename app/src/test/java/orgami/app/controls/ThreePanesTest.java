@@ -146,6 +146,24 @@ class ThreePanesTest {
   }
 
   @Test
+  void aDrawerThatLeavesNothingTakesTheWholeWidth() {
+    HeadlessFx.run(() -> panes.setDrawerRest(0));
+    toggleSidebar();
+    assertEquals(1000, pane(".sidebar-pane").getWidth());
+    toggleInspector();
+    assertEquals(1000, pane(".inspector-pane").getWidth());
+    assertEquals(0, pane(".inspector-pane").getLayoutX());
+    assertTrue(
+        HeadlessFx.call(
+            () -> panes.lookupAll(".pane-divider").stream().noneMatch(Node::isVisible)));
+    // A command has gone to the page, which nobody would see.
+    HeadlessFx.run(row::requestFocus);
+    HeadlessFx.awaitLayout(scene);
+    assertNull(open());
+    assertSame(row, focus());
+  }
+
+  @Test
   void theVisibleBindingsFollowTheDrawer() {
     var sidebar = HeadlessFx.call(panes::sidebarVisible);
     var inspector = HeadlessFx.call(panes::inspectorVisible);

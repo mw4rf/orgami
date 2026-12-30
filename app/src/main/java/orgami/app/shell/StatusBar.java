@@ -1,13 +1,16 @@
 package orgami.app.shell;
 
 import java.util.Locale;
+import java.util.Optional;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import orgami.app.controls.ClockIndicator;
 import orgami.app.i18n.Messages;
 
 /**
@@ -20,6 +23,8 @@ final class StatusBar extends HBox {
   private final Hyperlink settings = new Hyperlink();
   private final Label restart = new Label();
   private final Label safety = new Label();
+  private Optional<ClockIndicator> clock = Optional.empty();
+  private boolean narrow;
   private Runnable onDiagnostics = () -> {};
   private Runnable onSettings = () -> {};
 
@@ -59,8 +64,48 @@ final class StatusBar extends HBox {
     onSettings = action;
   }
 
+  /**
+   * In a narrow window, what the menus have too is there only if it has room: the number of remarks
+   * and, before it, the counts of the workspace. The rest is cut and never wider than the window.
+   */
+  void setNarrow(boolean value) {
+    narrow = value;
+    safety.setMinWidth(narrow ? 0 : USE_PREF_SIZE);
+    clock.ifPresent(indicator -> indicator.setNarrow(narrow));
+    requestLayout();
+  }
+
+  @Override
+  protected void layoutChildren() {
+    boolean remarks = !diagnostics.getText().isEmpty();
+    boolean first = !narrow || width(true, remarks) <= getWidth();
+    present(workspace, first);
+    present(diagnostics, remarks && (first || width(false, true) <= getWidth()));
+    super.layoutChildren();
+  }
+
+  /** The width that all would take, with or without what may give way. */
+  private double width(boolean counts, boolean remarks) {
+    double all = snappedLeftInset() + snappedRightInset() - getSpacing();
+    for (Node child : getChildren()) {
+      if (child == workspace ? counts : child == diagnostics ? remarks : child.isManaged()) {
+        all += Math.ceil(child.prefWidth(-1)) + getSpacing();
+      }
+    }
+    return all;
+  }
+
+  private static void present(Node node, boolean there) {
+    if (node.isManaged() != there) {
+      node.setVisible(there);
+      node.setManaged(there);
+    }
+  }
+
   /** Shows the clock that runs, beside the state of the files. */
-  void setClock(Node clock) {
+  void setClock(ClockIndicator clock) {
+    this.clock = Optional.of(clock);
+    clock.setNarrow(narrow);
     getChildren().add(getChildren().indexOf(safety), clock);
   }
 
@@ -109,6 +154,8 @@ final class StatusBar extends HBox {
 
   private static void show(Labeled label, boolean shown, String text) {
     label.setText(shown ? text : "");
+    // It may be cut in a narrow window.
+    label.setTooltip(shown ? new Tooltip(text) : null);
     label.setVisible(shown);
     label.setManaged(shown);
   }

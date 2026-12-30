@@ -25,6 +25,8 @@ import orgami.app.model.TagFilter;
  * @param sidebarOrders the orders of the notes and of the files in the sidebar
  * @param entriesColumn whether a list of entries is beside the calendar
  * @param tags the tags that the lists are filtered by
+ * @param strip the size and place of the window as a strip, if it ever was one; the others are
+ *     those of the wide window
  */
 public record WindowState(
     double width,
@@ -39,7 +41,8 @@ public record WindowState(
     boolean systemEvents,
     SidebarOrders sidebarOrders,
     boolean entriesColumn,
-    TagFilter tags) {
+    TagFilter tags,
+    Optional<StripFrame> strip) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -59,6 +62,38 @@ public record WindowState(
           SidebarOrders.DEFAULT,
           false,
           TagFilter.NONE);
+
+  /** Makes the state of a window that never was a strip. */
+  public WindowState(
+      double width,
+      double height,
+      Optional<Position> position,
+      boolean fullScreen,
+      PaneLayout panes,
+      Set<String> sidebarGroups,
+      Optional<Shown> shown,
+      List<CapturePlace> captured,
+      boolean closedEntries,
+      boolean systemEvents,
+      SidebarOrders sidebarOrders,
+      boolean entriesColumn,
+      TagFilter tags) {
+    this(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        Optional.empty());
+  }
 
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
@@ -101,7 +136,7 @@ public record WindowState(
 
   /**
    * Returns the state for screens that may have changed: a window out of sight is lost, and one
-   * larger than any screen cannot be handled.
+   * larger than any screen cannot be handled. The strip sees to itself; see {@link StripFrame#on}.
    */
   WindowState on(List<Rectangle2D> screens) {
     double widest = screens.stream().mapToDouble(Rectangle2D::getWidth).max().orElse(width);
@@ -119,7 +154,8 @@ public record WindowState(
         systemEvents,
         sidebarOrders,
         entriesColumn,
-        tags);
+        tags,
+        strip);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

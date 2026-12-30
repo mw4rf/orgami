@@ -14,7 +14,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.DiffView;
@@ -44,6 +44,15 @@ public final class BackupSheet extends VBox {
 
     void restore(WriteRequest request, Consumer<Outcome> done);
   }
+
+  /** Under this width a line of a difference would have room for a few characters only. */
+  private static final double SIDE_BY_SIDE = 480;
+
+  /** The least height of the list when it is above the differences. */
+  private static final double ONE_BACKUP = 76;
+
+  /** The height of the list when it is above the differences: two backups and a part of one. */
+  private static final double STACKED_LIST = 150;
 
   private final Messages messages;
   private final WriteBanners words;
@@ -91,10 +100,24 @@ public final class BackupSheet extends VBox {
     list.setCellFactory(_ -> new Cell());
     list.setMinWidth(0);
     diff = new DiffView(messages);
-    HBox.setHgrow(diff, Priority.ALWAYS);
-    HBox both = new HBox(list, diff);
+    GridPane.setHgrow(diff, Priority.ALWAYS);
+    GridPane.setVgrow(diff, Priority.ALWAYS);
+    GridPane both = new GridPane();
+    both.add(list, 0, 0);
+    both.add(diff, 1, 0);
     both.getStyleClass().add("backup-panes");
     both.setMinHeight(0);
+    // In a narrow window, the differences go under the list and not beside it.
+    both.widthProperty()
+        .map(width -> width.doubleValue() > 0 && width.doubleValue() < SIDE_BY_SIDE)
+        .subscribe(stacked -> {
+          GridPane.setConstraints(diff, stacked ? 0 : 1, stacked ? 1 : 0);
+          GridPane.setHgrow(list, stacked ? Priority.ALWAYS : null);
+          GridPane.setVgrow(list, stacked ? Priority.NEVER : Priority.ALWAYS);
+          list.setMinHeight(stacked ? ONE_BACKUP : 0);
+          list.setMaxHeight(stacked ? STACKED_LIST : Double.MAX_VALUE);
+          list.setPrefHeight(stacked ? STACKED_LIST : USE_COMPUTED_SIZE);
+        });
     VBox.setVgrow(both, Priority.ALWAYS);
 
     restore = new Button(messages.text("backups.restore"));

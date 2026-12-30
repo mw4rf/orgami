@@ -7,6 +7,11 @@
     -fx-background-insets: 0, 0 0 1px 0;
 }
 
+.note-header-above {
+    -fx-padding: 8px 12px 0 16px;
+    -fx-background-color: -og-window;
+}
+
 /* A page in the middle of a wide pane has no edge of its own: a band would draw one. */
 .content-pane:column .note-header {
     -fx-background-color: -og-line, -og-surface;

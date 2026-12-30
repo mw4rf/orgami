@@ -17,6 +17,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -47,6 +48,10 @@ import orgami.store.LogValue;
  */
 public final class SearchPage {
   private static final Log LOG = Log.of(SearchPage.class);
+
+  /** In a page that is wider, the count is cut before the line is folded. */
+  private static final double ONE_LINE = 400;
+
   private static final PseudoClass STALE = PseudoClass.getPseudoClass("stale");
 
   private final Messages messages;
@@ -55,7 +60,7 @@ public final class SearchPage {
   private final Label count = new Label();
   private final MenuButton grouping = new MenuButton();
   private final ToggleGroup groups = new ToggleGroup();
-  private final HBox bar;
+  private final GridPane bar;
   private final TextField name = new SpokenField();
   private final Label saveProblem = new Label();
   private final HBox saving;
@@ -95,7 +100,7 @@ public final class SearchPage {
 
     count.setMaxWidth(Double.MAX_VALUE);
     count.setMinWidth(0);
-    HBox.setHgrow(count, Priority.ALWAYS);
+    GridPane.setHgrow(count, Priority.ALWAYS);
     for (NamedGroup choice :
         List.of(
             NamedGroup.NONE,
@@ -115,7 +120,30 @@ public final class SearchPage {
     grouping.setMinWidth(Region.USE_PREF_SIZE);
     Button save = button("search.save", this::startSaving);
     save.disableProperty().bind(savable.not());
-    bar = bar(count, grouping, save);
+    bar = new GridPane();
+    bar.getStyleClass().add("search-bar");
+    bar.setMinWidth(0);
+    bar.getChildren().addAll(count, grouping, save);
+    // A narrow page has no room for all of it in one line.
+    Runnable place =
+        () -> {
+          bar.applyCss();
+          double needed =
+              count.prefWidth(-1)
+                  + bar.getHgap()
+                  + grouping.prefWidth(-1)
+                  + bar.getHgap()
+                  + save.prefWidth(-1)
+                  + bar.snappedLeftInset()
+                  + bar.snappedRightInset();
+          boolean folded = bar.getWidth() > 0 && bar.getWidth() < Math.min(needed, ONE_LINE);
+          GridPane.setConstraints(count, 0, 0);
+          GridPane.setConstraints(save, folded ? 1 : 2, 0);
+          GridPane.setConstraints(grouping, folded ? 0 : 1, folded ? 1 : 0, folded ? 2 : 1, 1);
+        };
+    bar.widthProperty().subscribe(place);
+    grouping.textProperty().subscribe(place);
+    count.textProperty().subscribe(place);
 
     name.setPromptText(messages.text("search.save.name"));
     name.setAccessibleText(messages.text("search.save.name"));

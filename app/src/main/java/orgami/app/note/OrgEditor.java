@@ -14,6 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -101,6 +102,9 @@ public final class OrgEditor {
   private final Label place = new Label();
   private final Label readOnly = new Label();
   private final Label mark = new Label();
+  private final VBox about = new VBox(title, place);
+  private final HBox above = new HBox();
+  private final HBox header = new HBox();
   private final Button save = new Button();
   private final Button close = new Button();
   private final NoteNotice notice = new NoteNotice();
@@ -193,9 +197,22 @@ public final class OrgEditor {
     Label leave = new Label(messages.text("text.leave"));
     leave.getStyleClass().add("text-leave");
     leave.setMinWidth(0);
-    leave.visibleProperty().bind(control.focusedProperty());
-    HBox header = new HBox(new VBox(title, place), space, leave, mark, indicator, save, close);
+    // Nothing depends on it: in a narrow page it is there as a whole or not at all.
+    leave
+        .visibleProperty()
+        .bind(
+            control
+                .focusedProperty()
+                .and(
+                    Bindings.createBooleanBinding(
+                        () -> !above.isVisible() || leave.getWidth() >= leave.prefWidth(-1) - 1,
+                        above.visibleProperty(),
+                        leave.widthProperty())));
+    header.getChildren().addAll(about, space, leave, mark, indicator, save, close);
     header.getStyleClass().add("note-header");
+    above.getStyleClass().add("note-header-above");
+    above.setVisible(false);
+    above.setManaged(false);
     readOnly.getStyleClass().add("file-banner");
     readOnly.setWrapText(true);
     readOnly.setMaxWidth(Double.MAX_VALUE);
@@ -206,7 +223,7 @@ public final class OrgEditor {
     VBox.setVgrow(control, Priority.ALWAYS);
     page.getStyleClass().add("note-page");
     page.getStylesheets().add(stylesheet());
-    page.getChildren().addAll(header, readOnly, notice, control);
+    page.getChildren().addAll(above, header, readOnly, notice, control);
     // Only when the key map had no use for it: in Vim it always has one.
     page.addEventHandler(KeyEvent.KEY_PRESSED, this::closeOnEscape);
   }
@@ -228,6 +245,16 @@ public final class OrgEditor {
 
   public Node node() {
     return page;
+  }
+
+  /** Has the title above the buttons, in a page that has no room for it beside them. */
+  public void setNarrow(boolean narrow) {
+    if (narrow != above.isVisible()) {
+      (narrow ? header : above).getChildren().remove(about);
+      (narrow ? above : header).getChildren().addFirst(about);
+      above.setVisible(narrow);
+      above.setManaged(narrow);
+    }
   }
 
   /** Sets what saves the text, for the button and for the key maps that have a key for it. */

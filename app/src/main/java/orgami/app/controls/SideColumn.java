@@ -1,5 +1,6 @@
 package orgami.app.controls;
 
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.layout.Region;
 
@@ -21,9 +22,16 @@ public final class SideColumn extends Region {
   private static final double INITIAL_MAX = 440;
   private static final double MAIN_WANTED = 480;
 
+  private static final PseudoClass STACKED = PseudoClass.getPseudoClass("stacked");
+
+  /** The part of the height that a column under the rest has. */
+  private static final double STACKED_SHARE = 0.4;
+
   private final Region main;
   private final Region column;
   private final ThreePanes.Divider divider;
+
+  private boolean stacked;
 
   /** What the user has chosen, or 0. */
   private double wanted;
@@ -58,7 +66,20 @@ public final class SideColumn extends Region {
   public void setColumnShown(boolean shown) {
     if (column.isVisible() != shown) {
       column.setVisible(shown);
-      divider.setVisible(shown);
+      divider.setVisible(shown && !stacked);
+      requestLayout();
+    }
+  }
+
+  /**
+   * Has the column under the rest, as wide as it is, for where there is no room beside it. Nothing
+   * can be moved there.
+   */
+  public void setStacked(boolean value) {
+    if (stacked != value) {
+      stacked = value;
+      column.pseudoClassStateChanged(STACKED, stacked);
+      divider.setVisible(column.isVisible() && !stacked);
       requestLayout();
     }
   }
@@ -72,6 +93,12 @@ public final class SideColumn extends Region {
   protected void layoutChildren() {
     if (!column.isVisible()) {
       main.resizeRelocate(0, 0, getWidth(), getHeight());
+      return;
+    }
+    if (stacked) {
+      double under = Math.round(getHeight() * STACKED_SHARE);
+      main.resizeRelocate(0, 0, getWidth(), getHeight() - under);
+      column.resizeRelocate(0, getHeight() - under, getWidth(), under);
       return;
     }
     double most =

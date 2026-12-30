@@ -78,6 +78,9 @@ public final class DayNotePane extends HBox {
   /** Whether the text is that of a note, and not that there is none. */
   private boolean hasLines;
 
+  /** Whether there are links, seen or not. */
+  private boolean periodic;
+
   /**
    * @param open opens the note of a day, and creates it first if there is none
    * @param add asks for a line to add to the note of a day
@@ -127,7 +130,7 @@ public final class DayNotePane extends HBox {
     Pane about = inOneLine ? new HBox(title, text) : new VBox(title, text, links);
     if (inOneLine) {
       about.getStyleClass().add("day-note-line");
-      title.setMinWidth(USE_PREF_SIZE);
+      title.setMinWidth(0);
       text.setMinWidth(0);
     }
     about.setMinWidth(0);
@@ -171,7 +174,7 @@ public final class DayNotePane extends HBox {
     NotePreferences notes = state.preferences().notes();
     boolean daily =
         wanted.day().isPresent() && notes.daily().mode() != NotePreferences.DailyMode.OFF;
-    boolean periodic =
+    periodic =
         wanted.periods().stream()
             .anyMatch(period -> notes.of(period).mode() != NotePreferences.PeriodMode.OFF);
     if (!(state.phase() instanceof Ready)
@@ -274,14 +277,15 @@ public final class DayNotePane extends HBox {
   }
 
   /**
-   * In one line, leaves out what has no room: all links but the first, then the text. A few letters
-   * of a note say nothing, and the button says that there is none.
+   * In one line, leaves out what has no room: all links but the first, then the text, then the
+   * first link too. A few letters of a note say nothing, and the button says that there is none.
    */
   private void fit() {
     if (!inOneLine || day.isEmpty() || getWidth() == 0) {
       return;
     }
     List<Node> others = links.getChildren().stream().skip(1).toList();
+    setShown(links, periodic);
     others.forEach(link -> setShown(link, true));
     setShown(text, open.isManaged());
     applyCss();
@@ -292,6 +296,9 @@ public final class DayNotePane extends HBox {
     double left = getWidth() - (prefWidth(-1) - wanted);
     setShown(
         text, text.isManaged() && left >= (hasLines ? Math.min(wanted, LEAST_TEXT * em) : wanted));
+    // The day is worth more than the note of its week, which the page of the day has too.
+    setShown(
+        links, periodic && (!open.isManaged() || text.isManaged() || getWidth() >= prefWidth(-1)));
   }
 
   private static void setShown(Node node, boolean shown) {

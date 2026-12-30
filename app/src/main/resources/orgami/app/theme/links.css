@@ -176,6 +176,11 @@
     -fx-padding: 0;
 }
 
+.day-agenda:stacked {
+    -fx-border-color: -og-line transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
 .day-note-text {
     -fx-text-fill: -og-text-secondary;
 }

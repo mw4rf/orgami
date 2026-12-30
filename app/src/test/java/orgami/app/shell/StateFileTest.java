@@ -101,6 +101,36 @@ class StateFileTest {
     assertEquals(onFile, open(NEVER).read());
   }
 
+  @Test
+  void theStripIsRememberedApart() throws IOException {
+    save(STATE);
+    assertFalse(Files.readString(file()).contains("[strip]"), "this window never was one");
+
+    StripFrame frame = new StripFrame(-420, 25, 340, 900);
+    WindowState state =
+        new WindowState(
+            STATE.width(),
+            STATE.height(),
+            STATE.position(),
+            STATE.fullScreen(),
+            STATE.panes(),
+            STATE.sidebarGroups(),
+            STATE.shown(),
+            STATE.captured(),
+            STATE.closedEntries(),
+            STATE.systemEvents(),
+            STATE.sidebarOrders(),
+            STATE.entriesColumn(),
+            Optional.of(frame));
+    save(state);
+    assertEquals(state, open(NEVER).read());
+
+    write("[strip]\nx = 10\ny = 20\nwidth = 340\n");
+    assertEquals(Optional.empty(), open(NEVER).read().strip(), "half a frame is none");
+    write("[strip]\nx = 10\ny = 20\nwidth = 9000\nheight = 3\n");
+    assertEquals(Optional.of(new StripFrame(10, 20, 520, 400)), open(NEVER).read().strip());
+  }
+
   private static WindowState showing(Shown shown) {
     return new WindowState(
         STATE.width(),

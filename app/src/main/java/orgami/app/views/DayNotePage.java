@@ -46,6 +46,11 @@ public final class DayNotePage {
     return page;
   }
 
+  /** Has the agenda under the note, where there is no room beside it. */
+  public void setNarrow(boolean narrow) {
+    page.setStacked(narrow);
+  }
+
   /** Puts the note, or why there is none, on the page. */
   public void setText(Node node) {
     if (!text.getChildren().equals(List.of(node))) {

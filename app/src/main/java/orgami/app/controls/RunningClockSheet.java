@@ -12,7 +12,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ClockEnd;
@@ -83,7 +82,7 @@ public final class RunningClockSheet extends VBox {
     time.textProperty().addListener((_, _, _) -> explain());
     stopThen = new Button(messages.text("clock.running.stop-then"));
     stopThen.setOnAction(_ -> stopThen());
-    HBox earlier = new HBox(name, time, stopThen);
+    FlowPane earlier = new FlowPane(name, time, stopThen);
     earlier.getStyleClass().add("earlier-stop");
     remark.getStyleClass().add("clock-remark");
     remark.setWrapText(true);

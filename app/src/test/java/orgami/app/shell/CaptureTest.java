@@ -163,6 +163,11 @@ class CaptureTest {
     }
   }
 
+  /** Further preferences, after those that have no table. */
+  String layout() {
+    return "";
+  }
+
   private void open(String settings) {
     open(settings, 1000, 900);
   }
@@ -170,7 +175,12 @@ class CaptureTest {
   private void open(String settings, double width, double height) {
     // Tables come last: what has no table goes before them.
     files.preferences(
-        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]" + ALL);
+        settings
+            + layout()
+            + "\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]"
+            + ALL);
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =

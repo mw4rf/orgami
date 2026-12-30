@@ -152,10 +152,32 @@
     -fx-border-width: 0 0 1px 0;
 }
 
+/* The line under the header is under its last row. */
+.window-header:first-row {
+    -fx-border-width: 0;
+    -fx-padding: 8px 12px 0 12px;
+    -fx-spacing: 0;
+}
+
+.window-header:first-row > .quiet-button {
+    -fx-padding: 5px;
+}
+
+.window-header:first-row > .view-title {
+    -fx-padding: 0 4px 0 4px;
+}
+
 .header-tools {
     -fx-alignment: center;
     -fx-spacing: 12px;
     -fx-padding: 0 4px 0 0;
+}
+
+.header-tools:own-row {
+    -fx-background-color: -og-window;
+    -fx-padding: 8px 12px 8px 12px;
+    -fx-border-color: transparent transparent -og-line transparent;
+    -fx-border-width: 0 0 1px 0;
 }
 
 .view-title {
@@ -397,6 +419,19 @@
 
 .menu-bar {
     -fx-background-color: -og-window;
+}
+
+/* A strip has all the menus of a window that is twice as wide, with their whole names. */
+.root:narrow .menu-bar {
+    -fx-padding: 0 0 0 10px;
+}
+
+.root:narrow .menu-bar > .container > .menu-button {
+    -fx-padding: 0.2em 0.15em 0.2em 0.15em;
+}
+
+.root:narrow .menu-bar > .container > .menu-button > .label {
+    -fx-font-size: 0.846em;
 }
 
 /* Thin, without arrows, over the content */
@@ -831,7 +866,7 @@
 
 .month-header {
     -fx-alignment: center-left;
-    -fx-padding: 0 0 0 8px;
+    -fx-padding: 0 0 0 10px;
 }
 
 .month-title {
@@ -1098,6 +1133,8 @@
 .search-bar, .filter-line {
     -fx-alignment: center-left;
     -fx-spacing: 8px;
+    -fx-hgap: 8px;
+    -fx-vgap: 2px;
     -fx-padding: 6px 12px 6px 16px;
     -fx-background-color: -og-line, -og-surface;
     -fx-background-insets: 0, 0 0 1px 0;

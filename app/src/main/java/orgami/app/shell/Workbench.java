@@ -509,6 +509,7 @@ public final class Workbench {
     window.setOnFocusContent(this::focusContent);
     new LayoutActions(window, session, messages);
     window.arrangementProperty().addListener((_, before, now) -> arranged(before, now));
+    fitPages(window.arrangementProperty().get());
     month.monthProperty().addListener((_, _, _) -> markMonth());
 
     Commands commands = window.commands();
@@ -726,6 +727,7 @@ public final class Workbench {
 
   private void implementCalendar(Commands commands) {
     String noFolder = messages.text("palette.reason.no-folder");
+    String inStrip = messages.text("palette.reason.strip");
     for (Period.Kind kind : Period.Kind.values()) {
       commands.on(
           command(kind),
@@ -734,7 +736,11 @@ public final class Workbench {
                   showCalendar(kind, place instanceof Day(LocalDate day) ? day : calendar.date())),
           ready,
           noFolder);
+      if (!fitsInStrip(kind)) {
+        commands.refuseWhile(command(kind), window.isStrip(), inStrip);
+      }
     }
+    commands.refuseWhile(CommandId.TOGGLE_ENTRIES_COLUMN, window.isStrip(), inStrip);
     String noPeriod = messages.text("palette.reason.no-period");
     commands.on(CommandId.GO_BACK, () -> step(-1), dated, noPeriod);
     commands.on(CommandId.GO_FORWARD, () -> step(1), dated, noPeriod);
@@ -816,9 +822,10 @@ public final class Workbench {
     }
   }
 
-  /** Whether the column is wanted, by the user or by the layout. */
+  /** Whether the column is wanted, by the user or by the layout, in a window that has room. */
   private boolean wantsColumn() {
-    return columnAlways.get() || window.entriesColumnProperty().get();
+    return window.arrangementProperty().get().frame() != Arrangement.Frame.STRIP
+        && (columnAlways.get() || window.entriesColumnProperty().get());
   }
 
   /** Shows the column, or hides it, where the calendar has it; the year and the list do not. */
@@ -832,10 +839,14 @@ public final class Workbench {
     }
   }
 
-  /** Follows a change of what the layout asks of the window; the page is shown again after it. */
+  /**
+   * The window is arranged in another way. The page is shown again after that, with the rest of the
+   * new preferences.
+   */
   private void arranged(Arrangement before, Arrangement now) {
+    fitPages(now);
     if (!wantsColumn() && column.node().isFocusWithin()) {
-      // Before it is hidden, as when the user hides it.
+      // Before it is hidden, as when the user hides it: the keyboard would be nowhere.
       calendar.requestFocus();
     }
     if (now.opening() == Arrangement.Opening.TODAY_BY_DAY && before.opening() != now.opening()) {
@@ -868,6 +879,28 @@ public final class Workbench {
   private void showCalendar(Period.Kind kind, LocalDate date) {
     calendar.go(kind, date);
     goAndFocus(new Calendar());
+  }
+
+  /** What two pages have side by side is one above the other in a strip. */
+  private void fitPages(Arrangement arrangement) {
+    boolean narrow = arrangement.frame() == Arrangement.Frame.STRIP;
+    dayPage.setNarrow(narrow);
+    notes.editor().setNarrow(narrow);
+  }
+
+  /** A window that is too narrow for several days has the first one that matters: the same date. */
+  private void keepCalendarInFrame() {
+    if (window.arrangementProperty().get().frame() == Arrangement.Frame.STRIP
+        && !fitsInStrip(calendar.kind())) {
+      calendar.go(Period.Kind.DAY, calendar.date());
+    }
+  }
+
+  private static boolean fitsInStrip(Period.Kind kind) {
+    return switch (kind) {
+      case DAY, LIST -> true;
+      case THREE_DAYS, WEEK, MONTH, YEAR -> false;
+    };
   }
 
   /** Whether entries can be dropped on what the calendar shows. */
@@ -2354,6 +2387,7 @@ public final class Workbench {
       }
       case Calendar _ -> {
         lastPage = place;
+        keepCalendarInFrame();
         calendar.show(filter, state, window.closedEntriesProperty().get());
         showColumn();
         followCalendar();

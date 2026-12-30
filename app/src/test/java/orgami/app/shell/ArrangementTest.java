@@ -24,7 +24,8 @@ class ArrangementTest {
             NO_LIMIT,
             Frame.WIDE,
             Opening.REMEMBERED,
-            EntriesColumn.AS_CHOSEN),
+            EntriesColumn.AS_CHOSEN,
+            48),
         Arrangement.of(Layout.PANES, 1));
     assertEquals(
         new Arrangement(
@@ -34,7 +35,8 @@ class ArrangementTest {
             760,
             Frame.WIDE,
             Opening.REMEMBERED,
-            EntriesColumn.AS_CHOSEN),
+            EntriesColumn.AS_CHOSEN,
+            48),
         Arrangement.of(Layout.FOCUS, 1));
     assertEquals(
         new Arrangement(
@@ -44,7 +46,8 @@ class ArrangementTest {
             NO_LIMIT,
             Frame.WIDE,
             Opening.TODAY_BY_DAY,
-            EntriesColumn.ALWAYS),
+            EntriesColumn.ALWAYS,
+            48),
         Arrangement.of(Layout.PLANNER, 1));
     assertEquals(
         new Arrangement(
@@ -54,7 +57,8 @@ class ArrangementTest {
             NO_LIMIT,
             Frame.STRIP,
             Opening.REMEMBERED,
-            EntriesColumn.AS_CHOSEN),
+            EntriesColumn.AS_CHOSEN,
+            0),
         Arrangement.of(Layout.STRIP, 1));
   }
 

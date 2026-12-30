@@ -31,6 +31,9 @@ import orgami.engine.clock.RunningClock;
  * as no clock runs.
  */
 public final class ClockIndicator extends HBox {
+  /** What is left of the title in a narrow window, in the size of the text. */
+  private static final double NARROW_TITLE = 4;
+
   private final Messages messages;
   private final Supplier<LocalDateTime> now;
   private final Consumer<RunningClock> goTo;
@@ -89,6 +92,12 @@ public final class ClockIndicator extends HBox {
   /** The button that stops the clock. */
   public Button stop() {
     return stop;
+  }
+
+  /** Uses the shorter words of a narrow window. */
+  public void setNarrow(boolean narrow) {
+    stop.setText(messages.text(narrow ? "clock.indicator.stop.short" : "command.clock-out"));
+    title.setMinWidth(narrow ? NARROW_TITLE * title.getFont().getSize() : 0);
   }
 
   /**

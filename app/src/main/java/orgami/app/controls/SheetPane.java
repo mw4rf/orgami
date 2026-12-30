@@ -5,6 +5,7 @@ import java.util.Deque;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.value.ChangeListener;
+import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.TraversalDirection;
@@ -19,6 +20,8 @@ import javafx.scene.layout.StackPane;
  * window of its own. Sheets asked for meanwhile wait.
  */
 public final class SheetPane extends StackPane {
+  private static final double MARGIN = 8;
+
   private final Region veil = new Region();
   private final Deque<Node> sheets = new ArrayDeque<>();
   private final ReadOnlyBooleanWrapper open = new ReadOnlyBooleanWrapper(this, "open");
@@ -76,6 +79,8 @@ public final class SheetPane extends StackPane {
 
   private void showFirst() {
     getChildren().remove(1, getChildren().size());
+    // Its edge is seen, however narrow the window is.
+    setMargin(sheets.getFirst(), new Insets(MARGIN));
     getChildren().addAll(veil, sheets.getFirst());
     sheets.getFirst().requestFocus();
   }

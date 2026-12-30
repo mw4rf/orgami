@@ -86,6 +86,9 @@ public final class ThreePanes extends Region {
 
   private final BooleanProperty drawers = new SimpleBooleanProperty(this, "drawers");
 
+  /** What a drawer leaves in sight of the content; 0 if it takes the whole width. */
+  private double drawerRest = PaneLayout.DRAWER_REST;
+
   /** The drawer that is open, or null. */
   private final ReadOnlyObjectWrapper<Side> drawer = new ReadOnlyObjectWrapper<>(this, "drawer");
 
@@ -166,6 +169,16 @@ public final class ThreePanes extends Region {
     content.measure = measure;
     content.pseudoClassStateChanged(COLUMN, Double.isFinite(measure));
     content.requestLayout();
+  }
+
+  /**
+   * Limits the width of a drawer.
+   *
+   * @param rest what it leaves in sight of the content; 0 to have it take the whole width
+   */
+  public void setDrawerRest(double rest) {
+    drawerRest = rest;
+    requestLayout();
   }
 
   /** Has the side panes beside the content, or as drawers over it, closed at first. */
@@ -319,8 +332,9 @@ public final class ThreePanes extends Region {
         lastFocused.put(pane, now);
       }
     }
-    if (drawer.get() == Side.SIDEBAR && isInside(now, content)) {
-      // A command has gone to a page: a place is chosen.
+    boolean hides = drawer.get() != null && drawerRest == 0;
+    if ((drawer.get() == Side.SIDEBAR || hides) && isInside(now, content)) {
+      // A command has gone to a page: a place is chosen, or nothing of the page would be seen.
       closeDrawer();
     }
   }
@@ -407,9 +421,11 @@ public final class ThreePanes extends Region {
 
   private void placeDrawers() {
     double total = getWidth();
-    double left = drawer.get() == Side.SIDEBAR ? Math.round(layout.get().sidebarDrawer(total)) : 0;
+    PaneLayout widths = layout.get();
+    double left =
+        drawer.get() == Side.SIDEBAR ? Math.round(widths.sidebarDrawer(total, drawerRest)) : 0;
     double right =
-        drawer.get() == Side.INSPECTOR ? Math.round(layout.get().inspectorDrawer(total)) : 0;
+        drawer.get() == Side.INSPECTOR ? Math.round(widths.inspectorDrawer(total, drawerRest)) : 0;
     content.resizeRelocate(0, 0, total, getHeight());
     veil.resizeRelocate(0, 0, total, getHeight());
     place(sidebar, sidebarDivider, 0, left, left);
@@ -421,7 +437,8 @@ public final class ThreePanes extends Region {
     pane.setViewOrder(drawers.get() ? -3 : 0);
     divider.setViewOrder(drawers.get() ? -4 : -1);
     pane.setVisible(width > 0);
-    divider.setVisible(width > 0);
+    // One that takes the whole width has no edge to move.
+    divider.setVisible(width > 0 && width < getWidth());
     pane.resizeRelocate(x, 0, width, getHeight());
     divider.resizeRelocate(edge - Math.ceil(GRIP / 2), 0, GRIP, getHeight());
   }
