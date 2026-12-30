@@ -144,7 +144,8 @@ class PlannerWindowTest {
         normal.closedEntries(),
         normal.systemEvents(),
         normal.sidebarOrders(),
-        column);
+        column,
+        normal.tags());
   }
 
   private static WindowState with(WindowState.Shown shown) {

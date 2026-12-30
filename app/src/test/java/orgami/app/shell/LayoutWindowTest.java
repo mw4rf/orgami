@@ -113,7 +113,8 @@ class LayoutWindowTest {
         normal.closedEntries(),
         normal.systemEvents(),
         normal.sidebarOrders(),
-        normal.entriesColumn());
+        normal.entriesColumn(),
+        normal.tags());
   }
 
   /** Adds lines to the section of the interface in the preferences. */
