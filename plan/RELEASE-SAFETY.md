@@ -42,6 +42,7 @@ commit and what they showed:
 | 52778948425 | `c681bf7b` | both | **Linux: the whole check green.** Windows: 15 failed of about 39,700 (9 of M10 in `store`; the lock of DEC-042 never removed, 4; a name refusal, 1; `FILE_IN_USE`, 1). |
 | 52806645943 | `83e64faa` | Windows | The six of the waves are gone: the lock is removed on a real Windows, no `FILE_IN_USE`. Left: 9 of M10 in `store`, 1 of M10 and 1 of the calendar in `app`. |
 | 52815703157 | `9493e65d` | both | Linux: the whole check green, `:store:testIgnoringCase` included. Windows: 7 failed of about 41,800, all in tests that M10 added since the run before (`app` 6, `engine` 1); nothing of the waves fails, `store` 938 without a failure, the change of the letter case of a name included. |
+| 52850830008 | `02594db2` | both, with the image | Version 1.1.0 (M10) and the first commits of M11. Installers made, checked and started headless on both. Everything but `app` green on both (`store` 1,388 on Linux and 1,007 on Windows, `engine` 30,169). `app`, 5,049 tests: 16 failed on Linux and 6 on Windows, all in window tests of M10 and M11 added or changed since the run before (widths with the fonts of these systems, a path shown with the separator of Windows); nothing of the waves fails. |
 
 What the runs do not show: an installation, an upgrade or a removal of a package; the window
 on a lit screen, its look, input methods, screen readers and the tray; a power cut; FAT and
