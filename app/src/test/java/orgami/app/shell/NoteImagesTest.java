@@ -364,8 +364,9 @@ class NoteImagesTest {
         continue;
       }
       String[] place = link[1].split(":");
-      Path expected =
-          current.resolveSibling(lines.get(1).substring("attached: ".length())).normalize();
+      // What follows "::" is no part of the name, and no name at all on Windows.
+      String attached = lines.get(1).substring("attached: ".length()).split("::", 2)[0];
+      Path expected = current.resolveSibling(attached).normalize();
       opened.clear();
       HeadlessFx.run(() -> {
         int line = Integer.parseInt(place[0]) - 1;
@@ -441,6 +442,36 @@ class NoteImagesTest {
     follow(14, 3);
     note.awaitSaid("editor.link.attached.outside", "paper.pdf");
     assertEquals(2, opened.size());
+  }
+
+  /** A name that only some systems have is that of a file that is not there, on all of them. */
+  @Test
+  void aNameThatTheSystemMayNotHaveIsMissing() {
+    String name = "a:b*?<x>|\"y";
+    open(
+        """
+        #+STARTUP: inlineimages
+        * One
+        [[file:NAME.png]]
+        [[attachment:NAME.png]]
+        [[attachment:NAME.pdf]]
+        [[attachment:NAME.org::*There]]
+        [[file:NAME.org::*There]]
+        """
+            .replace("NAME", name));
+
+    awaitTold("Image not found: " + name + ".png", "Image not found: " + name + ".png");
+    follow(4, 3);
+    note.awaitSaid("editor.link.attached.missing", name + ".pdf");
+    follow(5, 3);
+    note.awaitSaid("editor.link.attached.missing", name + ".org");
+    follow(6, 3);
+    HeadlessFx.waitUntil(
+        "a link that leads nowhere",
+        () ->
+            !note.says(note.messages.text("editor.link.failed"))
+                && !note.says(note.messages.text("editor.link.attached.missing", name + ".org")));
+    assertEquals(List.of(), opened);
   }
 
   private void follow(int line, int column) {

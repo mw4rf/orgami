@@ -88,4 +88,25 @@ class FileMentionsTest {
     assertEquals(List.of(), moved("days/2024-02-29.org", "days/2024-03-01.org"));
     assertEquals(List.of(), gone("days/2024-02-29.org"));
   }
+
+  /** U+0000 is in no name of any system; the preferences say it elsewhere. */
+  @Test
+  void aNameThatTheSystemDoesNotHaveIsNoMention() {
+    PreferencesDocument document =
+        PreferencesDocument.of(
+            """
+            [workspace]
+            roots = ["~/a\\u0000", "\\u0000"]
+            [[capture.template]]
+            name = "Task"
+            target = { file = "a\\u0000.org" }
+            [archive]
+            location = "~/a\\u0000.org::"
+            [calendar]
+            ics = ["~/a\\u0000.ics"]
+            """
+                .getBytes(StandardCharsets.UTF_8));
+
+    assertEquals(List.of(), FileMentions.of(document, List.of(ROOT), HOME, ROOT.resolve("b.org")));
+  }
 }

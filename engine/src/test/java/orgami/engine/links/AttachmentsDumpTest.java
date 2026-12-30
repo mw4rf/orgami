@@ -98,9 +98,14 @@ class AttachmentsDumpTest {
         outline.entries().stream()
             .filter(one -> one.line() <= line)
             .reduce((first, second) -> second);
+    // Emacs puts the whole text after the folder; what follows "::" is no part of the name here,
+    // and
+    // no name at all on Windows.
+    int option = link.path().indexOf("::");
+    String name = option < 0 ? link.path() : link.path().substring(0, option);
     return new AttachmentFolder(directory, AttachmentsDump.HOME, Files::isDirectory)
-        .file(seen.path(), entry.map(Holder::of).orElseGet(() -> Holder.of(outline)), link.path())
-        .map(file -> written(seen, file))
+        .file(seen.path(), entry.map(Holder::of).orElseGet(() -> Holder.of(outline)), name)
+        .map(file -> written(seen, file) + link.path().substring(name.length()))
         .orElseThrow();
   }
 
