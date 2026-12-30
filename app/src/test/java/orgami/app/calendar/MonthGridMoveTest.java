@@ -97,7 +97,8 @@ class MonthGridMoveTest extends ShownView<MonthGridView> {
 
   private void open(String text, String settings) {
     file = files.write("a.org", text);
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     session = files.open();
     show(
         () -> {

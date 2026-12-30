@@ -44,6 +44,7 @@ import orgami.app.note.DiscardSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.BackupSheet;
 import orgami.orgcore.edit.LineDiff;
@@ -253,8 +254,7 @@ class NoteSavingTest {
   @Test
   void aTextThatTheLockOfEmacsStopsCanBeWrittenAnywayOnce() throws IOException {
     Files.createDirectories(files.root());
-    Files.createSymbolicLink(
-        files.root().toRealPath().resolve(".#a.org"), Path.of("zoltan@elsewhere.invalid.7:1"));
+    Systems.lock(files.root().resolve("a.org"), "zoltan@elsewhere.invalid.7:1");
     edit("Walk", "emacs.lock_files = \"refuse\"");
     note.replace("long", "short");
     note.run(CommandId.SAVE);

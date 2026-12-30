@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -17,7 +18,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -45,6 +48,9 @@ public final class TestWorkspace implements AutoCloseable {
   /** A session looks for changes when it is asked to, not by itself. */
   private static final ChangeDetector.Timing ON_REQUEST =
       new ChangeDetector.Timing(Duration.ofHours(1), Duration.ofMillis(1), Duration.ofHours(1));
+
+  /** Those of all workspaces that are not closed, for {@link #describeSessions}. */
+  private static final Set<Session> OPEN = ConcurrentHashMap.newKeySet();
 
   private final Path directory;
   private final List<Session> sessions = new ArrayList<>();
@@ -166,10 +172,28 @@ public final class TestWorkspace implements AutoCloseable {
     write(preferencesFile(), text.getBytes(StandardCharsets.UTF_8));
   }
 
+  /** Returns a path written with slashes as the windows show it on this system. */
+  public static String shown(String path) {
+    return path.replace("/", FileSystems.getDefault().getSeparator());
+  }
+
+  /**
+   * Returns a path as a string of the preferences: the backslashes of Windows are escapes there.
+   */
+  public static String quoted(Object path) {
+    return "\"" + escaped(path) + "\"";
+  }
+
+  /** Returns a path as a part of such a string. */
+  public static String escaped(Object path) {
+    return path.toString().replace("\\", "\\\\");
+  }
+
   /** Copies the demonstration file, and its preferences with the folder of this workspace. */
   public TestWorkspace withDemo() {
     write("agenda/demo.org", resource("/demo/demo.org"));
-    preferences(resource("/demo/preferences.toml").replace("[\"~/org\"]", "[\"" + root() + "\"]"));
+    preferences(
+        resource("/demo/preferences.toml").replace("[\"~/org\"]", "[" + quoted(root()) + "]"));
     return this;
   }
 
@@ -207,7 +231,29 @@ public final class TestWorkspace implements AutoCloseable {
                 reminding,
                 globalShortcut));
     sessions.add(session);
+    OPEN.add(session);
     return session;
+  }
+
+  /**
+   * Says how far the open sessions are, what is wrong with their preferences and files, and which
+   * changes were refused. On the JavaFX Application Thread.
+   */
+  static void describeSessions(StringBuilder text) {
+    for (Session session : OPEN) {
+      SessionState state = session.stateProperty().get();
+      text.append("\n  session: ").append(state.phase());
+      state.preferenceProblems().forEach(one -> text.append("\n  preferences: ").append(one));
+      state.problems().forEach(one -> text.append("\n  problem: ").append(one.kind()));
+      session
+          .writer()
+          .incidents()
+          .forEach(one ->
+              text.append("\n  not written: ")
+                  .append(one.operation())
+                  .append(' ')
+                  .append(one.code()));
+    }
   }
 
   /** Starts a session and waits until its files are read. */
@@ -260,6 +306,7 @@ public final class TestWorkspace implements AutoCloseable {
     sessions.forEach(Session::close);
     sessions.forEach(
         session -> session.closed().toCompletableFuture().orTimeout(1, TimeUnit.MINUTES).join());
+    sessions.forEach(OPEN::remove);
     sessions.clear();
   }
 

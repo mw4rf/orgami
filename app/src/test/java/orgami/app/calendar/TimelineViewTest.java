@@ -663,7 +663,7 @@ class TimelineViewTest extends ShownView<TimelineView> {
   @Test
   void theSelectionAndThePlaceStayWhenTheFilesChange(@TempDir Path directory) {
     try (TestWorkspace files = new TestWorkspace(directory)) {
-      files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+      files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
       Path file = files.write("a.org", daily(PERIOD.first(), 121));
       Session session = files.open();
       TimelineModel first = evaluate(HeadlessFx.call(() -> session.stateProperty().get()));

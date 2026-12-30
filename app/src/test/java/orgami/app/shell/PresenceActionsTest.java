@@ -94,7 +94,8 @@ class PresenceActionsTest {
   // --- Support ---------------------------------------------------------------
 
   private void preferences(String ui) {
-    files.preferences("[ui]\n" + ui + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences(
+        "[ui]\n" + ui + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
   }
 
   private void open(String ui) {

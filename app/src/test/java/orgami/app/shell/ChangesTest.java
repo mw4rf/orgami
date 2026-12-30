@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -78,6 +79,7 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.WriteBanners;
 import orgami.app.write.DateEditor;
@@ -165,7 +167,8 @@ class ChangesTest {
       "\n[[view]]\nname = \"All\"\n[[view.block]]\nquery = \"done or not done\"\n";
 
   private void preferences(String settings) {
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]" + ALL);
   }
 
   private void openDemo(double width) {
@@ -971,7 +974,7 @@ class ChangesTest {
         assertEquals(LOCKED + lock, awaitBanner(Banner.Tone.WARNING).text());
         assertEquals(1, fx(() -> window.banners().banners().size()));
       }
-      assertTrue(Files.isSymbolicLink(lock));
+      assertTrue(Files.exists(lock, LinkOption.NOFOLLOW_LINKS));
     } finally {
       root.removeHandler(handler);
     }
@@ -985,8 +988,7 @@ class ChangesTest {
   /** An Emacs of another machine: whether it still runs cannot be known. */
   private Path lock() throws IOException {
     Files.createDirectories(files.root());
-    return Files.createSymbolicLink(
-        files.root().toRealPath().resolve(".#a.org"), Path.of("zoltan@elsewhere.invalid.7:1"));
+    return Systems.lock(files.root().resolve("a.org"), "zoltan@elsewhere.invalid.7:1");
   }
 
   private static Handler recorder(List<String> lines) {

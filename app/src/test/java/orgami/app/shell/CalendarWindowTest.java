@@ -170,7 +170,8 @@ class CalendarWindowTest {
   }
 
   private void settings(String settings) {
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
   }
 
   private void open(String text, String settings) {
@@ -1227,7 +1228,8 @@ class CalendarWindowTest {
             },
             GitSync.Limits.DEFAULT);
     String text = "* Walk\n<2024-02-29 Thu 10:00-12:00>\n";
-    Node chip = openWeek(text, "[git]\nenabled = true\nrepository = \"" + files.root() + "\"");
+    Node chip =
+        openWeek(text, "[git]\nenabled = true\nrepository = " + TestWorkspace.quoted(files.root()));
     try {
       run(CommandId.SYNC);
       HeadlessFx.waitUntil("running", () -> session.syncProperty().get().running().isPresent());
@@ -2485,7 +2487,7 @@ class CalendarWindowTest {
     files.write("a.org", "* Walk\n<2024-02-29 Thu 10:00-11:00>\n");
     files.preferences(
         Files.readString(Path.of("..", "fixtures" + resource))
-            .replace("\"" + folder + "\"", "\"" + files.root() + "\""));
+            .replace("\"" + folder + "\"", TestWorkspace.quoted(files.root())));
     show(Language.ENGLISH, WindowState.DEFAULT);
     awaitReady();
     HeadlessFx.waitUntil("calendar", () -> selectedHeaderButton().equals(button));

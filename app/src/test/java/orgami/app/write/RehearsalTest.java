@@ -54,7 +54,8 @@ class RehearsalTest {
   }
 
   private void preferences(String settings) {
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n" + settings);
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + settings);
   }
 
   private static <T> T ask(Consumer<Consumer<T>> question) {

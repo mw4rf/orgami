@@ -134,7 +134,8 @@ class DatesTest {
   }
 
   private void show(String settings) {
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]" + ALL);
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =

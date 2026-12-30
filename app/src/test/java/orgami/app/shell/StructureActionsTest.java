@@ -65,6 +65,7 @@ import orgami.app.write.Outcome;
 import orgami.app.write.PairOutcome;
 import orgami.app.write.PartsOutcome;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.Archiving;
 import orgami.engine.operations.DeleteSubtree;
 import orgami.engine.operations.Demote;
@@ -147,8 +148,8 @@ class StructureActionsTest {
   /** The text of a case, with the paths of this test where the case has its own. */
   private String archived(String name) {
     return text(name)
-        .replace("/home/oracle/oracle/input.org", at.file.toString())
-        .replace("~/oracle/input.org", at.file.toString())
+        .replace("/home/oracle/oracle/input.org", WrittenPath.of(at.file))
+        .replace("~/oracle/input.org", WrittenPath.of(at.file))
         .replace(":ARCHIVE_CATEGORY: input", ":ARCHIVE_CATEGORY: a");
   }
 
@@ -448,7 +449,8 @@ class StructureActionsTest {
     awaitFile(
         archive,
         archived("archive-existing-file/expected/input.org_archive")
-            .replace("from file " + at.file, "from file /home/oracle/oracle/input.org"));
+            .replace(
+                "from file " + WrittenPath.of(at.file), "from file /home/oracle/oracle/input.org"));
     at.awaitFile(text("archive-existing-file/expected.org"));
     awaitSelected("B");
     at.run(CommandId.UNDO);
@@ -774,11 +776,15 @@ class StructureActionsTest {
             "a.org › B",
             "odd.org › One",
             "odd.org › One › Two",
-            "work/plan.org › Été",
-            "work/plan.org › Été › Jours"),
+            TestWorkspace.shown("work/plan.org › Été"),
+            TestWorkspace.shown("work/plan.org › Été › Jours")),
         fx(sheet::shown));
     HeadlessFx.run(() -> sheet.field().setText("ETE plan"));
-    assertEquals(List.of("work/plan.org › Été", "work/plan.org › Été › Jours"), fx(sheet::shown));
+    assertEquals(
+        List.of(
+            TestWorkspace.shown("work/plan.org › Été"),
+            TestWorkspace.shown("work/plan.org › Été › Jours")),
+        fx(sheet::shown));
     HeadlessFx.type(KeyCode.DOWN, KeyCode.ENTER);
     HeadlessFx.waitUntil(
         "moved",
@@ -792,7 +798,7 @@ class StructureActionsTest {
     at.select("Other");
     at.run(CommandId.REFILE);
     RefileSheet again = awaitSheet(RefileSheet.class);
-    assertEquals("work/plan.org › Été › Jours", fx(again::shown).getFirst());
+    assertEquals(TestWorkspace.shown("work/plan.org › Été › Jours"), fx(again::shown).getFirst());
     assertEquals(6, fx(again::shown).size());
     HeadlessFx.run(() -> again.field().setText("nowhere"));
     assertEquals(List.of(), fx(again::shown));
@@ -1092,7 +1098,13 @@ class StructureActionsTest {
                     ? new WritePolicy.Answer.Refuse(
                         new WritePolicy.Reason("emacs.locked", "/x/.#a.org"))
                     : new WritePolicy.Answer.Allow();
-    open(THREE, "[workspace]\nroots = [\"" + files.root() + "\", \"" + other.getParent() + "\"]\n");
+    open(
+        THREE,
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + ", "
+            + TestWorkspace.quoted(other.getParent())
+            + "]\n");
     selectAll("Walk", "C");
     at.run(CommandId.DELETE_ENTRY);
     awaitSheet(ConfirmSheet.class);
@@ -1102,7 +1114,9 @@ class StructureActionsTest {
     assertTrue(
         banner
             .text()
-            .startsWith("Done: " + folder + "/a.org. Not done, or not entirely: other/a.org.\n"),
+            .startsWith(
+                TestWorkspace.shown(
+                    "Done: " + folder + "/a.org. Not done, or not entirely: other/a.org.\n")),
         banner.text());
     assertEquals("“Walk and 1 other”: deletion of an entry", banner.about());
     HeadlessFx.run(() -> {
@@ -1229,7 +1243,7 @@ class StructureActionsTest {
   void theCommandsFollowThePreferences(String resource, String folder) throws IOException {
     String sample =
         Files.readString(Path.of("..", "fixtures" + resource))
-            .replace("\"" + folder + "\"", "\"" + files.root() + "\"");
+            .replace("\"" + folder + "\"", TestWorkspace.quoted(files.root()));
     String input = "* A\n\n* Walk\nText.\n** Child\n\n* B\n** B1\n";
     String heading = "* Plan\n** One\n";
     String old = "* Old\n";
@@ -1656,16 +1670,16 @@ class StructureActionsTest {
     open(
         THREE,
         WORKSPACE_TARGETS
-            + "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = \""
-            + files.root()
-            + "\"\n");
+            + "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = "
+            + TestWorkspace.quoted(files.root())
+            + "\n");
     files.write("other.org", "* Other\n");
     repositories.hook(
         "pre-commit",
         "touch '"
-            + directory.resolve("held")
+            + WrittenPath.of(directory.resolve("held"))
             + "'\ni=0\nwhile [ ! -e '"
-            + directory.resolve("go")
+            + WrittenPath.of(directory.resolve("go"))
             + "' ] && [ $i -lt 900 ]; do sleep 0.05; i=$((i+1)); done");
     at.select("Walk");
     HeadlessFx.run(at.window.commands().get(CommandId.SYNC)::run);

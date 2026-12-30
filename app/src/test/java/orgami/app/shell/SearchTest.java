@@ -80,7 +80,8 @@ class SearchTest {
         * TODO Call the plumber
         DEADLINE: <2026-12-01 Tue>
         """);
-    files.preferences("# mine\n[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences(
+        "# mine\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
   }
 
   @AfterEach
@@ -404,9 +405,9 @@ class SearchTest {
         "sidebar",
         () -> workbench.sidebar().rows().stream().anyMatch(row -> row.label().equals("Shopping")));
     assertEquals(
-        "# mine\n[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n"
+        "# mine\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n"
             + """
 
             [[view]]

@@ -170,11 +170,11 @@ class SystemEventsTest {
   private void preferences(String settings) {
     files.preferences(
         settings
-            + "\n[ical]\nenabled = true\noutput = \""
-            + files.root().resolve("orgami.ics")
-            + "\"\ninclude = \"done or not done\"\n[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n");
+            + "\n[ical]\nenabled = true\noutput = "
+            + TestWorkspace.quoted(files.root().resolve("orgami.ics"))
+            + "\ninclude = \"done or not done\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
   }
 
   private void open(String settings, Language language, WindowState state) {

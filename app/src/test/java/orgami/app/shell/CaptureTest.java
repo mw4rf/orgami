@@ -57,6 +57,7 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CaptureSheet;
 import orgami.engine.operations.NewEntry.PlannedDate;
@@ -165,7 +166,8 @@ class CaptureTest {
 
   private void open(String settings, double width, double height) {
     // Tables come last: what has no table goes before them.
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]" + ALL);
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =
@@ -244,7 +246,8 @@ class CaptureTest {
     return HeadlessFx.call(() -> sheet().problem());
   }
 
-  private void choosePlace(String typed, String name) {
+  private void choosePlace(String typed, String written) {
+    String name = TestWorkspace.shown(written);
     PlaceChooser chooser = sheet().chooser();
     HeadlessFx.run(chooser.button()::fire);
     HeadlessFx.run(() -> chooser.field().setText(typed));
@@ -657,6 +660,7 @@ class CaptureTest {
   /** The folder above cannot be flushed: an entry that is said to be written might be lost. */
   @Test
   void noFileIsMadeInAFolderThatTheDiskMayNotKeep() throws IOException {
+    Systems.needPosix("no directory that takes a file and cannot be flushed");
     files.write("a.org", "* A\n");
     Path above = Files.createDirectories(files.root().resolve("my/notes")).getParent();
     open("notes.roots = [\"my/notes\"]");
@@ -677,7 +681,7 @@ class CaptureTest {
                   .anyMatch(label ->
                       label instanceof javafx.scene.control.Label one
                           && messages
-                              .text("capture.folder.not-kept", "my/notes")
+                              .text("capture.folder.not-kept", TestWorkspace.shown("my/notes"))
                               .equals(one.getText())));
     } finally {
       Files.setPosixFilePermissions(above, before);
@@ -934,7 +938,8 @@ class CaptureTest {
     String written = text(files.data().resolve("state.toml"));
     assertFalse(written.contains("hidden"));
     assertEquals(
-        List.of("\"" + file + "\"", "\"" + file + "\\nPlan\""),
+        List.of(
+            TestWorkspace.quoted(file), TestWorkspace.quoted(file + "\nPlan").replace("\n", "\\n")),
         written
             .lines()
             .filter(line -> line.contains("a.org"))

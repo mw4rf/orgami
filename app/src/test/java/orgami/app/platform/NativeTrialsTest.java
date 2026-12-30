@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.platform.NativeTrials.Verdict;
+import orgami.app.testing.Systems;
 
 /** A trial that is not closed stands for a process that ended without a word. */
 class NativeTrialsTest {
@@ -25,8 +26,8 @@ class NativeTrialsTest {
   @TempDir private Path directory;
 
   @AfterEach
-  void open() throws IOException {
-    permit("rwx------");
+  void open() {
+    assertTrue(directory.toFile().setWritable(true));
   }
 
   private void permit(String permissions) throws IOException {
@@ -157,6 +158,7 @@ class NativeTrialsTest {
 
   @Test
   void withoutARecordThereIsNoTrial() throws IOException {
+    Systems.needPosix("no effect of the attribute \"read-only\" on what a directory takes");
     permit("r-x------");
     assertEquals(Verdict.NOT_RECORDED, begin());
     assertTrue(Files.notExists(file()));
@@ -164,6 +166,7 @@ class NativeTrialsTest {
 
   @Test
   void aRecordThatCannotBeTakenBackStays() throws IOException {
+    Systems.needPosix("no effect of the attribute \"read-only\" on what a directory takes");
     NativeTrials trials = trials("1.0.0");
     begin(trials, PART, false);
     permit("r-x------");

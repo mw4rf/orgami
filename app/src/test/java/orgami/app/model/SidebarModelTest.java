@@ -111,7 +111,7 @@ class SidebarModelTest {
   @Test
   void withTheDefaultPreferencesOnlyTheBuiltInViewsAppear() {
     files.write("a.org", "* TODO A\n");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     SessionState state = state();
 
     assertEquals(
@@ -153,7 +153,7 @@ class SidebarModelTest {
   @Test
   void anAccentDoesNotChangeTheOrder() {
     files.write("a.org", "* A :visio:Zone:écrit:dossier:\n");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     assertEquals(
         List.of("dossier", "écrit", "visio", "Zone"),
         labels(section(SidebarModel.of(state(), messages), Section.TAGS)));
@@ -182,7 +182,12 @@ class SidebarModelTest {
   void aFolderThatIsMissingIsInTheTree() {
     files.write("a.org", "* A\n");
     Path missing = directory.resolve("missing");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\", \"" + missing + "\"]\n");
+    files.preferences(
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + ", "
+            + TestWorkspace.quoted(missing)
+            + "]\n");
     SidebarItem tree = section(SidebarModel.of(state(), messages), Section.FILES);
 
     assertEquals(new SidebarItem.BadFolder(missing), tree.children().getFirst().key());

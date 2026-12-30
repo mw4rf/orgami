@@ -8,12 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,6 +40,7 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
 import orgami.engine.phrase.Phrase;
@@ -83,7 +84,7 @@ class SessionTest {
   @Test
   void theThreadOfAClosedSessionEnds() {
     files.write("a.org", "* A\n");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     Set<Thread> before = sessionThreads();
     files.open();
     Set<Thread> own = sessionThreads();
@@ -344,7 +345,7 @@ class SessionTest {
         enabled = true
         output = "FOLDER/own.ics"
         """
-            .replace("ROOT", files.root().toString())
+            .replace("ROOT", TestWorkspace.escaped(files.root()))
             .replace("FOLDER", folder));
     return files.open();
   }
@@ -390,7 +391,7 @@ class SessionTest {
     });
 
     // Once the preferences are written with another one, nothing is said any more.
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     session.refresh();
     TestWorkspace.await(session, state -> state.preferenceProblems().isEmpty());
   }
@@ -399,9 +400,9 @@ class SessionTest {
     files.preferences(
         "[ui]\nuser_stylesheet = \""
             + name
-            + "\"\n[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n");
+            + "\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
     return files.open();
   }
 
@@ -530,7 +531,8 @@ class SessionTest {
   @Test
   void theFolderOfTheCommandLineLeavesThePreferencesAlone() throws IOException {
     files.write("a.org", "* A\n");
-    files.preferences("[workspace]\nroots = [\"/nowhere\"]\n");
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(directory.resolve("nowhere")) + "]\n");
     byte[] before = Files.readAllBytes(files.preferencesFile());
     Session session = files.session(Optional.of(files.root()));
     session.start();
@@ -580,19 +582,19 @@ class SessionTest {
   void aMissingAndAnUnreadableFolderAreExplained() throws IOException {
     Path closed = files.write("closed/a.org", "* A\n").getParent();
     Path missing = directory.resolve("missing");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\", \"" + missing + "\"]\n");
-    Set<java.nio.file.attribute.PosixFilePermission> permissions =
-        Files.getPosixFilePermissions(closed);
-    Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"));
-    try {
+    files.preferences(
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + ", "
+            + TestWorkspace.quoted(missing)
+            + "]\n");
+    try (Closeable _ = Systems.closed(closed)) {
       SessionState state = start();
 
       assertInstanceOf(Ready.class, state.phase());
       assertEquals(
           Set.of(ScanProblem.Kind.UNREADABLE, ScanProblem.Kind.MISSING_ROOT),
           Set.copyOf(state.content().problems().stream().map(ScanProblem::kind).toList()));
-    } finally {
-      Files.setPosixFilePermissions(closed, permissions);
     }
   }
 
@@ -602,7 +604,10 @@ class SessionTest {
     files.write(files.root().resolve("latin.org"), new byte[] {'*', ' ', (byte) 0xe9, '\n'});
     files.write("large.org", "* Large\n" + "text\n".repeat(400));
     files.write("old.org_archive", "* Old\n");
-    files.preferences("[workspace]\nmax_file_size_kb = 1\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences(
+        "[workspace]\nmax_file_size_kb = 1\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
 
     WorkspaceContent content = start().content();
 
@@ -638,7 +643,7 @@ class SessionTest {
         paths = ["notes/**"]
         agenda = false
         """
-            .formatted(files.root()));
+            .formatted(TestWorkspace.escaped(files.root())));
 
     WorkspaceContent content = start().content();
 
@@ -718,7 +723,7 @@ class SessionTest {
     for (int i = 0; i < 20; i++) {
       files.write("f" + i + ".org", "* A\n");
     }
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     Session session = files.session(Optional.empty());
     List<Loading> progress = new ArrayList<>();
     HeadlessFx.run(() ->

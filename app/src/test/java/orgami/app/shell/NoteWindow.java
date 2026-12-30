@@ -109,7 +109,7 @@ final class NoteWindow implements AutoCloseable {
   }
 
   private static Path written(TestWorkspace files, byte[] text, String settings) {
-    String folder = "\n[workspace]\nroots = [\"" + files.root() + "\"]";
+    String folder = "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]";
     files.preferences(settings + (settings.contains("[workspace]") ? "" : folder) + ALL);
     return files.write(files.root().resolve("a.org"), text);
   }
@@ -318,18 +318,7 @@ final class NoteWindow implements AutoCloseable {
   }
 
   void awaitFile(String expected) {
-    try {
-      HeadlessFx.waitUntil("file", () -> files.read(file).equals(expected));
-    } catch (AssertionError e) {
-      // What the window says may tell why.
-      boolean asked = fx(() -> window.sheets().openProperty().get());
-      throw new AssertionError(
-          e.getMessage()
-              + (asked ? ", a sheet is open" : "")
-              + ", banners: "
-              + banners().stream().map(banner -> banner.tone() + " " + banner.title()).toList(),
-          e);
-    }
+    HeadlessFx.waitUntil("file", () -> files.read(file).equals(expected));
     assertFile(expected);
   }
 

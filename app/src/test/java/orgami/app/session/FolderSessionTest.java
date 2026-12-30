@@ -19,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.store.WorkspaceFolder;
 
@@ -42,7 +43,8 @@ class FolderSessionTest {
   }
 
   private Session open(String settings) {
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n" + settings);
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + settings);
     return files.open();
   }
 
@@ -159,9 +161,13 @@ class FolderSessionTest {
   void noFolderIsMadeAmongTheFilesOfOrgami(String name) throws IOException {
     Path root = files.root().getParent();
     Path data = files.preferencesFile().getParent();
-    Files.createSymbolicLink(root.resolve("link"), data);
+    Systems.link(root.resolve("link"), data);
     files.preferences(
-        "[workspace]\nroots = [\"" + root + "\"]\n[notes]\nroots = [\"" + name + "\"]\n");
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(root)
+            + "]\n[notes]\nroots = [\""
+            + name
+            + "\"]\n");
     Session session = files.open();
 
     assertEquals(

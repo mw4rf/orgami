@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
+import orgami.app.testing.TestWorkspace;
 import orgami.app.write.Outcome;
 import orgami.engine.write.OperationRequests;
 import orgami.store.Assessment;
@@ -74,7 +75,7 @@ class WriteBannersTest {
                 new WritePolicy.Reason(EmacsPolicy.AUTO_SAVED, "/x/#a.org#")));
     List<String> lines = banners(language).text(refusal).lines().toList();
     assertEquals(2, lines.size());
-    for (String part : List.of("ann", "here", "/x/.#a.org")) {
+    for (String part : List.of("ann", "here", TestWorkspace.shown("/x/.#a.org"))) {
       assertTrue(lines.getFirst().contains(part), part);
     }
     assertTrue(lines.getLast().contains("/x/#a.org#"));

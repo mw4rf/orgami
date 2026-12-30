@@ -66,7 +66,8 @@ class PartsTest {
 
   private void open(String settings, Map<String, String> texts) {
     texts.forEach(files::write);
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n" + settings);
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + settings);
     session = files.open();
     writer = session.writer();
     HeadlessFx.run(() -> {

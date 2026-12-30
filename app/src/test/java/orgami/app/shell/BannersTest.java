@@ -4,9 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +40,7 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.write.Concern;
 import orgami.engine.preferences.InterfacePreferences;
@@ -76,11 +75,11 @@ class BannersTest {
 
   private void open() {
     files.preferences(
-        "[workspace]\nroots = [\""
-            + work.getParent()
-            + "\", \""
-            + home.getParent()
-            + "\"]\n[[view]]\nname = \"All\"\n[[view.block]]\nquery = \"done or not done\"\n");
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(work.getParent())
+            + ", "
+            + TestWorkspace.quoted(home.getParent())
+            + "]\n[[view]]\nname = \"All\"\n[[view.block]]\nquery = \"done or not done\"\n");
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =
@@ -389,7 +388,7 @@ class BannersTest {
   @Test
   void twoFilesOfOneNameHaveABannerEach() throws Exception {
     for (Path file : List.of(work, home)) {
-      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--r--r--"));
+      Systems.protect(file, true);
     }
     open();
     openList();
@@ -397,20 +396,28 @@ class BannersTest {
     HeadlessFx.waitUntil("refusal", () -> window.banners().banners().size() == 1);
     markDone("At home");
     HeadlessFx.waitUntil("both", () -> window.banners().banners().size() == 2);
-    assertEquals(List.of("home/a.org was not changed", "work/a.org was not changed"), shown());
+    assertEquals(
+        List.of(
+            TestWorkspace.shown("home/a.org was not changed"),
+            TestWorkspace.shown("work/a.org was not changed")),
+        shown());
 
     // The same again says nothing new; good news of one file is none of the other.
     markDone("At work");
     HeadlessFx.waitUntil(
         "again", () -> window.banners().banners().getFirst().title().startsWith("work"));
-    assertEquals(List.of("work/a.org was not changed", "home/a.org was not changed"), shown());
-    Files.setPosixFilePermissions(work, PosixFilePermissions.fromString("rw-r--r--"));
+    assertEquals(
+        List.of(
+            TestWorkspace.shown("work/a.org was not changed"),
+            TestWorkspace.shown("home/a.org was not changed")),
+        shown());
+    Systems.protect(work, false);
     session.refresh();
     TestWorkspace.await(
         session, state -> state.content().files().get(work).readOnlyReasons().isEmpty());
     markDone("At work");
     HeadlessFx.waitUntil("written", () -> window.banners().banners().size() == 1);
-    assertEquals(List.of("home/a.org was not changed"), shown());
+    assertEquals(List.of(TestWorkspace.shown("home/a.org was not changed")), shown());
   }
 
   @Test

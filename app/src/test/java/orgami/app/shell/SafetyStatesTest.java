@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Clock;
@@ -20,7 +21,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -64,6 +64,7 @@ import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.BackupSheet;
 import orgami.app.views.OutlinePage;
@@ -106,7 +107,8 @@ class SafetyStatesTest {
   /** Opens the window on a file, with a view that lists all of its entries. */
   private void open(String text, String settings) {
     file = files.write("a.org", text);
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + ALL);
     show();
   }
 
@@ -208,7 +210,7 @@ class SafetyStatesTest {
         "%s",
         ]
         """
-            .formatted(first, other));
+            .formatted(TestWorkspace.escaped(first), TestWorkspace.escaped(other)));
     open("* A\n", "");
     HeadlessFx.waitUntil("banner", () -> !window.banners().banners().isEmpty());
 
@@ -310,14 +312,14 @@ class SafetyStatesTest {
         """);
     files.write(files.root().resolve("bad.org"), new byte[] {'*', ' ', (byte) 0xff, '\n'});
     files.write(files.root().resolve("locked/b.org"), "* B\n".getBytes(StandardCharsets.UTF_8));
-    Files.setPosixFilePermissions(files.root().resolve("locked/b.org"), Set.of());
+    Systems.closed(files.root().resolve("locked/b.org"));
     files.globalShortcut = false;
     files.preferences(
-        "[strange]\nkey = 1\n[ui]\nglobal_capture_shortcut = \"Ctrl-Alt-N\"\n[workspace]\nroots = [\""
-            + files.root()
-            + "\", \""
-            + directory.resolve("nowhere")
-            + "\"]\n[[property]]\nkey = \"PRICE\"\ntype = \"decimal\"\n"
+        "[strange]\nkey = 1\n[ui]\nglobal_capture_shortcut = \"Ctrl-Alt-N\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + ", "
+            + TestWorkspace.quoted(directory.resolve("nowhere"))
+            + "]\n[[property]]\nkey = \"PRICE\"\ntype = \"decimal\"\n"
             + ALL);
     show();
   }
@@ -403,11 +405,11 @@ class SafetyStatesTest {
     files.globalShortcut = false;
     files.write("a.org", "* A\n");
     files.preferences(
-        "[ui]\nglobal_capture_shortcut = \"Ctrl-Alt-N\"\n[workspace]\nroots = [\""
-            + files.root()
-            + "\", \""
-            + missing
-            + "\"]\n"
+        "[ui]\nglobal_capture_shortcut = \"Ctrl-Alt-N\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + ", "
+            + TestWorkspace.quoted(missing)
+            + "]\n"
             + ALL);
     show();
     awaitText(messages.text("problems.title"));
@@ -453,7 +455,8 @@ class SafetyStatesTest {
   // --- Changes ---------------------------------------------------------------
 
   private void preferences(String settings) {
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + ALL);
   }
 
   /** Follows new preferences: they are of the next change. */
@@ -811,8 +814,7 @@ class SafetyStatesTest {
   @Test
   void aRestorationHeedsTheLockOfEmacs() throws IOException {
     BackupSheet sheet = openBackups("emacs.lock_files = \"refuse\"");
-    Path lock = files.root().toRealPath().resolve(".#a.org");
-    Files.createSymbolicLink(lock, Path.of("ann@elsewhere.invalid.7:1"));
+    Path lock = Systems.lock(file, "ann@elsewhere.invalid.7:1");
     chooseOldest(sheet);
     assertTrue(fx(() -> texts().anyMatch(text -> text.contains(".#a.org"))));
     press("backups.restore");
@@ -823,7 +825,7 @@ class SafetyStatesTest {
     awaitNo(BackupSheet.class);
     // Written, with a remark.
     HeadlessFx.waitUntil("remark", () -> window.banners().banners().size() == 1);
-    assertTrue(Files.isSymbolicLink(lock));
+    assertTrue(Files.exists(lock, LinkOption.NOFOLLOW_LINKS));
   }
 
   @Test

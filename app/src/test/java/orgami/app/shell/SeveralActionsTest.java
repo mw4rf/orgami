@@ -953,7 +953,7 @@ class SeveralActionsTest {
   void theBytesFollowThePreferences(String resource, String folder) throws IOException {
     String sample =
         Files.readString(Path.of("..", "fixtures" + resource))
-            .replace("\"" + folder + "\"", "\"" + files.root() + "\"")
+            .replace("\"" + folder + "\"", TestWorkspace.quoted(files.root()))
             // IdentifiersTest has the writes after these.
             .replace("ensure = \"file\"", "ensure = \"never\"");
     String a = "* A1\n** A2 :one:\nText.\n* A3\n";

@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -23,7 +24,9 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -64,6 +67,16 @@ import orgami.app.platform.DataDirectory;
 public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
   // Sixty seconds: with many builds on the machine an action that takes 50 ms waited over 10 s.
   private static final Duration TIMEOUT = Duration.ofSeconds(60);
+
+  /** What a wait may last once {@link #LONG_WAITS} of a run were in vain. */
+  private static final Duration SHORT_TIMEOUT = Duration.ofSeconds(15);
+
+  /**
+   * Where something is wrong everywhere, as on a new system, the run must still come to its end.
+   */
+  private static final int LONG_WAITS = 10;
+
+  private static final AtomicInteger IN_VAIN = new AtomicInteger();
   private static final Duration START_TIMEOUT = Duration.ofSeconds(60);
   private static final String HEADLESS_GLASS = "com.sun.glass.ui.headless.";
 
@@ -164,10 +177,15 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
 
   /** Does the same for what may take longer on a busy machine. */
   public static void waitUntil(String description, Duration timeout, BooleanSupplier condition) {
+    // The longer ones are for another JVM, which may need that.
+    boolean shorter = IN_VAIN.get() >= LONG_WAITS && timeout.compareTo(TIMEOUT) <= 0;
+    Duration limit = shorter && timeout.compareTo(SHORT_TIMEOUT) > 0 ? SHORT_TIMEOUT : timeout;
     long start = System.nanoTime();
     while (!call(condition::getAsBoolean)) {
-      if (System.nanoTime() - start > timeout.toNanos()) {
-        throw new AssertionError("Not true after " + timeout + ": " + description);
+      if (System.nanoTime() - start > limit.toNanos()) {
+        IN_VAIN.incrementAndGet();
+        throw new AssertionError(
+            "Not true after " + limit + ": " + description + call(HeadlessFx::circumstances));
       }
       try {
         Thread.sleep(10);
@@ -175,6 +193,34 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
         throw interrupted(e);
       }
     }
+  }
+
+  /** What the application says of itself, which may tell why something does not come. */
+  private static String circumstances() {
+    StringBuilder text = new StringBuilder();
+    TestWorkspace.describeSessions(text);
+    for (Window window : Window.getWindows()) {
+      if (window.getScene() == null) {
+        continue;
+      }
+      Parent root = window.getScene().getRoot();
+      if (root.lookup(".sheet") != null) {
+        text.append("\n  a sheet is open");
+      }
+      for (Node banner : root.lookupAll(".banner")) {
+        text.append("\n  banner:");
+        // Not what a title or a line of a file may be in.
+        banner.lookupAll(".label").stream()
+            .filter(label ->
+                label.getStyleClass().contains("banner-title")
+                    || label.getStyleClass().contains("banner-text"))
+            .filter(Labeled.class::isInstance)
+            .map(label -> ((Labeled) label).getText())
+            .filter(words -> words != null && !words.isEmpty())
+            .forEach(words -> text.append(' ').append(words));
+      }
+    }
+    return text.toString();
   }
 
   /**

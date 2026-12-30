@@ -18,6 +18,7 @@ import orgami.app.note.DiscardSheet;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.sync.GitSync;
 
 /** The text of the editor while the real git works on its file, and after it. */
@@ -46,16 +47,16 @@ class NoteSyncTest {
         new NoteWindow(
             files,
             FILE,
-            "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = \""
-                + files.root()
-                + "\"\n");
+            "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = "
+                + TestWorkspace.quoted(files.root())
+                + "\n");
     files.write("other.org", "* Other\n");
     repositories.hook(
         "pre-commit",
         "touch '"
-            + directory.resolve("held")
+            + WrittenPath.of(directory.resolve("held"))
             + "'\ni=0\nwhile [ ! -e '"
-            + directory.resolve("go")
+            + WrittenPath.of(directory.resolve("go"))
             + "' ] && [ $i -lt 900 ]; do sleep 0.05; i=$((i+1)); done");
     note.edit("Walk");
     note.replace("long", "short");

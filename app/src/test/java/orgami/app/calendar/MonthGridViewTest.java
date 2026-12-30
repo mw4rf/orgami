@@ -574,7 +574,7 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
   @Test
   void theSelectionStaysWhenTheFilesChange(@TempDir Path directory) {
     try (TestWorkspace files = new TestWorkspace(directory)) {
-      files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+      files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
       Path file = files.write("a.org", entry("a", MONDAY, "09:00") + entry("b", MONDAY, "11:00"));
       Session session = files.open();
       MonthGridModel first = evaluate(HeadlessFx.call(() -> session.stateProperty().get()));

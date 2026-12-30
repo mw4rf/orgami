@@ -588,7 +588,7 @@ class PreferencesWindowTest {
   @Test
   void theKeywordsOfOrgStayWhenOthersAreAdded() {
     files.write("a.org", "* TODO A\n");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     show();
     pane(Panes.KEYWORDS);
     ItemList list = HeadlessFx.call(() -> window.list(SEQUENCES));

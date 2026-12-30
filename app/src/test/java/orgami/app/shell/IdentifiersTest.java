@@ -64,7 +64,7 @@ class IdentifiersTest {
   /** The preferences of a sample, with a value for {@code ids.ensure}. */
   private String sample(String resource, String folder, String ensure) throws IOException {
     return Files.readString(Path.of("..", "fixtures" + resource))
-        .replace("\"" + folder + "\"", "\"" + files.root() + "\"")
+        .replace("\"" + folder + "\"", TestWorkspace.quoted(files.root()))
         .replaceFirst("(?m)^ensure = .*$", "ensure = \"" + ensure + "\"");
   }
 

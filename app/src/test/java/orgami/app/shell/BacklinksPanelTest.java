@@ -116,14 +116,14 @@ class BacklinksPanelTest {
 
     List<LinkedFrom.Row> rows = ofEntry().shown().rows();
     assertEquals("North path", rows.get(0).name());
-    assertEquals("sub/walks.org › Forest", rows.get(0).place());
+    assertEquals(TestWorkspace.shown("sub/walks.org › Forest"), rows.get(0).place());
     assertEquals("but a strong one there, and a page.", rows.get(0).line());
     assertEquals(2, rows.get(0).links());
     assertEquals("To the oak", rows.get(1).name());
-    assertEquals("sub/walks.org", rows.get(1).place());
+    assertEquals(TestWorkspace.shown("sub/walks.org"), rows.get(1).place());
     assertEquals("", rows.get(1).line());
     assertTrue(note.says("Linked from 2 places"));
-    assertTrue(note.says("sub/walks.org › Forest · 2 links"));
+    assertTrue(note.says(TestWorkspace.shown("sub/walks.org › Forest · 2 links")));
 
     note.select("Pine");
     awaitRows(ofEntry(), 0);

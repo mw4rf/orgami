@@ -86,7 +86,7 @@ class SelectionKeysTest {
     files.write("b.org", b);
     files.preferences(
         Files.readString(Path.of("..", "fixtures" + resource))
-                .replace("\"" + folder + "\"", "\"" + files.root() + "\"")
+                .replace("\"" + folder + "\"", TestWorkspace.quoted(files.root()))
                 // Nothing but the change itself is looked at here.
                 .replace("ensure = \"file\"", "ensure = \"never\"")
             + EntryWindow.ALL);
@@ -422,9 +422,9 @@ class SelectionKeysTest {
   void theCharactersOfAKeyAreTypedInTurn() throws IOException {
     files.write("a.org", "* A1\n");
     files.preferences(
-        "[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n"
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n"
             + Stream.of("g", "gx", "nn")
                 .map(key ->
                     "[[view]]\nname = \"View "

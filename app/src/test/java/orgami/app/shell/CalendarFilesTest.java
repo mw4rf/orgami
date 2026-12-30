@@ -113,11 +113,11 @@ class CalendarFilesTest {
   private void preferences(String settings) {
     files.preferences(
         settings
-            + "\n[ical]\nenabled = true\noutput = \""
-            + files.root().resolve("orgami.ics")
-            + "\"\ninclude = \"not done\"\n[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n");
+            + "\n[ical]\nenabled = true\noutput = "
+            + TestWorkspace.quoted(files.root().resolve("orgami.ics"))
+            + "\ninclude = \"not done\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
   }
 
   private static String on(String... paths) {

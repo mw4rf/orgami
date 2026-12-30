@@ -69,7 +69,8 @@ final class EntryWindow {
 
   private static EntryWindow on(
       TestWorkspace files, Messages messages, String settings, String view) {
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]" + ALL);
     return new EntryWindow(files, messages, files.root().resolve("a.org"), view);
   }
 

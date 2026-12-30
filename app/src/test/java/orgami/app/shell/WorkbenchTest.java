@@ -289,7 +289,7 @@ class WorkbenchTest {
 
     clickButton("Show My Entries");
     awaitTitle("Today");
-    assertTrue(files.read(files.preferencesFile()).contains(files.root().toString()));
+    assertTrue(files.read(files.preferencesFile()).contains(TestWorkspace.escaped(files.root())));
     org.junit.jupiter.api.Assertions.assertArrayEquals(before, Files.readAllBytes(files.demo()));
   }
 
@@ -574,7 +574,9 @@ class WorkbenchTest {
     files.preferences(
         files
             .read(files.preferencesFile())
-            .replace(files.root().toString(), directory.resolve("moved").toString()));
+            .replace(
+                TestWorkspace.quoted(files.root()),
+                TestWorkspace.quoted(directory.resolve("moved"))));
     show(Language.ENGLISH, 1000, 700);
     awaitText("A folder is missing");
     assertTrue(
@@ -698,7 +700,7 @@ class WorkbenchTest {
   @Test
   void aFolderWithoutOrgFileSaysSo() {
     files.write("a.txt", "text");
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     show(Language.ENGLISH, 1000, 700);
     awaitText("No Org file found");
   }

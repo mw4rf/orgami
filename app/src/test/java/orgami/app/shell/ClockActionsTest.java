@@ -158,7 +158,8 @@ class ClockActionsTest {
 
   private void open(String text, String settings, InterfacePreferences appearance) {
     file = files.write("a.org", text);
-    files.preferences(settings + "\n[workspace]\nroots = [\"" + files.root() + "\"]" + ALL);
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]" + ALL);
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =
@@ -682,7 +683,7 @@ class ClockActionsTest {
           PairResult.HalfDone.class, coordinator.submitPair(pair.first(), pair.second()).join());
       coordinator.shutDown().join();
     }
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]");
     session = files.open();
     TestWorkspace.await(session, state -> !state.problems().isEmpty());
     assertEquals(

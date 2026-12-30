@@ -134,7 +134,10 @@ public final class EventfulSession implements AutoCloseable {
         enabled = true
         output = "%s/zqxcalendar/zqx.ics"
         """
-            .formatted(files.root(), files.root(), files.home()));
+            .formatted(
+                TestWorkspace.escaped(files.root()),
+                TestWorkspace.escaped(files.root()),
+                TestWorkspace.escaped(files.home())));
     return this;
   }
 

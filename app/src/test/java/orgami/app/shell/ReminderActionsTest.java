@@ -124,7 +124,8 @@ class ReminderActionsTest {
   // --- Support ---------------------------------------------------------------
 
   private void preferences(String rules) {
-    files.preferences(rules + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences(
+        rules + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
   }
 
   private void open(String rules) {

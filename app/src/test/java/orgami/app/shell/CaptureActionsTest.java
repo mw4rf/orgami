@@ -133,7 +133,8 @@ class CaptureActionsTest {
   }
 
   private void preferences(String settings) {
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n" + settings);
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + settings);
   }
 
   private void prepareWriter() {

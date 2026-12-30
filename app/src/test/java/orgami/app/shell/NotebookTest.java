@@ -34,7 +34,9 @@ import orgami.app.note.NewNoteSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.index.WrittenPath;
 
 /** Notes, the note of a day, the folder they need and links to them, in the window. */
 @ExtendWith(HeadlessFx.class)
@@ -97,7 +99,7 @@ class NotebookTest {
   }
 
   private void awaitQuestion(String folder) {
-    note.awaitSaid("notes.folder.title", folder);
+    note.awaitSaid("notes.folder.title", TestWorkspace.shown(folder));
   }
 
   private boolean isPresent(CommandId id) {
@@ -107,6 +109,7 @@ class NotebookTest {
   /** The folder above cannot be flushed: a note that is said to be written might be lost. */
   @Test
   void noNoteIsMadeInAFolderThatTheDiskMayNotKeep() throws IOException {
+    Systems.needPosix("no directory that takes a file and cannot be flushed");
     Path above = Files.createDirectories(path("my/notes")).getParent();
     open("* One\n", "[notes]\nroots = [\"my/notes\"]\n");
     var before = Files.getPosixFilePermissions(above);
@@ -114,7 +117,7 @@ class NotebookTest {
         above, java.nio.file.attribute.PosixFilePermissions.fromString("-wx------"));
     try {
       create("Walk");
-      note.awaitSaid("notes.folder.not-kept", "my/notes");
+      note.awaitSaid("notes.folder.not-kept", TestWorkspace.shown("my/notes"));
     } finally {
       Files.setPosixFilePermissions(above, before);
     }
@@ -142,7 +145,9 @@ class NotebookTest {
     HeadlessFx.waitUntil("remark", () -> note.banners().size() == 1);
     Banner banner = note.banners().getFirst();
     assertEquals(Banner.Tone.WARNING, banner.tone());
-    assertEquals(note.messages.text("write.warning.title", "notes/walk.org"), banner.title());
+    assertEquals(
+        note.messages.text("write.warning.title", TestWorkspace.shown("notes/walk.org")),
+        banner.title());
   }
 
   // --- New notes -------------------------------------------------------------
@@ -253,7 +258,7 @@ class NotebookTest {
     try (Stream<Path> made = Files.walk(files.root())) {
       assertEquals(
           List.of("", "a.org", "my", "my/notes", "my/notes/walk.org"),
-          made.map(one -> files.root().relativize(one).toString()).sorted().toList());
+          made.map(one -> WrittenPath.of(files.root().relativize(one))).sorted().toList());
     }
     assertTrue(before.size() > 0);
   }
@@ -320,7 +325,7 @@ class NotebookTest {
   void aFolderBehindALinkThatLeadsOutsideIsNotMade() throws IOException {
     Path outside = Files.createDirectory(directory.resolve("outside"));
     open("* One\n", "[notes]\nroots = [\"link/notes\"]\n");
-    Files.createSymbolicLink(path("link"), outside);
+    Systems.link(path("link"), outside);
 
     create("Walk");
     awaitQuestion("link/notes");
@@ -328,7 +333,7 @@ class NotebookTest {
 
     note.awaitSaid(
         "notes.folder.failed",
-        "link/notes",
+        TestWorkspace.shown("link/notes"),
         note.messages.text("notes.folder.reason.symbolic-link"));
     try (Stream<Path> made = Files.list(outside)) {
       assertEquals(0, made.count());
@@ -527,7 +532,7 @@ class NotebookTest {
     Path file = path("journal/" + today() + ".org");
     String text = ID + "#+title: " + today() + "\n* 09:30 Saw a heron\n";
     awaitText(file, text);
-    note.awaitSaid("capture.done", "journal/" + today() + ".org");
+    note.awaitSaid("capture.done", TestWorkspace.shown("journal/" + today() + ".org"));
 
     note.run(CommandId.GO_TODAY);
     note.press("notes.day.add");
@@ -555,7 +560,10 @@ class NotebookTest {
     open("* One\n", "[notes.daily]\nalso_named = [\"{yyyy}{MM}{dd}.org\"]\n");
     note.run(CommandId.OPEN_DAILY_NOTE);
     awaitEdited(path("journal/2026-12-02.org"));
-    note.awaitSaid("notes.others", "journal/2026-12-02.org", "journal/20261202.org");
+    note.awaitSaid(
+        "notes.others",
+        TestWorkspace.shown("journal/2026-12-02.org"),
+        TestWorkspace.shown("journal/20261202.org"));
     assertEquals("Two\n", files.read(path("journal/20261202.org")));
   }
 

@@ -76,13 +76,13 @@ class CalendarActionsTest {
 
   private void preferences(String output, String more) {
     files.preferences(
-        "[ical]\nenabled = true\noutput = \""
-            + output
-            + "\"\n"
+        "[ical]\nenabled = true\noutput = "
+            + TestWorkspace.quoted(output)
+            + "\n"
             + more
-            + "\n[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n");
+            + "\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
   }
 
   private void open() {
@@ -183,7 +183,7 @@ class CalendarActionsTest {
 
   @Test
   void thereIsNoCommandWithoutThePreference() {
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     open();
     assertEquals(List.of(), offered());
     HeadlessFx.run(command()::run);
@@ -218,11 +218,11 @@ class CalendarActionsTest {
   void aFileOfTheWorkspaceIsNeverTheOutput() {
     Path notes = files.write("notes.txt", "* Note\n");
     files.preferences(
-        "[ical]\nenabled = true\noutput = \""
-            + notes
-            + "\"\n[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\ninclude = [\"*.org\", \"*.txt\"]\n");
+        "[ical]\nenabled = true\noutput = "
+            + TestWorkspace.quoted(notes)
+            + "\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\ninclude = [\"*.org\", \"*.txt\"]\n");
     open();
     failure("the file is one of the folder that is open");
     assertEquals("* Note\n", files.read(notes));

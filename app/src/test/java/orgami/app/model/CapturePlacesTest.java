@@ -28,7 +28,7 @@ class CapturePlacesTest {
     for (int i = 0; i < texts.length; i++) {
       files.write((char) ('a' + i) + ".org", texts[i]);
     }
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     var session = files.open();
     return CapturePlaces.of(HeadlessFx.call(() -> session.stateProperty().get().content()));
   }
@@ -66,6 +66,16 @@ class CapturePlacesTest {
   @Test
   void withoutATextThereAreTheFiles() {
     assertEquals(List.of("a.org", "b.org"), names(places("* A\n", "* B\n"), " "));
+  }
+
+  /** On Windows as on the other systems a path is typed with slashes, or as the window shows it. */
+  @Test
+  void aFileIsFoundByItsPathInEitherForm() {
+    new TestWorkspace(directory).write("sub/c.org", "* C\n");
+    String shown = Path.of("sub/c.org").toString();
+    CapturePlaces places = places("* A\n");
+    assertEquals(List.of(shown, shown + " › C"), names(places, "sub/c"));
+    assertEquals(List.of(shown, shown + " › C"), names(places, shown));
   }
 
   @Test

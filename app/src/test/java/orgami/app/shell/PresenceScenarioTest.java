@@ -51,6 +51,7 @@ import orgami.app.testing.SettableClock;
 import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.NoteInput;
@@ -335,7 +336,7 @@ class PresenceScenarioTest {
     assertTrue(synchronise().failure().isEmpty());
     assertTrue(node(SyncIndicator.class).text().startsWith("Synchronised · "));
     awaitFile(shared, SHARED_THERE);
-    String name = files.root().relativize(file).toString();
+    String name = WrittenPath.of(files.root().relativize(file));
     assertTrue((repositories.pushed(name) + "\n").equals(clocked), "pushed");
     assertEquals(List.of(name), repositories.lastCommit().stream().filter(name::equals).toList());
 
@@ -370,7 +371,7 @@ class PresenceScenarioTest {
     awaitFile(file, reopened);
 
     // The calendar, for other programs.
-    Path calendar = Path.of(own.ical().output().replaceFirst("^~", files.home().toString()));
+    Path calendar = files.home().resolve(own.ical().output().replaceFirst("^~/", ""));
     Files.createDirectories(calendar.getParent());
     at.run(CommandId.EXPORT_CALENDAR);
     HeadlessFx.waitUntil("exported", () -> !label(".calendar-status").isEmpty());
@@ -452,7 +453,7 @@ class PresenceScenarioTest {
     // First on the same files, which have tags of their own to show.
     Set<String> tags = new TreeSet<>();
     Sample.entries(at.session).map(EntryInfo::tags).forEach(tags::addAll);
-    String folder = "[workspace]\nroots = [\"" + files.root() + "\"]\n";
+    String folder = "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n";
     files.preferences(folder);
     at.session.refresh();
     awaitNone(this::offered, words, tags);
@@ -463,7 +464,9 @@ class PresenceScenarioTest {
         files.write(
             directory.resolve("other/b.org"),
             ("* TODO Walk\nDEADLINE: <" + files.today + ">\n").getBytes(StandardCharsets.UTF_8));
-    files.preferences(folder.replace(files.root().toString(), other.getParent().toString()));
+    files.preferences(
+        folder.replace(
+            TestWorkspace.quoted(files.root()), TestWorkspace.quoted(other.getParent())));
     at.session.refresh();
     awaitRead(other);
     Sample.openView(at, "Today");

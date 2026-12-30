@@ -64,8 +64,8 @@ enum Sample {
     String text = files.read(preferences);
     String folder = text.replaceFirst("(?s).*?\nroots = \\[\"([^\"]*)\"].*", "$1");
     files.preferences(
-        text.replace("\"" + folder + "\"", "\"" + files.root() + "\"")
-                .replace("\"" + folder + "/", "\"" + files.root() + "/")
+        text.replace("\"" + folder + "\"", TestWorkspace.quoted(files.root()))
+                .replace("\"" + folder + "/", "\"" + TestWorkspace.escaped(files.root()) + "/")
             + EntryWindow.ALL);
   }
 

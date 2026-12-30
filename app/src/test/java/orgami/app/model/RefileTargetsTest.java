@@ -43,7 +43,8 @@ class RefileTargetsTest {
   }
 
   private SessionState open(String settings) {
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n" + settings);
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + settings);
     session = files.open();
     return session.stateProperty().get();
   }

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Matcher;
 import java.util.stream.Stream;
 import javafx.scene.control.Button;
 import javafx.stage.StageStyle;
@@ -81,7 +82,10 @@ class SampleNotesTest {
         }
         files.preferences(
             Files.readString(SECOND.resolve("preferences.toml"))
-                .replaceFirst("roots = \\[\"~/[a-z]*\"\\]", "roots = [\"" + files.root() + "\"]"));
+                .replaceFirst(
+                    "roots = \\[\"~/[a-z]*\"\\]",
+                    Matcher.quoteReplacement(
+                        "roots = [" + TestWorkspace.quoted(files.root()) + "]")));
       }
     }
     messages = Messages.load(Messages.Language.ENGLISH);

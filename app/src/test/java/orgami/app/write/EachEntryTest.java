@@ -66,7 +66,8 @@ class EachEntryTest {
     for (int i = 0; i < texts.length; i++) {
       files.write((char) ('a' + i) + ".org", texts[i]);
     }
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n" + settings);
+    files.preferences(
+        "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n" + settings);
     session = files.open();
     writer = session.writer();
     HeadlessFx.run(() -> writer.setOnOutcome((outcome, _) -> told.add(outcome)));

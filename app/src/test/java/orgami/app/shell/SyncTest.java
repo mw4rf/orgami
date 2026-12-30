@@ -81,6 +81,7 @@ import orgami.app.write.PartsOutcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.StructureChanges;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.SetTitle;
@@ -136,10 +137,11 @@ class SyncTest {
   private void preferences(String settings) {
     files.preferences(
         settings.replace(
-                "enabled = true\n", "enabled = true\nrepository = \"" + files.root() + "\"\n")
-            + "[workspace]\nroots = [\""
-            + files.root()
-            + "\"]\n"
+                "enabled = true\n",
+                "enabled = true\nrepository = " + TestWorkspace.quoted(files.root()) + "\n")
+            + "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n"
             + VIEW);
   }
 
@@ -249,11 +251,11 @@ class SyncTest {
     repositories.hook(
         hook,
         "touch '"
-            + directory.resolve("held")
+            + WrittenPath.of(directory.resolve("held"))
             + "'\n"
             + "i=0\n"
             + "while [ ! -e '"
-            + directory.resolve("go")
+            + WrittenPath.of(directory.resolve("go"))
             + "' ] && [ $i -lt 900 ]; do\n"
             + "  sleep 0.05; i=$((i+1))\n"
             + "done");
@@ -366,7 +368,8 @@ class SyncTest {
   @Test
   void thereIsNoCommandWithoutThePreference() {
     // The repository is there, and only the preference stands between it and git.
-    String off = "[git]\nenabled = false\nrepository = \"" + files.root() + "\"\n";
+    String off =
+        "[git]\nenabled = false\nrepository = " + TestWorkspace.quoted(files.root()) + "\n";
     open(off);
     for (List<String> names : List.of(palette(), menu())) {
       assertFalse(names.contains("Sync"));
@@ -799,7 +802,11 @@ class SyncTest {
   @Test
   void aDryRunSpeaksWithOneVoice() {
     Path calendar = directory.resolve("calendar.ics");
-    open(GIT + "[ical]\nenabled = true\noutput = \"" + calendar + "\"\n[safety]\ndry_run = true\n");
+    open(
+        GIT
+            + "[ical]\nenabled = true\noutput = "
+            + TestWorkspace.quoted(calendar)
+            + "\n[safety]\ndry_run = true\n");
     select("First");
     run(CommandId.MARK_DONE);
     awaitNode(ChangeSheet.class);
@@ -1107,11 +1114,13 @@ class SyncTest {
     ProcessStarter starter = repositories.starter();
     use(builder -> {
       if (builder.command().contains("pull")) {
+        // By the shell that git brings along: Windows has none of its own.
         builder.command(
-            "sh",
+            "git",
             "-c",
-            "echo \"fatal: unable to access 'https://me:hunter2@example.invalid/x': refused\" >&2;"
-                + " exit 128");
+            "alias.refused=!printf 'fatal: unable to access "
+                + "\\047https://me:hunter2@example.invalid/x\\047: refused\\n' >&2; exit 128",
+            "refused");
       }
       return starter.start(builder);
     });

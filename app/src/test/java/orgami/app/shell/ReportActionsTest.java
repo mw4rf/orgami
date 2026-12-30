@@ -174,7 +174,7 @@ class ReportActionsTest {
   }
 
   private String preferences(String more) {
-    return VIEWS + more + "\n[workspace]\nroots = [\"" + files.root() + "\"]\n";
+    return VIEWS + more + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n";
   }
 
   private void open() {
@@ -597,7 +597,7 @@ class ReportActionsTest {
   @Test
   void theDefaultPreferencesHaveNoReportAnywhere() {
     files.write("a.org", ORG);
-    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     open();
     assertEquals(List.of(), offered());
     assertEquals(List.of(), reports());

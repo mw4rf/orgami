@@ -110,7 +110,11 @@ class SameEntriesTest {
       files.write("garden.org", GARDEN);
       files.write("house.org", HOUSE);
       files.preferences(
-          "[workspace]\nroots = [\"" + files.root() + "\"]\n[agenda]\n" + settings + "\n");
+          "[workspace]\nroots = ["
+              + TestWorkspace.quoted(files.root())
+              + "]\n[agenda]\n"
+              + settings
+              + "\n");
       SessionState state = files.open().stateProperty().get();
 
       FILTERS.forEach((filter, accepted) ->

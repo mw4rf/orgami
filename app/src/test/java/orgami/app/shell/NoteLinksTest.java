@@ -333,7 +333,7 @@ class NoteLinksTest {
     "[[help:car]], editor.link.other-type, help",
     "[[https:nothing]], editor.link.no-address, ",
     "[[http:///x]], editor.link.no-address, ",
-    "[[FILE://host/path]], editor.link.outside-workspace.named, /host/path",
+    "[[FILE://host/path]], editor.link.outside-workspace.named, //host/path",
     "[[https://good.example@evil.example/][good]], editor.link.name-before-host, evil.example",
     "[[mailto:a@example.org?subject=x&%41ttach=/etc/hosts][write]], editor.link.attachment, ",
     "[[id:nobody]], editor.link.no-such-id, ",
@@ -348,7 +348,8 @@ class NoteLinksTest {
 
     note.run(CommandId.FOLLOW_LINK);
 
-    awaitTold(key, type);
+    // Two slashes are one, but for Windows a machine and a folder that it shares.
+    awaitTold(key, "//host/path".equals(type) ? Path.of(type) : type);
     assertTrue(opened.isEmpty());
     assertEquals(note.file, passage().orElseThrow().path());
   }
@@ -390,7 +391,7 @@ class NoteLinksTest {
     HeadlessFx.waitUntil(
         "refused",
         () ->
-            told().contains("/etc/hosts")
+            told().contains(TestWorkspace.shown("/etc/hosts"))
                 && told()
                     .endsWith(
                         note.messages.text("editor.link.outside-workspace.named", "").strip()));
@@ -587,7 +588,8 @@ class NoteLinksTest {
     find("pine");
     LinkSheet sheet = sheet();
     assertEquals("Pine", NoteWindow.fx(() -> sheet.rows().getFirst().name()));
-    assertEquals("sub/b.org", NoteWindow.fx(() -> sheet.rows().getFirst().note()));
+    assertEquals(
+        TestWorkspace.shown("sub/b.org"), NoteWindow.fx(() -> sheet.rows().getFirst().note()));
     assertEquals("these words", NoteWindow.fx(() -> sheet.shown().getText()));
     choose();
 
@@ -613,7 +615,9 @@ class NoteLinksTest {
   void thePathsOfTheListHaveTheOutline() {
     open("* One\n", "");
     find("acorn");
-    assertEquals("sub/b.org › Oak", NoteWindow.fx(() -> sheet().rows().getFirst().note()));
+    assertEquals(
+        TestWorkspace.shown("sub/b.org › Oak"),
+        NoteWindow.fx(() -> sheet().rows().getFirst().note()));
     HeadlessFx.run(() ->
         sheet()
             .field()
@@ -821,7 +825,9 @@ class NoteLinksTest {
     HeadlessFx.waitUntil("banner", () -> banners().size() == 1);
     Banner banner = banners().getFirst();
     assertEquals(Banner.Tone.REFUSAL, banner.tone());
-    assertEquals(note.messages.text("write.refused.title", "sub/b.org"), banner.title());
+    assertEquals(
+        note.messages.text("write.refused.title", TestWorkspace.shown("sub/b.org")),
+        banner.title());
     assertEquals(Banner.Subject.Kind.WRITE, banner.subject().kind());
     assertEquals("ensure-id", banner.subject().concern().operation());
     assertEquals(
