@@ -803,3 +803,37 @@ These are part of version 1; the non-goals of `PLAN.md` §4 are unchanged (no Ca
 Exchange or Google synchronisation: the system calendar is read on the machine only). The
 release record (`RELEASE-SAFETY.md`) is repeated on the commit that has them.
 
+## DEC-041 — Linux and Windows too; every native part has a Java fallback
+
+Status: Accepted (owner, 2026-12-30). Changes DEC-003 ("Linux and Windows follow") and the
+heading of `PACKAGING.md` §7 ("after v1"): the three systems are part of version 1. Details
+provisional (lead), marked below.
+
+The owner, on seeing the native macOS parts of DEC-033 and DEC-040: orgami runs on a JVM and
+must work on Windows and Linux as well; whatever is done with a native call must also be
+done in plain Java.
+
+1. **No feature exists only through a native call.** A native implementation is an
+   improvement on one system; the same interface of `orgami.app.platform` has an
+   implementation in plain Java that every system can use, and that is the one the tests
+   run. Where plain Java cannot do it at all, the feature says so on that system and the
+   rest works. Provisional:
+   - menu-bar item: `java.awt.SystemTray` where the system has a tray; the native item on
+     macOS;
+   - global capture shortcut: the JDK has no such thing; outside macOS the preference says
+     that it is not available, and the tray's menu has the entry "New Entry…";
+   - events of a calendar (DEC-040): read-only iCalendar files (`.ics`) named in the
+     preferences, on every system; EventKit on macOS in addition;
+   - file watching and reminders are already plain Java (polling; notices in the window).
+2. **The base runs on the three systems**: the data directory, the menus and default
+   shortcuts (`Ctrl` for `Cmd`), the JavaFX libraries of each system in the build, and the
+   file operations of `store` (permissions, flushing a directory, file identity, locks,
+   paths) where Windows differs from POSIX. The safety rules do not change: where a system
+   cannot give a guarantee of `SAFETY.md`, orgami says what it promises there, and refuses
+   rather than write without it.
+3. **Evidence**: the agents work on macOS only. The checks run on Linux and Windows through
+   a workflow of the repository's host that only starts by hand (provisional: the lead
+   starts it once per system for the release record, DEC-039's proportion). What no test
+   can show there — the look, input methods, screen readers, the tray of each desktop — is
+   the owner's to try, as on macOS.
+
