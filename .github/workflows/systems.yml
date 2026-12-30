@@ -65,6 +65,10 @@ jobs:
       # is not part of it. Also after a failure above, which still fails the job.
       - name: Check
         if: ${{ !cancelled() }}
+        # The tests of the application get more than on the machine of whoever pushes: many of them may
+        # wait in vain here, and the list of all is what the run is for. The rest takes 20 minutes.
+        env:
+          ORGAMI_APP_TEST_MINUTES: 60
         run: ./gradlew check --continue
       # Only the results of the tests, which the build writes itself: never a directory in which
       # they worked, nor an image of a window.
