@@ -2,9 +2,6 @@ package orgami.engine.ical;
 
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,14 +13,14 @@ import java.util.regex.Pattern;
  * @param wholeDay whether it is a date
  * @param zone nothing for a date and for a time that is the same on every clock
  */
-record Moment(LocalDateTime time, boolean wholeDay, Optional<ZoneId> zone) {
+record Moment(LocalDateTime time, boolean wholeDay, Optional<Zone> zone) {
   private static final Pattern WRITTEN =
       Pattern.compile("(\\d{4})(\\d\\d)(\\d\\d)(?:[Tt](\\d\\d)(\\d\\d)(\\d\\d)([Zz])?)?");
 
   /**
    * @param zone that of the property, for a time that does not say that it is in UTC
    */
-  static Optional<Moment> of(String written, Optional<ZoneId> zone) {
+  static Optional<Moment> of(String written, Optional<Zone> zone) {
     Matcher matcher = WRITTEN.matcher(written.strip());
     if (!matcher.matches()) {
       return Optional.empty();
@@ -45,7 +42,7 @@ record Moment(LocalDateTime time, boolean wholeDay, Optional<ZoneId> zone) {
               wholeDay,
               wholeDay
                   ? Optional.empty()
-                  : matcher.group(7) != null ? Optional.of(ZoneOffset.UTC) : zone));
+                  : matcher.group(7) != null ? Optional.of(Zone.UTC) : zone));
     } catch (DateTimeException e) {
       return Optional.empty();
     }
@@ -56,8 +53,8 @@ record Moment(LocalDateTime time, boolean wholeDay, Optional<ZoneId> zone) {
   }
 
   /** Where the clock of this goes on: one that has no zone has no change of clock either. */
-  ZoneId clock() {
-    return zone.orElse(ZoneOffset.UTC);
+  Zone clock() {
+    return zone.orElse(Zone.UTC);
   }
 
   /**
@@ -65,14 +62,12 @@ record Moment(LocalDateTime time, boolean wholeDay, Optional<ZoneId> zone) {
    *
    * @param local the zone in which a time without zone is, for one that has a zone
    */
-  LocalDateTime on(Moment event, ZoneId local) {
+  LocalDateTime on(Moment event, Zone local) {
     if (wholeDay || event.wholeDay || zone.isEmpty()) {
       // Through the zone too: an hour that a clock leaves out is the next one, here as there.
-      return ZonedDateTime.of(time, event.clock()).toLocalDateTime();
+      return event.clock().at(time).toLocalDateTime();
     }
-    return ZonedDateTime.of(time, clock())
-        .withZoneSameInstant(event.zone.orElse(local))
-        .toLocalDateTime();
+    return event.zone.orElse(local).at(clock().at(time).toInstant()).toLocalDateTime();
   }
 
   @Override

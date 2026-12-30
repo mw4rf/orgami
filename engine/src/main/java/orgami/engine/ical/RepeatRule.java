@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -163,7 +162,7 @@ record RepeatRule(
   }
 
   /** Whether a start, on the clock of the event, is not too late. */
-  boolean isInTime(LocalDateTime start, Moment first, ZoneId local) {
+  boolean isInTime(LocalDateTime start, Moment first, Zone local) {
     return until
         .map(last ->
             last.wholeDay() || first.wholeDay()
@@ -191,7 +190,7 @@ record RepeatRule(
         return Optional.of(LocalDate.MAX);
       }
       LocalDate end = end(first);
-      for (LocalDate day = first; day.isBefore(end) && left > 0; day = day.plusDays(1)) {
+      for (LocalDate day = first; day.isBefore(end) && left > 0; day = next(day)) {
         if (++looked > MOST_DAYS) {
           return Optional.empty();
         }
@@ -227,12 +226,29 @@ record RepeatRule(
         return found;
       }
       LocalDate end = end(first);
-      for (LocalDate day = first; day.isBefore(end); day = day.plusDays(1)) {
+      for (LocalDate day = first; day.isBefore(end); day = next(day)) {
         if (day.isAfter(start) && !day.isBefore(from) && !day.isAfter(to) && matcher.test(day)) {
           found.add(day);
         }
       }
     }
+  }
+
+  /** Returns the next day that is worth looking at: a month that the rule leaves out is not. */
+  private LocalDate next(LocalDate day) {
+    return months.isEmpty() || months.contains(day.getMonthValue())
+        ? day.plusDays(1)
+        : day.with(TemporalAdjusters.firstDayOfNextMonth());
+  }
+
+  /** Whether the first day is one of the rule itself. */
+  boolean has(LocalDate start) {
+    return matcher(start).test(start);
+  }
+
+  /** Whether nothing says when the last time is. */
+  boolean isEndless() {
+    return until.isEmpty() && count.isEmpty();
   }
 
   /** Returns the first day of a day, a week, a month or a year of the rule. */

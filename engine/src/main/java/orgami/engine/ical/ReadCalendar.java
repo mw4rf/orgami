@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,7 +27,12 @@ public final class ReadCalendar {
   private static final byte[] OWN = CalendarExport.MARKER.getBytes(StandardCharsets.UTF_8);
   private static final Pattern COLOR = Pattern.compile("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?");
 
-  private final ZoneId local;
+  private final Zone local;
+
+  /** What the file defines, and what was made of it, by name. */
+  private final Map<String, ZoneDefinition> definitions = new HashMap<>();
+
+  private final Map<String, Optional<Zone>> zones = new HashMap<>();
   private Optional<String> name = Optional.empty();
   private Optional<String> color = Optional.empty();
   private List<ReadEvent> events = new ArrayList<>();
@@ -35,7 +41,7 @@ public final class ReadCalendar {
   private int undated;
 
   private ReadCalendar(ZoneId local) {
-    this.local = local;
+    this.local = Zone.of(local);
   }
 
   /**
@@ -78,7 +84,10 @@ public final class ReadCalendar {
     return events.size();
   }
 
-  /** How many events have a time zone that is not known: they have that of the user. */
+  /**
+   * How many events have a time zone that neither Java nor the file defines: they have that of the
+   * user.
+   */
   public int unknownZones() {
     return unknownZones;
   }
@@ -104,7 +113,11 @@ public final class ReadCalendar {
 
   private boolean read(List<CalendarLine> lines) {
     Deque<String> open = new ArrayDeque<>();
+    // Those of components that are not read are dropped.
+    List<List<CalendarLine>> found = new ArrayList<>();
     List<CalendarLine> event = new ArrayList<>();
+    ZoneDefinition definition = new ZoneDefinition();
+    List<CalendarLine> part = new ArrayList<>();
     boolean any = false;
     for (CalendarLine line : lines) {
       if (line.name().equals("BEGIN")) {
@@ -115,7 +128,12 @@ public final class ReadCalendar {
         any = true;
         open.push(component);
         if (isEvent(open)) {
-          event.clear();
+          event = new ArrayList<>();
+          found.add(event);
+        } else if (open.size() == 2 && component.equals("VTIMEZONE")) {
+          definition = new ZoneDefinition();
+        } else if (isPartOfZone(open)) {
+          part = definition.part();
         }
       } else if (open.isEmpty()) {
         return false;
@@ -123,12 +141,15 @@ public final class ReadCalendar {
         if (!open.peek().equals(CalendarLine.upper(line.value()))) {
           return false;
         }
-        if (isEvent(open)) {
-          add(event);
-        }
         open.pop();
       } else if (isEvent(open)) {
         event.add(line);
+      } else if (isPartOfZone(open)) {
+        part.add(line);
+      } else if (open.size() == 2 && open.peek().equals("VTIMEZONE")) {
+        if (line.name().equals("TZID")) {
+          definitions.putIfAbsent(line.text(), definition);
+        }
       } else if (open.size() == 1) {
         describe(line);
       }
@@ -136,12 +157,35 @@ public final class ReadCalendar {
     if (!any || !open.isEmpty()) {
       return false;
     }
+    // A zone may be defined after the events that have it.
+    found.forEach(this::add);
     replace();
     return true;
   }
 
   private static boolean isEvent(Deque<String> open) {
     return open.size() == 2 && open.peek().equals("VEVENT");
+  }
+
+  private static boolean isPartOfZone(Deque<String> open) {
+    if (open.size() != 3) {
+      return false;
+    }
+    Iterator<String> names = open.iterator();
+    String part = names.next();
+    return names.next().equals("VTIMEZONE") && (part.equals("STANDARD") || part.equals("DAYLIGHT"));
+  }
+
+  /** Returns the zone of a name: that of Java if there is one, else what the file says of it. */
+  private Optional<Zone> zone(String id) {
+    // Some write the escapes of a text there too, where none belong.
+    String name = id.replace("\\", "").strip();
+    return zones.computeIfAbsent(
+        name,
+        _ ->
+            TimeZones.of(name)
+                .or(() ->
+                    Optional.ofNullable(definitions.get(name)).flatMap(ZoneDefinition::zone)));
   }
 
   private void describe(CalendarLine line) {
@@ -166,15 +210,15 @@ public final class ReadCalendar {
     boolean ruleUnknown;
 
     Optional<Moment> moment(CalendarLine line, String value) {
-      return Moment.of(value, line.parameter("TZID").map(this::zone));
+      return Moment.of(value, line.parameter("TZID").map(this::known));
     }
 
     Optional<Moment> moment(String property) {
       return Optional.ofNullable(once.get(property)).flatMap(line -> moment(line, line.value()));
     }
 
-    private ZoneId zone(String id) {
-      Optional<ZoneId> known = TimeZones.of(id);
+    private Zone known(String id) {
+      Optional<Zone> known = zone(id);
       zoneUnknown |= known.isEmpty();
       return known.orElse(local);
     }
@@ -292,19 +336,20 @@ public final class ReadCalendar {
     return length.isPresent();
   }
 
+  private record Replaced(String uid, Moment time) {}
+
   /** An event that stands for one time of another takes its place, the latest one if need be. */
   private void replace() {
     Map<String, List<ReadEvent>> repeated = new HashMap<>();
-    Map<String, ReadEvent> latest = new HashMap<>();
+    Map<Replaced, ReadEvent> latest = new HashMap<>();
     List<ReadEvent> kept = new ArrayList<>();
     for (ReadEvent event : events) {
       if (event.replaced.isEmpty() || event.uid.isEmpty()) {
         kept.add(event);
         repeated.computeIfAbsent(event.uid, _ -> new ArrayList<>()).add(event);
       } else {
-        Moment time = event.replaced.get();
         latest.merge(
-            time.time() + " " + time.zone() + " " + event.uid,
+            new Replaced(event.uid, event.replaced.get()),
             event,
             (one, other) -> other.revision >= one.revision ? other : one);
       }

@@ -88,8 +88,9 @@ Three more:
   months, exceptions, extra dates and changed occurrences. An event with any other repeat (`BYSETPOS`,
   `BYWEEKNO`, `BYYEARDAY`, every hour, several rules) is shown its first time only, and counted in the
   preferences. A change of "this and all following" moves only the one it names. The time zone is taken
-  by its usual name (`Europe/Paris`); one that is not known, such as those of Windows, counts as that of
-  your computer. Files larger than 20 MB are not read.
+  by its usual name (`Europe/Paris`), else as the file defines it, which is what Outlook does. One that is
+  neither known nor defined in a way orgami understands counts as that of your computer, and is counted.
+  Files larger than 20 MB are not read.
 
 ## Not in this version yet
 

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +43,48 @@ class ReadCalendarTest {
     }
     return read(text + "END:VCALENDAR\n").orElseThrow();
   }
+
+  /** Reads the same after definitions of time zones, as {@link #definition} makes them. */
+  private static ReadCalendar calendar(List<String> definitions, String... events) {
+    StringBuilder text = new StringBuilder("BEGIN:VCALENDAR\r\nPRODID:Outlook-shaped\r\n");
+    definitions.forEach(text::append);
+    for (String event : events) {
+      text.append("BEGIN:VEVENT\r\n").append(event.strip()).append("\r\nEND:VEVENT\r\n");
+    }
+    return read(text + "END:VCALENDAR\r\n").orElseThrow();
+  }
+
+  /**
+   * @param parts STANDARD or DAYLIGHT, the offsets from and to, the start and what comes after it,
+   *     with a space between them
+   */
+  private static String definition(String name, String... parts) {
+    StringBuilder text = new StringBuilder("BEGIN:VTIMEZONE\r\nTZID:" + name + "\r\n");
+    for (String part : parts) {
+      String[] words = part.split(" ");
+      text.append(
+          "BEGIN:%s\r\nDTSTART:%s\r\nTZOFFSETFROM:%s\r\nTZOFFSETTO:%s\r\n"
+              .formatted(words[0], words[3], words[1], words[2]));
+      for (String line : List.of(words).subList(4, words.length)) {
+        text.append(line).append("\r\n");
+      }
+      text.append("END:").append(words[0]).append("\r\n");
+    }
+    return text + "END:VTIMEZONE\r\n";
+  }
+
+  /** As Outlook writes them, with a start in 1601 that is no change of clock. */
+  private static final String ROMANCE =
+      definition(
+          "Romance Standard Time",
+          "STANDARD +0200 +0100 16010101T030000 RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10",
+          "DAYLIGHT +0100 +0200 16010101T020000 RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3");
+
+  private static final String EASTERN =
+      definition(
+          "(UTC-05:00) Eastern Time (US & Canada)",
+          "STANDARD -0400 -0500 16010101T020000 RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11",
+          "DAYLIGHT -0500 -0400 16010101T020000 RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3");
 
   private static List<String> starts(ReadCalendar calendar, Days days) {
     return calendar.on(days).stream().map(one -> one.start().toString()).sorted().toList();
@@ -178,6 +221,148 @@ class ReadCalendarTest {
             "DTSTART:20240711T120000Z");
     assertEquals(List.of("2024-07-10T12:00", "2024-07-11T14:00"), starts(calendar, YEAR));
     assertEquals(1, calendar.unknownZones());
+  }
+
+  /** Seen from Paris; the hours are those of 2024, worked out by hand. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          Romance Standard Time                   | 20240330T120000 | 2024-03-30T12:00
+          Romance Standard Time                   | 20240331T120000 | 2024-03-31T12:00
+          Romance Standard Time                   | 20241026T120000 | 2024-10-26T12:00
+          Romance Standard Time                   | 20241027T120000 | 2024-10-27T12:00
+          (UTC-05:00) Eastern Time (US & Canada)  | 20240309T120000 | 2024-03-09T18:00
+          (UTC-05:00) Eastern Time (US & Canada)  | 20240310T015959 | 2024-03-10T07:59:59
+          (UTC-05:00) Eastern Time (US & Canada)  | 20240310T030000 | 2024-03-10T08:00
+          (UTC-05:00) Eastern Time (US & Canada)  | 20240310T120000 | 2024-03-10T17:00
+          (UTC-05:00) Eastern Time (US & Canada)  | 20241102T120000 | 2024-11-02T17:00
+          (UTC-05:00) Eastern Time (US & Canada)  | 20241103T120000 | 2024-11-03T18:00
+          (UTC-05:00) Eastern Time (US & Canada)  | 20240310T023000 | 2024-03-10T08:30
+          (UTC-05:00) Eastern Time (US & Canada)  | 20241103T013000 | 2024-11-03T06:30
+          """)
+  void aZoneThatTheFileDefinesIsUsed(String zone, String time, String expected) {
+    ReadCalendar calendar =
+        calendar(List.of(ROMANCE, EASTERN), "DTSTART;TZID=\"" + zone + "\":" + time);
+    assertEquals(List.of(expected), starts(calendar, YEAR));
+    assertEquals(0, calendar.unknownZones());
+  }
+
+  /** The user is elsewhere: an event of Paris is not at the same hour. */
+  @Test
+  void aDefinedZoneDoesNotDependOnThatOfTheUser() {
+    String text =
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;TZID=Romance Standard Time:20240710T120000\n"
+            // Defined after its use.
+            + "END:VEVENT\n"
+            + ROMANCE
+            + "END:VCALENDAR\n";
+    ReadCalendar calendar =
+        ReadCalendar.of(text.getBytes(StandardCharsets.UTF_8), ZoneId.of("Asia/Tokyo"))
+            .orElseThrow();
+    assertEquals(List.of("2024-07-10T19:00"), starts(calendar, YEAR));
+  }
+
+  @Test
+  void readsOtherDefinitions() {
+    List<String> definitions =
+        List.of(
+            // Escaped as a text here, and not in the parameter.
+            definition("Fixed\\, at half", "STANDARD +0530 +0530 16010101T000000"),
+            definition(
+                "By dates",
+                "STANDARD +0200 +0100 20230901T030000 RDATE:20241001T030000",
+                "DAYLIGHT +0100 +0200 20230401T020000 RDATE:20240501T020000,20250501T020000"),
+            definition(
+                "Until",
+                "DAYLIGHT +0000 +0100 20200101T000000 RRULE:FREQ=YEARLY;UNTIL=20240101T000000Z",
+                "STANDARD +0100 +0000 20200701T000000 RRULE:FREQ=YEARLY;COUNT=4"),
+            // Java knows this one.
+            definition("Asia/Tokyo", "STANDARD +0000 +0000 16010101T000000"));
+    ReadCalendar calendar =
+        calendar(
+            definitions,
+            "DTSTART;TZID=\"Fixed, at half\":20240101T120000",
+            "DTSTART;TZID=Fixed\\, at half:20240102T120000",
+            "DTSTART;TZID=By dates:20240430T120000",
+            "DTSTART;TZID=By dates:20240502T130000",
+            "DTSTART;TZID=By dates:20241002T120000",
+            "DTSTART;TZID=Until:20241201T120000",
+            "DTSTART;TZID=Asia/Tokyo:20241210T120000");
+    assertEquals(
+        List.of(
+            "2024-01-01T07:30",
+            "2024-01-02T07:30",
+            "2024-04-30T13:00",
+            "2024-05-02T13:00",
+            "2024-10-02T13:00",
+            "2024-12-01T12:00",
+            "2024-12-10T04:00"),
+        starts(calendar, YEAR));
+    assertEquals(0, calendar.unknownZones());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "STANDARD +0900 +0900 soon",
+        "STANDARD +0900 +0900 16010101",
+        "STANDARD +0900 +9900 16010101T000000",
+        "STANDARD +0900 Tokyo 16010101T000000",
+        "STANDARD +0900 +0800 16010101T000000 RRULE:FREQ=YEARLY;BYWEEKNO=20",
+        "STANDARD +0900 +0800 16010101T000000 RDATE:soon",
+        "STANDARD +0900 +0800 16010101T000000 RRULE:FREQ=YEARLY RRULE:FREQ=MONTHLY",
+        "STANDARD +0900 +0800 16010101T000000 RRULE:FREQ=YEARLY EXDATE:20200101T000000",
+        "STANDARD +0900 +0800 16010101T000000/DAYLIGHT +0800 +0900 16010101T000000",
+        "OTHER +0900 +0900 16010101T000000"
+      })
+  void aBrokenDefinitionIsAnUnknownZone(String parts) {
+    ReadCalendar calendar =
+        calendar(List.of(definition("Zqx", parts.split("/"))), "DTSTART;TZID=Zqx:20240710T120000");
+    assertEquals(List.of("2024-07-10T12:00"), starts(calendar, YEAR));
+    assertEquals(1, calendar.unknownZones());
+  }
+
+  /**
+   * What Java knows of the two zones is what the definitions say, since their last change of law.
+   */
+  @Test
+  void aDefinitionGivesTheSameTimesAsTheZoneOfJava() {
+    Random random = new Random(20241027);
+    for (int i = 0; i < 3000; i++) {
+      boolean europe = random.nextBoolean();
+      LocalDateTime start =
+          LocalDateTime.of(2008, 1, 1, 0, 0).plusMinutes(random.nextInt(80 * 365 * 24 * 60));
+      if (random.nextBoolean()) {
+        // Around a change of clock.
+        start =
+            start
+                .withMonth(random.nextBoolean() ? 3 : europe ? 10 : 11)
+                .withDayOfMonth(1 + random.nextInt(30))
+                .withHour(random.nextInt(4));
+      }
+      String event =
+          "DTSTART;TZID=%s:%s\r\nDURATION:P%dDT%dH\r\nRRULE:%s"
+              .formatted(
+                  "%s",
+                  start.format(DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")),
+                  random.nextInt(3),
+                  random.nextInt(30),
+                  rule(random));
+      LocalDate first = start.toLocalDate().plusDays(random.nextInt(2000));
+      Days days = new Days(first, first.plusDays(random.nextInt(400)));
+      assertEquals(
+          calendar(event.formatted(europe ? "Europe/Paris" : "America/New_York")).on(days),
+          calendar(
+                  List.of(ROMANCE, EASTERN),
+                  event.formatted(
+                      europe
+                          ? "Romance Standard Time"
+                          : "\"(UTC-05:00) Eastern Time (US & Canada)\""))
+              .on(days),
+          () -> event + " " + days);
+    }
   }
 
   @Test
@@ -375,7 +560,14 @@ class ReadCalendarTest {
   @Test
   void whatIsFoundIsAlwaysWithinTheDaysAndThereOnce() {
     Random random = new Random(20240229);
-    String[] zones = {"", ";TZID=America/New_York", ";TZID=Pacific/Apia", ";TZID=Nowhere"};
+    String[] zones = {
+      "",
+      ";TZID=America/New_York",
+      ";TZID=Pacific/Apia",
+      ";TZID=Nowhere",
+      ";TZID=Romance Standard Time"
+    };
+    List<String> defined = List.of(ROMANCE);
     for (int i = 0; i < 4000; i++) {
       boolean wholeDay = random.nextInt(4) == 0;
       LocalDate start =
@@ -394,7 +586,7 @@ class ReadCalendarTest {
                   time);
       LocalDate first = start.plusDays(random.nextInt(30_000) - 1000);
       Days days = new Days(first, first.plusDays(random.nextInt(400)));
-      List<Occurrence> found = calendar(event).on(days);
+      List<Occurrence> found = calendar(defined, event).on(days);
       assertTrue(
           found.stream().allMatch(one -> days.overlaps(one.days())), () -> event + " " + days);
       assertEquals(
@@ -405,7 +597,7 @@ class ReadCalendarTest {
       Days part = new Days(days.first().plusDays(1 + random.nextInt(10)), days.last().plusDays(20));
       assertEquals(
           found.stream().filter(one -> part.overlaps(one.days())).map(Occurrence::start).toList(),
-          calendar(event).on(part).stream()
+          calendar(defined, event).on(part).stream()
               .filter(one -> days.overlaps(one.days()))
               .map(Occurrence::start)
               .toList(),

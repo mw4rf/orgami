@@ -1,9 +1,9 @@
 package orgami.engine.ical;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Map;
@@ -31,7 +31,7 @@ final class ReadEvent {
 
   final int revision;
   final boolean cancelled;
-  private final ZoneId local;
+  private final Zone local;
   private final Optional<RepeatRule> rule;
   private final LocalDate last;
 
@@ -57,7 +57,7 @@ final class ReadEvent {
       Optional<RepeatRule> rule,
       LocalDate last,
       Map<LocalDateTime, Length> more,
-      ZoneId local) {
+      Zone local) {
     this.uid = uid;
     this.title = title;
     this.place = place;
@@ -108,12 +108,12 @@ final class ReadEvent {
 
   private void add(
       Map<LocalDateTime, Occurrence> own, LocalDateTime time, Length lasting, Days days) {
-    ZonedDateTime begins = ZonedDateTime.of(time, start.clock());
+    OffsetDateTime begins = start.clock().at(time);
     if (leftOut.contains(begins.toLocalDateTime()) || daysLeftOut.contains(time.toLocalDate())) {
       return;
     }
-    LocalDateTime from = shown(begins);
-    LocalDateTime to = shown(lasting.after(begins));
+    LocalDateTime from = shown(begins.toInstant());
+    LocalDateTime to = shown(lasting.after(begins, start.clock()));
     // By the clock on the wall, the hour that comes twice may end before it starts.
     Occurrence occurrence =
         new Occurrence(title, place, from, to.isBefore(from) ? from : to, start.wholeDay());
@@ -122,9 +122,7 @@ final class ReadEvent {
     }
   }
 
-  private LocalDateTime shown(ZonedDateTime time) {
-    return start.zone().isEmpty()
-        ? time.toLocalDateTime()
-        : time.withZoneSameInstant(local).toLocalDateTime();
+  private LocalDateTime shown(Instant time) {
+    return (start.zone().isEmpty() ? start.clock() : local).at(time).toLocalDateTime();
   }
 }

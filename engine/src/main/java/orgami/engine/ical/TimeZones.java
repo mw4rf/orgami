@@ -12,9 +12,9 @@ final class TimeZones {
    * Returns the zone of a name. Some programs put their own address before the name of a zone,
    * after a slash (RFC 5545 §3.8.3.1): {@code /example.org/20240101/Europe/Paris}.
    */
-  static Optional<ZoneId> of(String id) {
+  static Optional<Zone> of(String id) {
     String name = id.strip();
-    Optional<ZoneId> known = known(name);
+    Optional<Zone> known = known(name);
     while (known.isEmpty() && name.startsWith("/")) {
       int next = name.indexOf('/', 1);
       if (next < 0) {
@@ -26,9 +26,9 @@ final class TimeZones {
     return known;
   }
 
-  private static Optional<ZoneId> known(String name) {
+  private static Optional<Zone> known(String name) {
     try {
-      return Optional.of(ZoneId.of(name));
+      return Optional.of(Zone.of(ZoneId.of(name)));
     } catch (DateTimeException e) {
       return Optional.empty();
     }

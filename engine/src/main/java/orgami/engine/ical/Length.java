@@ -1,6 +1,7 @@
 package orgami.engine.ical;
 
-import java.time.ZonedDateTime;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -47,13 +48,14 @@ record Length(long days, long seconds) {
         Math.max(
             0,
             ChronoUnit.SECONDS.between(
-                ZonedDateTime.of(start.time(), start.clock()),
-                ZonedDateTime.of(
-                    end.time(), start.zone().isEmpty() ? start.clock() : end.clock()))));
+                start.clock().at(start.time()),
+                (start.zone().isEmpty() ? start.clock() : end.clock()).at(end.time()))));
   }
 
-  ZonedDateTime after(ZonedDateTime start) {
-    return start.plusDays(days).plusSeconds(seconds);
+  /** Returns when what starts then ends, by the clock of a zone. */
+  Instant after(OffsetDateTime start, Zone zone) {
+    OffsetDateTime day = days == 0 ? start : zone.at(start.toLocalDateTime().plusDays(days));
+    return day.toInstant().plusSeconds(seconds);
   }
 
   /** Returns a number of days that is not less. */
