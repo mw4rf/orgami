@@ -182,7 +182,7 @@ A click on a tag shows only the entries that have it. A second click shows all a
   with any of them, choose **Any of the Tags** in the menu of the title Tags.
 - **Without a tag**: a click with `Alt` leaves out the entries that have it.
 
-The menu of a tag has the same choices, and three commands of the View menu are for the tag at the cursor.
+The menu of a tag has the same choices, and three commands of the View menu are for the tag at the cursor of the sidebar.
 The filter is written above the list, with **Take Off**. A saved search keeps it, and so does the next start.
 
 **Groups of tags.** A tag can stand for others, as in Org's `#+TAGS: { where : home garden }` or with

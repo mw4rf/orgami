@@ -140,9 +140,9 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Unpin from the Sidebar | none | `unpin` |
 | Move Pinned Up | none | `move-pin-up` |
 | Move Pinned Down | none | `move-pin-down` |
-| Only the Tag at the Cursor of the Sidebar | none | `only-tag` |
-| Add the Tag at the Cursor of the Sidebar, or Remove It | none | `add-tag` |
-| Leave Out the Tag at the Cursor of the Sidebar, or Take It Back | none | `leave-out-tag` |
+| Filter Only by the Tag at the Cursor | none | `only-tag` |
+| Also Filter by the Tag at the Cursor, or Not | none | `add-tag` |
+| Leave Out the Tag at the Cursor, or Take It Back | none | `leave-out-tag` |
 | Layout: Three Panes | none | `layout-panes` |
 | Layout: Focus | none | `layout-focus` |
 | Layout: Planner | none | `layout-planner` |
