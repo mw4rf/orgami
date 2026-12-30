@@ -133,6 +133,16 @@ public final class LinkResolver {
         .map(literal -> new Named(meant(literal), literal, path, text != source));
   }
 
+  /** Does the same for a link of any place, where an abbreviation may not count. */
+  Optional<Named> named(Path from, SourceText source, LinkPlace place) {
+    Link link = place.link();
+    if (place.isObject() || link.kind() != Link.Kind.FILE) {
+      return place.isObject() ? named(from, source, link) : Optional.empty();
+    }
+    String path = link.pathText(source);
+    return file(from, path).map(literal -> new Named(meant(literal), literal, path, false));
+  }
+
   /** Returns the file that a path is taken to mean: itself, or the only one that is alike. */
   Path meant(Path literal) {
     if (index.workspace().file(literal).isPresent()) {

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -64,6 +65,38 @@ public final class FileLook {
       // The workspace says what is wrong with it.
     }
     return found;
+  }
+
+  /**
+   * The other names of places in the workspace, and the path that a scan gives each place: those of
+   * the symbolic links that are in the workspace, and the real path of a root, or of what is
+   * outside and in the workspace by a link only. A link that is excluded is none of them.
+   */
+  public static Map<Path, Path> otherNames(WorkspaceSettings settings) {
+    return new WorkspaceScanner(OrderedFileOps.system(), settings).scan().names();
+  }
+
+  /**
+   * The folder that a path leads to now, by its real path; empty if that is no folder. No link is
+   * in the path returned, so that nothing else is behind it.
+   */
+  public static Optional<Path> folder(Path path) {
+    FileOps ops = OrderedFileOps.system();
+    try {
+      return Optional.of(ops.realPath(path)).filter(real -> isFolder(ops, real));
+    } catch (FileOpsException e) {
+      return Optional.empty();
+    }
+  }
+
+  /** Whether something has a name, be it a link that leads nowhere. */
+  public static boolean isThere(Path path) {
+    try {
+      OrderedFileOps.system().stat(path);
+      return true;
+    } catch (FileOpsException e) {
+      return false;
+    }
   }
 
   private static boolean isFolder(FileOps ops, Path path) {

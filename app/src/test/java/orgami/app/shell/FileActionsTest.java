@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -85,6 +84,23 @@ class FileActionsTest extends FileWindow {
     window.run(CommandId.REDO);
     awaitFile("notes/Birch \u00e9t\u00e9.org");
     assertEquals(List.of(), window.banners());
+  }
+
+  @Test
+  void theLinksOfAPropertyAndByTheOtherNameOfAFolderFollowToo() throws IOException {
+    Path link = Systems.link(files.root().resolve("ln"), Path.of("notes"));
+    String text = "* E\n:PROPERTIES:\n:SEE: [[file:notes/ash.org]] [[file:ln/ash.org]]\n:END:\n";
+    files.write("e.org", text);
+    open("");
+    goTo(note(path("notes/ash.org")));
+    HeadlessFx.type(KeyCode.F2);
+    type(field(), "elm");
+    sheet(FileChangeSheet.class);
+    assertTrue(window.says("3 links will change in 2 files."));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitFile("notes/elm.org");
+    assertEquals(text.replace("ash", "elm"), files.read(path("e.org")));
+    assertTrue(Files.isSymbolicLink(link));
   }
 
   @Test

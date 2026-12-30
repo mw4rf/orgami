@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -64,6 +66,19 @@ class FileChangeTest {
         0, files.runAndWrite("rename-file", "sub/b.org", "--to", "a.org", "--leave-links"));
     assertFalse(files.out.contains("links"), files.out);
     assertEquals("[[file:sub/b.org]] ~/oracle/a.org\n", files.read("c.org"));
+  }
+
+  @Test
+  void aLinkByTheOtherNameOfAFolderFollows() throws IOException {
+    Files.move(file, files.org.resolve("sub/a.org"));
+    try {
+      Files.createSymbolicLink(files.org.resolve("ln"), Path.of("sub"));
+    } catch (FileSystemException e) {
+      abort("this account may make no symbolic link");
+    }
+    files.write("c.org", "[[file:ln/a.org]] [[file:sub/a.org]]\n");
+    assertEquals(0, files.runAndWrite("rename-file", "sub/a.org", "--to", "sub/b.org"), files.err);
+    assertEquals("[[file:ln/b.org]] [[file:sub/b.org]]\n", files.read("c.org"));
   }
 
   @Test

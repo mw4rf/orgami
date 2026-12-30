@@ -84,6 +84,7 @@ final class FileChange {
     LinkChanges links =
         LinkChanges.of(
             files.resolver(home),
+            files.otherNames(),
             new FileMove(move.file(), move.to()),
             path ->
                 files

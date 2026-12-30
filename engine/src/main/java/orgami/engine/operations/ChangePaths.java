@@ -134,37 +134,22 @@ public record ChangePaths(Finder finder) implements Operation {
                 : document.zerothSection().flatMap(section -> section.propertyDrawer()))
             .map(PropertyDrawer::properties)
             .orElse(List.of());
+    for (int i = 0; i < keywords.size(); i++) {
+      int place = i;
+      value(source, keywords.get(i).value(), changes)
+          .ifPresent(value ->
+              body(plan, entry, body -> body.withKeywords(with(body.keywords(), place, value))));
+    }
+    for (int i = 0; i < properties.size(); i++) {
+      int place = i;
+      value(source, properties.get(i).value(), changes)
+          .ifPresent(value ->
+              body(
+                  plan, entry, body -> body.withProperties(with(body.properties(), place, value))));
+    }
     for (NewText change : changes) {
       if (inTitle.contains(change)) {
         continue;
-      }
-      for (int i = 0; i < keywords.size(); i++) {
-        int place = i;
-        keywords
-            .get(i)
-            .value()
-            .filter(value -> holds(value, change))
-            .ifPresent(value ->
-                body(
-                    plan,
-                    entry,
-                    body ->
-                        body.withKeywords(
-                            with(body.keywords(), place, changed(source, value, change)))));
-      }
-      for (int i = 0; i < properties.size(); i++) {
-        int place = i;
-        properties
-            .get(i)
-            .value()
-            .filter(value -> holds(value, change))
-            .ifPresent(value ->
-                body(
-                    plan,
-                    entry,
-                    body ->
-                        body.withProperties(
-                            with(body.properties(), place, changed(source, value, change)))));
       }
       if (source.text(change.place()).indexOf('\n') < 0) {
         plan.withinLine(scope, change.place(), change.text());
@@ -194,10 +179,25 @@ public record ChangePaths(Finder finder) implements Operation {
     return span.start() <= change.place().start() && change.place().end() <= span.end();
   }
 
-  private static String changed(SourceText source, Span value, NewText change) {
-    return source.text(new Span(value.start(), change.place().start()))
-        + change.text()
-        + source.text(new Span(change.place().end(), value.end()));
+  /**
+   * Returns a value with all the changes that are in it, which are in the order of the text;
+   * nothing if none is.
+   */
+  private static Optional<String> value(
+      SourceText source, Optional<Span> value, List<NewText> changes) {
+    List<NewText> own =
+        changes.stream()
+            .filter(change -> value.filter(span -> holds(span, change)).isPresent())
+            .toList();
+    if (own.isEmpty()) {
+      return Optional.empty();
+    }
+    int start = value.orElseThrow().start();
+    StringBuilder text = new StringBuilder(source.text(value.orElseThrow()));
+    for (NewText change : own.reversed()) {
+      text.replace(change.place().start() - start, change.place().end() - start, change.text());
+    }
+    return Optional.of(text.toString());
   }
 
   private static List<Property> with(List<Property> all, int place, String value) {

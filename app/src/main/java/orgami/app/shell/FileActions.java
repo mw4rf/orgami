@@ -652,6 +652,7 @@ final class FileActions {
     LinkChanges changes =
         LinkChanges.of(
             resolver,
+            FilesOnDisk.otherNames(state),
             move,
             path -> {
               FileSnapshot known = content.files().get(path);
@@ -1039,7 +1040,7 @@ final class FileActions {
         resolver ->
             new Loss(
                 contents,
-                LinkChanges.leadingTo(resolver, path),
+                LinkChanges.leadingTo(resolver, FilesOnDisk.otherNames(state), path),
                 FileMentions.of(document, state.content().roots(), session.home(), path)),
         loss -> askTrash(path, operation, loss),
         FileActions::failed);

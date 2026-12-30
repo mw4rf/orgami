@@ -19,6 +19,7 @@ import orgami.engine.links.MovedPaths.Lost;
 import orgami.engine.links.Resolution.Found;
 import orgami.engine.operations.ChangePaths;
 import orgami.engine.write.OperationRequests;
+import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
 import orgami.store.WriteRequest;
 
@@ -33,11 +34,11 @@ public final class LinkChanges {
   public enum Reason {
     /** The file cannot be written, or is an archive. */
     READ_ONLY,
-    /** A line {@code #+LINK:} says a part of the path. */
+    /** A line {@code #+LINK:} says a part of the path, or has the link itself. */
     ABBREVIATED,
     /** A line {@code #+INCLUDE:} or {@code #+SETUPFILE:}, which orgami does not read. */
     INCLUDED,
-    /** No link can have the new path. */
+    /** No link can have the new path, or not in this place. */
     NOT_WRITABLE
   }
 
@@ -51,6 +52,7 @@ public final class LinkChanges {
   }
 
   private final LinkResolver resolver;
+  private final OtherNames names;
   private final FileMove move;
   private final MovedPaths paths;
   private final SortedMap<Path, Changed> changed;
@@ -58,11 +60,13 @@ public final class LinkChanges {
 
   private LinkChanges(
       LinkResolver resolver,
+      OtherNames names,
       FileMove move,
       MovedPaths paths,
       SortedMap<Path, Changed> changed,
       SortedMap<Path, Map<Reason, Integer>> left) {
     this.resolver = resolver;
+    this.names = names;
     this.move = move;
     this.paths = paths;
     this.changed = Collections.unmodifiableSortedMap(changed);
@@ -71,10 +75,12 @@ public final class LinkChanges {
 
   /**
    * @param resolver of the workspace before the move
+   * @param names what leads to places of the workspace by a symbolic link
    * @param isWritable tells the files that can be changed
    */
-  public static LinkChanges of(LinkResolver resolver, FileMove move, Predicate<Path> isWritable) {
-    MovedPaths paths = new MovedPaths(resolver, move, Optional.empty());
+  public static LinkChanges of(
+      LinkResolver resolver, OtherNames names, FileMove move, Predicate<Path> isWritable) {
+    MovedPaths paths = new MovedPaths(resolver, names, move, Optional.empty());
     SortedMap<Path, Changed> changed = new TreeMap<>();
     SortedMap<Path, Map<Reason, Integer>> left = new TreeMap<>();
     for (FileIndex index : resolver.index().workspace().files()) {
@@ -99,14 +105,15 @@ public final class LinkChanges {
       }
     }
     left.replaceAll((_, reasons) -> Collections.unmodifiableMap(reasons));
-    return new LinkChanges(resolver, move, paths, changed, left);
+    return new LinkChanges(resolver, names, move, paths, changed, left);
   }
 
   /**
    * Returns how many links of the other files lead to a file, or into it, or to what is in a
-   * folder.
+   * folder, wherever Emacs opens them.
    */
-  public static SortedMap<Path, Integer> leadingTo(LinkResolver resolver, Path gone) {
+  public static SortedMap<Path, Integer> leadingTo(
+      LinkResolver resolver, OtherNames names, Path gone) {
     SortedMap<Path, Integer> found = new TreeMap<>();
     for (FileIndex index : resolver.index().workspace().files()) {
       Path from = index.outline().file().path();
@@ -114,13 +121,18 @@ public final class LinkChanges {
         continue;
       }
       SourceText source = index.outline().file().document().source();
-      for (FoundLink link : FoundLink.all(index.outline())) {
+      for (LinkPlace one : LinkPlace.all(index.outline())) {
         boolean leads =
-            resolver.resolve(link) instanceof Found place
+            isResolved(one) && resolver.resolve(from, source, one.link()) instanceof Found place
                 ? place.file().startsWith(gone)
                 : resolver
-                    .named(from, source, link.link())
-                    .filter(named -> named.file().startsWith(gone))
+                    .named(from, source, one)
+                    .filter(named ->
+                        names
+                            .place(named.literal())
+                            .map(resolver::meant)
+                            .orElse(named.file())
+                            .startsWith(gone))
                     .isPresent();
         if (leads) {
           found.merge(from, 1, Integer::sum);
@@ -128,6 +140,11 @@ public final class LinkChanges {
       }
     }
     return Collections.unmodifiableSortedMap(found);
+  }
+
+  /** Outside the text, only the identifiers are resolved: a search stays in the same file. */
+  private static boolean isResolved(LinkPlace place) {
+    return place.isObject() || place.link().kind() == Link.Kind.ID;
   }
 
   /** Returns what changes, by the present path of the file. */
@@ -154,7 +171,7 @@ public final class LinkChanges {
   public List<WriteRequest> writes(OperationRequests requests, String title) {
     SortedSet<Path> files = new TreeSet<>(changed.keySet());
     files.add(move.from());
-    return writes(files, new MovedPaths(resolver, move, Optional.of(title)), requests);
+    return writes(files, new MovedPaths(resolver, names, move, Optional.of(title)), requests);
   }
 
   private static List<WriteRequest> writes(

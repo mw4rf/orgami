@@ -80,7 +80,7 @@ public record FoundLink(Path file, Optional<EntryInfo> entry, Link link, Span co
   }
 
   /** Every link has a type and a colon, or two brackets; looking for them is fast. */
-  private static boolean mayHaveLink(SourceText source, Span span) {
+  static boolean mayHaveLink(SourceText source, Span span) {
     return source.text().indexOf(':', span.start(), span.end()) >= 0
         || source.text().indexOf("[[", span.start(), span.end()) >= 0;
   }

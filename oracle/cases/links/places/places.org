@@ -1,0 +1,100 @@
+:PROPERTIES:
+:SEE: [[file:other.org]] and [[file:other.org][two]]
+:END:
+#+DESCRIPTION: [[file:other.org][one]], file:other.org and <file:other.org>
+#+UNKNOWN: =[[file:other.org]]= ~file:other.org~ [[file:other.org::*There]]
+#+LINK: short file:other.org
+#+LINK: folder file:
+#+PROPERTY: SEE [[file:other.org]]
+#+UNKNOWN: [[short:]] and [[folder:other.org]] file:other.org
+
+* Entry
+SCHEDULED: <2024-02-29 Thu>
+:PROPERTIES:
+:SEE:  [[file:other.org]] =[[file:other.org]]=
+:SEE+: file:other.org
+:ARCHIVE: other.org::* [[file:other.org]]
+:END:
+:LOGBOOK:
+- Note taken on [2024-02-29 Thu 14:05] \\
+  see [[file:other.org]]
+CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 14:06] =>  0:01
+:END:
+:NOTES:
+:SEE: [[file:other.org]]
+#+KEY: [[file:other.org]]
+:END:
+
+#+CAPTION[short [[file:other.org]]]: [[file:other.org]] and =[[file:other.org]]=
+#+ATTR_HTML: :title [[file:other.org]]
+#+NAME: [[file:other.org]]
+#+HEADER: :var x=[[file:other.org]]
+[[file:other.org]]
+
+#+CAPTION: [[file:other.org]] =[[file:other.org]]=
+
+#+ATTR_HTML: :title [[file:other.org]]
+
+#+NAME: [[file:other.org]]
+
+#+KEY: [[file:other.org]]
+#+CAPTION: [[file:other.org]]
+#+KEY: [[file:other.org]]
+
+# A comment: [[file:other.org]] and file:other.org
+# in two lines [[file:other.org][with
+# a description]] =[[file:other.org]]=
+
+#+begin_comment
+In a block [[file:other.org]] =file:other.org=
+
+[[file:other.org]]
+#+end_comment
+
+: fixed [[file:other.org]]
+
+#+begin_example
+[[file:other.org]]
+,#+KEY: [[file:other.org]]
+# [[file:other.org]]
+#+end_example
+
+#+begin_src text :file [[file:other.org]]
+[[file:other.org]]
+# [[file:other.org]]
+#+end_src
+
+#+begin_export html
+[[file:other.org]]
+#+end_export
+
+#+begin_quote
+[[file:other.org]]
+#+KEY: [[file:other.org]]
+#+end_quote
+
+#+begin_verse
+[[file:other.org]]
+#+end_verse
+
+| [[file:other.org]] | a |
+#+TBLFM: $2=[[file:other.org]]
+
+#+CALL: name([[file:other.org]])
+
+#+BEGIN: unknown :x [[file:other.org]]
+[[file:other.org]]
+#+END:
+
+- item
+  #+KEY: [[file:other.org]]
+  # [[file:other.org]]
+
+%%(diary [[file:other.org]])
+
+\begin{equation}
+[[file:other.org]]
+\end{equation}
+
+[fn:1] A footnote [[file:other.org]]
+#+KEY: [[file:other.org]]

@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -33,6 +35,7 @@ import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.text.SourceText;
 import orgami.store.FileCommand;
+import orgami.store.FileLook;
 import orgami.store.FileOperation;
 import orgami.store.FileResult;
 import orgami.store.OrgText;
@@ -62,6 +65,9 @@ class LinkChangesTest {
 
   /** An open workspace. */
   private final class Desk implements AutoCloseable {
+    final WorkspaceSettings settings =
+        new WorkspaceSettings(
+            List.of(root), List.of("**/*.org"), List.of(), List.of("**/*.org_archive"), 1 << 20);
     final Workspace workspace;
     final WriteCoordinator coordinator;
 
@@ -72,15 +78,7 @@ class LinkChangesTest {
         Files.writeString(path, file.getValue());
       }
       workspace =
-          Workspace.open(
-              new WorkspaceSettings(
-                  List.of(root),
-                  List.of("**/*.org"),
-                  List.of(),
-                  List.of("**/*.org_archive"),
-                  1 << 20),
-              new SettingsReader(Preferences.DEFAULTS)::syntax,
-              Runnable::run);
+          Workspace.open(settings, new SettingsReader(Preferences.DEFAULTS)::syntax, Runnable::run);
       coordinator =
           WriteCoordinator.open(
               workspace,
@@ -104,9 +102,14 @@ class LinkChangesTest {
       return new LinkResolver(LinkIndex.of(WorkspaceIndex.of(files)), List.of(root), home);
     }
 
+    OtherNames names() {
+      return new OtherNames(FileLook.otherNames(settings));
+    }
+
     LinkChanges changes(String from, String to) {
       return LinkChanges.of(
           resolver(),
+          names(),
           new FileMove(root.resolve(from), root.resolve(to)),
           file -> workspace.current().files().get(file).readOnlyReasons().isEmpty());
     }
@@ -195,7 +198,7 @@ class LinkChangesTest {
     String moved =
         text.replace("other/../b.org", "b.org")
             .replaceAll(
-                "(?<!id:x\\]\\[file:|\\]\\[|\\[\\[|B\\]\\[file:|=\\[\\[file:|# \\[\\[file:)b\\.org",
+                "(?<!id:x\\]\\[file:|\\]\\[|\\[\\[|B\\]\\[file:|=\\[\\[file:)b\\.org",
                 "sub/new.org");
     check(text, moved, "b.org", "sub/new.org");
   }
@@ -318,7 +321,7 @@ class LinkChangesTest {
           root.resolve("new.org"), assertInstanceOf(Found.class, resolver.resolve(link)).file());
       assertEquals(
           Map.of(root.resolve("a.org"), 1),
-          LinkChanges.leadingTo(resolver, root.resolve("new.org")));
+          LinkChanges.leadingTo(resolver, desk.names(), root.resolve("new.org")));
     }
   }
 
@@ -328,7 +331,7 @@ class LinkChangesTest {
     try (Desk desk = new Desk(Map.of("a.org", text, "b.org", "* B\n[[file:b.org]]\n"))) {
       assertEquals(
           Map.of(root.resolve("a.org"), 3),
-          LinkChanges.leadingTo(desk.resolver(), root.resolve("b.org")));
+          LinkChanges.leadingTo(desk.resolver(), desk.names(), root.resolve("b.org")));
     }
   }
 
@@ -369,6 +372,202 @@ class LinkChangesTest {
           assertInstanceOf(FileResult.NothingDone.class, result).why());
       assertEquals(before, tree());
     }
+  }
+
+  // --- Where Org sees no objects ----------------------------------------------
+
+  /** Emacs opens a link there too (oracle {@code links/places}). Several are in one value. */
+  @Test
+  void theLinksOfPropertiesKeywordLinesAndCommentsFollow() throws IOException {
+    check(
+        """
+        #+DESCRIPTION: [[file:b.org][one]] and [[file:b.org][two]], =[[./b.org]]=  \s
+        #+PROPERTY: SEE file:b.org
+        * A
+        :PROPERTIES:
+        :SEE:   [[file:b.org]] [[file:b.org][two]] <file:b.org>
+        :SEE+: file:b.org::*B
+        :END:
+        #+CAPTION: [[file:b.org]] and [[file:b.org][two]]
+        [[file:b.org]]
+
+        # [[file:b.org]], ~file:b.org~ [[file:b.org][on
+        # two lines]]
+        #+begin_comment
+        file:b.org
+
+        [[file:b.org]]
+        #+end_comment
+        """,
+        """
+        #+DESCRIPTION: [[file:sub/new 1.org][one]] and [[file:sub/new 1.org][two]], =[[./sub/new 1.org]]=  \s
+        #+PROPERTY: SEE [[file:sub/new 1.org]]
+        * A
+        :PROPERTIES:
+        :SEE:   [[file:sub/new 1.org]] [[file:sub/new 1.org][two]] <file:sub/new 1.org>
+        :SEE+: [[file:sub/new 1.org::*B]]
+        :END:
+        #+CAPTION: [[file:sub/new 1.org]] and [[file:sub/new 1.org][two]]
+        [[file:sub/new 1.org]]
+
+        # [[file:sub/new 1.org]], ~[[file:sub/new 1.org]]~ [[file:sub/new 1.org][on
+        # two lines]]
+        #+begin_comment
+        [[file:sub/new 1.org]]
+
+        [[file:sub/new 1.org]]
+        #+end_comment
+        """,
+        "b.org",
+        "sub/new 1.org");
+  }
+
+  @Test
+  void anArchiveLocationAndTheLinksOfItsHeadingFollowTogether() throws IOException {
+    check(
+        "#+ARCHIVE: b.org::* [[file:b.org][x]] file:b.org\r\n* A\r\n:PROPERTIES:\r\n"
+            + ":ARCHIVE: b.org::* [[file:b.org]]\r\n:END:\r\n",
+        "#+ARCHIVE: new.org::* [[file:new.org][x]] file:new.org\r\n* A\r\n:PROPERTIES:\r\n"
+            + ":ARCHIVE: new.org::* [[file:new.org]]\r\n:END:\r\n",
+        "b.org",
+        "new.org");
+  }
+
+  /** Emacs opens nothing there. */
+  @Test
+  void codeAndTheAttributesOfAnElementStayUnsaid() throws IOException {
+    String text =
+        """
+        * A
+        #+ATTR_HTML: :title [[file:b.org]]
+        #+NAME: [[file:b.org]]
+        #+CAPTION: =[[file:b.org]]=
+        | a |
+        #+TBLFM: $1=[[file:b.org]]
+
+        : [[file:b.org]]
+        #+begin_src org
+        [[file:b.org]]
+        # [[file:b.org]]
+        #+end_src
+        #+CALL: x([[file:b.org]])
+        """;
+    try (Desk desk = new Desk(Map.of("a.org", text, "b.org", "* B\n"))) {
+      assertTrue(desk.changes("b.org", "new.org").isEmpty());
+      assertEquals(
+          Map.of(), LinkChanges.leadingTo(desk.resolver(), desk.names(), root.resolve("b.org")));
+    }
+  }
+
+  @Test
+  void whatCannotFollowThereIsSaid() throws IOException {
+    String text =
+        """
+        #+LINK: doc file:b.org::
+        #+INCLUDE: file:b.org
+        #+CAPTION[[[file:b.org]]]: x
+        [[file:c.org]]
+        * A
+        :PROPERTIES:
+        :CUSTOM_ID: file:b.org
+        :ARCHIVE: c.org::* file:b.org
+        :END:
+        """;
+    try (Desk desk =
+        new Desk(
+            Map.of(
+                "a.org",
+                text,
+                "b.org",
+                "* B\n",
+                "c.org",
+                "*C\n",
+                "d.org_archive",
+                "# file:b.org"))) {
+      LinkChanges changes = desk.changes("b.org", "50%.org");
+      assertEquals(Map.of(), changes.changed());
+      assertEquals(
+          Map.of(
+              root.resolve("a.org"),
+              Map.of(Reason.ABBREVIATED, 1, Reason.INCLUDED, 1, Reason.NOT_WRITABLE, 3),
+              root.resolve("d.org_archive"),
+              Map.of(Reason.READ_ONLY, 1)),
+          changes.left());
+      assertEquals(
+          Map.of(root.resolve("a.org"), 5, root.resolve("d.org_archive"), 1),
+          LinkChanges.leadingTo(desk.resolver(), desk.names(), root.resolve("b.org")));
+      desk.move("b.org", "50%.org");
+      assertEquals(text, tree().get("a.org"));
+    }
+  }
+
+  // --- Folders with two names -------------------------------------------------
+
+  private void checkNames(String text, String expected, String from, String to) throws IOException {
+    try (Desk desk =
+        new Desk(Map.of("a.org", text, "real/t.org", "* T\n[[file:../a.org]]\n", "x.org", ""))) {
+      assertEquals(Map.of(), desk.changes(from, to).left());
+      FileResult.Done done = desk.move(from, to);
+      assertEquals(expected, Files.readString(root.resolve("a.org")));
+      assertInstanceOf(FileResult.Done.class, desk.coordinator.undo(done.undo()).join());
+      assertEquals(text, Files.readString(root.resolve("a.org")));
+    }
+  }
+
+  private void link(String name, Path target) throws IOException {
+    Files.createDirectories(root.resolve("real"));
+    try {
+      Files.createSymbolicLink(root.resolve(name), target);
+    } catch (FileSystemException e) {
+      abort("this account may make no symbolic link");
+    }
+  }
+
+  @Test
+  void aLinkThroughAFolderThatIsALinkFollows() throws IOException {
+    link("ln", Path.of("real"));
+    checkNames(
+        "[[file:ln/t.org]] [[file:real/t.org]] [[file:ln/none.org]]\n",
+        "[[file:ln/u.org]] [[file:real/u.org]] [[file:ln/none.org]]\n",
+        "real/t.org",
+        "real/u.org");
+    checkNames(
+        "[[~/org/ln/t.org][x]]\n# file:ln/t.org\n",
+        "[[~/org/u.org][x]]\n# file:u.org\n",
+        "real/t.org",
+        "u.org");
+    // The folder itself: its other name leads nowhere then.
+    checkNames(
+        "[[file:ln/t.org]] [[file:real/t.org]] [[file:ln/pic.png]]\n",
+        "[[file:new/t.org]] [[file:new/t.org]] [[file:new/pic.png]]\n",
+        "real",
+        "new");
+    assertEquals(1, linkedByTheOtherName("[[file:ln/t.org]]\n"));
+  }
+
+  private int linkedByTheOtherName(String text) throws IOException {
+    try (Desk desk = new Desk(Map.of("a.org", text))) {
+      return LinkChanges.leadingTo(desk.resolver(), desk.names(), root.resolve("real/t.org"))
+          .getOrDefault(root.resolve("a.org"), 0);
+    }
+  }
+
+  @Test
+  void aFileWithTwoNamesFollowsToo() throws IOException {
+    link("t.org", Path.of("real/t.org"));
+    checkNames("[[file:t.org::*T]]\n", "[[file:real/u.org::*T]]\n", "real/t.org", "real/u.org");
+  }
+
+  /** The workspace is opened by a link; its real path is the other name. */
+  @Test
+  void aLinkToTheRealPlaceOfTheWorkspaceFollows() throws IOException {
+    link("../other", root);
+    root = home.resolve("other");
+    checkNames(
+        "[[~/org/real/t.org]] [[file:../org/real/t.org]] [[file:~/other/real/t.org]]\n",
+        "[[~/org/real/u.org]] [[file:../org/real/u.org]] [[file:~/other/real/u.org]]\n",
+        "real/t.org",
+        "real/u.org");
   }
 
   // --- The acceptance ---------------------------------------------------------

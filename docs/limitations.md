@@ -17,9 +17,12 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
 - **No Org file is ever deleted**, not even by an undo. orgami renames, moves and puts away files when you
   ask for it. What you put away is in its [trash](backups-undo-recovery.md#the-trash), which it never
   empties.
-- **Links of three kinds do not follow a file** that is renamed or moved: `#+INCLUDE:` and
-  `#+SETUPFILE:` lines, links through an abbreviation of `#+LINK:`, and those in files that cannot be
-  written. orgami names them before it goes on.
+- **Some links do not follow a file** that is renamed or moved: `#+INCLUDE:` and `#+SETUPFILE:` lines,
+  links through an abbreviation of `#+LINK:` and those in such a line, the few that cannot have the new
+  path where they are written, such as in a property `CUSTOM_ID`, and those in files that cannot be
+  written. orgami names the files before it goes on. All others follow wherever Emacs opens them, in
+  properties, keyword lines and comments too. In code, in examples and in the lines `#+ATTR_…:` and
+  `#+NAME:` of an element, Emacs opens no link: there, nothing changes and nothing is said.
 - **A computed date cannot be moved.** Change it in the text.
 - **Archives are read-only** and left out of the agenda. Only the command Archive adds to them.
 - **One orgami writes at a time.** A second one can read.
@@ -38,6 +41,10 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
   [Backups, undo and recovery](backups-undo-recovery.md).
 - Creating a file cannot be undone: orgami never deletes an Org file. Move it to the trash instead.
 - A folder is moved within one disk only, and the folders that you opened as a whole cannot be renamed.
+- A file that gets its first link to a renamed or moved file just before the change is made, by another
+  program or while orgami asks you to agree, keeps the old path.
+- A link that goes through a symbolic link follows a renamed or moved file only if that symbolic link is
+  in the workspace and not excluded by the preferences.
 - Backups that were made before a file was renamed are kept under its old name, and **Show Backups** does not
   list them for the new one.
 - Nothing is renamed, moved or put away while the note editor has text that is not saved.

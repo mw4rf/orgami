@@ -1,0 +1,194 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: places
+profile: org-defaults
+
+place: places.org 2:7 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 2:30 [[file:other.org][two]]
+opens: other.org 1:1 headline There
+
+place: places.org 4:16 [[file:other.org][one]]
+opens: other.org 1:1 headline There
+
+place: places.org 4:41 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 4:60 <file:other.org>
+opens: other.org 1:1 headline There
+
+place: places.org 5:13 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 5:34 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 5:50 [[file:other.org::*There]]
+opens: other.org 1:1 headline There
+
+place: places.org 6:15 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 8:17 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 9:12 [[short:]]
+asks: create
+fails: No match for fuzzy expression: short:
+
+place: places.org 9:27 [[folder:other.org]]
+asks: create
+fails: No match for fuzzy expression: folder:other.org
+
+place: places.org 9:48 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 14:8 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 14:28 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 15:8 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 16:24 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 20:7 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 24:7 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 25:8 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 28:17 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 28:38 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 28:62 [[file:other.org]]
+offers: entry
+
+place: places.org 29:21 [[file:other.org]]
+offers: entry
+
+place: places.org 30:9 [[file:other.org]]
+offers: entry
+
+place: places.org 31:18 [[file:other.org]]
+offers: entry
+
+place: places.org 32:1 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 34:12 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 34:32 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 36:21 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 38:9 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 40:8 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 41:12 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 42:8 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 44:14 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 44:37 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 45:16 [[file:other.org][with\u000a# a description]]
+opens: other.org 1:1 headline There
+
+place: places.org 46:20 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 49:12 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 49:32 file:other.org
+opens: other.org 1:1 headline There
+
+place: places.org 51:1 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 54:9 [[file:other.org]]
+offers: entry
+
+place: places.org 57:1 [[file:other.org]]
+offers: entry
+
+place: places.org 58:9 [[file:other.org]]
+offers: entry
+
+place: places.org 59:3 [[file:other.org]]
+offers: entry
+
+place: places.org 62:24 [[file:other.org]]
+fails: Unexpected question: Evaluate this text code block on your system? 
+
+place: places.org 63:1 [[file:other.org]]
+fails: Unexpected question: Evaluate this text code block on your system? 
+
+place: places.org 64:3 [[file:other.org]]
+fails: Unexpected question: Evaluate this text code block on your system? 
+
+place: places.org 68:1 [[file:other.org]]
+offers: entry
+
+place: places.org 72:1 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 73:8 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 77:1 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 80:3 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 81:13 [[file:other.org]]
+offers: entry
+
+place: places.org 83:14 [[file:other.org]]
+offers: entry
+
+place: places.org 85:21 [[file:other.org]]
+offers: entry
+
+place: places.org 86:1 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 90:10 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 91:5 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 93:10 [[file:other.org]]
+offers: entry
+
+place: places.org 96:1 [[file:other.org]]
+offers: entry
+
+place: places.org 99:19 [[file:other.org]]
+opens: other.org 1:1 headline There
+
+place: places.org 100:8 [[file:other.org]]
+opens: other.org 1:1 headline There

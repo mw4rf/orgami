@@ -87,6 +87,9 @@ Files are named from DIRECTORY."
            (catch 'orgami-oracle-links
              (cl-letf (((symbol-function 'start-process-shell-command)
                         (lambda (&rest _) (throw 'orgami-oracle-links "system: yes\n")))
+                       ;; Elsewhere in an entry, Org lists the links of the entry to choose from.
+                       ((symbol-function 'org-offer-links-in-entry)
+                        (lambda (&rest _) (throw 'orgami-oracle-links "offers: entry\n")))
                        ((symbol-function 'browse-url)
                         (lambda (&rest _) (error "A link would leave Emacs")))
                        ((symbol-function 'org-open-file)
@@ -140,6 +143,56 @@ A file that is not one of FILES, which are in DIRECTORY, is called `another'."
                 (if (member (expand-file-name file directory) files) file "another")
                 (match-string 2 lines) "\n")))
      (t lines))))
+
+;;; Places
+
+(defconst orgami-oracle-links--places "places"
+  "The workspace of which every text that looks like a link is tried, wherever it is.")
+
+(defun orgami-oracle-links--written (file)
+  "Return the position and the text of all that looks like a link to a file in FILE."
+  (with-current-buffer (find-file-noselect file)
+    (org-with-wide-buffer
+     (goto-char (point-min))
+     (let ((case-fold-search nil) (found nil))
+       (while (re-search-forward "\\[\\[\\|<?file:" nil t)
+         (goto-char (match-beginning 0))
+         (if (looking-at org-link-any-re)
+             (progn
+               (push (list (point) (match-string-no-properties 0)) found)
+               (goto-char (match-end 0)))
+           (goto-char (match-end 0))))
+       (nreverse found)))))
+
+(defun orgami-oracle-links-places-dump (name directory profile)
+  "Return the dump of the places of links in the workspace NAME, read under PROFILE.
+Its files are in DIRECTORY."
+  (let* ((directory (file-name-as-directory (file-truename directory)))
+         (inhibit-message t)
+         (org-link-frame-setup (cons '(file . find-file) org-link-frame-setup))
+         (org-agenda-files nil)
+         (files (sort (directory-files-recursively directory "\\.org\\'") #'string<)))
+    (concat
+     "# Written by ./og oracle --update. Do not edit.\n"
+     (orgami-oracle-syntax--line "workspace" name)
+     (orgami-oracle-syntax--line "profile" (symbol-name profile))
+     (mapconcat
+      (lambda (file)
+        (mapconcat
+         (pcase-lambda (`(,position ,text))
+           (orgami-oracle-links--kill-buffers directory)
+           (with-current-buffer (find-file-noselect file)
+             (prog1
+                 (concat "\n"
+                         (orgami-oracle-syntax--line
+                          "place" (concat (file-relative-name file directory) " "
+                                          (orgami-oracle-syntax--place position) " " text))
+                         (orgami-oracle-links--open directory position))
+               (orgami-oracle-links--kill-buffers directory))))
+         (prog1 (orgami-oracle-links--written file)
+           (orgami-oracle-links--kill-buffers directory))
+         ""))
+      files ""))))
 
 ;;; Workspaces
 
@@ -204,9 +257,13 @@ They are copied below the home directory, so that a path may start with a tilde.
              (before (orgami-oracle-links--files directory)))
         (orgami-oracle--apply-settings profile nil)
         (condition-case failure
-            (orgami-oracle--write-file
-             (format "links/%s.links" name)
-             (orgami-oracle-links-dump name directory profile fixture))
+            (if (equal name orgami-oracle-links--places)
+                (orgami-oracle--write-file
+                 (format "links/%s.places" name)
+                 (orgami-oracle-links-places-dump name directory profile))
+              (orgami-oracle--write-file
+               (format "links/%s.links" name)
+               (orgami-oracle-links-dump name directory profile fixture)))
           (error (error "links/%s: %s" name (error-message-string failure))))
         (unless (equal before (orgami-oracle-links--files directory))
           (error "links/%s: a link changed a file" name))))))

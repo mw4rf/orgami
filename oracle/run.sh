@@ -267,7 +267,7 @@ done <"$work/dumps.txt"
 
 # The links family: where each link leads.
 for directory in "$work/out/links" "$links"; do
-  (cd "$directory" && find . -type f -name '*.links')
+  (cd "$directory" && find . -type f \( -name '*.links' -o -name '*.places' \))
 done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
 links_dumps=0
 while IFS= read -r file; do

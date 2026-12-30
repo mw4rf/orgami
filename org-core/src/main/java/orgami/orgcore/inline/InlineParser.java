@@ -99,6 +99,27 @@ public final class InlineParser {
         .orElse(List.of());
   }
 
+  /**
+   * Returns what looks like a link in a span, whatever is around it, in text order. This is how Org
+   * looks for links where it sees no objects, such as in a comment: emphasis hides none.
+   */
+  public static List<Link> links(SourceText source, Span span) {
+    InlineParser parser = new InlineParser(source, span, Within.TEXT);
+    List<Link> found = new ArrayList<>();
+    int at = span.start();
+    while (at < span.end()) {
+      Optional<Link> link =
+          switch (parser.text.charAt(at)) {
+            case '[' -> parser.startsWith("[[", at) ? parser.bracketLink(at) : Optional.empty();
+            case '<' -> parser.angleLink(at);
+            default -> parser.plainLink(at);
+          };
+      link.ifPresent(found::add);
+      at = link.map(one -> one.span().end()).orElse(at + 1);
+    }
+    return List.copyOf(found);
+  }
+
   /** Returns the objects of a span at any depth, in text order, each before those inside it. */
   public static List<InlineObject> all(SourceText source, Span span) {
     List<InlineObject> found = new ArrayList<>();

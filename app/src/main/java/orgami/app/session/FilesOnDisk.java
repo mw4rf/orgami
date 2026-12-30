@@ -13,10 +13,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import orgami.app.work.Background;
+import orgami.engine.links.OtherNames;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.SidebarPreferences;
+import orgami.engine.preferences.WorkspacePreferences;
 import orgami.store.FileLook;
 import orgami.store.PathPatterns;
+import orgami.store.WorkspaceSettings;
 
 /**
  * What the sidebar shows of the disk and the workspace does not know. Immutable. It is looked up in
@@ -83,6 +86,23 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Time, Map<Path, Instant>> t
   public static Set<Path> folders(SessionState state) {
     Background.requireBackground();
     return inside(state, state.content().roots());
+  }
+
+  /**
+   * Returns the names that lead to places of the workspace by a symbolic link, for the links that
+   * have one of them. Not on the JavaFX Application Thread.
+   */
+  public static OtherNames otherNames(SessionState state) {
+    Background.requireBackground();
+    WorkspacePreferences wanted = state.preferences().workspace();
+    return new OtherNames(
+        FileLook.otherNames(
+            new WorkspaceSettings(
+                state.content().roots(),
+                wanted.include(),
+                wanted.exclude(),
+                wanted.archives(),
+                wanted.maxFileSizeKb() * 1024L)));
   }
 
   private static Set<Path> noteFolders(SessionState state) {

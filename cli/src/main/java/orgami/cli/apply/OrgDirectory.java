@@ -20,11 +20,13 @@ import orgami.engine.index.IdHolder;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
+import orgami.engine.links.OtherNames;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.tree.Entry;
+import orgami.store.FileLook;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
 import orgami.store.Workspace;
@@ -51,6 +53,7 @@ final class OrgDirectory {
   private static final Pattern BY_LINE = Pattern.compile("(.+):([0-9]{1,9})", Pattern.DOTALL);
 
   private final Path root;
+  private final WorkspaceSettings settings;
   private final Workspace workspace;
   private final WorkspaceSnapshot snapshot;
   private final Map<Path, OrgFile> files = new TreeMap<>();
@@ -65,16 +68,14 @@ final class OrgDirectory {
     this.root = root;
     SettingsReader reader = new SettingsReader(preferences);
     WorkspacePreferences wanted = preferences.workspace();
-    this.workspace =
-        Workspace.open(
-            new WorkspaceSettings(
-                List.of(root),
-                wanted.include(),
-                wanted.exclude(),
-                wanted.archives(),
-                wanted.maxFileSizeKb() * 1024L),
-            reader::syntax,
-            Runnable::run);
+    this.settings =
+        new WorkspaceSettings(
+            List.of(root),
+            wanted.include(),
+            wanted.exclude(),
+            wanted.archives(),
+            wanted.maxFileSizeKb() * 1024L);
+    this.workspace = Workspace.open(settings, reader::syntax, Runnable::run);
     this.snapshot = workspace.refresh().join();
     snapshot
         .files()
@@ -96,6 +97,11 @@ final class OrgDirectory {
 
   LinkResolver resolver(Path home) {
     return new LinkResolver(LinkIndex.of(index), List.of(root), home);
+  }
+
+  /** Returns the names that lead to places of the workspace by a symbolic link. */
+  OtherNames otherNames() {
+    return new OtherNames(FileLook.otherNames(settings));
   }
 
   /** Returns how many files or directories could not be read: a reference may lead to one. */

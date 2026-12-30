@@ -55,11 +55,13 @@ final class MovedPaths implements ChangePaths.Finder {
 
   private final LinkResolver resolver;
   private final FileMove move;
+  private final OtherNames names;
 
   /** The title that the file which moves gets with its new name, if it gets one. */
   private final Optional<String> title;
 
-  MovedPaths(LinkResolver resolver, FileMove move, Optional<String> title) {
+  MovedPaths(LinkResolver resolver, OtherNames names, FileMove move, Optional<String> title) {
+    this.names = Objects.requireNonNull(names);
     this.title = title;
     this.resolver = Objects.requireNonNull(resolver);
     this.move = Objects.requireNonNull(move);
@@ -93,9 +95,9 @@ final class MovedPaths implements ChangePaths.Finder {
       return Optional.empty();
     }
     Span place = found.getFirst();
-    boolean hasLink =
-        InlineParser.all(document.source(), place).stream().anyMatch(Link.class::isInstance);
-    return hasLink ? Optional.empty() : Optional.of(place);
+    return !InlineParser.links(document.source(), place).isEmpty()
+        ? Optional.empty()
+        : Optional.of(place);
   }
 
   /**
@@ -106,8 +108,8 @@ final class MovedPaths implements ChangePaths.Finder {
   public boolean isRight(OrgFile before, OrgFile after) {
     SourceText old = before.document().source();
     SourceText now = after.document().source();
-    List<FoundLink> links = FoundLink.all(FileOutline.of(before));
-    List<FoundLink> read = FoundLink.all(FileOutline.of(after));
+    List<LinkPlace> links = LinkPlace.all(FileOutline.of(before));
+    List<LinkPlace> read = LinkPlace.all(FileOutline.of(after));
     if (links.size() != read.size()) {
       return false;
     }
@@ -120,11 +122,11 @@ final class MovedPaths implements ChangePaths.Finder {
           || link.kind() != same.kind()) {
         return false;
       }
-      Optional<Path> meant = lostPath(before.path(), old, link);
+      Optional<Path> meant = lostPath(before.path(), old, links.get(i));
       if (meant.isEmpty()
           ? !old.text(link.target()).equals(now.text(same.target()))
           : !resolver.file(move.follow(before.path()), same.pathText(now)).equals(meant)
-              && link(before.path(), old, link).change().isPresent()) {
+              && link(before.path(), old, links.get(i)).change().isPresent()) {
         return false;
       }
     }
@@ -137,9 +139,9 @@ final class MovedPaths implements ChangePaths.Finder {
     Document document = file.document();
     SourceText source = document.source();
     List<Lost> lost = new ArrayList<>();
-    for (FoundLink found : FoundLink.all(outline)) {
-      if (lostPath(file.path(), source, found.link()).isPresent()) {
-        lost.add(link(file.path(), source, found.link()));
+    for (LinkPlace place : LinkPlace.all(outline)) {
+      if (lostPath(file.path(), source, place).isPresent()) {
+        lost.add(link(file.path(), source, place));
       }
     }
     Trees.walk(
@@ -159,22 +161,32 @@ final class MovedPaths implements ChangePaths.Finder {
   // --- Links ------------------------------------------------------------------
 
   /** Returns the file that a link must lead to after the move, if its text leads elsewhere then. */
-  private Optional<Path> lostPath(Path from, SourceText source, Link link) {
+  private Optional<Path> lostPath(Path from, SourceText source, LinkPlace place) {
+    Link link = place.link();
     if (link.kind() != Link.Kind.FILE && link.form() != Link.Form.BRACKET) {
       return Optional.empty();
     }
     return resolver
-        .named(from, source, link)
+        .named(from, source, place)
         .flatMap(named -> lost(from, named.written(), named.literal(), named.file()));
   }
 
   /**
    * @param literal the path that the text gives before the move
    * @param file the file that is meant by it
+   * @return the path to write, which may be one of its other names
    */
   private Optional<Path> lost(Path from, String written, Path literal, Path file) {
-    Path wanted = move.follow(file);
     Optional<Path> then = resolver.file(move.follow(from), written);
+    Optional<Path> behind = names.place(literal).map(resolver::meant).filter(move::moves);
+    if (behind.isPresent()) {
+      Path place = move.follow(behind.get());
+      OtherNames left = names.after(move);
+      return then.map(left::follow).equals(Optional.of(place))
+          ? Optional.empty()
+          : Optional.of(left.like(literal, place));
+    }
+    Path wanted = move.follow(file);
     boolean leads =
         then.equals(Optional.of(wanted))
             // A name that is not exactly that of the file still is as near to it.
@@ -182,12 +194,17 @@ final class MovedPaths implements ChangePaths.Finder {
     return leads ? Optional.empty() : Optional.of(wanted);
   }
 
-  private Lost link(Path from, SourceText source, Link link) {
-    Named named = resolver.named(from, source, link).orElseThrow();
-    if (named.isAbbreviated()) {
+  private Lost link(Path from, SourceText source, LinkPlace place) {
+    Link link = place.link();
+    Named named = resolver.named(from, source, place).orElseThrow();
+    if (named.isAbbreviated() || place.hold() == LinkPlace.Hold.ABBREVIATION) {
       return new Lost(Kind.LINK, Optional.empty(), true);
     }
-    Path wanted = move.follow(named.file());
+    if (place.hold() == LinkPlace.Hold.INCLUDED || place.hold() == LinkPlace.Hold.FIXED) {
+      boolean isIncluded = place.hold() == LinkPlace.Hold.INCLUDED;
+      return new Lost(isIncluded ? Kind.INCLUDED : Kind.LINK, Optional.empty(), false);
+    }
+    Path wanted = lostPath(from, source, place).orElseThrow();
     String raw = source.text(link.path());
     // An address may have three slashes before a path that starts at the root.
     String old = named.written();
@@ -201,13 +218,17 @@ final class MovedPaths implements ChangePaths.Finder {
         prefix.isEmpty() || !path.startsWith("/") ? prefix + path : prefix + path.substring(1);
     Optional<NewText> change = Optional.empty();
     if (full.chars().noneMatch(c -> c == '\n' || c == '\r')) {
-      change = inPlace(source, link, full).filter(text -> leads(source, link, text, from, wanted));
+      change = inPlace(source, link, full).filter(text -> leads(source, place, text, from, wanted));
       if (change.isEmpty() && link.form() != Link.Form.BRACKET) {
         // Only between brackets may a path have blanks.
         change =
             Optional.of(new NewText(link.span(), LinkWriter.text(target(source, link, full), "")))
-                .filter(text -> leads(source, link, text, from, wanted));
+                .filter(text -> leads(source, place, text, from, wanted));
       }
+    }
+    if (place.hold() == LinkPlace.Hold.LOCATION) {
+      // Emacs would make something else of the sign.
+      change = change.filter(text -> text.text().indexOf('%') < 0);
     }
     return new Lost(Kind.LINK, change, false);
   }
@@ -228,7 +249,9 @@ final class MovedPaths implements ChangePaths.Finder {
   }
 
   /** Reads a link with its new text by itself: it must be one, with the same search. */
-  private boolean leads(SourceText source, Link link, NewText change, Path from, Path wanted) {
+  private boolean leads(
+      SourceText source, LinkPlace place, NewText change, Path from, Path wanted) {
+    Link link = place.link();
     String text =
         source.text(new Span(link.span().start(), change.place().start()))
             + change.text()
@@ -242,7 +265,7 @@ final class MovedPaths implements ChangePaths.Finder {
             read.kind() == Link.Kind.FILE
                 && read.search().isPresent() == link.search().isPresent()
                 && resolver
-                    .named(from, written, read)
+                    .named(from, written, new LinkPlace(read, place.isObject(), place.hold()))
                     .filter(named ->
                         !named.isAbbreviated()
                             && resolver
@@ -287,6 +310,9 @@ final class MovedPaths implements ChangePaths.Finder {
     lost(from, written, named.get(), resolver.meant(named.get()))
         .ifPresent(wanted -> {
           String text = ArchivePaths.with(location, path(written, from, wanted, false));
+          // The heading stays, and may have links of its own.
+          int heading = location.length() - location.indexOf("::");
+          Span place = new Span(value.start(), value.end() - heading);
           Path after = move.follow(from);
           boolean leads =
               ArchivePaths.file(text, after, resolver.home()).equals(Optional.of(wanted));
@@ -294,7 +320,7 @@ final class MovedPaths implements ChangePaths.Finder {
               new Lost(
                   Kind.ARCHIVE,
                   leads && text.lines().count() == 1
-                      ? Optional.of(new NewText(value, text))
+                      ? Optional.of(new NewText(place, text.substring(0, text.length() - heading)))
                       : Optional.empty(),
                   false));
         });

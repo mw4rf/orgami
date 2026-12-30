@@ -526,6 +526,19 @@ Each directory of `cases/links/` is a small workspace. Its dump, `<name>.links`,
 | `ids` | `id:` of an entry and of a file, duplicates, letter case, search after `::` |
 | `mentions` | where Org reads a link that takes the place of a word (`places.org`, one entry for each place): not in a LaTeX fragment or environment, source code or a call in a line, an export snippet, a citation, or an expression of the diary. A link that is not in the dump is not read. `MentionsDumpTest` takes the links away and looks for the words. |
 
+One more workspace, `places`, settles where a text that looks like a link is one: in properties, keyword
+lines, comments, blocks, captions and so on. Its dump is `places.places`, which `LinkPlacesTest` reads. It
+has a block for everything that looks like a link to a file or is in two brackets, whether Org sees a link
+there or not:
+
+```
+place: places.org 5:34 file:other.org
+opens: other.org 1:1 headline There
+```
+
+`offers: entry` means that there is no link for Org: in an entry it then lists those of the entry to choose
+from, and the harness stops there. A code block would be evaluated, which the harness refuses (`fails`).
+
 To add a case, write links in a file of a workspace, or a new directory with Org files; then run
 `./og oracle --update` and read the dump. What is below the directory `outside/` of a workspace is
 given to Emacs but is not in the workspace. In Java, `LinksDump` reads a dump, and `LinksDumpTest`

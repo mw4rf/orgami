@@ -3,9 +3,12 @@ package orgami.store;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -22,8 +25,10 @@ final class WorkspaceScanner {
    * What a scan found.
    *
    * @param files the description of the real file, links resolved, by path under a root
+   * @param names the path in the workspace, there or not, of what is also reached by another name:
+   *     a symbolic link in the workspace, or the real path of a root or of a folder outside
    */
-  record Scan(SortedMap<Path, FileStat> files, List<ScanProblem> problems) {}
+  record Scan(SortedMap<Path, FileStat> files, List<ScanProblem> problems, Map<Path, Path> names) {}
 
   /** A directory to visit, by the path it is reached by. */
   private record Place(Path root, Path path) {}
@@ -126,6 +131,12 @@ final class WorkspaceScanner {
     private final Set<Path> realFiles = new HashSet<>();
     private final Deque<Place> links = new ArrayDeque<>();
 
+    /** The path that each tree is visited by, by its real one. */
+    private final Map<Path, Path> tops = new HashMap<>();
+
+    /** Where the links lead. */
+    private final Map<Path, Path> targets = new HashMap<>();
+
     private Scan scan() {
       List<Place> found = new ArrayList<>();
       for (Path root : roots) {
@@ -150,10 +161,25 @@ final class WorkspaceScanner {
         Place link = links.remove();
         attempt(link.path(), () -> follow(link));
       }
-      return new Scan(files, List.copyOf(problems));
+      return new Scan(files, List.copyOf(problems), names());
+    }
+
+    private Map<Path, Path> names() {
+      Map<Path, Path> names = new HashMap<>(tops);
+      targets.forEach((link, real) ->
+          tops.keySet().stream()
+              .filter(real::startsWith)
+              .max(Comparator.comparingInt(Path::getNameCount))
+              .map(top -> tops.get(top).resolve(top.relativize(real)))
+              .ifPresent(place -> names.put(link, place)));
+      names.entrySet().removeIf(name -> name.getKey().equals(name.getValue()));
+      return names;
     }
 
     private void visitTree(Place top, Path realTop) {
+      if (!visited.contains(realTop)) {
+        tops.putIfAbsent(realTop, top.path());
+      }
       Deque<Visit> open = new ArrayDeque<>();
       open.push(new Visit(top.path(), realTop));
       while (!open.isEmpty()) {
@@ -201,6 +227,7 @@ final class WorkspaceScanner {
     private void follow(Place link) throws FileOpsException {
       Path real = ops.realPath(link.path());
       FileStat stat = ops.stat(real);
+      targets.put(link.path(), real);
       if (stat.type() == FileStat.Type.FILE) {
         addFile(link, real, stat);
       } else if (stat.type() == FileStat.Type.DIRECTORY && !visited.contains(real)) {
