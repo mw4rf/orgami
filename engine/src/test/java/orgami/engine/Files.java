@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import orgami.engine.preferences.PreferenceProblem;
@@ -22,6 +23,16 @@ public final class Files {
 
   public static OrgFile file(String path, String preferences, String text) {
     return new SettingsReader(preferences(preferences)).read(Path.of(path), SourceText.of(text));
+  }
+
+  /** Whether a file of this system can have a name: Windows has none with a colon or a star. */
+  public static boolean canBeNamed(String name) {
+    try {
+      Path.of(name);
+      return true;
+    } catch (InvalidPathException e) {
+      return false;
+    }
   }
 
   public static Preferences preferences(String text) {

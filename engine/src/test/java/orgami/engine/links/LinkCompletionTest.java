@@ -31,6 +31,9 @@ class LinkCompletionTest {
                   .toList()),
           List.of(ROOT));
 
+  /** A path is shown as the system writes it. */
+  private static final String ECLAIR = Path.of("sub", "eclair.org").toString();
+
   private static List<String> found(String typed, String from, int limit) {
     return ALL.candidates(typed, ROOT.resolve(from), limit).stream().map(Candidate::text).toList();
   }
@@ -38,10 +41,10 @@ class LinkCompletionTest {
   @Test
   void theOrder() {
     assertEquals(
-        List.of("eclair", "\u00C9clair recipe", "Eclair shop", "Old eclair", "sub/eclair.org"),
+        List.of("eclair", "\u00C9clair recipe", "Eclair shop", "Old eclair", ECLAIR),
         found("eclair", "a.org", 10));
     assertEquals(
-        List.of("eclair", "Eclair shop", "\u00C9clair recipe", "sub/eclair.org", "Old eclair"),
+        List.of("eclair", "Eclair shop", "\u00C9clair recipe", ECLAIR, "Old eclair"),
         found(" ECLAIR ", "sub/eclair.org", 10));
     assertEquals(
         List.of(
@@ -50,7 +53,7 @@ class LinkCompletionTest {
             "eclair",
             "Eclair shop",
             "Old eclair",
-            "sub/eclair.org",
+            ECLAIR,
             "Reclaim"),
         found("ecl", "a.org", 10));
     assertEquals(List.of("\u00C9clair recipe"), found("recipe ecl", "a.org", 10), "all the words");
@@ -60,8 +63,11 @@ class LinkCompletionTest {
   @Test
   void theKinds() {
     assertEquals(List.of("ecl-1"), found("id:ECL", "a.org", 10));
-    assertEquals(List.of("sub/eclair.org"), found("file:pastry", "a.org", 10), "by its title");
-    assertEquals(List.of("sub/eclair.org", "a.org"), found("file:", "sub/x.org", 10).reversed());
+    assertEquals(List.of(ECLAIR), found("file:pastry", "a.org", 10), "by its title");
+    assertEquals(List.of(ECLAIR, "a.org"), found("file:", "sub/x.org", 10).reversed());
+    assertEquals(List.of(ECLAIR), found("file:sub/ec", "a.org", 10), "as a link has it");
+    assertEquals(
+        List.of(ECLAIR), found("file:" + ECLAIR.substring(0, 6), "a.org", 10), "as it is shown");
     assertEquals(List.of("Reclaim"), found("* recl", "a.org", 10));
   }
 

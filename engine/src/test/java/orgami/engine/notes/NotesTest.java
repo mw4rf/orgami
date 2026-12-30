@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.preferences.NotePreferences;
 
 class NotesTest {
@@ -65,7 +66,8 @@ class NotesTest {
             "z.org \u00C9clair",
             "y.org Two lines"),
         notes.stream()
-            .map(note -> ROOT.resolve("notes").relativize(note.file()) + " " + note.title())
+            .map(note ->
+                WrittenPath.of(ROOT.resolve("notes").relativize(note.file())) + " " + note.title())
             .toList());
     assertFalse(notes.toString().contains("echo"));
   }
@@ -94,6 +96,23 @@ class NotesTest {
             "notes.weekly.mode = \"file\"\n"
                 + "notes.monthly = { mode = \"file\", also_named = [\"{yyyy}{MM}.org\"] }\n"
                 + "notes.yearly.mode = \"file\"\n"));
+  }
+
+  /** A name of the preferences has slashes on every system; Windows also reads its own form. */
+  @Test
+  void theNameOfAPeriodMayHaveFolders() {
+    WorkspaceIndex index =
+        WorkspaceIndex.of(
+            Stream.of("notes/a.org", "journal/2024/02.org", "journal/2024/x.org", "2024/02.org")
+                .map(name -> FileIndex.of(Files.file(ROOT.resolve(name).toString(), "", "* One\n")))
+                .toList());
+    String separator = ROOT.getFileSystem().getSeparator().replace("\\", "\\\\");
+    for (String name : List.of("{yyyy}/{MM}.org", "{yyyy}" + separator + "{MM}.org")) {
+      assertEquals(
+          List.of("02", "a"),
+          titles(index, "notes.monthly = { mode = \"file\", file_name = \"" + name + "\" }\n"),
+          name);
+    }
   }
 
   private static List<String> titles(WorkspaceIndex index, String preferences) {

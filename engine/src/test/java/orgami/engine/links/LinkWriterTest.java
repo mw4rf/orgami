@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Random;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
@@ -63,6 +64,9 @@ class LinkWriterTest {
     return LinkWriter.text(target, description);
   }
 
+  /** With the mark of a search. Windows has no such name. */
+  private static final String WITH_COLONS = "d::e.org";
+
   private static final Map<String, String> TEXTS =
       Map.of(
           "a.org",
@@ -73,7 +77,7 @@ class LinkWriterTest {
           ":PROPERTIES:\n:ID: file-b\n:END:\n* Swim\n:PROPERTIES:\n:ID: swim\n:END:\n",
           "~c.org",
           "* Run\n",
-          "d::e.org",
+          WITH_COLONS,
           "* Fly\n");
 
   @Test
@@ -89,12 +93,14 @@ class LinkWriterTest {
     assertEquals(
         new Ready("[[file:sub/b.org::*Swim]]"), entry(BY_PLACE, "a.org", "sub/b.org", 0, ""));
     assertEquals(new Ready("[[file:./~c.org::*Run]]"), entry(BY_PLACE, "a.org", "~c.org", 0, ""));
-    assertEquals(new Impossible(), entry(BY_PLACE, "a.org", "d::e.org", 0, ""));
 
     assertEquals(new Ready("[[file:sub/b.org][b]]"), file(BY_PLACE, "a.org", "sub/b.org", "b"));
     assertEquals(new Ready("[[file:a.org]]"), file(BY_PLACE, "a.org", "a.org", ""));
-    assertEquals(new Impossible(), file(BY_PLACE, "a.org", "d::e.org", ""));
     assertEquals(new Impossible(), file(BY_PLACE, "a.org", "missing.org", ""));
+    if (Files.canBeNamed(WITH_COLONS)) {
+      assertEquals(new Impossible(), entry(BY_PLACE, "a.org", WITH_COLONS, 0, ""));
+      assertEquals(new Impossible(), file(BY_PLACE, "a.org", WITH_COLONS, ""));
+    }
   }
 
   @Test
@@ -194,20 +200,24 @@ class LinkWriterTest {
           "{",
           "-",
           "12");
+
+  /** Those that the system has. */
   private static final List<String> NAMES =
-      List.of(
-          "a.org",
-          "b.org",
-          "B.org",
-          "a b.org",
-          "[x].org",
-          "~y.org",
-          "#z.org",
-          "sub/a.org",
-          "sub/deep/*c*.org",
-          "sub/x::y.org",
-          "\u00E9\\.org",
-          "other/a.org");
+      Stream.of(
+              "a.org",
+              "b.org",
+              "B.org",
+              "a b.org",
+              "[x].org",
+              "~y.org",
+              "#z.org",
+              "sub/a.org",
+              "sub/deep/*c*.org",
+              "sub/x::y.org",
+              "\u00E9\\.org",
+              "other/a.org")
+          .filter(Files::canBeNamed)
+          .toList();
 
   /** Whatever the titles and the names, a link that is given leads where it was made for. */
   @Test
@@ -219,7 +229,10 @@ class LinkWriterTest {
       Random random = new Random(seed);
       Map<String, String> texts = new TreeMap<>();
       for (int i = 0; i < 3; i++) {
-        texts.put(NAMES.get(random.nextInt(NAMES.size())), any(random, i));
+        String name = NAMES.get(random.nextInt(NAMES.size()));
+        // Windows cannot have two files whose names differ by letter case.
+        texts.keySet().removeIf(other -> Path.of(other).equals(Path.of(name)));
+        texts.put(name, any(random, i));
       }
       WorkspaceIndex index = index(texts);
       List<FileIndex> files = List.copyOf(index.files());
@@ -391,6 +404,7 @@ class LinkWriterTest {
   private static WorkspaceIndex index(Map<String, String> texts) {
     return WorkspaceIndex.of(
         texts.entrySet().stream()
+            .filter(text -> Files.canBeNamed(text.getKey()))
             .map(text ->
                 FileIndex.of(
                     Files.file(ROOT.resolve(text.getKey()).toString(), "", text.getValue())))

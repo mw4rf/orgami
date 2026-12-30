@@ -11,11 +11,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.links.Resolution.External;
 import orgami.engine.links.Resolution.Found;
 import orgami.engine.links.Resolution.ToEntry;
@@ -316,12 +318,19 @@ class LinkResolverTest {
 
   @Test
   void ofSeveralNamesThatAreAlikeNoneIsTaken() {
-    Map<Path, String> texts =
-        Map.of(A, "", ROOT.resolve("Oak.org"), "* 1\n", ROOT.resolve("OAK.org"), "* 2\n");
+    // On Windows the two paths are equal, but the index still tells the names apart.
+    LinkResolver resolver =
+        resolver(
+            LinkIndex.of(
+                WorkspaceIndex.of(
+                    Stream.of("a.org", "Oak.org", "OAK.org")
+                        .map(name ->
+                            FileIndex.of(Files.file(ROOT.resolve(name).toString(), "", "* 1\n")))
+                        .toList())));
 
-    assertEquals("SEVERAL_FILES_ALIKE oak.org", resolve(texts, "[[file:oak.org::*1]]"));
-    assertEquals("Oak.org:1 FILE", resolve(texts, "[[file:Oak.org]]"));
-    LinkResolver resolver = resolver(texts);
+    assertEquals("SEVERAL_FILES_ALIKE oak.org", show(resolver, "[[file:oak.org::*1]]"));
+    assertEquals("Oak.org:1 FILE", show(resolver, "[[file:Oak.org]]"));
+    assertEquals("OAK.org:1 FILE", show(resolver, "[[file:OAK.org]]"));
     SourceText source = SourceText.of("[[file:oak.org]]");
     assertEquals(Optional.empty(), resolver.otherName(A, source, links(source).getFirst()));
   }
@@ -464,11 +473,10 @@ class LinkResolverTest {
   private static String show(LinkResolver resolver, Resolution resolution) {
     return switch (resolution) {
       case External external -> external.type() + " " + external.path();
-      case ToFile file -> ROOT.relativize(file.file()) + ":1 FILE";
-      case ToEntry entry ->
-          ROOT.relativize(entry.file()) + ":" + (entry.target().line() + 1) + " ENTRY";
+      case ToFile file -> name(file.file()) + ":1 FILE";
+      case ToEntry entry -> name(entry.file()) + ":" + (entry.target().line() + 1) + " ENTRY";
       case ToPlace place ->
-          ROOT.relativize(place.file())
+          name(place.file())
               + ":"
               + line(resolver, place)
               + " "
@@ -477,9 +485,12 @@ class LinkResolverTest {
                   ? place.entry().map(entry -> " in " + (entry.line() + 1)).orElse("")
                   : "");
       case Unresolved unresolved ->
-          unresolved.reason()
-              + unresolved.path().map(path -> " " + ROOT.relativize(path)).orElse("");
+          unresolved.reason() + unresolved.path().map(path -> " " + name(path)).orElse("");
     };
+  }
+
+  private static String name(Path file) {
+    return WrittenPath.of(ROOT.relativize(file));
   }
 
   private static int line(LinkResolver resolver, ToPlace place) {

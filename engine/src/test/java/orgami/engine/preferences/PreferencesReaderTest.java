@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.EnumSet;
@@ -375,10 +376,11 @@ class PreferencesReaderTest {
   @Test
   void aValueCanBeSetInAnEmptyText() {
     PreferencePath roots = PreferencePath.of("workspace", "roots");
-    PreferencesEdit edit = new PreferencesEditor().set("", roots, List.of("/a b"));
+    String root = Path.of("/a b").toAbsolutePath().toString();
+    PreferencesEdit edit = new PreferencesEditor().set("", roots, List.of(root));
 
     String text = assertInstanceOf(PreferencesEdit.Done.class, edit).text();
     assertTrue(reader.isSet(text, roots));
-    assertEquals(List.of("/a b"), reader.read(text).preferences().workspace().roots());
+    assertEquals(List.of(root), reader.read(text).preferences().workspace().roots());
   }
 }

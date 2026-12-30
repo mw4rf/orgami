@@ -14,7 +14,9 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import orgami.engine.Files;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.links.Resolution.External;
 import orgami.engine.links.Resolution.ToEntry;
 import orgami.engine.links.Resolution.ToFile;
@@ -69,8 +71,10 @@ class LinksDumpTest {
     String computed = "unresolved: COMPUTED_ABBREVIATION";
     all.put("abbreviations a.org 38:11 fuzzy computed:ALPHA", computed);
     all.put("abbreviations a.org 38:30 fuzzy unsafe:HOME", computed);
-    // A file that does not exist, again.
-    all.put("abbreviations a.org 40:59 file ./b.org:*Alpha", notAFile + "b.org:*Alpha");
+    // A file that does not exist, again. On Windows none can, so that there is no path to give.
+    all.put(
+        "abbreviations a.org 40:59 file ./b.org:*Alpha",
+        Files.canBeNamed("b.org:*Alpha") ? notAFile + "b.org:*Alpha" : notAFile.strip());
     return all;
   }
 
@@ -224,7 +228,7 @@ class LinksDumpTest {
 
   private static String name(LinksDump dump, Path file) {
     boolean another = dump.name().equals("demo") && !file.startsWith(dump.root());
-    return another ? "another" : dump.root().relativize(file).toString();
+    return another ? "another" : WrittenPath.of(dump.root().relativize(file));
   }
 
   /** Returns a line and a column as Emacs counts them: from 1, in code points. */

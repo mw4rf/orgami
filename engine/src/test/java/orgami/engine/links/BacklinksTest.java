@@ -18,6 +18,7 @@ import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.links.Backlinks.Backlink;
 import orgami.engine.links.Resolution.Found;
 
@@ -157,7 +158,9 @@ class BacklinksTest {
         links(index, "a.org", "A").stream()
             .map(Backlink::link)
             .map(link ->
-                ROOT.relativize(link.file()) + " " + link.entry().map(EntryInfo::title).orElse("-"))
+                WrittenPath.of(ROOT.relativize(link.file()))
+                    + " "
+                    + link.entry().map(EntryInfo::title).orElse("-"))
             .toList());
   }
 

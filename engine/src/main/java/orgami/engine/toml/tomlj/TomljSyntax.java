@@ -228,7 +228,8 @@ public final class TomljSyntax implements TomlSyntax {
     } catch (TomlInvalidTypeException e) {
       throw new IllegalArgumentException(e.getMessage(), e);
     }
-    return root.toToml();
+    // In a text without a line end the library takes that of the system.
+    return text.contains("\r\n") ? root.toToml() : root.toToml().replace("\r\n", "\n");
   }
 
   private static void set(Object container, List<Object> path, Object value) {

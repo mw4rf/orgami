@@ -114,6 +114,15 @@ class ArchivingTest {
     assertEquals(Optional.empty(), ArchiveLocation.of(location, SOURCE, HOME));
   }
 
+  /** Such a location is that of a file on macOS and Linux, and of none on Windows. */
+  @ParameterizedTest
+  @ValueSource(strings = {"a:b.org", "~/a?.org", "sub/*.org", "a|b/%s"})
+  void aNameThatTheSystemDoesNotHaveIsRefused(String name) {
+    // On Windows the first one is in the current directory of the drive "a", whatever that is.
+    boolean here = orgami.engine.Files.canBeNamed(name) && Path.of(name).getRoot() == null;
+    assertEquals(here, ArchiveLocation.of(name + "::", SOURCE, HOME).isPresent());
+  }
+
   @Test
   void refusesTheArchiveItself() {
     var inside = refused(Refusal.ARCHIVE_INSIDE_ENTRY, 0);

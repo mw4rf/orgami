@@ -14,6 +14,7 @@ import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PlainText;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 
 /**
  * The places that a link can be made to, for a completion list. Immutable, and a pure function of
@@ -92,10 +93,14 @@ public final class LinkCompletion {
     for (FileIndex file : index.files()) {
       FileOutline outline = file.outline();
       Path path = outline.file().path();
+      String shown = path(roots, path);
       add(
           all,
-          new Candidate(Kind.FILE, path(roots, path), path, Optional.empty()),
-          outline.file().settings().title().stream());
+          new Candidate(Kind.FILE, shown, path, Optional.empty()),
+          // A link is written with slashes, so that they are typed on every system.
+          Stream.concat(
+              Stream.of(WrittenPath.read(shown, path)).filter(written -> !written.equals(shown)),
+              outline.file().settings().title().stream()));
       for (EntryInfo entry : outline.entries()) {
         add(
             all,

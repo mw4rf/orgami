@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.ArchiveRules.Context;
 import orgami.engine.operations.ArchiveRules.InheritedTags;
 import orgami.engine.operations.CaseForm.Symbol;
@@ -45,7 +46,7 @@ final class F14Cases implements FeatureCases {
     return switch (Archiving.of(files.file(), entry, files.home(), rules)) {
       case Archiving.InTwoFiles two -> {
         Path org = CaseFiles.directory(files.home());
-        String archive = org.relativize(two.archive()).toString();
+        String archive = WrittenPath.of(org.relativize(two.archive()));
         yield List.of(
             FileChange.onFile(archive, two.add(files.exists(archive))),
             FileChange.onEntry(step.file(), entry, two.remove()));

@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PlainText;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Placeholders;
@@ -70,19 +71,27 @@ public final class Notes {
 
   private static Predicate<Path> ofPeriod(
       Collection<Path> roots, NotePreferences.Periodic preferences) {
+    return roots.stream()
+        .flatMap(root -> inside(root.normalize(), preferences.directory()).stream())
+        .map(folder -> named(folder, preferences))
+        .reduce(_ -> false, Predicate::or);
+  }
+
+  /**
+   * The files of a folder that have one of the names of the preferences, which may have folders.
+   */
+  private static Predicate<Path> named(Path folder, NotePreferences.Periodic preferences) {
     List<Pattern> names =
         Stream.concat(Stream.of(preferences.fileName()), preferences.alsoNamed().stream())
-            .map(Placeholders::pattern)
+            .map(name -> Placeholders.pattern(WrittenPath.read(name, folder)))
             .toList();
-    List<Path> folders =
-        roots.stream()
-            .flatMap(root -> inside(root.normalize(), preferences.directory()).stream())
-            .toList();
-    return file ->
-        folders.stream()
-            .filter(file::startsWith)
-            .map(folder -> folder.relativize(file).toString())
-            .anyMatch(name -> names.stream().anyMatch(known -> known.matcher(name).matches()));
+    return file -> {
+      if (!file.startsWith(folder)) {
+        return false;
+      }
+      String name = WrittenPath.of(folder.relativize(file));
+      return names.stream().anyMatch(known -> known.matcher(name).matches());
+    };
   }
 
   /**

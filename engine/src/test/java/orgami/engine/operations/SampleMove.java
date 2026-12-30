@@ -3,6 +3,7 @@ package orgami.engine.operations;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.DocumentOutline;
 import orgami.orgcore.edit.EntryChange;
@@ -88,7 +89,7 @@ final class SampleMove implements FeatureCases {
     @Override
     public Outcome plan(Situation situation) {
       OrgFile file = situation.file();
-      String line = "* " + file.path();
+      String line = "* " + WrittenPath.of(file.path());
       PlanBuilder plan = new PlanBuilder(file.document());
       plan.addEntries(
           plan.document().allEntries().size(),

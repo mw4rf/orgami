@@ -191,8 +191,9 @@ class OperationFuzzerTest {
   @Test
   void theCommandSaysHowItEnded() throws InterruptedException {
     assertEquals(0, run("--target", "operations", "--minutes", "0", "--seed", "7"));
-    assertTrue(printed().startsWith("seed 7\n1 files"), printed());
-    assertTrue(printed().endsWith("no finding\n"), printed());
+    String lines = printed().replace(System.lineSeparator(), "\n");
+    assertTrue(lines.startsWith("seed 7\n1 files"), lines);
+    assertTrue(lines.endsWith("no finding\n"), lines);
     assertEquals(0, run("0"));
 
     assertEquals(2, run("--target", "parser"));

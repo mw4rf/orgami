@@ -1,5 +1,6 @@
 package orgami.engine.operations;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -46,7 +47,7 @@ record ArchiveLocation(Path file, Optional<String> heading, boolean dateTree) {
   /**
    * Reads a location. Nothing if it has no {@code ::} (oracle {@code archive-location-invalid}), or
    * a form that no case shows: another directive than one {@code %s}, the home of another user, a
-   * directory, a heading that would not be a headline.
+   * directory, a name that no file of this system can have, a heading that would not be a headline.
    *
    * @param source the file archived from, absolute
    */
@@ -86,12 +87,19 @@ record ArchiveLocation(Path file, Optional<String> heading, boolean dateTree) {
     if (name.endsWith("/")) {
       return Optional.empty();
     }
-    if (name.startsWith("~")) {
-      return name.startsWith("~/")
-          ? Optional.of(home.resolve(name.substring(2)).normalize())
-          : Optional.empty();
+    if (name.startsWith("~") && !name.startsWith("~/")) {
+      return Optional.empty();
     }
-    return Optional.of(source.resolveSibling(name).normalize());
+    try {
+      Path file =
+          name.startsWith("~/") ? home.resolve(name.substring(2)) : source.resolveSibling(name);
+      // On Windows, "D:x" is in whatever directory is the current one of another drive.
+      return Optional.of(file.normalize())
+          .filter(path -> path.isAbsolute() || path.getRoot() == null);
+    } catch (InvalidPathException e) {
+      // On Windows, a colon or a star for example.
+      return Optional.empty();
+    }
   }
 
   /** Does what {@code format} does with one argument. */

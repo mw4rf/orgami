@@ -20,11 +20,20 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.engine.index.WrittenPath;
 import orgami.store.WorkspaceSettings;
 
 /** The synchronisation with the real git, on repositories of the test. */
 class GitSyncTest {
   private static final String MESSAGE = "update --all # 'é'";
+
+  private static final boolean WITH_STARS = orgami.engine.Files.canBeNamed("*");
+
+  /** For git, a pattern. Windows has no name with a star. */
+  private static final String BRACKETS = WITH_STARS ? "notes/a [b] *.org" : "notes/a [b].org";
+
+  /** For git, a pattern that a file outside the workspace matches. */
+  private static final String STAR = WITH_STARS ? "*.org" : "[p]rivate/secret.org";
 
   private Repositories repositories;
   private Path here;
@@ -40,7 +49,7 @@ class GitSyncTest {
   @Test
   void commitsAndPushesTheFilesOfTheWorkspace() throws IOException {
     Repositories.write(here, "agenda.org", "* Changed\n");
-    Repositories.write(here, "notes/a [b] *.org", "* New\n");
+    Repositories.write(here, BRACKETS, "* New\n");
     Repositories.write(here, "agenda.org_archive", "* Old\n");
     String configuration = Repositories.read(here, ".git/config");
 
@@ -60,7 +69,7 @@ class GitSyncTest {
     assertEquals(configuration, Repositories.read(here, ".git/config"));
     repositories.git(there, "pull", "--quiet");
     assertEquals("* Changed\n", Repositories.read(there, "agenda.org"));
-    assertEquals("* New\n", Repositories.read(there, "notes/a [b] *.org"));
+    assertEquals("* New\n", Repositories.read(there, BRACKETS));
     assertEquals("* Old\n", Repositories.read(there, "agenda.org_archive"));
   }
 
@@ -214,8 +223,7 @@ class GitSyncTest {
   @Test
   void leavesEveryOtherChangeAlone() throws IOException {
     Repositories.write(here, "agenda.org", "* Mine\n");
-    // For git, a pattern that the excluded files match.
-    Repositories.write(here, "*.org", "* Star\n");
+    Repositories.write(here, STAR, "* Star\n");
     Repositories.write(here, "readme.txt", "staged\n");
     repositories.git(here, "add", "readme.txt");
     Repositories.write(here, "untracked.txt", "x\n");
@@ -229,7 +237,7 @@ class GitSyncTest {
     assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
     assertEquals(4, result.leftAlone());
     assertEquals(
-        "*.org\nagenda.org", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
+        STAR + "\nagenda.org", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
     assertEquals("readme.txt", repositories.git(here, "diff", "--cached", "--name-only"));
   }
 
@@ -381,11 +389,11 @@ class GitSyncTest {
   @Test
   void saysThatSshRefusesTheUser() throws IOException {
     repositories.git(here, "remote", "set-url", "origin", "ssh://git@example.invalid/x");
-    repositories.git(
-        here,
-        "config",
-        "core.sshCommand",
-        "sh -c 'echo \"git@example.invalid: Permission denied (publickey).\" >&2; exit 255' --");
+    Path ssh = repositories.directory.resolve("ssh.sh");
+    Files.writeString(
+        ssh, "echo 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n");
+    // In a file, since Windows passes no quotes in an argument.
+    repositories.git(here, "config", "core.sshCommand", "sh '" + WrittenPath.of(ssh) + "'");
 
     assertFailure(sync(), SyncStep.PULL, SyncFailure.AUTHENTICATION);
   }
@@ -471,7 +479,11 @@ class GitSyncTest {
 
     assertFailure(result, SyncStep.COMMIT, SyncFailure.TIMEOUT);
     assertTrue(System.nanoTime() - start < Duration.ofSeconds(40).toNanos());
-    assertFalse(Files.exists(here.resolve(".git/index.lock")));
+    // Windows can only end a process by force: git leaves its lock, and the next run says so.
+    if (Files.exists(here.resolve(".git/index.lock"))) {
+      assertFalse(ProcessHandle.current().supportsNormalTermination());
+      assertEquals(SyncFailure.LOCKED, sync().failure().orElseThrow().reason());
+    }
   }
 
   @Test

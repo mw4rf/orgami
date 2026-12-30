@@ -1,6 +1,5 @@
 package orgami.engine.operations;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -13,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.CaseForm.Symbol;
 
 /**
@@ -210,8 +210,7 @@ record OperationCase(
     if (Files.isDirectory(directory)) {
       try (var found = Files.walk(directory)) {
         for (Path file : found.filter(Files::isRegularFile).toList()) {
-          texts.put(
-              directory.relativize(file).toString().replace(File.separatorChar, '/'), text(file));
+          texts.put(WrittenPath.of(directory.relativize(file)), text(file));
         }
       } catch (IOException e) {
         throw new UncheckedIOException(e);

@@ -1,6 +1,7 @@
 package orgami.engine.sync;
 
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -47,9 +48,17 @@ final class WorkspaceFiles {
     return roots.isEmpty();
   }
 
-  /** The name that the workspace gives to a path of git, if it is one of its files. */
+  /**
+   * The name that the workspace gives to a path of git, if it is one of its files. A file that
+   * another system has put there, under a name that this one cannot give, is none.
+   */
   Optional<Path> inWorkspace(String gitPath) {
-    Path file = realRepository.resolve(gitPath);
+    Path file;
+    try {
+      file = realRepository.resolve(gitPath);
+    } catch (InvalidPathException e) {
+      return Optional.empty();
+    }
     for (Map.Entry<Path, Path> root : roots.entrySet()) {
       if (file.startsWith(root.getKey()) && !file.equals(root.getKey())) {
         Path relative = root.getKey().relativize(file);
@@ -61,9 +70,23 @@ final class WorkspaceFiles {
     return Optional.empty();
   }
 
-  /** A name for any path of git: the one of the workspace, or else one under the repository. */
+  /**
+   * A name for any path of git: the one of the workspace, or else one under the repository. If this
+   * system cannot give it, the nearest folder that it can name.
+   */
   Path name(String gitPath) {
-    return inWorkspace(gitPath).orElseGet(() -> repository.resolve(gitPath));
+    return inWorkspace(gitPath).orElseGet(() -> inRepository(gitPath));
+  }
+
+  private Path inRepository(String gitPath) {
+    for (String name = gitPath; !name.isEmpty(); ) {
+      try {
+        return repository.resolve(name);
+      } catch (InvalidPathException e) {
+        name = name.substring(0, Math.max(0, name.lastIndexOf('/')));
+      }
+    }
+    return repository;
   }
 
   private boolean takes(Path relative) {
