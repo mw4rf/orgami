@@ -380,6 +380,24 @@ class WindowsLikeTest {
     assertEquals(before, drive.list(ORG));
   }
 
+  @Test
+  void aNewFileWhosePathIsTooLongIsNotMade() throws FileOpsException {
+    byte[] mark = bytes("the mark of an export");
+    Path deep = ORG.resolve("d".repeat(200));
+    drive.putDirectory(deep);
+    Path note = deep.resolve("x".repeat(100) + ".org");
+    Path export = deep.resolve("x".repeat(100) + ".csv");
+
+    assertEquals(
+        Refusal.Plain.PATH_TOO_LONG,
+        only(await(new Desk(ops, 1).coordinator.create("n", note, "x\n"))));
+    assertEquals(
+        new Outcome.Refused(Reason.PATH_TOO_LONG),
+        new ExportFile(ops, export, mark)
+            .write(mark, new WorkspaceSnapshot(new TreeMap<>(), List.of())));
+    assertEquals(List.of(), drive.list(deep));
+  }
+
   // Locks.
 
   /** Emacs writes a regular file there, as it makes no link on Windows. */

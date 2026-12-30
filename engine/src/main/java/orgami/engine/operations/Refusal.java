@@ -154,6 +154,8 @@ public enum Refusal {
   FILE_HAS_TEXT,
   /** The name of the new file does not end in {@code .org}. */
   NOT_AN_ORG_NAME,
+  /** Windows, macOS and Linux do not all take the name of the new file. */
+  NAME_NOT_PORTABLE,
   /** The text of the new file does not end with a newline, or there is none. */
   NO_FINAL_NEWLINE,
   /** The text of the new file has a carriage return, a mark, or half a drawer or block. */

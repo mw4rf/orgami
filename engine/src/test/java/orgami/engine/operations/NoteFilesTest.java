@@ -89,6 +89,28 @@ class NoteFilesTest {
     }
   }
 
+  /** Whatever makes the file, but an archive, whose name is that of Emacs. */
+  @Test
+  void aNewFileHasANameForEverySystem() {
+    try (Session session = session(Preferences.DEFAULTS, Map.of("a.org", "* A\n"))) {
+      Map<String, String> before = Session.tree(session.home);
+      for (String name : List.of("con.org", "Aux.b.org", "a?.org", "a:b.org")) {
+        if (!orgami.engine.Files.canBeNamed(name)) {
+          continue;
+        }
+        Path file = session.org.resolve(name);
+        for (Operation operation : List.of(new CreateFile("* A\n"), new CreateDay(DAY))) {
+          assertEquals(
+              new WriteResult.Refused(
+                  List.of(new orgami.store.Refusal.ByOperation(Refusal.NAME_NOT_PORTABLE.key()))),
+              create(session, operation, file),
+              name);
+        }
+      }
+      assertEquals(before, Session.tree(session.home));
+    }
+  }
+
   @Test
   void noFolderIsCreated() {
     try (Session session = session(Preferences.DEFAULTS, Map.of("a.org", "* A\n"))) {

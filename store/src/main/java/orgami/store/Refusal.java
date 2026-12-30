@@ -22,6 +22,8 @@ public sealed interface Refusal {
     FILE_EXISTS,
     /** Windows has no file with the name of the file to create. */
     FILE_NAME,
+    /** The path of the file to create is longer than what most programs of Windows open. */
+    PATH_TOO_LONG,
     /** Another program was writing the file during each attempt to read it. */
     FILE_KEEPS_CHANGING,
     /** Both changes of a pair are for the same file: they should be one change. */

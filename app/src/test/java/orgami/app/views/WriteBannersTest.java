@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.i18n.Messages;
@@ -57,6 +58,30 @@ class WriteBannersTest {
             UndoRefusals.CHANGED_SINCE,
             UndoRefusals.CREATED_FILE)) {
       assertTrue(messages.find(key).isPresent(), key);
+    }
+  }
+
+  /** The name is that of the file, wherever the refusal comes from. */
+  @Test
+  void whatIsWrongWithANameIsNamed() {
+    for (Refusal refusal :
+        List.of(
+            Refusal.Plain.FILE_NAME,
+            new Refusal.ByOperation(orgami.engine.operations.Refusal.NAME_NOT_PORTABLE.key()))) {
+      var outcome =
+          new Outcome.Finished(
+              "create-file",
+              FILE.resolveSibling("Con.org"),
+              new WriteResult.Refused(List.of(refusal)),
+              Optional.empty());
+      assertEquals(
+          "This file cannot be made: Con is a name that Windows keeps for a device, not for a"
+              + " file. Choose another name.",
+          banners(Language.ENGLISH).of(outcome).orElseThrow().text());
+      assertEquals(
+          "Ce fichier ne peut pas être créé\u00a0: Con est un nom que Windows réserve à un"
+              + " périphérique, pas à un fichier. Choisissez un autre nom.",
+          banners(Language.FRENCH).of(outcome).orElseThrow().text());
     }
   }
 

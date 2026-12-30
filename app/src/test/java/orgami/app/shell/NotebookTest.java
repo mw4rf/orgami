@@ -182,6 +182,17 @@ class NotebookTest {
   }
 
   @Test
+  void aTitleThatWindowsReservesHasANameForEverySystem() {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\n", "[notes]\nfile_id = false\n");
+
+    create("Con");
+
+    awaitEdited(path("notes/con_.org"));
+    assertEquals("#+title: Con\n", files.read(path("notes/con_.org")));
+  }
+
+  @Test
   void aFileThatOrgamiHasNotSeenIsNotWrittenOver() {
     files.write("notes/known.org", "#+title: Known\n");
     open("* One\n", "");

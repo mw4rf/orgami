@@ -550,13 +550,11 @@ final class PreferencesDecoder {
         case "file" ->
             target =
                 new Target.InFile(
-                    in.required("file", TextRule.NOT_BLANK),
-                    in.texts("outline", List.of(), TextRule.NOT_BLANK));
+                    file(in, "file"), in.texts("outline", List.of(), TextRule.NOT_BLANK));
         case "datetree" ->
             target =
                 new Target.InDateTree(
-                    in.required("datetree", TextRule.NOT_BLANK),
-                    in.texts("outline", List.of(), TextRule.NOT_BLANK));
+                    file(in, "datetree"), in.texts("outline", List.of(), TextRule.NOT_BLANK));
         default -> {
           if (!in.flag(kind, true)) {
             in.error(kind, Phrase.of(Kind.TRUE_ONLY));
@@ -570,6 +568,12 @@ final class PreferencesDecoder {
     }
     in.reportUnknownKeys();
     return target;
+  }
+
+  /** The file may be there, whatever its name; a new one is refused when it is to be made. */
+  private static String file(TableReader in, String key) {
+    in.warnText(key, TextRule.NOT_BLANK, WrittenNames::ofFile);
+    return in.required(key, TextRule.NOT_BLANK);
   }
 
   private static RefilePreferences refile(TableReader in) {
@@ -590,6 +594,7 @@ final class PreferencesDecoder {
   }
 
   private static ArchivePreferences archive(TableReader in) {
+    in.warnText("location", TextRule.ARCHIVE_LOCATION, WrittenNames::ofArchive);
     return new ArchivePreferences(
         in.text("location", ArchivePreferences.DEFAULTS.location(), TextRule.ARCHIVE_LOCATION));
   }
@@ -598,6 +603,9 @@ final class PreferencesDecoder {
     NotePreferences defaults = NotePreferences.DEFAULTS;
     TableReader daily = section(in, "daily");
     NotePreferences.Daily day = defaults.daily();
+    in.errorText("file_name", TextRule.NOTE_FILE, WrittenNames::ofPattern);
+    daily.errorText("file_name", TextRule.DAY_FILE, WrittenNames::ofPattern);
+    daily.warnText("datetree_file", TextRule.NOT_BLANK, WrittenNames::ofFile);
     return new NotePreferences(
         in.texts("roots", defaults.roots(), TextRule.NOT_BLANK),
         in.texts("new_note_template", defaults.newNoteTemplate(), TextRule.NOTE_LINE),
@@ -622,6 +630,8 @@ final class PreferencesDecoder {
       TableReader notes, NotePeriod period, TextRule name, TextRule line) {
     TableReader in = section(notes, period.word());
     NotePreferences.Periodic defaults = NotePreferences.DEFAULTS.of(period);
+    in.errorText("file_name", name, WrittenNames::ofPattern);
+    in.warnText("datetree_file", TextRule.NOT_BLANK, WrittenNames::ofFile);
     return new NotePreferences.Periodic(
         in.word("mode", defaults.mode(), NotePreferences.PeriodMode.values()),
         in.text("directory", defaults.directory(), TextRule.ANY),
@@ -667,6 +677,7 @@ final class PreferencesDecoder {
 
   private static IcalPreferences ical(TableReader in) {
     IcalPreferences defaults = IcalPreferences.DEFAULTS;
+    in.warnText("output", TextRule.EXPORT_FILE, WrittenNames::ofFile);
     return new IcalPreferences(
         in.flag("enabled", defaults.enabled()),
         in.text("output", defaults.output(), TextRule.EXPORT_FILE),

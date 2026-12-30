@@ -1,22 +1,16 @@
 package orgami.store;
 
 import java.nio.file.Path;
-import java.util.regex.Pattern;
 
 /**
- * The names of new files. Windows gives some of them to devices, and drops the dots and blanks at
- * the end of others, so that a file would get another name than the one that was asked for, or
- * none. Such a name is refused there, and only there: elsewhere they are names like any other.
+ * The names of new files on Windows. It gives some of them to devices, and drops the dots and
+ * blanks at the end of others, so that a file would get another name than the one that was asked
+ * for, or none. Such a name is refused there, whoever asks for it. {@link PortableName} is the rule
+ * for the names that orgami makes, on every system.
  */
 final class FileNames {
-  /** A device has its name with any extension, in any letter case. */
-  private static final Pattern DEVICE =
-      Pattern.compile(
-          "(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)[0-9\u00b9\u00b2\u00b3]) *([.:].*)?",
-          Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
-  /** The colon is among them: behind it is the name of a hidden stream of the file. */
-  private static final Pattern FORBIDDEN = Pattern.compile("[\\x00-\\x1f<>:\"/\\\\|?*]");
+  /** {@code MAX_PATH} without the final zero. Java writes longer ones, which Emacs cannot open. */
+  static final int LONGEST_PATH = 259;
 
   private FileNames() {}
 
@@ -25,11 +19,16 @@ final class FileNames {
     return ops.posix() || fitWindows(file.getFileName().toString());
   }
 
+  /** Tells whether other programs of this system can open a new file at this absolute path. */
+  static boolean reachable(FileOps ops, Path file) {
+    return ops.posix() || file.toString().length() <= LONGEST_PATH;
+  }
+
+  /** Windows counts characters, not bytes: a name that is too long elsewhere may fit. */
   static boolean fitWindows(String name) {
     return !name.isEmpty()
-        && !name.endsWith(".")
-        && !name.endsWith(" ")
-        && !FORBIDDEN.matcher(name).find()
-        && !DEVICE.matcher(name).matches();
+        && PortableName.problem(name)
+            .filter(problem -> problem.reason() != PortableName.Reason.TOO_LONG)
+            .isEmpty();
   }
 }

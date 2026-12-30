@@ -142,6 +142,11 @@ public record Phrase(Kind kind, List<Object> arguments) {
     NO_OUTLINE("only a file and a date tree have an outline"),
     NO_STYLESHEET("there is no such file, nothing is read from it"),
     NO_CALENDAR_FILE("there is no such file or folder, nothing is read from it"),
+    NAME_WITH_CHARACTER("the name of a file cannot have the character {0} on Windows"),
+    NAME_WITH_CONTROL_CHARACTER("the name of a file cannot have a control character on Windows"),
+    NAME_OF_DEVICE("{0} is a name that Windows keeps for a device, not for a file"),
+    NAME_WITH_END("the name of a file cannot end with a dot or a space on Windows"),
+    NAME_TOO_LONG("the name of a file cannot have more than {0} bytes"),
 
     // Why a change of the file is not made.
     FILE_HAS_ERRORS("the file has errors"),

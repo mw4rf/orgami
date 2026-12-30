@@ -29,6 +29,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.RefileSheet;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.FileNames;
@@ -509,10 +510,20 @@ final class StructureActions {
                     ? messages.text("archive.new.title")
                     : messages.text("archive.several.title", messages.whole(entries.size())),
                 titles(entries),
-                messages.text(one ? "archive.new.text" : "archive.several.text", names(archives)),
+                messages.text(one ? "archive.new.text" : "archive.several.text", names(archives))
+                    + namesElsewhere(archives),
                 messages.text("archive.new.yes"),
                 messages.text("note.cancel"),
                 answer));
+  }
+
+  /** Emacs gives such names too: they are told, not refused, where the system takes them. */
+  private String namesElsewhere(List<Path> archives) {
+    return archives.stream()
+        .flatMap(file -> Phrases.ofName(file, messages).stream())
+        .distinct()
+        .map(why -> "\n" + messages.text("archive.new.name", why))
+        .collect(Collectors.joining());
   }
 
   private void refile(List<SelectedEntry> entries, Runnable over) {

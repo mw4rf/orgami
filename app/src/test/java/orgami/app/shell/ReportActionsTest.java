@@ -729,6 +729,18 @@ class ReportActionsTest {
   }
 
   @Test
+  void aNameThatWindowsReservesIsNotExported() {
+    withViews("");
+    open();
+    choose("Costs");
+    Path file = directory.resolve("nul.csv");
+    assertEquals(
+        "Report not exported: nul is a name that Windows keeps for a device, not for a file",
+        export(file, false));
+    assertFalse(Files.exists(file));
+  }
+
+  @Test
   void theFolderOfOrgamiItselfIsRefused() {
     withViews("");
     open();

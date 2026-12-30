@@ -42,6 +42,7 @@ import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.edit.EditPlan;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.StructureDigest.Property;
+import orgami.store.PortableName;
 
 /**
  * Says which file and which bytes a new note is, and where the note of a day is (plan/CONFIG.md
@@ -75,7 +76,8 @@ public final class NoteWriter {
   }
 
   /**
-   * Plans a new note.
+   * Plans a new note. If Windows keeps the name that its title makes for a device, the name gets
+   * {@code _} after that word ({@link PortableName#withoutDevice}).
    *
    * @param title one line that is not blank; the blanks around it are left out
    * @param folder one of {@link Notes#folders}, or one below
@@ -92,14 +94,15 @@ public final class NoteWriter {
     NotePreferences notes = preferences.notes();
     String slug = name(stripped, notes.slugSeparator());
     String name =
-        Placeholders.fill(
-            notes.fileName(),
-            word -> word.equals("slug") ? slug : Placeholders.ofTime(word, today, now));
+        PortableName.withoutDevice(
+            Placeholders.fill(
+                notes.fileName(),
+                word -> word.equals("slug") ? slug : Placeholders.ofTime(word, today, now)));
     Path file;
     try {
       file = file(folder, name, taken);
     } catch (InvalidPathException e) {
-      return new NewNote.Refused(Refusal.NOT_AN_ORG_NAME);
+      return new NewNote.Refused(Refusal.NAME_NOT_PORTABLE);
     }
     return switch (create(file, notes.newNoteTemplate(), today, stripped)) {
       case Text.Made(CreateFile operation) -> new NewNote.Planned(file, operation);
@@ -358,7 +361,7 @@ public final class NoteWriter {
     try {
       places = files.places(roots, day);
     } catch (InvalidPathException e) {
-      return new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME);
+      return new DailyNote.Refused(Refusal.NAME_NOT_PORTABLE);
     }
     for (Path file : places) {
       if (index.file(file).isPresent()) {
@@ -386,7 +389,7 @@ public final class NoteWriter {
     try {
       places = roots.stream().map(root -> root.resolve(name).normalize()).toList();
     } catch (InvalidPathException e) {
-      return new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME);
+      return new DailyNote.Refused(Refusal.NAME_NOT_PORTABLE);
     }
     Optional<OrgFile> first = Optional.empty();
     for (Path place : places) {
@@ -404,9 +407,16 @@ public final class NoteWriter {
     if (!file.path().toString().endsWith(EXTENSION)) {
       return new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME);
     }
+    if (first.isEmpty() && !isPortable(file.path())) {
+      return new DailyNote.Refused(Refusal.NAME_NOT_PORTABLE);
+    }
     return operation.plan(situation(file)) instanceof Outcome.Refused refused
         ? new DailyNote.Refused(refused.reason())
         : new DailyNote.Missing(file.path(), operation, first.isEmpty());
+  }
+
+  private static boolean isPortable(Path file) {
+    return PortableName.problem(file.getFileName().toString()).isEmpty();
   }
 
   /** The first text of a file, or why there is none. */
@@ -421,6 +431,9 @@ public final class NoteWriter {
    * that does so later.
    */
   private Text create(Path file, List<String> template, LocalDate day, String title) {
+    if (!isPortable(file)) {
+      return new Text.Refused(Refusal.NAME_NOT_PORTABLE);
+    }
     if (!new Stamps(preferences.format()).canWriteDayNames()) {
       return new Text.Refused(Refusal.DAY_NAMES_MISSING);
     }

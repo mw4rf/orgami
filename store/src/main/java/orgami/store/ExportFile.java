@@ -21,7 +21,9 @@ import orgami.store.ReplaceOutcome.Unconfirmed;
  *   <li>a file without the mark, a symbolic link wherever it leads, a directory, a pipe, a device;
  *   <li>the name of an Org file, of an archive, or of what Emacs keeps beside them, in any letter
  *       case, whether the file exists or not;
- *   <li>a name that Windows does not have, there;
+ *   <li>a name that Windows does not have, there, and elsewhere for a new file, see {@link
+ *       PortableName};
+ *   <li>a new file whose path is longer than what most programs of Windows open, there;
  *   <li>a file of the loaded workspace, under any of its names;
  *   <li>a place without directory: none is made.
  * </ul>
@@ -62,8 +64,10 @@ public final class ExportFile {
   public enum Reason {
     /** The name is that of an Org file, or of a file that goes with one. */
     ORG_NAME,
-    /** Windows has no file with this name. */
+    /** Windows, macOS and Linux do not all take this name. */
     FILE_NAME,
+    /** The path is longer than what most programs of Windows open. */
+    PATH_TOO_LONG,
     WORKSPACE_FILE,
     /** The file does not start with the mark. */
     FOREIGN_FILE,
@@ -201,6 +205,12 @@ public final class ExportFile {
       return refused(Reason.WORKSPACE_FILE);
     }
     if (before.isEmpty()) {
+      if (PortableName.problem(path.getFileName().toString()).isPresent()) {
+        return refused(Reason.FILE_NAME);
+      }
+      if (!FileNames.reachable(ops, path)) {
+        return refused(Reason.PATH_TOO_LONG);
+      }
       return finish(new AtomicReplace(ops).prepareNew(file, content), file, before, content);
     }
     switch (before.get().type()) {

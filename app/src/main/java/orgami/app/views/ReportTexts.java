@@ -1,7 +1,11 @@
 package orgami.app.views;
 
+import static orgami.store.ExportFile.Reason.FILE_NAME;
+
 import java.util.Locale;
+import java.util.Optional;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.session.ReportOutcome;
 import orgami.app.session.ReportOutcome.Exported;
 import orgami.app.session.ReportOutcome.Failed;
@@ -20,7 +24,15 @@ public final class ReportTexts {
   public String outcome(ReportOutcome outcome) {
     return outcome instanceof Exported(var file)
         ? messages.text("report.exported", file.getFileName().toString())
-        : messages.text("report.failed", messages.text("report.reason." + key(outcome)));
+        : messages.text("report.failed", reason(outcome));
+  }
+
+  private String reason(ReportOutcome outcome) {
+    Optional<String> ofName =
+        outcome instanceof Refused(var file, var why) && why == FILE_NAME
+            ? Phrases.ofName(file, messages)
+            : Optional.empty();
+    return ofName.orElseGet(() -> messages.text("report.reason." + key(outcome)));
   }
 
   /** Returns what the user can do about an export that failed. */

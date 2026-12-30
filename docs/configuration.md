@@ -296,6 +296,18 @@ come first.
 | `notes.yearly.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
 | `notes.yearly.also_named` | list of texts, `[]` | Other names that a file which is there may have |
 
+orgami makes only files whose name Windows, macOS and Linux all take, as your files may go from one to
+the other. A name cannot have `< > : " / \ | ? *` or a control character, end with a dot or a space, have
+more than 255 bytes (an accented letter counts for two or more), or be a word that Windows reserves, with
+or without an extension: `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CONIN$`, `CONOUT$`.
+
+- A name made from a title is adapted: the note "Con" is `con_.org`.
+- The names of `file_name`, their folders included, are those of new files: another one is an error of the
+  preferences.
+- `datetree_file`, `archive.location`, `ical.output` and the `file` and `datetree` of a capture template may
+  name a file that is there, which orgami uses under any name. You get a warning, and a new file of that
+  name is refused; but a new archive is made, as Emacs does, where the system takes its name.
+
 A line `#+ARCHIVE:` in a file wins over `archive.location`. A template that is empty, or starts with a
 heading, has no place for the ID of the file: with `notes.file_id = true` such a note is refused, unless
 the template has an `:ID:` of its own.

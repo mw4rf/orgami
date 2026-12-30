@@ -195,6 +195,9 @@ final class Evaluator {
     if (!FileNames.fit(ops, file)) {
       throw new Ended(Refusal.Plain.FILE_NAME);
     }
+    if (!FileNames.reachable(ops, file)) {
+      throw new Ended(Refusal.Plain.PATH_TOO_LONG);
+    }
     Path real;
     try {
       real = ops.realPath(file.getParent()).resolve(file.getFileName());

@@ -51,6 +51,19 @@ class FileNamesTest {
     assertTrue(FileNames.fitWindows(name));
   }
 
+  /** The path of a new file, which other programs must open too. */
+  @Test
+  void aPathHasALimitOnWindowsOnly() {
+    MemoryFileOps ops = new MemoryFileOps(() -> Instant.EPOCH);
+    FileOps windows = new WindowsLikeFileOps(ops);
+    Path longest = Path.of("x".repeat(259));
+    Path longer = Path.of("x".repeat(260));
+
+    assertTrue(FileNames.reachable(windows, longest));
+    assertFalse(FileNames.reachable(windows, longer));
+    assertTrue(FileNames.reachable(ops, longer));
+  }
+
   @Test
   void theNamesOfWindowsAreRefusedThereOnly() {
     MemoryFileOps ops = new MemoryFileOps(() -> Instant.EPOCH);

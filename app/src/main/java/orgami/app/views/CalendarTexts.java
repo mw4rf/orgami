@@ -1,8 +1,11 @@
 package orgami.app.views;
 
+import static orgami.store.ExportFile.Reason.FILE_NAME;
+
 import java.nio.file.Path;
 import java.util.Locale;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.session.CalendarOutcome;
 import orgami.app.session.CalendarOutcome.Exported;
 import orgami.app.session.CalendarOutcome.Failed;
@@ -60,6 +63,9 @@ public final class CalendarTexts {
           messages.text("calendar.reason." + key(reason));
       case InvalidQuery(var error) ->
           messages.text("calendar.reason.invalid-query", messages.text(error.kind().key()));
+      case Refused(Path file, var reason) when reason == FILE_NAME ->
+          Phrases.ofName(file, messages)
+              .orElseGet(() -> messages.text("calendar.reason.file-name"));
       case Refused(_, var reason) -> messages.text("calendar.reason." + key(reason));
       case Failed(_, boolean certain) -> messages.text("calendar.reason." + failed(certain));
     };

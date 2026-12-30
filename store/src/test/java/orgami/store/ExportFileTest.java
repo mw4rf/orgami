@@ -521,6 +521,33 @@ class ExportFileTest {
         });
   }
 
+  /** The file may go to another machine; one that is there keeps its name. */
+  @ParameterizedTest
+  @ValueSource(strings = {"con.ics", "a?.ics", "a.ics."})
+  void aNameThatWindowsDoesNotHaveIsRefusedForANewFileOnly(String name) throws FileOpsException {
+    if (!canBeNamed(name)) {
+      return;
+    }
+    MemoryFileOps memory = scene(Optional.empty());
+    Path file = DIRECTORY.resolve(name);
+
+    assertEquals(new Outcome.Refused(Reason.FILE_NAME), write(memory, file));
+    assertEquals(Optional.empty(), text(memory, file));
+
+    memory.putFile(file, bytes(OLD));
+    assertEquals(new Outcome.Written(), write(memory, file));
+    assertEquals(Optional.of(NEW), text(memory, file));
+  }
+
+  private static boolean canBeNamed(String name) {
+    try {
+      Path.of(name);
+      return true;
+    } catch (java.nio.file.InvalidPathException e) {
+      return false;
+    }
+  }
+
   private static Outcome write(FileOps ops, Path path) {
     return new ExportFile(ops, path, bytes(MARK)).write(bytes(NEW), WorkspaceSnapshot.EMPTY);
   }

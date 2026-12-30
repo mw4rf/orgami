@@ -193,7 +193,7 @@ class NoteWriterTest {
         new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
         daily("notes.daily.file_name = \"{dd}.txt\"", index));
     assertEquals(
-        new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
+        new DailyNote.Refused(Refusal.NAME_NOT_PORTABLE),
         daily("notes.daily.directory = \"\\u0000\"", index));
   }
 
@@ -320,6 +320,65 @@ class NoteWriterTest {
     assertEquals(
         "#+title: T\n* One\n" + DRAWER,
         text("notes.new_note_template = [\"#+title: {title}\", \"* One\", " + line + "]", "T"));
+  }
+
+  /** Windows opens a device under these names, whatever the extension. */
+  @Test
+  void aNameThatWindowsReservesGetsAnUnderscore() {
+    for (String separator : List.of("-", "_")) {
+      String same = "notes.slug_separator = \"" + separator + "\"";
+      assertEquals(FOLDER.resolve("con_.org"), file(note(same, "Con")));
+      assertEquals(FOLDER.resolve("aux_.org"), file(note(same, "  A\u00fbx! ")));
+      assertEquals(FOLDER.resolve("com1_.org"), file(note(same, "COM1")));
+      assertEquals(FOLDER.resolve("console.org"), file(note(same, "Console")));
+      // The number is that of a name which is taken, as for any note.
+      assertEquals(
+          FOLDER.resolve("nul_-2.org"), file(note(same, "Nul", FOLDER.resolve("nul_.org"))));
+    }
+    assertEquals(
+        FOLDER.resolve("con_.2024.org"),
+        file(note("notes.file_name = \"{slug}.{yyyy}.org\"", "Con")));
+    assertEquals(
+        FOLDER.resolve("2024-con.org"),
+        file(note("notes.file_name = \"{yyyy}-{slug}.org\"", "Con")));
+  }
+
+  /** A file that is there is used under any name; a new one is not made. */
+  @Test
+  void aFileThatIsThereKeepsAnyName() {
+    // The preferences warn of this name.
+    var read =
+        new orgami.engine.preferences.PreferencesReader()
+            .read(TREE + "notes.daily.datetree_file = \"aux.org\"");
+    NoteWriter writer = new NoteWriter(read.preferences(), () -> ID);
+    DailyNote.Missing day =
+        assertInstanceOf(
+            DailyNote.Missing.class,
+            writer
+                .daily(index(ROOT, Map.of("aux.org", "* 2023\n")), List.of(ROOT), DAY)
+                .orElseThrow());
+    assertEquals(ROOT.resolve("aux.org"), day.file());
+    assertFalse(day.newFile());
+    assertEquals(
+        Optional.of(new DailyNote.Refused(Refusal.NAME_NOT_PORTABLE)),
+        writer.daily(WorkspaceIndex.EMPTY, List.of(ROOT), DAY));
+
+    String also = "notes.daily.also_named = [\"con.org\"]";
+    assertEquals(
+        new DailyNote.InFile(ROOT.resolve("journal/con.org")),
+        daily(also, index(ROOT, Map.of("journal/con.org", "x\n"))));
+  }
+
+  /** The slug is cut, and the rest of the pattern is counted when the note is made. */
+  @Test
+  void aNameWithTooManyBytesIsRefused() {
+    String title = "a".repeat(200);
+    String pattern = "notes.file_name = \"%s{slug}.org\"";
+    assertInstanceOf(
+        NewNote.Planned.class, note(pattern.formatted("b".repeat(151)), title), "255 bytes");
+    assertEquals(
+        new NewNote.Refused(Refusal.NAME_NOT_PORTABLE),
+        note(pattern.formatted("b".repeat(152)), title));
   }
 
   @Test

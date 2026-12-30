@@ -46,6 +46,8 @@ They are explained in [Safety](safety.md#what-risk-remains):
 - on Windows, a power cut just after a change can bring back the previous content of the file
   (never a damaged one), and a file that another program holds open cannot be changed until it is
   closed there;
+- on Windows, a new file is refused if its whole path has more than 259 characters, as many programs
+  there, Emacs among them, could not open it; a file that is there already is not concerned;
 - on a FAT or exFAT volume, files have no access rights of their own: whoever can use the volume
   can read them, backups included;
 - links and special attributes of a file are not all kept.

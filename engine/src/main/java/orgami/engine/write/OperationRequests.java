@@ -19,6 +19,7 @@ import orgami.engine.operations.MoveTimestamp;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.PropertyHolder;
+import orgami.engine.operations.Refusal;
 import orgami.engine.operations.RemoveDate;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.operations.SetDate;
@@ -43,6 +44,7 @@ import orgami.store.EntryRef;
 import orgami.store.GateTarget;
 import orgami.store.GateTarget.Extent;
 import orgami.store.Operation.Base;
+import orgami.store.PortableName;
 import orgami.store.WriteCoordinator;
 import orgami.store.WriteRequest;
 import orgami.store.WriteTarget;
@@ -202,12 +204,24 @@ public final class OperationRequests {
    * file without any text. The coordinator refuses if the file exists by then, or if its directory
    * does not. It never undoes the creation of a file.
    *
+   * <p>It is refused if Windows, macOS and Linux do not all take the name. An archive may have any
+   * name that this system takes, as Emacs gives it.
+   *
    * <p>Whether a file exists is for the caller to know: {@link #onFile} refuses one that does not.
    *
    * @throws IllegalArgumentException if the operation reaches an entry only
    */
   public WriteRequest creating(Operation operation, Path file) {
     requireWholeFile(operation);
+    if (!operation.writesArchives()
+        && PortableName.problem(file.getFileName().toString()).isPresent()) {
+      return new WriteRequest(
+          operation.name(),
+          file,
+          new WriteTarget.NewFile(false),
+          _ -> refused(Refusal.NAME_NOT_PORTABLE.key()),
+          false);
+    }
     return request(
         operation,
         file,

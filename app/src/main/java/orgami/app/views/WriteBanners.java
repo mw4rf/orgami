@@ -1,5 +1,7 @@
 package orgami.app.views;
 
+import static orgami.engine.operations.Refusal.NAME_NOT_PORTABLE;
+
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,6 +14,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.model.Banner;
 import orgami.app.model.Banner.Subject;
 import orgami.app.model.Banner.Tone;
@@ -230,7 +233,10 @@ public final class WriteBanners {
           Optional.of(
               refusal(
                   file,
-                  reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n")),
+                  reasons.stream()
+                      .map(reason -> text(file, reason))
+                      .distinct()
+                      .collect(Collectors.joining("\n")),
                   concern,
                   finished.overriding().isEmpty()
                       ? List.of()
@@ -281,7 +287,10 @@ public final class WriteBanners {
           Optional.of(
               refusal(
                   file,
-                  reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n")),
+                  reasons.stream()
+                      .map(reason -> text(file, reason))
+                      .distinct()
+                      .collect(Collectors.joining("\n")),
                   concern,
                   List.of()));
       case Preview.NoChange _ ->
@@ -343,6 +352,18 @@ public final class WriteBanners {
 
   private String words(List<WritePolicy.Reason> reasons) {
     return reasons.stream().map(this::text).distinct().collect(Collectors.joining("\n"));
+  }
+
+  /** The same, but says what is wrong with the name of a file that cannot be made. */
+  private String text(Path file, Refusal refusal) {
+    boolean ofName =
+        refusal == Refusal.Plain.FILE_NAME
+            || refusal.equals(new Refusal.ByOperation(NAME_NOT_PORTABLE.key()));
+    return Optional.of(file)
+        .filter(_ -> ofName)
+        .flatMap(named -> Phrases.ofName(named, messages))
+        .map(why -> messages.text("write.reason.name", why))
+        .orElseGet(() -> text(refusal));
   }
 
   /** Returns the words for a reason; one that is not known here is named. */

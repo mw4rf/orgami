@@ -407,6 +407,22 @@ class StructureActionsTest {
     return files.read(file).lines().filter(line -> line.startsWith(":ID: ")).count();
   }
 
+  /** Emacs gives such a name too. On Windows the store refuses it. */
+  @Test
+  void aNewArchiveWithANameThatWindowsReservesIsToldBefore() {
+    open("#+ARCHIVE: con.org::\n* A\n* B\n");
+    at.select("A");
+    at.run(CommandId.ARCHIVE);
+    awaitSheet(ConfirmSheet.class);
+    assertTrue(
+        at.says(
+            "If you also use these files on Windows, note that con is a name that Windows keeps for"
+                + " a device, not for a file."));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    assertFalse(Files.exists(files.root().resolve("con.org")));
+  }
+
   @Test
   void theFirstEntryOfAnArchiveIsConfirmed() {
     String before = text("archive-new-file/input.org");
