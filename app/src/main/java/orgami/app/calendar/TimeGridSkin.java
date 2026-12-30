@@ -1,5 +1,6 @@
 package orgami.app.calendar;
 
+import java.lang.ref.WeakReference;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -401,15 +402,22 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private void tick() {
     ticking = true;
     getSkinnable().updateNow();
-    LocalDateTime now = getSkinnable().nowProperty().get();
+    waitForNextMinute(new WeakReference<>(this), getSkinnable().nowProperty().get());
+  }
+
+  /** What waits must not keep the grid, and with it a window that was closed. */
+  private static void waitForNextMinute(WeakReference<TimeGridSkin> skin, LocalDateTime now) {
     CompletableFuture.delayedExecutor(
             60_000 - 1000L * now.getSecond() - now.getNano() / 1_000_000,
             TimeUnit.MILLISECONDS,
             Platform::runLater)
         .execute(() -> {
-          ticking = false;
-          if (listened != null) {
-            changed(Change.NOW);
+          TimeGridSkin known = skin.get();
+          if (known != null) {
+            known.ticking = false;
+            if (known.listened != null) {
+              known.changed(Change.NOW);
+            }
           }
         });
   }

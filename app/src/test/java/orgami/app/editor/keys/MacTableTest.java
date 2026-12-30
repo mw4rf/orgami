@@ -7,6 +7,7 @@ import static orgami.app.editor.keys.Row.of;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,12 @@ class MacTableTest {
   @BeforeAll
   static void open() {
     driver = new KeysDriver(Keymap.MACOS);
+  }
+
+  /** The class stays until the end of the run, and its window with it. */
+  @AfterAll
+  static void forget() {
+    driver = null;
   }
 
   static Stream<Row> motions() {

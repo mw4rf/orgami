@@ -134,9 +134,9 @@ tasks.test {
         },
     )
     jvmArgs("--enable-native-access=javafx.graphics")
-    // The default of 512 MB runs out in the middle of the run (tried again for 1.0.0, in
-    // CalendarWindowTest); the timer of JavaFX then dies, and every later wait for a layout fails.
-    maxHeapSize = "2g"
+    // Said here although it is the default: a run that needs more keeps the windows of tests that
+    // have ended (ClosedWindowTest). The timer of JavaFX then dies, and every later wait fails.
+    maxHeapSize = "512m"
 
     systemProperty("glass.platform", "headless")
     // The hardware pipelines do not work with the headless platform (JDK-8382148).
@@ -158,6 +158,14 @@ tasks.test {
     // that the tests run again when the images are missing.
     outputs.dir(layout.buildDirectory.dir("snapshots")).withPropertyName("snapshots")
 
+    // The generated files of ./og package measure, for the measures in the window (PerformanceTest),
+    // and what it measured.
+    val benchFiles = project(":org-core").layout.buildDirectory.dir("bench-workspace").get().asFile
+    dependsOn(":org-core:benchWorkspace")
+    inputs.dir(benchFiles).withPropertyName("benchFiles").withPathSensitivity(PathSensitivity.NAME_ONLY)
+    systemProperty("orgami.bench.workspace", benchFiles.path)
+    outputs.dir(layout.buildDirectory.dir("measures")).withPropertyName("measures")
+
     // Every key of the preferences, which the window must be able to write (PreferencesWindowTest).
     inputs.file("../engine/src/test/resources/orgami/engine/preferences/every-key.toml")
         .withPropertyName("everyKey")
@@ -168,11 +176,11 @@ tasks.test {
         .withPropertyName("keyboardPage")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
 
-    // Last resort: the waits of the tests have their own, shorter limits. The tests take about
-    // five minutes when other builds share the machine. A slow machine may give more, see
-    // .github/workflows/systems.yml.
+    // Last resort: the waits of the tests have their own, shorter limits. The tests take 12
+    // to 18 minutes, the latter when other builds share the machine. A slow machine may give more,
+    // see .github/workflows/systems.yml.
     timeout = Duration.ofMinutes(
-        providers.environmentVariable("ORGAMI_APP_TEST_MINUTES").map(String::toLong).getOrElse(15L),
+        providers.environmentVariable("ORGAMI_APP_TEST_MINUTES").map(String::toLong).getOrElse(30L),
     )
 
     // The output of the test JVM is shown so that no JavaFX warning goes unnoticed.

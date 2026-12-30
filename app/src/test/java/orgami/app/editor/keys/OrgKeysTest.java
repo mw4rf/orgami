@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,12 @@ class OrgKeysTest {
   @BeforeAll
   static void open() {
     driver = KeysDriver.org(Keymap.MACOS);
+  }
+
+  /** The class stays until the end of the run, and its window with it. */
+  @AfterAll
+  static void forget() {
+    driver = null;
   }
 
   @BeforeEach

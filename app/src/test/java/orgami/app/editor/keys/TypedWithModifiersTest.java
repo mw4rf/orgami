@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javafx.scene.input.KeyEvent;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,12 @@ class TypedWithModifiersTest {
     for (Keymap keymap : List.of(Keymap.EMACS, Keymap.VIM)) {
       DRIVERS.put(keymap, new KeysDriver(keymap));
     }
+  }
+
+  /** The class stays until the end of the run, and its window with it. */
+  @AfterAll
+  static void forget() {
+    DRIVERS.clear();
   }
 
   @BeforeEach

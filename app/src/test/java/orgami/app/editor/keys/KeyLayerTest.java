@@ -16,6 +16,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
 import javafx.scene.layout.VBox;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,12 @@ class KeyLayerTest {
     for (Keymap keymap : Keymap.values()) {
       DRIVERS.put(keymap, new KeysDriver(keymap));
     }
+  }
+
+  /** The class stays until the end of the run, and its window with it. */
+  @AfterAll
+  static void forget() {
+    DRIVERS.clear();
   }
 
   @BeforeEach

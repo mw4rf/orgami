@@ -9,6 +9,7 @@ import static orgami.app.editor.keys.KeyMode.VISUAL_LINE;
 import static orgami.app.editor.keys.Row.of;
 
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +35,13 @@ class VimTableTest {
   static void open() {
     driver = new KeysDriver(Keymap.VIM);
     org = KeysDriver.org(Keymap.VIM);
+  }
+
+  /** The class stays until the end of the run, and its window with it. */
+  @AfterAll
+  static void forget() {
+    driver = null;
+    org = null;
   }
 
   static Stream<Row> motions() {
