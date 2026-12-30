@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -182,6 +183,11 @@ class ExportFileTest {
         "a.org_archive_2026", "a.org~", "a.org.~1~", "a.org_archive~", "#a.org#", "a.org "
       })
   void nothingHasTheNameOfAnOrgFile(String name) throws FileOpsException {
+    if (!Systems.POSIX && name.endsWith(" ")) {
+      // Windows has no such name at all.
+      assertThrows(InvalidPathException.class, () -> DIRECTORY.resolve(name));
+      return;
+    }
     MemoryFileOps memory = scene(Optional.empty());
     Path path = DIRECTORY.resolve(name);
 
@@ -247,7 +253,7 @@ class ExportFileTest {
 
   @Test
   void aPipeStays() throws IOException, InterruptedException {
-    Systems.needPosix();
+    Systems.needPosix("no pipe among the files");
     Path pipe = disk.resolve("pipe");
     assertEquals(0, new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor());
 
@@ -438,7 +444,7 @@ class ExportFileTest {
    */
   @Test
   void anOrgFileIsNotWrittenThroughAHardLink() throws IOException {
-    Systems.needPosix();
+    Systems.needPosix("no identity of a file, by which a second name of it is known");
     Path org = Files.writeString(disk.resolve("a.org"), "* a\n");
     Path link = Files.createLink(disk.resolve("report.csv"), org);
     WorkspaceSettings settings =

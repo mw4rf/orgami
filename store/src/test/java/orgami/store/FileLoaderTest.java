@@ -429,7 +429,6 @@ class FileLoaderTest {
 
   @Test
   void realFileIsLoaded(@TempDir Path directory) throws IOException {
-    Systems.needPosix();
     Path file = directory.resolve("notes.org");
     Files.writeString(file, TEXT);
     FileLoader loader =
@@ -437,8 +436,9 @@ class FileLoaderTest {
 
     assertEquals(TEXT, load(loader, file).writable().orElseThrow().source().text());
 
-    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--------"));
+    Systems.protect(file, true);
     assertReadOnly(load(loader, file), new WriteProtected());
+    Systems.protect(file, false);
     Files.write(directory.resolve("latin.org"), new byte[] {(byte) 0xE9});
     assertReadOnly(load(loader, directory.resolve("latin.org")), new NotUtf8(0));
   }

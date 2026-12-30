@@ -192,10 +192,9 @@ class LogFileTest {
     }
   }
 
-  /** A disk that is full, or a directory that takes no file: one word on the console, no more. */
+  /** A disk that is full, or a file that takes no line: one word on the console, no more. */
   @Test
   void aLogThatCannotBeWrittenIsSaidOnceAndStopsNothing() throws IOException {
-    Systems.needPosix();
     List<String> said = new ArrayList<>();
     Handler handler =
         new Handler() {
@@ -213,20 +212,21 @@ class LogFileTest {
     Logger console = Logger.getLogger(LogFile.class.getName());
     console.addHandler(handler);
     Files.createDirectories(logs());
-    Files.setPosixFilePermissions(logs(), PosixFilePermissions.fromString("r-x------"));
+    Path file = Files.createFile(logs().resolve("orgami.log"));
+    Systems.protect(file, true);
     try (LogFile log = log(LogFile.MAX_SIZE)) {
       write(log, 0, 3);
       assertEquals(List.of(), log.tail(10).join());
       assertEquals(List.of("WARNING The log cannot be written to its file: ACCESS_DENIED"), said);
 
       // There is room again.
-      Files.setPosixFilePermissions(logs(), PosixFilePermissions.fromString("rwx------"));
+      Systems.protect(file, false);
       write(log, 3, 4);
       assertEquals(List.of(line(3)), log.tail(10).join());
       assertEquals(1, said.size());
     } finally {
       console.removeHandler(handler);
-      Files.setPosixFilePermissions(logs(), PosixFilePermissions.fromString("rwx------"));
+      Systems.protect(file, false);
     }
   }
 

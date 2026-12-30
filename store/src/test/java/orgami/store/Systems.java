@@ -8,6 +8,7 @@ import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
 
 /** For the tests on the real file system, which run on macOS, Linux and Windows. */
 final class Systems {
@@ -15,11 +16,27 @@ final class Systems {
 
   private Systems() {}
 
-  /** Leaves the test out on Windows, and says why. */
-  static void needPosix() {
-    assumeTrue(
-        POSIX,
-        "Windows has no POSIX permissions, no identity of a file and no pipe, and replaces no open file");
+  /**
+   * Leaves the test out on Windows.
+   *
+   * @param missing what the test is about and cannot exist there
+   */
+  static void needPosix(String missing) {
+    assumeTrue(POSIX, "Windows has " + missing);
+  }
+
+  /** What a test needs that takes from a directory the right to change its names. */
+  static final String NO_PROTECTED_DIRECTORY =
+      "no effect of the attribute \"read-only\" on what a directory takes";
+
+  /** Makes a file read-only as the system has it, by permissions or by the attribute. */
+  static void protect(Path file, boolean readOnly) throws IOException {
+    if (POSIX) {
+      Files.setPosixFilePermissions(
+          file, PosixFilePermissions.fromString(readOnly ? "r--------" : "rw-------"));
+    } else {
+      Files.setAttribute(file, "dos:readonly", readOnly);
+    }
   }
 
   /**

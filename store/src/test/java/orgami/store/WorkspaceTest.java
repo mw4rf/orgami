@@ -153,6 +153,8 @@ class WorkspaceTest {
     put("a.org", "");
     ops.putFile(TempFileName.nextTo(ROOT.resolve("a.org")), new byte[0]);
     ops.putLink(ROOT.resolve(".#a.org"), Systems.lockTarget("user@host.1:2"));
+    // Emacs makes no link on Windows.
+    ops.putFile(ROOT.resolve(".#b.org"), "user@host.1:2".getBytes(StandardCharsets.UTF_8));
     WorkspaceSettings everything =
         new WorkspaceSettings(List.of(ROOT), List.of("**"), List.of(), List.of(), 100);
 

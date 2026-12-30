@@ -95,7 +95,9 @@ final class WorkspaceScanner {
         return false;
       }
     }
-    return !TempFileName.matches(file) && (include.match(relative) || archives.match(relative));
+    return !TempFileName.matches(file)
+        && !LockFiles.isLock(file)
+        && (include.match(relative) || archives.match(relative));
   }
 
   private final class Run {
@@ -167,7 +169,8 @@ final class WorkspaceScanner {
 
     private boolean isExcluded(Place place) {
       return exclude.match(place.root().relativize(place.path()))
-          || TempFileName.matches(place.path());
+          || TempFileName.matches(place.path())
+          || LockFiles.isLock(place.path());
     }
 
     private void addFile(Place place, Path real, FileStat stat) {
@@ -197,7 +200,7 @@ final class WorkspaceScanner {
       void run() throws FileOpsException;
     }
 
-    /** What is gone, or never was, is no problem: a lock file of Emacs is a dangling link. */
+    /** What is gone, or never was, is no problem. */
     private void attempt(Path path, Step step) {
       try {
         step.run();

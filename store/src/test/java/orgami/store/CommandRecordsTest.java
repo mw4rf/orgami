@@ -106,7 +106,7 @@ class CommandRecordsTest {
     Command two = begin(desk);
     String text = new String(memory.read(RECORD), StandardCharsets.UTF_8);
     assertTrue(text.contains(one.id().toString()) && text.contains(two.id().toString()));
-    assertTrue(text.contains(FILE.toString()) && !text.contains("body"));
+    assertTrue(text.contains(FILE.toString().replace("\\", "\\\\")) && !text.contains("body"));
 
     one.end();
     text = new String(memory.read(RECORD), StandardCharsets.UTF_8);

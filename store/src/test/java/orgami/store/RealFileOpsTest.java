@@ -82,14 +82,14 @@ class RealFileOpsTest extends FileOpsContract {
      */
     @Test
     void aFlushOpensTheFileForWriting() throws IOException {
-      Systems.needPosix();
       Path file = Files.write(directory().resolve("file"), new byte[] {1});
-      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--------"));
+      Systems.protect(file, true);
 
       FileOpsException failure =
           assertThrows(FileOpsException.class, () -> new RealFileOps(false).force(file));
 
       assertEquals(FileOpsException.Kind.ACCESS_DENIED, failure.kind());
+      Systems.protect(file, false);
     }
   }
 

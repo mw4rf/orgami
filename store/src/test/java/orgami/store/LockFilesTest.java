@@ -254,6 +254,27 @@ class LockFilesTest {
     assertFalse(machine.runs(ProcessHandle.current().pid()));
   }
 
+  /** As Emacs writes it on Windows, where it makes no link, and on a volume without links. */
+  @Test
+  void realRegularFileIsReadAsALockAndLeftAlone() throws Exception {
+    Path directory = temporary.toRealPath();
+    Path file = Files.createFile(directory.resolve("notes.org"));
+    Path lock = directory.resolve(".#notes.org");
+    LockFiles locks = new LockFiles(new RealFileOps(), HERE);
+
+    Files.writeString(lock, "ann@elsewhere.7:1700000000");
+    Locked found = locks.find(file).orElseThrow();
+    assertEquals(lock, found.lock());
+    assertEquals(Optional.of(new Holder("ann", "elsewhere", 7)), found.holder());
+    assertTrue(found.since().isPresent());
+
+    Files.writeString(lock, "ann@here.lan.1:1700000000");
+    assertTrue(locks.find(file).isPresent());
+    Files.writeString(lock, "ann@here.lan.7:1700000000");
+    assertEquals(Optional.empty(), locks.find(file));
+    assertEquals("ann@here.lan.7:1700000000", Files.readString(lock));
+  }
+
   @Test
   void realLinkIsReadAndLeftAlone() throws Exception {
     Path directory = temporary.toRealPath();

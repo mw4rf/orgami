@@ -281,7 +281,7 @@ class JournalTest {
   @Test
   void writeProtectedRealDirectoryMakesTheWorkspaceReadOnly(@TempDir Path temporary)
       throws IOException, FileOpsException {
-    Systems.needPosix();
+    Systems.needPosix(Systems.NO_PROTECTED_DIRECTORY);
     Path file = Files.writeString(temporary.toRealPath().resolve("notes.org"), OLD);
     Path application = Files.createDirectory(temporary.resolve("app"));
     Files.setPosixFilePermissions(application, PosixFilePermissions.fromString("r-x------"));

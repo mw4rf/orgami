@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.store.WorkspaceSettings;
 
 /** The synchronisation with the real git, on repositories of the test. */
 class GitSyncTest {
@@ -230,6 +231,23 @@ class GitSyncTest {
     assertEquals(
         "*.org\nagenda.org", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
     assertEquals("readme.txt", repositories.git(here, "diff", "--cached", "--name-only"));
+  }
+
+  /** On Windows the lock of Emacs is a regular file, with the ending of an Org file. */
+  @Test
+  void leavesALockOfEmacsAloneWithoutAnyPattern() throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    Repositories.write(here, ".#agenda.org", "ann@elsewhere.7:1");
+    WorkspaceSettings everything =
+        new WorkspaceSettings(List.of(here), List.of("**/*.org"), List.of(), List.of(), 1 << 20);
+
+    SyncResult result =
+        new GitSync(repositories::start, GitSync.Limits.DEFAULT)
+            .run(new SyncRequest(here, MESSAGE, everything), SyncListener.NONE);
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(1, result.leftAlone());
+    assertEquals("agenda.org", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
   }
 
   @Test

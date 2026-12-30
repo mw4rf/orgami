@@ -277,16 +277,19 @@ class AtomicReplaceTest {
 
   @Test
   void replacesRealFileThroughLink(@TempDir Path temporary) throws Exception {
-    Systems.needPosix();
     Path directory = Files.createDirectory(temporary.toRealPath().resolve("data"));
     Path target = Files.writeString(directory.resolve("target"), OLD);
-    Files.setPosixFilePermissions(target, MODE);
+    if (Systems.POSIX) {
+      Files.setPosixFilePermissions(target, MODE);
+    }
     Path link = Systems.link(temporary.resolve("link"), Path.of("data/target"));
 
     assertEquals(new Replaced(), replace(new RealFileOps(), link));
 
     assertEquals(NEW, Files.readString(target));
-    assertEquals(MODE, Files.getPosixFilePermissions(target));
+    if (Systems.POSIX) {
+      assertEquals(MODE, Files.getPosixFilePermissions(target));
+    }
     assertEquals(Path.of("data/target"), Files.readSymbolicLink(link));
     assertEquals(List.of(target), new RealFileOps().list(directory));
   }
@@ -314,7 +317,7 @@ class AtomicReplaceTest {
 
   @Test
   void readOnlyRealDirectoryIsTypedFailure(@TempDir Path temporary) throws IOException {
-    Systems.needPosix();
+    Systems.needPosix(Systems.NO_PROTECTED_DIRECTORY);
     Path directory = Files.createDirectory(temporary.resolve("data"));
     Path target = Files.writeString(directory.resolve("target"), OLD);
     Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("r-x------"));

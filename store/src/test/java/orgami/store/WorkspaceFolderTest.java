@@ -148,7 +148,7 @@ class WorkspaceFolderTest {
 
   @Test
   void aParentThatCannotBeWrittenIsAFailure() throws IOException {
-    Systems.needPosix();
+    Systems.needPosix(Systems.NO_PROTECTED_DIRECTORY);
     Path parent = Files.createDirectory(root.resolve("a"));
     Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("r-xr-xr-x"));
     try {

@@ -99,6 +99,10 @@ class ExternalChangeTest {
 
     void setModified(Path file, Instant modified) throws FileOpsException;
 
+    default void changePermissions(Path file) throws FileOpsException {
+      ops().setPermissions(file, PosixFilePermissions.fromString("rw-------"));
+    }
+
     default Path file() {
       return root().resolve("notes.org");
     }
@@ -206,6 +210,12 @@ class ExternalChangeTest {
       });
     }
 
+    /** On Windows, the attribute "read-only" is all there is of them. */
+    @Override
+    public void changePermissions(Path file) {
+      call(() -> Systems.protect(file, !Systems.POSIX));
+    }
+
     @Override
     public void setModified(Path file, Instant modified) {
       call(() -> Files.setLastModifiedTime(file, FileTime.from(modified)));
@@ -264,10 +274,7 @@ class ExternalChangeTest {
     CHANGE_PERMISSIONS {
       @Override
       void play(World world) throws FileOpsException {
-        if (!world.ops().posix()) {
-          Systems.needPosix();
-        }
-        world.ops().setPermissions(world.file(), PosixFilePermissions.fromString("rw-------"));
+        world.changePermissions(world.file());
       }
     },
     REPLACE_BY_LINK {
@@ -570,11 +577,11 @@ class ExternalChangeTest {
 
   /**
    * A program that rewrites the file in two parts, and keeps it open in between: what it writes
-   * goes to the file it opened, even when that one has lost its name to ours.
+   * goes to the file it opened, even when that one has lost its name to ours. On Windows an open
+   * file keeps its name, and nothing is lost.
    */
   @Test
   void saveInTwoPartsIsLostOnlyIfTheWholeWriteFitsInBetween() throws Exception {
-    Systems.needPosix();
     List<Integer> lost = new ArrayList<>();
     for (int second : IntStream.rangeClosed(1, CALLS.size()).toArray()) {
       // The first part is there before our reading: nothing changes until the second.
@@ -587,7 +594,9 @@ class ExternalChangeTest {
         lost.add(second);
       }
     }
-    assertEquals(IntStream.rangeClosed(MOVE, CALLS.size()).boxed().toList(), lost);
+    assertEquals(
+        Systems.POSIX ? IntStream.rangeClosed(MOVE, CALLS.size()).boxed().toList() : List.of(),
+        lost);
 
     // The first part comes after our reading: the recheck sees it, whenever the second comes.
     RealWorld world = realScene("late");

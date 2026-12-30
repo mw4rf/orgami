@@ -45,6 +45,9 @@ final class LockFiles {
   private static final Pattern CONTENT =
       Pattern.compile("(.*)@([^@]*)\\.(-?[0-9]+)(?:[:\\uF022]-?[0-9]+)?", Pattern.DOTALL);
 
+  /** With this and its name, the lock of a file is beside it. */
+  private static final String PREFIX = ".#";
+
   private final FileOps ops;
   private final Machine machine;
 
@@ -54,12 +57,20 @@ final class LockFiles {
   }
 
   /**
+   * Tells whether a file has the name of a lock. On Windows, and on a volume without links, a lock
+   * is a regular file, which has the ending of an Org file and is none.
+   */
+  static boolean isLock(Path file) {
+    return file.getFileName().toString().startsWith(PREFIX);
+  }
+
+  /**
    * Returns the lock of a file, unless there is none or the Emacs that made it is gone.
    *
    * @param file with its symbolic links resolved, as Emacs does to name the lock
    */
   Optional<Locked> find(Path file) {
-    Path lock = file.resolveSibling(".#" + file.getFileName());
+    Path lock = file.resolveSibling(PREFIX + file.getFileName());
     Optional<Instant> since = Optional.empty();
     for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
       FileStat stat;

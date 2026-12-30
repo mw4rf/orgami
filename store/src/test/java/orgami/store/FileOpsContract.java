@@ -273,7 +273,12 @@ abstract class FileOpsContract {
     putLink(chain, Path.of("../a/./b"));
 
     assertEquals(Systems.lockTarget("user@host.1234:567").toString(), ops.readLink(lock));
-    assertEquals(Path.of("../a/./b").toString(), ops.readLink(chain));
+    if (Systems.POSIX) {
+      assertEquals("../a/./b", ops.readLink(chain));
+    } else {
+      // Windows may shorten what it is given, but follows nothing: there is no "a".
+      assertEquals(Path.of("../a/b"), Path.of(ops.readLink(chain)).normalize());
+    }
     assertFails(FileOpsException.Kind.OTHER, () -> ops.readLink(file("file", "x")));
     assertFails(FileOpsException.Kind.OTHER, () -> ops.readLink(directory));
     assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.readLink(directory.resolve("absent")));

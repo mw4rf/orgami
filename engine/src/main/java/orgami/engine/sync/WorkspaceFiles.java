@@ -72,9 +72,11 @@ final class WorkspaceFiles {
         return false;
       }
     }
-    // The transient file of a write (plan/SAFETY.md §6), whatever the patterns say.
+    // The transient file of a write (plan/SAFETY.md §6) and the lock of Emacs, which is a regular
+    // file on Windows, whatever the patterns say.
     String name = relative.getFileName().toString();
     return !(name.startsWith(".orgami-") && name.endsWith(".tmp"))
+        && !name.startsWith(".#")
         && (include.match(relative) || archives.match(relative));
   }
 }
