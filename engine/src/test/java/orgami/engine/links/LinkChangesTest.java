@@ -353,7 +353,7 @@ class LinkChangesTest {
                 ""))) {
       assertEquals(
           Map.of(root.resolve("a.org"), 3),
-          LinkChanges.leadingTo(desk.resolver(), root.resolve("sub")));
+          LinkChanges.leadingTo(desk.resolver(), OtherNames.NONE, root.resolve("sub")));
     }
   }
 

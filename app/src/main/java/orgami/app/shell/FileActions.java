@@ -1036,7 +1036,8 @@ final class FileActions {
                     Optional.of(
                         new TrashedFile.Contents(change.files().size(), change.others().size())));
               } else {
-                refuse(path, refusal(path, preview).orElseThrow(), CommandId.TRASH_FILE.action());
+                refuse(
+                    path, refusal(operation, preview).orElseThrow(), CommandId.TRASH_FILE.action());
               }
             });
   }

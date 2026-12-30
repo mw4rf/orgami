@@ -149,7 +149,8 @@ class NamesOfSystemsTest {
                 + " [[file:b.org]]\n");
 
     LinkChanges changes =
-        LinkChanges.of(resolver, new FileMove(OTHER, ROOT.resolve("c.org")), _ -> true);
+        LinkChanges.of(
+            resolver, OtherNames.NONE, new FileMove(OTHER, ROOT.resolve("c.org")), _ -> true);
 
     assertEquals(1, changes.changed().get(FILE).links());
     assertEquals(0, changes.changed().get(FILE).locations());
@@ -167,7 +168,10 @@ class NamesOfSystemsTest {
 
     LinkChanges changes =
         LinkChanges.of(
-            resolver, new FileMove(FILE, ROOT.resolve("sub").resolve("a.org")), _ -> true);
+            resolver,
+            OtherNames.NONE,
+            new FileMove(FILE, ROOT.resolve("sub").resolve("a.org")),
+            _ -> true);
 
     int links = changes.changed().get(FILE).links();
     assertTrue(name.equals(NOWHERE) ? links == 1 : links == 1 || links == 2, "links: " + links);
