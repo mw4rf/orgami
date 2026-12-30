@@ -29,6 +29,24 @@ interface FileOps {
    */
   boolean posix();
 
+  /** What {@link #alone} gives, until it is closed. */
+  interface Turn extends AutoCloseable {
+    @Override
+    void close();
+  }
+
+  /**
+   * Keeps the other threads of this program from looking at a file until the turn is closed, having
+   * waited for those that do. For a check and the replacement that must follow it at once: the
+   * replacement then waits for nothing. Does nothing where an open file can be replaced. See {@link
+   * OrderedFileOps}.
+   *
+   * @param file its real path
+   */
+  default Turn alone(Path file) {
+    return () -> {};
+  }
+
   /** Reads a whole file, following links. */
   byte[] read(Path file) throws FileOpsException;
 

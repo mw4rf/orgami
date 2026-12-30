@@ -47,7 +47,7 @@ class RealFileOpsTest extends FileOpsContract {
   class WithoutPosix extends FileOpsContract {
     @Override
     FileOps ops() {
-      return new RealFileOps(false);
+      return OrderedFileOps.of(new RealFileOps(false));
     }
 
     @Override

@@ -118,7 +118,7 @@ public final class ExportFile {
    *     has fewer than 16 bytes
    */
   public ExportFile(Path path, byte[] mark) {
-    this(new RealFileOps(), path, mark);
+    this(OrderedFileOps.system(), path, mark);
   }
 
   ExportFile(FileOps ops, Path path, byte[] mark) {
@@ -149,7 +149,7 @@ public final class ExportFile {
    * @throws IllegalArgumentException if the path is not absolute or names no file
    */
   public static ExportFile chosen(Path path, boolean replace, WorkspaceSettings workspace) {
-    return chosen(new RealFileOps(), path, replace, workspace);
+    return chosen(OrderedFileOps.system(), path, replace, workspace);
   }
 
   static ExportFile chosen(FileOps ops, Path path, boolean replace, WorkspaceSettings workspace) {
@@ -245,26 +245,28 @@ public final class ExportFile {
         return new Outcome.NotWritten(reason, leftover);
       }
       case AtomicReplace.Prepared prepared -> {
-        boolean same;
-        try {
-          same = isUnchanged(prepared.file(), file, before, found);
-        } catch (FileOpsException e) {
-          return new Outcome.NotWritten(e.getMessage(), prepared.discard());
+        try (FileOps.Turn _ = ops.alone(prepared.file())) {
+          boolean same;
+          try {
+            same = isUnchanged(prepared.file(), file, before, found);
+          } catch (FileOpsException e) {
+            return new Outcome.NotWritten(e.getMessage(), prepared.discard());
+          }
+          if (!same) {
+            return prepared
+                .discard()
+                .<Outcome>map(temp ->
+                    new Outcome.NotWritten(
+                        file + " was changed by another program", Optional.of(temp)))
+                .orElseGet(() -> refused(Reason.CHANGED_MEANWHILE));
+          }
+          return switch (prepared.commit()) {
+            case Replaced() -> new Outcome.Written();
+            case NotReplaced(_, String reason, Optional<Path> leftover) ->
+                new Outcome.NotWritten(reason, leftover);
+            case Unconfirmed(_, String reason) -> new Outcome.NotConfirmed(reason);
+          };
         }
-        if (!same) {
-          return prepared
-              .discard()
-              .<Outcome>map(temp ->
-                  new Outcome.NotWritten(
-                      file + " was changed by another program", Optional.of(temp)))
-              .orElseGet(() -> refused(Reason.CHANGED_MEANWHILE));
-        }
-        return switch (prepared.commit()) {
-          case Replaced() -> new Outcome.Written();
-          case NotReplaced(_, String reason, Optional<Path> leftover) ->
-              new Outcome.NotWritten(reason, leftover);
-          case Unconfirmed(_, String reason) -> new Outcome.NotConfirmed(reason);
-        };
       }
     }
   }

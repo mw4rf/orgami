@@ -296,8 +296,16 @@ final class Transactions {
 
     private WriteResult commit(Prepared prepared, FileSnapshot expected) {
       // The last thing before the replace (SAFETY S7). Nothing may come between the two.
-      Recheck.Result found = Recheck.of(ops, expected, prepared.file());
-      if (found != Recheck.Result.UNCHANGED) {
+      Recheck.Result found;
+      Optional<ReplaceOutcome> outcome = Optional.empty();
+      try (FileOps.Turn _ = ops.alone(prepared.file())) {
+        found = Recheck.of(ops, expected, prepared.file());
+        if (found == Recheck.Result.UNCHANGED) {
+          replacing = true;
+          outcome = Optional.of(prepared.commit());
+        }
+      }
+      if (outcome.isEmpty()) {
         Optional<Path> leftover = prepared.discard();
         if (found == Recheck.Result.UNKNOWN) {
           return abort(
@@ -307,8 +315,7 @@ final class Transactions {
         abort();
         return new ChangedOnDisk(reload());
       }
-      replacing = true;
-      return switch (prepared.commit()) {
+      return switch (outcome.get()) {
         case NotReplaced refused -> abort(refused);
         case Replaced() ->
             journal

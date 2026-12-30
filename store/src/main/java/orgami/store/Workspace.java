@@ -101,7 +101,7 @@ public final class Workspace {
   /** Describes a workspace on the file system of the machine. Nothing is read yet. */
   public static Workspace open(
       WorkspaceSettings settings, SyntaxResolver resolver, Executor executor) {
-    return new Workspace(new RealFileOps(), settings, resolver, executor);
+    return new Workspace(OrderedFileOps.system(), settings, resolver, executor);
   }
 
   public WorkspaceSettings settings() {

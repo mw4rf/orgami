@@ -147,8 +147,10 @@ final class Relocations {
       return switch (plan.wanted().what()) {
         case FILE -> {
           // The last thing before the rename, as before a write (SAFETY S7).
-          Recheck.Result found = recheck();
-          yield found == Recheck.Result.UNCHANGED ? rename() : abort(whyNot(found));
+          try (FileOps.Turn _ = ops.alone(from)) {
+            Recheck.Result found = recheck();
+            yield found == Recheck.Result.UNCHANGED ? rename() : abort(whyNot(found));
+          }
         }
         case FOLDER -> rename();
         case NEW_FOLDER -> change(() -> ops.createDirectory(from), true, Refusal.Step.CREATE);

@@ -1,9 +1,6 @@
 package orgami.app.session;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -13,10 +10,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Stream;
 import orgami.app.work.Background;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.SidebarPreferences;
+import orgami.store.FileLook;
 import orgami.store.PathPatterns;
 
 /**
@@ -54,11 +51,8 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
   private static Map<Path, Instant> changed(SessionState state) {
     Map<Path, Instant> changed = new HashMap<>();
     for (Path file : state.content().files().keySet()) {
-      try {
-        changed.put(file, Files.getLastModifiedTime(file).toInstant());
-      } catch (IOException e) {
-        // It has just been removed; the next state is without it.
-      }
+      // Nothing if it has just been removed; the next state is without it.
+      FileLook.modified(file).ifPresent(time -> changed.put(file, time));
     }
     return changed;
   }
@@ -81,13 +75,7 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
       if (root.isEmpty() || isExcluded(root.get(), folder, excluded) || !found.add(folder)) {
         continue;
       }
-      try (Stream<Path> inside = Files.list(folder)) {
-        inside
-            .filter(path -> Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS))
-            .forEach(open::add);
-      } catch (IOException | UncheckedIOException e) {
-        // The rest is shown.
-      }
+      open.addAll(FileLook.foldersIn(folder));
     }
     return found;
   }
