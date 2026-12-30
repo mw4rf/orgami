@@ -240,6 +240,15 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   a write, with the bytes unchanged. The trash is in orgami's data directory; orgami never
   empties it and never deletes an Org file otherwise. Between two volumes the original is
   removed only after the copy was read back and its hash compared.
+  As built (M10-T11): where the file system has hard links, a file takes its new name by a
+  link, which fails if anything has that name, and the old name is removed after a last
+  look; nothing is ever replaced. Elsewhere (folders, a change of letter case only, volumes
+  without links, Windows) the name is looked at and the file renamed: a file that another
+  program makes between the two is replaced, without a backup. On the link path, a version
+  that another program puts under the old name between the last look and its removal is
+  lost; what orgami had read is under the new name and in the backup. After a stop between
+  the link and the removal, the recovery removes the old name only if both names are one
+  file, and after flushing the new one.
 
 ## 7. Coexistence with other writers (DEC-005)
 

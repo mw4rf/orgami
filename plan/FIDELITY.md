@@ -662,6 +662,19 @@ not read back; a subtree with a carriage return inside a line that goes to anoth
 moved headline that the file it goes to would read otherwise. To pin by oracle cases: same state with a stale cookie above, indentation of
 8 columns or more, keyword without a title, tab before the keyword.
 
+## Upkeep over a workspace (M10)
+
+These have no single Emacs command; each file changes through the gate, and the whole is
+one step for Undo.
+
+- **Rename, merge, remove a tag** (M10-T22): each headline is what `org-set-tags` writes
+  for the new list of tags (oracle `tags-everywhere-*`); `#+FILETAGS:` and `#+TAGS:` lines
+  keep their keys, groups and spacing. An inherited tag changes where it is written.
+- **Rename a keyword** (M10-T25): the word changes on headlines and in `#+TODO:`,
+  `#+SEQ_TODO:` and `#+TYP_TODO:` lines, with their keys and logging marks. It is no F01:
+  nothing is logged, `CLOSED` and repeats are untouched, the old word stays in logbooks.
+- **Rename, move, trash a file** (M10-T11): no byte of the file changes (`SAFETY.md` §6).
+
 ## Operations deliberately absent
 
 Sorting entries, aligning tags across a file, re-indenting, converting timestamps, bulk
