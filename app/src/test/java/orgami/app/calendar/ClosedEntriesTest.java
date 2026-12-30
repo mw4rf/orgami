@@ -191,7 +191,9 @@ class ClosedEntriesTest extends ShownView<Control> {
   @Test
   void theLogOfThePreferencesIsLeftOutAsBefore() {
     LocalDate today = LocalDate.of(2026, 3, 11);
-    FileOutline file = SampleAgenda.outline(LOGGED, SampleMonth.REPEATERS);
+    // The figures are from before the dates of the diary were shown: this one is not read.
+    FileOutline file =
+        SampleAgenda.outline(LOGGED, SampleMonth.REPEATERS.replace("diary-float t 4 2", "unknown"));
     assertAsBefore(
         views(file, LOGGED, MONDAY.plusDays(7), today, false),
         "d0575ca664b86608",
