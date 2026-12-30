@@ -106,6 +106,19 @@ day_start_hour = 7
 day_end_hour = 20
 default_event_minutes = 60          # displayed length of a time without range
 log_mode = []                       # org-agenda-log-mode-items: "closed", "clock", "state"; [] = off
+diary_date_style = "american"       # calendar-date-style: "american", "european" or "iso"
+
+[agenda.habit]                      # org-habit
+preceding_days = 21                 # org-habit-preceding-days
+following_days = 7                  # org-habit-following-days
+only_for_today = true               # org-habit-show-habits-only-for-today
+show_all_today = false              # org-habit-show-all-today
+
+[projects]                          # org-stuck-projects
+match = "level:2 not todo:DONE"     # which entries are projects
+next_keywords = ["TODO", "NEXT", "NEXTACTION"]   # "*": any open keyword of the file
+next_tags = []                      # "*": any tag
+next_text = ""                      # plain text, not a regular expression
 
 [[view]]
 name = "Review"
