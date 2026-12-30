@@ -168,9 +168,11 @@ public sealed interface ListItem {
    * Where an entry is in the hierarchy of its file.
    *
    * @param depth how many entries it is in
+   * @param context whether the entry is there only because of others in it, which a filter has
+   *     found
    * @param description the same in words, for a screen reader
    */
-  record Branch(int depth, State state, String description) {
+  record Branch(int depth, State state, boolean context, String description) {
     /** Whether the entries in it are in sight. */
     public enum State {
       /** There are none. */

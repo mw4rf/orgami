@@ -685,6 +685,23 @@
     -fx-font-weight: bold;
 }
 
+/* What is there only for the entries in it that a filter has found */
+
+.entry-row:context .inline-title > .label {
+    -fx-text-fill: -og-text-faint;
+    -fx-font-weight: normal;
+}
+
+.entry-row:context:selected .inline-title > .label {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.entry-row:context > .state-mark, .entry-row:context > .keyword-badge,
+.entry-row:context > .priority-mark, .entry-row:context > .pill,
+.entry-row:context > .date-label {
+    -fx-opacity: 0.55;
+}
+
 .disclosure {
     -og-icon: -og-text-faint;
 }
@@ -1070,7 +1087,7 @@
     -fx-background-color: -og-text-secondary;
 }
 
-.search-results:stale {
+.search-results:stale, .outline-view:stale {
     -fx-opacity: 0.55;
 }
 

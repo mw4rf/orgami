@@ -117,6 +117,10 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show or Hide Text of Entries | `Cmd-Alt-B` | `body-preview` |
 | Fold All | `Cmd-Alt-Up` | `fold-all` |
 | Unfold All | `Cmd-Alt-Down` | `unfold-all` |
+| Filter Outline | `Cmd-Shift-L` | `filter-outline` |
+| Filter Outline by State | none | `filter-by-keyword` |
+| Filter Outline by Tag | none | `filter-by-tag` |
+| Filter Outline by Text | none | `filter-by-text` |
 | Show Notices | none | `show-diagnostics` |
 | Show Last Change | none | `show-last-change` |
 | Show Backups | none | `show-backups` |
@@ -237,6 +241,7 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 | Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows |
 | Small month | The arrows change the day, Page Up and Page Down the month, Home goes to today, Enter or Space shows the day |
 | Search field | Enter or Down goes to the results, Escape leaves the search |
+| Filter of an outline | Enter or Down goes to the first entry found, Escape shows the whole outline again, also from its rows |
 | New entry | `Cmd-Enter` adds the entry, Escape closes the sheet. In the list of templates, type the key of a template |
 | Note | `Cmd-Enter` saves the note, Escape cancels |
 | Reminders | Enter goes to the entry, Delete dismisses the reminder |

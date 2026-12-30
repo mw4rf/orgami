@@ -75,6 +75,9 @@ class CommandsTest {
           CommandId.OPEN_MONTHLY_NOTE,
           CommandId.OPEN_YEARLY_NOTE,
           CommandId.SHOW_THREE_DAYS,
+          CommandId.FILTER_BY_KEYWORD,
+          CommandId.FILTER_BY_TAG,
+          CommandId.FILTER_BY_TEXT,
           CommandId.SHOW_LAST_LIST,
           CommandId.TOGGLE_CLOSED_ENTRIES);
 

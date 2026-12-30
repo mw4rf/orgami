@@ -1,4 +1,4 @@
-package orgami.app.shell;
+package orgami.app.controls;
 
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -8,16 +8,15 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
-import orgami.app.controls.QueryNote;
 import orgami.app.i18n.Messages;
 import orgami.engine.query.QueryError;
 
 /**
- * The search field at work: it asks for a search when the user stops typing, or at once with Enter,
- * which goes on to the results as the arrow down does. Escape ends the search, as an empty field
- * does. Used on the JavaFX Application Thread.
+ * A field for a query at work: it asks for a search when the user stops typing, or at once with
+ * Enter, which goes on to the results as the arrow down does. Escape ends the search, as an empty
+ * field does. Used on the JavaFX Application Thread.
  */
-final class SearchBox {
+public final class QueryBox {
   /** Shorter than a pause to think, longer than the time between two keys. */
   private static final Duration PAUSE = Duration.millis(200);
 
@@ -33,7 +32,7 @@ final class SearchBox {
   private Runnable onLeave = () -> {};
   private boolean setting;
 
-  SearchBox(TextField field, StackPane overlay, Messages messages) {
+  public QueryBox(TextField field, StackPane overlay, Messages messages) {
     this.field = field;
     this.messages = messages;
     this.note = new QueryNote(field, overlay);
@@ -43,34 +42,34 @@ final class SearchBox {
   }
 
   /** The text has changed: what is being computed is of no use any more. */
-  void setOnTyping(Runnable action) {
+  public void setOnTyping(Runnable action) {
     onTyping = action;
   }
 
-  void setOnSearch(Consumer<String> action) {
+  public void setOnSearch(Consumer<String> action) {
     onSearch = action;
   }
 
   /** The user wants to go to the results of the search just asked for. */
-  void setOnResults(Runnable action) {
+  public void setOnResults(Runnable action) {
     onResults = action;
   }
 
-  void setOnEnd(Runnable action) {
+  public void setOnEnd(Runnable action) {
     onEnd = action;
   }
 
   /** The user leaves the field. */
-  void setOnLeave(Runnable action) {
+  public void setOnLeave(Runnable action) {
     onLeave = action;
   }
 
-  String text() {
+  public String text() {
     return field.getText();
   }
 
   /** Puts the text of the page shown in the field, unless the user is typing another one. */
-  void show(String text) {
+  public void show(String text) {
     if (pause.getStatus() == PauseTransition.Status.RUNNING) {
       return;
     }
@@ -85,12 +84,12 @@ final class SearchBox {
   }
 
   /** Forgets the search that was about to be asked for. */
-  void stop() {
+  public void stop() {
     pause.stop();
   }
 
   /** Shows what is wrong in the text, and where. */
-  void mark(Optional<QueryError> problem) {
+  public void mark(Optional<QueryError> problem) {
     problem.ifPresentOrElse(
         error ->
             note.show(

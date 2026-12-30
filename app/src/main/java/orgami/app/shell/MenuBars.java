@@ -111,6 +111,11 @@ final class MenuBars {
                     CommandId.OPEN_YEARLY_NOTE),
                 List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
                 List.of(
+                    CommandId.FILTER_OUTLINE,
+                    CommandId.FILTER_BY_KEYWORD,
+                    CommandId.FILTER_BY_TAG,
+                    CommandId.FILTER_BY_TEXT),
+                List.of(
                     CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),
                 List.of(
                     CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),

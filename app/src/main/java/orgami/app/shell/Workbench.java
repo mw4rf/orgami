@@ -35,6 +35,7 @@ import orgami.app.command.PaletteItem;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
+import orgami.app.controls.QueryBox;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -179,7 +180,7 @@ public final class Workbench {
   private final SearchPage search;
   private final DiagnosticsPage diagnostics;
   private final CalendarPage calendar;
-  private final SearchBox searchBox;
+  private final QueryBox searchBox;
   private final MiniMonth month;
   private final SidebarView sidebar;
   private final SidebarActions sidebarActions;
@@ -381,7 +382,7 @@ public final class Workbench {
     list.setEvents(systemEvents);
     calendar.setEvents(systemEvents);
     dayPage.setEvents(systemEvents);
-    this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
+    this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
     this.sidebarActions =
@@ -439,6 +440,10 @@ public final class Workbench {
     commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
     commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
     commands.on(CommandId.UNFOLD_ALL, outline.outline()::unfoldAll, outlined, noOutline);
+    commands.on(CommandId.FILTER_OUTLINE, outline::filter, outlined, noOutline);
+    commands.on(CommandId.FILTER_BY_KEYWORD, () -> outline.filter("todo:"), outlined, noOutline);
+    commands.on(CommandId.FILTER_BY_TAG, () -> outline.filter("tag:"), outlined, noOutline);
+    commands.on(CommandId.FILTER_BY_TEXT, () -> outline.filter(""), outlined, noOutline);
     commands.on(CommandId.SHOW_DIAGNOSTICS, this::showDiagnostics, ready, noFolder);
     implementSearch(commands);
     for (AgendaListView view :
@@ -739,7 +744,7 @@ public final class Workbench {
   /** Shows the file of an entry, with the entry selected. */
   void goTo(EntryInfo entry) {
     go(new File(entry.file().path()));
-    outline.reveal(entry.entry().span().start());
+    outline.goTo(entry.entry().span().start());
     focusContent();
   }
 
@@ -1679,7 +1684,7 @@ public final class Workbench {
     switch (target) {
       case Findings.InFile(Path path, OptionalInt offset) -> {
         go(new File(path));
-        offset.ifPresent(outline::reveal);
+        offset.ifPresent(outline::goTo);
         focusContent();
       }
       case Findings.InFolder _ -> go(new Problems());

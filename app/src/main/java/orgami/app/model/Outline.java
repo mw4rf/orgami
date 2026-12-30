@@ -3,10 +3,13 @@ package orgami.app.model;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.BodyLine;
 import orgami.app.model.ListItem.Branch;
@@ -47,6 +50,8 @@ public final class Outline {
   private final List<EntryRow> open;
   private final List<List<BodyLine>> bodies;
 
+  private final int matches;
+
   /** For each entry, the one it is in, or -1. */
   private final int[] parents;
 
@@ -65,6 +70,7 @@ public final class Outline {
     closed = List.of();
     open = List.of();
     bodies = List.of();
+    matches = 0;
     parents = new int[0];
     ends = new int[0];
     all = AgendaList.EMPTY;
@@ -73,30 +79,13 @@ public final class Outline {
   private Outline(FileOutline file, ViewRows rows, Messages messages, boolean withBodies) {
     this.file = Optional.of(file);
     entries = file.entries();
+    matches = entries.size();
     int size = entries.size();
     parents = new int[size];
     ends = new int[size];
     int[] depths = new int[size];
     int[] childCounts = new int[size];
-    for (int i = 0; i < size; i++) {
-      places.put(entries.get(i), i);
-      parents[i] = entries.get(i).parent().map(places::get).orElse(-1);
-      if (parents[i] >= 0) {
-        depths[i] = depths[parents[i]] + 1;
-        childCounts[parents[i]]++;
-      }
-    }
-    Arrays.fill(ends, size);
-    int[] lastAt = new int[size + 1];
-    Arrays.fill(lastAt, -1);
-    for (int i = 0; i < size; i++) {
-      // An entry ends the ones before it that are as deep or deeper.
-      for (int depth = depths[i]; depth < lastAt.length && lastAt[depth] >= 0; depth++) {
-        ends[lastAt[depth]] = i;
-        lastAt[depth] = -1;
-      }
-      lastAt[depths[i]] = i;
-    }
+    arrange(depths, childCounts);
 
     closed = new ArrayList<>(size);
     open = new ArrayList<>(size);
@@ -104,14 +93,16 @@ public final class Outline {
     for (int i = 0; i < size; i++) {
       EntryInfo entry = entries.get(i);
       if (childCounts[i] == 0) {
-        EntryRow leaf = rows.outlined(entry, branch(depths[i], Branch.State.LEAF, 0, messages));
+        EntryRow leaf =
+            rows.outlined(entry, branch(depths[i], Branch.State.LEAF, 0, false, messages));
         closed.add(leaf);
         open.add(leaf);
       } else {
         EntryRow row =
-            rows.outlined(entry, branch(depths[i], Branch.State.CLOSED, childCounts[i], messages));
+            rows.outlined(
+                entry, branch(depths[i], Branch.State.CLOSED, childCounts[i], false, messages));
         closed.add(row);
-        open.add(row.at(branch(depths[i], Branch.State.OPEN, childCounts[i], messages)));
+        open.add(row.at(branch(depths[i], Branch.State.OPEN, childCounts[i], false, messages)));
       }
       int depth = depths[i];
       bodies.add(
@@ -143,6 +134,96 @@ public final class Outline {
     all = new AgendaList(lines(everything()));
   }
 
+  /** Makes the outline of some entries of another one, which has what they are in as well. */
+  private Outline(Outline whole, List<EntryInfo> kept, Set<EntryInfo> found, Messages messages) {
+    file = whole.file;
+    entries = kept;
+    matches = found.size();
+    int size = kept.size();
+    parents = new int[size];
+    ends = new int[size];
+    int[] depths = new int[size];
+    int[] childCounts = new int[size];
+    arrange(depths, childCounts);
+    closed = new ArrayList<>(size);
+    open = new ArrayList<>(size);
+    bodies = new ArrayList<>(size);
+    for (int i = 0; i < size; i++) {
+      int place = whole.places.get(kept.get(i));
+      EntryRow row = whole.closed.get(place);
+      boolean context = !found.contains(kept.get(i));
+      Branch.State folded = childCounts[i] == 0 ? Branch.State.LEAF : Branch.State.CLOSED;
+      Branch.State unfolded = childCounts[i] == 0 ? Branch.State.LEAF : Branch.State.OPEN;
+      closed.add(row.at(branch(depths[i], folded, childCounts[i], context, messages)));
+      open.add(row.at(branch(depths[i], unfolded, childCounts[i], context, messages)));
+      bodies.add(context ? List.of() : whole.bodies.get(place));
+    }
+    top =
+        kept.isEmpty()
+            ? List.of(new Notice(0, Notice.Kind.EMPTY, messages.text("outline.filter.empty")))
+            : List.of();
+    // The columns stay where they are.
+    all = whole.all;
+  }
+
+  /** Finds the hierarchy of the entries. */
+  private void arrange(int[] depths, int[] childCounts) {
+    int size = entries.size();
+    for (int i = 0; i < size; i++) {
+      places.put(entries.get(i), i);
+      parents[i] = entries.get(i).parent().map(places::get).orElse(-1);
+      if (parents[i] >= 0) {
+        depths[i] = depths[parents[i]] + 1;
+        childCounts[parents[i]]++;
+      }
+    }
+    Arrays.fill(ends, size);
+    int[] lastAt = new int[size + 1];
+    Arrays.fill(lastAt, -1);
+    for (int i = 0; i < size; i++) {
+      // An entry ends the ones before it that are as deep or deeper.
+      for (int depth = depths[i]; depth < lastAt.length && lastAt[depth] >= 0; depth++) {
+        ends[lastAt[depth]] = i;
+        lastAt[depth] = -1;
+      }
+      lastAt[depths[i]] = i;
+    }
+  }
+
+  /**
+   * Returns the entries that a query finds, with those that they are in: what a list of the entries
+   * of this file for the same query has, so without archived and commented entries. An entry that
+   * is there only for others is marked so. Not on the JavaFX Application Thread: texts are read
+   * here.
+   *
+   * @param query the condition of the query
+   */
+  public Outline filtered(Predicate<EntryInfo> query, Messages messages) {
+    Background.requireBackground();
+    Set<EntryInfo> found = Collections.newSetFromMap(new IdentityHashMap<>());
+    BitSet kept = new BitSet();
+    for (int i = 0; i < size(); i++) {
+      if (!entries.get(i).hidden() && query.test(entries.get(i))) {
+        found.add(entries.get(i));
+        for (int place = i; place >= 0 && !kept.get(place); place = parents[place]) {
+          kept.set(place);
+        }
+      }
+    }
+    return new Outline(
+        this, kept.stream().<EntryInfo>mapToObj(entries::get).toList(), found, messages);
+  }
+
+  /** Returns how many entries the filter has found, or how many there are without a filter. */
+  public int matches() {
+    return matches;
+  }
+
+  /** Returns whether an entry has a row, in sight or folded. */
+  public boolean contains(EntryInfo entry) {
+    return places.containsKey(entry);
+  }
+
   /**
    * Makes the outline of a file. Not on the JavaFX Application Thread: titles are parsed here.
    *
@@ -153,11 +234,10 @@ public final class Outline {
     return new Outline(file, rows, messages, bodies);
   }
 
-  private static Branch branch(int depth, Branch.State state, int children, Messages messages) {
+  private static Branch branch(
+      int depth, Branch.State state, int children, boolean context, Messages messages) {
     String level = messages.text("outline.level", messages.whole(depth + 1L));
-    return new Branch(
-        depth,
-        state,
+    String folding =
         switch (state) {
           case LEAF -> level;
           case CLOSED ->
@@ -165,7 +245,12 @@ public final class Outline {
                   + ", "
                   + messages.text("outline.closed", messages.count("count.entries", children));
           case OPEN -> level + ", " + messages.text("outline.open");
-        });
+        };
+    return new Branch(
+        depth,
+        state,
+        context,
+        context ? folding + ", " + messages.text("outline.context") : folding);
   }
 
   public Optional<FileOutline> file() {
@@ -250,7 +335,7 @@ public final class Outline {
    * Finds the entries of the outline of an earlier state of the file. Not on the JavaFX Application
    * Thread.
    *
-   * @return for each entry of the other one, its place here, or -1
+   * @return for each entry of the other one, its place here, or -1; neither has a filter
    */
   public int[] placesOf(Outline before) {
     Background.requireBackground();

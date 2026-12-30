@@ -7,7 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.BitSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,7 +28,14 @@ import orgami.app.model.ListItem.Notice;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
+import orgami.engine.query.ParsedQuery;
+import orgami.engine.query.Query;
+import orgami.engine.query.QueryError;
+import orgami.engine.query.QueryMatcher;
+import orgami.engine.query.QueryParser;
 
 @ExtendWith(HeadlessFx.class)
 class OutlineTest {
@@ -237,5 +249,154 @@ class OutlineTest {
   void descriptionsHaveNoContent() {
     Outline outline = outline("secret\n* secret\nsecret\n** secret\n", true);
     assertFalse((outline + "" + outline.shown(outline.everything()).items()).contains("secret"));
+  }
+
+  // --- Filter ----------------------------------------------------------------
+
+  private Outline filtered(Outline outline, String query) {
+    Query parsed =
+        switch (QueryParser.parse(query, preferences.properties())) {
+          case ParsedQuery.Valid(Query valid) -> valid;
+          case ParsedQuery.Invalid(QueryError error) -> throw new AssertionError(error);
+        };
+    return outline.filtered(
+        new QueryMatcher(
+            parsed, preferences.properties(), SampleAgenda.TODAY, preferences.agenda().weekStart()),
+        messages);
+  }
+
+  private static List<EntryRow> rows(AgendaList list) {
+    return list.items().stream()
+        .filter(EntryRow.class::isInstance)
+        .map(EntryRow.class::cast)
+        .toList();
+  }
+
+  private static boolean isContext(EntryRow row) {
+    return row.branch().orElseThrow().context();
+  }
+
+  /**
+   * What stays is the result of the same query in Search, for this file alone, with what these
+   * entries are in and nothing else.
+   */
+  @Test
+  void aFilterLeavesTheResultOfTheQueryAndWhatItIsIn() {
+    Random random = new Random(20_261_202);
+    List<String> queries =
+        List.of(
+            "todo:TODO",
+            "todo:any",
+            "todo:none",
+            "done",
+            "tag:x",
+            "tag:x and not tag:y",
+            "word",
+            "word or done",
+            "prio:A",
+            "sched:any",
+            "sched:<=today",
+            "not (todo:any or tag:y)");
+    int around = 0;
+    int left = 0;
+    for (int run = 0; run < 400; run++) {
+      FileOutline file = SampleAgenda.outline(preferences, generated(random));
+      Outline outline =
+          Outline.of(
+              file, new ViewRows(preferences, messages, SampleAgenda.TODAY), messages, false);
+      String query = queries.get(random.nextInt(queries.size()));
+      Set<EntryInfo> found = Collections.newSetFromMap(new IdentityHashMap<>());
+      SampleAgenda.evaluate(SampleAgenda.view(query, NamedGroup.NONE), file)
+          .blocks()
+          .getFirst()
+          .groups()
+          .forEach(group -> group.rows().forEach(row -> found.add(row.entry())));
+      Set<EntryInfo> expected = Collections.newSetFromMap(new IdentityHashMap<>());
+      for (EntryInfo entry : found) {
+        for (Optional<EntryInfo> at = Optional.of(entry); at.isPresent(); at = at.get().parent()) {
+          expected.add(at.get());
+        }
+      }
+
+      Outline filtered = filtered(outline, query);
+      List<EntryRow> rows = rows(filtered.shown(filtered.everything()));
+
+      // In the order of the file.
+      assertEquals(
+          file.entries().stream().filter(expected::contains).toList(),
+          rows.stream().map(EntryRow::entry).toList());
+      assertEquals(
+          file.entries().stream().filter(found::contains).toList(),
+          rows.stream().filter(row -> !isContext(row)).map(EntryRow::entry).toList());
+      assertEquals(found.size(), filtered.matches());
+      for (EntryInfo entry : file.entries()) {
+        assertEquals(expected.contains(entry), filtered.contains(entry));
+      }
+      around += (int) rows.stream().filter(OutlineTest::isContext).count();
+      left += file.entries().size() - rows.size();
+    }
+    assertTrue(around > 200 && left > 2000, around + " around, " + left + " left out");
+  }
+
+  /** Levels are skipped, as Org allows, and some entries are archived or commented. */
+  private static String generated(Random random) {
+    StringBuilder text = new StringBuilder(random.nextBoolean() ? "#+FILETAGS: :z:\nword\n" : "");
+    int entries = random.nextInt(25);
+    for (int i = 0; i < entries; i++) {
+      text.repeat("*", 1 + random.nextInt(5));
+      text.append(pick(random, "", "", " TODO", " WAIT", " DONE"));
+      text.append(pick(random, "", "", "", " [#A]", " [#C]"));
+      text.append(pick(random, "", "", "", "", "", "", " COMMENT"));
+      text.append(" entry ").append(i).append(pick(random, "", "", "", " word"));
+      text.append(pick(random, "", "", "", " :x:", " :y:", " :x:y:", " :ARCHIVE:")).append('\n');
+      text.append(
+          pick(
+              random,
+              "",
+              "",
+              "",
+              "SCHEDULED: <2026-12-02 Wed>\n",
+              "SCHEDULED: <2026-12-09 Wed +1w>\n",
+              "Some text with a word.\n"));
+    }
+    return text.toString();
+  }
+
+  private static String pick(Random random, String... choices) {
+    return choices[random.nextInt(choices.length)];
+  }
+
+  @Test
+  void whatIsAroundAnEntryFoundIsMarked() {
+    Outline outline =
+        outline(
+            "Before\n* a\nBody of a.\n** b\n*** TODO c\nBody of c.\n**** d\n** e\n* TODO f\n** g\n",
+            true);
+    Outline filtered = filtered(outline, "todo:TODO");
+    BitSet all = filtered.everything();
+
+    // What is in c does not stay, so there is nothing to unfold in it.
+    assertEquals("0-a / 1-b / 2 c / 2|Body of c. / 0 f", lines(filtered.shown(all)));
+    assertEquals(
+        List.of(true, true, false, false),
+        rows(filtered.shown(all)).stream().map(OutlineTest::isContext).toList());
+    assertEquals(
+        List.of(
+            "level 1, unfolded, contains an entry found",
+            "level 2, unfolded, contains an entry found",
+            "level 3",
+            "level 1"),
+        rows(filtered.shown(all)).stream()
+            .map(row -> row.branch().orElseThrow().description())
+            .toList());
+    assertEquals(2, filtered.matches());
+
+    EntryInfo a = rows(filtered.shown(all)).getFirst().entry();
+    assertEquals("0+a / 0 f", lines(filtered.shown(filtered.with(all, a, false, false))));
+    assertEquals("notice", lines(filtered(outline, "tag:none").shown(new BitSet())));
+    // The columns stay where they are.
+    assertEquals(outline.shown(all).keywords(), filtered.shown(all).keywords());
+    // The whole outline is what it was.
+    assertEquals("file / 0|Before / 0+a / 0|Body of a. / 0+f", lines(outline.shown(new BitSet())));
   }
 }

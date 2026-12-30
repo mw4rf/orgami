@@ -29,6 +29,7 @@ final class EntryRowNode extends ListLine {
   private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
   private static final PseudoClass LINK = PseudoClass.getPseudoClass("link");
   private static final PseudoClass NUMBER = PseudoClass.getPseudoClass("number");
+  private static final PseudoClass CONTEXT = PseudoClass.getPseudoClass("context");
   private static final PseudoClass HEADING = PseudoClass.getPseudoClass("heading");
   private static final double TAG_GAP = 4;
   private static final double WIDEST_TOOLTIP = 480;
@@ -186,6 +187,7 @@ final class EntryRowNode extends ListLine {
     disclosure.show(open, messages.text(open ? "outline.fold" : "outline.unfold"));
     // What gives the file its structure, and is no task.
     pseudoClassStateChanged(HEADING, parent && row.keyword().isEmpty());
+    pseudoClassStateChanged(CONTEXT, branch.context());
   }
 
   void mark(boolean selected, boolean lead) {
