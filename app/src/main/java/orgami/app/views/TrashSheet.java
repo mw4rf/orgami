@@ -219,7 +219,16 @@ public final class TrashSheet extends VBox {
         return;
       }
       name.setText(file.file().getFileName().toString());
-      place.setText(messages.text("trash.from", names.apply(file.file().getParent())));
+      String from = names.apply(file.file().getParent());
+      place.setText(
+          file.folder()
+              .map(contents ->
+                  messages.text(
+                      "trash.from.folder",
+                      from,
+                      messages.count("files.trash.org", contents.files()),
+                      messages.count("files.trash.others", contents.others())))
+              .orElseGet(() -> messages.text("trash.from", from)));
       time.setText(
           messages.text(
               "trash.when", WriteTexts.time(file.time().atZone(ZoneId.systemDefault()), messages)));

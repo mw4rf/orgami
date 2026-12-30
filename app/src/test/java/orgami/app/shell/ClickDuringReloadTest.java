@@ -5,10 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.Executor;
 import javafx.geometry.Bounds;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
@@ -31,46 +28,6 @@ import orgami.app.testing.HeadlessFx;
 @ExtendWith(HeadlessFx.class)
 class ClickDuringReloadTest extends FileWindow {
   private static final SidebarItem.Key TODAY = new SidebarItem.View("Today");
-
-  /** Keeps work back until it is let go. */
-  private static final class Gate implements Executor {
-    private final Executor behind;
-    private final List<Runnable> waiting = new ArrayList<>();
-    private boolean closed;
-
-    Gate(Executor behind) {
-      this.behind = behind;
-    }
-
-    @Override
-    public synchronized void execute(Runnable task) {
-      if (closed) {
-        waiting.add(task);
-      } else {
-        behind.execute(task);
-      }
-    }
-
-    synchronized void close() {
-      closed = true;
-    }
-
-    synchronized boolean hasWaiting() {
-      return !waiting.isEmpty();
-    }
-
-    /** Lets go what waits, and keeps back what comes next. */
-    synchronized void letThrough() {
-      waiting.forEach(behind::execute);
-      waiting.clear();
-    }
-
-    synchronized void open() {
-      closed = false;
-      waiting.forEach(behind::execute);
-      waiting.clear();
-    }
-  }
 
   /** One for a test: a new one would be at the corner of the screen. */
   private Robot robot;

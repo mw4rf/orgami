@@ -7,9 +7,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.Executor;
 import javafx.scene.Node;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
@@ -26,6 +29,46 @@ import orgami.app.testing.TestWorkspace;
 /** A window on a few files with links between them, and what the tests of their commands ask it. */
 abstract class FileWindow {
   static final String TITLED = "#+title: Tall trees\n[[file:../a.org][the list]]\n";
+
+  /** Keeps work back until it is let go. */
+  static final class Gate implements Executor {
+    private final Executor behind;
+    private final List<Runnable> waiting = new ArrayList<>();
+    private boolean closed;
+
+    Gate(Executor behind) {
+      this.behind = behind;
+    }
+
+    @Override
+    public synchronized void execute(Runnable task) {
+      if (closed) {
+        waiting.add(task);
+      } else {
+        behind.execute(task);
+      }
+    }
+
+    synchronized void close() {
+      closed = true;
+    }
+
+    synchronized boolean hasWaiting() {
+      return !waiting.isEmpty();
+    }
+
+    /** Lets go what waits, and keeps back what comes next. */
+    synchronized void letThrough() {
+      waiting.forEach(behind::execute);
+      waiting.clear();
+    }
+
+    synchronized void open() {
+      closed = false;
+      waiting.forEach(behind::execute);
+      waiting.clear();
+    }
+  }
 
   @TempDir private Path directory;
   TestWorkspace files;

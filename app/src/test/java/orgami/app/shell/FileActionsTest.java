@@ -385,6 +385,73 @@ class FileActionsTest extends FileWindow {
     assertTrue(Files.exists(place.resolve("a.org")));
   }
 
+  @Test
+  void aFolderGoesToTheTrashAndComesBackWhole() throws IOException {
+    files.write("notes/deep/leaf.txt", "A leaf\n");
+    Files.createDirectories(path("notes").resolve("bare"));
+    open("");
+    Path ash = path("notes").resolve("ash.org");
+    HeadlessFx.run(() ->
+        window
+            .window
+            .placesProperty()
+            .set(KeptPlaces.NONE.pin(new KeptPlaces.Place(ash, KeptPlaces.Opening.OUTLINE))));
+    Map<String, String> before = tree();
+    SidebarItem.Key pin =
+        new SidebarItem.Pinned(new KeptPlaces.Place(ash, KeptPlaces.Opening.OUTLINE));
+    HeadlessFx.waitUntil("pinned", () -> has(pin));
+    goTo(folder(path("notes")));
+    HeadlessFx.typeShortcut(KeyCode.BACK_SPACE);
+    HeadlessFx.waitUntil("asked", () -> window.says("It holds 2 Org files and 1 other file."));
+    assertTrue(window.says("3 links will lead nowhere in 3 files."));
+    Snapshots.save("files-trash-folder", window.scene);
+    assertEquals(before, tree());
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("trashed", () -> !has(folder(path("notes"))));
+    HeadlessFx.waitUntil("no pin", () -> !has(pin));
+    assertFalse(Files.exists(path("notes")));
+    assertEquals(before.get("a.org"), files.read(path("a.org")), "links are not changed");
+
+    window.run(CommandId.UNDO);
+    awaitTree(before);
+    HeadlessFx.waitUntil("back", () -> has(folder(path("notes"))) && has(pin));
+    window.run(CommandId.REDO);
+    HeadlessFx.waitUntil("trashed again", () -> !has(folder(path("notes"))));
+
+    // Its name is taken meanwhile: nothing of it goes into the other one.
+    files.write("notes/new.org", "* New\n");
+    window.run(CommandId.SHOW_TRASH);
+    TrashSheet sheet = sheet(TrashSheet.class);
+    HeadlessFx.waitUntil("listed", () -> sheet.list().getItems().size() == 1);
+    HeadlessFx.awaitLayout(window.scene);
+    assertTrue(window.says("In: files. Folder with 2 Org files and 1 other file"));
+    Snapshots.save("files-trash-list-folder", window.scene);
+    window.press("trash.restore");
+    HeadlessFx.waitUntil("refused", () -> !NoteWindow.fx(sheet::reason).isEmpty());
+    Files.delete(path("notes").resolve("new.org"));
+    Files.delete(path("notes"));
+    window.press("trash.restore");
+    HeadlessFx.waitUntil("empty", () -> sheet.list().getItems().isEmpty());
+    awaitTree(before);
+    HeadlessFx.waitUntil("shown", () -> has(folder(path("notes"))) && has(pin));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertEquals(List.of(), window.banners());
+  }
+
+  @Test
+  void aFolderThatCannotGoIsToldBeforeAnythingIsAsked() {
+    files.write("work/old.org_archive", "* Old\n");
+    open("");
+    Map<String, String> before = tree();
+    goTo(folder(path("work")));
+    window.run(CommandId.TRASH_FILE);
+    HeadlessFx.waitUntil("refused", () -> !window.banners().isEmpty());
+    assertTrue(
+        window.banners().getFirst().text().contains(window.messages.text("read-only.archive")),
+        window.banners().getFirst().text());
+    assertEquals(before, tree());
+  }
+
   // --- What is not available, and why ----------------------------------------
 
   @Test
@@ -395,7 +462,7 @@ class FileActionsTest extends FileWindow {
     assertEquals(window.messages.text("files.reason.none"), reason(CommandId.MOVE_FILE));
 
     goTo(folder(path("work")));
-    assertEquals(window.messages.text("files.reason.folder-trash"), reason(CommandId.TRASH_FILE));
+    assertEquals("", reason(CommandId.TRASH_FILE));
     assertEquals("", reason(CommandId.RENAME_FILE));
 
     goTo(new SidebarItem.OrgFile(path("old.org_archive"), false));

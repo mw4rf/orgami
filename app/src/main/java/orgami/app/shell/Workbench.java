@@ -1853,11 +1853,14 @@ public final class Workbench {
     };
   }
 
-  /** The user has put the file in the trash: nobody has to be told that it is gone. */
+  /**
+   * The user has put it in the trash, or a folder that it is in: nobody has to be told that it is
+   * gone.
+   */
   private void closeTrashed(Path gone) {
     if (place instanceof Editing(Place before)
         && !notes.isUnsaved()
-        && notes.file().filter(gone::equals).isPresent()) {
+        && notes.file().filter(file -> file.startsWith(gone)).isPresent()) {
       notes.close();
       place = before;
       showPage();

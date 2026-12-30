@@ -11,7 +11,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -71,7 +70,6 @@ import orgami.store.FileOperation;
 import orgami.store.FilePreview;
 import orgami.store.FileResult;
 import orgami.store.FileSnapshot;
-import orgami.store.Fingerprint;
 import orgami.store.GateVerdict;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -109,8 +107,8 @@ final class FileActions {
     /** A folder without files has another path; no state of the files says so. */
     void moved(FileMove move);
 
-    /** A file is in the trash. */
-    void trashed(Path file);
+    /** A file is in the trash, or a folder with all its files. */
+    void trashed(Path gone);
   }
 
   /**
@@ -148,7 +146,13 @@ final class FileActions {
     }
   }
 
-  private record Loss(SortedMap<Path, Integer> links, List<String> keys) {}
+  /**
+   * What is lost with a file or a folder that goes to the trash.
+   *
+   * @param contents what is in a folder
+   */
+  private record Loss(
+      Optional<TrashedFile.Contents> contents, SortedMap<Path, Integer> links, List<String> keys) {}
 
   private final MainWindow window;
   private final Session session;
@@ -162,6 +166,13 @@ final class FileActions {
   private final Surroundings surroundings;
   private final WriteBanners banners;
   private final Background.Slot looking;
+
+  /**
+   * Whether a folder may come or go by an undo while no file says so: this window has moved one
+   * without files.
+   */
+  private boolean emptyFolders;
+
   private final BooleanProperty inSidebar = new SimpleBooleanProperty(this, "inSidebar");
   private final ObjectBinding<Optional<Target>> target;
   private final List<FileMove> moves = new ArrayList<>();
@@ -217,6 +228,14 @@ final class FileActions {
       commands.on(id, () -> run(id, target.get()), obstacle);
     }
     sidebar.setShortcuts(shortcuts(commands));
+    session
+        .writer()
+        .undoableProperty()
+        .subscribe(_ -> {
+          if (emptyFolders) {
+            surroundings.looksAgain();
+          }
+        });
   }
 
   private static List<CommandId> all() {
@@ -354,9 +373,6 @@ final class FileActions {
       return null;
     }
     if (about.isFolder()) {
-      if (id == CommandId.TRASH_FILE) {
-        return messages.text("files.reason.folder-trash");
-      }
       if (state.content().roots().stream().anyMatch(root -> root.startsWith(about.path()))) {
         return messages.text("write.reason.root-folder");
       }
@@ -390,7 +406,7 @@ final class FileActions {
       case NEW_FOLDER -> newFolder(wanted.orElseThrow().folder());
       case RENAME_FILE -> rename(wanted.orElseThrow());
       case MOVE_FILE -> move(wanted.orElseThrow());
-      case TRASH_FILE -> trash(wanted.orElseThrow().path());
+      case TRASH_FILE -> trash(wanted.orElseThrow());
       case REVEAL_FILE -> reveal(wanted.orElseThrow());
       case SHOW_TRASH -> showTrash();
       default -> throw new IllegalArgumentException(id.action());
@@ -618,15 +634,9 @@ final class FileActions {
       return Optional.ofNullable(content.files().get(about.path()))
           .flatMap(known -> FileOperation.move(known, to));
     }
-    Map<Path, Fingerprint> seen = new TreeMap<>();
-    content
-        .files()
-        .forEach((path, known) -> {
-          if (path.startsWith(about.path())) {
-            known.content().fingerprint().ifPresent(print -> seen.put(path, print));
-          }
-        });
-    return Optional.of(new FileOperation.MoveFolder(about.path(), to, seen, false));
+    return Optional.of(
+        new FileOperation.MoveFolder(
+            about.path(), to, FileOperation.seen(content.files(), about.path()), false));
   }
 
   private static Plan plan(
@@ -814,6 +824,7 @@ final class FileActions {
         () -> {
           if (plan.operation() instanceof FileOperation.MoveFolder folder
               && folder.seen().isEmpty()) {
+            emptyFolders = true;
             surroundings.moved(plan.move());
             surroundings.looksAgain();
           }
@@ -980,24 +991,57 @@ final class FileActions {
 
   // --- The trash -------------------------------------------------------------
 
-  private void trash(Path path) {
+  private void trash(Target about) {
+    Path path = about.path();
+    SortedMap<Path, FileSnapshot> files = state().content().files();
+    if (about.isFolder()) {
+      trashFolder(new FileOperation.TrashFolder(path, FileOperation.seen(files, path), false));
+      return;
+    }
+    FileOperation.trash(files.get(path))
+        .ifPresentOrElse(
+            operation -> trash(operation, Optional.empty()),
+            () ->
+                refuse(
+                    path,
+                    messages.text("write.reason.file-not-found"),
+                    CommandId.TRASH_FILE.action()));
+  }
+
+  /** Only the store knows what else is in the folder, and whether all of it may go. */
+  private void trashFolder(FileOperation operation) {
+    session
+        .writer()
+        .rehearseFiles(
+            // What the policy refuses is told with the button to do it anyway.
+            FileCommand.of(operation).overridingPolicy(),
+            preview -> {
+              Path path = operation.subject();
+              if (preview instanceof FilePreview.Change change) {
+                trash(
+                    operation,
+                    Optional.of(
+                        new TrashedFile.Contents(change.files().size(), change.others().size())));
+              } else {
+                refuse(path, refusal(path, preview).orElseThrow(), CommandId.TRASH_FILE.action());
+              }
+            });
+  }
+
+  private void trash(FileOperation operation, Optional<TrashedFile.Contents> contents) {
+    Path path = operation.subject();
     SessionState state = state();
     PreferencesDocument document =
         session.documentProperty().get().orElse(PreferencesDocument.EMPTY);
-    FileSnapshot known = state.content().files().get(path);
-    Optional<FileOperation> operation = FileOperation.trash(known);
-    if (operation.isEmpty()) {
-      refuse(path, messages.text("write.reason.file-not-found"), CommandId.TRASH_FILE.action());
-      return;
-    }
     links.ask(
         looking,
         state.content(),
         resolver ->
             new Loss(
+                contents,
                 LinkChanges.leadingTo(resolver, path),
                 FileMentions.of(document, state.content().roots(), session.home(), path)),
-        loss -> askTrash(path, operation.get(), loss),
+        loss -> askTrash(path, operation, loss),
         FileActions::failed);
   }
 
@@ -1006,6 +1050,13 @@ final class FileActions {
       return;
     }
     List<String> texts = new ArrayList<>();
+    loss.contents()
+        .ifPresent(contents ->
+            texts.add(
+                messages.text(
+                    "files.trash.folder.holds",
+                    messages.count("files.trash.org", contents.files()),
+                    messages.count("files.trash.others", contents.others()))));
     if (!loss.links().isEmpty()) {
       texts.add(
           messages.text(
@@ -1016,11 +1067,22 @@ final class FileActions {
               messages.count("upkeep.files", loss.links().size())));
     }
     texts.addAll(mentions(loss.keys()));
-    texts.add(messages.text("files.trash.text"));
+    texts.add(
+        messages.text(
+            loss.contents().isPresent() ? "files.trash.folder.text" : "files.trash.text"));
     actions.<Boolean>open(
         yes -> {
           if (yes) {
-            submit(FileCommand.of(operation), () -> surroundings.trashed(path));
+            submit(
+                FileCommand.of(operation),
+                () -> {
+                  surroundings.trashed(path);
+                  if (operation instanceof FileOperation.TrashFolder folder
+                      && folder.seen().isEmpty()) {
+                    emptyFolders = true;
+                    surroundings.looksAgain();
+                  }
+                });
           }
         },
         answer ->
@@ -1061,15 +1123,19 @@ final class FileActions {
         .writer()
         .submitFiles(
             FileCommand.of(operation),
-            outcome ->
-                done.accept(
-                    switch (outcome) {
-                      case FilesOutcome.Blocked(Outcome.Obstacle obstacle) ->
-                          banners.text(obstacle);
-                      case FilesOutcome.Rehearsed _ -> messages.text("write.blocked.dry-run");
-                      case FilesOutcome.Finished(FileResult result) ->
-                          banners.reason(Writer.asWrite(operation.name(), trashed.file(), result));
-                    }));
+            outcome -> {
+              if (trashed.isFolder()) {
+                emptyFolders = true;
+                surroundings.looksAgain();
+              }
+              done.accept(
+                  switch (outcome) {
+                    case FilesOutcome.Blocked(Outcome.Obstacle obstacle) -> banners.text(obstacle);
+                    case FilesOutcome.Rehearsed _ -> messages.text("write.blocked.dry-run");
+                    case FilesOutcome.Finished(FileResult result) ->
+                        banners.reason(Writer.asWrite(operation.name(), trashed.file(), result));
+                  });
+            });
   }
 
   private void reveal(Target about) {

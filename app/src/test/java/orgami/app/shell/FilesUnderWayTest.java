@@ -18,6 +18,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import orgami.app.command.CommandId;
@@ -219,6 +220,120 @@ class FilesUnderWayTest extends FileWindow {
     assertFalse(Files.exists(now));
   }
 
+  @Test
+  void anOpenNoteFollowsItsFolderToAnotherVolume() throws IOException {
+    openOnDrive();
+    drive.putVolume(path("empty"));
+    open("");
+    Map<String, String> before = onDrive();
+    edit(path("work").resolve("plan.org"));
+    goTo(folder(path("work")));
+    window.run(CommandId.MOVE_FILE);
+    FolderSheet folders = sheet(FolderSheet.class);
+    HeadlessFx.run(() -> folders.field().setText("empty"));
+    HeadlessFx.type(KeyCode.ENTER);
+    sheet(FileChangeSheet.class);
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitFile("empty/work/plan.org");
+    awaitInEditor(path("empty").resolve("work").resolve("plan.org"));
+    awaitCurrent(folder(path("empty").resolve("work")));
+    assertFalse(onDrive().containsKey("work"));
+
+    window.run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> onDrive().equals(before));
+    awaitInEditor(path("work").resolve("plan.org"));
+  }
+
+  // --- A note that is open while its folder goes to the trash ------------------
+
+  private Gate reading;
+  private Gate working;
+
+  /** What is kept back would keep the session from closing. */
+  @AfterEach
+  void letGo() {
+    if (reading != null) {
+      reading.open();
+      working.open();
+    }
+  }
+
+  private void trash(Path folder) {
+    goTo(folder(folder));
+    window.run(CommandId.TRASH_FILE);
+    HeadlessFx.waitUntil(
+        "asked", () -> window.says(window.messages.text("files.trash.folder.text")));
+  }
+
+  @Test
+  void theOpenNoteOfAFolderIsClosedWithItWhateverIsUnderWay() {
+    files.loader = reading = new Gate(files.loader);
+    files.work = working = new Gate(files.work);
+    open("");
+    Path plan = path("work").resolve("plan.org");
+    Map<String, String> before = tree();
+    pin(plan);
+    edit(plan);
+    trash(path("work"));
+    // The files are read again and the sidebar is counted while the folder goes.
+    reading.close();
+    working.close();
+    files.write("a.org", before.get("a.org") + "More\n");
+    window.session.refresh();
+    HeadlessFx.waitUntil("reading", reading::hasWaiting);
+    HeadlessFx.type(KeyCode.ENTER);
+    reading.letThrough();
+    HeadlessFx.waitUntil("gone", () -> !Files.exists(path("work")));
+    reading.open();
+    HeadlessFx.waitUntil("closed", () -> !window.isEditing());
+    working.open();
+    HeadlessFx.waitUntil("trashed", () -> !has(folder(path("work"))));
+    assertEquals(List.of(), window.banners());
+    files.write("a.org", before.get("a.org"));
+    window.session.refresh();
+
+    window.run(CommandId.UNDO);
+    awaitTree(before);
+    awaitFile("work/plan.org");
+    HeadlessFx.waitUntil("back", () -> has(folder(path("work"))));
+    assertEquals(List.of(plan), pinned());
+    edit(plan);
+    assertSavedOnlyIn("work/plan.org", "* Plan", "* Scheme");
+  }
+
+  @Test
+  void aFolderGoesToATrashOnAnotherVolumeAndBack() throws IOException {
+    openOnDrive();
+    drive.putVolume(files.data());
+    open("");
+    Map<String, String> before = onDrive();
+    edit(path("work").resolve("plan.org"));
+    trash(path("work"));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("gone", () -> !onDrive().containsKey("work"));
+    HeadlessFx.waitUntil("closed", () -> !window.isEditing());
+    HeadlessFx.waitUntil("trashed", () -> !has(folder(path("work"))));
+    window.run(CommandId.UNDO);
+    HeadlessFx.waitUntil("undone", () -> onDrive().equals(before));
+    awaitFile("work/plan.org");
+    assertEquals(List.of(), window.banners());
+  }
+
+  @Test
+  void aTextThatIsNotSavedKeepsItsFolder() {
+    open("");
+    Path plan = path("work").resolve("plan.org");
+    edit(plan);
+    window.replace("* Plan", "* Scheme");
+    goTo(folder(path("work")));
+    assertEquals(window.messages.text("files.reason.unsaved"), reason(CommandId.TRASH_FILE));
+    HeadlessFx.typeShortcut(KeyCode.BACK_SPACE);
+    window.awaitSaid("files.reason.unsaved");
+    assertTrue(Files.exists(plan));
+    window.run(CommandId.SAVE);
+    window.awaitSaved();
+  }
+
   // --- What stops midway -----------------------------------------------------
 
   @Test
@@ -296,26 +411,6 @@ class FilesUnderWayTest extends FileWindow {
   }
 
   // --- What is refused -------------------------------------------------------
-
-  @Test
-  void aFolderIsNotMovedToAnotherVolume() throws IOException {
-    openOnDrive();
-    drive.putVolume(path("empty"));
-    open("");
-    Map<String, String> before = onDrive();
-    goTo(folder(path("work")));
-    window.run(CommandId.MOVE_FILE);
-    FolderSheet folders = sheet(FolderSheet.class);
-    HeadlessFx.run(() -> folders.field().setText("empty"));
-    HeadlessFx.type(KeyCode.ENTER);
-    window.awaitSaid("write.reason.other-volume");
-    assertTrue(find(FolderSheet.class).isPresent(), "another folder can be chosen");
-    assertEquals(before, onDrive());
-    HeadlessFx.type(KeyCode.ESCAPE);
-    HeadlessFx.waitUntil("closed", () -> find(FolderSheet.class).isEmpty());
-    assertEquals(before, onDrive());
-    assertFalse(window.isEnabled(CommandId.UNDO));
-  }
 
   @Test
   void anotherOrgamiThatHasTheDataStopsEachCommand() throws IOException {
