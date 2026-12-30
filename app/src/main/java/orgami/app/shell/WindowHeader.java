@@ -18,32 +18,26 @@ import javafx.scene.layout.HeaderBar;
 import javafx.scene.layout.HeaderDragType;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.SpokenField;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
 import orgami.app.theme.Icon;
 
 /**
  * The content of the title bar, or of the toolbar under it: navigation, title of the view, choice
  * of the view, search and capture. Every button is a command of the registry. A narrow window has
  * the search in a row of its own, {@link #searchRow}, which goes under this one.
+ *
+ * <p>Where there is not room for all of it, the search field is made shorter first; then the choice
+ * of the view is left to the menu and to the shortcuts; the title is cut last.
  */
 final class WindowHeader extends HBox {
-  /**
-   * Under this width the choice of the view is left to the menu and to the shortcuts. It is for a
-   * text of the usual size; a larger one needs more, or the title is cut.
-   */
-  private static final double SWITCHER_MIN_WIDTH = 900;
-
-  /**
-   * The same when only the periods are offered: room for the longest title of a day in each
-   * language. With all the views there would be none for it in most windows.
-   */
-  private static final double PERIODS_MIN_WIDTH = 940;
-
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
 
   /** Another row of the header is under this one. */
@@ -51,9 +45,6 @@ final class WindowHeader extends HBox {
 
   /** What is beside the title elsewhere has a row of its own. */
   private static final PseudoClass OWN_ROW = PseudoClass.getPseudoClass("own-row");
-
-  /** The size of the title when the text has the usual size. */
-  private static final double TITLE_SIZE = 16;
 
   private static final List<CommandId> VIEWS =
       List.of(
@@ -80,6 +71,14 @@ final class WindowHeader extends HBox {
   private final HBox tools;
   private final HBox searchRow = new HBox();
   private Arrangement.Views views = Arrangement.Views.ALL;
+
+  /** What the choice of the view was last fitted to. */
+  private Fitted fitted;
+
+  /** The width of the longest title of a day in the font of the title. */
+  private double longestTitle;
+
+  private record Fitted(double width, String title, Font font, List<Node> choice, boolean ownRow) {}
 
   WindowHeader(Commands commands, Messages messages) {
     this.commands = commands;
@@ -134,8 +133,6 @@ final class WindowHeader extends HBox {
     // again:
     // a narrow window would keep room for it.
     setMinWidth(0);
-    widthProperty().subscribe(this::fit);
-    title.fontProperty().subscribe(this::fit);
   }
 
   /** Puts the header in the title bar of an extended window. */
@@ -188,7 +185,7 @@ final class WindowHeader extends HBox {
       moveSearch(ownRow);
     }
     today.setText(messages.text(ownRow ? "header.today.short" : "header.today"));
-    fit();
+    requestLayout();
   }
 
   /** The same field in another place: it keeps its text, and the keyboard with what is selected. */
@@ -223,41 +220,82 @@ final class WindowHeader extends HBox {
     inspector.pseudoClassStateChanged(SELECTED, open == ThreePanes.Side.INSPECTOR);
   }
 
-  private void fit() {
-    showSwitcher();
-    showSteps();
-  }
-
-  /**
-   * In the narrowest windows, whose own buttons are in the same row, no button is cut: the previous
-   * and the next page are left to the menu and to the shortcuts.
-   */
-  private void showSteps() {
-    boolean shown = true;
-    if (searchRow.isVisible() && getWidth() > 0) {
-      applyCss();
-      double buttons = snappedLeftInset() + snappedRightInset();
-      for (Node child : getChildren()) {
-        if (child instanceof Button) {
-          buttons += Math.ceil(child.prefWidth(-1)) + getSpacing();
-        }
+  @Override
+  protected void layoutChildren() {
+    Fitted now =
+        new Fitted(
+            getWidth(),
+            title.getText(),
+            title.getFont(),
+            switcher.getChildren().stream().filter(Node::isManaged).toList(),
+            searchRow.isVisible());
+    if (!now.equals(fitted)) {
+      if (fitted == null || !now.font().equals(fitted.font())) {
+        longestTitle =
+            widthOf(DateWords.widestTitle(messages, text -> widthOf(text, now.font())), now.font());
       }
-      shown = buttons <= getWidth();
+      fitted = now;
+      fit();
     }
-    for (Button step : steps) {
-      step.setVisible(shown);
-      step.setManaged(shown);
-    }
+    super.layoutChildren();
   }
 
-  private void showSwitcher() {
-    double larger = Math.max(1, title.getFont().getSize() / TITLE_SIZE);
-    // Rounded: the title is a little more than 16 points at the usual size.
-    double least = views == Arrangement.Views.PERIODS ? PERIODS_MIN_WIDTH : SWITCHER_MIN_WIDTH;
-    boolean shown =
-        views != Arrangement.Views.NONE && getWidth() >= Math.floor(larger * 10) / 10 * least;
-    switcher.setVisible(shown);
-    switcher.setManaged(shown);
+  private static double widthOf(String text, Font font) {
+    Text measured = new Text(text);
+    measured.setFont(font);
+    return measured.getLayoutBounds().getWidth();
+  }
+
+  private void fit() {
+    boolean ownRow = searchRow.isVisible();
+    double others = snappedLeftInset() + snappedRightInset();
+    for (Node child : getChildren()) {
+      if (child instanceof Button) {
+        others += Math.ceil(child.prefWidth(-1)) + getSpacing();
+      }
+    }
+    // In the narrowest windows, whose own buttons are in the same row, no button is cut: the
+    // previous and the next page are left to the menu and to the shortcuts.
+    show(steps, !ownRow || others <= getWidth());
+    if (ownRow) {
+      show(List.of(switcher), false);
+      title.setMinWidth(0);
+      return;
+    }
+    double room =
+        getWidth()
+            - others
+            - getSpacing()
+            - tools.snappedLeftInset()
+            - tools.snappedRightInset()
+            - search.minWidth(-1);
+    double choice = widthOfChoice() + tools.getSpacing();
+    double whole = Math.ceil(title.prefWidth(-1));
+    // The same for each day: the choice does not come and go with the title.
+    double wanted =
+        Math.max(
+            whole, Math.ceil(longestTitle) + title.snappedLeftInset() + title.snappedRightInset());
+    boolean shown = views != Arrangement.Views.NONE && room - choice >= wanted;
+    show(List.of(switcher), shown);
+    title.setMinWidth(Math.clamp(room - (shown ? choice : 0), 0, whole));
+  }
+
+  /** What is not in sight has no style yet, and another width. */
+  private double widthOfChoice() {
+    boolean visible = switcher.isVisible();
+    switcher.setVisible(true);
+    switcher.applyCss();
+    switcher.autosize();
+    switcher.layout();
+    switcher.setVisible(visible);
+    return Math.ceil(switcher.prefWidth(-1));
+  }
+
+  private static void show(List<? extends Node> nodes, boolean shown) {
+    for (Node node : nodes) {
+      node.setVisible(shown);
+      node.setManaged(shown);
+    }
   }
 
   private Button iconButton(CommandId id, Icon icon) {

@@ -1,9 +1,14 @@
 package orgami.app.model;
 
+import static java.util.Comparator.comparingDouble;
+
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.orgcore.timestamp.ClockTime;
 
@@ -51,6 +56,32 @@ public final class DateWords {
     String full = full(day);
     long days = ChronoUnit.DAYS.between(today, day);
     return Math.abs(days) <= 1 ? messages.text("date.title", relative(day), full) : capital(full);
+  }
+
+  /**
+   * Returns the title of a day that takes the most room in the language.
+   *
+   * @param width how wide a text is
+   */
+  public static String widestTitle(Messages messages, ToDoubleFunction<String> width) {
+    // Two figures, in a month that has all the days of the week after the 20th.
+    LocalDate start = LocalDate.of(2026, 1, 20);
+    int month =
+        IntStream.rangeClosed(1, 12)
+            .boxed()
+            .max(comparingDouble(one -> width.applyAsDouble(messages.text("month." + one))))
+            .orElseThrow();
+    LocalDate day =
+        Stream.iterate(start.withMonth(month), one -> one.plusDays(1))
+            .limit(7)
+            .max(
+                comparingDouble(one ->
+                    width.applyAsDouble(messages.text("day." + one.getDayOfWeek().getValue()))))
+            .orElseThrow();
+    return IntStream.rangeClosed(-1, 1)
+        .mapToObj(days -> new DateWords(messages, day.plusDays(days)).title(day))
+        .max(comparingDouble(width))
+        .orElseThrow();
   }
 
   /** Returns the name and the date of a day. */

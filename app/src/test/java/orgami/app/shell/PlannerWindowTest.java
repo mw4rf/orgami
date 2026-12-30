@@ -670,9 +670,11 @@ class PlannerWindowTest {
   @CsvSource({
     "ENGLISH, 1.0, 940, true",
     "FRENCH, 1.0, 940, true",
-    "FRENCH, 1.0, 930, false",
+    "FRENCH, 1.0, 860, true",
+    "FRENCH, 1.0, 840, false",
     "FRENCH, 1.0, 770, false",
-    "FRENCH, 1.25, 1000, false"
+    "FRENCH, 1.25, 1000, true",
+    "FRENCH, 1.25, 980, false"
   })
   void theHeaderFits(Language language, double scale, double width, boolean choice) {
     messages = Messages.load(language);

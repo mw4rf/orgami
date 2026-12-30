@@ -406,7 +406,7 @@
 
 .search-field {
     -fx-pref-width: 180px;
-    -fx-min-width: 90px;
+    -fx-min-width: 6.923em;
 }
 
 .tooltip {
