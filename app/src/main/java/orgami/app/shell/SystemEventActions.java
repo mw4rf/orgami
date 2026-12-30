@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Executors;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -18,6 +19,8 @@ import orgami.app.controls.EventPopover;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.EventSource;
+import orgami.app.platform.NativePart;
+import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemCalendar.State;
 import orgami.app.platform.SystemEvent;
@@ -50,6 +53,7 @@ final class SystemEventActions implements EventSource {
   private final MainWindow window;
   private final Messages messages;
   private final SystemCalendar calendar;
+  private final Optional<NativeTrials> trials;
   private final Runnable changed;
 
   /** One thread of its own: the system may take its time, and no other work has to wait for it. */
@@ -67,6 +71,15 @@ final class SystemEventActions implements EventSource {
   /** Whether the preferences were followed once: from then on, the user has turned them on. */
   private boolean started;
 
+  /** Whether the preferences had them the last time, in a dry run too. */
+  private boolean wished;
+
+  /** Whether the system may be called: the record of the trial was written before it was. */
+  private boolean mayCall;
+
+  /** Tells an answer of the trials that nobody waits for any more. */
+  private int request;
+
   private List<String> calendars = List.of();
   private LocalDate today = LocalDate.EPOCH;
 
@@ -82,6 +95,7 @@ final class SystemEventActions implements EventSource {
   private EventPopover popover;
 
   /**
+   * @param trials empty for a calendar that calls nothing native
    * @param ready whether a folder is open
    * @param changed draws the page in sight again
    */
@@ -89,11 +103,13 @@ final class SystemEventActions implements EventSource {
       MainWindow window,
       Messages messages,
       SystemCalendar calendar,
+      Optional<NativeTrials> trials,
       ObservableBooleanValue ready,
       Runnable changed) {
     this.window = window;
     this.messages = messages;
     this.calendar = calendar;
+    this.trials = trials;
     this.changed = changed;
     calendar.setOnChange(() -> Platform.runLater(this::changedOutside));
     BooleanProperty shown = window.systemEventsProperty();
@@ -137,13 +153,16 @@ final class SystemEventActions implements EventSource {
       return;
     }
     CalendarPreferences wish = after.preferences().calendar();
-    boolean launch = !started;
+    boolean turnedOn = started && wish.systemEvents() && !wished;
     started = true;
+    wished = wish.systemEvents();
     calendars = wish.systemCalendars();
-    if (wish.systemEvents() && !asked.get()) {
+    // A dry run writes nothing, and without the record of a trial the system is not called.
+    boolean on = wished && !after.preferences().safety().dryRun();
+    if (on && !asked.get()) {
       asked.set(true);
-      open(!launch);
-    } else if (!wish.systemEvents() && asked.get()) {
+      open(turnedOn);
+    } else if (!on && asked.get()) {
       asked.set(false);
       turnOff();
     }
@@ -152,7 +171,50 @@ final class SystemEventActions implements EventSource {
   // --- Access ------------------------------------------------------------------
 
   private void open(boolean mayAsk) {
-    access.submit(() -> calendar.open(mayAsk), this::answered, this::failed);
+    open(mayAsk, false);
+  }
+
+  /**
+   * Opens the calendar, after a record on disk that this is tried. The record goes when events were
+   * read, or when the system gives another answer than that they may be: nothing more is called
+   * then. No call is told to {@link NativeTrials#call}: one that does not come back keeps no other
+   * thread than that of the calendar, so it is no reason to leave the calendar out the next time,
+   * and neither is a question that the user has not answered when the application ends.
+   *
+   * @param again whether the user wants it although it has ended the application
+   */
+  private void open(boolean mayAsk, boolean again) {
+    int now = ++request;
+    if (mayCall || trials.isEmpty()) {
+      access.submit(() -> calendar.open(mayAsk), this::answered, this::failed);
+      return;
+    }
+    trials
+        .get()
+        .begin(
+            NativePart.SYSTEM_CALENDAR,
+            again,
+            verdict ->
+                Platform.runLater(() -> {
+                  if (now == request) {
+                    begin(verdict, mayAsk);
+                  }
+                }));
+  }
+
+  private void begin(NativeTrials.Verdict verdict, boolean mayAsk) {
+    switch (verdict) {
+      case TRY -> {
+        mayCall = true;
+        open(mayAsk);
+      }
+      case ENDED_THE_APPLICATION -> answered(State.ENDED_THE_APPLICATION);
+      case NOT_RECORDED -> answered(State.FAILED);
+    }
+  }
+
+  private void endTrial() {
+    trials.ifPresent(all -> all.end(NativePart.SYSTEM_CALENDAR));
   }
 
   private void answered(State answer) {
@@ -167,6 +229,8 @@ final class SystemEventActions implements EventSource {
         read(again);
       }
     } else {
+      mayCall = false;
+      endTrial();
       forget();
       refresh();
     }
@@ -174,24 +238,35 @@ final class SystemEventActions implements EventSource {
 
   private void failed(Throwable failure) {
     // Its message is not trusted to say nothing of the events.
-    LOG.error("The calendar of the system could not be read: {0}", LogValue.type(failure));
+    LOG.error("The calendar of the system could not be read: {0}", LogValue.trace(failure));
     answered(State.FAILED);
   }
 
   private void turnOff() {
+    request++;
+    mayCall = false;
     reading.cancel();
     access.submit(
         () -> {
           calendar.close();
           return true;
         },
-        _ -> {},
-        failure ->
-            LOG.warning("The calendar of the system was not closed: {0}", LogValue.type(failure)));
+        _ -> closed(),
+        failure -> {
+          LOG.warning("The calendar of the system was not closed: {0}", LogValue.trace(failure));
+          closed();
+        });
     state.set(State.OFF);
     window.banners().clear(Banner.Subject.Kind.SYSTEM_CALENDAR);
     forget();
     refresh();
+  }
+
+  /** If it was turned on again since, the trial is another one. */
+  private void closed() {
+    if (!asked.get()) {
+      endTrial();
+    }
   }
 
   private void changedOutside() {
@@ -226,10 +301,24 @@ final class SystemEventActions implements EventSource {
                 Banner.Subject.of(Banner.Subject.Kind.SYSTEM_CALENDAR),
                 messages.text(key(now) + ".title"),
                 messages.text(key(now) + ".text"),
-                now == State.NOT_ASKED
-                    ? List.of(
-                        new Banner.Action(messages.text("calendar.system.ask"), () -> open(true)))
-                    : List.of()));
+                actions(now)));
+  }
+
+  private List<Banner.Action> actions(State now) {
+    return switch (now) {
+      case NOT_ASKED ->
+          List.of(new Banner.Action(messages.text("calendar.system.ask"), () -> again(now)));
+      case ENDED_THE_APPLICATION ->
+          List.of(new Banner.Action(messages.text("presence.try-again"), () -> again(now)));
+      default -> List.of();
+    };
+  }
+
+  /** Does what a notice offers, unless something else has happened since. */
+  private void again(State told) {
+    if (state.get() == told) {
+      open(true, true);
+    }
   }
 
   private static String key(State state) {
@@ -239,6 +328,7 @@ final class SystemEventActions implements EventSource {
           case REFUSED -> "refused";
           case NOT_AVAILABLE -> "not-available";
           case FAILED -> "failed";
+          case ENDED_THE_APPLICATION -> "ended";
           case OFF, ALLOWED -> throw new IllegalArgumentException(state.name());
         };
   }
@@ -267,6 +357,7 @@ final class SystemEventActions implements EventSource {
     reading.submit(
         () -> List.copyOf(calendar.events(days.first(), days.last())),
         found -> {
+          endTrial();
           boolean same = days.equals(known) && found.equals(events);
           known = days;
           events = found;

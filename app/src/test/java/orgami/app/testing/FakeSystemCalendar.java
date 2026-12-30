@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
 import orgami.app.work.Background;
@@ -29,6 +30,9 @@ public final class FakeSystemCalendar implements SystemCalendar {
   /** Names of the methods called, in order; {@code ask} when the user would have been asked. */
   public final List<String> calls = new CopyOnWriteArrayList<>();
 
+  /** Told of each call before it is made: what is on disk then is what a death there leaves. */
+  public volatile Consumer<String> before = _ -> {};
+
   private volatile List<SystemEvent> events = List.of();
   private volatile Runnable onChange = () -> {};
 
@@ -46,6 +50,7 @@ public final class FakeSystemCalendar implements SystemCalendar {
   @Override
   public State open(boolean mayAsk) {
     Background.requireBackground();
+    before.accept("open");
     calls.add("open");
     if (state == State.NOT_ASKED && mayAsk) {
       calls.add("ask");
@@ -57,6 +62,7 @@ public final class FakeSystemCalendar implements SystemCalendar {
   @Override
   public List<SystemEvent> events(LocalDate first, LocalDate last) throws IOException {
     Background.requireBackground();
+    before.accept("events");
     calls.add("events");
     try {
       gate.await();

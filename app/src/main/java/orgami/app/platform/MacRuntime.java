@@ -13,10 +13,11 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
+import java.util.function.Supplier;
 
 /**
- * The part of the Objective-C runtime that the presence needs (DEC-033). {@code objc_msgSend} has
- * one exact descriptor for each shape of a call.
+ * The part of the Objective-C runtime that the presence and the calendar need (DEC-033). {@code
+ * objc_msgSend} has one exact descriptor for each shape of a call.
  *
  * <p>An Objective-C exception ends the process and no Java code can catch it. So each message is
  * checked before it is sent: the receiver is an object, and it answers to the message. What fails
@@ -54,6 +55,10 @@ final class MacRuntime {
       runtime("objc_retain", FunctionDescriptor.of(ADDRESS, ADDRESS));
   private static final MethodHandle RELEASE =
       runtime("objc_release", FunctionDescriptor.ofVoid(ADDRESS));
+  private static final MethodHandle POOL_PUSH =
+      runtime("objc_autoreleasePoolPush", FunctionDescriptor.of(ADDRESS));
+  private static final MethodHandle POOL_POP =
+      runtime("objc_autoreleasePoolPop", FunctionDescriptor.ofVoid(ADDRESS));
 
   private static final MethodHandle P = message(ADDRESS);
   private static final MethodHandle P_P = message(ADDRESS, ADDRESS);
@@ -62,10 +67,15 @@ final class MacRuntime {
   private static final MethodHandle P_D = message(ADDRESS, JAVA_DOUBLE);
   private static final MethodHandle P_J = message(ADDRESS, JAVA_LONG);
   private static final MethodHandle J = message(JAVA_LONG);
+  private static final MethodHandle J_J = message(JAVA_LONG, JAVA_LONG);
+  private static final MethodHandle D = message(JAVA_DOUBLE);
+  private static final MethodHandle Z = message(JAVA_BOOLEAN);
   private static final MethodHandle Z_P = message(JAVA_BOOLEAN, ADDRESS);
   private static final MethodHandle V = message(null);
   private static final MethodHandle V_P = message(null, ADDRESS);
+  private static final MethodHandle V_PPPP = message(null, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
   private static final MethodHandle V_J = message(null, JAVA_LONG);
+  private static final MethodHandle V_JP = message(null, JAVA_LONG, ADDRESS);
   private static final MethodHandle V_Z = message(null, JAVA_BOOLEAN);
 
   private MacRuntime() {}
@@ -91,6 +101,11 @@ final class MacRuntime {
 
   static MethodHandle system(String name, FunctionDescriptor descriptor) {
     return function(SYSTEM, name, descriptor);
+  }
+
+  /** Returns the address of a variable of the system. */
+  static MemorySegment systemSymbol(String name) {
+    return SYSTEM.findOrThrow(name);
   }
 
   static MethodHandle runtime(String name, FunctionDescriptor descriptor) {
@@ -202,6 +217,32 @@ final class MacRuntime {
     }
   }
 
+  /** Runs calls in an autorelease pool. What they return must not be an object of that pool. */
+  static <T> T inPool(Supplier<T> calls) {
+    MemorySegment pool = pushPool();
+    try {
+      return calls.get();
+    } finally {
+      popPool(pool);
+    }
+  }
+
+  private static MemorySegment pushPool() {
+    try {
+      return (MemorySegment) POOL_PUSH.invokeExact();
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  private static void popPool(MemorySegment pool) {
+    try {
+      POOL_POP.invokeExact(pool);
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
   static MemorySegment string(String text) {
     try (Arena arena = Arena.ofConfined()) {
       return present(
@@ -214,13 +255,20 @@ final class MacRuntime {
 
   /** Returns the selector of a message that an object answers to; fails for another one. */
   private static MemorySegment checked(MemorySegment to, String name) throws Throwable {
-    MemorySegment message = selector(name);
-    boolean answers =
-        (boolean) Z_P.invokeExact(present(to, name), selector("respondsToSelector:"), message);
-    if (!answers) {
+    if (!answers(to, name)) {
       throw new IllegalStateException("no answer to " + name);
     }
-    return message;
+    return selector(name);
+  }
+
+  /** Whether an object, which is not nil, answers to a message. */
+  static boolean answers(MemorySegment to, String name) {
+    try {
+      return (boolean)
+          Z_P.invokeExact(present(to, name), selector("respondsToSelector:"), selector(name));
+    } catch (Throwable e) {
+      throw failure(e);
+    }
   }
 
   static MemorySegment send(MemorySegment to, String name) {
@@ -280,6 +328,30 @@ final class MacRuntime {
     }
   }
 
+  static long number(MemorySegment to, String name, long a) {
+    try {
+      return (long) J_J.invokeExact(to, checked(to, name), a);
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  static double decimal(MemorySegment to, String name) {
+    try {
+      return (double) D.invokeExact(to, checked(to, name));
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  static boolean flag(MemorySegment to, String name) {
+    try {
+      return (boolean) Z.invokeExact(to, checked(to, name));
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
   static void run(MemorySegment to, String name) {
     try {
       V.invokeExact(to, checked(to, name));
@@ -299,6 +371,28 @@ final class MacRuntime {
   static void run(MemorySegment to, String name, long a) {
     try {
       V_J.invokeExact(to, checked(to, name), a);
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  static void run(MemorySegment to, String name, long a, MemorySegment b) {
+    try {
+      V_JP.invokeExact(to, checked(to, name), a, b);
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  static void run(
+      MemorySegment to,
+      String name,
+      MemorySegment a,
+      MemorySegment b,
+      MemorySegment c,
+      MemorySegment d) {
+    try {
+      V_PPPP.invokeExact(to, checked(to, name), a, b, c, d);
     } catch (Throwable e) {
       throw failure(e);
     }

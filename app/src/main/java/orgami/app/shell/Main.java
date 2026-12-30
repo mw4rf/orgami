@@ -209,6 +209,11 @@ public final class Main {
                   .orElse(WindowState.DEFAULT)
                   .on(Screen.getScreens().stream().map(Screen::getVisualBounds).toList()));
       Background background = Background.standard();
+      // The checks and the training put nothing on the screen, and ask the system for nothing.
+      Optional<NativeTrials> trials =
+          opening
+              .filter(_ -> !options.smoke() && options.training().isEmpty())
+              .map(opened -> trials(opened.trials()));
       Optional<Workbench> workbench =
           opening.map(opened ->
               new Workbench(
@@ -217,15 +222,13 @@ public final class Main {
                   background,
                   messages,
                   FolderChooser.SYSTEM,
-                  SystemCalendar.current()));
+                  trials.isPresent() ? SystemCalendar.current() : SystemCalendar.NONE,
+                  trials));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
         made.setLinkOpener(LinkOpener.SYSTEM);
-        // The checks and the training put nothing on the screen.
-        if (!options.smoke() && options.training().isEmpty()) {
-          SystemPresence.current()
-              .ifPresent(presence -> made.setPresence(presence, trials(opening.get().trials())));
-        }
+        trials.ifPresent(
+            all -> SystemPresence.current().ifPresent(presence -> made.setPresence(presence, all)));
       });
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {

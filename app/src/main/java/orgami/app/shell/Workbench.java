@@ -251,13 +251,14 @@ public final class Workbench {
       Background background,
       Messages messages,
       FolderChooser chooser) {
-    this(window, session, background, messages, chooser, SystemCalendar.NONE);
+    this(window, session, background, messages, chooser, SystemCalendar.NONE, Optional.empty());
   }
 
   /**
    * Puts the session in the window, with the calendar of the system.
    *
    * @param systemCalendar read only if the preferences ask for its events
+   * @param trials those of the native code that the calendar calls; empty if it calls none
    */
   public Workbench(
       MainWindow window,
@@ -265,7 +266,8 @@ public final class Workbench {
       Background background,
       Messages messages,
       FolderChooser chooser,
-      SystemCalendar systemCalendar) {
+      SystemCalendar systemCalendar,
+      Optional<NativeTrials> trials) {
     this.window = window;
     this.session = session;
     this.background = background;
@@ -316,7 +318,7 @@ public final class Workbench {
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendar.node(), Priority.ALWAYS);
     this.systemEvents =
-        new SystemEventActions(window, messages, systemCalendar, ready, this::showEvents);
+        new SystemEventActions(window, messages, systemCalendar, trials, ready, this::showEvents);
     list.setEvents(systemEvents);
     calendar.setEvents(systemEvents);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);

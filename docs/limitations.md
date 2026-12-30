@@ -67,11 +67,15 @@ Three more:
   the first seconds the message may come without a fault. In a dry run, which writes nothing, both are
   off, and no message says so.
 
+- **The events of the calendar of the system** are new too. They need macOS on Apple Silicon and the
+  packaged application: started from its source folder with `./og run`, orgami says that they cannot be
+  shown. The same note keeps a fault there from ending orgami twice: the events then stay off until
+  you choose **Try Again**, or until a new version. They are off in a dry run. An event that lies at
+  the hour when the clocks go back is shown by the clock on the wall, and may look shorter than it is.
+
 ## Not in this version yet
 
 - **Notifications of the system.** Reminders are shown in the window of orgami only.
-- **Reading the calendar of the system.** The preference `calendar.system_events` and the display are
-  there, but this version has no access to the calendar of any system yet, and says so when it is on.
 - **Undo after a restart.** The backups remain.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
 - **Dragging text in the note editor.**

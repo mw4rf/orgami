@@ -89,9 +89,16 @@ They are hatched and have an outline: they are not entries. A click shows the ti
 place and the calendar. They cannot be selected in a list, moved, changed or opened in the editor, and no
 command applies to them. **View > Show System Events** hides them for a while, and is remembered.
 
-The system asks for your permission when you turn the preference on, not when orgami starts. If you
-refuse, orgami says how to allow it later. The events are never written: not into your files, the
-calendar export, the log or the diagnostics.
+The first time, turn the preference on in the packaged application. macOS then asks whether orgami may
+have full access to your calendars: that is its name for reading them, and orgami changes nothing in
+them. Choose to allow it, and the events appear. The question comes when you turn the preference on, not
+when orgami starts; if it was not answered, a notice has the button **Ask for Access**.
+
+If you refuse, nothing else changes. To allow it later, open **System Settings > Privacy & Security >
+Calendars** and give orgami full access. If the events do not appear by themselves then, start orgami
+again.
+
+The events are never written: not into your files, the calendar export, the log or the diagnostics.
 
 ## The note editor
 

@@ -2,6 +2,7 @@ package orgami.app.platform;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -33,7 +34,12 @@ public interface SystemCalendar {
     /** This system, or this version of orgami, has no such calendar. */
     NOT_AVAILABLE,
     /** Something went wrong. */
-    FAILED
+    FAILED,
+    /**
+     * It ended the application the last time and is left alone ({@link NativeTrials}). Never the
+     * answer of {@link #open}.
+     */
+    ENDED_THE_APPLICATION
   }
 
   /** The calendar of a system without one: nothing native is called. */
@@ -57,11 +63,13 @@ public interface SystemCalendar {
       };
 
   /**
-   * Returns the calendar of this system. The one of macOS, by EventKit, is still to be made: until
-   * then there is none anywhere.
+   * Returns the calendar of this system, {@link #NONE} without one; nothing is called of the system
+   * yet. Those that have a {@link SystemPresence} have one.
    */
   static SystemCalendar current() {
-    return NONE;
+    return SystemPresence.isSupported(System::getProperty)
+        ? new MacCalendar(new MacEventKit(), ZoneId::systemDefault)
+        : NONE;
   }
 
   /**

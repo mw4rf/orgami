@@ -270,6 +270,11 @@ val linkImage = tasks.register("linkImage") {
     }
 }
 
+/** Said by macOS when it asks whether orgami may read the calendars (DEC-040). */
+val calendarsUsage =
+    "orgami shows the events of your calendars beside your entries. " +
+        "It only reads them, and writes them nowhere."
+
 /** What Info.plist must say, whatever jpackage writes by itself. */
 fun imagePlist() = mapOf(
     "CFBundleIdentifier" to bundleId.get(),
@@ -280,6 +285,10 @@ fun imagePlist() = mapOf(
     "NSHumanReadableCopyright" to copyright.get(),
     "LSApplicationCategoryType" to category,
     "LSMinimumSystemVersion" to minimumSystem.get(),
+    // macOS shows it when it asks the user, and ends an application that asks without it: the first
+    // from macOS 14 on, the second before.
+    "NSCalendarsFullAccessUsageDescription" to calendarsUsage,
+    "NSCalendarsUsageDescription" to calendarsUsage,
 )
 
 // --- Signature --------------------------------------------------------------
@@ -415,7 +424,7 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
     expected.plist.forEach { (key, value) ->
         expect(plist[key] == value) { "Info.plist: $key is ${plist[key]}, not $value" }
     }
-    val uses = plist.keys.filter { it.endsWith("UsageDescription") }
+    val uses = plist.keys.filter { it.endsWith("UsageDescription") } - expected.plist.keys
     expect(uses.isEmpty()) { "Info.plist asks for what orgami does not use: $uses" }
     val icon = plist["CFBundleIconFile"]
     expect(icon != null && image.resolve("Contents/Resources/$icon").isFile) { "no icon $icon" }
@@ -893,7 +902,9 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             file.writeText(text)
         }
 
-        val plist = mapOf("CFBundleExecutable" to "a", "LSMinimumSystemVersion" to "11.0")
+        val usage = "NSCalendarsUsageDescription"
+        val plist =
+            mapOf("CFBundleExecutable" to "a", "LSMinimumSystemVersion" to "11.0", usage to "why")
         fun writePlist(keys: Map<String, String>) {
             val body = keys.entries.joinToString("") { (key, value) ->
                 "<key>$key</key><string>$value</string>\n"
@@ -964,6 +975,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         refused("[NSMicrophoneUsageDescription]") {
             writePlist(plist + icon + ("NSMicrophoneUsageDescription" to "why"))
         }
+        refused("Info.plist: $usage is null") { writePlist(plist - usage + icon) }
         refused("no icon a.icns") { image.resolve("Contents/Resources/a.icns").delete() }
         refused("no launcher") { image.resolve("Contents/MacOS/a").setExecutable(false) }
         refused("the launcher starts [m/p.Other]") {

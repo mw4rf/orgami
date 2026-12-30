@@ -20,7 +20,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
@@ -45,6 +49,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -58,6 +63,8 @@ import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.platform.NativePart;
+import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar.State;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.Session;
@@ -117,7 +124,9 @@ class SystemEventsTest {
           Optional.empty());
 
   @TempDir private Path directory;
-  private final FakeSystemCalendar calendar = new FakeSystemCalendar();
+  private FakeSystemCalendar calendar = new FakeSystemCalendar();
+  private String version = "1.0.0";
+  private NativeTrials trials;
   private TestWorkspace files;
   private Session session;
   private MainWindow window;
@@ -139,6 +148,7 @@ class SystemEventsTest {
   @AfterEach
   void close() {
     HeadlessFx.run(() -> Clipboard.getSystemClipboard().setContent(new ClipboardContent()));
+    trials.close();
     files.close();
     Log.sendTo(Optional.empty());
     log.close();
@@ -171,6 +181,7 @@ class SystemEventsTest {
     preferences(settings);
     Messages messages = Messages.load(language);
     session = files.session(Optional.empty());
+    trials = new NativeTrials(files.data(), version);
     HeadlessFx.run(() -> {
       window =
           new MainWindow(
@@ -182,7 +193,13 @@ class SystemEventsTest {
               state);
       workbench =
           new Workbench(
-              window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {}, calendar);
+              window,
+              session,
+              TestWorkspace.background(),
+              messages,
+              (_, _, _, _) -> {},
+              calendar,
+              Optional.of(trials));
     });
     HeadlessFx.show(window.stage(), 1000, 900);
     scene = fx(() -> window.stage().getScene());
@@ -464,6 +481,140 @@ class SystemEventsTest {
               .anyMatch(path -> text(path).contains("calendar of the system")));
     }
     assertEquals(List.of(), filesWithEvents());
+  }
+
+  // --- What ends the process -------------------------------------------------
+
+  private Path record() {
+    return files.data().resolve("trial-system-calendar.toml");
+  }
+
+  /** Waits until what was asked of the trials is done: they do one thing after the other. */
+  private void awaitTrials() {
+    CompletableFuture<Object> done = new CompletableFuture<>();
+    trials.begin(NativePart.CAPTURE_SHORTCUT, true, done::complete);
+    done.orTimeout(1, TimeUnit.MINUTES).join();
+  }
+
+  /** Whether the next start of this version finds that the calendar has not survived. */
+  private boolean isOnTrial() {
+    return Files.exists(record()) && files.read(record()).contains("version = \"1.0.0\"");
+  }
+
+  /** The window and the process of the last start are gone, and what they knew. */
+  private void end() {
+    HeadlessFx.run(() -> window.stage().close());
+    trials.close();
+    calendar = new FakeSystemCalendar().with(DENTIST, HOLIDAY, NIGHT);
+  }
+
+  /** Leaves on disk what was there at a call, as a process does that the call ends. */
+  private void dieIn(String call) {
+    AtomicReference<String> left = new AtomicReference<>();
+    calendar.before =
+        now -> {
+          awaitTrials();
+          if (now.equals(call)) {
+            left.compareAndSet(null, files.read(record()));
+          }
+        };
+    open(ON);
+    HeadlessFx.waitUntil("call", () -> left.get() != null);
+    end();
+    files.write(record(), left.get().getBytes(StandardCharsets.UTF_8));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"open", "events"})
+  void aCalendarThatEndedTheApplicationIsNotCalledUntilTheUserAsks(String call) {
+    dieIn(call);
+
+    open(ON);
+    assertEquals(
+        "The calendar of the system ended orgami last time, and stays off", awaitBanner().title());
+    change("");
+    HeadlessFx.waitUntil("off", () -> window.banners().banners().isEmpty());
+    change(ON);
+    Banner told = awaitBanner();
+    assertFalse(calendar.calls.contains("open") || calendar.calls.contains("events"));
+
+    HeadlessFx.run(told.actions().getFirst().run());
+    awaitEvents(3);
+    assertEquals(List.of(), banners());
+    HeadlessFx.waitUntil("survived", () -> !isOnTrial());
+  }
+
+  @Test
+  void anotherVersionTriesAgain() {
+    dieIn("events");
+    version = "1.0.1";
+    open(ON);
+    awaitEvents(3);
+    assertEquals(List.of(), banners());
+  }
+
+  /** The record is there until events were read, and not after: a stop by force is no fault. */
+  @Test
+  void theRecordStaysUntilEventsWereRead() {
+    List<Boolean> onTrial = new CopyOnWriteArrayList<>();
+    calendar.before =
+        _ -> {
+          awaitTrials();
+          onTrial.add(isOnTrial());
+        };
+    open(ON);
+    awaitEvents(3);
+    HeadlessFx.waitUntil("survived", () -> !isOnTrial());
+    assertEquals(List.of(true, true), onTrial.subList(0, 2));
+  }
+
+  /** Nothing more is called then, so the application may run for days, and be stopped by force. */
+  @ParameterizedTest
+  @EnumSource(names = {"NOT_ASKED", "REFUSED", "NOT_AVAILABLE", "FAILED"})
+  void anAnswerWithoutEventsEndsTheTrialToo(State state) {
+    calendar.state = state;
+    open(ON);
+    awaitBanner();
+    assertTrue(Files.exists(record()));
+    HeadlessFx.waitUntil("ended", () -> !isOnTrial());
+  }
+
+  @Test
+  void withoutARecordTheCalendarIsNotCalled() throws IOException {
+    dieIn("open");
+    Files.delete(record());
+    Files.createDirectory(record());
+    open(ON);
+    Banner told = awaitBanner();
+    assertTrue(told.title().contains("ended orgami last time"), "it cannot be read");
+    HeadlessFx.run(told.actions().getFirst().run());
+    HeadlessFx.waitUntil(
+        "failure",
+        () ->
+            window.banners().banners().stream()
+                .anyMatch(banner ->
+                    banner.title().equals("The calendar of the system could not be read")));
+    assertEquals(List.of(), calendar.calls);
+  }
+
+  /** Neither the dry run nor its end is a wish to be asked by the system. */
+  @Test
+  void aDryRunCallsNothingAndSaysNothing() {
+    calendar.state = State.NOT_ASKED;
+    String dry = ON + "safety.dry_run = true\n";
+    open(dry);
+    show(CommandId.SHOW_WEEK);
+    assertEquals(List.of(), calendar.calls);
+    assertEquals(List.of(), banners());
+    assertFalse(Files.exists(record()));
+
+    change(ON);
+    awaitBanner();
+    assertEquals(List.of("open"), calendar.calls);
+
+    change(dry);
+    HeadlessFx.waitUntil("closed", () -> calendar.calls.contains("close"));
+    assertEquals(List.of(), banners());
   }
 
   // --- The views -------------------------------------------------------------

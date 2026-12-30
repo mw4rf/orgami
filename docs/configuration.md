@@ -284,7 +284,7 @@ heading, has no place for the ID of the file: with `notes.file_id = true` such a
 | `ical.enabled` | true or false, `false` | Add the command Export Calendar |
 | `ical.output` | whole path, `"~/org/orgami.ics"` | The file that is written. It cannot be an Org file |
 | `ical.include` | query, `"sched:any or dead:any"` | The entries that are exported |
-| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read |
+| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. Off during a dry run |
 | `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars. Empty: of all |
 
 See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
