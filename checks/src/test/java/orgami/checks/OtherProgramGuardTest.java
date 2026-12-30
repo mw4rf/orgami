@@ -33,7 +33,8 @@ class OtherProgramGuardTest {
           new Allowed(
               "app/src/main/java/orgami/app/platform/FileRevealer.java",
               Way.PROCESS_BUILDER,
-              "shows a file of the workspace in the file manager, which opens nothing of it"),
+              "shows a file or a folder in the file manager, which opens nothing of it:"
+                  + " FileRevealer.checked looks that the folder is one"),
           new Allowed(
               "engine/src/main/java/orgami/engine/sync/GitProcess.java",
               Way.PROCESS_BUILDER,
@@ -107,6 +108,8 @@ class OtherProgramGuardTest {
         "class A {\n  Object a = orgami.app.platform.LinkOpener.SYSTEM; }",
         "\nimport static orgami.app.platform.LinkOpener.SYSTEM; class A {}",
         "\nimport static orgami.app.platform.LinkOpener.*; class A {}",
+        "class A {\n  Object a = FileRevealer.SYSTEM; }",
+        "\nimport static orgami.app.platform.FileRevealer.*; class A {}",
         "class A {\n  Object a = new LinkOpener.Host().getHostServices(); }"
       })
   void theOpenerOfTheSystemIsFoundInTestCode(String text) throws IOException {

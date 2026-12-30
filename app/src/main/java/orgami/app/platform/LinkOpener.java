@@ -25,9 +25,9 @@ public interface LinkOpener {
   LinkOpener NONE = _ -> {};
 
   /**
-   * Makes that of the system from the rule for files, the only place that asks it to open
-   * something. It trusts no caller: see {@link #checked}. No test may use it, as it starts another
-   * program.
+   * Makes that of the system from the rule for files, the only place that asks it to open an
+   * address or a file. {@link FileRevealer} has it show a folder. It trusts no caller: see {@link
+   * #checked}. No test may use it, as it starts another program.
    */
   Function<Supplier<AttachedFile>, LinkOpener> SYSTEM =
       rule ->

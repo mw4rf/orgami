@@ -1139,17 +1139,26 @@ final class FileActions {
   }
 
   private void reveal(Target about) {
-    if (!revealer.reveal(about.path(), about.isFolder())) {
-      window
-          .banners()
-          .show(
-              banner(
-                  Banner.Tone.REFUSAL,
-                  "files.reveal.title",
-                  about.path(),
-                  messages.text("files.reveal.text"),
-                  CommandId.REVEAL_FILE.action(),
-                  List.of()));
-    }
+    FileRevealer asked = revealer;
+    looking.submit(
+        () -> asked.reveal(about.path(), about.isFolder()),
+        answer -> {
+          if (answer != FileRevealer.Answer.SHOWN) {
+            window
+                .banners()
+                .show(
+                    banner(
+                        Banner.Tone.REFUSAL,
+                        "files.reveal.title",
+                        about.path(),
+                        messages.text(
+                            answer == FileRevealer.Answer.GONE
+                                ? "files.reveal.gone"
+                                : "files.reveal.text"),
+                        CommandId.REVEAL_FILE.action(),
+                        List.of()));
+          }
+        },
+        FileActions::failed);
   }
 }

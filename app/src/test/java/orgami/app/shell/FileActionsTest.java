@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -29,8 +30,10 @@ import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarItem;
 import orgami.app.note.NewNoteSheet;
 import orgami.app.note.Passage;
+import orgami.app.platform.FileRevealer;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Systems;
 import orgami.app.views.TrashSheet;
 import orgami.store.WritePolicy;
 
@@ -507,11 +510,11 @@ class FileActionsTest extends FileWindow {
   @Test
   void aLineIsShownInTheFileManagerFromItsMenu() {
     open("");
-    List<Path> shown = new ArrayList<>();
+    List<Path> shown = new CopyOnWriteArrayList<>();
     HeadlessFx.run(() ->
         window.workbench.setFileRevealer((path, _) -> {
           shown.add(path);
-          return shown.size() == 1;
+          return shown.size() == 1 ? FileRevealer.Answer.SHOWN : FileRevealer.Answer.GONE;
         }));
     goTo(folder(path("work")));
     for (int i = 0; i < 2; i++) {
@@ -536,7 +539,7 @@ class FileActionsTest extends FileWindow {
         menu.hide();
       });
     }
+    window.awaitSaid("files.reveal.gone");
     assertEquals(List.of(path("work"), path("work")), shown);
-    window.awaitSaid("files.reveal.text");
   }
 }

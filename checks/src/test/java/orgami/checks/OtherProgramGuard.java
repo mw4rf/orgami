@@ -27,8 +27,8 @@ import javax.tools.ToolProvider;
  * Finds what could start another program: a browser or a mail program for a link, or a process.
  *
  * <p>In production code, the names of {@link Way} are only in the files of a reviewed list. In test
- * code, nothing asks the system to open an address: neither {@code LinkOpener.SYSTEM} nor what is
- * behind it.
+ * code, nothing asks the system to open an address or to show a file: neither {@code
+ * LinkOpener.SYSTEM} nor {@code FileRevealer.SYSTEM}, nor what is behind them.
  *
  * <p><b>Seen:</b> the names, in the syntax tree of every Java file below {@code <module>/src/main}
  * and {@code <module>/src/test}: imports, calls, types and method references. Comments and strings
@@ -43,7 +43,7 @@ final class OtherProgramGuard {
     PROCESS_BUILDER,
     /** Any method of that name: only that of {@code Runtime} is likely here. */
     EXEC,
-    /** For tests only: the opener that hands over to the system. */
+    /** For tests only: what hands an address, a file or a folder over to the system. */
     SYSTEM_OPENER
   }
 
@@ -164,7 +164,8 @@ final class OtherProgramGuard {
       if (imported.equals("java.awt.*")) {
         found(tree, Way.DESKTOP);
       }
-      if (tree.isStatic() && imported.endsWith(".LinkOpener.*")) {
+      if (tree.isStatic()
+          && (imported.endsWith(".LinkOpener.*") || imported.endsWith(".FileRevealer.*"))) {
         found(tree, Way.SYSTEM_OPENER);
       }
       return super.visitImport(tree, none);
@@ -184,7 +185,8 @@ final class OtherProgramGuard {
       if (owner.equals("java.awt") && name.equals("Desktop")) {
         found(tree, Way.DESKTOP);
       }
-      if (name.equals("SYSTEM") && (owner.equals("LinkOpener") || owner.endsWith(".LinkOpener"))) {
+      String type = owner.substring(owner.lastIndexOf('.') + 1);
+      if (name.equals("SYSTEM") && (type.equals("LinkOpener") || type.equals("FileRevealer"))) {
         found(tree, Way.SYSTEM_OPENER);
       }
       return super.visitMemberSelect(tree, none);
