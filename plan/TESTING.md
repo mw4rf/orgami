@@ -84,6 +84,13 @@ Purpose: establish what Emacs writes, instead of guessing.
 - Attachments family (M10-T15): `oracle/cases/attachments/` holds workspaces; the dumps
   say which folder `org-attach-dir` gives for each entry and which links
   `org-display-inline-images` shows, by line.
+- The agenda family also dumps what `org-icalendar-export-to-ics` writes for the diary
+  cases (`.ical`, M10-T20): the exported days are compared with it and with the agenda
+  dumps, and the eleven expressions where Org's own rule has other days than its agenda
+  are listed in `DiaryExportTest`.
+- `:store:testIgnoringCase`, part of `./og check`, runs the tests of the operations on
+  files once more with paths that ignore the letter case, as those of Windows do
+  (`PathsIgnoringCase`, the JDK's own `DefaultFileSystemProvider`; M10-T11).
 - Tasks family (M10-T18, M10-T19): `oracle/cases/tasks/` holds synthetic sources; the
   dumps say, by line, which entries `org-agenda-list-stuck-projects` lists and which
   entries Emacs refuses to finish, dims or hides under each setting.

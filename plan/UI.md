@@ -149,6 +149,23 @@ The menu of a line opens with the pointer or with the key of the menu.
   note of a day is on that day in the lists and the calendars with the sign of a page,
   and a screen reader hears that it comes from the note; it cannot be moved. New Note…
   and Link to a Note… have a choice of the kind when `[[notes.kind]]` declares one.
+- As built (M10-T09): View > Go to… (`Cmd-P`) is the palette on the files, the notes
+  and the entries alone; before a letter is typed it lists the places opened last.
+  The year view counts the holidays of the preferences and names them in the tooltip
+  and the accessible text of a day (M10-T20).
+- As built (M10-T14, M10-T16): the inspector lists, under what links to the entry or the
+  file, the places that mention it without a link, each with Link. Map of the Links
+  (View menu, palette) is a page with the files as points and their links as lines, a
+  choice of the whole workspace or of the surroundings of a file, and a list of the
+  same files; the inspector names the selected file. A click on a sidebar line chooses
+  the line on which the button went down, also when the sidebar is remade meanwhile.
+- As built (M10-T12, M10-T13): the File menu, the palette and the menu of a line of
+  Notes, Files, Pinned or a folder have New Note Here…, New Folder…, Rename… (`F2` on the
+  line: the name is edited in place, without its extension), Move to Folder… (a list of
+  the folders, with a filter), Move to Trash (`Cmd-Backspace` on the line), Show in the
+  File Manager and Trash… (what the trash holds; Put Back). Before a rename or a move
+  that changes links, a sheet says how many links in how many files change, which are
+  left behind and why, and which keys of the preferences name the file.
 - As built (M10-T04): Show Entries Beside the Calendar shows a column with a list
   beside the calendar of a day, three days, a week or a month; the year and the list
   have none. Its rows are dragged onto the calendar to schedule them, and Schedule
@@ -686,6 +703,7 @@ file.
 | `Cmd-N` | Quick capture |
 | `Cmd-Shift-N` | New entry under the selection |
 | `Cmd-K` | Command palette |
+| `Cmd-P` | Go to a file, a note or an entry by its name |
 | `Cmd-F` | Search |
 | `Cmd-Alt-F` | Save the search as a view |
 | `Cmd-1` … `Cmd-5` | Day, week, month, year, list |

@@ -497,6 +497,7 @@ commit_message = "update"
 enabled = false
 output = "~/org/orgami.ics"
 include = "sched:any or dead:any"
+include_holidays = false            # the days of [[agenda.holiday]] too (M10-T20)
 
 [safety]
 backup_keep_days = 30               # a backup goes only when both limits allow it;

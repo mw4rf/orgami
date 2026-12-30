@@ -675,6 +675,14 @@ case-sensitive: a regular expression of Emacs is not one of Java, and a guess wo
 worse than a narrower rule. `"*"` in `projects.next_keywords` means the open keywords of
 the file of the project, where Org takes those of all agenda files together.
 
+**Computed dates in the calendar export (M10-T20).** Lead's decisions. Org writes a rule
+for most `diary-` forms; for eleven expressions that rule has other days than Org's own
+agenda (a fifth weekday, a base day, no month, a reversed block): orgami follows the
+agenda. Org looks for `org-anniversary` and `org-class` over 14 days, and its export
+stops on an error when one falls within them; orgami exports their days for a year, as
+for a repeat that no rule fits. A computed timestamp now takes a number among the
+timestamps of its entry, so a plain timestamp after it gets a new `UID` once.
+
 ## Upkeep over a workspace (M10)
 
 These have no single Emacs command; each file changes through the gate, and the whole is
@@ -687,6 +695,11 @@ one step for Undo.
   `#+SEQ_TODO:` and `#+TYP_TODO:` lines, with their keys and logging marks. It is no F01:
   nothing is logged, `CLOSED` and repeats are untouched, the old word stays in logbooks.
 - **Rename, move, trash a file** (M10-T11): no byte of the file changes (`SAFETY.md` §6).
+- **Links follow a file** (M10-T12): only the path of a link changes, in the style it
+  had (relative, absolute, `~/`), escaped as F19's links are written; its prefix, search
+  option and description stay byte for byte. Archive locations (`#+ARCHIVE:`,
+  `:ARCHIVE:`) follow by the rules of F14. `#+INCLUDE:`, `#+SETUPFILE:` and links through
+  an abbreviation are left as they are and listed.
 
 ## Operations deliberately absent
 
