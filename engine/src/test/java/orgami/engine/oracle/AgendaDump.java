@@ -26,12 +26,17 @@ import orgami.engine.settings.OrgFile;
  * kept as lines, so that nothing in a dump can be overlooked.
  *
  * @param reading the file and the settings of the run
- * @param days the lines {@code day:} and {@code item:}, without the empty lines between days
+ * @param days the lines {@code day:}, {@code item:} and {@code text:}, without the empty lines
+ *     between days
  */
 public record AgendaDump(EntriesDump reading, List<String> days) {
   private static final Path DIRECTORY =
       Path.of(Objects.requireNonNull(System.getProperty("orgami.agenda.directory")));
   private static final String EXTENSION = ".agenda";
+
+  /** The time of day of a diary line, which is not in a timestamp. */
+  private static final Pattern SHOWN_TIME =
+      Pattern.compile("(?<![0-9:])[0-9]{1,2}(:[0-9]{2}(-[0-9:]+)?|am) *(?![^\\[]*\\])");
 
   /** Returns the dump of each {@code *.agenda} file. */
   public static List<AgendaDump> all() {
@@ -51,7 +56,7 @@ public record AgendaDump(EntriesDump reading, List<String> days) {
     List<String> header = new ArrayList<>();
     List<String> days = new ArrayList<>();
     for (String line : text(name).split("\n")) {
-      if (line.startsWith("day:") || line.startsWith("item:")) {
+      if (line.startsWith("day:") || line.startsWith("item:") || line.startsWith("text:")) {
         days.add(line);
       } else if (!line.isEmpty() && !line.startsWith("#")) {
         header.add(line);
@@ -109,6 +114,31 @@ public record AgendaDump(EntriesDump reading, List<String> days) {
   @Override
   public String toString() {
     return reading.name();
+  }
+
+  /**
+   * Returns the line {@code text:} for the text of a diary line. Emacs shows the time of day and
+   * the tags apart, and says when there is nothing to show.
+   */
+  public static String textLine(String text) {
+    String shown = SHOWN_TIME.matcher(text).replaceFirst("").replaceFirst(" +:tag:$", "").strip();
+    return "text: "
+        + (text.isEmpty() ? "SEXP entry returned empty string" : shown.replace("\t", "\\u0009"));
+  }
+
+  /**
+   * Returns the lines that orgami should have, with the texts as {@link #textLine} writes them: all
+   * but those of the expressions that it does not read.
+   */
+  public List<String> comparable() {
+    return hasOtherExpressions()
+        ? List.of()
+        : days.stream().map(line -> line.replaceFirst("^(text: .*?) *(:work:)?$", "$1")).toList();
+  }
+
+  /** Returns whether the file is about the expressions that orgami does not read. */
+  public boolean hasOtherExpressions() {
+    return reading.source().equals("diary-refused.org");
   }
 
   /** Returns the settings of the form of {@code runs.el} that gives a dump. */

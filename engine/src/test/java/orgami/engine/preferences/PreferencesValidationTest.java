@@ -127,6 +127,21 @@ agenda.default_span = 0             | 1:23: agenda.default_span: expected a whol
 view = [{ name = "V", block = [{ agenda = 0 }] }] | 1:43: view[0].block[0].agenda: expected a whole number, at least 1, found 0
 view = [{ name = "V", block = [{ agenda = true }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found true
 agenda.log_mode = "closed"          | 1:19: agenda.log_mode: expected an array, found the text "closed"
+agenda.diary_date_style = "french"  | 1:27: agenda.diary_date_style: expected "american", "european" or "iso", found the text "french"
+[[agenda.holiday]]/name = "H"       | 1:1: agenda.holiday[0]: expected exactly one of date, float and easter
+[[agenda.holiday]]/date = "12-25"   | 1:1: agenda.holiday[0].name: missing, expected a text that is not empty
+[[agenda.holiday]]/name = "H"/date = "12-25"/easter = 1 | 1:1: agenda.holiday[0]: expected exactly one of date, float and easter
+[[agenda.holiday]]/name = "H"/date = "12-32" | 3:8: agenda.holiday[0].date: expected a month and a day such as 12-25, found the text "12-32"
+[[agenda.holiday]]/name = "H"/date = "02-30" | 3:8: agenda.holiday[0].date: expected a month and a day such as 12-25, found the text "02-30"
+[[agenda.holiday]]/name = "H"/date = "1-1" | 3:8: agenda.holiday[0].date: expected a month and a day such as 12-25, found the text "1-1"
+[[agenda.holiday]]/name = "H"/easter = 367 | 3:10: agenda.holiday[0].easter: expected a whole number from -366 to 366, found 367
+[[agenda.holiday]]/name = "H"/easter = "x" | 3:10: agenda.holiday[0].easter: expected a whole number from -366 to 366, found the text "x"
+[[agenda.holiday]]/name = "H"/float = 1 | 3:9: agenda.holiday[0].float: expected a table, found 1
+[[agenda.holiday]]/name = "H"/float = { month = 13, weekday = "monday", rank = 1 } | 3:19: agenda.holiday[0].float.month: expected a whole number from 1 to 12, found 13
+[[agenda.holiday]]/name = "H"/float = { month = 1, weekday = "lundi", rank = 1 } | 3:32: agenda.holiday[0].float.weekday: expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday", found the text "lundi"
+[[agenda.holiday]]/name = "H"/float = { month = 1, weekday = "monday", rank = 0 } | 3:49: agenda.holiday[0].float.rank: expected a rank from 1 to 5, or from -1 to -5 counted from the end
+[[agenda.holiday]]/name = "H"/float = { month = 1, weekday = "monday", rank = 6 } | 3:49: agenda.holiday[0].float.rank: expected a whole number from -5 to 5, found 6
+[[agenda.holiday]]/name = "H"/float = { month = 1, rank = 1 } | 3:9: agenda.holiday[0].float.weekday: missing, expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday"
 agenda.day_start_hour = 24          | 1:25: agenda.day_start_hour: expected a whole number from 0 to 23, found 24
 agenda.day_end_hour = 25            | 1:23: agenda.day_end_hour: expected a whole number from 1 to 24, found 25
 agenda.default_event_minutes = 0    | 1:32: agenda.default_event_minutes: expected a whole number from 1 to 1440, found 0
@@ -212,6 +227,8 @@ priorities.default = "D"            | 1:22: priorities.default: D is not between
       quoteCharacter = '`',
       textBlock =
 """
+[[agenda.holiday]]/name = "H"/easter = 1/x = 1 | 4:1: agenda.holiday[0].x: unknown key, ignored
+[[agenda.holiday]]/name = "H"/float = { month = 1, weekday = "monday", rank = 1, x = 1 } | 3:52: agenda.holiday[0].float.x: unknown key, ignored
 colour = 1                          | 1:1: colour: unknown key, ignored
 format.day_names = "tlh"            | 1:20: format.day_names: the names of the days are not known in this language: no date is written
 [colours]/a = 1                     | 1:1: colours: unknown key, ignored

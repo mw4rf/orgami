@@ -69,7 +69,13 @@ public record Diagnostic(Kind kind, Path file, Span span, TextPosition start, Te
     PRIORITY_LETTER_CASE("priority-letter-case"),
 
     /** A day name in a timestamp that is not the one of the date in the language in use. */
-    DAY_NAME_MISMATCH("day-name-mismatch");
+    DAY_NAME_MISMATCH("day-name-mismatch"),
+
+    /**
+     * An expression of the Emacs diary, {@code %%(…)}, that is not one of those that orgami reads,
+     * where the agenda of Emacs would evaluate it. Its days are not shown.
+     */
+    DIARY_EXPRESSION("diary-expression");
 
     private final String name;
 

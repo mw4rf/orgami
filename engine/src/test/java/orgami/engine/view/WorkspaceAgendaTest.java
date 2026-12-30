@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -53,17 +52,13 @@ class WorkspaceAgendaTest {
     assertEquals(
         String.join("\n", lines(dump, dump.length())),
         String.join("\n", items.stream().flatMap(item -> line(item).stream()).toList()));
-    // Emacs evaluates the expressions of the diary, and lists one on several days or on none.
-    TreeSet<Integer> evaluated = new TreeSet<>();
-    dump.days().stream()
-        .filter(WorkspaceAgendaTest::isDiary)
-        .forEach(
-            line -> evaluated.add(Integer.parseInt(line.replaceAll(".* line=(\\d+).*", "$1"))));
-    TreeSet<Integer> diary = new TreeSet<>();
-    items.stream()
-        .filter(item -> item.kind() == Kind.DIARY)
-        .forEach(item -> diary.add(lineOf(item)));
-    assertEquals(evaluated, diary);
+    if (dump.hasOtherExpressions()) {
+      assertTrue(items.stream().anyMatch(item -> item.kind() == Kind.DIARY));
+    }
+    items.forEach(item ->
+        assertEquals(
+            item.kind() == Kind.DIARY || text(item).matches("(?s)(<|&)?%%\\(.*"),
+            item.isComputed()));
   }
 
   /** As if the preferences had said it, in place of what they say. */
@@ -181,9 +176,9 @@ class WorkspaceAgendaTest {
   // --- Expressions of the diary ----------------------------------------------
 
   @Test
-  void anExpressionOfTheDiaryIsARowWithoutDay() {
+  void anExpressionThatIsNotReadIsARowWithoutDay() {
     List<FileOutline> files =
-        List.of(outline("a.org", "* a\n<%%(diary-float t 4 2)>\n* b <2026-12-02 Wed>\n"));
+        List.of(outline("a.org", "* a\n<%%(diary-unknown t 4 2)>\n* b <2026-12-02 Wed>\n"));
     ViewEvaluator evaluator =
         new ViewEvaluator(
             Preferences.DEFAULTS, WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS));
@@ -197,7 +192,7 @@ class WorkspaceAgendaTest {
     AgendaItem item = upcoming.groups().getLast().rows().getFirst().item().orElseThrow();
     assertEquals(Kind.DIARY, item.kind());
     assertEquals(
-        "<%%(diary-float t 4 2)>", files.getFirst().file().document().source().text(item.span()));
+        "<%%(diary-unknown t 4 2)>", files.getFirst().file().document().source().text(item.span()));
   }
 
   // --- Files that are kept ---------------------------------------------------
@@ -250,21 +245,21 @@ class WorkspaceAgendaTest {
     LocalDate first = length == dump.length() ? dump.first() : dump.today();
     LocalDate day = null;
     List<String> lines = new ArrayList<>();
-    for (String line : dump.days()) {
+    for (String line : dump.comparable()) {
       if (line.startsWith("day: ")) {
         day = LocalDate.parse(line.substring(5));
-      } else if (!isDiary(line) && !day.isBefore(first) && day.isBefore(first.plusDays(length))) {
+      } else if (!day.isBefore(first) && day.isBefore(first.plusDays(length))) {
         lines.add(day + " " + line);
       }
     }
     return lines;
   }
 
-  private static boolean isDiary(String line) {
-    return line.endsWith(" diary=yes") || line.startsWith("item: sexp ");
+  private static String text(AgendaItem item) {
+    return item.entry().file().document().source().text(item.span());
   }
 
-  /** Writes the line of a dump from the item alone; nothing for an expression of the diary. */
+  /** Writes the lines of a dump from the item alone; nothing for an expression that is not read. */
   private static Optional<String> line(AgendaItem item) {
     boolean record =
         switch (item.kind()) {
@@ -303,6 +298,12 @@ class WorkspaceAgendaTest {
               line.append(" keyword=" + keyword + " state=")
                   .append(entry.state().orElseThrow().name().toLowerCase(Locale.ROOT)));
     }
+    if (text(item).startsWith("%%(") || text(item).startsWith("<%%(")) {
+      line.append(" diary=yes");
+    }
+    item.text()
+        .map(AgendaDump::textLine)
+        .ifPresent(text -> line.append("\n" + item.day().get() + " " + text));
     assertEquals(
         !reminder && item.date().filter(date -> !date.equals(item.day().get())).isPresent(),
         item.repeat());

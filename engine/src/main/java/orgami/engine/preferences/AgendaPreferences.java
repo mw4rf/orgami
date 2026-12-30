@@ -1,7 +1,9 @@
 package orgami.engine.preferences;
 
 import java.time.DayOfWeek;
+import java.util.List;
 import java.util.Set;
+import orgami.orgcore.diary.DateOrder;
 
 /**
  * Section {@code agenda}.
@@ -18,6 +20,8 @@ import java.util.Set;
  * @param logMode the records listed with the dates, as {@code org-agenda-log-mode-items} when log
  *     mode is on; none when it is off, as Org starts
  * @param colorBy what gives an entry its colour in the calendar
+ * @param diaryDateStyle as {@code calendar-date-style}
+ * @param holidays shown on their days; orgami knows none of its own (DEC-026)
  */
 public record AgendaPreferences(
     int deadlineWarningDays,
@@ -30,7 +34,9 @@ public record AgendaPreferences(
     int dayEndHour,
     int defaultEventMinutes,
     Set<LogRecordKind> logMode,
-    ColorBy colorBy) {
+    ColorBy colorBy,
+    DiaryDateStyle diaryDateStyle,
+    List<Holiday> holidays) {
   public static final AgendaPreferences DEFAULTS =
       new AgendaPreferences(
           14,
@@ -43,10 +49,13 @@ public record AgendaPreferences(
           20,
           60,
           Set.of(),
-          ColorBy.CATEGORY);
+          ColorBy.CATEGORY,
+          DiaryDateStyle.AMERICAN,
+          List.of());
 
   public AgendaPreferences {
     logMode = Set.copyOf(logMode);
+    holidays = List.copyOf(holidays);
   }
 
   /** Returns these preferences with other records listed. */
@@ -62,7 +71,9 @@ public record AgendaPreferences(
         dayEndHour,
         defaultEventMinutes,
         kinds,
-        colorBy);
+        colorBy,
+        diaryDateStyle,
+        holidays);
   }
 
   /** What gives an entry its colour in the calendar. */
@@ -80,6 +91,30 @@ public record AgendaPreferences(
     @Override
     public String word() {
       return word;
+    }
+  }
+
+  /** The order of day, month and year in the {@code diary-} expressions. */
+  public enum DiaryDateStyle implements PreferenceWord {
+    AMERICAN("american", DateOrder.MONTH_DAY_YEAR),
+    EUROPEAN("european", DateOrder.DAY_MONTH_YEAR),
+    ISO("iso", DateOrder.YEAR_MONTH_DAY);
+
+    private final String word;
+    private final DateOrder order;
+
+    DiaryDateStyle(String word, DateOrder order) {
+      this.word = word;
+      this.order = order;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+
+    public DateOrder order() {
+      return order;
     }
   }
 

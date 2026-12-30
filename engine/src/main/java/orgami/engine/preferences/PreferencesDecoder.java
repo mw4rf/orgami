@@ -5,6 +5,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IllformedLocaleException;
@@ -40,6 +41,14 @@ import orgami.engine.toml.TomlNode;
  * error sets the whole file aside.
  */
 final class PreferencesDecoder {
+  private static final TextRule DAY_NAME = dayName();
+
+  private static TextRule dayName() {
+    List<String> names =
+        Stream.of(DayOfWeek.values()).map(day -> day.name().toLowerCase(Locale.ROOT)).toList();
+    return new TextRule(TableReader.oneOf(names), names::contains);
+  }
+
   /** Of a key that is read so that a file with it is right, and that nothing follows yet. */
   private final Problems problems;
 
@@ -394,7 +403,12 @@ final class PreferencesDecoder {
             in.whole("day_end_hour", defaults.dayEndHour(), 1, 24),
             in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440),
             Set.copyOf(in.words("log_mode", LogRecordKind.values())),
-            in.word("color_by", defaults.colorBy(), AgendaPreferences.ColorBy.values()));
+            in.word("color_by", defaults.colorBy(), AgendaPreferences.ColorBy.values()),
+            in.word(
+                "diary_date_style",
+                defaults.diaryDateStyle(),
+                AgendaPreferences.DiaryDateStyle.values()),
+            in.tables("holiday", defaults.holidays(), PreferencesDecoder::holiday));
     if (read.dayStartHour() >= read.dayEndHour()) {
       in.error(
           in.has("day_end_hour") ? "day_end_hour" : "day_start_hour",
@@ -403,16 +417,51 @@ final class PreferencesDecoder {
     return read;
   }
 
+  /** The value given for a key with an error is never used: an error sets the file aside. */
+  private static Holiday holiday(TableReader in) {
+    String name = in.required("name", TextRule.NOT_BLANK);
+    List<String> kinds = Stream.of("date", "float", "easter").filter(in::has).toList();
+    Holiday.Rule rule = new Holiday.FromEaster(0);
+    if (kinds.size() != 1) {
+      in.error(Phrase.of(Kind.EXPECTED, Phrase.of(Kind.HOLIDAY_DAY)));
+      return new Holiday(name, rule);
+    }
+    switch (kinds.getFirst()) {
+      case "date" -> {
+        Optional<String> date = in.text("date", TextRule.MONTH_AND_DAY);
+        if (date.isPresent()) {
+          rule = new Holiday.OnDate(MonthDay.parse("--" + date.get()));
+        }
+      }
+      case "float" -> {
+        Optional<TableReader> table = in.requiredTable("float", Phrase.of(Kind.HOLIDAY_DAY));
+        if (table.isEmpty()) {
+          break;
+        }
+        TableReader day = table.get();
+        int month = day.requiredWhole("month", 1, 12);
+        String weekday = day.required("weekday", DAY_NAME);
+        int rank = day.requiredWhole("rank", -5, 5);
+        if (rank == 0 && day.isNumber("rank")) {
+          day.error("rank", Phrase.of(Kind.EXPECTED, Phrase.of(Kind.RANK)));
+        }
+        day.reportUnknownKeys();
+        rule =
+            new Holiday.OnWeekday(month, weekday.isEmpty() ? DayOfWeek.MONDAY : day(weekday), rank);
+      }
+      default -> rule = new Holiday.FromEaster(in.whole("easter", 0, -366, 366));
+    }
+    return new Holiday(name, rule);
+  }
+
   private static DayOfWeek weekStart(TableReader in) {
-    List<String> names = Stream.of(DayOfWeek.values()).map(PreferencesDecoder::name).toList();
-    TextRule rule = new TextRule(TableReader.oneOf(names), names::contains);
-    return in.text("week_start", rule)
-        .map(text -> DayOfWeek.of(names.indexOf(text) + 1))
+    return in.text("week_start", DAY_NAME)
+        .map(PreferencesDecoder::day)
         .orElse(AgendaPreferences.DEFAULTS.weekStart());
   }
 
-  private static String name(DayOfWeek day) {
-    return day.name().toLowerCase(Locale.ROOT);
+  private static DayOfWeek day(String name) {
+    return DayOfWeek.valueOf(name.toUpperCase(Locale.ROOT));
   }
 
   private static Optional<AgendaPreferences.Span> span(TableReader in, String key) {

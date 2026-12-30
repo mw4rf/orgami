@@ -23,7 +23,9 @@ public enum OccurrenceKind {
   /** Log mode: {@link LogRecordKind#CLOCK}. */
   CLOCK,
   /** Log mode: {@link LogRecordKind#STATE}. */
-  STATE;
+  STATE,
+  /** A day of a line {@code %%(…)}, an expression of the diary followed by a text. */
+  SEXP;
 
   /** Returns whether it is there today only, because of a date that is not today. */
   public boolean isReminder() {

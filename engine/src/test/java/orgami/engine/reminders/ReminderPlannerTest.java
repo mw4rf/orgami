@@ -50,6 +50,8 @@ class ReminderPlannerTest {
         "<2026-12-02 Wed 10:00>--<2026-12-02 Wed 12:00> | 12-01T10:00 1d, 12-02T09:00 1h",
         "[2026-12-02 Wed 10:00] | ''",
         "<%%(diary-float t 4 2)> | ''",
+        // The first Wednesday is the day itself.
+        "<%%(diary-float t 3 1)> | ''",
         // The agenda reads the time of the headline.
         "at 14:00 <2026-12-02 Wed> | 12-01T14:00 1d, 12-02T13:00 1h",
       })

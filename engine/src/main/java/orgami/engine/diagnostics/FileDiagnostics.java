@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import orgami.engine.agenda.AgendaFile;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
@@ -55,6 +56,7 @@ public final class FileDiagnostics {
     found.addAll(planningInBody(file));
     found.addAll(letterCase(outline));
     found.addAll(dayNames(outline, preferences));
+    found.addAll(diaryExpressions(outline, preferences));
     return Collections.unmodifiableList(found);
   }
 
@@ -160,6 +162,19 @@ public final class FileDiagnostics {
         .sorted(Comparator.comparingInt(Span::start))
         .map(name -> Diagnostic.at(Kind.DAY_NAME_MISMATCH, file, name))
         .toList();
+  }
+
+  private static List<Diagnostic> diaryExpressions(FileOutline outline, Preferences preferences) {
+    OrgFile file = outline.file();
+    // Few files have any, and the dates are not looked for in the others.
+    return file.document().source().text().contains("%%(")
+        ? AgendaFile.of(outline)
+            .unreadDiaryExpressions(preferences.agenda().diaryDateStyle())
+            .stream()
+            .sorted(Comparator.comparingInt(Span::start))
+            .map(place -> Diagnostic.at(Kind.DIARY_EXPRESSION, file, place))
+            .toList()
+        : List.of();
   }
 
   /** An empty value is not yet a value, so there is nothing to say about it. */

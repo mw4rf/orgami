@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.time.MonthDay;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -165,7 +166,12 @@ class PreferencesReaderTest {
                 24,
                 5,
                 EnumSet.of(LogRecordKind.CLOSED, LogRecordKind.STATE),
-                AgendaPreferences.ColorBy.TAG),
+                AgendaPreferences.ColorBy.TAG,
+                AgendaPreferences.DiaryDateStyle.ISO,
+                List.of(
+                    new Holiday("Midsummer", new Holiday.OnDate(MonthDay.of(6, 24))),
+                    new Holiday("Harvest", new Holiday.OnWeekday(9, DayOfWeek.SUNDAY, -1)),
+                    new Holiday("Eve of Easter", new Holiday.FromEaster(-1)))),
             List.of(
                 new ViewPreferences(
                     "Plants",

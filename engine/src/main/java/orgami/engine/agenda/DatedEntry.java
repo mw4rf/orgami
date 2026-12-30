@@ -48,6 +48,11 @@ record DatedEntry(EntryInfo info, boolean done, long priority, String timeText) 
     if (!info.tags().isEmpty()) {
       text += " :" + String.join(":", info.tags()) + ":";
     }
+    return withoutTimestamps(text);
+  }
+
+  /** Returns what is searched for a time of day in a title or in the text of a diary line. */
+  static String withoutTimestamps(String text) {
     return text.indexOf('<') < 0 && text.indexOf('[') < 0
         ? text
         : TIMESTAMP.matcher(text).replaceAll("");

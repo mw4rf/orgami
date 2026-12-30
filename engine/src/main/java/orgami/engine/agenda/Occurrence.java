@@ -14,13 +14,16 @@ import orgami.orgcore.text.Span;
  * @param day the day on which it is listed
  * @param span the timestamp with its brackets, both dates of a range, or the text of a log record
  * @param date the date of the timestamp, which is not {@code day} for a repeat or a reminder;
- *     digits that make no date give the date they overflow to. Nothing for a range and a log record
+ *     digits that make no date give the date they overflow to. For an expression of the diary in a
+ *     timestamp it is {@code day}. Nothing for a range, a log record and a line of the diary
  * @param time the time in the timestamp, else in the headline; nothing for a reminder
  * @param distance for a reminder, the number of days between {@code date} and today, positive; else
  *     0. Emacs shows it as {@code Sched. 3x}, {@code In 3 d.} and {@code 3 d. ago}
  * @param part which day of a range of several days it is
  * @param due for a reminder of a late date with a repeater, if today is one of its days: the repeat
  *     of today; else nothing
+ * @param text for a line of the diary only, what Emacs shows instead of the headline, possibly
+ *     empty
  * @param urgency the number by which Org sorts the occurrences of a day that have the same time:
  *     the priority, corrected by how long the entry waits or how near its deadline is
  */
@@ -34,6 +37,7 @@ public record Occurrence(
     int distance,
     Optional<RangePart> part,
     Optional<DueRepeat> due,
+    Optional<String> text,
     long urgency) {
 
   /**

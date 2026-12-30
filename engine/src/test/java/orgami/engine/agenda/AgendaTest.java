@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.Files;
 import orgami.engine.index.FileOutline;
 import orgami.engine.oracle.AgendaDump;
@@ -262,5 +263,43 @@ class AgendaTest {
       files.add(AgendaFile.of(FileOutline.of(Files.file(files.size() + ".org", "", text))));
     }
     return Agenda.of(files, period, TODAY, AgendaPreferences.DEFAULTS);
+  }
+
+  @Test
+  void aLineOfTheDiaryHasItsTextAndNamesItsPlace() {
+    String text = "* TODO A\n%%(diary-float t 3 2) Secret at 9:15\n";
+    Agenda agenda = agenda(new AgendaPeriod(TODAY.minusDays(7), 14), text);
+    List<Occurrence> found =
+        agenda.days().stream().flatMap(day -> day.occurrences().stream()).toList();
+
+    assertEquals(1, found.size());
+    assertEquals(1, agenda.days().get(7).occurrences().size());
+    assertEquals(OccurrenceKind.SEXP, found.getFirst().kind());
+    assertEquals(Optional.of("Secret at 9:15"), found.getFirst().text());
+    assertEquals(new ClockTime(9, 15), found.getFirst().time().orElseThrow().start());
+    assertEquals(0, found.getFirst().line());
+    assertFalse(found.toString().contains("Secret"));
+  }
+
+  /** A symbol, a call, a wrong number of arguments: no day has it, and nothing is evaluated. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "(diary-float t 3)",
+        "(diary-float t 3 2 1 1 1)",
+        "(diary-date t x 2)",
+        "(diary-block 1 1 2024 12 31 (+ 1 2024))",
+        "(org-calendar-holiday)",
+        "(delete-file \"a\")",
+        "(diary-float t 3 2",
+        "()",
+      })
+  void whatIsNoDataIsNotShown(String expression) {
+    Agenda agenda =
+        agenda(
+            new AgendaPeriod(TODAY.minusDays(30), 60),
+            "* A\n%%" + expression + " x\n* B\n<%%" + expression + ">\n");
+
+    assertTrue(agenda.days().stream().allMatch(day -> day.occurrences().isEmpty()));
   }
 }

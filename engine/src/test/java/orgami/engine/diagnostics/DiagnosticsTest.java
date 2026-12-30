@@ -50,7 +50,8 @@ class DiagnosticsTest {
             "PRIORITY_LETTER_CASE 46:2-6",
             "UNKNOWN_TAG 47:19-24",
             "DAY_NAME_MISMATCH 48:20-23",
-            "PLANNING_IN_BODY 50:0-27"),
+            "PLANNING_IN_BODY 50:0-27",
+            "DIARY_EXPRESSION 51:0-28"),
         found.stream().map(DiagnosticsTest::place).toList());
     assertEquals(
         EnumSet.allOf(Kind.class),
@@ -211,5 +212,24 @@ class DiagnosticsTest {
         .filter(diagnostic -> diagnostic.kind() == kind)
         .map(diagnostic -> diagnostic.start().line() + 1)
         .toList();
+  }
+
+  /** The order of the arguments can make a date that there is not. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "%%(diary-float t 4 2) x | |",
+        "<%%(diary-float t 4 2)> | |",
+        "%%(diary-float t 4) x | | 2",
+        "<%%(secret 4)> | | 2",
+        "%%(diary-float t 4) x | agenda.skip_deadline_if_done = true | 2",
+      })
+  void theExpressionsThatAreNotReadAreReported(String line, String preferences, Integer place) {
+    assertEquals(
+        place == null ? List.of() : List.of(place),
+        lines(
+            found(preferences == null ? "" : preferences, "* a\n" + line + "\n"),
+            Kind.DIARY_EXPRESSION));
   }
 }

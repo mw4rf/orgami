@@ -14,9 +14,9 @@ import orgami.orgcore.text.Span;
  *
  * @param day the day on which it is listed; nothing for {@link Kind#DIARY} only
  * @param span the text that is the reason: a timestamp with its brackets, both dates of a range, a
- *     log record or an expression of the diary
+ *     log record or an expression of the diary, with the rest of the line for {@link Kind#SEXP}
  * @param date the date written in the timestamp, which is not {@code day} for a reminder or a
- *     repeat; nothing for a range, a log record and an expression of the diary
+ *     repeat; nothing for a range, a log record and a line of the diary
  * @param repeat whether {@code day} is a repeat of {@code date}
  * @param time the time of day, with its end if it has one; nothing for the whole day and for a
  *     reminder
@@ -25,6 +25,7 @@ import orgami.orgcore.text.Span;
  * @param part which day of a range of several days it is, shown as {@code (2/3)}
  * @param due for a reminder of a late date with a repeater, if today is one of its days: the repeat
  *     of today; else nothing
+ * @param text for {@link Kind#SEXP} only, what Emacs shows instead of the title, possibly empty
  */
 public record AgendaItem(
     EntryInfo entry,
@@ -36,7 +37,8 @@ public record AgendaItem(
     Optional<TimeOfDay> time,
     int distance,
     Optional<RangePart> part,
-    Optional<DueRepeat> due) {
+    Optional<DueRepeat> due,
+    Optional<String> text) {
   /** Why it is listed. */
   public enum Kind {
     SCHEDULED,
@@ -57,11 +59,27 @@ public record AgendaItem(
     CLOCK,
     /** Log mode: the entry changed its keyword. */
     STATE,
+    /** A day of a line {@code %%(…)}: an expression of the diary that is read, and a text. */
+    SEXP,
     /**
-     * An expression {@code %%(…)}, of which only Emacs knows the days. It is listed whatever the
-     * period, so that the entry is not missed.
+     * An expression {@code %%(…)} that is not read, of which only Emacs knows the days. It is
+     * listed whatever the period, so that the entry is not missed.
      */
     DIARY
+  }
+
+  /**
+   * Returns whether the day comes from an expression of the diary, read or not. There is no date to
+   * change then, and no reminder.
+   */
+  public boolean isComputed() {
+    return switch (kind) {
+      case SEXP, DIARY -> true;
+      case SCHEDULED, DEADLINE, TIMESTAMP ->
+          entry.file().document().source().text().startsWith("<%%(", span.start());
+      case SCHEDULED_REMINDER, DEADLINE_WARNING, DEADLINE_OVERDUE, RANGE, CLOSED, CLOCK, STATE ->
+          false;
+    };
   }
 
   /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */

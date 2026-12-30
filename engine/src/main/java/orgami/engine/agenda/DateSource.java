@@ -3,7 +3,11 @@ package orgami.engine.agenda;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.OptionalInt;
+import orgami.engine.agenda.UnevaluatedDate.Place;
 import orgami.engine.preferences.LogRecordKind;
+import orgami.orgcore.diary.DateOrder;
+import orgami.orgcore.diary.DiaryExpression;
+import orgami.orgcore.diary.DiaryRule;
 import orgami.orgcore.text.Span;
 
 /** Something in a file that puts its entry on days of the agenda. Days count from 1970-01-01. */
@@ -57,4 +61,31 @@ sealed interface DateSource {
   /** A record of what was done on a day. */
   record Log(DatedEntry entry, Span span, LogRecordKind kind, long day, Optional<TimeOfDay> time)
       implements DateSource {}
+
+  /**
+   * An expression of the Emacs diary.
+   *
+   * @param expression nothing if it is not one of those that are read
+   * @param text what follows it on its line; empty for a timestamp
+   * @param time the time of a timestamp; that of a line is in the text of each day
+   */
+  record Diary(
+      DatedEntry entry,
+      Span span,
+      Place place,
+      Optional<DiaryExpression> expression,
+      String text,
+      Optional<TimeOfDay> time)
+      implements DateSource {
+    /** Returns the days, or nothing if only Emacs knows them. */
+    Optional<DiaryRule> rule(DateOrder order) {
+      return expression.flatMap(read -> read.rule(order, text));
+    }
+
+    /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Diary[place=" + place + ", span=" + span + "]";
+    }
+  }
 }

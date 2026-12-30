@@ -121,6 +121,9 @@ public record Phrase(Kind kind, List<Object> arguments) {
     ABSOLUTE_PATH("an absolute path, or one that starts with ~/"),
     TARGET("one of file, datetree, selected and ask"),
     TABLE_OF_TARGET("a table with one of file, datetree, selected and ask"),
+    HOLIDAY_DAY("exactly one of date, float and easter"),
+    MONTH_AND_DAY("a month and a day such as 12-25"),
+    RANK("a rank from 1 to 5, or from -1 to -5 counted from the end"),
 
     // What is wrong with several values, or with what they name.
     UNKNOWN_KEY("unknown key, ignored"),

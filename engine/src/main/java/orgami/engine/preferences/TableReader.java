@@ -89,6 +89,13 @@ final class TableReader {
         .orElse(fallback);
   }
 
+  /** Reads a whole number that the table must have; {@code min} after an error. */
+  int requiredWhole(String key, int min, int max) {
+    return requiredNode(key, Phrase.of(Kind.WHOLE_NUMBER_BETWEEN, min, max)).isPresent()
+        ? whole(key, min, min, max)
+        : min;
+  }
+
   double positive(String key, double fallback) {
     return node(key)
         .flatMap(node ->

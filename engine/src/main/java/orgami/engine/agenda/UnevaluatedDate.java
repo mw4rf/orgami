@@ -4,8 +4,9 @@ import orgami.engine.index.EntryInfo;
 import orgami.orgcore.text.Span;
 
 /**
- * A date given by an expression of the Emacs diary, {@code %%(…)}. Emacs evaluates it for each day;
- * orgami does not (plan/PLAN.md §4) and reports it, so that the text can be shown.
+ * A date given by an expression of the Emacs diary, {@code %%(…)}, that is not one of the closed
+ * list that orgami reads ({@link orgami.orgcore.diary.DiaryExpression}). Emacs evaluates it for
+ * each day; orgami does not (plan/PLAN.md §4) and reports it, so that the text can be shown.
  *
  * @param span the timestamp with its brackets, or the whole line for {@link Place#LINE}
  */

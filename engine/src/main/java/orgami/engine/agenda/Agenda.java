@@ -2,17 +2,18 @@ package orgami.engine.agenda;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.LongConsumer;
 import java.util.stream.IntStream;
+import orgami.engine.agenda.DateSource.Diary;
 import orgami.engine.agenda.DateSource.Log;
 import orgami.engine.agenda.DateSource.Plain;
 import orgami.engine.agenda.DateSource.Planned;
 import orgami.engine.agenda.DateSource.Range;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.LogRecordKind;
+import orgami.orgcore.diary.DiaryRule;
 
 /**
  * What the agenda of Emacs lists for a period (plan/ORG-FORMAT.md §9). Every rule here is one that
@@ -22,8 +23,8 @@ import orgami.engine.preferences.LogRecordKind;
  * org-agenda-finalize-entries} sorts them with {@code sort}, which is stable. Immutable.
  *
  * @param days every day of the period, in order, also those without occurrence
- * @param unevaluated the diary expressions of the files, which would be on days that only Emacs
- *     knows
+ * @param unevaluated the diary expressions of the files that are not read, which would be on days
+ *     that only Emacs knows
  */
 public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
   /** Emacs stops reminding after that many days ({@code org-scheduled-past-days} and the like). */
@@ -52,13 +53,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     for (AgendaFile file : files) {
       file.sources().forEach(builder::add);
     }
-    return new Agenda(
-        builder.days(),
-        files.stream()
-            .map(AgendaFile::unevaluated)
-            .flatMap(Collection::stream)
-            .filter(builder::isShown)
-            .toList());
+    return new Agenda(builder.days(), builder.unevaluated);
   }
 
   private static final class Builder {
@@ -68,6 +63,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     private final long today;
     private final AgendaPreferences preferences;
     private final List<List<Occurrence>> days;
+    private final List<UnevaluatedDate> unevaluated = new ArrayList<>();
 
     private Builder(AgendaPeriod period, LocalDate today, AgendaPreferences preferences) {
       this.first = period.first();
@@ -96,6 +92,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         case Planned planned -> addScheduled(planned);
         case Plain plain -> addPlain(plain);
         case Range range -> addRange(range);
+        case Diary diary -> addDiary(diary);
         case Log record -> {
           if (preferences.logMode().contains(record.kind()) && isInPeriod(record.day())) {
             put(
@@ -259,15 +256,70 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
       return preferences.skipTimestampIfDone() && source.entry().done();
     }
 
-    private boolean isShown(UnevaluatedDate date) {
+    /** There are no reminders and no warnings: the date is always the day itself. */
+    private void addDiary(Diary diary) {
+      if (!isShown(diary)) {
+        return;
+      }
+      Optional<DiaryRule> rule = diary.rule(preferences.diaryDateStyle().order());
+      if (rule.isEmpty()) {
+        unevaluated.add(new UnevaluatedDate(diary.entry().info(), diary.place(), diary.span()));
+        return;
+      }
+      for (long day = start; day < end; day++) {
+        List<String> texts = rule.get().on(LocalDate.ofEpochDay(day));
+        if (texts.isEmpty()) {
+          continue;
+        }
+        long priority = diary.entry().priority();
+        switch (diary.place()) {
+          case SCHEDULED ->
+              putDiary(diary, day, OccurrenceKind.SCHEDULED, priority + SCHEDULED_URGENCY);
+          case DEADLINE -> putDiary(diary, day, OccurrenceKind.DEADLINE, priority);
+          case TIMESTAMP -> putDiary(diary, day, OccurrenceKind.TIMESTAMP, priority);
+          case LINE -> {
+            for (String text : texts) {
+              days.get((int) (day - start))
+                  .add(
+                      new Occurrence(
+                          diary.entry().info(),
+                          LocalDate.ofEpochDay(day),
+                          OccurrenceKind.SEXP,
+                          diary.span(),
+                          Optional.empty(),
+                          TimeText.find("", DatedEntry.withoutTimestamps(text)),
+                          0,
+                          Optional.empty(),
+                          Optional.empty(),
+                          Optional.of(text),
+                          0));
+            }
+          }
+        }
+      }
+    }
+
+    private void putDiary(Diary diary, long day, OccurrenceKind kind, long urgency) {
+      put(
+          diary,
+          day,
+          kind,
+          Optional.of(LocalDate.ofEpochDay(day)),
+          diary.time(),
+          Optional.empty(),
+          Optional.empty(),
+          urgency);
+    }
+
+    private boolean isShown(Diary diary) {
       boolean skipped =
-          switch (date.place()) {
+          switch (diary.place()) {
             case SCHEDULED -> preferences.skipScheduledIfDone();
             case DEADLINE -> preferences.skipDeadlineIfDone();
             case TIMESTAMP -> preferences.skipTimestampIfDone();
             case LINE -> false;
           };
-      return !skipped || !DatedEntry.isDone(date.entry());
+      return !skipped || !diary.entry().done();
     }
 
     /** Calls an action with each day of the period, from a day on, that has a repeat. */
@@ -308,6 +360,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                   distance,
                   part,
                   due,
+                  Optional.empty(),
                   urgency));
     }
 

@@ -7,8 +7,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import orgami.engine.agenda.DateSource.Diary;
 import orgami.engine.agenda.DateSource.Log;
 import orgami.engine.agenda.DateSource.Plain;
 import orgami.engine.agenda.DateSource.Planned;
@@ -16,6 +17,7 @@ import orgami.engine.agenda.DateSource.Range;
 import orgami.engine.agenda.UnevaluatedDate.Place;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.orgcore.diary.DiaryExpression;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.DiarySexp;
@@ -61,10 +63,7 @@ final class DateFinder {
   private final List<DateSource> scheduled = new ArrayList<>();
   private final List<DateSource> ranges = new ArrayList<>();
   private final List<DateSource> plain = new ArrayList<>();
-  private final List<UnevaluatedDate> diaryDeadlines = new ArrayList<>();
-  private final List<UnevaluatedDate> diaryScheduled = new ArrayList<>();
-  private final List<UnevaluatedDate> diaryPlain = new ArrayList<>();
-  private final List<UnevaluatedDate> diaryLines = new ArrayList<>();
+  private final List<DateSource> diaryLines = new ArrayList<>();
 
   DateFinder(FileOutline outline) {
     this.source = outline.file().document().source();
@@ -78,15 +77,9 @@ final class DateFinder {
   }
 
   List<DateSource> sources() {
-    return joined(List.of(deadlines, logs, scheduled, ranges, plain));
-  }
-
-  List<UnevaluatedDate> unevaluated() {
-    return joined(List.of(diaryDeadlines, diaryScheduled, diaryPlain, diaryLines));
-  }
-
-  private static <T> List<T> joined(List<List<T>> lists) {
-    return lists.stream().flatMap(Collection::stream).collect(Collectors.toUnmodifiableList());
+    return Stream.of(deadlines, logs, scheduled, ranges, plain, diaryLines)
+        .flatMap(Collection::stream)
+        .toList();
   }
 
   /** Reads one entry, without its children. */
@@ -142,15 +135,17 @@ final class DateFinder {
 
     private void addPlanned(PlanningKeyword keyword, Span place, OrgTimestamp value) {
       boolean deadline = keyword == PlanningKeyword.DEADLINE;
+      String content = text.substring(place.start() + 1, place.end() - 1);
+      Matcher found = TIME.matcher(content);
+      Optional<TimeOfDay> time =
+          TimeText.find(
+              found.find() ? content.substring(found.start(1)) + " " : "", dated().timeText());
       if (value instanceof DiarySexp) {
-        (deadline ? diaryDeadlines : diaryScheduled)
-            .add(new UnevaluatedDate(info, deadline ? Place.DEADLINE : Place.SCHEDULED, place));
+        (deadline ? deadlines : scheduled)
+            .add(diaryStamp(place, deadline ? Place.DEADLINE : Place.SCHEDULED, time));
         return;
       }
-      String content = text.substring(place.start() + 1, place.end() - 1);
       DateText date = DateText.read(content).orElseThrow();
-      Matcher time = TIME.matcher(content);
-      String timed = time.find() ? content.substring(time.start(1)) + " " : "";
       (deadline ? deadlines : scheduled)
           .add(
               new Planned(
@@ -160,7 +155,43 @@ final class DateFinder {
                   date.dayWithTime(),
                   Cookies.repetition(date, content),
                   Cookies.delayDays(content),
-                  TimeText.find(timed, dated().timeText())));
+                  time));
+    }
+
+    private Diary diaryStamp(Span stamp, Place place, Optional<TimeOfDay> time) {
+      Optional<DiaryExpression> expression =
+          DiaryExpression.parseAt(text, stamp.start() + DIARY.length(), stamp.end() - 1)
+              .map(DiaryExpression.Found::expression);
+      return new Diary(dated(), stamp, place, expression, "", time);
+    }
+
+    private Diary diaryLine(Span line) {
+      int start = text.indexOf('(', line.start());
+      Optional<DiaryExpression.Found> found = DiaryExpression.parseAt(text, start, line.end());
+      return new Diary(
+          dated(),
+          line,
+          Place.LINE,
+          found.map(DiaryExpression.Found::expression),
+          found.map(read -> trimmed(read.end(), line.end())).orElse(""),
+          Optional.empty());
+    }
+
+    /** {@code org-trim} on a line. */
+    private String trimmed(int from, int to) {
+      int start = from;
+      int end = to;
+      while (start < end && isBlank(text.charAt(start))) {
+        start++;
+      }
+      while (start < end && isBlank(text.charAt(end - 1))) {
+        end--;
+      }
+      return text.substring(start, end);
+    }
+
+    private static boolean isBlank(char c) {
+      return c == ' ' || c == '\t' || c == '\r';
     }
 
     /** Returns the offsets at which a date, an expression or a log record may start. */
@@ -223,8 +254,7 @@ final class DateFinder {
       }
       if (line.startsWith(DIARY) || line.startsWith("&" + DIARY)) {
         // Nothing else on the line is a timestamp.
-        diaryLines.add(
-            new UnevaluatedDate(info, Place.LINE, new Span(start, start + line.length())));
+        diaryLines.add(diaryLine(new Span(start, start + line.length())));
       } else if (!isPlanning(number, line)) {
         for (int i = from; i < to; i++) {
           if (text.charAt(places[i]) == '<'
@@ -261,7 +291,10 @@ final class DateFinder {
       if (text.startsWith("%", place + 1)) {
         int close = text.indexOf('>', place, lineEnd);
         if (close >= 0) {
-          diaryPlain.add(new UnevaluatedDate(info, Place.TIMESTAMP, new Span(place, close + 1)));
+          Span stamp = new Span(place, close + 1);
+          plain.add(
+              diaryStamp(
+                  stamp, Place.TIMESTAMP, TimeText.find(source.text(stamp), dated().timeText())));
         }
         return;
       }

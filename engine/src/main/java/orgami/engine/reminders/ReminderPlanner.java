@@ -269,6 +269,9 @@ public final class ReminderPlanner {
   }
 
   private static Optional<Dated> dated(AgendaItem item) {
+    if (item.isComputed()) {
+      return Optional.empty();
+    }
     Optional<ReminderId.Kind> kind =
         switch (item.kind()) {
           case SCHEDULED -> Optional.of(ReminderId.Kind.SCHEDULED);
@@ -284,6 +287,7 @@ public final class ReminderPlanner {
               CLOSED,
               CLOCK,
               STATE,
+              SEXP,
               DIARY ->
               Optional.empty();
         };

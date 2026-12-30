@@ -97,6 +97,19 @@ day_end_hour = 24
 default_event_minutes = 5
 log_mode = ["closed", "state"]
 color_by = "tag"
+diary_date_style = "iso"
+
+  [[agenda.holiday]]
+  name = "Midsummer"
+  date = "06-24"
+
+  [[agenda.holiday]]
+  name = "Harvest"
+  float = { month = 9, weekday = "sunday", rank = -1 }
+
+  [[agenda.holiday]]
+  name = "Eve of Easter"
+  easter = -1
 
 [[view]]
 name = "Plants"

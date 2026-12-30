@@ -6,11 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -21,47 +17,35 @@ import orgami.orgcore.text.SourceText;
 
 /** The agenda is the one of Emacs: every line of every dump, in the same order. */
 class AgendaDumpTest {
-  private static final Pattern PLACE = Pattern.compile("item: (\\S+) entry=(\\d+) line=(\\d+).*");
-
   @ParameterizedTest
   @MethodSource("orgami.engine.oracle.AgendaDump#all")
   void daysAreThoseOfEmacs(AgendaDump dump) {
-    assertEquals(
-        String.join("\n", withoutEmptyDays(dump.days().stream().filter(line -> !diary(line)))),
-        String.join("\n", lines(agenda(dump))));
+    assertEquals(String.join("\n", dump.comparable()), String.join("\n", lines(agenda(dump))));
   }
 
   /**
-   * Emacs evaluates the expressions of the diary. orgami reports them, whatever the day, so each
-   * one that Emacs lists must be among them, and there is none that Emacs never lists.
+   * Of the expressions that orgami does not read it says so, whatever the day: those that Emacs
+   * evaluates as Lisp, and those that Emacs refuses.
    */
   @ParameterizedTest
   @MethodSource("orgami.engine.oracle.AgendaDump#all")
-  void diaryExpressionsAreReported(AgendaDump dump) {
-    Set<String> listed = new TreeSet<>();
-    for (String line : dump.days()) {
-      if (diary(line)) {
-        Matcher place = PLACE.matcher(line);
-        assertTrue(place.matches());
-        listed.add(place.group(1) + " " + place.group(2) + " " + place.group(3));
-      }
-    }
-
-    Set<String> reported =
+  void otherDiaryExpressionsAreReported(AgendaDump dump) {
+    List<Integer> reported =
         agenda(dump).unevaluated().stream()
-            .map(date -> {
-              String kind =
-                  date.place() == UnevaluatedDate.Place.LINE
-                      ? "sexp"
-                      : date.place().name().toLowerCase(Locale.ROOT);
-              return kind
-                  + " "
-                  + (date.entry().line() + 1)
-                  + " "
-                  + lineOf(date.entry(), date.span().start());
-            })
-            .collect(Collectors.toCollection(TreeSet::new));
-    assertEquals(listed, reported);
+            .map(date -> lineOf(date.entry(), date.span().start()))
+            .toList();
+
+    if (dump.hasOtherExpressions()) {
+      List<String> lines = dump.file().document().source().text().lines().toList();
+      assertEquals(
+          IntStream.rangeClosed(1, lines.size())
+              .filter(line -> lines.get(line - 1).contains("%%("))
+              .boxed()
+              .toList(),
+          reported.stream().sorted().toList());
+    } else if (!dump.reading().source().equals("diary-forms.org")) {
+      assertEquals(List.of(), reported);
+    }
   }
 
   /** So that a change of the reader cannot make the comparison empty. */
@@ -84,31 +68,17 @@ class AgendaDumpTest {
         dump.agendaPreferences());
   }
 
-  private static boolean diary(String line) {
-    return line.endsWith(" diary=yes") || line.startsWith("item: sexp ");
-  }
-
-  private static List<String> withoutEmptyDays(java.util.stream.Stream<String> lines) {
-    List<String> kept = new ArrayList<>();
-    for (String line : lines.toList()) {
-      if (line.startsWith("day:") && !kept.isEmpty() && kept.getLast().startsWith("day:")) {
-        kept.removeLast();
-      }
-      kept.add(line);
-    }
-    if (!kept.isEmpty() && kept.getLast().startsWith("day:")) {
-      kept.removeLast();
-    }
-    return kept;
-  }
-
   /** Writes the lines of a dump. */
   static List<String> lines(Agenda agenda) {
     List<String> lines = new ArrayList<>();
     for (AgendaDay day : agenda.days()) {
       if (!day.occurrences().isEmpty()) {
         lines.add("day: " + day.date());
-        day.occurrences().forEach(occurrence -> lines.add(line(occurrence)));
+        day.occurrences()
+            .forEach(occurrence -> {
+              lines.add(line(occurrence));
+              occurrence.text().map(AgendaDump::textLine).ifPresent(lines::add);
+            });
       }
     }
     return lines;
@@ -146,6 +116,11 @@ class AgendaDumpTest {
           .ifPresent(keyword ->
               line.append(" keyword=" + keyword + " state=")
                   .append(entry.state().orElseThrow().name().toLowerCase(Locale.ROOT)));
+    }
+    String text = entry.file().document().source().text();
+    if (text.startsWith("%%(", occurrence.span().start())
+        || text.startsWith("<%%(", occurrence.span().start())) {
+      line.append(" diary=yes");
     }
     return line.toString();
   }

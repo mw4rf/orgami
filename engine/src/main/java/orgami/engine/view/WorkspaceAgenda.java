@@ -47,8 +47,8 @@ public final class WorkspaceAgenda implements AgendaSource {
   /**
    * {@inheritDoc}
    *
-   * <p>The expressions of the diary come after the last day. A file that this object was not made
-   * with is examined at each call.
+   * <p>The expressions of the diary that are not read come after the last day. A file that this
+   * object was not made with is examined at each call.
    */
   @Override
   public List<AgendaItem> items(
@@ -90,7 +90,8 @@ public final class WorkspaceAgenda implements AgendaSource {
         occurrence.time(),
         occurrence.distance(),
         occurrence.part(),
-        occurrence.due());
+        occurrence.due(),
+        occurrence.text());
   }
 
   private static AgendaItem item(UnevaluatedDate date) {
@@ -103,6 +104,7 @@ public final class WorkspaceAgenda implements AgendaSource {
         false,
         Optional.empty(),
         0,
+        Optional.empty(),
         Optional.empty(),
         Optional.empty());
   }
@@ -119,6 +121,7 @@ public final class WorkspaceAgenda implements AgendaSource {
       case CLOSED -> AgendaItem.Kind.CLOSED;
       case CLOCK -> AgendaItem.Kind.CLOCK;
       case STATE -> AgendaItem.Kind.STATE;
+      case SEXP -> AgendaItem.Kind.SEXP;
     };
   }
 
