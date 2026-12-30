@@ -369,6 +369,8 @@ class NotebookTest {
                 .isPresent());
     String text = files.read(path("journal.org"));
     assertTrue(text.startsWith("* 2020\n* " + today().substring(0, 4) + "\n"));
+    note.press("note-editor.close");
+    assertTrue(NoteWindow.fx(() -> note.workbench.list().list().getScene() != null));
   }
 
   @Test
@@ -413,6 +415,9 @@ class NotebookTest {
     Path file = path("journal/" + day + ".org");
     awaitEdited(file);
     note.press("note-editor.close");
+    // The list of the day is there again.
+    HeadlessFx.waitUntil("list", () -> note.workbench.dayNote().isVisible());
+    assertTrue(NoteWindow.fx(() -> note.workbench.list().list().getScene() != null));
     files.write(
         file, (files.read(file) + "\nSaw a heron.\n* Later\n").getBytes(StandardCharsets.UTF_8));
     files.refresh(note.session, file);
@@ -451,6 +456,8 @@ class NotebookTest {
                 .findFirst()
                 .orElseThrow()));
     awaitEdited(path("notes/deep/2.org"));
+    note.press("note-editor.close");
+    assertTrue(NoteWindow.fx(() -> note.workbench.list().list().getScene() != null));
   }
 
   // --- Links to notes --------------------------------------------------------

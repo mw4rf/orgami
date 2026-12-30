@@ -600,24 +600,24 @@ public final class Workbench {
       public void open(EntryInfo entry) {
         leaveNote(() ->
             CaptureForm.follow(new SelectedEntry(entry), state.content())
-                .ifPresent(now -> {
-                  goTo(now.info());
-                  edit(Passage.subtree(now));
-                }));
+                .ifPresentOrElse(now -> edit(Passage.subtree(now)), Workbench.this::showPage));
       }
     };
   }
 
-  /** Opens a file in the editor, once what is typed there is saved. */
+  /** Opens a note over the page in sight, which is there again when the note is closed. */
   private void openWhole(Path file) {
-    leaveNote(() -> {
-      openFile(file);
-      state
-          .content()
-          .outline(file)
-          .map(Passage::wholeFile)
-          .ifPresentOrElse(this::edit, () -> notebook.tellNotRead(file));
-    });
+    leaveNote(() ->
+        state
+            .content()
+            .outline(file)
+            .map(Passage::wholeFile)
+            .ifPresentOrElse(
+                this::edit,
+                () -> {
+                  showPage();
+                  notebook.tellNotRead(file);
+                }));
   }
 
   private void refuse(String text) {

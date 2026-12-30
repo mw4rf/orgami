@@ -1993,7 +1993,8 @@ class CalendarWindowTest {
     HeadlessFx.waitUntil("none", () -> noteLine().endsWith(" | None yet | Create"));
     assertEquals(before, fx(() -> calendar().node().getBoundsInParent()), "nothing moves");
 
-    // The keyboard goes there. The calendar is still on the day afterwards.
+    String shown = title();
+    // The keyboard goes there, and comes back to the calendar as it was left.
     on(button::requestFocus);
     HeadlessFx.type(KeyCode.SPACE);
     Path note = files.root().resolve("journal/" + day + ".org");
@@ -2004,8 +2005,10 @@ class CalendarWindowTest {
     assertEquals("", noteLine());
     HeadlessFx.type(KeyCode.ESCAPE);
     HeadlessFx.waitUntil("closed", () -> !isEditing());
-    run(command(kind));
     HeadlessFx.waitUntil("back", () -> noteLine().endsWith("Open"));
+    awaitCalendar(shown);
+    Node view = kind == Kind.MONTH ? calendar().month() : calendar().grid();
+    HeadlessFx.waitUntil("keyboard", () -> isFocused(view));
     assertEquals(day, calendar().date());
     assertEquals(kind, calendar().kind());
   }
@@ -2113,15 +2116,19 @@ class CalendarWindowTest {
   // --- The title ----------------------------------------------------------------
 
   /** At 130 % the choice of the view goes before the title is cut. */
-  @Test
-  void theTitleOfAWeekHasItsRoomWithALargerText() {
+  @ParameterizedTest
+  @EnumSource
+  void theTitleOfAWeekHasItsRoomWithALargerText(Language language) {
     file = files.write("a.org", "* Walk\n<2024-02-29 Thu>\n");
     settings("[ui]\nfont_scale = 1.3\n");
-    show(Language.FRENCH, WindowState.DEFAULT);
+    show(language, WindowState.DEFAULT);
     awaitReady();
     run(CommandId.SHOW_WEEK);
-    awaitCalendar("Semaine 9, février 2024");
-    Snapshots.save("window-week-large-fr", scene);
+    boolean french = language == Language.FRENCH;
+    awaitCalendar(french ? "Semaine 9, février 2024" : "Week 9, February 2024");
+    HeadlessFx.waitUntil("note", () -> noteLine().endsWith(french ? "Créer" : "Create"));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("window-week-large-" + (french ? "fr" : "en"), scene);
     Labeled title = fx(() -> (Labeled) scene.lookup(".view-title"));
     assertTrue(fx(() -> title.getWidth() >= title.prefWidth(-1)), "the whole title");
     assertFalse(fx(() -> scene.lookup(".view-switcher").isVisible()));

@@ -70,10 +70,9 @@ Three more:
 ## Not in this version yet
 
 - **Notifications of the system.** Reminders are shown in the window of orgami only.
-- **The note of the day inside the calendar.** It is above the list of the day.
 - **Undo after a restart.** The backups remain.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
-- **Drawing a range in the calendar with the keyboard**, and dragging text in the note editor.
+- **Dragging text in the note editor.**
 - **Automatic updates.**
 - **Linux and Windows.**
 - Some keys of the preferences: see the end of [Configuration](configuration.md#not-in-this-version-yet).
