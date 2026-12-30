@@ -46,6 +46,7 @@ final class MemoryFileOps implements FileOps {
     final FileStat.Type type;
     final long identity;
     Instant modified;
+    Instant created;
     Set<PosixFilePermission> permissions;
     Set<PosixFilePermission> durablePermissions;
     byte[] content = {};
@@ -57,6 +58,7 @@ final class MemoryFileOps implements FileOps {
       this.type = type;
       this.identity = identity;
       this.modified = modified;
+      this.created = modified;
       this.permissions = permissions;
       this.durablePermissions = permissions;
     }
@@ -64,6 +66,7 @@ final class MemoryFileOps implements FileOps {
     /** Arrays are never modified once in a node: they can be shared. */
     Node copy() {
       Node copy = new Node(type, identity, modified, permissions);
+      copy.created = created;
       copy.durablePermissions = durablePermissions;
       copy.content = content;
       copy.durableContent = durableContent;
@@ -271,6 +274,7 @@ final class MemoryFileOps implements FileOps {
 
   private static Node survivor(Node node, int length, Set<PosixFilePermission> permissions) {
     Node copy = new Node(node.type, node.identity, node.modified, permissions);
+    copy.created = node.created;
     copy.content = Arrays.copyOf(node.content, length);
     copy.durableContent = copy.content;
     copy.linkTarget = node.linkTarget;
@@ -346,6 +350,11 @@ final class MemoryFileOps implements FileOps {
         node.modified,
         Long.toString(node.identity),
         node.permissions);
+  }
+
+  @Override
+  public synchronized Instant created(Path path) throws FileOpsException {
+    return find("stat", path, false).created;
   }
 
   @Override

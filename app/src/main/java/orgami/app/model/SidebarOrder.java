@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import orgami.app.session.FilesOnDisk;
 
 /** The order of the notes or of the files of the sidebar. Their folders are before them. */
 public enum SidebarOrder {
@@ -16,7 +17,13 @@ public enum SidebarOrder {
   TITLE_DESCENDING("title-descending"),
   /** The one that changed last at the end. */
   CHANGED("changed"),
-  CHANGED_DESCENDING("changed-descending");
+  CHANGED_DESCENDING("changed-descending"),
+  /** By the name of the file, whatever its title; the two are one where files have no title. */
+  NAME("name"),
+  NAME_DESCENDING("name-descending"),
+  /** The one that was made last at the end. */
+  MADE("made"),
+  MADE_DESCENDING("made-descending");
 
   private final String word;
 
@@ -34,30 +41,42 @@ public enum SidebarOrder {
     return Stream.of(values()).filter(order -> order.word.equals(word)).findFirst();
   }
 
-  /** Whether it needs the times of the files. */
-  public boolean isByTime() {
-    return this == CHANGED || this == CHANGED_DESCENDING;
+  /** Returns which times of the files it needs, if any. */
+  public Optional<FilesOnDisk.Time> time() {
+    return switch (this) {
+      case TITLE, TITLE_DESCENDING, NAME, NAME_DESCENDING -> Optional.empty();
+      case CHANGED, CHANGED_DESCENDING -> Optional.of(FilesOnDisk.Time.CHANGED);
+      case MADE, MADE_DESCENDING -> Optional.of(FilesOnDisk.Time.MADE);
+    };
   }
 
   /**
-   * Returns files in this order. Those with the same time are in the order of their titles; one
-   * without a time is the oldest.
+   * Returns files in this order. Those with the same time or name are in the order of their titles;
+   * one without a time is the oldest.
    *
    * @param byTitle the files in the order of their titles, then of their paths
    */
-  <T> List<T> files(List<T> byTitle, Function<T, Path> path, Map<Path, Instant> changed) {
+  <T> List<T> files(List<T> byTitle, Function<T, Path> path, FilesOnDisk disk) {
+    Map<Path, Instant> times = time().map(disk::times).orElse(Map.of());
     Comparator<T> byTime =
-        Comparator.comparing(file -> changed.getOrDefault(path.apply(file), Instant.MIN));
+        Comparator.comparing(file -> times.getOrDefault(path.apply(file), Instant.MIN));
+    Comparator<T> byName =
+        Comparator.comparing(file -> SidebarModel.name(path.apply(file)), SidebarModel.BY_NAME);
     // A sort keeps the order of what is equal.
     return switch (this) {
       case TITLE, TITLE_DESCENDING -> folders(byTitle);
-      case CHANGED -> byTitle.stream().sorted(byTime).toList();
-      case CHANGED_DESCENDING -> byTitle.stream().sorted(byTime.reversed()).toList();
+      case NAME -> byTitle.stream().sorted(byName).toList();
+      case NAME_DESCENDING -> byTitle.stream().sorted(byName.reversed()).toList();
+      case CHANGED, MADE -> byTitle.stream().sorted(byTime).toList();
+      case CHANGED_DESCENDING, MADE_DESCENDING ->
+          byTitle.stream().sorted(byTime.reversed()).toList();
     };
   }
 
   /** Returns folders in this order: they have a name only. */
   <T> List<T> folders(List<T> byName) {
-    return this == TITLE_DESCENDING ? new ArrayList<>(byName).reversed() : byName;
+    return this == TITLE_DESCENDING || this == NAME_DESCENDING
+        ? new ArrayList<>(byName).reversed()
+        : byName;
   }
 }

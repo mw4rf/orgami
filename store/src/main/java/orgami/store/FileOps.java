@@ -2,6 +2,7 @@ package orgami.store;
 
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -52,6 +53,13 @@ interface FileOps {
 
   /** Describes what {@code path} names. A symbolic link is described itself, never its target. */
   FileStat stat(Path path) throws FileOpsException;
+
+  /**
+   * Returns when what {@code path} names was first made; when it was changed last, where the system
+   * does not tell. A replacement makes another file. It is no part of {@link FileStat}, which says
+   * whether a file is still the same.
+   */
+  Instant created(Path path) throws FileOpsException;
 
   /** Returns the absolute path of an existing file with every symbolic link resolved. */
   Path realPath(Path path) throws FileOpsException;

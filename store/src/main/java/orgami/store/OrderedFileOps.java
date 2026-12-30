@@ -2,6 +2,7 @@ package orgami.store;
 
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -83,6 +84,11 @@ final class OrderedFileOps implements FileOps {
   @Override
   public FileStat stat(Path path) throws FileOpsException {
     return lookAnywhere(() -> delegate.stat(path));
+  }
+
+  @Override
+  public Instant created(Path path) throws FileOpsException {
+    return lookAnywhere(() -> delegate.created(path));
   }
 
   @Override

@@ -9,8 +9,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -66,7 +71,8 @@ class SidebarModelTest {
   }
 
   private static SidebarModel of(SessionState state, Messages messages) {
-    return SidebarModel.of(state, FilesOnDisk.look(state, false), SidebarOrders.DEFAULT, messages);
+    return SidebarModel.of(
+        state, FilesOnDisk.look(state, Set.of()), SidebarOrders.DEFAULT, messages);
   }
 
   private static SidebarItem section(SidebarModel model, Section section) {
@@ -356,11 +362,65 @@ class SidebarModelTest {
   void aGroupThatIsLeftOutCostsNothing() {
     files.write("notes/a.org", "One.\n");
     groups("");
-    assertFalse(FilesOnDisk.look(state(), false).noteFolders().isEmpty());
+    assertFalse(FilesOnDisk.look(state(), Set.of()).noteFolders().isEmpty());
     groups("[ui.sidebar]\ngroups = [\"files\"]\n");
-    assertTrue(FilesOnDisk.look(state(), false).noteFolders().isEmpty());
+    assertTrue(FilesOnDisk.look(state(), Set.of()).noteFolders().isEmpty());
     SidebarOrders byTime = SidebarOrders.DEFAULT.withNotes(SidebarOrder.CHANGED);
-    assertTrue(byTime.needTimes(List.of(Group.NOTES)));
-    assertFalse(byTime.needTimes(List.of(Group.FILES)));
+    assertEquals(Set.of(FilesOnDisk.Time.CHANGED), byTime.times(List.of(Group.NOTES)));
+    assertEquals(Set.of(), byTime.times(List.of(Group.FILES)));
+    assertEquals(
+        Set.of(FilesOnDisk.Time.CHANGED, FilesOnDisk.Time.MADE),
+        byTime.withFiles(SidebarOrder.MADE).times(List.of(Group.FILES, Group.NOTES)));
+  }
+
+  // --- The order -------------------------------------------------------------
+
+  private List<String> notes(SidebarOrder order, FilesOnDisk disk) {
+    return labels(
+        section(
+            SidebarModel.of(state(), disk, SidebarOrders.DEFAULT.withNotes(order), messages),
+            Section.NOTES));
+  }
+
+  /** The name is not the title, and the two times are not taken for each other. */
+  @Test
+  void theNotesAreByNameAndByWhenTheyWereMade() {
+    Path one = files.write("notes/1.org", "#+title: Cedar\n");
+    Path two = files.write("notes/É2.org", "#+title: Ash\n");
+    Path three = files.write("notes/f3.org", "#+title: Birch\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+    Instant start = Instant.ofEpochSecond(1_000);
+    FilesOnDisk disk =
+        new FilesOnDisk(
+            Set.of(),
+            Map.of(
+                FilesOnDisk.Time.MADE,
+                Map.of(two, start.plusSeconds(2), three, start.plusSeconds(1)),
+                FilesOnDisk.Time.CHANGED,
+                Map.of(one, start, two, start, three, start.plusSeconds(9))));
+    assertEquals(List.of("Cedar", "Ash", "Birch"), notes(SidebarOrder.NAME, disk));
+    assertEquals(List.of("Birch", "Ash", "Cedar"), notes(SidebarOrder.NAME_DESCENDING, disk));
+    // Without a time it is the oldest.
+    assertEquals(List.of("Cedar", "Birch", "Ash"), notes(SidebarOrder.MADE, disk));
+    assertEquals(List.of("Ash", "Birch", "Cedar"), notes(SidebarOrder.MADE_DESCENDING, disk));
+    assertEquals(List.of("Ash", "Cedar", "Birch"), notes(SidebarOrder.CHANGED, disk));
+  }
+
+  /** Where the system does not tell when a file was made, the two times are one. */
+  @Test
+  void theTimesAreThoseOfTheDiskAndOnlyIfTheyAreAskedFor() throws IOException {
+    Path file = files.write("notes/a.org", "One.\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+    Files.setLastModifiedTime(file, FileTime.from(Instant.parse("2040-01-02T03:04:05Z")));
+    SessionState state = state();
+    BasicFileAttributes there = Files.readAttributes(file, BasicFileAttributes.class);
+
+    FilesOnDisk disk = FilesOnDisk.look(state, EnumSet.allOf(FilesOnDisk.Time.class));
+    assertEquals(Map.of(file, there.creationTime().toInstant()), disk.times(FilesOnDisk.Time.MADE));
+    assertEquals(
+        Map.of(file, there.lastModifiedTime().toInstant()), disk.times(FilesOnDisk.Time.CHANGED));
+    assertEquals(
+        Map.of(),
+        FilesOnDisk.look(state, Set.of(FilesOnDisk.Time.MADE)).times(FilesOnDisk.Time.CHANGED));
   }
 }

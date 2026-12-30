@@ -293,7 +293,17 @@ class SidebarWindowTest {
     setTime("notes/2.org", 30);
     setTime("notes/3.org", 10);
     open("");
-    assertEquals(4, openMenu(Section.NOTES, "").size());
+    assertEquals(
+        List.of(
+            "Title, A to Z",
+            "Title, Z to A",
+            "Last change, oldest first",
+            "Last change, latest first",
+            "File name, A to Z",
+            "File name, Z to A",
+            "Creation, oldest first",
+            "Creation, latest first"),
+        openMenu(Section.NOTES, ""));
     choose("Last change, latest first");
     await(Section.NOTES, "Birch", "Ash", "Cedar");
     assertEquals(
@@ -312,11 +322,50 @@ class SidebarWindowTest {
     await(Section.NOTES, "Ash", "Cedar", "Birch");
   }
 
+  private void awaitFile(String name) {
+    HeadlessFx.run(window.session::refresh);
+    HeadlessFx.waitUntil(
+        "read",
+        () -> window.session.stateProperty().get().content().files().containsKey(path(name)));
+  }
+
+  @Test
+  void theNotesAreByNameWhateverTheirTitles() {
+    open("");
+    openMenu(Section.NOTES, "");
+    choose("File name, Z to A");
+    await(Section.NOTES, "Cedar", "Birch", "Ash");
+    // Made by another program: its title would be the last one.
+    files.write("notes/0.org", "#+title: Zelkova\n");
+    awaitFile("notes/0.org");
+    await(Section.NOTES, "Cedar", "Birch", "Ash", "Zelkova");
+  }
+
+  @Test
+  void aNoteThatAnotherProgramMakesIsTheLatest() throws IOException, InterruptedException {
+    // They are of one second, which is all that some systems tell.
+    Thread.sleep(1100);
+    files.write("notes/0.org", "#+title: Zelkova\n");
+    open("");
+    openMenu(Section.NOTES, "");
+    choose("Creation, latest first");
+    HeadlessFx.waitUntil("order", () -> lines(Section.NOTES).getFirst().equals("Zelkova"));
+    assertEquals(
+        SidebarOrder.MADE_DESCENDING,
+        NoteWindow.fx(() -> window.window.state().sidebarOrders().notes()));
+
+    Thread.sleep(1100);
+    files.write("notes/4.org", "#+title: Maple\n");
+    awaitFile("notes/4.org");
+    HeadlessFx.waitUntil(
+        "order", () -> lines(Section.NOTES).subList(0, 2).equals(List.of("Maple", "Zelkova")));
+  }
+
   @Test
   void theIconOfATitleAndTheKeyOfTheMenuOpenTheSameMenu() {
     open("");
     HeadlessFx.click(window.scene, () -> cell(Section.FILES, "").lookup(".sidebar-order"));
-    assertEquals(4, NoteWindow.fx(() -> menu().getItems().size()).intValue());
+    assertEquals(8, NoteWindow.fx(() -> menu().getItems().size()).intValue());
     assertFalse(lines(Section.FILES).isEmpty(), "the group is still open");
     choose("Title, Z to A");
     await(Section.FILES, "notes", "a.org");

@@ -126,8 +126,10 @@ preferences says which are shown, and in which order.
 - **Pinned.** **View > Pin in the Sidebar**, or the menu of a line, keeps a file or a note at hand. **Move
   Pinned Up** and **Move Pinned Down**, or dragging, change the order.
 - **Recent** has the ten files that you opened last.
-- **Files** and **Notes** have a menu on their title for the order: by title or by last change, each in
-  both directions. Folders come first.
+- **Files** and **Notes** have a menu on their title for the order: by title, by last change, by file
+  name or by creation, each in both directions. Folders come first. The creation is that of the file on
+  the disk: a save by orgami, or by any program that replaces the file, makes it anew, and it is the last
+  change where the system does not tell it.
 - **Notes** are in their folders. With `ui.sidebar.notes = "flat"` they are in one list. The notes of days,
   weeks, months and years are each under one line, such as Daily Notes.
 
@@ -530,6 +532,5 @@ explanation. Enter goes to the place.
 ## Not in this version yet
 
 - Dragging a selected text in the note editor. Cut and paste.
-- Ordering the notes by the date when they were made.
 - Images in the `webp` format, and animated ones.
 - Emptying the trash: see [Backups, undo and recovery](backups-undo-recovery.md#the-trash).

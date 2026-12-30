@@ -28,6 +28,7 @@ import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -150,6 +151,17 @@ final class RealFileOps implements FileOps {
       return FileStat.Type.DIRECTORY;
     }
     return attributes.isSymbolicLink() ? FileStat.Type.SYMBOLIC_LINK : FileStat.Type.OTHER;
+  }
+
+  @Override
+  public Instant created(Path path) throws FileOpsException {
+    return call(
+        "stat",
+        path,
+        () ->
+            Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)
+                .creationTime()
+                .toInstant());
   }
 
   @Override

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -22,26 +23,33 @@ import orgami.store.PathPatterns;
  * the background, and only read.
  *
  * @param noteFolders the folders that exist among those of the notes, at any depth
- * @param changed when each file was changed last; empty if nobody asked, and without the files that
- *     do not tell it
+ * @param times those of the files, for what was asked for, without the files that do not tell them
  */
-public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
+public record FilesOnDisk(Set<Path> noteFolders, Map<Time, Map<Path, Instant>> times) {
+  /** What a time of a file is that of. */
+  public enum Time {
+    /** Its last change. */
+    CHANGED,
+    /** When it was first made; its last change, where the system does not tell. */
+    MADE
+  }
 
   public FilesOnDisk {
     noteFolders = Set.copyOf(noteFolders);
-    changed = Map.copyOf(changed);
+    times = Map.copyOf(times);
   }
 
   /**
    * Looks at the disk. Not on the JavaFX Application Thread.
    *
-   * @param times whether the times of the files are of use
+   * @param wanted the times of the files that are of use
    */
-  public static FilesOnDisk look(SessionState state, boolean times) {
+  public static FilesOnDisk look(SessionState state, Set<Time> wanted) {
     Background.requireBackground();
+    Map<Time, Map<Path, Instant>> times = new EnumMap<>(Time.class);
+    wanted.forEach(time -> times.put(time, times(state, time)));
     return new FilesOnDisk(
-        showsTree(state.preferences().ui().sidebar()) ? noteFolders(state) : Set.of(),
-        times ? changed(state) : Map.of());
+        showsTree(state.preferences().ui().sidebar()) ? noteFolders(state) : Set.of(), times);
   }
 
   private static boolean showsTree(SidebarPreferences sidebar) {
@@ -49,13 +57,23 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
         && sidebar.groups().contains(SidebarPreferences.Group.NOTES);
   }
 
-  private static Map<Path, Instant> changed(SessionState state) {
-    Map<Path, Instant> changed = new HashMap<>();
+  /** Returns a time of each file; nothing if nobody asked for it. */
+  public Map<Path, Instant> times(Time time) {
+    return times.getOrDefault(time, Map.of());
+  }
+
+  private static Map<Path, Instant> times(SessionState state, Time time) {
+    Map<Path, Instant> times = new HashMap<>();
     for (Path file : state.content().files().keySet()) {
       // Nothing if it has just been removed; the next state is without it.
-      FileLook.modified(file).ifPresent(time -> changed.put(file, time));
+      Optional<Instant> found =
+          switch (time) {
+            case CHANGED -> FileLook.modified(file);
+            case MADE -> FileLook.created(file);
+          };
+      found.ifPresent(instant -> times.put(file, instant));
     }
-    return changed;
+    return Map.copyOf(times);
   }
 
   /**
@@ -106,6 +124,6 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
   /** Describes the size only (plan/TESTING.md §7). */
   @Override
   public String toString() {
-    return "FilesOnDisk[noteFolders=" + noteFolders.size() + ", changed=" + changed.size() + "]";
+    return "FilesOnDisk[noteFolders=" + noteFolders.size() + ", times=" + times.keySet() + "]";
   }
 }

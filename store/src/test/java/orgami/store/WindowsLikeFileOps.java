@@ -6,6 +6,7 @@ import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +127,11 @@ final class WindowsLikeFileOps implements FileOps {
         stat.modified(),
         FileStat.NO_IDENTITY,
         stat.permissions().contains(PosixFilePermission.OWNER_WRITE) ? WRITABLE : READ_ONLY);
+  }
+
+  @Override
+  public Instant created(Path path) throws FileOpsException {
+    return look(path, () -> delegate.created(path));
   }
 
   @Override

@@ -58,7 +58,7 @@ class TagTreeTest {
     SessionState state = HeadlessFx.call(() -> session.stateProperty().get());
     return SidebarModel.of(
         state,
-        FilesOnDisk.look(state, false),
+        FilesOnDisk.look(state, Set.of()),
         SidebarOrders.DEFAULT,
         Messages.load(Language.ENGLISH));
   }

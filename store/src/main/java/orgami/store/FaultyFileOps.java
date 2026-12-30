@@ -2,6 +2,7 @@ package orgami.store;
 
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -206,6 +207,11 @@ final class FaultyFileOps implements FileOps {
   @Override
   public FileStat stat(Path path) throws FileOpsException {
     return get(Kind.STAT, path, () -> delegate.stat(path));
+  }
+
+  @Override
+  public Instant created(Path path) throws FileOpsException {
+    return get(Kind.STAT, path, () -> delegate.created(path));
   }
 
   @Override

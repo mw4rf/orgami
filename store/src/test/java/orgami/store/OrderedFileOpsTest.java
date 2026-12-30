@@ -56,6 +56,7 @@ class OrderedFileOpsTest {
   private enum Look {
     READ(ops -> ops.read(FILE)),
     TIME(ops -> FileLook.modified(ops, FILE)),
+    CREATED(ops -> FileLook.created(ops, FILE)),
     FOLDERS(ops -> FileLook.foldersIn(ops, ORG)),
     SCAN(ops -> new WorkspaceScanner(ops, Desk.settings()).scan());
 

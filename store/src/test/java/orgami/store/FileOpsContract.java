@@ -59,6 +59,20 @@ abstract class FileOpsContract {
     assertEquals(permissions("rw-------"), stat.permissions());
   }
 
+  /** A change does not move the time at which a file was made to an earlier one. */
+  @Test
+  void aFileTellsWhenItWasMade() throws FileOpsException {
+    Path file = directory.resolve("file");
+    ops.create(file);
+    Instant made = ops.created(file);
+
+    ops.append(file, new byte[] {1});
+
+    assertFalse(ops.created(file).isBefore(made));
+    assertFalse(ops.created(file).isAfter(ops.stat(file).modified()));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.created(directory.resolve("missing")));
+  }
+
   @Test
   void createdDirectoryIsEmptyAndPrivate() throws FileOpsException {
     Path created = directory.resolve("directory");

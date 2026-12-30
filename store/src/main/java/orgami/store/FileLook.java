@@ -28,6 +28,23 @@ public final class FileLook {
   }
 
   /**
+   * When a file was first made, links followed; when it was changed last, where the system does not
+   * tell. Empty if it is not there. A program that replaces a file to save it makes another one, as
+   * orgami does.
+   */
+  public static Optional<Instant> created(Path file) {
+    return created(OrderedFileOps.system(), file);
+  }
+
+  static Optional<Instant> created(FileOps ops, Path file) {
+    try {
+      return Optional.of(ops.created(ops.realPath(file)));
+    } catch (FileOpsException e) {
+      return Optional.empty();
+    }
+  }
+
+  /**
    * The folders that are directly in a folder. Links are not among them, nor is what cannot be
    * looked at. None if the folder itself cannot be.
    */

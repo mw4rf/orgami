@@ -189,7 +189,7 @@ public record SidebarModel(List<SidebarItem> sections) {
     }
   }
 
-  private static String name(Path path) {
+  static String name(Path path) {
     return path.getFileName() == null ? path.toString() : path.getFileName().toString();
   }
 
@@ -294,7 +294,7 @@ public record SidebarModel(List<SidebarItem> sections) {
      * @param notes in the order of their titles, without regard to letter case and accents
      */
     private List<SidebarItem> notes(List<Note> notes) {
-      return orders.notes().files(notes, Note::file, disk.changed()).stream()
+      return orders.notes().files(notes, Note::file, disk).stream()
           .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), note.title(), ""))
           .toList();
     }
@@ -394,7 +394,7 @@ public record SidebarModel(List<SidebarItem> sections) {
             new SidebarItem(
                 new Directory(path), name, "", false, tree(path, directories.get(name))));
       }
-      for (FileSnapshot file : orders.files().files(here, FileSnapshot::path, disk.changed())) {
+      for (FileSnapshot file : orders.files().files(here, FileSnapshot::path, disk)) {
         items.add(
             new SidebarItem(
                 new OrgFile(file.path(), file.writable().isPresent()), name(file.path()), ""));

@@ -174,6 +174,32 @@ class StateFileTest {
     assertEquals(ColumnWidths.NONE, open(NEVER).read().columns(), "no widths");
   }
 
+  @ParameterizedTest
+  @EnumSource
+  void eachOrderOfTheSidebarSurvivesARestart(SidebarOrder order) {
+    try (StateFile opened = open(NEVER)) {
+      WindowState state = opened.read();
+      opened.save(
+          new WindowState(
+              state.width(),
+              state.height(),
+              state.position(),
+              state.fullScreen(),
+              state.panes(),
+              state.sidebarGroups(),
+              state.shown(),
+              state.captured(),
+              state.closedEntries(),
+              state.systemEvents(),
+              new SidebarOrders(order, order),
+              state.entriesColumn(),
+              state.tags(),
+              state.strip(),
+              state.columns()));
+    }
+    assertEquals(new SidebarOrders(order, order), open(NEVER).read().sidebarOrders());
+  }
+
   private static WindowState showing(Shown shown) {
     return new WindowState(
         STATE.width(),

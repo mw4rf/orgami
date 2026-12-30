@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -64,7 +65,7 @@ class LoadTimeTest {
       start = System.nanoTime();
       SidebarModel.of(
           state,
-          FilesOnDisk.look(state, false),
+          FilesOnDisk.look(state, Set.of()),
           SidebarOrders.DEFAULT,
           Messages.load(Language.ENGLISH));
       print(name, "sidebar counted", start);
