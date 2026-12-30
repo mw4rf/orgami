@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -237,8 +238,52 @@ public final class NoteWriter {
   }
 
   /**
-   * The same for the week, the month or the year of a day. The placeholders are those of its first
-   * day, so that a period has one note.
+   * Returns the days that have a note, those of which {@link #daily} says where it is.
+   *
+   * @param last the last day that is looked at, with the first one
+   * @param roots the folders of the workspace, in the form of the paths of the index
+   */
+  public Set<LocalDate> days(
+      WorkspaceIndex index, List<Path> roots, LocalDate first, LocalDate last) {
+    NotePreferences.Daily daily = preferences.notes().daily();
+    Predicate<LocalDate> hasNote =
+        switch (daily.mode()) {
+          case OFF -> _ -> false;
+          case FILE_PER_DAY -> {
+            Files files = Files.of(daily);
+            yield day -> existing(index, roots, files, day).findFirst().isPresent();
+          }
+          case DATETREE -> {
+            List<OrgFile> trees = trees(index, roots, daily.datetreeFile());
+            yield day -> trees.stream().anyMatch(file -> CreateDay.find(file, day).isPresent());
+          }
+        };
+    return first.datesUntil(last.plusDays(1)).filter(hasNote).collect(Collectors.toSet());
+  }
+
+  private static Stream<Path> existing(
+      WorkspaceIndex index, List<Path> roots, Files files, LocalDate day) {
+    try {
+      return files.places(roots, day).stream().filter(file -> index.file(file).isPresent());
+    } catch (InvalidPathException e) {
+      return Stream.empty();
+    }
+  }
+
+  private static List<OrgFile> trees(WorkspaceIndex index, List<Path> roots, String name) {
+    try {
+      return roots.stream()
+          .flatMap(root -> index.file(root.resolve(name).normalize()).stream())
+          .map(file -> file.outline().file())
+          .toList();
+    } catch (InvalidPathException e) {
+      return List.of();
+    }
+  }
+
+  /**
+   * Does as {@link #daily} for the week, the month or the year of a day. The placeholders are those
+   * of its first day, so that a period has one note.
    *
    * @return nothing if the mode of this period is {@code off}
    * @throws IllegalArgumentException if there is no folder
@@ -286,14 +331,7 @@ public final class NoteWriter {
 
   private static List<Path> others(
       WorkspaceIndex index, List<Path> roots, Files files, LocalDate day) {
-    try {
-      return files.places(roots, day).stream()
-          .filter(file -> index.file(file).isPresent())
-          .skip(1)
-          .toList();
-    } catch (InvalidPathException e) {
-      return List.of();
-    }
+    return existing(index, roots, files, day).skip(1).toList();
   }
 
   /**

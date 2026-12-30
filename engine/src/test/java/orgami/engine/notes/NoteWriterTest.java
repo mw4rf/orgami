@@ -11,7 +11,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.index.FileIndex;
@@ -56,6 +58,51 @@ class NoteWriterTest {
     assertEquals(DRAWER + filled, text(template, "T"));
     assertEquals(filled, text(template + "notes.file_id = false", "T"));
     assertEquals("\n", text("notes = { new_note_template = [], file_id = false }", "T"));
+  }
+
+  private static Set<LocalDate> days(String preferences, Map<String, String> files) {
+    LocalDate first = LocalDate.of(2024, 1, 29);
+    LocalDate last = LocalDate.of(2024, 3, 10);
+    NoteWriter writer = writer(preferences);
+    WorkspaceIndex index = index(ROOT, files);
+    Set<LocalDate> found = writer.days(index, List.of(ROOT), first, last);
+    // What is marked is what opens.
+    assertEquals(
+        first
+            .datesUntil(last.plusDays(1))
+            .filter(day ->
+                writer
+                    .daily(index, List.of(ROOT), day)
+                    .filter(note ->
+                        note instanceof DailyNote.InFile || note instanceof DailyNote.AtHeading)
+                    .isPresent())
+            .collect(Collectors.toSet()),
+        found);
+    return found;
+  }
+
+  @Test
+  void theDaysThatHaveANote() {
+    Map<String, String> files =
+        Map.of(
+            "journal/2024-02-09.org",
+            "x\n",
+            "journal/20240210.org",
+            "x\n",
+            "journal/2024-03-11.org",
+            "after the last day\n",
+            "2024-02-12.org",
+            "in another folder\n",
+            "journal.org",
+            "* 2024\n** 2024-02 February\n*** 2024-02-14 Wednesday\n*** 2024-02-15 Thursday\n");
+    LocalDate day = LocalDate.of(2024, 2, 9);
+    assertEquals(Set.of(day), days("", files));
+    assertEquals(
+        Set.of(day, day.plusDays(1)),
+        days("notes.daily.also_named = [\"{yyyy}{MM}{dd}.org\"]", files));
+    assertEquals(Set.of(day.plusDays(5), day.plusDays(6)), days(TREE, files));
+    assertEquals(Set.of(), days("notes.daily.mode = \"off\"", files));
+    assertEquals(Set.of(), days(TREE, Map.of()));
   }
 
   @Test
