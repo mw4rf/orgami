@@ -19,6 +19,7 @@ import orgami.orgcore.inline.StatisticsCookie;
 import orgami.orgcore.inline.Target;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.Node;
 
 /**
  * The places of a workspace that hold the title of an entry or of a file without being a link to
@@ -29,8 +30,9 @@ import orgami.orgcore.text.Span;
  * TitleWords} tells what is alike. A place counts only where Org sees a link, once it is written
  * there: in titles, paragraphs, terms and cells, and so in no block of code or example, no
  * property, no planning line and no keyword line; nor in a link, a verbatim text or code, or any
- * other object that a link would break. What the entry holds, with its children, does not count,
- * nor does the file itself for a file.
+ * other object that a link would break, nor in what {@link UnreadPlaces} finds: formulas, code in a
+ * line, citations. What the entry holds, with its children, does not count, nor does the file
+ * itself for a file.
  *
  * <p>Every file is read: not for the thread of the interface. Files that do not have the words cost
  * one pass over their text.
@@ -139,8 +141,7 @@ public record Mentions(List<Mention> first, int total) {
           .document()
           .zerothSection()
           .filter(section -> has(section.span()))
-          .ifPresent(section ->
-              ObjectTexts.of(section).forEach(text -> add(Optional.empty(), text, false)));
+          .ifPresent(section -> addBody(Optional.empty(), section));
       for (EntryInfo entry : outline.entries()) {
         if (mentions.size() >= limit) {
           return;
@@ -149,14 +150,22 @@ public record Mentions(List<Mention> first, int total) {
           continue;
         }
         Optional<EntryInfo> holder = Optional.of(entry);
-        entry.entry().headline().title().ifPresent(title -> add(holder, title, true));
+        entry
+            .entry()
+            .headline()
+            .title()
+            .ifPresent(title -> add(holder, title, true, UnreadPlaces.ofTitle(source, title)));
         entry
             .entry()
             .section()
             .filter(section -> has(section.span()))
-            .ifPresent(
-                section -> ObjectTexts.of(section).forEach(text -> add(holder, text, false)));
+            .ifPresent(section -> addBody(holder, section));
       }
+    }
+
+    private void addBody(Optional<EntryInfo> holder, Node body) {
+      UnreadPlaces unread = UnreadPlaces.ofBody(source, body);
+      ObjectTexts.of(body).forEach(text -> add(holder, text, false, unread));
     }
 
     /** Returns the index of the first place that starts at an offset or after it. */
@@ -179,7 +188,7 @@ public record Mentions(List<Mention> first, int total) {
       return at < places.size() && places.get(at).start() < span.end();
     }
 
-    private void add(Optional<EntryInfo> holder, Span text, boolean title) {
+    private void add(Optional<EntryInfo> holder, Span text, boolean title, UnreadPlaces unread) {
       if (!has(text)) {
         return;
       }
@@ -192,11 +201,26 @@ public record Mentions(List<Mention> first, int total) {
         }
         if (place.start() >= end
             && place.end() <= text.end()
+            && unread.leave(place)
+            && !followsMark(place, text, unread)
             && objects.stream().allMatch(object -> leaves(object, place))) {
           mentions.add(new Mention(outline, holder, place, title ? text : lines(place)));
           end = place.end();
         }
       }
+    }
+
+    /**
+     * Returns whether the words follow, without a blank, what the brackets of a link would change:
+     * a backslash, which would open a formula, a dollar, which could end one there, a bracket,
+     * whose link could go on with them, or a call, which may have a header there.
+     */
+    private boolean followsMark(Span place, Span text, UnreadPlaces unread) {
+      if (place.start() == text.start()) {
+        return false;
+      }
+      return "\\$]".indexOf(source.charAt(place.start() - 1)) >= 0
+          || !unread.leave(new Span(place.start() - 1, place.end()));
     }
 
     /** Returns whether an object stays what it is if the words are made a link. */

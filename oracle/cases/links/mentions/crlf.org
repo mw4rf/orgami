@@ -1,0 +1,18 @@
+* plain
+a [[id:walk][walk]] b
+* dollars
+a $x [[id:walk][walk]]$
+* dollar before a line
+a $x [[id:walk][walk]]
+$ b
+* environment
+\begin{equation}
+a
+
+[[id:walk][walk]]
+\end{equation}
+* source
+a src_sh{a
+[[id:walk][walk]]} b
+* diary
+%%(diary-float t 4 2) [[id:walk][walk]]

@@ -1,0 +1,214 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: mentions
+profile: org-defaults
+file: crlf.org
+file: places.org
+file: target.org
+
+link: crlf.org 2:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: crlf.org 6:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 16:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 48:9 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 144:3 bracket fuzzy fn:1
+asks: create
+fails: No match for fuzzy expression: fn:1
+
+link: places.org 146:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 149:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 153:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 157:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 161:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 165:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 168:11 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 170:12 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 172:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 174:4 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 176:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 178:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 180:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 182:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 184:9 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 186:5 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 188:5 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 191:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 193:7 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 195:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 197:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 199:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 201:7 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 203:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 205:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 207:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 209:7 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 211:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 213:7 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 215:7 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 217:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 220:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 223:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 229:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 231:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 236:15 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 238:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 240:16 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 242:16 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 244:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 246:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 248:13 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 250:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 252:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 254:14 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 256:12 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 258:16 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 260:15 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 262:9 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 265:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 267:25 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 269:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 271:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 273:10 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 275:12 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 277:13 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 280:3 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 285:1 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 289:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 291:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 293:6 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 295:5 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 296:9 bracket id walk
+opens: target.org 1:1 headline Walk
+
+link: places.org 299:29 bracket id walk
+opens: target.org 1:1 headline Walk

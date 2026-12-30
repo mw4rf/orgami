@@ -3,9 +3,11 @@ package orgami.engine.links;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +30,7 @@ import orgami.engine.operations.Outcome;
 import orgami.engine.operations.Situation;
 import orgami.engine.preferences.Preferences;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 
 class MentionsTest {
   private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
@@ -333,6 +336,127 @@ class MentionsTest {
     assertTrue(MentionLink.writing(mentions.getFirst(), "[[*a|b][walk]]").isEmpty());
     assertTrue(MentionLink.writing(mentions.get(1), "[[id:x][walk]]").isEmpty());
     assertTrue(MentionLink.writing(mentions.get(2), "[[id:x][walk]]").isEmpty());
+  }
+
+  /** Org reads no link there: the oracle has every form of them ({@link MentionsDumpTest}). */
+  @Test
+  void aFormulaOrCodeInALineIsNoMention() {
+    assertEquals(
+        List.of("Walk"),
+        found(
+            "Walk",
+            """
+            a $x walk y$ b \\(x walk y\\) b
+            \\[ walk \\]
+            a src_sh{echo walk} b call_f(walk) b @@html:walk@@ b [cite:@key a walk] b
+
+            \\begin{equation}
+
+            walk
+            \\end{equation}
+            %%(diary-anniversary 1 1 2000) walk
+            Walk
+            * A $x walk$
+            """));
+  }
+
+  @Test
+  void theBracketsOfALinkMakeNoFormula() {
+    assertEquals(List.of(), found("(walk)", "a \\(walk) b\n"));
+    assertEquals(List.of(), found("walk", "a $x$walk b\n"));
+    WorkspaceIndex index = index(Map.of("a.org", "* Walk\n", "b.org", "a $5 walk b\n"));
+    Mention mention =
+        Mentions.of(index, entry(index, "a.org", "Walk"), 1, () -> false).first().getFirst();
+    assertTrue(MentionLink.writing(mention, "[[id:x][walk]]").isPresent());
+    assertTrue(MentionLink.writing(mention, "[[*a 5$][walk]]").isEmpty(), "the title ends it");
+  }
+
+  /** What a link would break, with no place for one inside. */
+  private static final List<String> UNREAD =
+      List.of(
+          "$x harbour walk y$",
+          "$$ harbour walk $$",
+          "\\(a harbour walk\\)",
+          "\\[ harbour\nwalk \\]",
+          "\\emph{harbour walk}",
+          "\n\\begin{align*}\nharbour walk\n\n- harbour walk\n\\end{align*}\n",
+          "src_sh[:x (harbour walk)]{echo {harbour walk}}",
+          "call_f[:x y](harbour walk, a=(1))[:z harbour walk]",
+          "@@html:<b>harbour walk</b>@@",
+          "[cite/t:see harbour walk @key harbour walk; @other]",
+          "\n%%(diary-float t 4 2) harbour walk\n");
+
+  /** Text around them, some of which looks like the start or the end of one. */
+  private static final List<String> AROUND =
+      List.of(
+          " ",
+          "\n",
+          "\n\n",
+          " harbour walk ",
+          " the harbour walk, ",
+          " *harbour walk* ",
+          " 5$ ",
+          " $ ",
+          " [x] ",
+          " (a) ",
+          " {b} ",
+          "\n* Entry\n",
+          "\n* Harbour walk ",
+          "\n- ",
+          "\n| a | ",
+          " =c= ",
+          " [[id:x][d]] ",
+          " @@ ",
+          " \\alpha ");
+
+  @Test
+  void noLinkIsEverWrittenInWhatOrgDoesNotReadAsText() {
+    int written = 0;
+    for (int seed = 0; seed < 1_500; seed++) {
+      Random random = new Random(seed);
+      StringBuilder text = new StringBuilder("harbour walk ");
+      List<Span> unread = new ArrayList<>();
+      for (int i = random.nextInt(10); i >= 0; i--) {
+        text.append(AROUND.get(random.nextInt(AROUND.size())));
+        if (random.nextBoolean()) {
+          String piece = UNREAD.get(random.nextInt(UNREAD.size()));
+          unread.add(new Span(text.length(), text.length() + piece.length()));
+          text.append(piece);
+        }
+      }
+      text.append("\n");
+      WorkspaceIndex index = index(Map.of("m.org", "* Harbour walk\n", "b.org", text.toString()));
+      EntryInfo target = entry(index, "m.org", "Harbour walk");
+      for (Mention mention : Mentions.of(index, target, ALL, () -> false).first()) {
+        Span words = mention.words();
+        String label = "seed " + seed + " at " + words.start();
+        assertTrue(
+            unread.stream()
+                .allMatch(span -> words.end() <= span.start() || span.end() <= words.start()),
+            label);
+        Optional<Operation> operation = MentionLink.writing(mention, "[[id:x][walk]]");
+        assertTrue(operation.isPresent(), label + ": " + text);
+        if (!mention.inTitle()) {
+          String after = applied(mention, "[[id:x][walk]]");
+          assertEquals(text.substring(0, words.start()), after.substring(0, words.start()), label);
+          assertTrue(after.endsWith(text.substring(words.end())), label);
+        }
+        written++;
+      }
+    }
+    assertTrue(written > 1_500, "too tame: " + written);
+  }
+
+  /** Marks that open something and nothing that ends it: a search for each must not start again. */
+  @Test
+  void aTextOfMarksIsReadInTheTimeOfItsLength() {
+    for (String mark :
+        List.of(
+            "$x ", "\\(", "\\[", "src_a{", "call_a[", "@@a:", "[cite:", "\\begin{a}", "\\a{b}")) {
+      String text = mark.repeat(200_000) + "\nwalk\n";
+      assertTimeoutPreemptively(
+          Duration.ofSeconds(20), () -> assertTrue(found("Walk", text).size() <= 1), mark);
+    }
   }
 
   /** Not a limit, but the numbers of the report of M10-T14. */

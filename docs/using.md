@@ -405,9 +405,10 @@ Without it, orgami uses the title, as Org does. The inspector lists the places t
 entry, or to the file.
 
 **Mentions.** Below them, it lists the places that name the entry or the file without a link: whole words,
-whatever their letter case, of at least three letters or digits. **Link** makes a link of the words. 20
-places are shown, and the count stops at 1,000. Where no link can be made, as in the log of an entry or in a
-file that cannot be written, orgami says why.
+whatever their letter case, of at least three letters or digits. Words in a formula, in code or in a citation
+are left out, as a link would break them. **Link** makes a link of the words. 20 places are shown, and the
+count stops at 1,000. Where no link can be made, as in the log of an entry or in a file that cannot be
+written, orgami says why.
 
 **View > Map of the Links** draws your files as points and the links between them as lines, with a list of the
 same files beside. Choose **All Files**, or the files at one, two or three links around the one that is

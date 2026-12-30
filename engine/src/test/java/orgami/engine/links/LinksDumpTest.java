@@ -112,7 +112,14 @@ class LinksDumpTest {
     List<String> places =
         followed(dump).stream().map(link -> link.file() + " " + link.place()).toList();
 
-    assertEquals(places, List.copyOf(links(dump, dump.index()).keySet()));
+    List<String> found = new ArrayList<>(links(dump, dump.index()).keySet());
+    if (dump.name().equals("mentions")) {
+      // orgami also sees those that are in formulas, in code and in the other places that its
+      // reader
+      // does not know. That of the mentions leaves them out: MentionsDumpTest.
+      assertTrue(found.retainAll(places));
+    }
+    assertEquals(places, found);
   }
 
   /** So that a change of the reader cannot make the comparison empty. */

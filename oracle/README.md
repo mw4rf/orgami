@@ -524,6 +524,7 @@ Each directory of `cases/links/` is a small workspace. Its dump, `<name>.links`,
 | `custom-ids` | `[[#name]]`: letter case, duplicates, several lines in one drawer |
 | `files` | `file:` paths, each form of search after `::`, line numbers, missing files |
 | `ids` | `id:` of an entry and of a file, duplicates, letter case, search after `::` |
+| `mentions` | where Org reads a link that takes the place of a word (`places.org`, one entry for each place): not in a LaTeX fragment or environment, source code or a call in a line, an export snippet, a citation, or an expression of the diary. A link that is not in the dump is not read. `MentionsDumpTest` takes the links away and looks for the words. |
 
 To add a case, write links in a file of a workspace, or a new directory with Org files; then run
 `./og oracle --update` and read the dump. What is below the directory `outside/` of a workspace is

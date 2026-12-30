@@ -51,7 +51,7 @@ public final class MentionLink {
    *
    * @param link as {@link LinkWriter} gives it, with {@link #description}
    * @return nothing if the words cannot be edited, or if Org would not read the link there, such as
-   *     one that has a bar in a table
+   *     one that has a bar in a table or words of a formula
    */
   public static Optional<Operation> writing(Mention mention, String link) {
     if (obstacle(mention).isPresent() || !isReadBack(mention, link)) {
@@ -110,7 +110,14 @@ public final class MentionLink {
     Span place = new Span(words.start(), words.start() + link.length());
     OrgFile changed =
         new OrgFile(file.path(), OrgParser.parse(after, file.settings().syntax()), file.settings());
-    return FoundLink.all(FileOutline.of(changed)).stream()
-        .anyMatch(found -> found.link().span().equals(place));
+    FileOutline outline = FileOutline.of(changed);
+    Optional<EntryInfo> entry =
+        mention.entry().isPresent() && index(mention) < outline.entries().size()
+            ? Optional.of(outline.entries().get(index(mention)))
+            : Optional.empty();
+    return FoundLink.all(outline).stream().anyMatch(found -> found.link().span().equals(place))
+        // The reader of orgami does not know them.
+        && UnreadPlaces.of(outline, entry)
+            .areThoseOf(UnreadPlaces.of(mention.file(), mention.entry()), words, place);
   }
 }
