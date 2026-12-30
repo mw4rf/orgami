@@ -145,6 +145,14 @@ The menu of a line opens with the pointer or with the key of the menu.
   "Open" or "Create", then links to the notes of its week, month and year. Adding asks for
   one line; a refusal brings the sheet back with its text.
 
+- As built (M10-T17 to M10-T21): a habit has its graph at the end of its row in the list of
+  today and in the agenda of a day; the graph goes when the list is too narrow, its words
+  stay. Stuck Projects is the fourth built-in view. A task that has to wait is pale in
+  lists, calendars and today's menu, and a screen reader hears "has to wait"; rows of an
+  outline are not dimmed. "Do Entries Below in Order, or Not" is in the Entry menu and the
+  palette. Filter Outline (`Cmd-Shift-L`) puts a query field above the outline of a file:
+  what is found stays with its ancestors, pale; Enter or Down goes to the first entry
+  found, Escape shows the whole outline again. The filter ends when another file opens.
 - As built (M10-T01, M10-T02): Show Note of the Day (`Cmd-6`, "Note" in the header) is a
   page with the note editor on the note of one day and the list of that day in a column
   beside it. Open Today's Note goes there and no longer creates the note: a day without one

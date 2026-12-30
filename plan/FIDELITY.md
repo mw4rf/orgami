@@ -59,6 +59,10 @@ Replace, insert or remove the keyword of the headline.
 - The `LOGGING` and `LOG_INTO_DRAWER` properties and `#+STARTUP: logdone`, `nologdone` are
   honoured.
 - The target state must be a keyword valid for the file (`#+TODO:` overrides preferences).
+- With `todo.enforce_dependencies` or `todo.enforce_checkbox_dependencies` (M10-T19), a
+  change to a done state is refused as `org-block-todo-from-children-or-siblings-or-parent`
+  and `org-block-todo-from-checkboxes` refuse it, `NOBLOCKING` included (oracle, tasks
+  family). Several entries are judged one by one on the files as they are.
 - Triggers F17 on the parent's statistics cookie.
 - When the entry has a repeater and the new state is done: F02 applies instead.
 - With required properties (M7-T03), the result is that of `org-set-property`, once for
@@ -661,6 +665,15 @@ blanks from a logbook line, move a carriage return of its line, or leave a prope
 not read back; a subtree with a carriage return inside a line that goes to another file; a
 moved headline that the file it goes to would read otherwise. To pin by oracle cases: same state with a stale cookie above, indentation of
 8 columns or more, keyword without a title, tab before the keyword.
+
+**Dependencies and projects (M10-T18, M10-T19).** Lead's decisions. `org-toggle-ordered-property`
+is F09 on `ORDERED`, without the tag of `org-track-ordered-property-with-tag`. Where an
+open child and an open box both stop a task, the entry is the reason given; in Emacs it
+depends on the order of the hooks. A commented entry that Emacs refuses loses its word
+`COMMENT` in Emacs; orgami changes nothing. `projects.next_text` is plain text and
+case-sensitive: a regular expression of Emacs is not one of Java, and a guess would be
+worse than a narrower rule. `"*"` in `projects.next_keywords` means the open keywords of
+the file of the project, where Org takes those of all agenda files together.
 
 ## Upkeep over a workspace (M10)
 

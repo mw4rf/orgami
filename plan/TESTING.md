@@ -81,6 +81,11 @@ Purpose: establish what Emacs writes, instead of guessing.
   `<name>.links` says where `org-open-at-point` goes from each link, and `demo.links` holds
   no text of the file. The harness opens no link of another type, starts no program,
   declines to create a heading and fails if a link changes a file.
+- Tasks family (M10-T18, M10-T19): `oracle/cases/tasks/` holds synthetic sources; the
+  dumps say, by line, which entries `org-agenda-list-stuck-projects` lists and which
+  entries Emacs refuses to finish, dims or hides under each setting.
+- The agenda family loads org-habit for `habits*.org` and dumps the colour of each day
+  of a graph (M10-T17).
 - `expected.org` files are committed. `./og check` compares the application's output with
   them and needs no Emacs. `./og oracle` regenerates them with Emacs and fails if anything
   changes; the lead runs it before closing any task that touches an operation.

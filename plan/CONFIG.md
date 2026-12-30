@@ -84,6 +84,17 @@ requires = []                       # properties asked for when entering this st
 - `todo.keyword.*.key`: the letter chooses the state while a menu of states is open. The
   keys of a file's own `#+TODO:` lines replace it.
 
+```toml
+[todo]
+enforce_dependencies = false            # org-enforce-todo-dependencies (M10-T19)
+enforce_checkbox_dependencies = false   # org-enforce-todo-checkbox-dependencies
+```
+
+With the first, a task cannot be finished while an entry below it is open, nor before the
+entries that come first where the entry above has the property `ORDERED`; with the second,
+while a box of its own text is open. `NOBLOCKING` exempts an entry. The refusal names the
+reason and writes nothing.
+
 ## 3. Tags and priorities
 
 Equivalent of `org-tag-alist`, `org-tag-persistent-alist`, `org-tags-exclude-from-inheritance`,
@@ -206,6 +217,7 @@ day_start_hour = 7
 day_end_hour = 20
 default_event_minutes = 60          # displayed length of a time without range
 log_mode = []                       # org-agenda-log-mode-items: "closed", "clock", "state"; [] = off
+dim_blocked = true                  # org-agenda-dim-blocked-tasks: true, false or "hide" (M10-T19)
 diary_date_style = "american"       # calendar-date-style: "american", "european" or "iso" (M10-T20)
 
   [[agenda.holiday]]                # none built in (DEC-026); exactly one of date, float, easter
@@ -220,6 +232,29 @@ diary_date_style = "american"       # calendar-date-style: "american", "european
   name = "Easter Monday"
   easter = 1                        # days after Easter Sunday, before it if negative
 ```
+
+```toml
+[agenda.habit]                      # org-habit (M10-T17)
+preceding_days = 21                 # org-habit-preceding-days
+following_days = 7                  # org-habit-following-days
+only_for_today = true               # org-habit-show-habits-only-for-today
+show_all_today = false              # org-habit-show-all-today
+
+[projects]                          # org-stuck-projects (M10-T18)
+match = "level:2 not todo:DONE"     # which entries are projects
+next_keywords = ["TODO", "NEXT", "NEXTACTION"]   # "*": any open keyword of the file
+next_tags = []                      # "*": any tag
+next_text = ""                      # plain text, not a regular expression
+```
+
+A project goes on while a heading in it, its own included, has one of the next keywords,
+one of the next tags, or the text; otherwise it is stuck. The built-in view Stuck Projects
+lists them. The query language has `level:N` (also `<`, `<=`, `>`, `>=`), `project`,
+`stuck` and `blocked`; these three words are reserved, and a text search for one of them
+takes quotes. `dim_blocked` applies only while one of the two `todo.enforce_` keys is on;
+`"hide"` leaves out the tasks that wait for an entry and keeps pale those that wait for a
+box, as Org does. The defaults of `[agenda.habit]` are those of org-habit, which Org does
+not load by default: an entry with `STYLE` `habit` is listed on today only.
 
 `diary_date_style` is the order of day, month and year in the arguments of the `diary-`
 forms that orgami reads (`ORG-FORMAT.md` §2); `org-anniversary` and `org-class` always have
@@ -532,6 +567,11 @@ behaviour is checked against the oracle.
 | `org-global-properties`, `org-use-property-inheritance` | `property` entries |
 | `org-deadline-warning-days`, `org-agenda-skip-*-if-done`, `org-agenda-start-on-weekday`, `org-agenda-span` | `agenda.*` |
 | `calendar-date-style` | `agenda.diary_date_style` |
+| `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies` | `todo.enforce_dependencies`, `todo.enforce_checkbox_dependencies` |
+| `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |
+| `org-stuck-projects` | `projects` |
+| `org-habit-preceding-days`, `org-habit-following-days`, `org-habit-show-habits-only-for-today`, `org-habit-show-all-today` | `agenda.habit.*` |
+| `org-track-ordered-property-with-tag` | none: `ORDERED` is a property only |
 | `calendar-holidays` | `agenda.holiday`, one by one; none of Emacs's lists is built in |
 | `org-agenda-custom-commands` | `view` |
 | `org-capture-templates` | `capture.template` |
@@ -557,6 +597,7 @@ told so by the documentation, not surprised by the files.
 | Planning word not in capitals | A date of a planning line whose word, or the first word of the line, is not in capitals: Emacs's agenda does not show it, its commands read it |
 | Priority not in capitals | A cookie such as `[#a]`: Emacs's agenda sorts the entry as if it had none |
 | Unknown preference key | Key not recognised by this version |
+| Habit not read | An entry with `STYLE` `habit` that org-habit refuses: no scheduled repeater, a repeater shorter than a day, a limit not longer than the repeater, a date computed by a diary expression. Emacs stops the whole agenda there; orgami lists the entry as a plain one (information only) |
 | Date not computed | A `%%(…)` line or a `<%%(…)>` timestamp whose expression is outside the closed list of `ORG-FORMAT.md` §2: Emacs shows it on some days, orgami on none (information only) |
 
 ```toml
