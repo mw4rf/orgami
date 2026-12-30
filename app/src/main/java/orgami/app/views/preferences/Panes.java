@@ -31,6 +31,7 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.RefilePreferences;
 import orgami.engine.preferences.SidebarPreferences;
 import orgami.engine.preferences.StartupPreferences;
+import orgami.engine.preferences.StripPreferences;
 import orgami.engine.preferences.TodoPreferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.ViewPreferences;
@@ -791,6 +792,9 @@ enum Panes {
             Field.choice(
                 "ui.theme", "theme", InterfacePreferences.Theme.values(), defaults.theme()),
             Field.choice(
+                    "ui.layout", "layout", InterfacePreferences.Layout.values(), defaults.layout())
+                .withHint(),
+            Field.choice(
                     "ui.language",
                     "language",
                     InterfacePreferences.Language.values(),
@@ -819,6 +823,12 @@ enum Panes {
                 "notes-layout",
                 SidebarPreferences.NotesLayout.values(),
                 defaults.sidebar().notes()),
+            Field.choice(
+                "ui.strip.side",
+                "strip-side",
+                StripPreferences.Side.values(),
+                defaults.strip().side()),
+            Field.flag("ui.strip.on_top", defaults.strip().onTop()),
             Field.choice(
                 "editor.keymap",
                 "keymap",

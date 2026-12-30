@@ -308,11 +308,13 @@ public final class Session implements AutoCloseable {
         ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString),
         ui.language(),
         ui.density(),
+        ui.layout(),
         ui.fontScale(),
         ui.menuBarItem(),
         ui.notifications(),
         ui.globalCaptureShortcut(),
-        ui.sidebar());
+        ui.sidebar(),
+        ui.strip());
   }
 
   /** Returns the calendar files, and the folders of them, that preferences name. */

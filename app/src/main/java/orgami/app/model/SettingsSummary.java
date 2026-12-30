@@ -195,6 +195,9 @@ public final class SettingsSummary {
             given("user_stylesheet", given.ui().userStylesheet(), STANDARD.ui().userStylesheet()),
             code("language", given.ui().language()),
             code("density", given.ui().density()),
+            code("layout", given.ui().layout()),
+            code("strip_side", given.ui().strip().side()),
+            flag("strip_on_top", given.ui().strip().onTop()),
             flag("menu_bar_item", given.ui().menuBarItem()),
             flag("notifications", given.ui().notifications()),
             given(

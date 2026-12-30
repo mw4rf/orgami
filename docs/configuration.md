@@ -427,6 +427,7 @@ Without a rule there are none.
 |---|---|---|
 | `ui.theme` | `"system"`, `"light"` or `"dark"`, `"system"` | The appearance |
 | `ui.language` | `"system"`, `"en"` or `"fr"`, `"system"` | The language of the interface, at the next start |
+| `ui.layout` | `"panes"`, `"focus"`, `"planner"` or `"strip"`, `"panes"` | How the window is arranged: three panes, one column, the day with the entries to plan beside it, or a narrow window at the edge of the screen. No command changes |
 | `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
 | `ui.user_stylesheet` | file, `""` | A style sheet of yours, read after that of orgami. A path without `/` or `~/` in front starts at the folder of `preferences.toml` |
@@ -435,6 +436,8 @@ Without a rule there are none.
 | `ui.global_capture_shortcut` | shortcut, `""` | A shortcut that opens the capture sheet from any application, such as `"Ctrl-Alt-Cmd-N"`: `Cmd` or `Ctrl` with a key, or a function key. On macOS only: elsewhere it is kept and not used |
 | `ui.sidebar.groups` | list among `"views"`, `"pinned"`, `"recent"`, `"files"`, `"notes"`, `"categories"` and `"tags"`, each at most once; `["views", "pinned", "recent", "files", "notes", "categories", "tags"]` | The groups of the sidebar, in this order. One that is left out is not shown |
 | `ui.sidebar.notes` | `"tree"` or `"flat"`, `"tree"` | The notes of the sidebar in their folders, or all in one list |
+| `ui.strip.side` | `"right"` or `"left"`, `"right"` | The edge of the screen where the narrow window is put |
+| `ui.strip.on_top` | true or false, `false` | Keep the narrow window above the others |
 | `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
 | `editor.inline_images` | `"file"`, `"always"` or `"never"`, `"file"` | Whether the note editor shows the images that a text links to when it opens. `"file"`: as the line `#+STARTUP:` of the file says, with `inlineimages` or `noinlineimages`; hidden without one |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |

@@ -872,12 +872,14 @@ final class PreferencesDecoder {
         in.textOrNone("user_stylesheet", defaults.userStylesheet(), TextRule.NOT_BLANK),
         in.word("language", defaults.language(), InterfacePreferences.Language.values()),
         in.word("density", defaults.density(), InterfacePreferences.Density.values()),
+        in.word("layout", defaults.layout(), InterfacePreferences.Layout.values()),
         in.positive("font_scale", defaults.fontScale()),
         in.flag("menu_bar_item", defaults.menuBarItem()),
         in.flag("notifications", defaults.notifications()),
         in.textOrNone(
             "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK),
-        sidebar(section(in, "sidebar")));
+        sidebar(section(in, "sidebar")),
+        strip(section(in, "strip")));
   }
 
   private static SidebarPreferences sidebar(TableReader in) {
@@ -894,6 +896,13 @@ final class PreferencesDecoder {
             : SidebarPreferences.DEFAULTS.groups(),
         in.word(
             "notes", SidebarPreferences.DEFAULTS.notes(), SidebarPreferences.NotesLayout.values()));
+  }
+
+  private static StripPreferences strip(TableReader in) {
+    StripPreferences defaults = StripPreferences.DEFAULTS;
+    return new StripPreferences(
+        in.word("side", defaults.side(), StripPreferences.Side.values()),
+        in.flag("on_top", defaults.onTop()));
   }
 
   private static EditorPreferences editor(TableReader in) {

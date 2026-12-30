@@ -1118,11 +1118,13 @@ class TimeGridViewTest {
         standard.userStylesheet(),
         standard.language(),
         InterfacePreferences.Density.COMPACT,
+        standard.layout(),
         standard.fontScale(),
         standard.menuBarItem(),
         standard.notifications(),
         standard.globalCaptureShortcut(),
-        standard.sidebar());
+        standard.sidebar(),
+        standard.strip());
   }
 
   private void save(

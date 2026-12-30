@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.Files;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
@@ -284,6 +285,7 @@ class PreferencesReaderTest {
                 Optional.of("~/my.css"),
                 InterfacePreferences.Language.FRENCH,
                 InterfacePreferences.Density.COMPACT,
+                InterfacePreferences.Layout.PLANNER,
                 2.0,
                 false,
                 false,
@@ -293,7 +295,8 @@ class PreferencesReaderTest {
                         SidebarPreferences.Group.NOTES,
                         SidebarPreferences.Group.VIEWS,
                         SidebarPreferences.Group.RECENT),
-                    SidebarPreferences.NotesLayout.FLAT)),
+                    SidebarPreferences.NotesLayout.FLAT),
+                new StripPreferences(StripPreferences.Side.LEFT, true)),
             new EditorPreferences(
                 EditorPreferences.Keymap.VIM, EditorPreferences.InlineImages.ALWAYS),
             new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
@@ -336,6 +339,32 @@ class PreferencesReaderTest {
         reader.read("startup.folded = 'overview'"), reader.read("startup.folded = 'fold'"));
     assertEquals(
         reader.read("startup.folded = 'showall'"), reader.read("startup.folded = 'nofold'"));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void eachLayoutHasItsWord(InterfacePreferences.Layout layout) {
+    PreferencesResult result = reader.read("[ui]\nlayout = \"" + layout.word() + "\"\n");
+
+    assertEquals(List.of(), result.problems());
+    assertEquals(layout, result.preferences().ui().layout());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void eachSideOfTheStripHasItsWord(StripPreferences.Side side) {
+    PreferencesResult result = reader.read("[ui.strip]\nside = \"" + side.word() + "\"\n");
+
+    assertEquals(List.of(), result.problems());
+    assertEquals(new StripPreferences(side, false), result.preferences().ui().strip());
+  }
+
+  @Test
+  void theWindowHasThreePanesUnlessTheFileSaysOtherwise() {
+    InterfacePreferences ui = reader.read("[ui]\ntheme = \"dark\"\n").preferences().ui();
+
+    assertEquals(InterfacePreferences.Layout.PANES, ui.layout());
+    assertEquals(new StripPreferences(StripPreferences.Side.RIGHT, false), ui.strip());
   }
 
   @Test

@@ -231,6 +231,7 @@ theme = "system"                    # "system" | "light" | "dark"
 user_stylesheet = ""                # optional CSS file loaded after the theme
 language = "system"                 # "system" | "fr" | "en"
 density = "comfortable"             # "comfortable" | "compact"
+layout = "panes"                    # "panes" | "focus" | "planner" | "strip"   (DEC-044)
 font_scale = 1.0
 menu_bar_item = true
 notifications = true                # reminders as notifications of the system too (DEC-033)
@@ -239,6 +240,10 @@ global_capture_shortcut = ""        # empty = none
 [ui.sidebar]
 groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
 notes = "tree"                      # "tree" | "flat"
+
+[ui.strip]
+side = "right"                      # "right" | "left": the edge of the screen
+on_top = false                      # keep the strip above the other windows
 
 [editor]
 keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)

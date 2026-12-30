@@ -36,6 +36,7 @@ import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
 import orgami.engine.preferences.InterfacePreferences.Language;
 import orgami.engine.preferences.SidebarPreferences;
+import orgami.engine.preferences.StripPreferences;
 
 @ExtendWith(HeadlessFx.class)
 class ThemeTest {
@@ -188,11 +189,13 @@ class ThemeTest {
               Optional.of(own.toString()),
               Language.SYSTEM,
               Density.COMPACT,
+              InterfacePreferences.Layout.PANES,
               2,
               true,
               true,
               Optional.empty(),
-              SidebarPreferences.DEFAULTS));
+              SidebarPreferences.DEFAULTS,
+              StripPreferences.DEFAULTS));
       scene.getRoot().applyCss();
     });
 
