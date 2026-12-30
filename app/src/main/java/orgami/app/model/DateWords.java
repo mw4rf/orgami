@@ -67,6 +67,11 @@ public final class DateWords {
         year(day));
   }
 
+  /** Returns the name of a month alone, as a title. */
+  public String monthName(LocalDate day) {
+    return capital(messages.text("month." + day.getMonthValue()));
+  }
+
   public String month(YearMonth month) {
     return capital(
         messages.text(

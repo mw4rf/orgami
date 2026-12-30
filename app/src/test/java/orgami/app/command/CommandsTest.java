@@ -62,6 +62,9 @@ class CommandsTest {
           CommandId.PROMOTE,
           CommandId.DEMOTE,
           CommandId.DELETE_ENTRY,
+          CommandId.OPEN_WEEKLY_NOTE,
+          CommandId.OPEN_MONTHLY_NOTE,
+          CommandId.OPEN_YEARLY_NOTE,
           CommandId.SHOW_THREE_DAYS,
           CommandId.SHOW_LAST_LIST,
           CommandId.TOGGLE_CLOSED_ENTRIES);

@@ -6,9 +6,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.When;
 import orgami.engine.preferences.LogMode;
+import orgami.engine.preferences.NotePeriod;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
@@ -27,6 +29,13 @@ final class Values {
     } catch (DateTimeException e) {
       throw new IllegalArgumentException(e);
     }
+  }
+
+  static NotePeriod period(String text) {
+    return Stream.of(NotePeriod.values())
+        .filter(period -> period.word().equals(text))
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("not a period"));
   }
 
   /** Reads {@code 2026-03-01T09:30}, or with a space. */

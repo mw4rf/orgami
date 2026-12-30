@@ -1,0 +1,9 @@
+* 2024
+** 2024-W08
+** 2024-02 February
+** 2024-W09
+** 2024-W10
+* Weeks
+:PROPERTIES:
+:WEEK_TREE: t
+:END:

@@ -50,7 +50,7 @@ class PhrasesTest {
           agenda.day_start_hour = 24    | agenda.day_start_hour~: attendu~: un nombre entier de 0 à 23~; trouvé~: 24
           tags.persistent = ["a b"]     | tags.persistent[0]~: attendu~: une étiquette~: lettres, chiffres, _, @, # ou %~; trouvé~: le texte "a b"
           agenda.day_end_hour = 7       | agenda.day_end_hour~: la journée finit à 7 h, et non après son début à 7 h
-          notes.new_note_template = ["{x}"] | notes.new_note_template[0]~: attendu~: un texte dont les seuls mots entre accolades sont {title}, {yyyy}, {MM}, {dd} ({{ et }} donnent des accolades)~; trouvé~: le texte "{x}"
+          notes.new_note_template = ["{x}"] | notes.new_note_template[0]~: attendu~: un texte dont les seuls mots entre accolades sont {title}, {yyyy}, {MM}, {dd}, {HH}, {mm}, {now}, {id} ({{ et }} donnent des accolades)~; trouvé~: le texte "{x}"
           strange = 1                   | strange~: clé inconnue, ignorée
           a = [/1,                       | trouvé~: la fin du fichier~; attendu~: ] ou une valeur. La liste ouverte à la ligne 1, colonne 5 n’est pas fermée
           a = 1 2                       | trouvé~: '2'~; attendu~: une nouvelle ligne ou la fin du fichier

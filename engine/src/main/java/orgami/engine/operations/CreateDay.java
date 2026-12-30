@@ -49,27 +49,16 @@ public record CreateDay(LocalDate day) implements Operation {
   @Override
   public Outcome plan(Situation situation) {
     Document document = situation.file().document();
-    PlanBuilder plan = new PlanBuilder(document);
     var format = situation.preferences().format();
     Optional<Refusal> obstacle = DateTree.obstacle(document, day, format, true);
     if (obstacle.isPresent()) {
+      PlanBuilder plan = new PlanBuilder(document);
       plan.refuse(obstacle.get(), 0);
       return plan.build();
     }
     DateTree tree =
         DateTree.find(
             document, HeadingLevels.of(document), Optional.empty(), day, format.dayNames());
-    if (tree.missing().isEmpty()) {
-      return new Outcome.NoChange();
-    }
-    HeadingPlace place =
-        new HeadingPlace(document.source(), tree.place(document), format.blankBeforeNewEntry());
-    tree.create(place, document);
-    place.write(
-        plan,
-        tree.missing().stream().map(DateTree.Heading::outline).toList(),
-        false,
-        situation.file().settings().syntax());
-    return plan.build();
+    return tree.plan(situation);
   }
 }

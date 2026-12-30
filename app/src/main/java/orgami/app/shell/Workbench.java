@@ -71,6 +71,7 @@ import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
+import orgami.app.views.PeriodNotes;
 import orgami.app.views.SearchPage;
 import orgami.app.views.WriterChanges;
 import orgami.app.views.preferences.PreferencesWindow;
@@ -302,7 +303,13 @@ public final class Workbench {
     this.notebook =
         new NotebookActions(
             window, session, background, messages, actions, links, ready, noteOpener());
-    this.dayNote = new DayNotePane(background, messages, notebook::openDay);
+    this.dayNote =
+        new DayNotePane(
+            background,
+            messages,
+            notebook::openDay,
+            notebook::addToDay,
+            new PeriodNotes(messages, notebook::openPeriod));
     RowIntent.Handler handler = this::handle;
     this.list = new ListPage(background, messages, handler);
     this.listPage = new VBox(dayNote, list.node());
@@ -318,7 +325,8 @@ public final class Workbench {
             () -> LocalDateTime.now(session.clock()),
             new WriterChanges(session.writer(), () -> state, messages),
             handler);
-    this.calendarNote = DayNotePane.inOneLine(background, messages, notebook::openDay);
+    this.calendarNote =
+        DayNotePane.inOneLine(background, messages, notebook::openDay, notebook::addToDay);
     this.calendarPage = new VBox(calendarNote, calendar.node());
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendar.node(), Priority.ALWAYS);

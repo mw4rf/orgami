@@ -153,6 +153,8 @@ location = "::* Old"
 roots = ["n"]
 new_note_template = []
 file_id = false
+file_name = "{yyyy}{slug}.org"
+slug_separator = "_"
 
 [notes.daily]
 mode = "datetree"
@@ -160,6 +162,33 @@ directory = "d"
 file_name = "{dd}.txt"
 template = ["x"]
 datetree_file = "days.txt"
+also_named = ["{MM}{dd}.org"]
+entry = "** {text}"
+entry_under = "first-heading"
+
+[notes.weekly]
+mode = "file"
+directory = "w"
+file_name = "{xxxx}{ww}.org"
+template = ["week {ww}"]
+datetree_file = "weeks.org"
+also_named = ["{yyyy}{MM}{dd}.org"]
+
+[notes.monthly]
+mode = "datetree"
+directory = "m"
+file_name = "{MM}.org"
+template = ["{now}"]
+datetree_file = "months.org"
+also_named = ["m{MM}.org"]
+
+[notes.yearly]
+mode = "file"
+directory = "y"
+file_name = "y{yyyy}.org"
+template = ["{id}"]
+datetree_file = "years.org"
+also_named = ["{yyyy}.txt"]
 
 [[reminder]]
 query = "tag:sun"

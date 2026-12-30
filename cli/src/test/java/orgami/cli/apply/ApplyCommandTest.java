@@ -265,6 +265,12 @@ class ApplyCommandTest {
     assertEquals("\n" + tree, files.read("new.org"));
 
     files.assertDryRun(2, "create-day", "a.org:1", "--date", "2024-02-29");
+
+    String[] week = {"create-period", "a.org", "--period", "weekly", "--date", "2024-12-30"};
+    files.assertDryRun(0, week);
+    assertEquals(0, files.runAndWrite(week), files.err);
+    assertEquals("* One\n" + tree + "* 2025\n** 2025-W01\n", files.read("a.org"));
+    files.assertDryRun(2, "create-period", "a.org", "--period", "daily", "--date", "2024-12-30");
   }
 
   @Test

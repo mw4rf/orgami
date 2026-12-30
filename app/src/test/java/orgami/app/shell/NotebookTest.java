@@ -429,6 +429,136 @@ class NotebookTest {
     assertFalse(NoteWindow.fx(() -> note.workbench.dayNote().isVisible()));
   }
 
+  // --- The notes of periods --------------------------------------------------
+
+  private static final String PERIODS =
+      "[notes.weekly]\nmode = \"file\"\n[notes.monthly]\nmode = \"file\"\n"
+          + "[notes.yearly]\nmode = \"file\"\n";
+
+  /** The clock of the tests says 2 December 2026. */
+  @Test
+  void theNoteOfThisWeekIsMadeAfterTheQuestion() {
+    open("* One\n", PERIODS);
+    note.run(CommandId.OPEN_WEEKLY_NOTE);
+    awaitQuestion("journal");
+    assertFalse(Files.exists(path("journal")), "not before the answer");
+    note.press("notes.folder.yes");
+    Path file = path("journal/2026-W49.org");
+    awaitEdited(file);
+    assertEquals(ID + "#+title: 2026-W49\n", files.read(file));
+    note.press("note-editor.close");
+    HeadlessFx.waitUntil(
+        "sidebar", () -> notes().stream().map(Row::label).toList().equals(List.of("2026-W49")));
+  }
+
+  @Test
+  void withoutNotesOfPeriodsTheirCommandsSayWhy() {
+    open("* One\n", "[notes.monthly]\nmode = \"file\"\n");
+    assertFalse(note.isEnabled(CommandId.OPEN_WEEKLY_NOTE));
+    assertFalse(note.isEnabled(CommandId.OPEN_YEARLY_NOTE));
+    assertTrue(note.isEnabled(CommandId.OPEN_MONTHLY_NOTE));
+    note.run(CommandId.GO_TODAY);
+    HeadlessFx.waitUntil("links", () -> links().equals(List.of("December")));
+  }
+
+  @Test
+  void aDryRunMakesNoNoteOfAPeriod() throws IOException {
+    Files.createDirectories(path("journal"));
+    open("* One\n", PERIODS + "[safety]\ndry_run = true\n");
+    note.run(CommandId.OPEN_YEARLY_NOTE);
+    note.awaitSaid("write.dry-run.title");
+    try (Stream<Path> made = Files.list(path("journal"))) {
+      assertEquals(0, made.count());
+    }
+    assertEquals(Optional.empty(), NoteWindow.fx(() -> note.editor().passage()));
+  }
+
+  private List<String> links() {
+    return NoteWindow.fx(() ->
+        note.workbench.dayNote().links().stream()
+            .filter(NoteWindow::isInSight)
+            .map(link -> link.getText())
+            .toList());
+  }
+
+  @ParameterizedTest
+  @EnumSource(Messages.Language.class)
+  void aDayHasLinksToItsWeekItsMonthAndItsYear(Messages.Language language) {
+    boolean english = language == Messages.Language.ENGLISH;
+    files.write("journal/2026.org", "#+title: 2026\n");
+    open("* One\n", PERIODS + "[notes.daily]\nmode = \"off\"\n", language);
+    note.run(CommandId.GO_TODAY);
+    List<String> expected =
+        english
+            ? List.of("Week 49", "December", "2026")
+            : List.of("Semaine 49", "D\u00E9cembre", "2026");
+    HeadlessFx.waitUntil("links", () -> links().equals(expected));
+    assertFalse(NoteWindow.fx(() -> NoteWindow.isInSight(note.workbench.dayNote().open())));
+    assertEquals(
+        note.messages.text("notes.period.open", "2026"),
+        NoteWindow.fx(() -> note.workbench.dayNote().links().get(2).getAccessibleText()));
+    HeadlessFx.awaitLayout(note.scene);
+    Snapshots.save("notes-periods-" + language.name().toLowerCase(Locale.ROOT), note.scene);
+
+    HeadlessFx.run(() -> note.workbench.dayNote().links().get(1).fire());
+    awaitEdited(path("journal/2026-12.org"));
+    assertEquals(ID + "#+title: 2026-12\n", files.read(path("journal/2026-12.org")));
+  }
+
+  // --- A line for a day ------------------------------------------------------
+
+  private void add(String text) {
+    NewNoteSheet sheet = sheet(".note-sheet", NewNoteSheet.class);
+    HeadlessFx.run(() -> sheet.title().setText(text));
+    note.press("notes.add.create");
+  }
+
+  private void awaitText(Path file, String expected) {
+    HeadlessFx.waitUntil("text", () -> Files.exists(file) && files.read(file).equals(expected));
+  }
+
+  @Test
+  void aLineIsAddedToTheNoteOfTodayWhichIsMadeFirst() {
+    open("* One\n", "[ids]\nensure = \"never\"\n");
+    note.run(CommandId.ADD_TO_DAILY_NOTE);
+    add("Saw a heron");
+    awaitQuestion("journal");
+    note.press("notes.folder.yes");
+    Path file = path("journal/" + today() + ".org");
+    String text = ID + "#+title: " + today() + "\n* 09:30 Saw a heron\n";
+    awaitText(file, text);
+    note.awaitSaid("capture.done", "journal/" + today() + ".org");
+
+    note.run(CommandId.GO_TODAY);
+    note.press("notes.day.add");
+    add("Fed the hens");
+    awaitText(file, text + "* 09:30 Fed the hens\n");
+  }
+
+  @Test
+  void aLineThatIsNotAddedIsStillThere() {
+    open("* One\n", "[notes.daily]\nentry_under = \"first-heading\"\n");
+    files.write("journal/" + today() + ".org", "No heading\n");
+    files.refresh(note.session, path("journal/" + today() + ".org"));
+    note.run(CommandId.ADD_TO_DAILY_NOTE);
+    add("Saw a heron");
+    HeadlessFx.waitUntil("told", () -> !note.banners().isEmpty());
+    NewNoteSheet again = sheet(".note-sheet", NewNoteSheet.class);
+    assertEquals("Saw a heron", NoteWindow.fx(() -> again.title().getText()));
+    assertEquals("No heading\n", files.read(path("journal/" + today() + ".org")));
+  }
+
+  @Test
+  void aSecondFileForADayIsTold() {
+    files.write("journal/2026-12-02.org", "One\n");
+    files.write("journal/20261202.org", "Two\n");
+    open("* One\n", "[notes.daily]\nalso_named = [\"{yyyy}{MM}{dd}.org\"]\n");
+    note.run(CommandId.OPEN_DAILY_NOTE);
+    awaitEdited(path("journal/2026-12-02.org"));
+    note.awaitSaid("notes.others", "journal/2026-12-02.org", "journal/20261202.org");
+    assertEquals("Two\n", files.read(path("journal/20261202.org")));
+  }
+
   // --- The sidebar -----------------------------------------------------------
 
   private List<Row> notes() {

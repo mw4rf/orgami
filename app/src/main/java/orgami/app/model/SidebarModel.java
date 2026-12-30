@@ -156,9 +156,7 @@ public record SidebarModel(List<SidebarItem> sections) {
     private List<SidebarItem> notes() {
       WorkspaceContent content = state.content();
       return Notes.list(
-              content.index(),
-              Notes.folders(content.roots(), state.preferences().notes()),
-              content::isArchive)
+              content.index(), content.roots(), state.preferences().notes(), content::isArchive)
           .stream()
           .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), note.title(), ""))
           .toList();

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
 
@@ -64,8 +65,39 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
   static final TextRule TIME_OF_DAY = matching(Kind.TIME_OF_DAY, "([01][0-9]|2[0-3]):[0-5][0-9]");
 
   static final TextRule NOTE_LINE = placeholders(Placeholders.OF_NOTES, text -> true);
-  static final TextRule DAY_LINE = placeholders(Placeholders.OF_DAYS, text -> true);
+  static final TextRule DAY_LINE = placeholders(Placeholders.OF_DAY_LINES, text -> true);
+  static final TextRule WEEK_LINE = placeholders(Placeholders.OF_WEEK_LINES, text -> true);
   static final TextRule DAY_FILE = placeholders(Placeholders.OF_DAYS, text -> !text.isBlank());
+
+  /** The number of a week alone, or with the year of its Monday, can be that of two weeks. */
+  static final TextRule WEEK_FILE =
+      placeholders(
+              Placeholders.OF_WEEKS,
+              text ->
+                  !text.isBlank()
+                      && (Placeholders.in(text).noneMatch("ww"::equals)
+                          || Placeholders.in(text).anyMatch("xxxx"::equals)))
+          .saying(Kind.WITH_WORD_WHEREVER, "{xxxx}", "{ww}");
+
+  static final TextRule NOTE_FILE =
+      placeholders(
+              Placeholders.OF_NOTE_FILES,
+              text -> !text.isBlank() && text.indexOf('/') < 0 && text.indexOf('\\') < 0)
+          .saying(Kind.WITHOUT_FOLDER);
+
+  /** A heading of one line; its level is that of its place. */
+  static final TextRule NOTE_ENTRY =
+      placeholders(
+              Placeholders.OF_ENTRIES,
+              text -> text.matches("\\*+ .*") && Placeholders.in(text).anyMatch("text"::equals))
+          .saying(Kind.HEADING_WITH_WORD, "{text}");
+
+  /** Says more of what is expected: the phrase so far, then the arguments. */
+  private TextRule saying(Kind kind, Object... arguments) {
+    return new TextRule(
+        new Phrase(kind, Stream.concat(Stream.of(expected), Stream.of(arguments)).toList()),
+        accepts);
+  }
 
   private static TextRule placeholders(List<String> names, Predicate<String> others) {
     return new TextRule(

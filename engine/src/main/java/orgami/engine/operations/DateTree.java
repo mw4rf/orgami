@@ -2,6 +2,7 @@ package orgami.engine.operations;
 
 import java.time.LocalDate;
 import java.time.format.TextStyle;
+import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +10,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import orgami.engine.preferences.FormatPreferences;
+import orgami.engine.preferences.NotePeriod;
 import orgami.orgcore.edit.BodyOutline;
 import orgami.orgcore.edit.EntryOutline;
 import orgami.orgcore.text.SourceText;
@@ -103,13 +105,38 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
       Optional<Integer> base,
       LocalDate day,
       Locale language) {
+    return find(document, levels, base.orElseGet(() -> holder(document)), steps(day, language));
+  }
+
+  /** Finds the heading of a week, a month or a year, which has only its year above it. */
+  static DateTree find(
+      Document document, HeadingLevels levels, NotePeriod period, LocalDate day, Locale language) {
+    List<Step> steps = steps(day, language);
+    return switch (period) {
+      case WEEK -> find(document, levels, -1, week(day));
+      case MONTH -> find(document, levels, holder(document), steps.subList(0, 2));
+      case YEAR -> find(document, levels, -1, steps.subList(0, 1));
+    };
+  }
+
+  private static List<Step> week(LocalDate day) {
+    int year = day.get(IsoFields.WEEK_BASED_YEAR);
+    int number = day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    String week = String.format(Locale.ROOT, "%04d-W%02d", year, number);
+    return List.of(year(year), new Step(week, week, Pattern.compile("([12][0-9]{3}-W[0-5][0-9])")));
+  }
+
+  /**
+   * @param holder the heading that the tree is under; -1 for the top level
+   */
+  private static DateTree find(
+      Document document, HeadingLevels levels, int holder, List<Step> steps) {
     SourceText source = document.source();
     List<Entry> entries = document.allEntries();
-    int above = base.orElseGet(() -> holder(document));
+    int above = holder;
     int start = above < 0 ? 0 : above + 1;
     int end = above < 0 ? entries.size() : OutlinePaths.subtreeEnd(entries, above);
     int level = above < 0 ? 1 : levels.below(entries.get(above).level());
-    List<Step> steps = steps(day, language);
     for (int i = 0; i < steps.size(); i++) {
       Step step = steps.get(i);
       int stars = levels.stars(level + i);
@@ -141,7 +168,7 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
   private static List<Step> steps(LocalDate day, Locale language) {
     List<String> titles = titles(day, language);
     return List.of(
-        new Step(titles.get(0), titles.get(0), Pattern.compile("([12][0-9]{3})")),
+        year(day.getYear()),
         new Step(
             number(titles.get(1)),
             titles.get(1),
@@ -150,6 +177,11 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
             number(titles.get(2)),
             titles.get(2),
             Pattern.compile("([12][0-9]{3}-[01][0-9]-[0123][0-9]) [\\p{L}\\p{M}\\p{N}]")));
+  }
+
+  private static Step year(int number) {
+    String year = String.format(Locale.ROOT, "%04d", number);
+    return new Step(year, year, Pattern.compile("([12][0-9]{3})"));
   }
 
   private static String number(String title) {
@@ -180,6 +212,27 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
       }
     }
     return -1;
+  }
+
+  /** Writes what is missing, in the file that the tree was found in. */
+  Outcome plan(Situation situation) {
+    if (missing.isEmpty()) {
+      return new Outcome.NoChange();
+    }
+    Document document = situation.file().document();
+    PlanBuilder plan = new PlanBuilder(document);
+    HeadingPlace place =
+        new HeadingPlace(
+            document.source(),
+            place(document),
+            situation.preferences().format().blankBeforeNewEntry());
+    create(place, document);
+    place.write(
+        plan,
+        missing.stream().map(Heading::outline).toList(),
+        false,
+        situation.file().settings().syntax());
+    return plan.build();
   }
 
   /** Creates what is missing at a place that {@link #place} gave. */

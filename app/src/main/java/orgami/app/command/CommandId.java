@@ -66,6 +66,10 @@ public enum CommandId {
   LINK_TO_NOTE(""),
   NEW_NOTE(""),
   OPEN_DAILY_NOTE(""),
+  ADD_TO_DAILY_NOTE(""),
+  OPEN_WEEKLY_NOTE(""),
+  OPEN_MONTHLY_NOTE(""),
+  OPEN_YEARLY_NOTE(""),
   INSERT_PROPERTIES(""),
   INSERT_ROW(""),
   DELETE_ROW(""),
@@ -142,7 +146,7 @@ public enum CommandId {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
-      case LINK_TO_NOTE, NEW_NOTE, OPEN_DAILY_NOTE -> true;
+      case LINK_TO_NOTE, NEW_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
       default -> false;
     };
   }

@@ -148,6 +148,71 @@ see its effect. These are the cases that you may meet.
   link is never run.
 - The key map `"emacs"` has the most used keys only: see [Keyboard](keyboard.md#emacs).
 
+## Notes that Emacs makes too
+
+orgami can open, show and add to the notes that org-roam and org-journal make, and make new ones of the
+same form. Put one of these blocks in `preferences.toml`, with your own folder, relative to a folder that
+is open. orgami recognises the day of a note by the name of its file, never by its text.
+
+A new file has exactly the lines of its `template`. `{id}` is a new identifier and `{now}` the time, as
+Org writes it. A template that has an `:ID:` gets no second one.
+
+### With org-roam dailies
+
+One file for each day, with a property drawer first. Each line that you add is a heading at the end.
+
+```toml
+[notes.daily]
+mode = "file-per-day"
+directory = "daily"
+file_name = "{yyyy}-{MM}-{dd}.org"
+template = [
+  ":PROPERTIES:",
+  ":ID:       {id}",
+  ":CREATED:  {now}",
+  ":END:",
+  "#+title: {yyyy}-{MM}-{dd}",
+  "#+filetags: :journal:",
+]
+entry = "* {HH}:{mm} {text}"
+entry_under = "file"
+```
+
+### With org-journal
+
+One file for each day, which starts with a heading for the date. Each line that you add goes under it.
+
+```toml
+[notes.daily]
+mode = "file-per-day"
+directory = "journal"
+file_name = "{yyyy}{MM}{dd}.org"
+template = ["* {dd}/{MM}/{yyyy}", ":PROPERTIES:", ":ID:       {id}", ":END:"]
+entry = "* {HH}:{mm} {text}"
+entry_under = "first-heading"
+```
+
+If your folder has files of both kinds, name the other kind in `also_named`, here
+`also_named = ["{yyyy}-{MM}-{dd}.org"]`. When a day has two files, orgami shows the one of `file_name`
+and tells you about the other. It never merges or renames them.
+
+### With org-roam notes
+
+The name of a new note has its time and its title, and the note has the head that org-roam gives it.
+
+```toml
+[notes]
+roots = ["notes"]
+file_name = "{yyyy}{MM}{dd}{HH}{mm}{ss}-{slug}.org"
+slug_separator = "_"
+new_note_template = [":PROPERTIES:", ":ID:       {id}", ":END:", "#+title: {title}"]
+```
+
+The slug is the title in lower case, without the accents of Latin letters, with one separator between the
+words. org-roam also removes marks from the letters of other alphabets; orgami keeps those. orgami cuts a
+slug that is longer than 100 bytes, and calls it `note` if the title has no letter and no digit. All the
+new notes have one template: orgami does not have org-roam's several kinds of notes.
+
 ## Not in this version yet
 
 - `ids.ensure = "file"`, which is meant to do what a `before-save-hook` with `org-id-get-create`

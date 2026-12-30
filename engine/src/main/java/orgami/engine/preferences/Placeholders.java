@@ -1,27 +1,46 @@
 package orgami.engine.preferences;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.IsoFields;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * The words in braces that a text of the preferences may have: {@code {yyyy}}, {@code {MM}} and
- * {@code {dd}} for a day, {@code {title}} for a title. Two braces stand for one; one that is not
- * part of a word in braces stays as it is.
+ * The words in braces that a text of the preferences may have, such as {@code {yyyy}}. Two braces
+ * stand for one; one that is not part of a word in braces stays as it is. {@link #ofDay} and {@link
+ * #ofTime} say what the words for a day and for a time are; {@code {title}}, {@code {slug}}, {@code
+ * {id}}, {@code {now}} and {@code {text}} are given by whoever fills the text.
  */
 public final class Placeholders {
-  /** Those of the name and the template of a daily note, which has no title of its own. */
+  /** Those of the name of a file for a day, a month or a year. */
   static final List<String> OF_DAYS = List.of("yyyy", "MM", "dd");
 
-  static final List<String> OF_NOTES = List.of("title", "yyyy", "MM", "dd");
+  static final List<String> OF_WEEKS = and(OF_DAYS, "xxxx", "ww");
+
+  /** Those of the first lines of a file for a day, a month or a year. */
+  static final List<String> OF_DAY_LINES = and(OF_DAYS, "HH", "mm", "now", "id");
+
+  static final List<String> OF_WEEK_LINES = and(OF_WEEKS, "HH", "mm", "now", "id");
+  static final List<String> OF_ENTRIES =
+      and(List.of("text"), "yyyy", "MM", "dd", "HH", "mm", "now");
+  static final List<String> OF_NOTES =
+      and(List.of("title"), "yyyy", "MM", "dd", "HH", "mm", "now", "id");
+  static final List<String> OF_NOTE_FILES = List.of("slug", "yyyy", "MM", "dd", "HH", "mm", "ss");
 
   private static final Pattern PART = Pattern.compile("\\{\\{|\\}\\}|\\{([A-Za-z]+)\\}");
 
   private Placeholders() {}
+
+  private static List<String> and(List<String> words, String... more) {
+    return Stream.concat(words.stream(), Stream.of(more)).toList();
+  }
 
   /** Returns the words in braces of a text. */
   static Stream<String> in(String text) {
@@ -32,25 +51,58 @@ public final class Placeholders {
    * Fills a text of preferences that were read without error. What is put in is not looked at
    * again.
    *
-   * @param title nothing for a daily note
+   * @param words returns what stands for a word, each time that the text has it
    * @throws IllegalArgumentException if the text has another placeholder
    */
-  public static String fill(String text, LocalDate day, Optional<String> title) {
+  public static String fill(String text, UnaryOperator<String> words) {
     return PART.matcher(text)
         .replaceAll(part ->
             Matcher.quoteReplacement(
                 switch (part.group()) {
                   case "{{" -> "{";
                   case "}}" -> "}";
-                  case "{yyyy}" -> String.format(Locale.ROOT, "%04d", day.getYear());
-                  case "{MM}" -> String.format(Locale.ROOT, "%02d", day.getMonthValue());
-                  case "{dd}" -> String.format(Locale.ROOT, "%02d", day.getDayOfMonth());
-                  case "{title}" -> title.orElseThrow(Placeholders::unknown);
-                  default -> throw unknown();
+                  default -> words.apply(part.group(1));
                 }));
   }
 
-  private static IllegalArgumentException unknown() {
-    return new IllegalArgumentException("a placeholder that the preferences do not accept");
+  /**
+   * Returns what a word stands for on a day: {@code yyyy}, {@code MM} and {@code dd}, and for its
+   * week of ISO 8601 {@code ww} and {@code xxxx}, the year that this week belongs to.
+   */
+  public static String ofDay(String word, LocalDate day) {
+    return switch (word) {
+      case "yyyy" -> digits(4, day.getYear());
+      case "MM" -> digits(2, day.getMonthValue());
+      case "dd" -> digits(2, day.getDayOfMonth());
+      case "xxxx" -> digits(4, day.get(IsoFields.WEEK_BASED_YEAR));
+      case "ww" -> digits(2, day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+      default ->
+          throw new IllegalArgumentException("a placeholder that the preferences do not accept");
+    };
+  }
+
+  /** The same with {@code HH}, {@code mm} and {@code ss} for the time of day. */
+  public static String ofTime(String word, LocalDate day, LocalDateTime now) {
+    return switch (word) {
+      case "HH" -> digits(2, now.getHour());
+      case "mm" -> digits(2, now.getMinute());
+      case "ss" -> digits(2, now.getSecond());
+      default -> ofDay(word, day);
+    };
+  }
+
+  private static String digits(int length, int number) {
+    return String.format(Locale.ROOT, "%0" + length + "d", number);
+  }
+
+  /** Returns a pattern for what {@link #fill} makes of a text, whatever the day. */
+  public static Pattern pattern(String text) {
+    String[] parts = fill(text, word -> "\0" + word + "\0").split("\0", -1);
+    // Every second part is a word.
+    return Pattern.compile(
+        IntStream.range(0, parts.length)
+            .mapToObj(
+                i -> i % 2 == 0 ? Pattern.quote(parts[i]) : "[0-9]{" + parts[i].length() + "}")
+            .collect(Collectors.joining()));
   }
 }

@@ -22,6 +22,7 @@ import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.LogRecordKind;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
@@ -573,12 +574,41 @@ enum Panes {
             Field.lines("notes.roots", defaults.roots()).withHint(),
             Field.lines("notes.new_note_template", defaults.newNoteTemplate()),
             Field.flag("notes.file_id", defaults.fileId()),
+            Field.text("notes.file_name", defaults.fileName()),
+            Field.choice(
+                "notes.slug_separator",
+                "slug_separator",
+                NotePreferences.SlugSeparator.values(),
+                defaults.slugSeparator()),
             Field.choice(
                 "notes.daily.mode", "daily", NotePreferences.DailyMode.values(), daily.mode()),
             Field.text("notes.daily.directory", daily.directory()),
             Field.text("notes.daily.file_name", daily.fileName()),
             Field.lines("notes.daily.template", daily.template()),
-            Field.text("notes.daily.datetree_file", daily.datetreeFile())));
+            Field.text("notes.daily.datetree_file", daily.datetreeFile()),
+            Field.lines("notes.daily.also_named", daily.alsoNamed()).withHint(),
+            Field.text("notes.daily.entry", daily.entry()),
+            Field.choice(
+                "notes.daily.entry_under",
+                "entry_under",
+                NotePreferences.EntryUnder.values(),
+                daily.entryUnder())),
+        periodic(context, NotePeriod.WEEK),
+        periodic(context, NotePeriod.MONTH),
+        periodic(context, NotePeriod.YEAR));
+  }
+
+  private static Section periodic(Context context, NotePeriod period) {
+    NotePreferences.Periodic defaults = NONE.notes().of(period);
+    String path = "notes." + period.word() + ".";
+    return Form.of(
+        context,
+        Field.choice(path + "mode", "period", NotePreferences.PeriodMode.values(), defaults.mode()),
+        Field.text(path + "directory", defaults.directory()),
+        Field.text(path + "file_name", defaults.fileName()),
+        Field.lines(path + "template", defaults.template()),
+        Field.text(path + "datetree_file", defaults.datetreeFile()),
+        Field.lines(path + "also_named", defaults.alsoNamed()));
   }
 
   private static List<Section> sync(Context context) {

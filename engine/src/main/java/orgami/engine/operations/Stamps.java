@@ -14,20 +14,20 @@ import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.timestamp.Repeater;
 
 /** Writes timestamps with the day names of the preferences. */
-final class Stamps {
+public final class Stamps {
   private final Locale language;
 
-  Stamps(FormatPreferences format) {
+  public Stamps(FormatPreferences format) {
     this.language = format.dayNames();
   }
 
   /** Returns whether the Java runtime knows the day names. */
-  boolean canWriteDayNames() {
+  public boolean canWriteDayNames() {
     return FormatPreferences.hasDayNames(language);
   }
 
   /** Returns a moment as Org records it: {@code [2024-02-29 Thu 14:05]}. */
-  DateStamp inactive(LocalDateTime time) {
+  public DateStamp inactive(LocalDateTime time) {
     return stamp(
         false,
         time.toLocalDate(),

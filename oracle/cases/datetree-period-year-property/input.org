@@ -1,0 +1,5 @@
+* Tree
+:PROPERTIES:
+:DATE_TREE: t
+:END:
+** 2023

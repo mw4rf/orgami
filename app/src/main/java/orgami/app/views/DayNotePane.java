@@ -7,8 +7,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -17,11 +22,14 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
+import orgami.app.theme.Icon;
+import orgami.app.views.PeriodNotes.PeriodNote;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.notes.DailyNote;
 import orgami.engine.notes.NoteWriter;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -29,9 +37,10 @@ import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * The note of a day, for a view of this day: its first lines, and a button that opens it or creates
- * it. It is not there if the preferences want no daily notes. It stands alone: whoever has it calls
- * {@link #show} with the day and each state of the session. Used on the JavaFX Application Thread.
+ * The note of a day, for a view of this day: its first lines, a button that opens it or creates it
+ * and one that adds a line to it; then links to the notes of its week, its month and its year. What
+ * the preferences do not want is not there. It stands alone: whoever has it calls {@link #show}
+ * with the day and each state of the session. Used on the JavaFX Application Thread.
  */
 public final class DayNotePane extends HBox {
   private static final Log LOG = Log.of(DayNotePane.class);
@@ -43,26 +52,43 @@ public final class DayNotePane extends HBox {
   private final Label text = new Label();
   private final Button open = new Button();
   private final boolean inOneLine;
+  private final Button add = new Button();
+  private final FlowPane links = new FlowPane();
+  private final Optional<PeriodNotes> periods;
   private Optional<LocalDate> day = Optional.empty();
 
   /**
    * @param open opens the note of a day, and creates it first if there is none
+   * @param add asks for a line to add to the note of a day
+   * @param periods the notes that the links lead to
    */
-  public DayNotePane(Background background, Messages messages, Consumer<LocalDate> open) {
-    this(background, messages, open, false);
+  public DayNotePane(
+      Background background,
+      Messages messages,
+      Consumer<LocalDate> open,
+      Consumer<LocalDate> add,
+      PeriodNotes periods) {
+    this(background, messages, open, add, Optional.of(periods));
   }
 
   /**
    * Makes one that is always one line high, whatever is in the note, and that names its day: for a
-   * view of several days, which must stay in its place while the user goes from day to day.
+   * view of several days, which must stay in its place while the user goes from day to day. It has
+   * no links to other notes.
    */
   public static DayNotePane inOneLine(
-      Background background, Messages messages, Consumer<LocalDate> open) {
-    return new DayNotePane(background, messages, open, true);
+      Background background, Messages messages, Consumer<LocalDate> open, Consumer<LocalDate> add) {
+    return new DayNotePane(background, messages, open, add, Optional.empty());
   }
 
   private DayNotePane(
-      Background background, Messages messages, Consumer<LocalDate> open, boolean inOneLine) {
+      Background background,
+      Messages messages,
+      Consumer<LocalDate> open,
+      Consumer<LocalDate> add,
+      Optional<PeriodNotes> periods) {
+    boolean inOneLine = periods.isEmpty();
+    this.periods = periods;
     this.messages = messages;
     this.inOneLine = inOneLine;
     this.slot = background.slot();
@@ -70,8 +96,9 @@ public final class DayNotePane extends HBox {
     title.setText(messages.text("notes.day.title"));
     title.getStyleClass().add("inspector-section");
     text.getStyleClass().add("day-note-text");
+    links.getStyleClass().add("day-note-links");
     text.setWrapText(!inOneLine);
-    Pane about = inOneLine ? new HBox(title, text) : new VBox(title, text);
+    Pane about = inOneLine ? new HBox(title, text) : new VBox(title, text, links);
     if (inOneLine) {
       about.getStyleClass().add("day-note-line");
       title.setMinWidth(USE_PREF_SIZE);
@@ -81,7 +108,15 @@ public final class DayNotePane extends HBox {
     setHgrow(about, Priority.ALWAYS);
     this.open.setMinWidth(USE_PREF_SIZE);
     this.open.setOnAction(_ -> day.ifPresent(open));
-    getChildren().addAll(about, this.open);
+    if (inOneLine) {
+      this.add.setGraphic(Icon.ADD.node());
+      this.add.getStyleClass().add("icon-button");
+    } else {
+      this.add.setText(messages.text("notes.day.add"));
+    }
+    this.add.setMinWidth(USE_PREF_SIZE);
+    this.add.setOnAction(_ -> day.ifPresent(add));
+    getChildren().addAll(about, this.add, this.open);
     showNothing();
   }
 
@@ -91,29 +126,55 @@ public final class DayNotePane extends HBox {
    * @param wanted nothing if no day is in sight
    */
   public void show(Optional<LocalDate> wanted, SessionState state) {
+    NotePreferences notes = state.preferences().notes();
+    boolean daily = notes.daily().mode() != NotePreferences.DailyMode.OFF;
+    boolean periodic =
+        periods.isPresent()
+            && Stream.of(NotePeriod.values())
+                .anyMatch(period -> notes.of(period).mode() != NotePreferences.PeriodMode.OFF);
     if (wanted.isEmpty()
         || !(state.phase() instanceof Ready)
         || state.content().roots().isEmpty()
-        || state.preferences().notes().daily().mode() == NotePreferences.DailyMode.OFF) {
+        || !(daily || periodic)) {
       showNothing();
       return;
     }
+    for (Node node : List.of(title, text, open, add)) {
+      node.setVisible(daily);
+      node.setManaged(daily);
+    }
+    links.setVisible(periodic);
+    links.setManaged(periodic);
     LocalDate asked = wanted.get();
     if (!wanted.equals(day)) {
       // The text of another day is not left there.
       text.setText("");
       open.setDisable(true);
+      links.getChildren().clear();
     }
     day = wanted;
     String name = new DateWords(messages, state.today()).full(asked);
     if (inOneLine) {
       title.setText(messages.text("notes.day.of", name));
     }
+    String adds = messages.text("notes.day.add.of", name);
+    if (inOneLine) {
+      add.setAccessibleText(adds);
+      add.setTooltip(new Tooltip(adds));
+    } else {
+      // Its name is the text that it shows.
+      add.setAccessibleHelp(adds);
+    }
     setVisible(true);
     setManaged(true);
     slot.submit(
-        () -> lines(asked, state),
-        found -> {
+        () ->
+            new Found(
+                daily ? lines(asked, state) : Optional.empty(),
+                periods.map(all -> all.all(asked, state).toList()).orElse(List.of())),
+        all -> {
+          show(all.periods());
+          Optional<List<String>> found = all.day();
           text.setText(
               found
                   .map(lines ->
@@ -130,6 +191,36 @@ public final class DayNotePane extends HBox {
         failure -> LOG.error("The note of a day was not found: {0}", LogValue.type(failure)));
   }
 
+  private record Found(Optional<List<String>> day, List<PeriodNote> periods) {
+    /** Describes nothing of the content (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Found[periods=" + periods.size() + "]";
+    }
+  }
+
+  /** The links that are there stay, so that the focus does too. */
+  private void show(List<PeriodNote> found) {
+    while (links.getChildren().size() > found.size()) {
+      links.getChildren().removeLast();
+    }
+    while (links.getChildren().size() < found.size()) {
+      links.getChildren().add(new Hyperlink());
+    }
+    for (int i = 0; i < found.size(); i++) {
+      PeriodNote note = found.get(i);
+      Hyperlink link = (Hyperlink) links.getChildren().get(i);
+      link.setText(note.title());
+      link.setVisited(false);
+      link.setAccessibleText(
+          messages.text(note.exists() ? "notes.period.open" : "notes.period.create", note.title()));
+      link.setOnAction(_ -> {
+        link.setVisited(false);
+        note.open().run();
+      });
+    }
+  }
+
   private void showNothing() {
     slot.cancel();
     day = Optional.empty();
@@ -140,6 +231,16 @@ public final class DayNotePane extends HBox {
   /** The button that opens or creates the note. */
   public Button open() {
     return open;
+  }
+
+  /** The button that adds a line to the note. */
+  public Button add() {
+    return add;
+  }
+
+  /** The links to the notes of the week, the month and the year, those that are wanted. */
+  public List<Hyperlink> links() {
+    return links.getChildren().stream().map(Hyperlink.class::cast).toList();
   }
 
   /** What is said of the note. */

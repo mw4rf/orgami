@@ -26,6 +26,7 @@ import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.CreateDay;
 import orgami.engine.operations.CreateFile;
+import orgami.engine.operations.CreatePeriod;
 import orgami.engine.operations.DateMove;
 import orgami.engine.operations.DeleteProperty;
 import orgami.engine.operations.DeleteSubtree;
@@ -232,7 +233,12 @@ final class OperationTable {
           one(
               "create-day",
               "FILE [--create] --date YYYY-MM-DD; its heading in the date tree of the file",
-              OperationTable::createDay));
+              OperationTable::createDay),
+          one(
+              "create-period",
+              "FILE [--create] --period (weekly | monthly | yearly) --date YYYY-MM-DD; the heading"
+                  + " of this week, month or year in the date tree of the file",
+              OperationTable::createPeriod));
 
   /** The same by the name of each operation. */
   static final Map<String, Command> BY_NAME = byName();
@@ -692,6 +698,18 @@ final class OperationTable {
       throw Stopped.wrong("a file is expected, not an entry");
     }
     return List.of(Change.of(place, new CreateDay(a.required("--date", Values::day))));
+  }
+
+  private static List<Change> createPeriod(Arguments a, Context c) {
+    Place place = target(a, c, reference(a));
+    if (place.isEntry()) {
+      throw Stopped.wrong("a file is expected, not an entry");
+    }
+    return List.of(
+        Change.of(
+            place,
+            new CreatePeriod(
+                a.required("--period", Values::period), a.required("--date", Values::day))));
   }
 
   private static List<Change> createFile(Arguments a, Context c) {

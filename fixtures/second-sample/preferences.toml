@@ -263,6 +263,15 @@ file_id = true
 mode = "datetree"
 datetree_file = "desk/visitors.org"
 
+[notes.weekly]
+mode = "datetree"
+datetree_file = "desk/visitors.org"
+
+[notes.yearly]
+mode = "file"
+directory = "desk"
+file_name = "year-{yyyy}.org"
+
 # --- Reminders, sync, export, interface -------------------------------------
 
 [[reminder]]

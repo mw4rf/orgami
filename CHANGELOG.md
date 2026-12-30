@@ -32,7 +32,9 @@ properties, views and templates from its own preferences. In English and French.
   for macOS, Emacs and Vim. If the text also changed in the file, you compare and choose.
 - **Links and notes.** Insert and follow links, with the abbreviations of `#+LINK:`. See
   what links to an entry or a file, create notes, and keep a daily note, shown above the list of
-  its day and above the calendar.
+  its day and above the calendar. Weeks, months and years can have a note too, and a line is added
+  to the note of a day in one gesture. The daily notes and notes of org-roam and org-journal can be
+  shared with Emacs.
 - **Properties and reports.** Properties with a type, as columns and fields; states that ask for
   the properties they require; clocking; totals by group and period, copied or exported as CSV.
 - **Git synchronisation.** One command pulls, commits the files of the workspace and pushes, with

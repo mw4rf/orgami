@@ -18,7 +18,9 @@ import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.operations.CreateDay;
 import orgami.engine.operations.CreateFile;
+import orgami.engine.operations.CreatePeriod;
 import orgami.engine.operations.Refusal;
+import orgami.engine.preferences.NotePeriod;
 
 class NoteWriterTest {
   private static final Path ROOT = Path.of("/home/anna/org");
@@ -105,10 +107,10 @@ class NoteWriterTest {
             // The short sign of this letter is no accent to remove.
             Map.entry("\u0418\u0306\u043E\u0434", "\u0439\u043E\u0434"),
             Map.entry("\u6771\u4EAC 1", "\u6771\u4EAC-1"));
-    names.forEach((title, name) -> assertEquals(name, NoteWriter.name(title), name));
-    assertEquals("x".repeat(100), NoteWriter.name("x".repeat(300)));
-    assertEquals("x".repeat(99), NoteWriter.name("x".repeat(99) + " y"));
-    String cut = NoteWriter.name("\u6771".repeat(100));
+    names.forEach((title, name) -> assertEquals(name, NoteWriter.name(title, "-"), name));
+    assertEquals("x".repeat(100), NoteWriter.name("x".repeat(300), "-"));
+    assertEquals("x".repeat(99), NoteWriter.name("x".repeat(99) + " y", "-"));
+    String cut = NoteWriter.name("\u6771".repeat(100), "-");
     assertEquals(99, cut.getBytes(StandardCharsets.UTF_8).length);
   }
 
@@ -200,6 +202,118 @@ class NoteWriterTest {
     assertEquals(
         new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
         daily(TREE + "notes.daily.datetree_file = \"journal.txt\"", WorkspaceIndex.EMPTY));
+  }
+
+  private static final String WEEKLY = "notes.weekly.mode = \"file\"\n";
+
+  private static DailyNote week(String preferences, WorkspaceIndex index, String day) {
+    return writer(preferences)
+        .periodic(NotePeriod.WEEK, index, List.of(ROOT, OTHER), LocalDate.parse(day))
+        .orElseThrow();
+  }
+
+  /** The seven days of a week have one note, in the year that the week belongs to. */
+  @Test
+  void theNoteOfAWeekAtTheTurnOfTheYear() {
+    for (String day : List.of("2026-12-28", "2026-12-31", "2027-01-01", "2027-01-03")) {
+      DailyNote.Missing missing =
+          assertInstanceOf(DailyNote.Missing.class, week(WEEKLY, WorkspaceIndex.EMPTY, day));
+      assertEquals(ROOT.resolve("journal/2026-W53.org"), missing.file(), day);
+      assertEquals(new CreateFile(DRAWER + "#+title: 2026-W53\n"), missing.operation(), day);
+    }
+    assertEquals(
+        ROOT.resolve("journal/2025-W01.org"),
+        ((DailyNote.Missing) week(WEEKLY, WorkspaceIndex.EMPTY, "2024-12-30")).file());
+    // The other placeholders are those of the Monday.
+    String named = WEEKLY + "notes.weekly.file_name = \"{xxxx}{ww}-{yyyy}{MM}{dd}.org\"";
+    assertEquals(
+        ROOT.resolve("journal/202653-20261228.org"),
+        ((DailyNote.Missing) week(named, WorkspaceIndex.EMPTY, "2027-01-02")).file());
+  }
+
+  /** A number of a week without its own year names two weeks: the default stays. */
+  @Test
+  void aWeekHasItsOwnYearInItsName() {
+    String wrong = "notes.weekly.file_name = \"{yyyy}-W{ww}.org\"";
+    var read = new orgami.engine.preferences.PreferencesReader().read(wrong);
+    assertEquals(1, read.problems().size());
+  }
+
+  @Test
+  void theNoteOfAPeriodIsLookedForInEveryFolder() {
+    WorkspaceIndex index =
+        index(OTHER, Map.of("journal/2024-W06.org", "x\n", "journal/2024.org", "x\n"));
+    assertEquals(
+        new DailyNote.InFile(OTHER.resolve("journal/2024-W06.org")),
+        week(WEEKLY, index, "2024-02-09"));
+    String all = "notes.monthly.mode = \"file\"\nnotes.yearly.mode = \"file\"\n";
+    assertEquals(
+        ROOT.resolve("journal/2024-02.org"),
+        ((DailyNote.Missing) period(all, NotePeriod.MONTH, index)).file(),
+        "a new one is in the first folder");
+    assertEquals(
+        new DailyNote.InFile(OTHER.resolve("journal/2024.org")),
+        period(all, NotePeriod.YEAR, index));
+    for (NotePeriod period : NotePeriod.values()) {
+      assertEquals(Optional.empty(), writer("").periodic(period, index, List.of(ROOT, OTHER), DAY));
+    }
+  }
+
+  private static DailyNote period(String preferences, NotePeriod period, WorkspaceIndex index) {
+    return writer(preferences).periodic(period, index, List.of(ROOT, OTHER), DAY).orElseThrow();
+  }
+
+  @Test
+  void aPeriodInADateTree() {
+    String tree =
+        "notes.weekly.mode = \"datetree\"\nnotes.monthly.mode = \"datetree\"\n"
+            + "notes.yearly.mode = \"datetree\"\n";
+    WorkspaceIndex index =
+        index(OTHER, Map.of("journal.org", "* 2024\n** 2024-02 February\n*** 2024-02-09 Friday\n"));
+    DailyNote.Missing week =
+        assertInstanceOf(DailyNote.Missing.class, period(tree, NotePeriod.WEEK, index));
+    assertEquals(new CreatePeriod(NotePeriod.WEEK, LocalDate.of(2024, 2, 5)), week.operation());
+    assertEquals(OTHER.resolve("journal.org"), week.file());
+    assertFalse(week.newFile());
+    Map<NotePeriod, String> titles =
+        Map.of(NotePeriod.MONTH, "2024-02 February", NotePeriod.YEAR, "2024");
+    titles.forEach((period, title) ->
+        assertEquals(
+            title,
+            assertInstanceOf(DailyNote.AtHeading.class, period(tree, period, index))
+                .day()
+                .title()));
+  }
+
+  /** A second identifier would make the first one of the template a lie. */
+  @Test
+  void aTemplateThatGivesAnIdentifierGetsNoSecondOne() {
+    String line = "\":PROPERTIES:\", \":ID:       {id}\", \":END:\"";
+    assertEquals(
+        "* T\n" + DRAWER, text("notes.new_note_template = [\"* {title}\", " + line + "]", "T"));
+    assertEquals(
+        "#+title: T\n* One\n" + DRAWER,
+        text("notes.new_note_template = [\"#+title: {title}\", \"* One\", " + line + "]", "T"));
+  }
+
+  @Test
+  void theNameOfANewNoteStaysInItsFolder() {
+    assertEquals(
+        FOLDER.resolve("2024-a_b.org"),
+        file(
+            note(
+                "notes = { file_name = \"{yyyy}-{slug}.org\", slug_separator = \"_\" }",
+                "../A  b")));
+    assertEquals(
+        FOLDER.resolve("2024-2.org"),
+        file(note("notes.file_name = \"{yyyy}.org\"", "A", FOLDER.resolve("2024.org"))));
+    assertEquals(
+        new NewNote.Refused(Refusal.NOT_AN_ORG_NAME),
+        note("notes.file_name = \"{slug}.txt\"", "A"));
+    var read =
+        new orgami.engine.preferences.PreferencesReader()
+            .read("notes.file_name = \"../{slug}.org\"");
+    assertEquals(1, read.problems().size());
   }
 
   @Test

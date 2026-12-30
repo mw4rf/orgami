@@ -17,6 +17,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.CapturePreferences.Target;
 import orgami.engine.preferences.CapturePreferences.Template;
 import orgami.engine.preferences.LogPreferences.ClockDrawer;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
@@ -154,6 +155,10 @@ final class SampleNames {
     preferences.notes().roots().forEach(this::addPath);
     addPath(preferences.notes().daily().directory());
     addPath(preferences.notes().daily().datetreeFile());
+    for (NotePeriod period : NotePeriod.values()) {
+      addPath(preferences.notes().of(period).directory());
+      addPath(preferences.notes().of(period).datetreeFile());
+    }
     addPath(preferences.git().repository());
     addPath(preferences.ical().output());
     preferences.reminders().forEach(reminder -> add("query", reminder.query()));

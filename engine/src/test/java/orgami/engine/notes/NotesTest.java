@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.index.FileIndex;
@@ -63,5 +64,39 @@ class NotesTest {
             .map(note -> ROOT.resolve("notes").relativize(note.file()) + " " + note.title())
             .toList());
     assertFalse(notes.toString().contains("echo"));
+  }
+
+  /** The notes of days have their place above their day, and stay out of the list. */
+  @Test
+  void theNotesOfPeriodsAreKnownByTheirNames() {
+    WorkspaceIndex index =
+        WorkspaceIndex.of(
+            Stream.of(
+                    "notes/A note with spaces.org",
+                    "journal/2024-W06.org",
+                    "journal/2024-02.org",
+                    "journal/202402.org",
+                    "journal/2024-02-09.org",
+                    "journal/2024.org",
+                    "journal/deep/2024.org",
+                    "2024.org")
+                .map(name -> FileIndex.of(Files.file(ROOT.resolve(name).toString(), "", "* One\n")))
+                .toList());
+    assertEquals(List.of("A note with spaces"), titles(index, ""));
+    assertEquals(
+        List.of("2024", "2024-02", "2024-W06", "202402", "A note with spaces"),
+        titles(
+            index,
+            "notes.weekly.mode = \"file\"\n"
+                + "notes.monthly = { mode = \"file\", also_named = [\"{yyyy}{MM}.org\"] }\n"
+                + "notes.yearly.mode = \"file\"\n"));
+  }
+
+  private static List<String> titles(WorkspaceIndex index, String preferences) {
+    return Notes.list(index, List.of(ROOT), Files.preferences(preferences).notes(), _ -> false)
+        .stream()
+        .map(Note::title)
+        .sorted()
+        .toList();
   }
 }

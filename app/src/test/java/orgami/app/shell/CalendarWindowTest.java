@@ -1958,6 +1958,7 @@ class CalendarWindowTest {
             : all(workbench.calendarNote())
                 .filter(node -> node instanceof Labeled)
                 .map(node -> ((Labeled) node).getText())
+                .filter(text -> text != null && !text.isEmpty())
                 .distinct()
                 .collect(Collectors.joining(" | ")));
   }
@@ -1980,6 +1981,9 @@ class CalendarWindowTest {
     awaitNote("Note of Thursday 29 February 2024 | Saw a heron.  Rain.  Wind. | Open");
     Button button = workbench.calendarNote().open();
     assertEquals("Open the note of Thursday 29 February 2024", fx(button::getAccessibleText));
+    assertEquals(
+        "Add to the note of Thursday 29 February 2024",
+        fx(() -> workbench.calendarNote().add().getAccessibleText()));
     Bounds before = fx(() -> calendar().node().getBoundsInParent());
     Snapshots.save("window-note-" + kind.word() + "-en", scene);
 

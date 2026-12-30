@@ -8,18 +8,23 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.temporal.IsoFields;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
+import javafx.scene.control.Button;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.links.LinkedFrom;
@@ -57,11 +62,16 @@ class SampleNotesTest {
   private Session session;
   private MainWindow window;
   private Workbench workbench;
+  private Messages messages;
 
   private void open(Sample sample) throws IOException {
     files = new TestWorkspace(directory);
     switch (sample) {
-      case FIRST -> files.withDemo();
+      case FIRST -> {
+        files.withDemo();
+        files.preferences(
+            Files.readString(files.preferencesFile()) + "\n[notes.weekly]\nmode = \"file\"\n");
+      }
       case SECOND -> {
         Path tree = SECOND.resolve("workspace");
         try (Stream<Path> all = Files.walk(tree)) {
@@ -74,7 +84,7 @@ class SampleNotesTest {
                 .replaceFirst("roots = \\[\"~/[a-z]*\"\\]", "roots = [\"" + files.root() + "\"]"));
       }
     }
-    Messages messages = Messages.load(Messages.Language.ENGLISH);
+    messages = Messages.load(Messages.Language.ENGLISH);
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =
@@ -112,8 +122,64 @@ class SampleNotesTest {
     return all;
   }
 
+  private Map<Path, String> texts() {
+    Map<Path, String> all = new TreeMap<>();
+    for (Path file : orgFiles().keySet()) {
+      if (Files.isRegularFile(file)) {
+        all.put(file, files.read(file));
+      }
+    }
+    return all;
+  }
+
   private OrgEditor editor() {
     return workbench.notes().editor();
+  }
+
+  /** A file in a folder that is made after the question, or a heading in the tree of days. */
+  @ParameterizedTest
+  @EnumSource
+  void theNoteOfTheWeekIsMadeAsThePreferencesSay(Sample sample) throws IOException {
+    open(sample);
+    Map<Path, String> before = texts();
+    HeadlessFx.run(window.commands().get(CommandId.OPEN_WEEKLY_NOTE)::run);
+    if (sample == Sample.FIRST) {
+      HeadlessFx.waitUntil(
+          "question", () -> window.stage().getScene().getRoot().lookup(".primary-button") != null);
+      assertEquals(before, texts());
+      HeadlessFx.run(() ->
+          NoteWindow.all(window.stage().getScene().getRoot())
+              .filter(node ->
+                  node instanceof Button button
+                      && button.getText().equals(messages.text("notes.folder.yes")))
+              .map(Button.class::cast)
+              .findFirst()
+              .orElseThrow()
+              .fire());
+    }
+    LocalDate today = session.stateProperty().get().today();
+    String week =
+        String.format(
+            Locale.ROOT,
+            "%d-W%02d",
+            today.get(IsoFields.WEEK_BASED_YEAR),
+            today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+    HeadlessFx.waitUntil("note", () -> editor().passage().isPresent());
+    Map<Path, String> after = texts();
+    Path file = HeadlessFx.call(() -> editor().passage().orElseThrow().path());
+    String text = after.remove(file);
+    String old = before.remove(file);
+    assertEquals(before, after, "no other file");
+    if (sample == Sample.FIRST) {
+      assertEquals(week + ".org", file.getFileName().toString());
+      assertTrue(old == null && text.endsWith("#+title: " + week + "\n"));
+    } else {
+      assertEquals(1, text.lines().filter(line -> line.equals("** " + week)).count());
+      List<String> lines = new ArrayList<>(text.lines().toList());
+      old.lines().forEach(lines::remove);
+      lines.removeIf(String::isBlank);
+      assertTrue(lines.size() <= 2, "the week, and its year if it was missing");
+    }
   }
 
   @ParameterizedTest

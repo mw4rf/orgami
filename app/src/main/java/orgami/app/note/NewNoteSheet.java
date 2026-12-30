@@ -15,7 +15,10 @@ import javafx.scene.layout.VBox;
 import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
 
-/** Asks for the title of a new note, and for its folder if there are several. */
+/**
+ * Asks for the title of a new note, and for its folder if there are several; or for the line that
+ * is added to a note.
+ */
 public final class NewNoteSheet extends VBox {
   /**
    * What the user wants.
@@ -39,14 +42,19 @@ public final class NewNoteSheet extends VBox {
    * @param answer called once; nothing if the user gives up
    */
   public NewNoteSheet(Messages messages, List<String> folders, Consumer<Optional<Wanted>> answer) {
+    this(messages, "notes.new", folders, answer);
+  }
+
+  private NewNoteSheet(
+      Messages messages, String keys, List<String> folders, Consumer<Optional<Wanted>> answer) {
     this.answer = answer;
     getStyleClass().addAll("sheet", "note-sheet");
     setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
-    Label heading = new Label(messages.text("notes.new.title"));
+    Label heading = new Label(messages.text(keys + ".title"));
     heading.getStyleClass().add("sheet-title");
     heading.setWrapText(true);
-    title.setAccessibleText(messages.text("notes.new.name"));
-    title.setPromptText(messages.text("notes.new.name"));
+    title.setAccessibleText(messages.text(keys + ".name"));
+    title.setPromptText(messages.text(keys + ".name"));
     getChildren().addAll(heading, title);
     folder.getItems().setAll(folders);
     folder.getSelectionModel().select(0);
@@ -59,7 +67,7 @@ public final class NewNoteSheet extends VBox {
       line.getStyleClass().add("link-shown");
       getChildren().add(line);
     }
-    Button create = new Button(messages.text("notes.new.create"));
+    Button create = new Button(messages.text(keys + ".create"));
     create.getStyleClass().add("primary-button");
     create.disableProperty().bind(title.textProperty().map(String::isBlank));
     create.setOnAction(_ -> create());
@@ -79,6 +87,20 @@ public final class NewNoteSheet extends VBox {
             create();
           }
         });
+  }
+
+  /**
+   * Asks for a line of text.
+   *
+   * @param text what is in the field at first
+   */
+  public static NewNoteSheet ofLine(
+      Messages messages, String text, Consumer<Optional<String>> answer) {
+    NewNoteSheet sheet =
+        new NewNoteSheet(
+            messages, "notes.add", List.of(), wanted -> answer.accept(wanted.map(Wanted::title)));
+    sheet.title.setText(text);
+    return sheet;
   }
 
   /** The field of the title. */

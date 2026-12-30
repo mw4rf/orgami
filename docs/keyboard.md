@@ -102,6 +102,10 @@ command, and Enter runs it. It also shows the shortcuts, and says why a command 
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
 | Open Today’s Note | none | `open-daily-note` |
+| Add to Today’s Note… | none | `add-to-daily-note` |
+| Open This Week’s Note | none | `open-weekly-note` |
+| Open This Month’s Note | none | `open-monthly-note` |
+| Open This Year’s Note | none | `open-yearly-note` |
 | Show or Hide Text of Entries | `Cmd-Alt-B` | `body-preview` |
 | Fold All | `Cmd-Alt-Up` | `fold-all` |
 | Unfold All | `Cmd-Alt-Down` | `unfold-all` |

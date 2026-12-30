@@ -2,14 +2,19 @@ package orgami.app.shell;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -40,6 +45,7 @@ import orgami.engine.notes.Note;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.Operation;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -47,9 +53,9 @@ import orgami.store.Refusal;
 import orgami.store.WriteResult;
 
 /**
- * New notes, the note of a day, and links to notes. A note is a file like the others: what is here
- * finds or creates it, then hands it to the editor. A folder that is missing is created only when
- * the user agrees. Used on the JavaFX Application Thread.
+ * New notes, the notes of a day and of longer periods, and links to notes. A note is a file like
+ * the others: what is here finds or creates it, then hands it to the editor. A folder that is
+ * missing is created only when the user agrees. Used on the JavaFX Application Thread.
  */
 final class NotebookActions {
   private static final Log LOG = Log.of(NotebookActions.class);
@@ -74,6 +80,7 @@ final class NotebookActions {
   private final BooleanProperty notes = new SimpleBooleanProperty();
 
   private final BooleanProperty daily = new SimpleBooleanProperty();
+  private final Map<NotePeriod, BooleanProperty> periods = new EnumMap<>(NotePeriod.class);
   private Supplier<UUID> identifiers = UUID::randomUUID;
 
   NotebookActions(
@@ -93,6 +100,9 @@ final class NotebookActions {
     this.opener = opener;
     this.background = background;
     this.planning = background.slot();
+    for (NotePeriod period : NotePeriod.values()) {
+      periods.put(period, new SimpleBooleanProperty());
+    }
     session
         .stateProperty()
         .subscribe(state -> {
@@ -101,6 +111,10 @@ final class NotebookActions {
           notes.set(!Notes.folders(roots, preferences).isEmpty());
           daily.set(
               !roots.isEmpty() && preferences.daily().mode() != NotePreferences.DailyMode.OFF);
+          periods.forEach((period, wanted) ->
+              wanted.set(
+                  !roots.isEmpty()
+                      && preferences.of(period).mode() != NotePreferences.PeriodMode.OFF));
         });
     String reason = messages.text("palette.reason.no-folder");
     var commands = window.commands();
@@ -112,7 +126,27 @@ final class NotebookActions {
         () -> openDay(state().today()),
         actions.available().and(ready),
         reason);
+    commands.presentWhile(CommandId.ADD_TO_DAILY_NOTE, daily);
+    commands.on(
+        CommandId.ADD_TO_DAILY_NOTE,
+        () -> addToDay(state().today()),
+        actions.available().and(ready),
+        reason);
+    periods.forEach((period, wanted) ->
+        commands.on(
+            command(period),
+            () -> openPeriod(period, state().today()),
+            actions.available().and(ready).and(wanted),
+            messages.text("notes.off." + period.word())));
     commands.presentWhile(CommandId.LINK_TO_NOTE, notes);
+  }
+
+  private static CommandId command(NotePeriod period) {
+    return switch (period) {
+      case WEEK -> CommandId.OPEN_WEEKLY_NOTE;
+      case MONTH -> CommandId.OPEN_MONTHLY_NOTE;
+      case YEAR -> CommandId.OPEN_YEARLY_NOTE;
+    };
   }
 
   /** Sets where the identifiers of new notes come from. */
@@ -127,7 +161,8 @@ final class NotebookActions {
   private NoteWriter writer(SessionState state) {
     return new NoteWriter(
         state.preferences(),
-        new NewIdentifiers(identifiers, state.preferences().ids(), state.content().index()));
+        new NewIdentifiers(identifiers, state.preferences().ids(), state.content().index()),
+        LocalDateTime.now(session.clock()));
   }
 
   /** Looks for something in the background; only the last question has an answer. */
@@ -381,7 +416,7 @@ final class NotebookActions {
         "notes.folder.reason." + reason.name().toLowerCase(Locale.ROOT).replace('_', '-'));
   }
 
-  // --- The note of a day -----------------------------------------------------
+  // --- The notes of a day and of a period ------------------------------------
 
   /** Opens the note of a day, and creates it first if there is none. */
   void openDay(LocalDate day) {
@@ -392,26 +427,164 @@ final class NotebookActions {
    * @param creates whether to create it; it is not created twice
    */
   private void openDay(LocalDate day, boolean creates) {
+    open((writer, content) -> daily(writer, content, day), day, creates, () -> openDay(day, false));
+  }
+
+  private static Optional<Found> daily(NoteWriter writer, WorkspaceContent content, LocalDate day) {
+    return writer
+        .daily(content.index(), content.roots(), day)
+        .map(note -> new Found(note, writer.others(content.index(), content.roots(), day)));
+  }
+
+  /** The same for the note of the week, the month or the year that a day is in. */
+  void openPeriod(NotePeriod period, LocalDate day) {
+    openPeriod(period, day, true);
+  }
+
+  private void openPeriod(NotePeriod period, LocalDate day, boolean creates) {
+    open(
+        (writer, content) ->
+            writer
+                .periodic(period, content.index(), content.roots(), day)
+                .map(note ->
+                    new Found(note, writer.others(period, content.index(), content.roots(), day))),
+        period.start(day),
+        creates,
+        () -> openPeriod(period, day, false));
+  }
+
+  /**
+   * @param others files that are the note of the same day or period by another name
+   */
+  private record Found(DailyNote note, List<Path> others) {}
+
+  /**
+   * @param again opens the note once it is created
+   */
+  private void open(
+      BiFunction<NoteWriter, WorkspaceContent, Optional<Found>> look,
+      LocalDate day,
+      boolean creates,
+      Runnable again) {
     SessionState now = state();
     plan(
-        () -> writer(now).daily(now.content().index(), now.content().roots(), day),
+        () -> look.apply(writer(now), now.content()),
         found -> {
           if (found.isEmpty()) {
             // The preferences have changed meanwhile.
             return;
           }
-          switch (found.get()) {
-            case DailyNote.InFile(Path file) -> opener.open(file);
+          switch (found.get().note()) {
+            case DailyNote.InFile(Path file) -> {
+              opener.open(file);
+              tellOthers(file, found.get().others(), now.content());
+            }
             case DailyNote.AtHeading(EntryInfo entry) -> opener.open(entry);
             case DailyNote.Refused(var reason) ->
                 refuse(messages.text("notes.refused", reason(reason)));
             case DailyNote.Missing(Path file, Operation operation, boolean newFile) -> {
               if (creates) {
-                write(file, operation, newFile, day, () -> openDay(day, false), () -> {});
+                write(file, operation, newFile, day, again, () -> {});
               } else {
                 tellNotRead(file);
               }
             }
+          }
+        });
+  }
+
+  /** Two files for a day are left as they are, and the user knows which one is shown. */
+  private void tellOthers(Path file, List<Path> others, WorkspaceContent content) {
+    if (!others.isEmpty()) {
+      List<Path> roots = content.roots();
+      tell(
+          Banner.Tone.WARNING,
+          Banner.Subject.of(Banner.Subject.Kind.NOTE, file),
+          messages.text(
+              "notes.others",
+              FileNames.of(roots, file),
+              others.stream()
+                  .map(other -> FileNames.of(roots, other))
+                  .collect(Collectors.joining(", "))));
+    }
+  }
+
+  // --- A line for a day ------------------------------------------------------
+
+  /** Asks for a line and adds it to the note of a day, which is created first if there is none. */
+  void addToDay(LocalDate day) {
+    askLine(day, "");
+  }
+
+  private void askLine(LocalDate day, String text) {
+    actions.<Optional<String>>open(
+        line -> line.ifPresent(typed -> add(typed, day, true)),
+        answer -> NewNoteSheet.ofLine(messages, text, answer));
+  }
+
+  /**
+   * @param creates whether to create the note; it is not created twice
+   */
+  private void add(String line, LocalDate day, boolean creates) {
+    SessionState now = state();
+    // What was typed is not lost with a refusal; a dry run shows what it would do instead.
+    Runnable failed =
+        () -> {
+          if (!state().preferences().safety().dryRun()) {
+            askLine(day, line);
+          }
+        };
+    plan(
+        () -> daily(writer(now), now.content(), day),
+        found -> {
+          if (found.isEmpty()) {
+            return;
+          }
+          switch (found.get().note()) {
+            case DailyNote.InFile(Path file) -> {
+              addTo(file, line, day, failed);
+              tellOthers(file, found.get().others(), now.content());
+            }
+            case DailyNote.AtHeading(EntryInfo entry) ->
+                addTo(entry.file().path(), line, day, failed);
+            case DailyNote.Refused(var reason) -> {
+              refuse(messages.text("notes.refused", reason(reason)));
+              failed.run();
+            }
+            case DailyNote.Missing(Path file, Operation operation, boolean newFile) -> {
+              if (creates) {
+                write(file, operation, newFile, day, () -> add(line, day, false), failed);
+              } else {
+                tellNotRead(file);
+                failed.run();
+              }
+            }
+          }
+        });
+  }
+
+  private void addTo(Path file, String line, LocalDate day, Runnable failed) {
+    submit(
+        file,
+        writer(state()).entry(line, day),
+        false,
+        outcome -> {
+          actions.tell(outcome);
+          if (isWritten(outcome)) {
+            window
+                .banners()
+                .show(
+                    new Banner(
+                        Banner.Tone.INFORMATION,
+                        Banner.Subject.of(Banner.Subject.Kind.CAPTURE, file),
+                        messages.text(
+                            "capture.done", FileNames.of(state().content().roots(), file)),
+                        "",
+                        List.of(
+                            new Banner.Action(
+                                messages.text("capture.show"), () -> opener.open(file)))));
+          } else {
+            failed.run();
           }
         });
   }
@@ -464,7 +637,9 @@ final class NotebookActions {
     WorkspaceContent content = state.content();
     List<String> words = List.of(PlainText.of(typed.strip()).split("\\s+"));
     Stream<LinkSheet.Row> known =
-        Notes.list(content.index(), folders, content::isArchive).stream()
+        Notes.list(
+                content.index(), content.roots(), state.preferences().notes(), content::isArchive)
+            .stream()
             .filter(note -> {
               String text =
                   PlainText.of(note.title() + " " + FileNames.of(content.roots(), note.file()));

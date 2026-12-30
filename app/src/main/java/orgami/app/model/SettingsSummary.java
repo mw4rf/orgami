@@ -132,7 +132,10 @@ public final class SettingsSummary {
             STANDARD.notes(),
             count("roots", given.notes().roots()),
             flag("file_id", given.notes().fileId()),
-            code("daily", given.notes().daily().mode())),
+            code("daily", given.notes().daily().mode()),
+            code("weekly", given.notes().weekly().mode()),
+            code("monthly", given.notes().monthly().mode()),
+            code("yearly", given.notes().yearly().mode())),
         section(
             "reminder",
             given.reminders(),

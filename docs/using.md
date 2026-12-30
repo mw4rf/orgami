@@ -165,6 +165,18 @@ is ever replaced.
 **Open Today's Note** opens the note of the day, or makes it. The list of a day shows the note of that
 day above the entries, unless `notes.daily.mode` is `"off"`.
 
+**Add to Today's Note…** asks for a line and puts it in the note of the day as a heading with the time.
+**Add…** above the list of a day, or above the calendar, does the same for that day. The note is made
+first if there is none.
+
+The week, the month and the year can have a note too: turn them on with `notes.weekly.mode`,
+`notes.monthly.mode` and `notes.yearly.mode`. **Open This Week's Note** and the two commands after it open
+them or make them, and so do the links under the note of a day. Weeks start on Monday and have their ISO
+number. These notes are listed with the others.
+
+To share your notes with org-roam or org-journal, see
+[Notes that Emacs makes too](emacs.md#notes-that-emacs-makes-too).
+
 If the folder of the notes does not exist, orgami asks before it makes it.
 
 ## Reports

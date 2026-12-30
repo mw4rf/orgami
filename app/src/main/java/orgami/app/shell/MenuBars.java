@@ -97,11 +97,13 @@ final class MenuBars {
                     CommandId.SHOW_LAST_LIST),
                 List.of(CommandId.TOGGLE_CLOSED_ENTRIES, CommandId.TOGGLE_SYSTEM_EVENTS),
                 List.of(CommandId.SHOW_REMINDERS),
+                List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
                 List.of(
-                    CommandId.GO_TODAY,
-                    CommandId.GO_BACK,
-                    CommandId.GO_FORWARD,
-                    CommandId.OPEN_DAILY_NOTE),
+                    CommandId.OPEN_DAILY_NOTE,
+                    CommandId.ADD_TO_DAILY_NOTE,
+                    CommandId.OPEN_WEEKLY_NOTE,
+                    CommandId.OPEN_MONTHLY_NOTE,
+                    CommandId.OPEN_YEARLY_NOTE),
                 List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
                 List.of(
                     CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),

@@ -22,6 +22,7 @@ import orgami.engine.operations.InsertHeading.Place;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.preferences.CapturePreferences;
 import orgami.engine.preferences.CapturePreferences.Template;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.text.SourceText;
@@ -65,7 +66,13 @@ final class F11Cases implements FeatureCases {
         (step, _, _) -> heading(new Place.AfterSubtree(), false, true, step),
         // Of the oracle: org-datetree-find-date-create is no command.
         "orgami-oracle-datetree-find-today",
-        (step, _, _) -> new CreateDay(step.time().toLocalDate()));
+        (step, _, _) -> new CreateDay(step.time().toLocalDate()),
+        "orgami-oracle-datetree-find-week",
+        (step, _, _) -> new CreatePeriod(NotePeriod.WEEK, step.time().toLocalDate()),
+        "orgami-oracle-datetree-find-month",
+        (step, _, _) -> new CreatePeriod(NotePeriod.MONTH, step.time().toLocalDate()),
+        "orgami-oracle-datetree-find-year",
+        (step, _, _) -> new CreatePeriod(NotePeriod.YEAR, step.time().toLocalDate()));
   }
 
   private static InsertHeading heading(Place place, boolean child, boolean task, Step step) {
@@ -318,6 +325,9 @@ final class F11Cases implements FeatureCases {
           "datetree-create-preamble-only",
           "datetree-create-tab-after-keyword",
           "datetree-create-year-after",
+          "datetree-period-month-new",
+          "datetree-period-week-of-next-year",
+          "datetree-period-year-property",
           "heading-after-subtree-last-blank-no-final-newline",
           "heading-file-without-headline-blank-end");
 
@@ -394,6 +404,10 @@ final class F11Cases implements FeatureCases {
   public List<Sample> samples() {
     return List.of(
         (random, _, _) -> new CreateDay(LocalDate.of(2023 + random.nextInt(3), 2, 27)),
+        (random, _, _) ->
+            new CreatePeriod(
+                NotePeriod.values()[random.nextInt(3)],
+                LocalDate.of(2023 + random.nextInt(3), 2, 27)),
         (random, _, _) ->
             new InsertHeading(place(random), false, false, F08Cases.any(random, TITLES)),
         (random, _, _) ->

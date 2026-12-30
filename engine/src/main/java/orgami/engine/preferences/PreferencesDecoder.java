@@ -615,12 +615,33 @@ final class PreferencesDecoder {
         in.texts("roots", defaults.roots(), TextRule.NOT_BLANK),
         in.texts("new_note_template", defaults.newNoteTemplate(), TextRule.NOTE_LINE),
         in.flag("file_id", defaults.fileId()),
+        in.text("file_name", defaults.fileName(), TextRule.NOTE_FILE),
+        in.word("slug_separator", defaults.slugSeparator(), NotePreferences.SlugSeparator.values()),
         new NotePreferences.Daily(
             daily.word("mode", day.mode(), NotePreferences.DailyMode.values()),
             daily.text("directory", day.directory(), TextRule.ANY),
             daily.text("file_name", day.fileName(), TextRule.DAY_FILE),
             daily.texts("template", day.template(), TextRule.DAY_LINE),
-            daily.text("datetree_file", day.datetreeFile(), TextRule.NOT_BLANK)));
+            daily.text("datetree_file", day.datetreeFile(), TextRule.NOT_BLANK),
+            daily.texts("also_named", day.alsoNamed(), TextRule.DAY_FILE),
+            daily.text("entry", day.entry(), TextRule.NOTE_ENTRY),
+            daily.word("entry_under", day.entryUnder(), NotePreferences.EntryUnder.values())),
+        periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE, TextRule.WEEK_LINE),
+        periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE, TextRule.DAY_LINE),
+        periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE, TextRule.DAY_LINE));
+  }
+
+  private NotePreferences.Periodic periodic(
+      TableReader notes, NotePeriod period, TextRule name, TextRule line) {
+    TableReader in = section(notes, period.word());
+    NotePreferences.Periodic defaults = NotePreferences.DEFAULTS.of(period);
+    return new NotePreferences.Periodic(
+        in.word("mode", defaults.mode(), NotePreferences.PeriodMode.values()),
+        in.text("directory", defaults.directory(), TextRule.ANY),
+        in.text("file_name", defaults.fileName(), name),
+        in.texts("template", defaults.template(), line),
+        in.text("datetree_file", defaults.datetreeFile(), TextRule.NOT_BLANK),
+        in.texts("also_named", defaults.alsoNamed(), name));
   }
 
   private ReminderPreferences reminder(TableReader in) {

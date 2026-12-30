@@ -6,9 +6,12 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Refusal;
 
-/** Where the note of a day is; {@link NoteWriter#daily} says so. */
+/**
+ * Where the note of a day, a week, a month or a year is; {@link NoteWriter#daily} and {@link
+ * NoteWriter#periodic} say so.
+ */
 public sealed interface DailyNote {
-  /** The day has a file of its own. */
+  /** It has a file of its own. */
   record InFile(Path file) implements DailyNote {
     /** Describes nothing: a path may have words of the user. */
     @Override
@@ -17,7 +20,7 @@ public sealed interface DailyNote {
     }
   }
 
-  /** The day has a heading in a date tree. */
+  /** It has a heading in a date tree. */
   record AtHeading(EntryInfo day) implements DailyNote {}
 
   /**

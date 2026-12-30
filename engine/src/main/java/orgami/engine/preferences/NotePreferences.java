@@ -8,24 +8,138 @@ import java.util.List;
  * @param roots directories of notes, relative to a workspace root
  * @param newNoteTemplate the first lines of a new note, with {@link Placeholders#OF_NOTES}
  * @param fileId whether a new note has an identifier for the whole file
+ * @param fileName the name of the file of a new note, with {@link Placeholders#OF_NOTE_FILES}
+ * @param slugSeparator what is between the words of {@code {slug}}, the title made a name
  */
 public record NotePreferences(
-    List<String> roots, List<String> newNoteTemplate, boolean fileId, Daily daily) {
+    List<String> roots,
+    List<String> newNoteTemplate,
+    boolean fileId,
+    String fileName,
+    SlugSeparator slugSeparator,
+    Daily daily,
+    Periodic weekly,
+    Periodic monthly,
+    Periodic yearly) {
   public static final NotePreferences DEFAULTS =
       new NotePreferences(
           List.of("notes"),
           List.of("#+title: {title}"),
           true,
+          "{slug}.org",
+          SlugSeparator.HYPHEN,
           new Daily(
               DailyMode.FILE_PER_DAY,
               "journal",
               "{yyyy}-{MM}-{dd}.org",
               List.of("#+title: {yyyy}-{MM}-{dd}"),
-              "journal.org"));
+              "journal.org",
+              List.of(),
+              "* {HH}:{mm} {text}",
+              EntryUnder.FILE),
+          none("{xxxx}-W{ww}"),
+          none("{yyyy}-{MM}"),
+          none("{yyyy}"));
+
+  /** Org has no such notes: they are off until the user wants them. */
+  private static Periodic none(String name) {
+    return new Periodic(
+        PeriodMode.OFF,
+        "journal",
+        name + ".org",
+        List.of("#+title: " + name),
+        "journal.org",
+        List.of());
+  }
 
   public NotePreferences {
     roots = List.copyOf(roots);
     newNoteTemplate = List.copyOf(newNoteTemplate);
+  }
+
+  /** Returns the preferences for the notes of a period. */
+  public Periodic of(NotePeriod period) {
+    return switch (period) {
+      case WEEK -> weekly;
+      case MONTH -> monthly;
+      case YEAR -> yearly;
+    };
+  }
+
+  /** What is between the words of the name of a file. */
+  public enum SlugSeparator implements PreferenceWord {
+    HYPHEN("-"),
+    UNDERSCORE("_");
+
+    private final String word;
+
+    SlugSeparator(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** Where something goes in the file of a day. */
+  public enum EntryUnder implements PreferenceWord {
+    /** At its end, as a heading of the first level. */
+    FILE("file"),
+    /** As the last child of the first heading, which is that of the day. */
+    FIRST_HEADING("first-heading");
+
+    private final String word;
+
+    EntryUnder(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** Where the note of a week, a month or a year is. */
+  public enum PeriodMode implements PreferenceWord {
+    FILE("file"),
+    DATETREE("datetree"),
+    OFF("off");
+
+    private final String word;
+
+    PeriodMode(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /**
+   * Sections {@code notes.weekly}, {@code notes.monthly} and {@code notes.yearly}.
+   *
+   * @param directory where the files of {@link PeriodMode#FILE} are
+   * @param fileName their name; the placeholders are those of the first day of the period
+   * @param template the first lines of a new one
+   * @param datetreeFile the file of {@link PeriodMode#DATETREE}
+   * @param alsoNamed other names that a file which is there may have
+   */
+  public record Periodic(
+      PeriodMode mode,
+      String directory,
+      String fileName,
+      List<String> template,
+      String datetreeFile,
+      List<String> alsoNamed) {
+    public Periodic {
+      template = List.copyOf(template);
+      alsoNamed = List.copyOf(alsoNamed);
+    }
   }
 
   /** Where the note of a day is. */
@@ -53,15 +167,22 @@ public record NotePreferences(
    * @param fileName their name, with {@link Placeholders#OF_DAYS}
    * @param template the first lines of a new one, with the same placeholders
    * @param datetreeFile the file of {@link DailyMode#DATETREE}
+   * @param alsoNamed other names that a file which is there may have, with the same placeholders
+   * @param entry the heading that is added to a note, with {@link Placeholders#OF_ENTRIES}
+   * @param entryUnder where it goes in a file; in a date tree it goes under its day
    */
   public record Daily(
       DailyMode mode,
       String directory,
       String fileName,
       List<String> template,
-      String datetreeFile) {
+      String datetreeFile,
+      List<String> alsoNamed,
+      String entry,
+      EntryUnder entryUnder) {
     public Daily {
       template = List.copyOf(template);
+      alsoNamed = List.copyOf(alsoNamed);
     }
   }
 }

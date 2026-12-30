@@ -63,3 +63,13 @@
 .day-note-text {
     -fx-text-fill: -og-text-secondary;
 }
+
+.day-note-links {
+    -fx-hgap: 12px;
+}
+
+.day-note-links > .hyperlink {
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 2px 0;
+    -fx-border-width: 0;
+}

@@ -101,7 +101,7 @@ works, and is then the same in both.
 | `format.blank_before_new_entry` | `"auto"`, `"always"` or `"never"`, `"auto"` | A blank line before a new entry. `"auto"` does as the entries around it |
 | `format.adapt_indentation` | true or false, `false` | Indent dates, properties and records under their title |
 | `format.list_indent_offset` | whole number, `0` | More indentation for nested lists, in the note editor |
-| `ids.ensure` | `"never"`, `"created"`, `"touched"` or `"file"`, `"never"` | `"never"`: no `:ID:` is added. `"created"`: an entry made with **New Entry…** gets one. `"touched"` and `"file"` are not used in this version, and taken as `"created"` |
+| `ids.ensure` | `"never"`, `"created"`, `"touched"` or `"file"`, `"never"` | `"never"`: no `:ID:` is added. `"created"`: an entry made with **New Entry…**, or added to the note of a day, gets one. `"touched"` and `"file"` are not used in this version, and taken as `"created"` |
 | `ids.case` | `"lower"` or `"upper"`, `"lower"` | The letters of a new ID |
 | `ids.link_with_id` | true or false, `false` | Links to entries use their ID, and an entry without one gets it |
 | `startup.folded` | `"showeverything"` and the words below, `"showeverything"` | How the outline of a file opens |
@@ -259,16 +259,47 @@ come first.
 | `refile.targets[].max_level` | whole number, required | How deep these headings go. Without any target, Refile offers the top headings of the same file |
 | `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
 | `notes.roots` | list of folders, `["notes"]` | The folders of notes, relative to a folder that is open. Empty: no notes |
-| `notes.new_note_template` | list of lines, `["#+title: {title}"]` | The first lines of a new note. `{title}`, `{yyyy}`, `{MM}` and `{dd}` are replaced |
-| `notes.file_id` | true or false, `true` | A new note has an ID |
+| `notes.new_note_template` | list of lines, `["#+title: {title}"]` | The first lines of a new note. `{title}`, `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`, `{now}` and `{id}` are replaced |
+| `notes.file_id` | true or false, `true` | A new note has an ID, unless its template gives one |
+| `notes.file_name` | text, `"{slug}.org"` | The name of the file of a new note. `{slug}` is its title made a name; `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}` and `{ss}` are its time. A name that is taken gets a number |
+| `notes.slug_separator` | `"-"` or `"_"`, `"-"` | What is between the words of `{slug}` |
 | `notes.daily.mode` | `"file-per-day"`, `"datetree"` or `"off"`, `"file-per-day"` | The note of a day: a file, a heading in a date tree, or none |
 | `notes.daily.directory` | folder, `"journal"` | The folder of these files |
 | `notes.daily.file_name` | text, `"{yyyy}-{MM}-{dd}.org"` | The names of these files |
 | `notes.daily.template` | list of lines, `["#+title: {yyyy}-{MM}-{dd}"]` | Their first lines |
 | `notes.daily.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
+| `notes.daily.also_named` | list of texts, `[]` | Other names that a file which is there may have. A new file never gets one |
+| `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to Today’s Note… makes. `{text}` is what you type; its level is that of its place |
+| `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
+| `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
+| `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
+| `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |
+| `notes.weekly.template` | list of lines, `["#+title: {xxxx}-W{ww}"]` | Their first lines |
+| `notes.weekly.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
+| `notes.weekly.also_named` | list of texts, `[]` | Other names that a file which is there may have |
+| `notes.monthly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a month: a file, a heading in a date tree, or none |
+| `notes.monthly.directory` | folder, `"journal"` | The folder of these files |
+| `notes.monthly.file_name` | text, `"{yyyy}-{MM}.org"` | The names of these files |
+| `notes.monthly.template` | list of lines, `["#+title: {yyyy}-{MM}"]` | Their first lines |
+| `notes.monthly.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
+| `notes.monthly.also_named` | list of texts, `[]` | Other names that a file which is there may have |
+| `notes.yearly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a year: a file, a heading in a date tree, or none |
+| `notes.yearly.directory` | folder, `"journal"` | The folder of these files |
+| `notes.yearly.file_name` | text, `"{yyyy}.org"` | The names of these files |
+| `notes.yearly.template` | list of lines, `["#+title: {yyyy}"]` | Their first lines |
+| `notes.yearly.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
+| `notes.yearly.also_named` | list of texts, `[]` | Other names that a file which is there may have |
 
 A line `#+ARCHIVE:` in a file wins over `archive.location`. A template that is empty, or starts with a
-heading, has no place for the ID of the file: with `notes.file_id = true` such a note is refused. See
+heading, has no place for the ID of the file: with `notes.file_id = true` such a note is refused, unless
+the template has an `:ID:` of its own.
+
+The templates of notes for a day, a week, a month or a year know `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`,
+`{now}` (the time, as Org writes it) and `{id}` (a new identifier); their file names know the first three.
+The dates of a week, a month or a year are those of its first day. For a week there are also `{ww}`, its
+number, and `{xxxx}`, the year that the week belongs to: 1 January 2027 is in week 53 of 2026. They follow
+ISO 8601, where a week starts on Monday, whatever `agenda.week_start` says. A file name with `{ww}` must
+have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026-W53` under its year. See
 [Notes and the note of the day](using.md#notes-and-the-note-of-the-day).
 
 ## Reminders, git and calendar: `reminder`, `git`, `ical`, `calendar`

@@ -5,6 +5,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.text.Normalizer;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -12,19 +13,27 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.PlainText;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.CreateDay;
 import orgami.engine.operations.CreateFile;
+import orgami.engine.operations.CreatePeriod;
 import orgami.engine.operations.EnsureId;
+import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.Situation;
+import orgami.engine.operations.Stamps;
+import orgami.engine.preferences.IdPreferences;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Placeholders;
 import orgami.engine.preferences.Preferences;
@@ -32,6 +41,7 @@ import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.edit.EditPlan;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.tree.StructureDigest.Property;
 
 /**
  * Says which file and which bytes a new note is, and where the note of a day is (plan/CONFIG.md
@@ -47,13 +57,21 @@ public final class NoteWriter {
 
   private final Preferences preferences;
   private final Supplier<String> ids;
+  private final LocalDateTime now;
+
+  /** For looking only: a time that a template wants would be that of 1970. */
+  public NoteWriter(Preferences preferences, Supplier<String> ids) {
+    this(preferences, ids, LocalDate.EPOCH.atStartOfDay());
+  }
 
   /**
    * @param ids gives the identifiers of new files, such as {@code NewIdentifiers}
+   * @param now for the time in the names and templates
    */
-  public NoteWriter(Preferences preferences, Supplier<String> ids) {
+  public NoteWriter(Preferences preferences, Supplier<String> ids, LocalDateTime now) {
     this.preferences = Objects.requireNonNull(preferences);
     this.ids = Objects.requireNonNull(ids);
+    this.now = Objects.requireNonNull(now);
   }
 
   /**
@@ -71,9 +89,19 @@ public final class NoteWriter {
     if (obstacle.isPresent()) {
       return new NewNote.Refused(obstacle.get());
     }
-    Path file = file(folder, stripped, taken);
-    List<String> template = preferences.notes().newNoteTemplate();
-    return switch (create(file, template, today, Optional.of(stripped))) {
+    NotePreferences notes = preferences.notes();
+    String slug = name(stripped, notes.slugSeparator().word());
+    String name =
+        Placeholders.fill(
+            notes.fileName(),
+            word -> word.equals("slug") ? slug : Placeholders.ofTime(word, today, now));
+    Path file;
+    try {
+      file = file(folder, name, taken);
+    } catch (InvalidPathException e) {
+      return new NewNote.Refused(Refusal.NOT_AN_ORG_NAME);
+    }
+    return switch (create(file, notes.newNoteTemplate(), today, stripped)) {
       case Text.Made(CreateFile operation) -> new NewNote.Planned(file, operation);
       case Text.Refused(Refusal reason) -> new NewNote.Refused(reason);
     };
@@ -96,12 +124,12 @@ public final class NoteWriter {
   }
 
   /** Returns the first of {@code name.org}, {@code name-2.org}, {@code name-3.org}… not taken. */
-  private static Path file(Path folder, String title, Collection<Path> taken) {
+  private static Path file(Path folder, String name, Collection<Path> taken) {
     Set<String> used = taken.stream().map(NoteWriter::key).collect(Collectors.toSet());
-    String name = name(title);
-    Path file = folder.resolve(name + EXTENSION);
+    int dot = name.endsWith(EXTENSION) ? name.length() - EXTENSION.length() : name.length();
+    Path file = folder.resolve(name);
     for (int number = 2; used.contains(key(file)); number++) {
-      file = folder.resolve(name + "-" + number + EXTENSION);
+      file = folder.resolve(name.substring(0, dot) + "-" + number + name.substring(dot));
     }
     return file;
   }
@@ -114,9 +142,9 @@ public final class NoteWriter {
 
   /**
    * Returns the name of the file of a title: its letters and digits in lower case, without the
-   * accents of Latin letters, and one hyphen for whatever is between them.
+   * accents of Latin letters, and one separator for whatever is between them.
    */
-  static String name(String title) {
+  static String name(String title, String separator) {
     StringBuilder name = new StringBuilder();
     int bytes = 0;
     boolean gap = false;
@@ -125,7 +153,7 @@ public final class NoteWriter {
         gap = !name.isEmpty();
         continue;
       }
-      String next = (gap ? "-" : "") + Character.toString(c);
+      String next = (gap ? separator : "") + Character.toString(c);
       bytes += next.getBytes(StandardCharsets.UTF_8).length;
       if (bytes > LONGEST_NAME) {
         break;
@@ -160,54 +188,188 @@ public final class NoteWriter {
       throw new IllegalArgumentException("no folder");
     }
     NotePreferences.Daily daily = preferences.notes().daily();
-    try {
-      return switch (daily.mode()) {
-        case OFF -> Optional.empty();
-        case FILE_PER_DAY -> {
-          String name = Placeholders.fill(daily.fileName(), day, Optional.empty());
-          yield Optional.of(
-              ofFile(
+    return switch (daily.mode()) {
+      case OFF -> Optional.empty();
+      case FILE_PER_DAY -> Optional.of(ofFile(index, roots, Files.of(daily), day));
+      case DATETREE ->
+          Optional.of(
+              inTree(
                   index,
-                  roots.stream()
-                      .map(root -> root.resolve(daily.directory()).resolve(name).normalize())
-                      .toList(),
-                  day));
-        }
-        case DATETREE ->
-            Optional.of(
-                inTree(
-                    index,
-                    roots.stream()
-                        .map(root -> root.resolve(daily.datetreeFile()).normalize())
-                        .toList(),
-                    day));
-      };
+                  roots,
+                  daily.datetreeFile(),
+                  file -> CreateDay.find(file, day),
+                  new CreateDay(day)));
+    };
+  }
+
+  /**
+   * The same for the week, the month or the year of a day. The placeholders are those of its first
+   * day, so that a period has one note.
+   *
+   * @return nothing if the mode of this period is {@code off}
+   * @throws IllegalArgumentException if there is no folder
+   */
+  public Optional<DailyNote> periodic(
+      NotePeriod period, WorkspaceIndex index, List<Path> roots, LocalDate day) {
+    if (roots.isEmpty()) {
+      throw new IllegalArgumentException("no folder");
+    }
+    NotePreferences.Periodic wanted = preferences.notes().of(period);
+    LocalDate start = period.start(day);
+    return switch (wanted.mode()) {
+      case OFF -> Optional.empty();
+      case FILE -> Optional.of(ofFile(index, roots, Files.of(wanted), start));
+      case DATETREE ->
+          Optional.of(
+              inTree(
+                  index,
+                  roots,
+                  wanted.datetreeFile(),
+                  file -> CreatePeriod.find(file, period, start),
+                  new CreatePeriod(period, start)));
+    };
+  }
+
+  /**
+   * Returns the other files that are notes of a day too, by their names: {@link #daily} gives the
+   * first one only.
+   */
+  public List<Path> others(WorkspaceIndex index, List<Path> roots, LocalDate day) {
+    NotePreferences.Daily daily = preferences.notes().daily();
+    return daily.mode() == NotePreferences.DailyMode.FILE_PER_DAY
+        ? others(index, roots, Files.of(daily), day)
+        : List.of();
+  }
+
+  /** The same for the week, the month or the year of a day. */
+  public List<Path> others(
+      NotePeriod period, WorkspaceIndex index, List<Path> roots, LocalDate day) {
+    NotePreferences.Periodic wanted = preferences.notes().of(period);
+    return wanted.mode() == NotePreferences.PeriodMode.FILE
+        ? others(index, roots, Files.of(wanted), period.start(day))
+        : List.of();
+  }
+
+  private static List<Path> others(
+      WorkspaceIndex index, List<Path> roots, Files files, LocalDate day) {
+    try {
+      return files.places(roots, day).stream()
+          .filter(file -> index.file(file).isPresent())
+          .skip(1)
+          .toList();
     } catch (InvalidPathException e) {
-      return Optional.of(new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME));
+      return List.of();
     }
   }
 
-  private DailyNote ofFile(WorkspaceIndex index, List<Path> places, LocalDate day) {
+  /**
+   * Returns what adds a line to the note of a day, as a heading made by {@code notes.daily.entry}.
+   * It is for the file of the note, which must be there or have a date tree.
+   *
+   * @param text one line that is not blank
+   */
+  public CaptureEntry entry(String text, LocalDate day) {
+    NotePreferences.Daily daily = preferences.notes().daily();
+    CaptureEntry.Target target =
+        daily.mode() == NotePreferences.DailyMode.DATETREE
+            ? new CaptureEntry.Target.InDateTree(day, List.of())
+            : switch (daily.entryUnder()) {
+              case FILE -> new CaptureEntry.Target.TopLevel();
+              case FIRST_HEADING -> new CaptureEntry.Target.UnderFirstHeading();
+            };
+    String title =
+        Placeholders.fill(
+            daily.entry().replaceFirst("^\\*+ ", ""),
+            word -> word.equals("text") ? text.strip() : ofTemplate(word, day));
+    List<Property> properties =
+        preferences.ids().ensure() == IdPreferences.Ensure.NEVER
+            ? List.of()
+            : List.of(new Property("ID", ids.get()));
+    NewEntry entry =
+        new NewEntry(
+            Optional.empty(),
+            Optional.empty(),
+            title,
+            List.of(),
+            Optional.empty(),
+            Optional.empty(),
+            properties,
+            "");
+    return new CaptureEntry(target, CaptureEntry.Position.LAST, entry);
+  }
+
+  private String ofTemplate(String word, LocalDate day) {
+    return switch (word) {
+      case "id" -> ids.get();
+      case "now" -> new Stamps(preferences.format()).inactive(now).format();
+      default -> Placeholders.ofTime(word, day, now);
+    };
+  }
+
+  /** How the files of a day or of a period are named and made. */
+  private record Files(
+      String directory, String name, List<String> alsoNamed, List<String> template) {
+    static Files of(NotePreferences.Daily daily) {
+      return new Files(daily.directory(), daily.fileName(), daily.alsoNamed(), daily.template());
+    }
+
+    static Files of(NotePreferences.Periodic period) {
+      return new Files(
+          period.directory(), period.fileName(), period.alsoNamed(), period.template());
+    }
+
+    /** Where the file may be; a new one goes to the first place. */
+    List<Path> places(List<Path> roots, LocalDate day) {
+      return Stream.concat(Stream.of(name), alsoNamed.stream())
+          .map(text -> Placeholders.fill(text, word -> Placeholders.ofDay(word, day)))
+          .flatMap(text -> roots.stream().map(root -> root.resolve(directory).resolve(text)))
+          .map(Path::normalize)
+          .distinct()
+          .toList();
+    }
+  }
+
+  private DailyNote ofFile(WorkspaceIndex index, List<Path> roots, Files files, LocalDate day) {
+    List<Path> places;
+    try {
+      places = files.places(roots, day);
+    } catch (InvalidPathException e) {
+      return new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME);
+    }
     for (Path file : places) {
       if (index.file(file).isPresent()) {
         return new DailyNote.InFile(file);
       }
     }
     Path file = places.getFirst();
-    return switch (create(
-        file, preferences.notes().daily().template(), day, Optional.<String>empty())) {
+    return switch (create(file, files.template(), day, "")) {
       case Text.Made(CreateFile operation) -> new DailyNote.Missing(file, operation, true);
       case Text.Refused(Refusal reason) -> new DailyNote.Refused(reason);
     };
   }
 
-  private DailyNote inTree(WorkspaceIndex index, List<Path> places, LocalDate day) {
+  /**
+   * @param find the heading in a file, if it is there
+   * @param operation creates it
+   */
+  private DailyNote inTree(
+      WorkspaceIndex index,
+      List<Path> roots,
+      String name,
+      Function<OrgFile, OptionalInt> find,
+      Operation operation) {
+    List<Path> places;
+    try {
+      places = roots.stream().map(root -> root.resolve(name).normalize()).toList();
+    } catch (InvalidPathException e) {
+      return new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME);
+    }
     Optional<OrgFile> first = Optional.empty();
     for (Path place : places) {
       Optional<FileIndex> file = index.file(place);
       if (file.isPresent()) {
         OrgFile known = file.get().outline().file();
-        OptionalInt entry = CreateDay.find(known, day);
+        OptionalInt entry = find.apply(known);
         if (entry.isPresent()) {
           return new DailyNote.AtHeading(file.get().outline().entries().get(entry.getAsInt()));
         }
@@ -218,7 +380,6 @@ public final class NoteWriter {
     if (!file.path().toString().endsWith(EXTENSION)) {
       return new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME);
     }
-    Operation operation = new CreateDay(day);
     return operation.plan(situation(file)) instanceof Outcome.Refused refused
         ? new DailyNote.Refused(refused.reason())
         : new DailyNote.Missing(file.path(), operation, first.isEmpty());
@@ -231,14 +392,23 @@ public final class NoteWriter {
     record Refused(Refusal reason) implements Text {}
   }
 
-  /** Fills a template, and gives the file its identifier with the operation that does so later. */
-  private Text create(Path file, List<String> template, LocalDate day, Optional<String> title) {
+  /**
+   * Fills a template. If this gives no identifier to anything, the file gets one with the operation
+   * that does so later.
+   */
+  private Text create(Path file, List<String> template, LocalDate day, String title) {
+    if (!new Stamps(preferences.format()).canWriteDayNames()) {
+      return new Text.Refused(Refusal.DAY_NAMES_MISSING);
+    }
     String text =
         template.stream()
-            .map(line -> Placeholders.fill(line, day, title) + "\n")
+            .map(line ->
+                Placeholders.fill(
+                    line, word -> word.equals("title") ? title : ofTemplate(word, day)))
+            .map(line -> line + "\n")
             .collect(Collectors.joining());
-    if (preferences.notes().fileId()) {
-      OrgFile without = read(file, text);
+    OrgFile without = read(file, text);
+    if (preferences.notes().fileId() && FileIndex.of(without).ids().isEmpty()) {
       switch (new EnsureId(PropertyHolder.FILE, ids.get()).plan(situation(without))) {
         case Outcome.Planned(EditPlan plan) ->
             text = plan.apply(without.document().source()).text().text();

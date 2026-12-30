@@ -61,6 +61,9 @@ public record CaptureEntry(Target target, Position position, NewEntry entry) imp
       }
     }
 
+    /** The first heading of the file, whatever its title. */
+    record UnderFirstHeading() implements Target {}
+
     /** The entry of the situation. */
     record UnderSelected() implements Target {}
 
@@ -169,6 +172,12 @@ public record CaptureEntry(Target target, Position position, NewEntry entry) imp
     switch (target) {
       case Target.TopLevel() -> {}
       case Target.UnderSelected() -> parent = situation.target();
+      case Target.UnderFirstHeading() -> {
+        parent = 0;
+        if (document.allEntries().isEmpty()) {
+          plan.refuse(Refusal.TARGET_NOT_FOUND, 0);
+        }
+      }
       case Target.UnderOutline(List<String> titles) -> parent = find(plan, levels, titles);
       case Target.InDateTree(LocalDate day, List<String> outline) -> {
         DateTree.obstacle(document, day, situation.preferences().format(), outline.isEmpty())

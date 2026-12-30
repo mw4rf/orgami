@@ -328,6 +328,24 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
   (require 'org-datetree)
   (org-datetree-find-date-create (calendar-current-date)))
 
+(defun orgami-oracle-datetree-find-week ()
+  "Create the week of today in the date tree of the buffer, without its day."
+  (interactive)
+  (require 'org-datetree)
+  (org-datetree-find-create-entry '(year week) (calendar-current-date)))
+
+(defun orgami-oracle-datetree-find-month ()
+  "Create the month of today in the date tree of the buffer."
+  (interactive)
+  (require 'org-datetree)
+  (org-datetree-find-month-create (calendar-current-date)))
+
+(defun orgami-oracle-datetree-find-year ()
+  "Create the year of today in the date tree of the buffer."
+  (interactive)
+  (require 'org-datetree)
+  (org-datetree-find-create-entry '(year) (calendar-current-date)))
+
 (defun orgami-oracle--file-bytes (file)
   "Return the bytes of FILE."
   (with-temp-buffer

@@ -702,6 +702,16 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `datetree-create-odd-levels` | F11 | org-datetree-find-date-create: #+STARTUP: odd: the levels of the tree are two stars apart. |
 | `datetree-create-hostile-block` | F11 | org-datetree-find-date-create: Look-alike years and months in blocks are not found. |
 | `datetree-create-tab-after-keyword` | F11 | org-datetree-find-date-create: The headline above is a keyword and a tab: it loses the tab and becomes a task. |
+| `datetree-period-week-of-last-year` | F11 | org-datetree-find-create-entry, year and week: The first of January is in week 53 of the year before. |
+| `datetree-period-week-of-next-year` | F11 | org-datetree-find-create-entry, year and week: The last days of December are in week 1 of the next year. |
+| `datetree-period-week-exists` | F11 | org-datetree-find-create-entry, year and week: The week exists, with a word after its number: nothing is written. |
+| `datetree-period-week-between` | F11 | org-datetree-find-create-entry, year and week: The week is created between two others; the property WEEK_TREE is not looked at. |
+| `datetree-period-month-new` | F11 | org-datetree-find-month-create: The year and the month are created after an earlier year. |
+| `datetree-period-month-exists` | F11 | org-datetree-find-month-create: The month exists, with its days: nothing is written. |
+| `datetree-period-month-property` | F11 | org-datetree-find-month-create: The DATE_TREE property of a heading has the tree under it. |
+| `datetree-period-year-between` | F11 | org-datetree-find-create-entry, year only: The year is created between two others. |
+| `datetree-period-year-exists` | F11 | org-datetree-find-create-entry, year only: The year exists: nothing is written. |
+| `datetree-period-year-property` | F11 | org-datetree-find-create-entry, year only: The DATE_TREE property is not looked at: the year goes to the top level. |
 | `move-subtree-down` | F12 | The entry and its children change places with the next sibling. |
 | `move-subtree-up` | F12 | The entry and its children change places with the previous sibling. |
 | `move-subtree-down-blank-after` | F12 | The blank line after each entry travels with it. |

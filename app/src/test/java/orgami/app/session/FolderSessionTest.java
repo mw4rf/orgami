@@ -122,6 +122,19 @@ class FolderSessionTest {
     assertTrue(Files.isDirectory(folder));
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "weekly,  'mode = \"file\"\ndirectory = \"w/{x}\"',              'w/{x}'",
+    "weekly,  'mode = \"file\"\nfile_name = \"{xxxx}/{ww}.org\"',    journal/2026",
+    "monthly, 'mode = \"datetree\"\ndatetree_file = \"m/d.org\"',  m",
+    "yearly,  'mode = \"file\"\ndirectory = \"y\"',                  y"
+  })
+  void theFolderOfTheNoteOfAPeriodIsNamed(String period, String settings, String name) {
+    Path folder = files.root().resolve(name);
+    String table = "[notes." + period + "]\n" + settings + "\n";
+    assertEquals(new FolderOutcome.Present(folder), create(open(table), folder));
+  }
+
   @Test
   void withoutDailyNotesTheirFolderIsNotNamed() {
     Path folder = files.root().resolve("journal");

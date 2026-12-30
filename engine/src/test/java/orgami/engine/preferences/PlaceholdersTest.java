@@ -1,18 +1,23 @@
 package orgami.engine.preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class PlaceholdersTest {
   private static final LocalDate DAY = LocalDate.of(987, 6, 5);
 
   private static String fill(String text) {
-    return Placeholders.fill(text, DAY, Optional.of("a {dd} }} $1 \\"));
+    return Placeholders.fill(
+        text, word -> word.equals("title") ? "a {dd} }} $1 \\" : Placeholders.ofDay(word, DAY));
   }
 
   @Test
@@ -32,7 +37,46 @@ class PlaceholdersTest {
   @Test
   void othersAreADefectHere() {
     assertThrows(IllegalArgumentException.class, () -> fill("{x}"));
-    assertThrows(
-        IllegalArgumentException.class, () -> Placeholders.fill("{title}", DAY, Optional.empty()));
+    assertThrows(IllegalArgumentException.class, () -> Placeholders.ofDay("HH", DAY));
+  }
+
+  /** The year of a week is that of its Thursday (ISO 8601), whatever the date says. */
+  @Test
+  void weeksAtTheTurnOfTheYear() {
+    Map<String, String> weeks =
+        Map.of(
+            "2026-12-27", "2026-W52",
+            "2026-12-28", "2026-W53",
+            "2027-01-01", "2026-W53",
+            "2027-01-03", "2026-W53",
+            "2027-01-04", "2027-W01",
+            "2024-12-29", "2024-W52",
+            "2024-12-30", "2025-W01",
+            "2023-01-01", "2022-W52");
+    weeks.forEach((day, week) ->
+        assertEquals(
+            week,
+            Placeholders.fill(
+                "{xxxx}-W{ww}", word -> Placeholders.ofDay(word, LocalDate.parse(day))),
+            day));
+  }
+
+  @Test
+  void theTimeHasTwoDigits() {
+    LocalDateTime now = LocalDateTime.of(2024, 2, 9, 6, 5, 4);
+    assertEquals(
+        "2024 060504",
+        Placeholders.fill(
+            "{yyyy} {HH}{mm}{ss}", word -> Placeholders.ofTime(word, now.toLocalDate(), now)));
+  }
+
+  @Test
+  void aPatternKnowsTheNames() {
+    Pattern names = Placeholders.pattern("dd/a.b {{x}} {xxxx}-W{ww}.org");
+    assertTrue(names.matcher("dd/a.b {x} 2026-W53.org").matches());
+    for (String other :
+        List.of("11/a.b {x} 2026-W53.org", "dd/a-b {x} 2026-W53.org", "dd/a.b {x} 2026-W5.org")) {
+      assertFalse(names.matcher(other).matches(), other);
+    }
   }
 }
