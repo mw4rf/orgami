@@ -1,0 +1,392 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits.org
+profile: org-defaults
+now: 2024-02-14 10:00
+setting: org-habit-preceding-days 5
+setting: org-habit-following-days 1
+
+habit: 7
+scheduled: 2024-02-16
+repeater: .+ 2
+done: 2024-02-02 2024-02-06 2024-02-09 2024-02-10 2024-02-12 2024-02-14
+urgency: 970
+faces: OCcRcC-
+marks: **.*.*.
+
+habit: 20
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-01-30 2024-02-01 2024-02-06 2024-02-08 2024-02-11
+urgency: 1010
+faces: crRcrR-
+marks: ..*..!.
+
+habit: 32
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done: 2024-02-08 2024-02-10 2024-02-12
+urgency: 990
+faces: cRcRcR-
+marks: .*.*.!.
+
+habit: 42
+scheduled: 2024-02-12
+repeater: .+ 2
+limit: 4 2024-02-14
+done: 2024-02-03 2024-02-08 2024-02-10
+urgency: 1170
+faces: cRcrrA-
+marks: .*...!.
+
+habit: 52
+scheduled: 2024-02-08
+repeater: .+ 2
+limit: 4 2024-02-10
+done: 2024-01-25 2024-02-02 2024-02-04 2024-02-06
+urgency: 1560
+faces: raOOOO-
+marks: .....!.
+
+habit: 63
+scheduled: 2024-02-17
+repeater: .+ 4
+limit: 6 2024-02-19
+done: 2024-02-04 2024-02-09 2024-02-13
+urgency: 930
+faces: RcccRC-
+marks: *...*!.
+
+habit: 73
+scheduled: 2024-02-18
+repeater: ++ 7
+done: 2024-01-25 2024-02-03 2024-02-05 2024-02-11
+urgency: 930
+faces: ccRccC-
+marks: ..*..!.
+
+habit: 84
+scheduled: 2024-02-12
+repeater: ++ 7
+limit: 10 2024-02-15
+done: 2024-01-21 2024-01-29 2024-02-06
+urgency: 1020
+faces: cccrrR-
+marks: .....!.
+
+habit: 94
+scheduled: 2024-02-15
+repeater: ++ 3
+limit: 5 2024-02-17
+done: 2024-01-26 2024-01-28 2024-02-04 2024-02-05 2024-02-12 2024-02-13
+urgency: 970
+faces: rraOCC-
+marks: ...**!.
+
+habit: 107
+scheduled: 2024-02-14
+repeater: + 1
+limit: 3 2024-02-16
+done: 2024-02-05 2024-02-08 2024-02-09 2024-02-11 2024-02-12 2024-02-13
+urgency: 990
+faces: CcRRRR-
+marks: *.***!.
+
+habit: 120
+scheduled: 2024-02-10
+repeater: + 3
+done: 2024-01-26 2024-02-01 2024-02-07 2024-02-08
+urgency: 1540
+faces: caOOOO-
+marks: .....!.
+
+habit: 131
+scheduled: 2024-02-09
+repeater: .+ 2
+limit: 4 2024-02-11
+done:
+urgency: 1450
+faces: rraOOO-
+marks: .....!.
+
+habit: 136
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done:
+urgency: 990
+faces: cccccR-
+marks: .....!.
+
+habit: 141
+scheduled: 2024-02-15
+repeater: .+ 2
+limit: 4 2024-02-17
+done:
+urgency: 970
+faces: cccccC-
+marks: .....!.
+
+habit: 146
+scheduled: 2024-02-17
+repeater: .+ 10
+done: 2024-02-07
+urgency: 950
+faces: cccccC-
+marks: .....!.
+
+habit: 154
+scheduled: 2024-02-17
+repeater: ++ 5
+done: 2024-02-12
+urgency: 950
+faces: cccRcC-
+marks: ...*.!.
+
+habit: 162
+scheduled: 2024-01-25
+repeater: .+ 5
+limit: 9 2024-01-29
+done: 2024-01-05 2024-01-15 2024-01-20
+urgency: 2900
+faces: OOOOOO-
+marks: .....!.
+
+habit: 172
+scheduled: 2024-02-20
+repeater: .+ 7
+done: 2024-01-24 2024-01-31 2024-02-13
+urgency: 890
+faces: OOOOOC-
+marks: ....*!.
+
+habit: 182
+scheduled: 2024-02-15
+repeater: + 2
+done: 2024-02-07 2024-02-11 2024-02-11 2024-02-11 2024-02-13 2024-02-13
+urgency: 990
+faces: OOOOOC-
+marks: ..*.*!.
+
+habit: 195
+scheduled: 2024-02-17
+repeater: .+ 2
+done: 2024-02-09 2024-02-13 2024-02-15
+urgency: 950
+faces: RcaOOC-
+marks: *...*!.
+
+habit: 205
+scheduled: 2024-02-16
+repeater: ++ 2
+done: 2024-02-09 2024-02-13 2024-02-17 2024-02-20
+urgency: 970
+faces: RaOOOC-
+marks: *...*!.
+
+habit: 216
+scheduled: 2024-02-13
+repeater: .+ 3
+done: 2024-01-29 2024-02-04 2024-02-07 2024-02-10
+urgency: 1210
+faces: cRccaO-
+marks: .*...!.
+
+habit: 227
+scheduled: 2024-02-11
+repeater: .+ 30
+limit: 60 2024-03-12
+done: 2024-01-12 2024-02-11
+urgency: 770
+faces: ccRrrR-
+marks: ..*..!.
+
+habit: 236
+scheduled: 2024-03-15
+repeater: .+ 365
+done: 2024-02-09
+urgency: 410
+faces: RccccC-
+marks: *....!.
+
+habit: 244
+scheduled: 2024-02-08
+repeater: .+ 14
+limit: 30 2024-02-24
+done: 2024-01-25
+urgency: 970
+faces: rrrrrR-
+marks: .....!.
+
+habit: 252
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1010
+faces: CcRcrR-
+marks: *.*..!.
+
+habit: 261
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done: 2024-02-09 2024-02-12
+urgency: 990
+faces: RcrRcR-
+marks: *..*.!.
+
+habit: 270
+scheduled: 2024-02-15
+repeater: .+ 2
+done: 2024-02-09 2024-02-12
+urgency: 990
+faces: RcaOcC-
+marks: *..*.!.
+
+habit: 279
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1010
+faces: CcRcrR-
+marks: *.*..!.
+
+habit: 288
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1010
+faces: CcRcrR-
+marks: *.*..!.
+
+habit: 297
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1010
+faces: CcRcrR-
+marks: *.*..!.
+
+habit: 306
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-05 2024-02-08 2024-02-11
+urgency: 1210
+faces: caOcaO-
+marks: ..*..!.
+
+habit: 316
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1210
+faces: ccCcaO-
+marks: ..*..!.
+
+habit: 328
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-07 2024-02-11
+urgency: 1210
+faces: aOOcaO-
+marks: ..*..!.
+
+habit: 340
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-02 2024-02-02 2024-02-08 2024-02-11
+urgency: 1210
+faces: caOcaO-
+marks: ..*..!.
+
+habit: 358
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2023-12-31 2024-02-01 2024-02-04 2024-03-02
+urgency: 1210
+faces: OOOOOO-
+marks: .....!.
+
+habit: 369
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-09 2024-02-11
+urgency: 1210
+faces: CcRcaO-
+marks: *.*..!.
+
+habit: 381
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1210
+faces: ccCcaO-
+marks: ..*..!.
+
+habit: 393
+scheduled: 2024-02-14
+repeater: .+ 1
+limit: 2 2024-02-15
+done: 2024-02-08 2024-02-09 2024-02-10 2024-02-11 2024-02-12 2024-02-13
+urgency: 1000
+faces: RRRRRR-
+marks: *****!.
+
+habit: 435
+scheduled: 2024-02-14
+repeater: + 1
+done: 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13
+urgency: 1100
+faces: ccccRA-
+marks: ....*!.
+
+habit: 482
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1210
+faces: ccCcaO-
+marks: ..*..!.
+
+habit: 490
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1210
+faces: ccCcaO-
+marks: ..*..!.
+
+habit: 532
+refused: not-scheduled
+
+habit: 541
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-11
+urgency: 1010
+faces: ccCcrR-
+marks: ..*..!.
+
+habit: 549
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 5 2024-02-16
+done: 2024-02-11
+urgency: 1000
+faces: ccCcrR-
+marks: ..*..!.
+
+habit: 557
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 5 2024-02-17
+done:
+urgency: 980
+faces: cccccR-
+marks: .....!.

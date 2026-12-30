@@ -324,8 +324,9 @@ while `org-get-priority` called from elsewhere, as in `priorities.org.entries`, 
 
 ## Agenda family
 
-Two dumps say what Org understands beyond syntax. `*.entries` gives the state, category, priority,
-tags and properties of each entry; `*.agenda` gives what the agenda lists for some days. The
+Three dumps say what Org understands beyond syntax. `*.entries` gives the state, category, priority,
+tags and properties of each entry; `*.agenda` gives what the agenda lists for some days; `*.habits`
+gives the consistency graph of each habit. The agenda runs with `org-habit` loaded. The
 sources are the Org files of `fixtures/` and of `cases/agenda/`; the dumps of a fixture are in
 `cases/agenda/fixtures/`. Entries are named by line number: no title or body text is dumped.
 
@@ -334,7 +335,8 @@ To add a source:
 1. Write `cases/agenda/<name>.org`, synthetic, with titles that say what each headline shows. Its
    entries are dumped under `org-defaults` without more.
 2. For another profile, settings or an agenda, add a run to `cases/agenda/runs.el`. It is data,
-   never evaluated. A run without `:now` dumps the entries, a run with `:now` the agenda.
+   never evaluated. A run without `:now` dumps the entries, a run with `:now` the agenda, and
+   one that also has `:habits t` the habits; that one takes no `:first`, `:days`, `:zone` or `:log`.
 
    ```elisp
    (:source "scheduled.org"
@@ -437,9 +439,42 @@ agenda buffer, not from its text.
 | `time`, `minutes` | time of day and length; see `timestamps.org` and `title-times.org` for a time in the title. The hour may be 24 or more |
 | `keyword`, `state` | as in the entries |
 | `diary=yes` | the date comes from a diary sexp; orgami reads those of a closed list and evaluates none (`plan/PLAN.md` §4) |
+| `habit=yes` | Org lists the entry as a habit, with its graph. A habit that Org refuses would stop the whole agenda, so the sources of the agenda have none |
 
 Not dumped: titles, the text of the line, its category, tags and priority (join with the entries on
 `entry`), the time grid, and the other blocks of the agenda (TODO lists, searches).
+
+### Format of the habits
+
+```
+source: example.org
+profile: org-defaults
+now: 2024-02-14 10:00
+
+habit: 7
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1010
+faces: cccccccccccccccccCcCRRaooooo-
+marks: ................*.*..!.......
+
+habit: 15
+refused: no-repeater
+```
+
+| Field | Value |
+|---|---|
+| `habit` | line of the headline of an entry whose `STYLE` is `habit` for the agenda |
+| `refused` | `org-habit-parse-todo` or the agenda gives an error: `another-style`, `not-scheduled`, `no-repeater`, `invalid-duration`, `short-repeater` (less than a day), `short-limit` (not longer than the repeater) |
+| `scheduled` | the first date of `SCHEDULED:` |
+| `repeater` | its type and its days |
+| `limit` | days of the second part, `.+2d/4d`, and the last day that they give; absent without one |
+| `done` | the days that Org reads in the notes of the entry: as many as the graph has days, at most |
+| `urgency` | the number by which the agenda sorts habits |
+| `faces` | one letter for each day of the graph: `c` clear, `r` ready, `a` alert, `o` overdue; in lower case for the pale face, `-` for the last character of Org, which has none |
+| `marks` | the character of the day: `*` done, `!` today, `.` neither |
 
 ### Reproducibility
 

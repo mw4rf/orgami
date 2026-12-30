@@ -189,6 +189,7 @@ Diagnostics
   probable-keyword                                         44
   setup-file-ignored                                       1
   unknown-tag                                              7
+  unreadable-habit                                         0
 Agenda
   expressions of the diary, not read                       1
   expressions of the diary, read                           1

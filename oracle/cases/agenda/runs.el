@@ -163,4 +163,40 @@
   :now "2024-02-14 10:00" :first "2024-02-13" :days 9)
  (:source "diary-refused.org" :profile org-defaults
   :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
+
+ ;; Habits (M10-T17)
+ (:source "habits.org" :habits t :profile org-defaults
+  :now "2024-02-14 10:00")
+ (:source "habits.org" :name "narrow" :habits t :profile org-defaults
+  :settings "agenda.habit.preceding_days = 5\nagenda.habit.following_days = 1"
+  :now "2024-02-14 10:00")
+ (:source "habits.org" :name "past-only" :habits t :profile org-defaults
+  :settings "agenda.habit.preceding_days = 10\nagenda.habit.following_days = 0"
+  :now "2024-02-14 10:00")
+ (:source "habits.org" :name "oldest-first" :habits t :profile org-defaults
+  :settings "agenda.habit.preceding_days = 3\nagenda.habit.following_days = 2\nlog.states_order_reversed = false"
+  :now "2024-02-14 10:00")
+ (:source "habits.org" :name "later" :habits t :profile org-defaults
+  :now "2024-02-19 23:50")
+ (:source "habits-many.org" :habits t :profile org-defaults
+  :now "2024-02-14 10:00")
+ (:source "habits-many.org" :name "narrow" :habits t :profile org-defaults
+  :settings "agenda.habit.preceding_days = 7\nagenda.habit.following_days = 3"
+  :now "2024-02-14 10:00")
+ (:source "habits-refused.org" :habits t :profile org-defaults
+  :now "2024-02-14 10:00")
+ (:source "habits-listed.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "every-day" :profile org-defaults
+  :settings "agenda.habit.only_for_today = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "all-today" :profile org-defaults
+  :settings "agenda.habit.show_all_today = true"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "all-every-day" :profile org-defaults
+  :settings "agenda.habit.show_all_today = true\nagenda.habit.only_for_today = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "skip-done" :profile org-defaults
+  :settings "agenda.skip_scheduled_if_done = true"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
 )

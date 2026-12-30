@@ -87,6 +87,7 @@ public record AgendaDump(
    * @param keyword TODO keyword of the entry; absent for log records and sexp lines
    * @param done whether the keyword is a done one
    * @param diary whether the date comes from a diary sexp
+   * @param habit whether Org lists it as a habit, with a graph
    * @param text for a sexp line only, what Emacs shows, without the time of day
    */
   public record Item(
@@ -101,6 +102,7 @@ public record AgendaDump(
       Optional<String> keyword,
       boolean done,
       boolean diary,
+      boolean habit,
       Optional<String> text) {}
 
   private static final DateTimeFormatter NOW =
@@ -180,6 +182,7 @@ public record AgendaDump(
                 Optional.ofNullable(values.remove("keyword")),
                 "done".equals(values.remove("state")),
                 "yes".equals(values.remove("diary")),
+                "yes".equals(values.remove("habit")),
                 shown));
     reader.require(values.isEmpty(), "unknown value");
     return item;

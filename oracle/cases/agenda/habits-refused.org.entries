@@ -1,0 +1,198 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits-refused.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 6
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 10
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 15
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 20
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 25
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 30
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 35
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 40
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 45
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 50
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 55
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 60
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 65
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 70
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 75
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 80
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 85
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 90
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 95
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 100
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 105
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 110
+keyword: DONE
+state: done
+category: refused
+priority: 1000
+
+entry: 115
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 121
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 127
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 132
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 137
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 142
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 147
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 152
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 157
+keyword: TODO
+state: active
+category: refused
+priority: 1000
+
+entry: 162
+keyword: TODO
+state: active
+category: refused
+priority: 1000

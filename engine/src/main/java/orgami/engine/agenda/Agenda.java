@@ -12,6 +12,7 @@ import orgami.engine.agenda.DateSource.Plain;
 import orgami.engine.agenda.DateSource.Planned;
 import orgami.engine.agenda.DateSource.Range;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogRecordKind;
 import orgami.orgcore.diary.DiaryRule;
 
@@ -89,6 +90,8 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     private void add(DateSource source) {
       switch (source) {
         case Planned planned when planned.deadline() -> addDeadline(planned);
+        case Planned planned when planned.habit().isPresent() ->
+            addHabit(planned, planned.habit().get());
         case Planned planned -> addScheduled(planned);
         case Plain plain -> addPlain(plain);
         case Range range -> addRange(range);
@@ -101,6 +104,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                 kind(record.kind()),
                 Optional.empty(),
                 record.time(),
+                Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
                 LOG_URGENCY);
@@ -131,11 +135,62 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     }
 
     private void addScheduled(Planned planned, long day, OccurrenceKind kind) {
+      if (isListed(planned, day)) {
+        long waited = day - planned.day();
+        putPlanned(planned, day, kind, planned.entry().priority() + SCHEDULED_URGENCY + waited);
+      }
+    }
+
+    private static boolean isListed(Planned planned, long day) {
       long waited = day - planned.day();
-      if (waited < planned.cookie().orElse(0) || waited > PAST_DAYS) {
+      return waited >= planned.cookie().orElse(0) && waited <= PAST_DAYS;
+    }
+
+    /**
+     * A habit is on today, or on all its days if the preferences say so, and never once its keyword
+     * is a done one (oracle {@code agenda/habits-listed.org.*}).
+     */
+    private void addHabit(Planned planned, Habit habit) {
+      if (planned.entry().done()) {
         return;
       }
-      putPlanned(planned, day, kind, planned.entry().priority() + SCHEDULED_URGENCY + waited);
+      HabitPreferences shown = preferences.habit();
+      Optional<HabitGraph> graph = Optional.of(habit.graph(LocalDate.ofEpochDay(today), shown));
+      long urgency = habit.urgency(LocalDate.ofEpochDay(today));
+      long day = planned.day();
+      LongConsumer put =
+          at -> {
+            OccurrenceKind kind =
+                at == today && day < today
+                    ? OccurrenceKind.SCHEDULED_REMINDER
+                    : OccurrenceKind.SCHEDULED;
+            put(
+                planned,
+                at,
+                kind,
+                Optional.of(LocalDate.ofEpochDay(day)),
+                planned.time(),
+                Optional.empty(),
+                due(planned, kind),
+                graph,
+                urgency);
+          };
+      if (isInPeriod(today) && (shown.showAllToday() || day <= today && isListed(planned, today))) {
+        put.accept(today);
+      }
+      if (!shown.onlyForToday()) {
+        if (isInPeriod(day) && day != today && isListed(planned, day)) {
+          put.accept(day);
+        }
+        forEachRepeat(
+            planned.repetition(),
+            Math.max(today, day) + 1,
+            repeat -> {
+              if (isListed(planned, repeat)) {
+                put.accept(repeat);
+              }
+            });
+      }
     }
 
     private void addDeadline(Planned planned) {
@@ -185,6 +240,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           kind.isReminder() ? Optional.empty() : planned.time(),
           Optional.empty(),
           due(planned, kind),
+          Optional.empty(),
           urgency);
     }
 
@@ -225,6 +281,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           plain.time(),
           Optional.empty(),
           Optional.empty(),
+          Optional.empty(),
           plain.entry().priority());
     }
 
@@ -247,6 +304,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
             length == 1
                 ? Optional.empty()
                 : Optional.of(new RangePart((int) (day - range.first() + 1), (int) length)),
+            Optional.empty(),
             Optional.empty(),
             range.entry().priority());
       }
@@ -292,6 +350,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                           Optional.empty(),
                           Optional.empty(),
                           Optional.of(text),
+                          Optional.empty(),
                           0));
             }
           }
@@ -306,6 +365,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           kind,
           Optional.of(LocalDate.ofEpochDay(day)),
           diary.time(),
+          Optional.empty(),
           Optional.empty(),
           Optional.empty(),
           urgency);
@@ -346,6 +406,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         Optional<TimeOfDay> time,
         Optional<RangePart> part,
         Optional<DueRepeat> due,
+        Optional<HabitGraph> habit,
         long urgency) {
       int distance = kind.isReminder() ? (int) Math.abs(day - date.orElseThrow().toEpochDay()) : 0;
       days.get((int) (day - start))
@@ -361,6 +422,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                   part,
                   due,
                   Optional.empty(),
+                  habit,
                   urgency));
     }
 

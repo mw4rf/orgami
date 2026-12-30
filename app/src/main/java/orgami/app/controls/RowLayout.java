@@ -10,13 +10,16 @@ import orgami.app.model.DateMark;
 /**
  * Where the parts of a row are: one for the whole list at a given width, so that they align from
  * one row to the next. From the left: state, keyword, priority, title and tags; from the right:
- * dates, columns of the view, category. What does not fit beside a readable title is left out:
- * first the category, then the columns of the dates but one, which all the kinds then share, then
- * that one, and last the columns of the view, which it asks for.
+ * dates, columns of the view, category, and the graph of a habit, whose room the titles of the
+ * other rows take. What does not fit beside a readable title is left out: first the category, then
+ * the columns of the dates but one, which all the kinds then share, then the graph, then that one,
+ * and last the columns of the view, which it asks for.
  *
  * @param keywordWidth 0 when no row has a keyword; so for the other widths
  * @param titleX where titles start
- * @param titleEnd where the title and its tags end
+ * @param titleEnd where the title and its tags end, in a row without a graph
+ * @param habitX where the graph of a habit starts
+ * @param habitWidth 0 when no row has one, or when there is no room
  * @param cells of each column shown, where it starts
  * @param cellWidths of the columns shown
  * @param indent the margin that each level of a hierarchy adds
@@ -30,6 +33,8 @@ record RowLayout(
     double priorityWidth,
     double titleX,
     double titleEnd,
+    double habitX,
+    double habitWidth,
     double categoryX,
     double categoryWidth,
     List<Double> cells,
@@ -81,6 +86,7 @@ record RowLayout(
     for (int length : list.columnLengths()) {
       widths.add(Math.clamp(0.5 + 0.54 * length, MIN_COLUMN, MAX_COLUMN) * em);
     }
+    double habitWidth = Math.ceil(HabitGraphNode.width(list.longestHabit(), em));
     Set<DateMark.Kind> dates = list.dates();
     boolean scheduled = dates.contains(DateMark.Kind.SCHEDULED);
     boolean deadline = dates.contains(DateMark.Kind.DEADLINE);
@@ -90,6 +96,7 @@ record RowLayout(
     double room = width - PADDING - titleX - MIN_TITLE * em;
     double wanted =
         taken(categoryWidth)
+            + taken(habitWidth)
             + widths.stream().mapToDouble(RowLayout::taken).sum()
             + (scheduled ? taken(dateWidth) : 0)
             + (deadline ? taken(dateWidth) : 0)
@@ -102,6 +109,10 @@ record RowLayout(
     boolean shared = wanted > room && columns > 1;
     if (shared) {
       wanted -= (columns - 1) * taken(dateWidth);
+    }
+    if (wanted > room && habitWidth > 0) {
+      wanted -= taken(habitWidth);
+      habitWidth = 0;
     }
     if (wanted > room && columns > 0) {
       wanted -= taken(dateWidth);
@@ -164,6 +175,8 @@ record RowLayout(
         priorityWidth,
         titleX,
         x,
+        x - habitWidth,
+        habitWidth,
         categoryX,
         categoryWidth,
         List.copyOf(cells),
@@ -179,6 +192,11 @@ record RowLayout(
   /** Returns where the arrow of an entry is in a hierarchy; what follows it is not aligned. */
   double disclosureX(int depth) {
     return PADDING + Math.min(depth * indent, Math.max(0, titleEnd - PADDING) * DEEPEST);
+  }
+
+  /** Returns where the title of a row ends. */
+  double titleEnd(boolean habit) {
+    return habit && habitWidth > 0 ? habitX - GAP : titleEnd;
   }
 
   /** Returns where a date is, or -1 if it is left out. */

@@ -1,0 +1,136 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits-listed.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 6
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 15
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 24
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 33
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 42
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 50
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 58
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 66
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 74
+category: listed
+priority: 1000
+
+entry: 79
+keyword: DONE
+state: done
+category: listed
+priority: 1000
+
+entry: 84
+keyword: DONE
+state: done
+category: listed
+priority: 1000
+
+entry: 89
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 94
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 99
+keyword: TODO
+state: active
+category: listed
+priority: 2000
+
+entry: 104
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 109
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 115
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 120
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 122
+keyword: TODO
+state: active
+category: listed
+priority: 2000
+
+entry: 124
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 126
+keyword: TODO
+state: active
+category: listed
+priority: 1000
+
+entry: 128
+keyword: TODO
+state: active
+category: listed
+priority: 1000

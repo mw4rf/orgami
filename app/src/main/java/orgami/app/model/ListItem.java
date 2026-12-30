@@ -74,6 +74,7 @@ public sealed interface ListItem {
    * @param tags its own ones
    * @param category nothing when the title of the group already says it
    * @param dates one of each kind at most
+   * @param habit the graph, if the agenda lists the entry as a habit
    * @param cells one for each column of the block
    * @param branch its place in the hierarchy, if the list shows one
    * @param blocked whether it is pale: the task has to wait for another, or for a box
@@ -87,6 +88,7 @@ public sealed interface ListItem {
       List<TagMark> tags,
       Optional<String> category,
       List<DateMark> dates,
+      Optional<HabitMark> habit,
       List<CellText> cells,
       Optional<Branch> branch,
       boolean blocked)
@@ -107,6 +109,7 @@ public sealed interface ListItem {
           && tags.equals(other.tags)
           && category.equals(other.category)
           && dates.equals(other.dates)
+          && habit.equals(other.habit)
           && cells.equals(other.cells)
           && branch.equals(other.branch)
           && blocked == other.blocked;
@@ -123,6 +126,7 @@ public sealed interface ListItem {
           tags,
           category,
           dates,
+          habit,
           cells,
           Optional.of(place),
           blocked);
@@ -144,6 +148,7 @@ public sealed interface ListItem {
               priority.map(PriorityLabel::text).stream(),
               Stream.of(plainTitle),
               dates.stream().map(DateMark::description),
+              habit.stream().map(HabitMark::description),
               tags.stream().map(TagMark::name),
               category.stream(),
               cells.stream().map(CellText::description),

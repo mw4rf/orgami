@@ -36,6 +36,7 @@ public final class AgendaList {
   private final List<Boolean> columns;
   private final List<Integer> columnLengths;
   private final int longestCategory;
+  private final int longestHabit;
   private final Set<String> dateShapes;
   private final Set<DateMark.Kind> dates = EnumSet.noneOf(DateMark.Kind.class);
   private final Set<KeywordMark> keywords = new LinkedHashSet<>();
@@ -49,6 +50,7 @@ public final class AgendaList {
     List<Boolean> numbers = new ArrayList<>();
     List<Integer> lengths = new ArrayList<>();
     int category = 0;
+    int habit = 0;
     Set<String> dateTexts = new HashSet<>();
     boolean anyPriority = false;
     for (int i = 0; i < titles.length; i++) {
@@ -73,6 +75,7 @@ public final class AgendaList {
         case EntryRow row -> {
           rowCount++;
           category = Math.max(category, row.category().map(String::length).orElse(0));
+          habit = Math.max(habit, row.habit().map(mark -> mark.graph().days().size()).orElse(0));
           anyPriority |= row.priority().isPresent();
           row.keyword().ifPresent(keywords::add);
           for (int c = 0; c < row.cells().size(); c++) {
@@ -98,6 +101,7 @@ public final class AgendaList {
     this.columns = List.copyOf(numbers);
     this.columnLengths = List.copyOf(lengths);
     this.longestCategory = category;
+    this.longestHabit = habit;
     this.dateShapes =
         dateTexts.stream()
             .map(text -> DIGIT.matcher(text).replaceAll("0"))
@@ -117,6 +121,7 @@ public final class AgendaList {
     this.columns = measures.columns;
     this.columnLengths = measures.columnLengths;
     this.longestCategory = measures.longestCategory;
+    this.longestHabit = measures.longestHabit;
     this.dateShapes = measures.dateShapes;
     this.dates.addAll(measures.dates);
     this.keywords.addAll(measures.keywords);
@@ -218,6 +223,11 @@ public final class AgendaList {
   /** Returns the number of characters of the longest category shown, 0 if there is none. */
   public int longestCategory() {
     return longestCategory;
+  }
+
+  /** Returns the number of days of the graphs of habits, 0 if no row has one. */
+  public int longestHabit() {
+    return longestHabit;
   }
 
   /**

@@ -9,6 +9,7 @@
 
 (require 'org)
 (require 'org-agenda)
+(require 'org-habit)
 (require 'orgami-oracle-settings)
 (require 'orgami-oracle-syntax)
 
@@ -26,7 +27,11 @@
     (org-agenda-skip-scheduled-if-done orgami-oracle--boolean "agenda.skip_scheduled_if_done")
     (org-agenda-skip-deadline-if-done orgami-oracle--boolean "agenda.skip_deadline_if_done")
     (org-agenda-skip-timestamp-if-done orgami-oracle--boolean "agenda.skip_timestamp_if_done")
-    (calendar-date-style orgami-oracle-agenda--date-style "agenda.diary_date_style"))
+    (calendar-date-style orgami-oracle-agenda--date-style "agenda.diary_date_style")
+    (org-habit-preceding-days orgami-oracle--integer "agenda.habit.preceding_days")
+    (org-habit-following-days orgami-oracle--integer "agenda.habit.following_days")
+    (org-habit-show-habits-only-for-today orgami-oracle--boolean "agenda.habit.only_for_today")
+    (org-habit-show-all-today orgami-oracle--boolean "agenda.habit.show_all_today"))
   "Rows that replace those of `orgami-oracle-settings' for this family; same format.
 They do not concern the operations family, which goes on ignoring them.")
 
@@ -184,6 +189,7 @@ Computed by Emacs, they show that the zone of the run is in force."
          (time (funcall property 'time-of-day))
          (keyword (funcall property 'todo-state))
          (text (funcall property 'txt))
+         (habit (funcall property 'org-habit-p))
          ;; Agenda reminders exist for today only; on other days the item is there for its own date.
          (reminder (and (member type '("past-scheduled" "deadline" "upcoming-deadline"))
                         (= day today) (/= day date)))
@@ -194,9 +200,10 @@ Computed by Emacs, they show that the zone of the run is in force."
                  ("block" "range")
                  ((or "timestamp" "sexp" "closed" "clock" "state") type)
                  (_ (error "Unknown agenda type: %S" type)))))
-    ;; What the user reads agrees with the distinction made above.
-    (unless (eq (and reminder t)
-                (and (string-match-p "\\`\\(?:Sched\\.\\|In \\| *[0-9]+ d\\. ago\\)" extra) t))
+    ;; What the user reads agrees with the distinction made above.  A habit has no such text.
+    (unless (or habit
+                (eq (and reminder t)
+                    (and (string-match-p "\\`\\(?:Sched\\.\\|In \\| *[0-9]+ d\\. ago\\)" extra) t)))
       (error "Unexpected agenda leader %S for a %s item" extra kind))
     (with-current-buffer (marker-buffer marker)
       (org-with-wide-buffer
@@ -218,6 +225,7 @@ Computed by Emacs, they show that the zone of the run is in force."
           (and keyword (concat " keyword=" (substring-no-properties keyword)
                                " state=" (if (member keyword org-done-keywords) "done" "active")))
           (and diary " diary=yes")
+          (and habit " habit=yes")
           "\n"
           ;; Emacs computes it; the text of any other item is the headline.
           (and (equal type "sexp")
@@ -260,12 +268,83 @@ LOG lists the items of log mode to add, such as `closed'."
       (let ((inhibit-read-only t)) (kill-buffer)))
     (apply #'concat (nreverse blocks))))
 
+;;; Habits
+
+(defconst orgami-oracle-agenda--habit-faces
+  '((org-habit-clear-face . ?C) (org-habit-clear-future-face . ?c)
+    (org-habit-ready-face . ?R) (org-habit-ready-future-face . ?r)
+    (org-habit-alert-face . ?A) (org-habit-alert-future-face . ?a)
+    (org-habit-overdue-face . ?O) (org-habit-overdue-future-face . ?o)
+    (nil . ?-))
+  "The letter that stands for each face of a consistency graph.")
+
+(defun orgami-oracle-agenda--habit-refusal (failure)
+  "Return the word for the reason why Org does not read a habit; FAILURE is the error."
+  (let ((message (error-message-string failure)))
+    (cond ((string-match-p "has no scheduled date\\'" message) "not-scheduled")
+          ((string-match-p "has no scheduled repeat period" message) "no-repeater")
+          ((string-match-p "\\`Invalid duration string" message) "invalid-duration")
+          ((string-match-p "scheduled repeat period is less than 1d\\'" message) "short-repeater")
+          ((string-match-p "deadline repeat period is less than or equal" message) "short-limit")
+          ;; The agenda reads the lines `:STYLE:' only, the other functions also `:STYLE+:'.
+          ((string-match-p "\\`Assertion failed: (org-is-habit-p" message) "another-style")
+          (t (error "Unexpected refusal of a habit: %S" failure)))))
+
+(defun orgami-oracle-agenda--habit ()
+  "Return the block of lines of the habit at point, with its consistency graph of today."
+  (let ((habit (condition-case failure
+                   (org-habit-parse-todo (point))
+                 (error (orgami-oracle-agenda--habit-refusal failure)))))
+    (concat
+     "\n"
+     (orgami-oracle-syntax--line "habit" (number-to-string (line-number-at-pos nil t)))
+     (if (stringp habit)
+         (orgami-oracle-syntax--line "refused" habit)
+       (pcase-let* ((`(,scheduled ,repeat ,deadline ,limit ,done ,type) habit)
+                    (moment (current-time))
+                    (urgency (org-habit-get-urgency habit))
+                    (graph (org-habit-build-graph
+                            ;; `org-habit-build-graph' sorts the dates in place.
+                            (list scheduled repeat deadline limit (copy-sequence done) type)
+                            (time-subtract moment (days-to-time org-habit-preceding-days))
+                            moment
+                            (time-add moment (days-to-time org-habit-following-days)))))
+         (concat
+          (orgami-oracle-syntax--line "scheduled" (orgami-oracle-agenda--date scheduled))
+          (orgami-oracle-syntax--line "repeater" (format "%s %d" type repeat))
+          (and limit (orgami-oracle-syntax--line
+                      "limit" (format "%d %s" limit (orgami-oracle-agenda--date deadline))))
+          (orgami-oracle-syntax--line
+           "done" (mapconcat #'orgami-oracle-agenda--date (sort (copy-sequence done) #'<) " "))
+          (orgami-oracle-syntax--line "urgency" (number-to-string urgency))
+          (orgami-oracle-syntax--line
+           "faces" (mapconcat (lambda (index)
+                                (string (cdr (assq (get-text-property index 'face graph)
+                                                   orgami-oracle-agenda--habit-faces))))
+                              (number-sequence 0 (1- (length graph))) ""))
+          (orgami-oracle-syntax--line
+           "marks" (replace-regexp-in-string " " "." (substring-no-properties graph)))))))))
+
+(defun orgami-oracle-agenda-habits ()
+  "Return the blocks of the habits of the current buffer.
+A habit is what `org-agenda-get-scheduled' takes for one."
+  (org-with-wide-buffer
+   (let ((case-fold-search nil) ; As the agenda does.
+         blocks)
+     (goto-char (point-min))
+     (while (re-search-forward org-outline-regexp-bol nil t)
+       (forward-line 0)
+       (when (equal "habit" (org-element-property :STYLE (org-element-at-point)))
+         (push (orgami-oracle-agenda--habit) blocks))
+       (end-of-line))
+     (apply #'concat (nreverse blocks)))))
+
 ;;; Runs
 
 (defun orgami-oracle-agenda--read-runs (sources)
   "Return the runs declared in runs.el, checked against SOURCES."
   (let ((runs (car (read-from-string (orgami-oracle--read-file "agenda/runs.el"))))
-        (known '(:source :name :profile :settings :properties :now :zone :first :days :log)))
+        (known '(:source :name :profile :settings :properties :now :zone :first :days :log :habits)))
     (dolist (run runs runs)
       (let ((source (plist-get run :source)))
         (unless (member source sources) (error "runs.el: no such source: %S" source))
@@ -277,18 +356,23 @@ LOG lists the items of log mode to add, such as `closed'."
           (error "runs.el: %s: missing or unknown profile" source))
         (unless (string-match-p "\\`[a-z0-9-]*\\'" (or (plist-get run :name) ""))
           (error "runs.el: %s: invalid name" source))
-        (if (plist-get run :now)
-            (unless (and (stringp (plist-get run :first)) (natnump (plist-get run :days))
-                         (not (plist-member run :properties)))
-              (error "runs.el: %s: an agenda needs :first and :days, and no :properties" source))
-          (when (seq-some (lambda (key) (plist-member run key)) '(:zone :first :days :log))
-            (error "runs.el: %s: :now is missing" source)))))))
+        (if (plist-get run :habits)
+            (when (or (not (plist-get run :now))
+                      (seq-some (lambda (key) (plist-member run key))
+                                '(:zone :first :days :log :properties)))
+              (error "runs.el: %s: the habits need :now, and nothing else of an agenda" source))
+          (if (plist-get run :now)
+              (unless (and (stringp (plist-get run :first)) (natnump (plist-get run :days))
+                           (not (plist-member run :properties)))
+                (error "runs.el: %s: an agenda needs :first and :days, and no :properties" source))
+            (when (seq-some (lambda (key) (plist-member run key)) '(:zone :first :days :log))
+              (error "runs.el: %s: :now is missing" source))))))))
 
 (defun orgami-oracle-agenda--dump-name (run)
   "Return the name of the dump of RUN."
   (concat (plist-get run :source)
           (and (plist-get run :name) (concat "." (plist-get run :name)))
-          (if (plist-get run :now) ".agenda" ".entries")))
+          (cond ((plist-get run :habits) ".habits") ((plist-get run :now) ".agenda") (t ".entries"))))
 
 (defun orgami-oracle-agenda-runs ()
   "Return every run: those of runs.el, and one of the entries for each other source."
@@ -311,6 +395,7 @@ LOG lists the items of log mode to add, such as `closed'."
   (let* ((source (plist-get run :source))
          (settings (plist-get run :settings))
          (now (plist-get run :now))
+         (habits (plist-get run :habits))
          (zone (or (plist-get run :zone) "UTC"))
          (file (expand-file-name (concat "agenda/" source) orgami-oracle-root))
          buffer)
@@ -328,9 +413,10 @@ LOG lists the items of log mode to add, such as `closed'."
         "# Written by ./og oracle --update. Do not edit.\n"
         (orgami-oracle-syntax--line "source" source)
         (orgami-oracle-syntax--line "profile" (symbol-name (plist-get run :profile)))
+        (and now (orgami-oracle-syntax--line "now" now))
         (and now
-             (concat (orgami-oracle-syntax--line "now" now)
-                     (orgami-oracle-syntax--line "zone" zone)
+             (not habits)
+             (concat (orgami-oracle-syntax--line "zone" zone)
                      (orgami-oracle-syntax--line
                       "offsets" (orgami-oracle-agenda--offsets (plist-get run :first)
                                                                (plist-get run :days)))
@@ -340,13 +426,14 @@ LOG lists the items of log mode to add, such as `closed'."
                       "log-mode" (and (plist-get run :log)
                                       (mapconcat #'symbol-name (plist-get run :log) " ")))))
         (orgami-oracle-agenda--setting-lines)
-        (if now
-            (orgami-oracle-agenda-days file (plist-get run :first) (plist-get run :days)
-                                       (plist-get run :log))
-          (orgami-oracle-agenda-entries
-           (or (plist-get run :properties) org-use-property-inheritance)
-           ;; Fixtures may stand for a real file: their dumps do not repeat the values.
-           (not (string-prefix-p "fixtures/" source)))))))
+        (cond
+         (habits (orgami-oracle-agenda-habits))
+         (now (orgami-oracle-agenda-days file (plist-get run :first) (plist-get run :days)
+                                         (plist-get run :log)))
+         (t (orgami-oracle-agenda-entries
+             (or (plist-get run :properties) org-use-property-inheritance)
+             ;; Fixtures may stand for a real file: their dumps do not repeat the values.
+             (not (string-prefix-p "fixtures/" source))))))))
     (kill-buffer buffer)))
 
 (defun orgami-oracle-agenda-run-all (&optional names)

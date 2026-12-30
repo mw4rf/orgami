@@ -107,7 +107,9 @@ final class CalendarItems {
    */
   static boolean isOnItsDay(AgendaItem reason, boolean closed) {
     return switch (reason.kind()) {
-      case SCHEDULED, DEADLINE, TIMESTAMP, RANGE, SEXP -> true;
+      // The preferences may list a habit on today before its date.
+      case SCHEDULED -> reason.date().filter(date -> date.isAfter(reason.day().get())).isEmpty();
+      case DEADLINE, TIMESTAMP, RANGE, SEXP -> true;
       case SCHEDULED_REMINDER, DEADLINE_OVERDUE -> reason.due().isPresent();
       case CLOSED -> closed;
       case DEADLINE_WARNING, CLOCK, STATE, DIARY -> false;

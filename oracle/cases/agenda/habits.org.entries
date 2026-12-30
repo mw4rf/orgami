@@ -1,0 +1,314 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits.org
+profile: org-defaults
+active: TODO
+done: DONE CANCELLED
+sequence: sequence TODO | DONE CANCELLED
+
+entry: 7
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 20
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 32
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 42
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 52
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 63
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 73
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 84
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 94
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 107
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 120
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 131
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 136
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 141
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 146
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 154
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 162
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 172
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 182
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 195
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 205
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 216
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 227
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 236
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 244
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 252
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 261
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 270
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 279
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 288
+category: habits
+priority: 1000
+
+entry: 297
+keyword: DONE
+state: done
+category: habits
+priority: 1000
+
+entry: 306
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 316
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 328
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 340
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 358
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 369
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 381
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 389
+keyword: DONE
+state: done
+category: habits
+priority: 1000
+
+entry: 393
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 435
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 482
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 490
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 499
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 508
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 516
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 524
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 532
+category: habits
+priority: 1000
+
+entry: 536
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 541
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 549
+keyword: TODO
+state: active
+category: habits
+priority: 1000
+
+entry: 557
+keyword: TODO
+state: active
+category: habits
+priority: 1000

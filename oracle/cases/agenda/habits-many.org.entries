@@ -1,0 +1,966 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits-many.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 6
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 21
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 31
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 43
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 62
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 99
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 118
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 127
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 137
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 145
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 157
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 176
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 195
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 204
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 214
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 229
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 237
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 256
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 264
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 274
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 293
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 298
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 310
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 329
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 339
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 354
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 364
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 376
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 388
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 407
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 426
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 431
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 436
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 448
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 458
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 495
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 505
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 510
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 547
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 556
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 566
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 578
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 586
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 595
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 603
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 622
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 632
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 669
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 677
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 714
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 723
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 732
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 769
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 806
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 811
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 819
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 827
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 864
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 872
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 884
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 921
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 929
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 966
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 978
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1015
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1027
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1032
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1047
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1057
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1065
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1077
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1086
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1096
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1108
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1116
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1135
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1144
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1163
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1175
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1183
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1202
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1221
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1226
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1235
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1247
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1257
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1266
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1274
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1293
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1303
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1311
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1348
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1385
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1390
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1399
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1436
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1473
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1478
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1486
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1496
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1501
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1520
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1557
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1567
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1577
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1589
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1604
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1641
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1678
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1688
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1696
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1708
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1723
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1733
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1748
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1758
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1766
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1774
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1784
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1799
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1811
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1826
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1834
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1871
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1883
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1891
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1896
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1905
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1917
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1929
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1937
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1945
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1982
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 1994
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2003
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2013
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2028
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2047
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2062
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2067
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2076
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2086
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2105
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2124
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2136
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2173
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2192
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2204
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2212
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2249
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2261
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2270
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2285
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2297
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2309
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2346
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2383
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2420
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2429
+keyword: TODO
+state: active
+category: many
+priority: 1000
+
+entry: 2434
+keyword: TODO
+state: active
+category: many
+priority: 1000

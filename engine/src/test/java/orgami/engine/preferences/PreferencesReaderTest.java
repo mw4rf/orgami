@@ -171,6 +171,7 @@ class PreferencesReaderTest {
                 AgendaPreferences.ColorBy.TAG,
                 AgendaPreferences.DimBlocked.HIDE,
                 AgendaPreferences.DiaryDateStyle.ISO,
+                new HabitPreferences(30, 0, false, true),
                 List.of(
                     new Holiday("Midsummer", new Holiday.OnDate(MonthDay.of(6, 24))),
                     new Holiday("Harvest", new Holiday.OnWeekday(9, DayOfWeek.SUNDAY, -1)),

@@ -173,6 +173,54 @@ class WorkspaceAgendaTest {
         due);
   }
 
+  // --- Habits ----------------------------------------------------------------
+
+  @Test
+  void habitsAreOnEveryDayOnlyForTheOneWhoAsks() {
+    List<FileOutline> files =
+        List.of(
+            outline(
+                "a.org",
+                "* TODO a\nSCHEDULED: <2026-12-03 Thu .+1d>\n:PROPERTIES:\n:STYLE: habit\n:END:\n"));
+    WorkspaceAgenda agenda = WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS);
+    LocalDate last = TODAY.plusDays(3);
+
+    assertEquals(List.of(), agenda.items(files, TODAY, last, TODAY));
+    AgendaSource every = agenda.withHabitsOnEveryDay();
+    assertEquals(
+        List.of(TODAY.plusDays(1), TODAY.plusDays(2), last),
+        every.items(files, TODAY, last, TODAY).stream()
+            .map(item -> item.day().orElseThrow())
+            .toList());
+    // The graph is that of today, whatever the day of the item.
+    assertEquals(
+        List.of(TODAY),
+        every.items(files, TODAY, last, TODAY).stream()
+            .map(item -> item.habit().orElseThrow().today())
+            .distinct()
+            .toList());
+  }
+
+  /** Org needs a repeater, which an expression has not (oracle agenda/habits-refused.org). */
+  @Test
+  void aComputedDateMakesNoHabit() {
+    List<FileOutline> files =
+        List.of(
+            outline(
+                "a.org",
+                "* TODO a\nSCHEDULED: <%%(diary-float t 4 1)>\n"
+                    + ":PROPERTIES:\n:STYLE: habit\n:END:\n"));
+
+    List<AgendaItem> items =
+        WorkspaceAgenda.of(files, AgendaPreferences.DEFAULTS)
+            .items(files, TODAY, TODAY.plusDays(6), TODAY);
+
+    assertEquals(
+        List.of(LocalDate.of(2026, 12, 3)),
+        items.stream().map(item -> item.day().orElseThrow()).toList());
+    assertEquals(Optional.empty(), items.getFirst().habit());
+  }
+
   // --- Expressions of the diary ----------------------------------------------
 
   @Test
@@ -249,7 +297,13 @@ class WorkspaceAgendaTest {
       if (line.startsWith("day: ")) {
         day = LocalDate.parse(line.substring(5));
       } else if (!day.isBefore(first) && day.isBefore(first.plusDays(length))) {
-        lines.add(day + " " + line);
+        // An item has no time that is of another day; Emacs writes that of a habit.
+        lines.add(
+            day
+                + " "
+                + (line.startsWith("item: scheduled-reminder ") && line.endsWith(" habit=yes")
+                    ? line.replaceAll(" (time|minutes)=\\S+", "")
+                    : line));
       }
     }
     return lines;
@@ -301,11 +355,17 @@ class WorkspaceAgendaTest {
     if (text(item).startsWith("%%(") || text(item).startsWith("<%%(")) {
       line.append(" diary=yes");
     }
+    item.habit().ifPresent(_ -> line.append(" habit=yes"));
     item.text()
         .map(AgendaDump::textLine)
         .ifPresent(text -> line.append("\n" + item.day().get() + " " + text));
+    // A habit may also be on today before its date.
     assertEquals(
-        !reminder && item.date().filter(date -> !date.equals(item.day().get())).isPresent(),
+        !reminder
+            && item.date()
+                .filter(date -> !date.equals(item.day().get()))
+                .filter(date -> item.habit().isEmpty() || date.isBefore(item.day().get()))
+                .isPresent(),
         item.repeat());
     return Optional.of(line.toString());
   }

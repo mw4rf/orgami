@@ -243,7 +243,7 @@ done <"$work/dumps.txt"
 
 # The agenda family: the meaning of the entries and what the agenda lists.
 for directory in "$work/out/agenda" "$agenda"; do
-  (cd "$directory" && find . -type f \( -name '*.entries' -o -name '*.agenda' \))
+  (cd "$directory" && find . -type f \( -name '*.entries' -o -name '*.agenda' -o -name '*.habits' \))
 done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
 agenda_dumps=0
 while IFS= read -r file; do

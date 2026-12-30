@@ -23,6 +23,7 @@ import orgami.orgcore.diary.DateOrder;
  * @param dimBlocked what lists and the calendar do with tasks that have to wait, if {@link
  *     TodoPreferences} makes some wait
  * @param diaryDateStyle as {@code calendar-date-style}
+ * @param habit how habits are listed and their graphs made
  * @param holidays shown on their days; orgami knows none of its own (DEC-026)
  */
 public record AgendaPreferences(
@@ -39,6 +40,7 @@ public record AgendaPreferences(
     ColorBy colorBy,
     DimBlocked dimBlocked,
     DiaryDateStyle diaryDateStyle,
+    HabitPreferences habit,
     List<Holiday> holidays) {
   public static final AgendaPreferences DEFAULTS =
       new AgendaPreferences(
@@ -55,6 +57,7 @@ public record AgendaPreferences(
           ColorBy.CATEGORY,
           DimBlocked.DIM,
           DiaryDateStyle.AMERICAN,
+          HabitPreferences.DEFAULTS,
           List.of());
 
   public AgendaPreferences {
@@ -78,6 +81,27 @@ public record AgendaPreferences(
         colorBy,
         dimBlocked,
         diaryDateStyle,
+        habit,
+        holidays);
+  }
+
+  /** Returns these preferences with habits listed otherwise. */
+  public AgendaPreferences withHabit(HabitPreferences habit) {
+    return new AgendaPreferences(
+        deadlineWarningDays,
+        skipScheduledIfDone,
+        skipDeadlineIfDone,
+        skipTimestampIfDone,
+        weekStart,
+        defaultSpan,
+        dayStartHour,
+        dayEndHour,
+        defaultEventMinutes,
+        logMode,
+        colorBy,
+        dimBlocked,
+        diaryDateStyle,
+        habit,
         holidays);
   }
 

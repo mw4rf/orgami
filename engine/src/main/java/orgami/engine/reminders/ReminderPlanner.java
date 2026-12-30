@@ -76,7 +76,8 @@ public final class ReminderPlanner {
    */
   public ReminderPlanner(Preferences preferences, AgendaSource agenda) {
     this.preferences = preferences;
-    this.agenda = agenda;
+    // A list may leave out the habits of the days to come; they are due all the same.
+    this.agenda = agenda.withHabitsOnEveryDay();
     List<ReminderPreferences> written = preferences.reminders();
     for (int i = 0; i < written.size(); i++) {
       switch (QueryParser.parse(written.get(i).query(), preferences.properties())) {

@@ -18,6 +18,7 @@ import orgami.engine.agenda.OccurrenceKind;
 import orgami.engine.agenda.UnevaluatedDate;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogRecordKind;
 
 /**
@@ -73,6 +74,16 @@ public final class WorkspaceAgenda implements AgendaSource {
     return new WorkspaceAgenda(preferences.withLogMode(kinds), files);
   }
 
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public WorkspaceAgenda withHabitsOnEveryDay() {
+    HabitPreferences habit = preferences.habit();
+    return new WorkspaceAgenda(
+        preferences.withHabit(
+            new HabitPreferences(habit.precedingDays(), habit.followingDays(), false, false)),
+        files);
+  }
+
   /** Returns what is kept for an outline, if it is the same one. */
   AgendaFile dates(FileOutline outline) {
     AgendaFile known = files.get(outline.file().path());
@@ -84,11 +95,13 @@ public final class WorkspaceAgenda implements AgendaSource {
         occurrence.entry(),
         Optional.of(occurrence.day()),
         kind(occurrence.kind()),
+        occurrence.habit(),
         occurrence.span(),
         occurrence.text(),
         occurrence.date(),
         occurrence.isRepeat(),
-        occurrence.time(),
+        // Of a habit too, a reminder is no appointment.
+        occurrence.kind().isReminder() ? Optional.empty() : occurrence.time(),
         occurrence.distance(),
         occurrence.part(),
         occurrence.due());
@@ -99,6 +112,7 @@ public final class WorkspaceAgenda implements AgendaSource {
         date.entry(),
         Optional.empty(),
         AgendaItem.Kind.DIARY,
+        Optional.empty(),
         date.span(),
         Optional.empty(),
         Optional.empty(),

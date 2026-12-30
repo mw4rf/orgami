@@ -92,7 +92,7 @@ class AgendaDumpsTest {
                 + "log-mode: closed\nsetting: org-a t\n"
                 + DAY
                 + "item: scheduled-reminder entry=1 line=2 date=2024-02-12 days=2 time=25:30"
-                + " minutes=-60 keyword=A state=done diary=yes\n"
+                + " minutes=-60 keyword=A state=done diary=yes habit=yes\n"
                 + "item: range entry=3 line=4 part=2/3\n"
                 + "item: sexp entry=5 line=6 diary=yes\ntext: Said\\u0009so\n");
 
@@ -123,6 +123,7 @@ class AgendaDumpsTest {
                             Optional.of("A"),
                             true,
                             true,
+                            true,
                             Optional.empty()),
                         new Item(
                             Kind.RANGE,
@@ -134,6 +135,7 @@ class AgendaDumpsTest {
                             Optional.empty(),
                             Optional.empty(),
                             Optional.empty(),
+                            false,
                             false,
                             false,
                             Optional.empty()),
@@ -149,6 +151,7 @@ class AgendaDumpsTest {
                             Optional.empty(),
                             false,
                             true,
+                            false,
                             Optional.of("Said\tso")))))),
         dump);
   }

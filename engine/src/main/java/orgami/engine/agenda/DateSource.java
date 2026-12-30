@@ -22,6 +22,7 @@ sealed interface DateSource {
    *
    * @param day the date, on which nothing depends but itself when the timestamp is repeated
    * @param cookie the days of the cookie {@code -3d}
+   * @param habit what a scheduled date is the date of, if Org reads the entry as a habit
    */
   record Planned(
       DatedEntry entry,
@@ -30,7 +31,8 @@ sealed interface DateSource {
       long day,
       Optional<Repetition> repetition,
       OptionalInt cookie,
-      Optional<TimeOfDay> time)
+      Optional<TimeOfDay> time,
+      Optional<Habit> habit)
       implements DateSource {}
 
   /**

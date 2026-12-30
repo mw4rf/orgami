@@ -48,6 +48,7 @@ class GeneralityTest {
           new Allowed("CATEGORY", EVERYWHERE, "Org's special property"),
           new Allowed("ID", EVERYWHERE, "property of org-id"),
           new Allowed("LAST_REPEAT", EVERYWHERE, "property that Org writes at a repetition"),
+          new Allowed("STYLE", EVERYWHERE, "property of org-habit"),
           new Allowed("org_archive", EVERYWHERE, "Org's extension of an archive"),
           // Defaults and built-in views of plan/CONFIG.md and plan/UI.md
           new Allowed("org", EVERYWHERE, "Org itself, and the default root ~/org"),

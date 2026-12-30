@@ -64,6 +64,16 @@
     -og-open: -og-blue;
     -og-done: -og-gray;
 
+    /* The days of the graph of a habit; the pale ones stand out from every surface above too */
+    -og-habit-clear: -og-blue;
+    -og-habit-ready: -og-green;
+    -og-habit-alert: -og-yellow;
+    -og-habit-overdue: -og-red;
+    -og-habit-clear-pale: #5984cd;
+    -og-habit-ready-pale: #579061;
+    -og-habit-alert-pale: #947932;
+    -og-habit-overdue-pale: #cd6560;
+
     /* What Modena derives its own colours from */
     -fx-base: #ececef;
     -fx-background: -og-surface;
@@ -112,6 +122,11 @@
         -og-pink: #f49cc3;
         -og-brown: #d2ac8a;
         -og-gray: #aeafb9;
+
+        -og-habit-clear-pale: #6b85b7;
+        -og-habit-ready-pale: #5e8f66;
+        -og-habit-alert-pale: #968346;
+        -og-habit-overdue-pale: #bf6d67;
 
         -fx-base: #3a3a40;
     }
@@ -618,6 +633,50 @@
 .row-cell:invalid {
     -fx-text-fill: -og-notice;
     -fx-font-style: italic;
+}
+
+/* The graph of a habit: a day that is pale is also shorter. The line below is that of today, the
+   dot in a day says that it was done */
+
+.habit-graph {
+    -fx-pref-height: 1.54em;
+}
+
+.habit-day {
+    -og-day: -og-habit-clear;
+    -og-day-pale: -og-habit-clear-pale;
+    -og-today: transparent;
+    -fx-background-color: -og-today, -og-day;
+    -fx-background-insets: 1.31em 1px 0 0, 0.15em 1px 0.38em 0;
+}
+
+.habit-day:ready {
+    -og-day: -og-habit-ready;
+    -og-day-pale: -og-habit-ready-pale;
+}
+
+.habit-day:alert {
+    -og-day: -og-habit-alert;
+    -og-day-pale: -og-habit-alert-pale;
+}
+
+.habit-day:overdue {
+    -og-day: -og-habit-overdue;
+    -og-day-pale: -og-habit-overdue-pale;
+}
+
+.habit-day:today {
+    -og-today: -og-text;
+}
+
+.habit-day:pale {
+    -fx-background-color: -og-today, -og-day-pale;
+    -fx-background-insets: 1.31em 1px 0 0, 0.4em 1px 0.38em 0;
+}
+
+.habit-day:done {
+    -fx-background-color: -og-today, -og-day, -og-surface;
+    -fx-background-insets: 1.31em 1px 0 0, 0.15em 1px 0.38em 0, 0.5em 2px 0.72em 1px;
 }
 
 /* Outline of a file */

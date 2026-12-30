@@ -1,0 +1,390 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits.org
+profile: org-defaults
+now: 2024-02-19 23:50
+
+habit: 7
+scheduled: 2024-02-16
+repeater: .+ 2
+done: 2024-02-02 2024-02-06 2024-02-09 2024-02-10 2024-02-12 2024-02-14
+urgency: 1430
+faces: ccccCcaOOcaOCcRcRcaOOOoooooo-
+marks: ....*...*..**.*.*....!.......
+
+habit: 20
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-01-30 2024-02-01 2024-02-06 2024-02-08 2024-02-11
+urgency: 1560
+faces: cCcRcrraOcRcrRcrraOOOOoooooo-
+marks: .*.*....*.*..*.......!.......
+
+habit: 32
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done: 2024-02-08 2024-02-10 2024-02-12
+urgency: 1450
+faces: ccccccccccCcRcRcrraOOOoooooo-
+marks: ..........*.*.*......!.......
+
+habit: 42
+scheduled: 2024-02-12
+repeater: .+ 2
+limit: 4 2024-02-14
+done: 2024-02-03 2024-02-08 2024-02-10
+urgency: 1670
+faces: cccccCcrraOcRcrraOOOOOoooooo-
+marks: .....*....*.*........!.......
+
+habit: 52
+scheduled: 2024-02-08
+repeater: .+ 2
+limit: 4 2024-02-10
+done: 2024-01-25 2024-02-02 2024-02-04 2024-02-06
+urgency: 2110
+faces: aOOOOcRcRcrraOOOOOOOOOoooooo-
+marks: ....*.*.*............!.......
+
+habit: 63
+scheduled: 2024-02-17
+repeater: .+ 4
+limit: 6 2024-02-19
+done: 2024-02-04 2024-02-09 2024-02-13
+urgency: 1170
+faces: ccccccCcccrRcccRcccrrAoooooo-
+marks: ......*....*...*.....!.......
+
+habit: 73
+scheduled: 2024-02-18
+repeater: ++ 7
+done: 2024-01-25 2024-02-03 2024-02-05 2024-02-11
+urgency: 1210
+faces: OOOOOOaOcccccRccccccaOoooooo-
+marks: .....*.*.....*.......!.......
+
+habit: 84
+scheduled: 2024-02-12
+repeater: ++ 7
+limit: 10 2024-02-15
+done: 2024-01-21 2024-01-29 2024-02-06
+urgency: 1570
+faces: OccccccrRcccccrrraOOOOoooooo-
+marks: *.......*............!.......
+
+habit: 94
+scheduled: 2024-02-15
+repeater: ++ 3
+limit: 5 2024-02-17
+done: 2024-01-26 2024-01-28 2024-02-04 2024-02-05 2024-02-12 2024-02-13
+urgency: 1340
+faces: ccrraOOCcccrraOCcrraOOoooooo-
+marks: ......**......**.....!.......
+
+habit: 107
+scheduled: 2024-02-14
+repeater: + 1
+limit: 3 2024-02-16
+done: 2024-02-05 2024-02-08 2024-02-09 2024-02-11 2024-02-12 2024-02-13
+urgency: 1450
+faces: cccccccCccCCcRRRrraOOOoooooo-
+marks: .......*..**.***.....!.......
+
+habit: 120
+scheduled: 2024-02-10
+repeater: + 3
+done: 2024-01-26 2024-02-01 2024-02-07 2024-02-08
+urgency: 2090
+faces: cccRccaOOOOcaOOOOOOOOOoooooo-
+marks: ...*.....**..........!.......
+
+habit: 131
+scheduled: 2024-02-09
+repeater: .+ 2
+limit: 4 2024-02-11
+done:
+urgency: 2000
+faces: cccccccccccrraOOOOOOOOoooooo-
+marks: .....................!.......
+
+habit: 136
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done:
+urgency: 1450
+faces: ccccccccccccccccrraOOOoooooo-
+marks: .....................!.......
+
+habit: 141
+scheduled: 2024-02-15
+repeater: .+ 2
+limit: 4 2024-02-17
+done:
+urgency: 1340
+faces: cccccccccccccccccrraOOoooooo-
+marks: .....................!.......
+
+habit: 146
+scheduled: 2024-02-17
+repeater: .+ 10
+done: 2024-02-07
+urgency: 1320
+faces: cccccccccCcccccccccaOOoooooo-
+marks: .........*...........!.......
+
+habit: 154
+scheduled: 2024-02-17
+repeater: ++ 5
+done: 2024-02-12
+urgency: 1320
+faces: ccccccccccccccCccccaOOoooooo-
+marks: ..............*......!.......
+
+habit: 162
+scheduled: 2024-01-25
+repeater: .+ 5
+limit: 9 2024-01-29
+done: 2024-01-05 2024-01-15 2024-01-20
+urgency: 3450
+faces: aOOOOOOOOOOOOOOOOOOOOOoooooo-
+marks: .....................!.......
+
+habit: 172
+scheduled: 2024-02-20
+repeater: .+ 7
+done: 2024-01-24 2024-01-31 2024-02-13
+urgency: 990
+faces: ccRccccccaOOOOOOcccccCaooooo-
+marks: ..*............*.....!.......
+
+habit: 182
+scheduled: 2024-02-15
+repeater: + 2
+done: 2024-02-07 2024-02-11 2024-02-11 2024-02-11 2024-02-13 2024-02-13
+urgency: 1540
+faces: cccccccccCOOOOOOcaOOOOoooooo-
+marks: .........*...*.*.....!.......
+
+habit: 195
+scheduled: 2024-02-17
+repeater: .+ 2
+done: 2024-02-09 2024-02-13 2024-02-15
+urgency: 1320
+faces: cccccccccccCcaOOcRcaOOoooooo-
+marks: ...........*...*.*...!.......
+
+habit: 205
+scheduled: 2024-02-16
+repeater: ++ 2
+done: 2024-02-09 2024-02-13 2024-02-17 2024-02-20
+urgency: 1430
+faces: cccccccccccCaOOOaOOOaOoooooo-
+marks: ...........*...*...*.!*......
+
+habit: 216
+scheduled: 2024-02-13
+repeater: .+ 3
+done: 2024-01-29 2024-02-04 2024-02-07 2024-02-10
+urgency: 1760
+faces: CccaOOOccRccRccaOOOOOOoooooo-
+marks: *.....*..*..*........!.......
+
+habit: 227
+scheduled: 2024-02-11
+repeater: .+ 30
+limit: 60 2024-03-12
+done: 2024-01-12 2024-02-11
+urgency: 870
+faces: cccccccccccccRrrrrrrrRrrrrrr-
+marks: .............*.......!.......
+
+habit: 236
+scheduled: 2024-03-15
+repeater: .+ 365
+done: 2024-02-09
+urgency: 510
+faces: cccccccccccRcccccccccCcccccc-
+marks: ...........*.........!.......
+
+habit: 244
+scheduled: 2024-02-08
+repeater: .+ 14
+limit: 30 2024-02-24
+done: 2024-01-25
+urgency: 1070
+faces: ccccccccccrrrrrrrrrrrRrrrrao-
+marks: .....................!.......
+
+habit: 252
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1560
+faces: cccccccccccCcRcrraOOOOoooooo-
+marks: ...........*.*.......!.......
+
+habit: 261
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done: 2024-02-09 2024-02-12
+urgency: 1450
+faces: cccccccccccCcrRcrraOOOoooooo-
+marks: ...........*..*......!.......
+
+habit: 270
+scheduled: 2024-02-15
+repeater: .+ 2
+done: 2024-02-09 2024-02-12
+urgency: 1540
+faces: cccccccccccCcaOccaOOOOoooooo-
+marks: ...........*..*......!.......
+
+habit: 279
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1560
+faces: cccccccccccCcRcrraOOOOoooooo-
+marks: ...........*.*.......!.......
+
+habit: 288
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1560
+faces: cccccccccccCcRcrraOOOOoooooo-
+marks: ...........*.*.......!.......
+
+habit: 297
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-09 2024-02-11
+urgency: 1560
+faces: cccccccccccCcRcrraOOOOoooooo-
+marks: ...........*.*.......!.......
+
+habit: 306
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-05 2024-02-08 2024-02-11
+urgency: 1760
+faces: cccccccCcaOcaOcaOOOOOOoooooo-
+marks: .......*..*..*.......!.......
+
+habit: 316
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1760
+faces: cccccccccccccCcaOOOOOOoooooo-
+marks: .............*.......!.......
+
+habit: 328
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-07 2024-02-11
+urgency: 1760
+faces: cccccccccCcaOOcaOOOOOOoooooo-
+marks: .........*...*.......!.......
+
+habit: 340
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-02 2024-02-02 2024-02-08 2024-02-11
+urgency: 1760
+faces: ccccCcaOOOOcaOcaOOOOOOoooooo-
+marks: ....*.....*..*.......!.......
+
+habit: 358
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2023-12-31 2024-02-01 2024-02-04 2024-03-02
+urgency: 1760
+faces: OOOOcaOcaOOOOOOOOOOOOOoooooo-
+marks: ...*..*..............!.......
+
+habit: 369
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-09 2024-02-11
+urgency: 1760
+faces: cccccccccccCcRcaOOOOOOoooooo-
+marks: ...........*.*.......!.......
+
+habit: 381
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1760
+faces: cccccccccccccCcaOOOOOOoooooo-
+marks: .............*.......!.......
+
+habit: 393
+scheduled: 2024-02-14
+repeater: .+ 1
+limit: 2 2024-02-15
+done: 2024-01-05 2024-01-18 2024-01-19 2024-01-20 2024-01-21 2024-01-22 2024-01-23 2024-01-24 2024-01-25 2024-01-26 2024-01-27 2024-01-28 2024-01-29 2024-01-30 2024-01-31 2024-02-01 2024-02-02 2024-02-03 2024-02-04 2024-02-05 2024-02-06 2024-02-07 2024-02-08 2024-02-09 2024-02-10 2024-02-11 2024-02-12 2024-02-13
+urgency: 1550
+faces: RRRRRRRRRRRRRRRRraOOOOoooooo-
+marks: ****************.....!.......
+
+habit: 435
+scheduled: 2024-02-14
+repeater: + 1
+done: 2024-02-12 2024-02-12 2024-02-12 2024-02-12 2024-02-12 2024-02-12 2024-02-12 2024-02-12 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13 2024-02-13
+urgency: 1650
+faces: ccccccccccccccCOaOOOOOoooooo-
+marks: ..............**.....!.......
+
+habit: 482
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1760
+faces: cccccccccccccCcaOOOOOOoooooo-
+marks: .............*.......!.......
+
+habit: 490
+scheduled: 2024-02-13
+repeater: .+ 2
+done: 2024-02-11
+urgency: 1760
+faces: cccccccccccccCcaOOOOOOoooooo-
+marks: .............*.......!.......
+
+habit: 532
+refused: not-scheduled
+
+habit: 541
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 4 2024-02-15
+done: 2024-02-11
+urgency: 1560
+faces: cccccccccccccCcrraOOOOoooooo-
+marks: .............*.......!.......
+
+habit: 549
+scheduled: 2024-02-13
+repeater: .+ 2
+limit: 5 2024-02-16
+done: 2024-02-11
+urgency: 1460
+faces: cccccccccccccCcrrraOOOoooooo-
+marks: .............*.......!.......
+
+habit: 557
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 5 2024-02-17
+done:
+urgency: 1350
+faces: ccccccccccccccccrrraOOoooooo-
+marks: .....................!.......

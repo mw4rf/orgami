@@ -171,6 +171,10 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.default_span` | a span below, `"week"` | What the calendar shows at the start, as long as nothing was shown before. Without this key in the file, orgami starts with the first view |
 | `agenda.day_start_hour` | 0 to 23, `7` | The hour at which the calendar opens. The hours before it are shaded |
 | `agenda.day_end_hour` | 1 to 24, `20` | The hours from here on are shaded |
+| `agenda.habit.preceding_days` | 0 to 366, `21` | How many days before today the graph of a habit shows |
+| `agenda.habit.following_days` | 0 to 366, `7` | How many days the graph shows from today on, today included |
+| `agenda.habit.only_for_today` | true or false, `true` | List habits on today only, not on the other days for which they are scheduled |
+| `agenda.habit.show_all_today` | true or false, `false` | List every habit on today, also those that are not due yet |
 | `agenda.holiday[].name` | text, required | The name of a day that is shown each year in the calendar and in the lists of days |
 | `agenda.holiday[].date` | month and day, none | The same date each year: `"12-25"` |
 | `agenda.holiday[].float.month` | 1 to 12, required in `float` | A day of the week in this month |
@@ -451,6 +455,8 @@ and orgami write the same change in two different ways.
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
 | `org-agenda-log-mode-items` | `agenda.log_mode` |
 | `org-stuck-projects` | `projects`; the text is plain there, a regular expression in Org |
+| `org-habit-preceding-days`, `org-habit-following-days` | `agenda.habit.preceding_days`, `agenda.habit.following_days` |
+| `org-habit-show-habits-only-for-today`, `org-habit-show-all-today` | `agenda.habit.only_for_today`, `agenda.habit.show_all_today` |
 | `org-agenda-custom-commands` | `view`, without the keys of the commands |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |

@@ -11,8 +11,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -23,6 +26,7 @@ import javafx.application.ColorScheme;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,6 +52,53 @@ class ThemeTest {
     for (String path : Theme.PATHS.subList(1, Theme.PATHS.size())) {
       assertFalse(COLOR.matcher(stylesheet(path)).find(), path);
     }
+  }
+
+  /** What is no text, but says something, has a contrast of 3 to 1 (WCAG 1.4.11). */
+  @Test
+  void theDaysOfAHabitStandOutFromEveryRow() {
+    String css = stylesheet();
+    int dark = css.indexOf("@media");
+    Map<String, String> tokens = new HashMap<>();
+    for (String part : List.of(css.substring(0, dark), css.substring(dark))) {
+      Pattern.compile("(-og-[a-z-]+): ([#a-z0-9-]+);")
+          .matcher(part.split("/\\* ---- Window")[0])
+          .results()
+          .forEach(token -> tokens.put(token.group(1), token.group(2)));
+      List<String> weak = new ArrayList<>();
+      for (String stage : List.of("clear", "ready", "alert", "overdue")) {
+        for (String tone : List.of("", "-pale")) {
+          String day = "-og-habit-" + stage + tone;
+          for (String surface : List.of("surface", "hover", "selected", "selected-inactive")) {
+            if (contrast(color(tokens, day), color(tokens, "-og-" + surface)) < 3) {
+              weak.add(day + " on " + surface);
+            }
+          }
+        }
+      }
+      assertEquals(List.of(), weak);
+    }
+  }
+
+  private static Color color(Map<String, String> tokens, String name) {
+    String value = tokens.get(name);
+    return value.startsWith("#") ? Color.web(value) : color(tokens, value);
+  }
+
+  private static double contrast(Color one, Color other) {
+    double first = luminance(one);
+    double second = luminance(other);
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+  }
+
+  private static double luminance(Color color) {
+    return 0.2126 * linear(color.getRed())
+        + 0.7152 * linear(color.getGreen())
+        + 0.0722 * linear(color.getBlue());
+  }
+
+  private static double linear(double value) {
+    return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
   }
 
   /** A font that a system does not have would give the text of the interface instead. */

@@ -26,4 +26,12 @@ public interface AgendaSource {
   default AgendaSource withLog(Set<LogRecordKind> kinds) {
     return this;
   }
+
+  /**
+   * Returns the same agenda with habits on all the days of their scheduled dates, whatever the
+   * preferences say. A source that has no habit returns itself.
+   */
+  default AgendaSource withHabitsOnEveryDay() {
+    return this;
+  }
 }

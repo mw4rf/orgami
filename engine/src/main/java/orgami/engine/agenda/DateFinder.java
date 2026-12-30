@@ -155,7 +155,8 @@ final class DateFinder {
                   date.dayWithTime(),
                   Cookies.repetition(date, content),
                   Cookies.delayDays(content),
-                  time));
+                  time,
+                  deadline ? Optional.empty() : habit()));
     }
 
     private Diary diaryStamp(Span stamp, Place place, Optional<TimeOfDay> time) {
@@ -192,6 +193,13 @@ final class DateFinder {
 
     private static boolean isBlank(char c) {
       return c == ' ' || c == '\t' || c == '\r';
+    }
+
+    /** An entry that Org refuses as a habit has its dates as any other entry. */
+    private Optional<Habit> habit() {
+      return Habit.of(info)
+          .flatMap(reading ->
+              reading instanceof Habit.Read(Habit habit) ? Optional.of(habit) : Optional.empty());
     }
 
     /** Returns the offsets at which a date, an expression or a log record may start. */

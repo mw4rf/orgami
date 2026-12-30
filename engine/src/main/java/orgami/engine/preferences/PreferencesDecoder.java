@@ -391,7 +391,7 @@ final class PreferencesDecoder {
         });
   }
 
-  private static AgendaPreferences agenda(TableReader in) {
+  private AgendaPreferences agenda(TableReader in) {
     AgendaPreferences defaults = AgendaPreferences.DEFAULTS;
     AgendaPreferences read =
         new AgendaPreferences(
@@ -415,6 +415,7 @@ final class PreferencesDecoder {
                 "diary_date_style",
                 defaults.diaryDateStyle(),
                 AgendaPreferences.DiaryDateStyle.values()),
+            habit(section(in, "habit")),
             in.tables("holiday", defaults.holidays(), PreferencesDecoder::holiday));
     if (read.dayStartHour() >= read.dayEndHour()) {
       in.error(
@@ -471,6 +472,15 @@ final class PreferencesDecoder {
       default -> rule = new Holiday.FromEaster(in.whole("easter", 0, -366, 366));
     }
     return new Holiday(name, rule);
+  }
+
+  private static HabitPreferences habit(TableReader in) {
+    HabitPreferences defaults = HabitPreferences.DEFAULTS;
+    return new HabitPreferences(
+        in.whole("preceding_days", defaults.precedingDays(), 0, HabitPreferences.MOST_DAYS),
+        in.whole("following_days", defaults.followingDays(), 0, HabitPreferences.MOST_DAYS),
+        in.flag("only_for_today", defaults.onlyForToday()),
+        in.flag("show_all_today", defaults.showAllToday()));
   }
 
   private static DayOfWeek weekStart(TableReader in) {

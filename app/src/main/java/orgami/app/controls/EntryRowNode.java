@@ -48,6 +48,10 @@ final class EntryRowNode extends ListLine {
   private final List<TagPill> tags = new ArrayList<>();
   private final TagPill moreTags = new TagPill();
   private final Label category = new Label();
+
+  /** Only rows of habits have one. */
+  private HabitGraphNode habit;
+
   private final List<CellLabel> cells = new ArrayList<>();
 
   /** Where the dates share one place, the first of these that the row has is shown. */
@@ -148,6 +152,11 @@ final class EntryRowNode extends ListLine {
       tags.get(i).show(tag);
     }
     category.setText(row.category().orElse(""));
+    if (habit == null && row.habit().isPresent()) {
+      habit = new HabitGraphNode();
+      getChildren().add(habit);
+    }
+    row.habit().ifPresent(mark -> habit.show(mark));
     for (int i = cells.size(); i < row.cells().size(); i++) {
       CellLabel cell = new CellLabel();
       cells.add(cell);
@@ -200,6 +209,10 @@ final class EntryRowNode extends ListLine {
       centre(priority, layout.priorityX(), layout.priorityWidth(), height);
     }
     placeTitleAndTags(titleX, height);
+    if (habit != null) {
+      habit.setVisible(row.habit().isPresent() && layout.habitWidth() > 0);
+      centre(habit, layout.habitX(), layout.habitWidth(), height);
+    }
     place(category, layout.categoryX(), layout.categoryWidth(), height);
     for (int i = 0; i < cells.size(); i++) {
       boolean room = i < layout.cells().size();
@@ -247,7 +260,7 @@ final class EntryRowNode extends ListLine {
   }
 
   private void placeTitleAndTags(double titleX, double height) {
-    double room = Math.max(0, layout.titleEnd() - titleX);
+    double room = Math.max(0, titleEnd() - titleX);
     double titleWidth = title.prefWidth(-1);
     double tagRoom = Math.max(room * TAG_SHARE, room - titleWidth - RowLayout.GAP);
     int count = row.tags().size();
@@ -260,8 +273,12 @@ final class EntryRowNode extends ListLine {
     for (int i = 0; i < tags.size(); i++) {
       tags.get(i).setVisible(i < shown);
     }
-    double titleEnd = count > 0 ? left - RowLayout.GAP : layout.titleEnd();
+    double titleEnd = count > 0 ? left - RowLayout.GAP : titleEnd();
     title.resizeRelocate(titleX, 0, Math.max(0, titleEnd - titleX), height);
+  }
+
+  private double titleEnd() {
+    return layout.titleEnd(row.habit().isPresent());
   }
 
   /**
@@ -271,7 +288,7 @@ final class EntryRowNode extends ListLine {
    *     fit
    */
   private double placeTags(int shown, double room, double height) {
-    double x = layout.titleEnd();
+    double x = titleEnd();
     if (shown < row.tags().size()) {
       moreTags.showRest(messages.text("list.more-tags", row.tags().size() - shown));
       moreTags.applyCss();
@@ -287,7 +304,7 @@ final class EntryRowNode extends ListLine {
       x -= TAG_GAP;
     }
     double left = x + TAG_GAP;
-    return shown == 0 || layout.titleEnd() - left <= room ? left : -1;
+    return shown == 0 || titleEnd() - left <= room ? left : -1;
   }
 
   @Override

@@ -1,0 +1,166 @@
+#+TITLE: Habits that Org may refuse
+#+CATEGORY: refused
+
+The agenda of Emacs stops at the first of them that it would list.
+
+* TODO Without a date
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO With a deadline only
+DEADLINE: <2024-02-14 Wed .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Scheduled in the text, below the drawer
+:PROPERTIES:
+:STYLE: habit
+:END:
+SCHEDULED: <2024-02-14 Wed .+2d>
+* TODO Without a repeater
+SCHEDULED: <2024-02-14 Wed>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO With a warning only
+SCHEDULED: <2024-02-14 Wed -2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Zero days
+SCHEDULED: <2024-02-14 Wed .+0d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Hours
+SCHEDULED: <2024-02-14 Wed 08:00 .+12h>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A limit in hours
+SCHEDULED: <2024-02-14 Wed .+2d/72h>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A limit equal to the repeater
+SCHEDULED: <2024-02-14 Wed .+2d/2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A limit equal to the repeater in another unit
+SCHEDULED: <2024-02-14 Wed .+1w/7d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A limit below the repeater
+SCHEDULED: <2024-02-14 Wed .+4d/2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A limit of zero
+SCHEDULED: <2024-02-14 Wed .+4d/0d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A repeater of another kind
+SCHEDULED: <2024-02-14 Wed -+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A repeater in the first of two dates
+SCHEDULED: <2024-02-14 Wed .+2d>--<2024-02-15 Thu>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A repeater in the second of two dates
+SCHEDULED: <2024-02-14 Wed>--<2024-02-15 Thu .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Not active
+SCHEDULED: [2024-02-14 Wed .+2d]
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO An expression of the diary
+SCHEDULED: <%%(org-date 2024 2 14)>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A date that overflows
+SCHEDULED: <2024-02-30 Fri .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO In lower case
+scheduled: <2024-02-14 Wed .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Two repeaters
+SCHEDULED: <2024-02-14 Wed .+2d/3d .+4d/9d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A repeater of many digits
+SCHEDULED: <2024-02-14 Wed .+0002d/0004d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* DONE Done, without a repeater
+SCHEDULED: <2024-02-14 Wed>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Two lines, the second of which adds to the value
+SCHEDULED: <2024-02-14 Wed .+2d>
+:PROPERTIES:
+:STYLE: habit
+:STYLE+: more
+:END:
+* TODO Two lines, the first of which adds to the value
+SCHEDULED: <2024-02-14 Wed .+2d>
+:PROPERTIES:
+:STYLE+: more
+:STYLE: habit
+:END:
+* TODO Two dates, a repeater in each
+SCHEDULED: <2024-02-14 Wed .+3d/9d>--<2024-02-15 Thu .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Scheduled twice
+SCHEDULED: <2024-02-14 Wed> SCHEDULED: <2024-02-13 Tue .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Scheduled twice, the first with a repeater
+SCHEDULED: <2024-02-14 Wed .+3d> SCHEDULED: <2024-02-13 Tue .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A date with another bracket at its end
+SCHEDULED: <2024-02-14 Wed .+2d]
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO A date with another bracket at its start
+SCHEDULED: [2024-02-14 Wed .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Two dates, the first with another bracket at its end
+SCHEDULED: <2024-02-14 Wed .+2d]--<2024-02-15 Thu .+3d>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Scheduled by an expression of the diary
+SCHEDULED: <%%(diary-float t 3 2)>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Scheduled by an expression of the diary, with a repeater after it
+SCHEDULED: <%%(diary-float t 3 2) .+2d>
+:PROPERTIES:
+:STYLE: habit
+:END:

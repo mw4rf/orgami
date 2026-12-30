@@ -1,0 +1,155 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits-refused.org
+profile: org-defaults
+now: 2024-02-14 10:00
+
+habit: 6
+refused: not-scheduled
+
+habit: 10
+refused: not-scheduled
+
+habit: 15
+refused: not-scheduled
+
+habit: 20
+refused: no-repeater
+
+habit: 25
+refused: no-repeater
+
+habit: 30
+refused: short-repeater
+
+habit: 35
+refused: invalid-duration
+
+habit: 40
+scheduled: 2024-02-14
+repeater: .+ 2
+done:
+urgency: 1100
+faces: cccccccccccccccccccccAoooooo-
+marks: .....................!.......
+
+habit: 45
+refused: short-limit
+
+habit: 50
+refused: short-limit
+
+habit: 55
+refused: short-limit
+
+habit: 60
+refused: short-limit
+
+habit: 65
+scheduled: 2024-02-14
+repeater: + 2
+done:
+urgency: 1100
+faces: cccccccccccccccccccccAoooooo-
+marks: .....................!.......
+
+habit: 70
+scheduled: 2024-02-14
+repeater: .+ 2
+done:
+urgency: 1100
+faces: cccccccccccccccccccccAoooooo-
+marks: .....................!.......
+
+habit: 75
+refused: no-repeater
+
+habit: 80
+refused: no-repeater
+
+habit: 85
+refused: not-scheduled
+
+habit: 90
+scheduled: 2024-03-01
+repeater: .+ 2
+done:
+urgency: 690
+faces: cccccccccccccccccccccCcccccc-
+marks: .....................!.......
+
+habit: 100
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 3 2024-02-15
+done:
+urgency: 1000
+faces: cccccccccccccccccccccRaooooo-
+marks: .....................!.......
+
+habit: 105
+scheduled: 2024-02-14
+repeater: .+ 2
+limit: 4 2024-02-16
+done:
+urgency: 990
+faces: cccccccccccccccccccccRraoooo-
+marks: .....................!.......
+
+habit: 110
+refused: no-repeater
+
+habit: 115
+refused: another-style
+
+habit: 121
+refused: another-style
+
+habit: 127
+scheduled: 2024-02-14
+repeater: .+ 3
+limit: 9 2024-02-20
+done:
+urgency: 950
+faces: cccccccccccccccccccccRrrrrra-
+marks: .....................!.......
+
+habit: 132
+scheduled: 2024-02-13
+repeater: .+ 2
+done:
+urgency: 1210
+faces: ccccccccccccccccccccaOoooooo-
+marks: .....................!.......
+
+habit: 137
+scheduled: 2024-02-13
+repeater: .+ 2
+done:
+urgency: 1210
+faces: ccccccccccccccccccccaOoooooo-
+marks: .....................!.......
+
+habit: 142
+scheduled: 2024-02-14
+repeater: .+ 2
+done:
+urgency: 1100
+faces: cccccccccccccccccccccAoooooo-
+marks: .....................!.......
+
+habit: 147
+refused: no-repeater
+
+habit: 152
+scheduled: 2024-02-14
+repeater: .+ 2
+done:
+urgency: 1100
+faces: cccccccccccccccccccccAoooooo-
+marks: .....................!.......
+
+habit: 157
+refused: not-scheduled
+
+habit: 162
+refused: not-scheduled

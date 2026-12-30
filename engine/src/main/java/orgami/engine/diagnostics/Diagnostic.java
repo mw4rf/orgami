@@ -75,7 +75,14 @@ public record Diagnostic(Kind kind, Path file, Span span, TextPosition start, Te
      * An expression of the Emacs diary, {@code %%(…)}, that is not one of those that orgami reads,
      * where the agenda of Emacs would evaluate it. Its days are not shown.
      */
-    DIARY_EXPRESSION("diary-expression");
+    DIARY_EXPRESSION("diary-expression"),
+
+    /**
+     * An open entry with {@code STYLE} {@code habit} that Org refuses as a habit: it has no
+     * scheduled date with a repeater of one day at least, or its limit is not longer than its
+     * repeater (oracle {@code agenda/habits-refused.org.habits}). It is listed as any other entry.
+     */
+    UNREADABLE_HABIT("unreadable-habit");
 
     private final String name;
 

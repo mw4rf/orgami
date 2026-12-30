@@ -122,6 +122,9 @@ class AgendaDumpTest {
         || text.startsWith("<%%(", occurrence.span().start())) {
       line.append(" diary=yes");
     }
+    if (occurrence.habit().isPresent()) {
+      line.append(" habit=yes");
+    }
     return line.toString();
   }
 

@@ -32,6 +32,31 @@ class ReminderPlannerTest {
   private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
   private static final String ANY = rule("date:any", "\"1d\", \"1h\"", "09:00");
 
+  // --- Habits ------------------------------------------------------------------
+
+  /** A list has a habit on today only; it is due on its days all the same. */
+  @Test
+  void aHabitIsAnnouncedOnItsDays() {
+    String text =
+        "* TODO a\nSCHEDULED: <2026-12-04 Fri 10:00 .+2d>\n:PROPERTIES:\n:STYLE: habit\n:END:\n";
+    String expected =
+        """
+        2026-12-04T09:00 a SCHEDULED 2026-12-04T10:00 0/1h
+        2026-12-06T09:00 a SCHEDULED 2026-12-06T10:00 0/1h
+        """;
+    String rule = rule("sched:any", "\"1h\"", "09:00");
+
+    assertEquals(expected, lines(between(rule, text, "2026-12-02T00:00", "2026-12-07T00:00")));
+    assertEquals(
+        expected,
+        lines(
+            between(
+                rule + "[agenda.habit]\nshow_all_today = true\n",
+                text,
+                "2026-12-02T00:00",
+                "2026-12-07T00:00")));
+  }
+
   // --- When a date is due ------------------------------------------------------
 
   @ParameterizedTest

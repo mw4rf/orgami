@@ -66,7 +66,7 @@ public record AgendaDump(EntriesDump reading, List<String> days) {
     String suffix = name.substring(source.length(), name.length() - EXTENSION.length());
     EntriesDump reading =
         new EntriesDump(
-            name, source, settings(source, suffix), Optional.empty(), header, List.of());
+            name, source, settings(source, suffix, ":first "), Optional.empty(), header, List.of());
     return new AgendaDump(reading, List.copyOf(days));
   }
 
@@ -141,13 +141,17 @@ public record AgendaDump(EntriesDump reading, List<String> days) {
     return reading.source().equals("diary-refused.org");
   }
 
-  /** Returns the settings of the form of {@code runs.el} that gives a dump. */
-  private static String settings(String source, String suffix) {
+  /**
+   * Returns the settings of the form of {@code runs.el} that gives a dump.
+   *
+   * @param key a key that only the forms of this kind of dump have
+   */
+  static String settings(String source, String suffix, String key) {
     String name = suffix.isEmpty() ? "" : suffix.substring(1);
     List<String> forms =
         Arrays.stream(text("runs.el").split("(?m)^ \\(:source "))
             .skip(1)
-            .filter(form -> form.startsWith("\"" + source + "\"") && form.contains(":now "))
+            .filter(form -> form.startsWith("\"" + source + "\"") && form.contains(key))
             .filter(form -> string(form, ":name").orElse("").equals(name))
             .toList();
     if (forms.size() != 1) {

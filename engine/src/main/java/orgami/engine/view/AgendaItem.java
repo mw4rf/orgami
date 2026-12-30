@@ -3,6 +3,7 @@ package orgami.engine.view;
 import java.time.LocalDate;
 import java.util.Optional;
 import orgami.engine.agenda.DueRepeat;
+import orgami.engine.agenda.HabitGraph;
 import orgami.engine.agenda.RangePart;
 import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.EntryInfo;
@@ -13,6 +14,8 @@ import orgami.orgcore.text.Span;
  * are those of the dumps of Emacs (oracle/README.md, "Format of the agenda").
  *
  * @param day the day on which it is listed; nothing for {@link Kind#DIARY} only
+ * @param habit the graph of a habit, seen from today, if the entry is listed as one. Such an item
+ *     may be on today before its date, if the preferences ask for every habit
  * @param span the text that is the reason: a timestamp with its brackets, both dates of a range, a
  *     log record or an expression of the diary, with the rest of the line for {@link Kind#SEXP}
  * @param text for {@link Kind#SEXP} only, what Emacs shows instead of the title, possibly empty
@@ -27,10 +30,13 @@ import orgami.orgcore.text.Span;
  * @param due for a reminder of a late date with a repeater, if today is one of its days: the repeat
  *     of today; else nothing
  */
+// The habit is not the last one: with that signature, the JVM (25.0.4) takes the constructor for
+// another method in the AOT cache, and the application starts with a warning.
 public record AgendaItem(
     EntryInfo entry,
     Optional<LocalDate> day,
     Kind kind,
+    Optional<HabitGraph> habit,
     Span span,
     Optional<String> text,
     Optional<LocalDate> date,

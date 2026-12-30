@@ -71,6 +71,35 @@ class TimelineRequestTest {
     assertTrue(assertIsTheAgenda(model, file, logged) > 80);
   }
 
+  /** A habit that is on today before its date is no appointment of today, and cannot be moved. */
+  @Test
+  void aHabitIsInTheCalendarOnItsOwnDaysOnly() {
+    String text =
+        "* TODO a\nSCHEDULED: <2026-03-13 Fri 10:00 .+2d>\n:PROPERTIES:\n:STYLE: habit\n:END:\n";
+    for (boolean every : List.of(false, true)) {
+      Preferences preferences =
+          new PreferencesReader()
+              .read("[agenda.habit]\nshow_all_today = true\nonly_for_today = " + !every + "\n")
+              .preferences();
+      LocalDate today = LocalDate.of(2026, 3, 11);
+      TimelineModel model =
+          model(
+              SampleAgenda.outline(preferences, text),
+              preferences,
+              new TimelinePeriod(today, today.plusDays(4)),
+              today,
+              Filter.NONE,
+              Language.ENGLISH);
+
+      assertEquals(
+          every ? List.of(today.plusDays(2), today.plusDays(4)) : List.of(),
+          model.days().stream()
+              .filter(day -> !day.items().isEmpty())
+              .map(TimelineDay::date)
+              .toList());
+    }
+  }
+
   @Test
   void aTaskThatHasToWaitIsPaleOrLeftOut() {
     String text =

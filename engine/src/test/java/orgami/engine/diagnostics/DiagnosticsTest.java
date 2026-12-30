@@ -53,8 +53,9 @@ class DiagnosticsTest {
             "PLANNING_IN_BODY 50:0-27",
             "DIARY_EXPRESSION 51:0-21"),
         found.stream().map(DiagnosticsTest::place).toList());
+    // A habit has a test of its own.
     assertEquals(
-        EnumSet.allOf(Kind.class),
+        EnumSet.complementOf(EnumSet.of(Kind.UNREADABLE_HABIT)),
         found.stream().map(Diagnostic::kind).collect(Collectors.toSet()));
   }
 
@@ -187,6 +188,31 @@ class DiagnosticsTest {
     assertFalse(found.toString().contains("Secret"));
     assertEquals("diagnostic.planning-in-body", found.kind().key());
     assertEquals(Kind.values().length, Stream.of(Kind.values()).map(Kind::key).distinct().count());
+  }
+
+  /** What Org refuses, only as long as a list has the entry (oracle agenda/habits-refused.org). */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "* TODO a | <2026-12-02 .+2d> | habit |",
+        "* TODO a | <2026-12-02 .+2d/4d> | habit |",
+        "* TODO a | <2026-12-02> | other |",
+        "* TODO a | <2026-12-02> | habit | 4",
+        "* TODO a | <%%(diary-float t 3 2)> | habit | 4",
+        "* a | <2026-12-02> | habit | 4",
+        "* TODO a | <2026-12-02 .+2h> | habit | 4",
+        "* TODO a | <2026-12-02 .+4d/2d> | habit | 4",
+        "* DONE a | <2026-12-02> | habit |",
+        "* TODO a :ARCHIVE: | <2026-12-02> | habit |",
+        "* COMMENT a | <2026-12-02> | habit |",
+      })
+  void aHabitThatOrgRefusesIsReported(String headline, String date, String style, Integer line) {
+    String text =
+        headline + "\nSCHEDULED: " + date + "\n:PROPERTIES:\n:STYLE: " + style + "\n:END:\n";
+
+    assertEquals(
+        line == null ? List.of() : List.of(line), lines(found("", text), Kind.UNREADABLE_HABIT));
   }
 
   private static List<Diagnostic> found(String preferences, String text) {

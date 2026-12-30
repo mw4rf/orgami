@@ -38,6 +38,10 @@ org-agenda-start-on-weekday 1
 org-agenda-span week
 calendar-date-style american
 org-agenda-dim-blocked-tasks t
+org-habit-preceding-days 21
+org-habit-following-days 7
+org-habit-show-habits-only-for-today t
+org-habit-show-all-today nil
 org-agenda-custom-commands (("n" "Agenda and all TODOs" ((agenda "") (alltodo ""))))
 org-stuck-projects ("+LEVEL=2/-DONE" ("TODO" "NEXT" "NEXTACTION") nil "")
 org-capture-templates nil

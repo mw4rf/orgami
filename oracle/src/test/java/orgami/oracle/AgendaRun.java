@@ -20,13 +20,27 @@ import orgami.oracle.LispReader.Symbol;
  * @param name what distinguishes this run from the others of the same source, possibly nothing
  * @param profile name of the preferences
  * @param settings TOML text laid over the profile, possibly empty; keys of plan/CONFIG.md
- * @param agenda whether the dump is an {@link AgendaDump}, otherwise it is an {@link EntriesDump}
+ * @param kind what is dumped
  */
-public record AgendaRun(
-    String source, String name, String profile, String settings, boolean agenda) {
+public record AgendaRun(String source, String name, String profile, String settings, Kind kind) {
+
   private static final String FIXTURES = "fixtures/";
-  private static final String ENTRIES = ".entries";
-  private static final String AGENDA = ".agenda";
+
+  /** What a run dumps. */
+  public enum Kind {
+    /** An {@link EntriesDump}. */
+    ENTRIES(".entries"),
+    /** An {@link AgendaDump}. */
+    AGENDA(".agenda"),
+    /** The habits with their graphs, which the tests of {@code engine} read. */
+    HABITS(".habits");
+
+    private final String extension;
+
+    Kind(String extension) {
+      this.extension = extension;
+    }
+  }
 
   /** Returns every run, whether or not its dump exists. */
   public static List<AgendaRun> all() throws IOException {
@@ -40,11 +54,13 @@ public record AgendaRun(
               (String) property(run, ":name").orElse(""),
               ((Symbol) property(run, ":profile").orElseThrow()).name(),
               (String) property(run, ":settings").orElse(""),
-              property(run, ":now").isPresent()));
+              property(run, ":habits").isPresent()
+                  ? Kind.HABITS
+                  : property(run, ":now").isPresent() ? Kind.AGENDA : Kind.ENTRIES));
     }
     Set<String> declared = new HashSet<>(runs.stream().map(AgendaRun::dumpName).toList());
     for (String source : sources()) {
-      AgendaRun entries = new AgendaRun(source, "", "org-defaults", "", false);
+      AgendaRun entries = new AgendaRun(source, "", "org-defaults", "", Kind.ENTRIES);
       if (!declared.contains(entries.dumpName())) {
         runs.add(entries);
       }
@@ -54,18 +70,21 @@ public record AgendaRun(
 
   /** Returns the runs that dump the entries. */
   public static List<AgendaRun> entriesRuns() throws IOException {
-    return all().stream().filter(run -> !run.agenda()).toList();
+    return all().stream().filter(run -> run.kind() == Kind.ENTRIES).toList();
   }
 
   /** Returns the runs that dump the agenda. */
   public static List<AgendaRun> agendaRuns() throws IOException {
-    return all().stream().filter(AgendaRun::agenda).toList();
+    return all().stream().filter(run -> run.kind() == Kind.AGENDA).toList();
   }
 
   /** Returns the names of the dumps that exist, whether or not a run gives them. */
   static List<String> dumped() throws IOException {
-    return Stream.concat(files(directory(), ENTRIES).stream(), files(directory(), AGENDA).stream())
-        .toList();
+    List<String> dumps = new ArrayList<>();
+    for (Kind kind : Kind.values()) {
+      dumps.addAll(files(directory(), kind.extension));
+    }
+    return dumps;
   }
 
   /** Returns the path of the Org file. */
@@ -75,7 +94,7 @@ public record AgendaRun(
 
   /** Returns the path of the dump, below {@code oracle/cases/agenda}. */
   String dumpName() {
-    return source + (name.isEmpty() ? "" : "." + name) + (agenda ? AGENDA : ENTRIES);
+    return source + (name.isEmpty() ? "" : "." + name) + kind.extension;
   }
 
   /** Returns the committed dump of the entries. */

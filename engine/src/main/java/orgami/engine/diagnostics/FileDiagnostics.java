@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import orgami.engine.agenda.AgendaFile;
+import orgami.engine.agenda.Habit;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
@@ -57,6 +58,7 @@ public final class FileDiagnostics {
     found.addAll(letterCase(outline));
     found.addAll(dayNames(outline, preferences));
     found.addAll(diaryExpressions(outline, preferences));
+    found.addAll(unreadableHabits(outline));
     return Collections.unmodifiableList(found);
   }
 
@@ -175,6 +177,20 @@ public final class FileDiagnostics {
             .map(place -> Diagnostic.at(Kind.DIARY_EXPRESSION, file, place))
             .toList()
         : List.of();
+  }
+
+  /** A done habit and a hidden one are in no list, so there is nothing to say about them. */
+  private static List<Diagnostic> unreadableHabits(FileOutline outline) {
+    return outline.entries().stream()
+        .filter(entry -> !entry.hidden())
+        .filter(entry -> entry.state().filter(EntryInfo.State.DONE::equals).isEmpty())
+        .filter(entry -> Habit.of(entry).filter(Habit.Refused.class::isInstance).isPresent())
+        .map(entry ->
+            Diagnostic.at(
+                Kind.UNREADABLE_HABIT,
+                outline.file(),
+                entry.propertyPlace(Habit.PROPERTY).orElseThrow()))
+        .toList();
   }
 
   /** An empty value is not yet a value, so there is nothing to say about it. */

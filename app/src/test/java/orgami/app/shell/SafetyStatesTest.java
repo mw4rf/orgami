@@ -310,6 +310,11 @@ class SafetyStatesTest {
         Some text
         SCHEDULED: <2024-02-29 Mon>
         <%%(unknown 4)>
+        ** TODO Six
+        SCHEDULED: <2024-02-29 Thu>
+        :PROPERTIES:
+        :STYLE: habit
+        :END:
         """);
     files.write(files.root().resolve("bad.org"), new byte[] {'*', ' ', (byte) 0xff, '\n'});
     files.write(files.root().resolve("locked/b.org"), "* B\n".getBytes(StandardCharsets.UTF_8));

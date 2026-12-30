@@ -16,7 +16,8 @@ import orgami.orgcore.text.Span;
  * @param date the date of the timestamp, which is not {@code day} for a repeat or a reminder;
  *     digits that make no date give the date they overflow to. For an expression of the diary in a
  *     timestamp it is {@code day}. Nothing for a range, a log record and a line of the diary
- * @param time the time in the timestamp, else in the headline; nothing for a reminder
+ * @param time the time in the timestamp, else in the headline; nothing for a reminder that is not a
+ *     habit
  * @param distance for a reminder, the number of days between {@code date} and today, positive; else
  *     0. Emacs shows it as {@code Sched. 3x}, {@code In 3 d.} and {@code 3 d. ago}
  * @param part which day of a range of several days it is
@@ -24,6 +25,7 @@ import orgami.orgcore.text.Span;
  *     of today; else nothing
  * @param text for a line of the diary only, what Emacs shows instead of the headline, possibly
  *     empty
+ * @param habit the graph of a habit, seen from today, if the entry is listed as one
  * @param urgency the number by which Org sorts the occurrences of a day that have the same time:
  *     the priority, corrected by how long the entry waits or how near its deadline is
  */
@@ -38,15 +40,17 @@ public record Occurrence(
     Optional<RangePart> part,
     Optional<DueRepeat> due,
     Optional<String> text,
+    Optional<HabitGraph> habit,
     long urgency) {
 
   /**
-   * The order of Emacs in a day, {@code org-agenda-sorting-strategy} by default: by time of day,
-   * the occurrences without a time last, then the most urgent first. Equal occurrences stay in the
-   * order in which they were found, so it must be used with a stable sort.
+   * The order of Emacs in a day, {@code org-agenda-sorting-strategy} by default: the habits last,
+   * then by time of day, the occurrences without a time last, then the most urgent first. Equal
+   * occurrences stay in the order in which they were found, so it must be used with a stable sort.
    */
   public static final Comparator<Occurrence> EMACS_ORDER =
-      Comparator.comparingInt(Occurrence::startMinutes)
+      Comparator.comparing((Occurrence occurrence) -> occurrence.habit().isPresent())
+          .thenComparingInt(Occurrence::startMinutes)
           .thenComparing(Comparator.comparingLong(Occurrence::urgency).reversed());
 
   /** Returns the file of the entry. With {@link #line} it names the entry from outside. */
@@ -59,9 +63,11 @@ public record Occurrence(
     return entry.line();
   }
 
-  /** Returns whether the day is a repeat of the date. */
+  /** Returns whether the day is a repeat of the date. A habit may be on today before its date. */
   public boolean isRepeat() {
-    return !kind.isReminder() && date.filter(written -> !written.equals(day)).isPresent();
+    return !kind.isReminder()
+        && date.filter(written -> habit.isPresent() ? written.isBefore(day) : !written.equals(day))
+            .isPresent();
   }
 
   private int startMinutes() {

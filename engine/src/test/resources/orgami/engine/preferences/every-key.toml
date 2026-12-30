@@ -116,6 +116,12 @@ diary_date_style = "iso"
   name = "Eve of Easter"
   easter = -1
 
+[agenda.habit]
+preceding_days = 30
+following_days = 0
+only_for_today = false
+show_all_today = true
+
 [[view]]
 name = "Plants"
 key = "gp"

@@ -789,6 +789,24 @@ Neither the deadline nor a plain timestamp is listed, as the line is still a pla
     (kill-buffer (find-buffer-visiting file))
     (delete-file file)))
 
+;; Frozen last too.
+(ert-deftest orgami-oracle-zz-refused-habit-stops-the-agenda ()
+  "Org makes no agenda at all when it would list a habit that it cannot read."
+  (orgami-oracle-freeze "2024-02-14 10:00")
+  (orgami-oracle--write-file
+   "habit.org"
+   (concat "* TODO Walk\nSCHEDULED: <2024-02-14 Wed>\n"
+           "* TODO Stretch\nSCHEDULED: <2024-02-14 Wed>\n:PROPERTIES:\n:STYLE: habit\n:END:\n"))
+  (let ((file (expand-file-name "out/habit.org" orgami-oracle-root)))
+    (should (string-match-p
+             "has no scheduled repeat period"
+             (error-message-string
+              (should-error (orgami-oracle-agenda-days file "2024-02-14" 1 nil)))))
+    ;; On another day the habit is not listed, so it is not read.
+    (should (equal (orgami-oracle-agenda-days file "2024-02-15" 1 nil) ""))
+    (kill-buffer (find-buffer-visiting file))
+    (delete-file file)))
+
 ;; Frozen last: the clock of this process does not start again.
 (ert-deftest orgami-oracle-zz-log-record-at-frozen-time ()
   "A record written from `post-command-hook' is stored and carries the frozen time."

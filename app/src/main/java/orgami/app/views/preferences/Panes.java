@@ -484,6 +484,12 @@ enum Panes {
                                 List.of("date", "float")))))),
         Form.of(
             context,
+            Field.whole("agenda.habit.preceding_days", defaults.habit().precedingDays()),
+            Field.whole("agenda.habit.following_days", defaults.habit().followingDays()),
+            Field.flag("agenda.habit.only_for_today", defaults.habit().onlyForToday()).withHint(),
+            Field.flag("agenda.habit.show_all_today", defaults.habit().showAllToday()).withHint()),
+        Form.of(
+            context,
             Field.flag("calendar.system_events", NONE.calendar().systemEvents()).withHint(),
             Field.lines("calendar.system_calendars", NONE.calendar().systemCalendars()).withHint(),
             Field.lines("calendar.ics", NONE.calendar().ics()).withHint()),

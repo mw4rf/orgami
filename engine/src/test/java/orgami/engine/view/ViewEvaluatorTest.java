@@ -216,6 +216,7 @@ class ViewEvaluatorTest {
         entry,
         Optional.of(day),
         kind,
+        Optional.empty(),
         new Span(0, 0),
         Optional.empty(),
         Optional.of(day),
