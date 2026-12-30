@@ -16,6 +16,7 @@ import orgami.engine.preferences.SafetyPreferences;
 import orgami.engine.write.OperationRequests;
 import orgami.store.DryRun;
 import orgami.store.EmacsPolicy;
+import orgami.store.FileCommand;
 import orgami.store.PairResult;
 import orgami.store.Preview;
 import orgami.store.Refusal;
@@ -109,6 +110,10 @@ public final class ApplyCommand {
       out.println("  " + String.join(" | ", command.names()));
       out.println("      " + command.usage());
     }
+    for (FileChange.Kind kind : FileChange.Kind.values()) {
+      out.println("  " + kind.word());
+      out.println("      " + kind.usage());
+    }
   }
 
   private int run() {
@@ -127,7 +132,8 @@ public final class ApplyCommand {
       throw Stopped.wrong(e.getMessage());
     }
     OperationTable.Command command = OperationTable.BY_NAME.get(name);
-    if (command == null) {
+    Optional<FileChange.Kind> ofFile = FileChange.Kind.of(name);
+    if (command == null && ofFile.isEmpty()) {
       throw Stopped.wrong("unknown operation");
     }
     LocalDateTime now =
@@ -147,6 +153,9 @@ public final class ApplyCommand {
     data.ifPresent(application -> requireOutside(application, root));
 
     OrgDirectory files = new OrgDirectory(root, preferences);
+    if (ofFile.isPresent()) {
+      return fileChange(ofFile.get(), files, preferences, data, despiteLock, diff) ? DONE : REFUSED;
+    }
     List<Change> changes = changes(command, files, preferences, now);
     arguments.requireNone();
 
@@ -160,7 +169,7 @@ public final class ApplyCommand {
       WriteRequest request = changes.get(i).with(watched.get(i)).request(requests);
       wanted.add(despiteLock ? request.overridingPolicy() : request);
     }
-    WritePolicy policy = EmacsPolicy.of(WhenLocked.valueOf(preferences.emacs().lockFiles().name()));
+    WritePolicy policy = policy(preferences);
 
     ApplyReport report = new ApplyReport(out, root, diff);
     if (files.unread() > 0) {
@@ -168,7 +177,7 @@ public final class ApplyCommand {
     }
     boolean done =
         data.map(application ->
-                write(files, application, preferences, policy, changes, wanted, watched, report))
+                write(files, application, preferences, changes, wanted, watched, report))
             .orElseGet(() ->
                 preview(
                     new DryRun(files.workspace(), policy),
@@ -178,6 +187,48 @@ public final class ApplyCommand {
                     despiteLock,
                     report));
     return done ? DONE : REFUSED;
+  }
+
+  private static WritePolicy policy(Preferences preferences) {
+    return EmacsPolicy.of(WhenLocked.valueOf(preferences.emacs().lockFiles().name()));
+  }
+
+  private boolean fileChange(
+      FileChange.Kind kind,
+      OrgDirectory files,
+      Preferences preferences,
+      Optional<Path> data,
+      boolean despiteLock,
+      boolean diff) {
+    FileCommand asked = FileChange.read(kind, arguments, files);
+    arguments.requireNone();
+    if (diff) {
+      throw Stopped.wrong("this operation changes no text: --diff has nothing to show");
+    }
+    FileCommand command = despiteLock ? asked.overridingPolicy() : asked;
+    ApplyReport report = new ApplyReport(out, files.root(), false);
+    if (data.isEmpty()) {
+      report.line("dry run: nothing is written");
+      return report.files(command, new DryRun(files.workspace(), policy(preferences)).of(command));
+    }
+    WriteCoordinator coordinator = coordinator(files, data.get(), preferences);
+    try {
+      report.startUp(coordinator.started().join());
+      return report.files(command, coordinator.submit(command).join());
+    } finally {
+      coordinator.shutDown().join();
+    }
+  }
+
+  private static WriteCoordinator coordinator(
+      OrgDirectory files, Path application, Preferences preferences) {
+    SafetyPreferences safety = preferences.safety();
+    return WriteCoordinator.open(
+        files.workspace(),
+        application,
+        new Retention(safety.backupKeepDays(), safety.backupKeepCount()),
+        policy(preferences),
+        Runnable::run);
   }
 
   private List<Change> changes(
@@ -249,19 +300,11 @@ public final class ApplyCommand {
       OrgDirectory files,
       Path application,
       Preferences preferences,
-      WritePolicy policy,
       List<Change> changes,
       List<WriteRequest> requests,
       List<Watched> watched,
       ApplyReport report) {
-    SafetyPreferences safety = preferences.safety();
-    WriteCoordinator coordinator =
-        WriteCoordinator.open(
-            files.workspace(),
-            application,
-            new Retention(safety.backupKeepDays(), safety.backupKeepCount()),
-            policy,
-            Runnable::run);
+    WriteCoordinator coordinator = coordinator(files, application, preferences);
     try {
       report.startUp(coordinator.started().join());
       if (changes.size() == 1) {

@@ -28,6 +28,7 @@ class LogGuardTest {
   private static final List<Key> KEYS =
       List.of(
           new Key("Transactions.java", "request.name()", "checked by WriteRequest; a constant"),
+          new Key("FileCommands.java", "operation", "name of a FileOperation; a constant"),
           new Key("RefusalCodes.java", "key", "key of an operation's refusal; a constant"),
           new Key("RefusalCodes.java", "reason.key()", "checked by WritePolicy; a constant"),
           new Key("RefusalCodes.java", "exception", "name of a class"),

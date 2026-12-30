@@ -262,7 +262,7 @@ class MessagesTest {
       assertExist("", obstacle.key());
     }
     assertExist("policy.", EmacsPolicy.LOCKED, EmacsPolicy.LOCKED + "-by", EmacsPolicy.AUTO_SAVED);
-    assertExist("policy.", "recovery.changed-elsewhere");
+    assertExist("policy.", "recovery.changed-elsewhere", "recovery.in-both-places");
     for (int day = 1; day <= 7; day++) {
       assertExist("", "day." + day, "day.initial." + day, "calendar.day." + day);
     }

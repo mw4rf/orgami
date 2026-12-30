@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import orgami.store.WriteCoordinator.Course;
 
 /**
@@ -54,6 +55,12 @@ public record FileUndo(String operation, Course course, List<Step> steps) {
           ? path.equals(file) ? to.get() : to.get().resolve(file.relativize(path))
           : path;
     }
+  }
+
+  /** The same with writes that were made after it: they are undone first. */
+  public FileUndo with(List<UndoToken> writes) {
+    return new FileUndo(
+        operation, course, Stream.concat(steps.stream(), writes.stream().map(Step::of)).toList());
   }
 
   /** What a command does that undoes this one. */

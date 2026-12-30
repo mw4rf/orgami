@@ -56,7 +56,11 @@ import orgami.engine.write.OperationRequests.Pair;
 import orgami.orgcore.tree.Document;
 import orgami.store.BackupComparison;
 import orgami.store.BackupList;
+import orgami.store.FileCommand;
+import orgami.store.FilePreview;
+import orgami.store.FileResult;
 import orgami.store.FileSnapshot;
+import orgami.store.FileUndo;
 import orgami.store.GateVerdict;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -121,8 +125,17 @@ public final class Writer {
    *
    * @param operation what the user has asked for
    * @param units in the order in which they were written, at least one
+   * @param files in place of the units, what a {@link FileCommand} has done
    */
-  private record Step(String operation, List<Unit> units) {
+  private record Step(String operation, List<Unit> units, Optional<FileUndo> files) {
+    Step(String operation, List<Unit> units) {
+      this(operation, units, Optional.empty());
+    }
+
+    Step(FileUndo files) {
+      this(files.operation(), List.of(), Optional.of(files));
+    }
+
     Step(String operation, UndoToken token) {
       this(operation, token, Optional.empty());
     }
@@ -715,6 +728,171 @@ public final class Writer {
         open ->
             question.apply(open).thenAccept(found -> Platform.runLater(() -> answer.accept(found))),
         () -> Platform.runLater(() -> blocked.accept(Obstacle.CLOSED)));
+  }
+
+  /**
+   * Gives a file or a folder another place, with the writes that go with it: one step to undo. It
+   * waits for what is on its way. The store does not know the text that an editor has not saved:
+   * whoever asks has seen to it.
+   *
+   * @param done receives what became of it, in place of the listener
+   */
+  public void submitFiles(FileCommand command, Consumer<FilesOutcome> done) {
+    host.post(() ->
+        whenIdle(() -> {
+          Consumer<FilesOutcome> answer = outcome -> Platform.runLater(() -> done.accept(outcome));
+          Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+          if (blocked.isPresent()) {
+            answer.accept(new FilesOutcome.Blocked(blocked.get()));
+            return;
+          }
+          int asked = history;
+          running++;
+          Consumer<Obstacle> refused =
+              why -> {
+                answer.accept(new FilesOutcome.Blocked(why));
+                ended();
+              };
+          if (target.get().preferences().safety().dryRun()) {
+            rehearse(
+                command,
+                preview -> {
+                  answer.accept(new FilesOutcome.Rehearsed(preview));
+                  ended();
+                },
+                () -> refused.accept(Obstacle.CLOSED));
+            return;
+          }
+          toWrite(
+              open ->
+                  open.submit(command)
+                      .thenAccept(result ->
+                          host.post(() -> {
+                            if (asked == history) {
+                              undo(result)
+                                  .ifPresent(made -> {
+                                    last = tokens(made);
+                                    push(undo, new Step(made));
+                                    redo.clear();
+                                    showSteps();
+                                  });
+                            }
+                            follow(command.operation().subject(), result);
+                            answer.accept(new FilesOutcome.Finished(result));
+                            ended();
+                          })),
+              refused);
+        }));
+  }
+
+  /**
+   * Says what such a command would do, without doing anything: for the question before it.
+   *
+   * @param done called once, unless the folder is closed before
+   */
+  public void rehearseFiles(FileCommand command, Consumer<FilePreview> done) {
+    host.post(() ->
+        rehearse(command, preview -> Platform.runLater(() -> done.accept(preview)), () -> {}));
+  }
+
+  private void rehearse(FileCommand command, Consumer<FilePreview> done, Runnable closed) {
+    whenOpen(
+        open -> open.dryRun(command).thenAccept(preview -> host.post(() -> done.accept(preview))),
+        closed);
+  }
+
+  /** What a command has done, if it has done anything. */
+  private static Optional<FileUndo> undo(FileResult result) {
+    return switch (result) {
+      case FileResult.Done done -> Optional.of(done.undo());
+      case FileResult.HalfDone half -> Optional.of(half.undo());
+      case FileResult.NotConfirmed open -> Optional.of(open.undo());
+      case FileResult.NoChange _, FileResult.NothingDone _ -> Optional.empty();
+    };
+  }
+
+  private static List<UndoToken> tokens(FileUndo made) {
+    return made.steps().stream()
+        .map(step -> new UndoToken(step.transaction(), step.file()))
+        .toList();
+  }
+
+  /** Has the state of the session follow the files, and keeps what went wrong. */
+  private void follow(Path subject, FileResult result) {
+    settle(asWrite("files", subject, result));
+  }
+
+  /** What is told of such a command where only writes are known. */
+  private static Finished asWrite(String operation, Path subject, FileResult result) {
+    return switch (result) {
+      case FileResult.Done done when !done.files().isEmpty() ->
+          new Finished(
+              operation,
+              done.files().getLast().path(),
+              new Written(done.files().getLast(), tokens(done.undo()).getLast(), done.warnings()),
+              Optional.empty());
+      case FileResult.Done _, FileResult.NoChange _ ->
+          new Finished(
+              operation, subject, new WriteResult.NoChange(Optional.empty()), Optional.empty());
+      case FileResult.NothingDone(Path file, WriteResult why) ->
+          new Finished(operation, file, why, Optional.empty());
+      case FileResult.HalfDone(_, Path file, WriteResult why, _) ->
+          new Finished(operation, file, why, Optional.empty());
+      case FileResult.NotConfirmed(FileUndo made, Path file, String detail, _) ->
+          new Finished(
+              operation,
+              file,
+              new ReplacedNotConfirmed(
+                  WriteResult.Step.REPLACE,
+                  detail,
+                  WriteResult.Holds.UNKNOWN,
+                  Optional.empty(),
+                  tokens(made).getLast()),
+              Optional.empty());
+    };
+  }
+
+  /** Undoes what a {@link FileCommand} has done, or does it again. */
+  private void backFiles(Step step, FileUndo made, Deque<Step> from, Deque<Step> to) {
+    Path file = made.steps().getLast().file();
+    int asked = history;
+    running++;
+    from.pop();
+    showSteps();
+    toWrite(
+        open ->
+            open.undo(made)
+                .thenAccept(result ->
+                    host.post(() -> {
+                      if (asked == history) {
+                        undo(result)
+                            .ifPresent(undone -> {
+                              last = tokens(undone);
+                              push(to, new Step(undone));
+                            });
+                        left(step, result).ifPresent(rest -> push(from, rest));
+                        showSteps();
+                      }
+                      tell(asWrite("undo", file, result));
+                      ended();
+                    })),
+        why -> {
+          push(from, step);
+          showSteps();
+          tell(new Blocked(file, why), UNDO);
+          ended();
+        });
+  }
+
+  /** What of a step can still be undone after this. */
+  private static Optional<Step> left(Step step, FileResult result) {
+    return switch (result) {
+      case FileResult.NothingDone(_, WriteResult why) ->
+          mayPass(why) ? Optional.of(step) : Optional.empty();
+      case FileResult.HalfDone half -> half.left().map(Step::new);
+      case FileResult.NotConfirmed open -> open.left().map(Step::new);
+      case FileResult.Done _, FileResult.NoChange _ -> Optional.empty();
+    };
   }
 
   /** Undoes the last write. */
@@ -2372,9 +2550,12 @@ public final class Writer {
     }
     List<Unit> units = new ArrayList<>(step.units());
     units.addAll(more);
-    Step whole = new Step(step.operation(), List.copyOf(units));
+    Step whole =
+        step.files()
+            .map(files -> new Step(files.with(tokens(more))))
+            .orElseGet(() -> new Step(step.operation(), List.copyOf(units)));
     if (step.equals(undo.peek())) {
-      last = tokens(units);
+      last = whole.files().map(Writer::tokens).orElseGet(() -> tokens(units));
     }
     List<Step> steps = new ArrayList<>(undo);
     steps.replaceAll(one -> one.equals(step) ? whole : one);
@@ -2452,18 +2633,25 @@ public final class Writer {
     if (step == null || target.isEmpty()) {
       return;
     }
-    Unit unit = step.units().getFirst();
-    Path file = unit.token().file();
+    Path file =
+        step.files()
+            .map(files -> files.steps().getLast().file())
+            .orElseGet(() -> step.units().getFirst().token().file());
     Optional<Obstacle> blocked =
         target.get().preferences().safety().dryRun() ? Optional.of(Obstacle.DRY_RUN) : obstacle;
     if (blocked.isPresent()) {
       tell(new Blocked(file, blocked.get()), UNDO);
       return;
     }
+    if (step.files().isPresent()) {
+      backFiles(step, step.files().get(), from, to);
+      return;
+    }
     if (step.units().size() > 1) {
       backAll(step, from, to);
       return;
     }
+    Unit unit = step.units().getFirst();
     if (unit.second().isPresent()) {
       backPair(step, unit.second().get(), from, to);
       return;
@@ -2624,7 +2812,9 @@ public final class Writer {
                       || reason instanceof Refusal.ReadOnlyFile
                       || reason instanceof Refusal.WorkspaceReadOnly
                       || reason instanceof Refusal.WriteFailed
-                      || reason == Refusal.Plain.FILE_KEEPS_CHANGING);
+                      || reason == Refusal.Plain.FILE_KEEPS_CHANGING
+                      // The former place of a file, which may be freed.
+                      || reason == Refusal.Plain.FILE_EXISTS);
       default -> false;
     };
   }

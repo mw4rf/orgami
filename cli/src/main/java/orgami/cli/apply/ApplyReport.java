@@ -14,6 +14,10 @@ import orgami.orgcore.edit.LineDiff.Kind;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.TextPosition;
+import orgami.store.FileCommand;
+import orgami.store.FileOperation;
+import orgami.store.FilePreview;
+import orgami.store.FileResult;
 import orgami.store.FileSnapshot;
 import orgami.store.Fingerprint;
 import orgami.store.GateVerdict;
@@ -58,6 +62,79 @@ final class ApplyReport {
   void file(Change change) {
     line(change.operation().name());
     field("file", shown(change.place().path()));
+  }
+
+  /** Prints what would become of a file. Returns whether it would be done. */
+  boolean files(FileCommand command, FilePreview preview) {
+    start(command);
+    return switch (preview) {
+      case FilePreview.NoChange _ -> {
+        outcome("no change");
+        yield true;
+      }
+      case FilePreview.Refused(_, List<Refusal> reasons) -> {
+        refused(reasons);
+        yield false;
+      }
+      case FilePreview.Change change -> {
+        outcome("would be done");
+        warnings(change.warnings());
+        yield true;
+      }
+    };
+  }
+
+  /** Prints what became of a file. Returns whether it is as wanted. */
+  boolean files(FileCommand command, FileResult result) {
+    start(command);
+    return switch (result) {
+      case FileResult.Done done -> {
+        outcome("done");
+        field("write", done.undo().steps().getLast().transaction().toString());
+        warnings(done.warnings());
+        yield true;
+      }
+      case FileResult.NoChange _ -> {
+        outcome("no change");
+        yield true;
+      }
+      case FileResult.NothingDone(_, WriteResult why) -> {
+        why(why);
+        yield false;
+      }
+      case FileResult.HalfDone(_, _, WriteResult why, _) -> {
+        why(why);
+        yield false;
+      }
+      case FileResult.NotConfirmed open -> {
+        outcome("not confirmed: the next start says where the file is");
+        field("write", open.undo().steps().getLast().transaction().toString());
+        yield false;
+      }
+    };
+  }
+
+  private void start(FileCommand command) {
+    line(command.operation().name());
+    field("file", shown(command.operation().subject()));
+    if (command.operation() instanceof FileOperation.MoveFile move) {
+      field("to", shown(move.to()));
+      field("content", hash(move.seen()));
+    } else if (command.operation() instanceof FileOperation.TrashFile trash) {
+      field("content", hash(trash.seen()));
+    }
+  }
+
+  private void why(WriteResult why) {
+    switch (why) {
+      case WriteResult.Refused(List<Refusal> reasons) -> refused(reasons);
+      case WriteResult.ChangedOnDisk _ ->
+          outcome("not done: another program changed the file meanwhile");
+      case WriteResult.RecoveryPending _ ->
+          outcome("not done: an earlier write of this file has no conclusion yet");
+      case WriteResult.Written _, WriteResult.NoChange _, WriteResult.ReplacedNotConfirmed _ ->
+          throw new IllegalStateException("no reason: " + why.getClass().getSimpleName());
+    }
   }
 
   void outcome(String text) {
@@ -117,12 +194,24 @@ final class ApplyReport {
     warnings.forEach(reason -> field("warning", reason.key()));
   }
 
-  /** Prints reasons without their details, some of which come from other programs. */
+  private void refused(List<Refusal> reasons) {
+    refused(reasons, Optional.empty());
+  }
+
   private void refused(List<Refusal> reasons, Watched watched) {
+    refused(reasons, watched.last());
+  }
+
+  /**
+   * Prints reasons without their details, some of which come from other programs.
+   *
+   * @param last what the operation answered last, if there is one
+   */
+  private void refused(List<Refusal> reasons, Optional<Watched.Answer> last) {
     for (Refusal reason : reasons) {
       outcome(
           switch (reason) {
-            case Refusal.ByOperation(String key) -> byOperation(key, watched);
+            case Refusal.ByOperation(String key) -> byOperation(key, last);
             case Refusal.Plain plain -> "refused " + plain;
             case Refusal.ReadOnlyFile(var why) ->
                 "refused READ_ONLY_FILE " + why.getClass().getSimpleName();
@@ -146,9 +235,9 @@ final class ApplyReport {
   }
 
   /** The store has the key; the operation knew the place, or the question. */
-  private static String byOperation(String key, Watched watched) {
-    if (watched.last().isPresent()) {
-      Watched.Answer answer = watched.last().get();
+  private static String byOperation(String key, Optional<Watched.Answer> last) {
+    if (last.isPresent()) {
+      Watched.Answer answer = last.get();
       if (answer.outcome() instanceof Outcome.Refused(var reason, int offset)
           && reason.key().equals(key)) {
         return "refused " + reason + " at " + place(answer.text(), offset);
@@ -243,6 +332,13 @@ final class ApplyReport {
   void startUp(StartUp found) {
     if (!found.interrupted().isEmpty()) {
       field("found", found.interrupted().size() + " interrupted writes");
+    }
+    long twice =
+        found.interrupted().stream()
+            .filter(one -> one.conclusion() == StartUp.Conclusion.IN_BOTH_PLACES)
+            .count();
+    if (twice > 0) {
+      field("found", twice + " files in two places, on their way to another volume");
     }
     if (!found.halfPairs().isEmpty()) {
       field("found", found.halfPairs().size() + " moves to another file that were half done");

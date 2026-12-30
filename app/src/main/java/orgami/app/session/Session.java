@@ -976,6 +976,10 @@ public final class Session implements AutoCloseable {
                 new SessionProblem(
                     Kind.WRITE_CHANGED_ELSEWHERE,
                     write.backup().map(backup -> file + " (" + backup + ")").orElse(file)));
+        case IN_BOTH_PLACES ->
+            problems.add(
+                new SessionProblem(
+                    Kind.FILE_IN_BOTH_PLACES, file + ", " + write.to().orElseThrow()));
         case UNDETERMINED -> problems.add(new SessionProblem(Kind.WRITE_UNDETERMINED, file));
       }
     }

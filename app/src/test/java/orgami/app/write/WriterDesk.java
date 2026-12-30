@@ -155,6 +155,11 @@ final class WriterDesk {
     workspace.refresh().join();
   }
 
+  /** Returns a file as the window shows it. */
+  FileSnapshot current(Path file) {
+    return shown.file(file).orElseThrow();
+  }
+
   /** What the window shows of the files. */
   Map<String, String> shown() {
     Map<String, String> texts = new TreeMap<>();

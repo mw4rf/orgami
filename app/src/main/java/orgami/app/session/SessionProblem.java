@@ -31,6 +31,8 @@ public record SessionProblem(Kind kind, String detail, Optional<StartUp.Stopped>
     WRITE_CHANGED_ELSEWHERE("write-changed-elsewhere"),
     /** Such a write, and there is no telling whether it took place. */
     WRITE_UNDETERMINED("write-undetermined"),
+    /** A file was on its way to another volume, and is in both places. */
+    FILE_IN_BOTH_PLACES("file-in-both-places"),
     /** A text was moved between two files and is in both. */
     HALF_MOVED("half-moved"),
     /** A clock was stopped, and the other one of the same change was not started. */
@@ -67,6 +69,7 @@ public record SessionProblem(Kind kind, String detail, Optional<StartUp.Stopped>
             WRITE_LOST,
             WRITE_CHANGED_ELSEWHERE,
             WRITE_UNDETERMINED,
+            FILE_IN_BOTH_PLACES,
             HALF_MOVED,
             HALF_CLOCKED,
             COMMAND_STOPPED,
