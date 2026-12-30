@@ -48,7 +48,18 @@ public final class PlainTitle {
     } else {
       plain.add(title.get());
     }
-    return BLANKS.matcher(plain.out).replaceAll(" ").strip();
+    return plain.text();
+  }
+
+  /** Returns a text that is shown instead of a title, such as that of a line of the diary. */
+  static String of(String text) {
+    PlainTitle plain = new PlainTitle(SourceText.of(text));
+    plain.add(new Span(0, text.length()));
+    return plain.text();
+  }
+
+  private String text() {
+    return BLANKS.matcher(out).replaceAll(" ").strip();
   }
 
   private void add(Span span) {

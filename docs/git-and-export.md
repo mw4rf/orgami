@@ -90,8 +90,12 @@ The file is written only when you use the command. Use it again after changes.
 - An event without an end lasts `agenda.default_event_minutes`. A deadline has no length.
 - Times have no time zone: 14:00 is 14:00 wherever the calendar is read.
 
-Not in it: closing dates, inactive dates, clock times, archived entries, and reminders. Dates that
-only Emacs can compute (`<%%(…)>`) are left out, and counted in the message.
+- Dates that are computed, such as `<%%(diary-float t 4 2)>`, on the days on which orgami shows them:
+  as a rule where one has exactly these days, else as single events for a year.
+- The holidays of the preferences, for a year, if `ical.include_holidays` is true.
+
+Not in it: closing dates, inactive dates, clock times, archived entries, and reminders. The computed
+dates that [orgami does not read](limitations.md#on-purpose) are left out, and counted in the message.
 
 ### What it does not overwrite
 

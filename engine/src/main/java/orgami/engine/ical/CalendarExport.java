@@ -5,7 +5,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import orgami.engine.ical.CalendarText.HolidayEvent;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
@@ -23,10 +25,10 @@ import orgami.engine.query.QueryParser;
  *
  * <p><b>Which dates.</b> The scheduled date, the deadline and each active timestamp of the title,
  * the body and the properties, where {@link orgami.engine.index.InlineTimestamps} finds them.
- * Inactive timestamps, {@code CLOSED} and clock lines give nothing. Diary expressions are not
- * evaluated; they are counted. A date that is not in the calendar overflows when it is planned and
- * is left out when it is not, as in the agenda. A range that ends before the day it starts gives
- * nothing, unless it is planned: its first date then counts.
+ * Inactive timestamps, {@code CLOSED} and clock lines give nothing. A date that is not in the
+ * calendar overflows when it is planned and is left out when it is not, as in the agenda. A range
+ * that ends before the day it starts gives nothing, unless it is planned: its first date then
+ * counts.
  *
  * <p><b>Times</b> are floating: no time zone, as in Org. Hours of 24 and more are in the next day.
  * A date without time is a whole day, even if the title has a time. A time without end lasts {@code
@@ -44,9 +46,24 @@ import orgami.engine.query.QueryParser;
  * and neither does a range outside the planning line. A plain timestamp repeats only if its
  * repeater is the last thing in it.
  *
+ * <p><b>Dates of the diary.</b> The expressions that orgami reads, in a timestamp or on a line
+ * {@code %%(…)}, are on the days of the agenda, with its text for a line. As in the export of Org
+ * they are a rule where one exists; it is written only when it has exactly these days ({@link
+ * DiaryRepeat}) and each day has the same text. The others are one event for each day from today up
+ * to {@value #HORIZON_DAYS} days after it, as for the repeats. That is no behaviour of Org: it
+ * looks for the days of {@code org-anniversary} and {@code org-class} over 14 days, and its export
+ * fails if there is one (oracle {@code agenda/diary-forms.org.ical}). The expressions that are not
+ * read are counted.
+ *
+ * <p><b>Holidays</b> of the preferences belong to no file. They are there if {@code
+ * ical.include_holidays} asks for them, on each of their days from today up to {@value
+ * #HORIZON_DAYS} days after it, whatever {@code ical.include} says.
+ *
  * <p><b>{@code UID}</b>: {@code SC-}, {@code DL-} or {@code TS}<i>n</i>{@code -} for the <i>n</i>th
- * active timestamp of the entry, then what {@link EntryIdentities} gives for the entry, then
- * {@code @orgami}. A repeat that is an event of its own has its date before the hyphen.
+ * active timestamp of the entry, or {@code DS}<i>n</i>{@code -} for its <i>n</i>th line of the
+ * diary, with {@code P}<i>n</i> for the further texts that {@code org-class} gives a day; then what
+ * {@link EntryIdentities} gives for the entry, then {@code @orgami}. A repeat that is an event of
+ * its own has its date before the hyphen.
  *
  * <p>There is no alarm: warning periods and delays are not exported.
  */
@@ -68,7 +85,8 @@ public sealed interface CalendarExport {
    *
    * @param text starts with {@link #MARKER}; holds titles and tags, so it never goes to a log
    * @param events how many events it has
-   * @param unevaluated how many diary expressions of the matching entries are not in it
+   * @param unevaluated how many diary expressions of the matching entries are not in it, as only
+   *     Emacs can read them
    */
   record Calendar(String text, int events, int unevaluated) implements CalendarExport {
     /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
@@ -113,8 +131,20 @@ public sealed interface CalendarExport {
             }
           }
         }
+        List<HolidayEvent> holidays =
+            preferences.ical().includeHolidays()
+                ? preferences.agenda().holidays().stream()
+                    .flatMap(holiday ->
+                        holiday.between(today, today.plusDays(HORIZON_DAYS)).stream()
+                            .map(day -> new HolidayEvent(holiday.name(), day)))
+                    .distinct()
+                    .sorted(Comparator.comparing(HolidayEvent::day))
+                    .toList()
+                : List.of();
         yield new Calendar(
-            CalendarText.of(events, identities, now), events.size(), dates.unevaluated());
+            CalendarText.of(events, holidays, identities, now),
+            events.size() + holidays.size(),
+            dates.unevaluated());
       }
     };
   }

@@ -271,7 +271,7 @@ class PreferencesReaderTest {
                         new LeadTime(3, Unit.WEEK)),
                     LocalTime.of(23, 59))),
             new GitPreferences(true, "~/garden", "watered"),
-            new IcalPreferences(true, "~/garden.ics", "tag:shade"),
+            new IcalPreferences(true, "~/garden.ics", "tag:shade", true),
             new CalendarPreferences(
                 true, List.of("Garden club", "Été"), List.of("~/calendars", "work.ics")),
             new SafetyPreferences(1, 2, true),

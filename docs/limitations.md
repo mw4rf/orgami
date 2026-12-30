@@ -5,7 +5,10 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
 ## On purpose
 
 - **No code is run.** orgami does not run Emacs Lisp, source blocks, macros, or the formulas of
-  tables. Dates that Emacs computes, such as `<%%(diary-float t 1 1)>`, are not shown on their days.
+  tables. Of the dates that Emacs computes, such as `<%%(diary-float t 1 1)>`, seven functions are
+  read without running anything: `diary-anniversary`, `diary-block`, `diary-cyclic`, `diary-date`,
+  `diary-float`, `org-anniversary` and `org-class`. A date that uses any other function, or that has
+  code among its arguments, is on no day.
 - **Nothing is exported to HTML or PDF.** Use Emacs.
 - **`#+SETUPFILE:` is not followed.** The settings in such a file are not seen. Put them in the
   preferences or in the Org file.

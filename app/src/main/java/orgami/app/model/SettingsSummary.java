@@ -170,7 +170,8 @@ public final class SettingsSummary {
             STANDARD.ical(),
             flag("enabled", given.ical().enabled()),
             given("output", given.ical().output(), STANDARD.ical().output()),
-            given("include", given.ical().include(), STANDARD.ical().include())),
+            given("include", given.ical().include(), STANDARD.ical().include()),
+            flag("include_holidays", given.ical().includeHolidays())),
         section(
             "calendar",
             given.calendar(),

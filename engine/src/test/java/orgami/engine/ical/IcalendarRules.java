@@ -185,7 +185,15 @@ final class IcalendarRules {
         .all("RRULE")
         .forEach(rule ->
             assertTrue(
-                rule.value().matches("FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;INTERVAL=[1-9][0-9]*)?"),
+                rule.value()
+                    .matches(
+                        "FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;INTERVAL=[1-9][0-9]*)?"
+                            + "(;BYDAY=-?[1-4](SU|MO|TU|WE|TH|FR|SA))?(;BYMONTHDAY=[0-9,]+)?"
+                            + "(;BYMONTH=[0-9,]+)?"
+                            // Of the type of the start.
+                            + "(;UNTIL=[0-9]{"
+                            + (start.parameters().isEmpty() ? "8}T[0-9]{6" : "8")
+                            + "})?"),
                 "§3.3.10"));
     event.all("SUMMARY").forEach(p -> assertFalse(unescape(p.value()).isEmpty()));
     event.all("CATEGORIES").forEach(p -> values(p.value()));

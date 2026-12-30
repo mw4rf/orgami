@@ -265,7 +265,8 @@ with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value
 
 A date is a day, a month, a year, `today`, `+7d`, `this-week`, `last-month`, a range such as
 `2026-12-01..2026-12-15`, `any` or `none`. Repetitions are not counted in queries: only the date
-that is written.
+that is written. A computed date, such as `<%%(diary-float t 4 2)>`, is on each of its days. To sort
+and to group, it is on the next of them, today included, or on the last one if all are past.
 
 ## Projects: `projects`
 
@@ -400,6 +401,7 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `ical.enabled` | true or false, `false` | Add the command Export Calendar |
 | `ical.output` | whole path, `"~/org/orgami.ics"` | The file that is written. It cannot be an Org file |
 | `ical.include` | query, `"sched:any or dead:any"` | The entries that are exported |
+| `ical.include_holidays` | true or false, `false` | Export the days of `agenda.holiday` too, for a year from today |
 | `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
 | `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
 | `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |

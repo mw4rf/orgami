@@ -130,7 +130,7 @@ class CalendarExportTest {
   void theDescriptionHasNoContent() {
     assertEquals(
         "Calendar[events=1, unevaluated=1]",
-        export(ALL, "* secret <2026-12-02 Wed>\n<%%(diary-float t 4 2)>\n").toString());
+        export(ALL, "* secret <2026-12-02 Wed>\n<%%(my-days)>\n").toString());
   }
 
   // --- Preferences -------------------------------------------------------------

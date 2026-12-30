@@ -1,6 +1,7 @@
 package orgami.engine.ical;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -18,16 +19,26 @@ final class CalendarText {
 
   private CalendarText() {}
 
-  static String of(List<EntryEvents.Event> events, EntryIdentities identities, Instant now) {
+  /** A holiday of the preferences on one of its days. */
+  record HolidayEvent(String name, LocalDate day) {}
+
+  static String of(
+      List<EntryEvents.Event> events,
+      List<HolidayEvent> holidays,
+      EntryIdentities identities,
+      Instant now) {
     ContentLines lines = new ContentLines(CalendarExport.MARKER);
     lines.add("VERSION", "2.0");
     lines.add("CALSCALE", "GREGORIAN");
-    if (events.isEmpty()) {
+    if (events.isEmpty() && holidays.isEmpty()) {
       addPlaceholder(lines);
     }
     String stamp = DATE_TIME.format(LocalDateTime.ofInstant(now, ZoneOffset.UTC)) + "Z";
     for (EntryEvents.Event event : events) {
       add(lines, event, identities, stamp);
+    }
+    for (HolidayEvent holiday : holidays) {
+      add(lines, holiday, stamp);
     }
     lines.add("END", "VCALENDAR");
     return lines.toString();
@@ -43,13 +54,31 @@ final class CalendarText {
     addTime(lines, "DTSTART", event.wholeDay(), Optional.of(event.start()));
     addTime(lines, "DTEND", event.wholeDay(), event.end());
     event.rule().ifPresent(rule -> lines.add("RRULE", rule));
-    String summary = PlainTitle.of(entry);
+    String summary = event.summary().orElseGet(() -> PlainTitle.of(entry));
     if (!summary.isEmpty()) {
       lines.addText("SUMMARY", summary);
     }
     if (!entry.tags().isEmpty()) {
       lines.addTexts("CATEGORIES", entry.tags());
     }
+    lines.add("END", "VEVENT");
+  }
+
+  /** The name is in the identifier as a digest, since two holidays may be on one day. */
+  private static void add(ContentLines lines, HolidayEvent holiday, String stamp) {
+    lines.add("BEGIN", "VEVENT");
+    lines.addText(
+        "UID",
+        "HD."
+            + DATE.format(holiday.day())
+            + "-"
+            + EntryIdentities.digest(holiday.name())
+            + "@orgami");
+    lines.add("DTSTAMP", stamp);
+    LocalDateTime start = holiday.day().atStartOfDay();
+    addTime(lines, "DTSTART", true, Optional.of(start));
+    addTime(lines, "DTEND", true, Optional.of(start.plusDays(1)));
+    lines.addText("SUMMARY", holiday.name());
     lines.add("END", "VEVENT");
   }
 

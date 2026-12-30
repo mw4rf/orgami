@@ -821,7 +821,8 @@ final class PreferencesDecoder {
     return new IcalPreferences(
         in.flag("enabled", defaults.enabled()),
         in.text("output", defaults.output(), TextRule.EXPORT_FILE),
-        in.text("include", defaults.include(), TextRule.NOT_BLANK));
+        in.text("include", defaults.include(), TextRule.NOT_BLANK),
+        in.flag("include_holidays", defaults.includeHolidays()));
   }
 
   private static CalendarPreferences calendar(TableReader in) {

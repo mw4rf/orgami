@@ -209,6 +209,7 @@ commit_message = "update"
 enabled = false
 output = "~/org/orgami.ics"
 include = "sched:any or dead:any"
+include_holidays = false            # the days of [[agenda.holiday]] too
 
 [calendar]                          # events of the calendar of the system, only shown
 system_events = false

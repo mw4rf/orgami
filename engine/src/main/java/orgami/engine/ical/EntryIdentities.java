@@ -100,7 +100,7 @@ public final class EntryIdentities {
     return WrittenPath.of(shown);
   }
 
-  private static String digest(String text) {
+  static String digest(String text) {
     try {
       byte[] hash =
           MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

@@ -229,4 +229,6 @@ does not have org-roam's several kinds of notes.
 
 ## Not in this version yet
 
-- `#+SETUPFILE:` and diary expressions. They are kept as they are.
+- `#+SETUPFILE:`. It is kept as it is.
+- Diary expressions other than [the seven that orgami reads](limitations.md#on-purpose). They are kept
+  as they are, and are on no day.

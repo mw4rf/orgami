@@ -246,6 +246,7 @@ commit_message = "watered"
 enabled = true
 output = "~/garden.ics"
 include = "tag:shade"
+include_holidays = true
 
 [calendar]
 system_events = true

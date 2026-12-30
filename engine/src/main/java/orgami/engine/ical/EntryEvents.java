@@ -2,13 +2,21 @@ package orgami.engine.ical;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import orgami.engine.agenda.ComputedDate;
+import orgami.engine.agenda.TimeOfDay;
+import orgami.engine.agenda.UnevaluatedDate.Place;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.InlineTimestamps;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.orgcore.diary.DateOrder;
+import orgami.orgcore.diary.DiaryExpression;
+import orgami.orgcore.diary.DiaryRule;
 import orgami.orgcore.inline.InlineTimestamp;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.DateRange;
@@ -29,6 +37,7 @@ final class EntryEvents {
    * @param repeat the day of the repeat that this event alone stands for
    * @param start at midnight if {@code wholeDay}
    * @param end not included; after {@code start}
+   * @param summary instead of the title of the entry
    */
   record Event(
       EntryInfo entry,
@@ -37,7 +46,8 @@ final class EntryEvents {
       boolean wholeDay,
       LocalDateTime start,
       Optional<LocalDateTime> end,
-      Optional<String> rule) {}
+      Optional<String> rule,
+      Optional<String> summary) {}
 
   /**
    * How long something lasts, whatever its day.
@@ -49,6 +59,18 @@ final class EntryEvents {
 
   private static final int DAY = 24 * 60;
   private static final int LAST_YEAR = 9999;
+
+  /** A time at the start of the text of a diary line, which the event has already. */
+  private static final Pattern LEADING_TIME =
+      Pattern.compile(
+          "\\s*TIME(?:--?TIME)?(?:\\s+|$)"
+              .replace("TIME", "(?:[0-2]?[0-9]:[0-5][0-9](?:[ap]m)?|[0-2]?[0-9][ap]m)"),
+          Pattern.CASE_INSENSITIVE);
+
+  private static final DateTimeFormatter DATE =
+      DateTimeFormatter.ofPattern("uuuuMMdd", Locale.ROOT);
+  private static final DateTimeFormatter DATE_TIME =
+      DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss", Locale.ROOT);
 
   /** The agenda overlooks the repeater of a plain timestamp when something follows it. */
   private static final Pattern FINAL_REPEATER = Pattern.compile("\\+[0-9]+[hdwmy]>$");
@@ -62,38 +84,58 @@ final class EntryEvents {
     this.today = today.toEpochDay();
   }
 
-  /** Returns how many diary expressions were met. */
+  /** Returns how many diary expressions were met of which only Emacs knows the days. */
   int unevaluated() {
     return unevaluated;
   }
 
-  /** Returns the events of an entry, without its children: scheduled, deadline, then the others. */
+  /**
+   * Returns the events of an entry, without its children: scheduled, deadline, the other
+   * timestamps, then the lines of the diary.
+   */
   List<Event> of(EntryInfo entry) {
     List<Event> events = new ArrayList<>();
+    List<ComputedDate> computed = ComputedDate.of(entry);
     boolean done = entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
     if (!done || !preferences.skipScheduledIfDone()) {
-      addPlanned(entry, PlanningKeyword.SCHEDULED, "SC", done, events);
+      addPlanned(entry, PlanningKeyword.SCHEDULED, "SC", done, computed, events);
     }
     if (!done || !preferences.skipDeadlineIfDone()) {
-      addPlanned(entry, PlanningKeyword.DEADLINE, "DL", done, events);
+      addPlanned(entry, PlanningKeyword.DEADLINE, "DL", done, computed, events);
     }
     if (!done || !preferences.skipTimestampIfDone()) {
       int number = 0;
       for (InlineTimestamp stamp : InlineTimestamps.of(entry)) {
         if (stamp.value().active()) {
+          String name = "TS" + ++number;
           if (stamp.value() instanceof DiarySexp) {
-            unevaluated++;
+            addComputed(
+                entry,
+                computed.stream().filter(date -> date.span().equals(stamp.span())).findFirst(),
+                name,
+                events);
           } else {
-            addPlain(entry, stamp, "TS" + ++number, events);
+            addPlain(entry, stamp, name, events);
           }
         }
+      }
+    }
+    int line = 0;
+    for (ComputedDate date : computed) {
+      if (date.place() == Place.LINE) {
+        addComputed(entry, Optional.of(date), "DS" + ++line, events);
       }
     }
     return events;
   }
 
   private void addPlanned(
-      EntryInfo entry, PlanningKeyword keyword, String name, boolean done, List<Event> events) {
+      EntryInfo entry,
+      PlanningKeyword keyword,
+      String name,
+      boolean done,
+      List<ComputedDate> computed,
+      List<Event> events) {
     Optional<OrgTimestamp> value =
         entry
             .entry()
@@ -120,7 +162,12 @@ final class EntryEvents {
         repeater = first.repeater().or(() -> range.end().repeater());
       }
       case DiarySexp _ -> {
-        unevaluated++;
+        Place place = keyword == PlanningKeyword.DEADLINE ? Place.DEADLINE : Place.SCHEDULED;
+        addComputed(
+            entry,
+            computed.stream().filter(date -> date.place() == place).findFirst(),
+            name,
+            events);
         return;
       }
     }
@@ -149,6 +196,94 @@ final class EntryEvents {
       }
       case DiarySexp _ -> throw new IllegalArgumentException("not a date");
     }
+  }
+
+  // --- Dates of the diary ----------------------------------------------------
+
+  /**
+   * Adds the events of a date that an expression gives: one with a rule if the days are exactly
+   * those of a rule and the text is the same on each, else one for each day of a period from today.
+   *
+   * @param found nothing if the agenda does not find the date
+   */
+  private void addComputed(
+      EntryInfo entry, Optional<ComputedDate> found, String name, List<Event> events) {
+    DateOrder order = preferences.diaryDateStyle().order();
+    Optional<DiaryRule> rule = found.flatMap(date -> date.rule(order));
+    if (rule.isEmpty()) {
+      unevaluated++;
+      return;
+    }
+    ComputedDate date = found.get();
+    DiaryExpression expression = date.expression().orElseThrow();
+    Optional<List<String>> texts = rule.get().texts();
+    if (texts.isPresent()) {
+      boolean nextDay =
+          texts.get().stream().anyMatch(text -> shape(entry, date, text).start() >= DAY);
+      Optional<DiaryRepeat> repeat =
+          DiaryRepeat.of(expression, order, rule.get(), LocalDate.ofEpochDay(today), nextDay);
+      if (repeat.isPresent()) {
+        addTexts(entry, date, name, Optional.empty(), repeat.get(), texts.get(), events);
+        return;
+      }
+    }
+    LocalDate last = LocalDate.ofEpochDay(today + CalendarExport.HORIZON_DAYS);
+    Optional<LocalDate> day = rule.get().next(LocalDate.ofEpochDay(today));
+    while (day.isPresent() && !day.get().isAfter(last)) {
+      DiaryRepeat once = new DiaryRepeat(day.get(), Optional.empty(), Optional.empty());
+      addTexts(entry, date, name, day, once, rule.get().on(day.get()), events);
+      day = rule.get().next(day.get().plusDays(1));
+    }
+  }
+
+  /** Adds an event for each line that the agenda has for a day. */
+  private void addTexts(
+      EntryInfo entry,
+      ComputedDate date,
+      String name,
+      Optional<LocalDate> repeat,
+      DiaryRepeat days,
+      List<String> texts,
+      List<Event> events) {
+    for (int i = 0; i < texts.size(); i++) {
+      String text = texts.get(i);
+      Shape shape = shape(entry, date, text);
+      LocalDateTime start = days.first().atStartOfDay().plusMinutes(shape.start());
+      Optional<LocalDateTime> end = shape.length().map(start::plusMinutes);
+      if (end.orElse(start).getYear() > LAST_YEAR) {
+        continue;
+      }
+      Optional<String> until =
+          days.last()
+              .map(last -> last.atStartOfDay().plusMinutes(shape.start()))
+              .map(last -> ";UNTIL=" + (shape.wholeDay() ? DATE : DATE_TIME).format(last));
+      Optional<String> summary =
+          Optional.of(PlainTitle.of(LEADING_TIME.matcher(text).replaceFirst("")))
+              .filter(shown -> !shown.isEmpty());
+      events.add(
+          new Event(
+              entry,
+              name + (i == 0 ? "" : "P" + (i + 1)),
+              repeat,
+              shape.wholeDay(),
+              start,
+              end,
+              days.rule().map(rule -> rule + until.orElse("")),
+              summary));
+    }
+  }
+
+  private Shape shape(EntryInfo entry, ComputedDate date, String text) {
+    Optional<TimeOfDay> time = date.time(entry.file().document().source(), text);
+    if (time.isEmpty()) {
+      return new Shape(true, 0, Optional.of((long) DAY));
+    }
+    Shape shape =
+        new Shape(
+            false,
+            time.get().start().toMinutes(),
+            time.get().minutes().map(Integer::longValue).filter(length -> length > 0));
+    return date.place() == Place.DEADLINE ? shape : withLength(shape);
   }
 
   private long horizon() {
@@ -218,7 +353,8 @@ final class EntryEvents {
       Optional<LocalDateTime> end = shape.length().map(start::plusMinutes);
       // A date has four digits.
       if (start.getYear() >= 1 && end.orElse(start).getYear() <= LAST_YEAR) {
-        events.add(new Event(entry, name, repeat, shape.wholeDay(), start, end, rule));
+        events.add(
+            new Event(entry, name, repeat, shape.wholeDay(), start, end, rule, Optional.empty()));
       }
     }
   }

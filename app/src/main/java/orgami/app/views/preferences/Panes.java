@@ -755,7 +755,8 @@ enum Panes {
             Field.text("git.commit_message", NONE.git().commitMessage()),
             Field.flag("ical.enabled", NONE.ical().enabled()),
             Field.text("ical.output", NONE.ical().output()),
-            Field.text("ical.include", NONE.ical().include())));
+            Field.text("ical.include", NONE.ical().include()),
+            Field.flag("ical.include_holidays", NONE.ical().includeHolidays())));
   }
 
   private static List<Section> safety(Context context) {
