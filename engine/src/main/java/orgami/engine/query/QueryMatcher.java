@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import orgami.engine.agenda.ComputedDate;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.operations.Dependencies;
@@ -25,7 +26,8 @@ import orgami.orgcore.tree.Section;
  * <p>Conditions are what they say and nothing more: {@code not done} also holds for an entry that
  * is no task, and archived or commented entries are not left out. Keywords, tags and categories are
  * compared as written, letter case included, as Org does. A date is that of the timestamp as
- * written, without its repeats.
+ * written, without its repeats; a date that an expression of the diary gives has all the days for
+ * which it stands.
  */
 public final class QueryMatcher implements Predicate<EntryInfo> {
   private final Predicate<EntryInfo> condition;
@@ -38,12 +40,14 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         today,
         preferences.agenda().weekStart(),
         new Projects(preferences),
-        new Dependencies(preferences.todo()));
+        new Dependencies(preferences.todo()),
+        ComputedDays.of(preferences, today));
   }
 
   /**
    * Makes a query ready where the preferences do not matter otherwise: a project is what Org calls
-   * one without them, and no entry waits for another.
+   * one without them, no entry waits for another, and the dates in expressions of the diary are in
+   * the order of Emacs.
    *
    * @param properties those that the preferences declare
    * @param weekStart the first day of {@code this-week}
@@ -56,7 +60,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         today,
         weekStart,
         new Projects(Preferences.DEFAULTS),
-        new Dependencies(Preferences.DEFAULTS.todo()));
+        new Dependencies(Preferences.DEFAULTS.todo()),
+        ComputedDays.of(Preferences.DEFAULTS, today));
   }
 
   private QueryMatcher(
@@ -65,9 +70,10 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       LocalDate today,
       DayOfWeek weekStart,
       Projects projects,
-      Dependencies dependencies) {
+      Dependencies dependencies,
+      ComputedDays computed) {
     this.condition =
-        new Compiler(properties, today, weekStart, projects, dependencies).compile(query);
+        new Compiler(properties, today, weekStart, projects, dependencies, computed).compile(query);
   }
 
   @Override
@@ -80,7 +86,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       LocalDate today,
       DayOfWeek weekStart,
       Projects projects,
-      Dependencies dependencies) {
+      Dependencies dependencies,
+      ComputedDays computed) {
     private Predicate<EntryInfo> compile(Query query) {
       return switch (query) {
         case Query.And(List<Query> parts) -> {
@@ -166,7 +173,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
     private Predicate<EntryInfo> dated(DateField field, DateTest test) {
       if (test instanceof DateTest.Presence presence) {
         boolean wanted = presence == DateTest.Presence.ANY;
-        return entry -> field.stamps(entry).isEmpty() != wanted;
+        return entry ->
+            (field.stamps(entry).isEmpty() && field.computed(entry).isEmpty()) != wanted;
       }
       Optional<Days> days = test.days(today, weekStart);
       if (days.isEmpty()) {
@@ -175,6 +183,11 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       return entry -> {
         for (OrgTimestamp stamp : field.stamps(entry)) {
           if (Days.of(stamp).filter(days.get()::overlaps).isPresent()) {
+            return true;
+          }
+        }
+        for (ComputedDate date : field.computed(entry)) {
+          if (computed.isIn(date, days.get())) {
             return true;
           }
         }

@@ -2,13 +2,12 @@ package orgami.engine.view;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.engine.clock.ClockedTime;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.preferences.TypedProperty;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.query.DateField;
 import orgami.engine.query.DateTest;
 import orgami.engine.query.Query;
@@ -67,12 +66,11 @@ public record ViewPeriod(Optional<DateField> field, DateTest dates) {
   }
 
   /** Tells which entries are listed: for clock lines, those with some time in the period. */
-  Predicate<EntryInfo> matcher(
-      List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart) {
+  Predicate<EntryInfo> matcher(Preferences preferences, LocalDate today) {
     if (field.isPresent()) {
-      return new QueryMatcher(new Query.Dated(field.get(), dates), properties, today, weekStart);
+      return new QueryMatcher(new Query.Dated(field.get(), dates), preferences, today);
     }
-    Optional<ClockedTime.Period> time = clocked(today, weekStart);
+    Optional<ClockedTime.Period> time = clocked(today, preferences.agenda().weekStart());
     // A range that ends before it starts has no day, hence no entry.
     return entry -> time.isPresent() && ClockedTime.of(entry, time) > 0;
   }

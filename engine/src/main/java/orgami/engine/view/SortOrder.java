@@ -9,23 +9,28 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
+import orgami.engine.agenda.ComputedDate;
+import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.properties.TypedValue;
+import orgami.engine.query.ComputedDays;
 import orgami.engine.query.DateField;
 import orgami.engine.query.Quantity;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
+import orgami.orgcore.timestamp.DiarySexp;
 import orgami.orgcore.timestamp.OrgTimestamp;
 
 /**
  * One criterion of {@code sort} in a view: {@code priority} (the highest first), {@code scheduled},
  * {@code deadline}, {@code closed} (the earliest first), {@code title}, {@code category}, {@code
  * keyword}, or the name of a property. A minus in front reverses it. What has no value comes last
- * in both directions. Sorting is stable: equal rows keep the order they had.
+ * in both directions. A date that an expression of the diary gives is on its next day from today,
+ * or on its last one if none is to come. Sorting is stable: equal rows keep the order they had.
  */
 final class SortOrder {
   private static final int MINUTES = 100 * 60;
@@ -39,19 +44,20 @@ final class SortOrder {
   }
 
   /** Reads a criterion; nothing if it names neither a word nor a property that has a type. */
-  static Optional<SortOrder> parse(String text, List<TypedProperty> properties) {
+  static Optional<SortOrder> parse(
+      String text, List<TypedProperty> properties, ComputedDays computed) {
     boolean descending = text.startsWith("-");
     String name = descending ? text.substring(1) : text;
-    return value(name, properties).map(value -> new SortOrder(value, descending));
+    return value(name, properties, computed).map(value -> new SortOrder(value, descending));
   }
 
   private static Optional<Function<EntryInfo, Optional<Comparable<Object>>>> value(
-      String name, List<TypedProperty> properties) {
+      String name, List<TypedProperty> properties, ComputedDays computed) {
     return switch (name) {
       case "priority" -> Optional.of(entry -> key(-entry.prioritySortValue()));
-      case "scheduled" -> Optional.of(date(DateField.SCHEDULED));
-      case "deadline" -> Optional.of(date(DateField.DEADLINE));
-      case "closed" -> Optional.of(date(DateField.CLOSED));
+      case "scheduled" -> Optional.of(date(DateField.SCHEDULED, computed));
+      case "deadline" -> Optional.of(date(DateField.DEADLINE, computed));
+      case "closed" -> Optional.of(date(DateField.CLOSED, computed));
       case "title" -> Optional.of(entry -> key(folded(entry.title())));
       case "category" -> Optional.of(entry -> key(folded(entry.category())));
       case "keyword" -> Optional.of(entry -> entry.keyword().flatMap(SortOrder::key));
@@ -73,8 +79,25 @@ final class SortOrder {
   }
 
   /** A date without time comes before the times of its day. */
-  private static Function<EntryInfo, Optional<Comparable<Object>>> date(DateField field) {
-    return entry -> field.stamps(entry).stream().findFirst().flatMap(SortOrder::instant);
+  private static Function<EntryInfo, Optional<Comparable<Object>>> date(
+      DateField field, ComputedDays computed) {
+    return entry ->
+        field.stamps(entry).stream()
+            .findFirst()
+            .flatMap(stamp ->
+                stamp instanceof DiarySexp
+                    ? instant(entry, field.computed(entry), computed)
+                    : instant(stamp));
+  }
+
+  private static Optional<Comparable<Object>> instant(
+      EntryInfo entry, List<ComputedDate> dates, ComputedDays computed) {
+    return computed
+        .nearest(dates)
+        .flatMap(day ->
+            instant(
+                day,
+                dates.getFirst().time(entry.file().document().source(), "").map(TimeOfDay::start)));
   }
 
   private static Optional<Comparable<Object>> instant(OrgTimestamp stamp) {
@@ -87,12 +110,11 @@ final class SortOrder {
     if (first == null) {
       return Optional.empty();
     }
-    long time = first.start().map(ClockTime::toMinutes).orElse(-1) + 1L;
-    return first
-        .date()
-        .toLocalDate()
-        .map(LocalDate::toEpochDay)
-        .flatMap(day -> key(day * (MINUTES + 1L) + time));
+    return first.date().toLocalDate().flatMap(day -> instant(day, first.start()));
+  }
+
+  private static Optional<Comparable<Object>> instant(LocalDate day, Optional<ClockTime> time) {
+    return key(day.toEpochDay() * (MINUTES + 1L) + time.map(ClockTime::toMinutes).orElse(-1) + 1L);
   }
 
   private static Optional<Comparable<Object>> property(EntryInfo entry, String name) {

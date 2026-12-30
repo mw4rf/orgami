@@ -119,6 +119,17 @@ final class DiaryProperties {
         require(
             texts.size() <= 1 || expression.form() == DiaryForm.ORG_CLASS, "diary texts", offset);
       }
+      Optional<LocalDate> next = rule.get().next(day);
+      Optional<LocalDate> previous = rule.get().previous(day);
+      require(
+          next.stream().noneMatch(found -> found.isBefore(day) || rule.get().on(found).isEmpty()),
+          "diary next day",
+          offset);
+      require(
+          previous.stream()
+              .noneMatch(found -> found.isAfter(day) || rule.get().on(found).isEmpty()),
+          "diary previous day",
+          offset);
       for (LocalDate far :
           List.of(LocalDate.MIN, LocalDate.of(0, 1, 1), LocalDate.of(1, 1, 1), LocalDate.MAX)) {
         rule.get().on(far);

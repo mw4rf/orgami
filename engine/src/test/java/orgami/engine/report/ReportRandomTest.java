@@ -15,7 +15,9 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty.Type;
+import orgami.engine.query.ComputedDays;
 import orgami.engine.query.DateField;
 import orgami.engine.query.GroupKey;
 import orgami.engine.query.Grouping;
@@ -110,7 +112,8 @@ class ReportRandomTest {
       groups +=
           compare(
               message,
-              report.apply(Grouping.month(DateField.CLOSED)),
+              report.apply(
+                  Grouping.month(DateField.CLOSED, ComputedDays.of(Preferences.DEFAULTS, TODAY))),
               entries,
               entry -> List.of(entry.done() ? entry.closed().toString().substring(0, 7) : MISSING),
               type);

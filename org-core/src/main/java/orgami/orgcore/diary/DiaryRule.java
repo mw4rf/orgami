@@ -21,6 +21,12 @@ public final class DiaryRule {
   /** Emacs has no year zero, and a date of Org has four digits. */
   private static final int LAST_YEAR = 9999;
 
+  /**
+   * How many years in which the entry may be are looked at. Its days come back every year, or every
+   * eight years at worst for 29 February.
+   */
+  private static final int MOST_YEARS = 12;
+
   private final DiaryRules.Days days;
   private final Reading reading;
   private final String text;
@@ -57,6 +63,54 @@ public final class DiaryRule {
       case AS_IS -> List.of(text);
       case PATTERN -> List.of(filled(text, number.getAsLong()).orElseThrow());
       case IN_PARTS -> List.of(text.split(PART_END, -1));
+    };
+  }
+
+  /** Returns the first day that has the entry, from a day on; it is quick, however far that is. */
+  public Optional<LocalDate> next(LocalDate from) {
+    int looked = 0;
+    for (int year = Math.max(1, from.getYear()); year <= LAST_YEAR && looked < MOST_YEARS; year++) {
+      if (days.mayBeIn(year)) {
+        looked++;
+        LocalDate day = year == from.getYear() ? from : LocalDate.of(year, 1, 1);
+        for (; day.getYear() == year; day = day.plusDays(1)) {
+          if (days.on(day).isPresent()) {
+            return Optional.of(day);
+          }
+        }
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Returns the last day that has the entry, up to a day that counts. */
+  public Optional<LocalDate> previous(LocalDate to) {
+    int looked = 0;
+    for (int year = Math.min(LAST_YEAR, to.getYear()); year > 0 && looked < MOST_YEARS; year--) {
+      if (days.mayBeIn(year)) {
+        looked++;
+        LocalDate day = year == to.getYear() ? to : LocalDate.of(year, 12, 31);
+        for (; day.getYear() == year; day = day.minusDays(1)) {
+          if (days.on(day).isPresent()) {
+            return Optional.of(day);
+          }
+        }
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Returns the texts of {@link #on} if they are the same on each day that has the entry. */
+  public Optional<List<String>> texts() {
+    return switch (reading) {
+      case AS_IS -> Optional.of(List.of(text));
+      case PATTERN -> {
+        String one = filled(text, 1).orElseThrow();
+        yield one.equals(filled(text, 2).orElseThrow())
+            ? Optional.of(List.of(one))
+            : Optional.empty();
+      }
+      case IN_PARTS -> Optional.of(List.of(text.split(PART_END, -1)));
     };
   }
 

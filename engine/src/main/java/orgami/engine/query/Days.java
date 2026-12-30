@@ -26,8 +26,8 @@ public record Days(LocalDate first, LocalDate last) {
 
   /**
    * Returns the days that a timestamp covers as written: a repeater adds none. A date that is not
-   * in the calendar and a diary expression have no day; a range that ends before it starts, or at
-   * no day, has its first day only.
+   * in the calendar and a diary expression, for which see {@link ComputedDays}, have no day; a
+   * range that ends before it starts, or at no day, has its first day only.
    */
   public static Optional<Days> of(OrgTimestamp stamp) {
     return switch (stamp) {

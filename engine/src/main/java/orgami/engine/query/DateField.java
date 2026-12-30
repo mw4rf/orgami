@@ -3,6 +3,8 @@ package orgami.engine.query;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import orgami.engine.agenda.ComputedDate;
+import orgami.engine.agenda.UnevaluatedDate.Place;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.InlineTimestamps;
 import orgami.orgcore.inline.InlineTimestamp;
@@ -49,9 +51,35 @@ public enum DateField {
     };
   }
 
-  /** Returns the first day that these timestamps have, as {@link Days#of} counts them. */
-  public Optional<Days> days(EntryInfo entry) {
-    return stamps(entry).stream().flatMap(stamp -> Days.of(stamp).stream()).findFirst();
+  /**
+   * Returns those of the dates of an entry, without its children, that an expression of the diary
+   * gives. For {@link #ACTIVE} they are also those of the lines {@code %%(…)}, which are no
+   * timestamps.
+   */
+  public List<ComputedDate> computed(EntryInfo entry) {
+    return switch (this) {
+      case SCHEDULED -> computed(entry, Place.SCHEDULED);
+      case DEADLINE -> computed(entry, Place.DEADLINE);
+      case CLOSED -> List.of();
+      case ACTIVE -> ComputedDate.of(entry);
+    };
+  }
+
+  private static List<ComputedDate> computed(EntryInfo entry, Place place) {
+    return entry.entry().planning().isEmpty()
+        ? List.of()
+        : ComputedDate.of(entry).stream().filter(date -> date.place() == place).toList();
+  }
+
+  /**
+   * Returns the first day that these timestamps have, as {@link Days#of} counts them, or else the
+   * day of the computed dates that {@link ComputedDays#nearest} gives.
+   */
+  public Optional<Days> days(EntryInfo entry, ComputedDays computed) {
+    return stamps(entry).stream()
+        .flatMap(stamp -> Days.of(stamp).stream())
+        .findFirst()
+        .or(() -> computed.nearest(computed(entry)).map(Days::of));
   }
 
   private static Optional<OrgTimestamp> planned(EntryInfo entry, PlanningKeyword keyword) {

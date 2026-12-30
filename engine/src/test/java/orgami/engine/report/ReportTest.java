@@ -18,6 +18,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.query.ComputedDays;
 import orgami.engine.query.DateField;
 import orgami.engine.query.GroupKey;
 import orgami.engine.query.Grouping;
@@ -48,7 +49,10 @@ class ReportTest {
         "2026-04: 1 (1/1, 0), 2026-05: 23 (8/8, 0), 2026-06: 13 (4/4, 0), 2026-07: 1 (1/1, 0),"
             + " 2026-08: 14 (4/4, 0), 2026-09: 14.5 (5/5, 0), 2026-10: 39 (8/8, 0),"
             + " 2026-11: 22 (6/6, 0), 2026-12: 4 (3/3, 0), missing: 14 (4/4, 0)",
-        lines(demo("prop:BILL_TIME", Grouping.month(DateField.CLOSED))));
+        lines(
+            demo(
+                "prop:BILL_TIME",
+                Grouping.month(DateField.CLOSED, ComputedDays.of(Preferences.DEFAULTS, TODAY)))));
     assertEquals(
         "Audience: 15 (3/3, 0), Consultation: 25 (6/6, 0), Correspondances: 4 (2/2, 0),"
             + " Ecritures: 47 (9/9, 0), Visioconférence: 12.5 (9/9, 0), missing: 42 (15/15, 0)",
@@ -111,7 +115,10 @@ class ReportTest {
   void timeIsAddedUpByGroupsOfEveryKind() {
     assertEquals(
         "2026-03: 3:00 (2/2, 0), 2026-04: 3:15 (2/4, 1), missing: 0:45 (1/3, 0)",
-        lines(time("", Grouping.month(DateField.CLOSED))));
+        lines(
+            time(
+                "",
+                Grouping.month(DateField.CLOSED, ComputedDays.of(Preferences.DEFAULTS, TODAY)))));
     assertEquals(
         "2026-03: 3:00 (2/2, 0), 2026-04: 3:15 (2/2, 0), spring: 0:00 (0/1, 1),"
             + " missing: 0:00 (0/1, 0)",

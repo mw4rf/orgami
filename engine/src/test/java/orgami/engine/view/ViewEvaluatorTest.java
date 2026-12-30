@@ -458,6 +458,39 @@ class ViewEvaluatorTest {
         List.of(false, false, true), cells.stream().map(ViewResult.Cell::isInvalid).toList());
   }
 
+  /** Its next day from today on; the last one if all are past. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "group_by = 'day' | "
+            + "2026-11-05 [7], 2026-12-02 [5], 2026-12-05 [3], 2026-12-10 [1], missing [9]",
+        "group_by = 'month' | 2026-11 [7], 2026-12 [1, 3, 5], missing [9]",
+        "sort = ['scheduled'] | everything [7, 5, 3, 1, 9]",
+        "sort = ['-scheduled'] | everything [1, 3, 5, 7, 9]",
+      })
+  void aComputedDateIsOnItsNextDay(String how, String expected) {
+    assertEquals(
+        expected,
+        lines(
+            evaluate(
+                view("query = \"sched:any\"\n" + how.replace('\'', '"')),
+                NO_AGENDA,
+                """
+                * second Thursday
+                SCHEDULED: <%%(diary-float t 4 2)>
+                * date
+                SCHEDULED: <2026-12-05 Sat>
+                * today
+                SCHEDULED: <%%(diary-float t 3 1)>
+                * past
+                SCHEDULED: <%%(diary-block 11 1 2026 11 5 2026)>
+                * unread
+                SCHEDULED: <%%(my-days)>
+                """)));
+  }
+
   private static final String EFFORT = "[[property]]\nkey = \"Effort\"\ntype = \"duration\"\n";
 
   // --- Helpers ---------------------------------------------------------------

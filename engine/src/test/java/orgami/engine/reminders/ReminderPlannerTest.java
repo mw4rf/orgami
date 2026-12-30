@@ -74,9 +74,14 @@ class ReminderPlannerTest {
         "<2026-12-02 Wed 10:00>--<2026-12-04 Fri 12:00> | 12-01T10:00 1d, 12-02T09:00 1h",
         "<2026-12-02 Wed 10:00>--<2026-12-02 Wed 12:00> | 12-01T10:00 1d, 12-02T09:00 1h",
         "[2026-12-02 Wed 10:00] | ''",
-        "<%%(diary-float t 4 2)> | ''",
+        "<%%(diary-float t 4 2)> | 12-09T09:00 1d, 12-10T09:00 none",
         // The first Wednesday is the day itself.
-        "<%%(diary-float t 3 1)> | ''",
+        "<%%(diary-float t 3 1)> | 12-01T09:00 1d, 12-02T09:00 none",
+        "<%%(diary-float t 4 2) 10:00> | 12-09T10:00 1d, 12-10T09:00 1h",
+        "<%%(diary-float t 4 2) 10:00-11:30> | 12-09T10:00 1d, 12-10T09:00 1h",
+        "at 14:00 <%%(diary-float t 4 2)> | 12-09T14:00 1d, 12-10T13:00 1h",
+        // Only Emacs can read it.
+        "<%%(my-days) 10:00> | ''",
         // The agenda reads the time of the headline.
         "at 14:00 <2026-12-02 Wed> | 12-01T14:00 1d, 12-02T13:00 1h",
       })
@@ -91,6 +96,37 @@ class ReminderPlannerTest {
                     + " "
                     + reminder.id().lead().map(ReminderPlannerTest::text).orElse("none"))
             .collect(Collectors.joining(", ")));
+  }
+
+  /** As for {@code org-agenda-to-appt}, a line of the diary is not announced, nor is a holiday. */
+  @Test
+  void computedDatesAreAnnouncedOnTheirDays() {
+    String text =
+        """
+        * TODO s
+        SCHEDULED: <%%(diary-float t 4 2) 10:00>
+        * TODO d
+        DEADLINE: <%%(diary-date 12 '(8 20) t)>
+        * l
+        %%(diary-float t 4 2) 11:00 Line
+        * DONE x
+        SCHEDULED: <%%(diary-float t 4 2) 10:00>
+        """;
+
+    assertEquals(
+        """
+        2026-12-07T09:00 d DEADLINE 2026-12-08T00:00 0/1d
+        2026-12-08T09:00 d DEADLINE 2026-12-08T00:00 0/none
+        2026-12-09T10:00 s SCHEDULED 2026-12-10T10:00 0/1d
+        2026-12-10T09:00 s SCHEDULED 2026-12-10T10:00 0/1h
+        2026-12-19T09:00 d DEADLINE 2026-12-20T00:00 0/1d
+        2026-12-20T09:00 d DEADLINE 2026-12-20T00:00 0/none
+        """,
+        lines(
+            december(
+                rule("date:any and not done", "\"1d\", \"1h\"", "09:00")
+                    + "[[agenda.holiday]]\nname = \"Saint Nicholas\"\ndate = \"12-06\"\n",
+                text)));
   }
 
   @Test

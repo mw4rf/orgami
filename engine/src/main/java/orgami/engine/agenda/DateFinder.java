@@ -76,6 +76,14 @@ final class DateFinder {
     }
   }
 
+  /** Finds the dates of one entry, without its children. */
+  DateFinder(EntryInfo entry) {
+    this.source = entry.file().document().source();
+    this.text = source.text();
+    this.logRecords = new LogRecords(entry.file().settings().keywords().words());
+    new Reader(entry).read();
+  }
+
   List<DateSource> sources() {
     return Stream.of(deadlines, logs, scheduled, ranges, plain, diaryLines)
         .flatMap(Collection::stream)

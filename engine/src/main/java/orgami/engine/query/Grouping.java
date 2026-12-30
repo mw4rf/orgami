@@ -36,12 +36,16 @@ public interface Grouping {
   Grouping PARENT = entry -> keyOf(entry.parent().map(GroupKey.Under::new));
   Grouping FILE = entry -> new GroupKey.InFile(entry.file().path()).alone();
 
-  /** Groups by the first day of the first of these dates that an entry has. */
-  static Grouping day(List<DateField> fields) {
+  /**
+   * Groups by the first day of the first of these dates that an entry has.
+   *
+   * @param computed chooses the day of a date that an expression of the diary gives
+   */
+  static Grouping day(List<DateField> fields, ComputedDays computed) {
     List<DateField> order = List.copyOf(fields);
     return entry -> {
       for (DateField field : order) {
-        Optional<Days> days = field.days(entry);
+        Optional<Days> days = field.days(entry, computed);
         if (days.isPresent()) {
           return new GroupKey.Day(days.get().first()).alone();
         }
@@ -51,13 +55,13 @@ public interface Grouping {
   }
 
   /** Groups by the month of the first day of a date. */
-  static Grouping month(DateField field) {
-    return month(List.of(field));
+  static Grouping month(DateField field, ComputedDays computed) {
+    return month(List.of(field), computed);
   }
 
   /** Groups by the month of the day of {@link #day}. */
-  static Grouping month(List<DateField> fields) {
-    Grouping day = day(fields);
+  static Grouping month(List<DateField> fields, ComputedDays computed) {
+    Grouping day = day(fields, computed);
     return entry -> day.keys(entry).stream().map(GroupKey::byMonth).toList();
   }
 

@@ -180,9 +180,12 @@ class QueryMatcherTest {
         "sched:any | a b d g i",
         "sched:none | c e f h j k",
         "sched:today | a d",
-        "sched:<today | b d i",
-        "sched:<=today | a b d i",
-        "sched:>today | d",
+        "sched:<today | b d g i",
+        "sched:<=today | a b d g i",
+        "sched:>today | d g",
+        "sched:next-week | g",
+        "sched:2026-12-11 | g",
+        "sched:2026-12-12..2027-12-09 | ''",
         "sched:yesterday | d",
         "sched:-2d | b d",
         "sched:this-week | a b d",
@@ -200,12 +203,75 @@ class QueryMatcherTest {
         "date:any | a b d f g h i j",
         "date:none | c e k",
         "date:2026-12-06..2026-12-07 | h",
-        "date:2027 | j",
+        "date:2027 | g j",
         "date:next-month | j",
-        "date:this-year | a b d h i",
+        "date:this-year | a b d g h i",
       })
   void aQueryOnDatesSelects(String query, String expected) {
     assertEquals(expected, select(query, "", DATES));
+  }
+
+  private static final String COMPUTED =
+      """
+      * a
+      SCHEDULED: <%%(diary-float t 4 2) 10:00>
+      * b
+      DEADLINE: <%%(diary-anniversary 12 6 2000)>
+      * c <%%(diary-block 11 20 2026 11 30 2026)>
+      * d
+      %%(diary-cyclic 10 12 4 2026) Line
+      * e
+      <%%(my-days)>
+      * f
+      <%%(diary-date 2 30 t)>
+      * g
+      """;
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "sched:any | a",
+        "sched:none | b c d e f g",
+        "dead:any | b",
+        "date:any | a b c d e f",
+        "date:none | g",
+        "sched:2026-12-10 | a",
+        "sched:2026-12-11..2027-01-13 | ''",
+        "sched:2026-12-11..2027-01-14 | a",
+        "sched:2045 | a",
+        "dead:2026-12-06 | b",
+        "dead:2026-06-12 | ''",
+        "dead:<2001 | ''",
+        "dead:<=2001 | b",
+        "date:2026-11-30..2026-12-04 | c d",
+        "date:2026-12-01..2026-12-03 | ''",
+        "date:>today | a b d",
+        "date:<2026-11-21 | a b c",
+        "date:2026-12-14 | d",
+      })
+  void aComputedDateIsOnItsDays(String query, String expected) {
+    assertEquals(expected, select(query, "", COMPUTED));
+  }
+
+  @Test
+  void theStyleOfThePreferencesOrdersTheDate() {
+    OrgFile file = Files.file("a.org", "", COMPUTED);
+    for (String[] style : new String[][] {{"american", ""}, {"european", "b"}}) {
+      QueryMatcher matcher =
+          new QueryMatcher(
+              assertInstanceOf(
+                      ParsedQuery.Valid.class, QueryParser.parse("dead:2026-06-12", List.of()))
+                  .query(),
+              Files.preferences("[agenda]\ndiary_date_style = \"" + style[0] + "\"\n"),
+              TODAY);
+      assertEquals(
+          style[1],
+          FileOutline.of(file).entries().stream()
+              .filter(matcher)
+              .map(EntryInfo::title)
+              .collect(Collectors.joining()));
+    }
   }
 
   @ParameterizedTest

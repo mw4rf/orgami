@@ -21,6 +21,7 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.properties.PropertyDefinition;
+import orgami.engine.query.ComputedDays;
 import orgami.engine.query.DateField;
 import orgami.engine.query.DateTest;
 import orgami.engine.query.Days;
@@ -112,7 +113,7 @@ public final class ViewEvaluator {
             .<Predicate<EntryInfo>>map(valid -> new QueryMatcher(valid, preferences, today))
             .orElse(entry -> true);
     if (period.isPresent()) {
-      matcher = matcher.and(period.get().matcher(properties, today, agenda.weekStart()));
+      matcher = matcher.and(period.get().matcher(preferences, today));
     }
     Predicate<EntryInfo> listed = matcher;
     List<Row> rows =
@@ -121,8 +122,9 @@ public final class ViewEvaluator {
             .map(span ->
                 agendaRows(days(span, today, agenda.weekStart()), files, today, listed, columns))
             .orElseGet(() -> entryRows(files, listed, columns));
+    ComputedDays computed = ComputedDays.of(preferences, today);
     for (String criterion : block.sort().reversed()) {
-      Optional<SortOrder> order = SortOrder.parse(criterion, properties);
+      Optional<SortOrder> order = SortOrder.parse(criterion, properties, computed);
       if (order.isPresent()) {
         rows = order.get().sort(rows);
       } else {
@@ -147,7 +149,7 @@ public final class ViewEvaluator {
               : Total.of(column.key(), column.type(), entries);
         };
     List<Group> groups = new ArrayList<>();
-    Grouping.group(rows, grouping(block.groupBy(), period, query))
+    Grouping.group(rows, grouping(block.groupBy(), period, query, computed))
         .forEach((key, members) ->
             groups.add(new Group(key, members, sum.map(column -> total.apply(column, members)))));
     List<Row> all = rows;
@@ -240,14 +242,17 @@ public final class ViewEvaluator {
   }
 
   private static Function<Row, List<GroupKey>> grouping(
-      ViewPreferences.GroupBy groupBy, Optional<ViewPeriod> period, Optional<Query> query) {
+      ViewPreferences.GroupBy groupBy,
+      Optional<ViewPeriod> period,
+      Optional<Query> query,
+      ComputedDays computed) {
     Grouping grouping =
         switch (groupBy) {
           case ViewPreferences.PropertyGroup(String key) -> Grouping.value(key);
           case ViewPreferences.NamedGroup named ->
               switch (named) {
-                case DAY -> Grouping.day(dates(period, query));
-                case MONTH -> Grouping.month(dates(period, query));
+                case DAY -> Grouping.day(dates(period, query), computed);
+                case MONTH -> Grouping.month(dates(period, query), computed);
                 case CATEGORY -> Grouping.CATEGORY;
                 case KEYWORD -> Grouping.KEYWORD;
                 case TAG -> Grouping.TAG;

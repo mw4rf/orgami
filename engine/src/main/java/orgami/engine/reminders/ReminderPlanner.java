@@ -38,8 +38,9 @@ import orgami.orgcore.timestamp.ClockTime;
  * deadline, the active timestamps and their repeats, done entries as {@code agenda.skip_*_if_done}
  * says. A range is announced once, for its first day. A scheduled date that a delay such as {@code
  * -3d} keeps out of the agenda is not announced, nor are the warnings of deadlines, log records and
- * expressions of the diary. A repeat counts even if an earlier one was never marked as done, as in
- * the agenda of a day to come.
+ * holidays. A date that an expression of the diary gives is announced on each of its days when it
+ * is a timestamp; a line {@code %%(…)} is not, as {@code org-agenda-to-appt} leaves it out too. A
+ * repeat counts even if an earlier one was never marked as done, as in the agenda of a day to come.
  *
  * <p><b>When.</b> A date with a time is due before it by each lead time of the rule, or at that
  * time if the rule has none. The time is the one of the agenda, which also reads it in the
@@ -265,9 +266,6 @@ public final class ReminderPlanner {
   }
 
   private static Optional<Dated> dated(AgendaItem item) {
-    if (item.isComputed()) {
-      return Optional.empty();
-    }
     Optional<ReminderId.Kind> kind =
         switch (item.kind()) {
           case SCHEDULED -> Optional.of(ReminderId.Kind.SCHEDULED);

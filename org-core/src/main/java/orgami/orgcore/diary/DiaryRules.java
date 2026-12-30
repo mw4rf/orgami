@@ -1,11 +1,14 @@
 package orgami.orgcore.diary;
 
 import java.time.LocalDate;
+import java.time.Year;
 import java.time.temporal.IsoFields;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.IntPredicate;
 import java.util.function.LongPredicate;
+import java.util.function.Predicate;
 import orgami.orgcore.diary.DiaryArgument.Constant;
 import orgami.orgcore.diary.DiaryArgument.OneOf;
 import orgami.orgcore.diary.DiaryArgument.Whole;
@@ -30,6 +33,27 @@ final class DiaryRules {
      * repetitions, 0 for the forms that have none.
      */
     OptionalLong on(LocalDate day);
+
+    /** Returns false only if no day of a year has the entry; it saves looking at each of them. */
+    default boolean mayBeIn(int year) {
+      return true;
+    }
+
+    /** Returns the same days, all of which are in these years. */
+    default Days in(IntPredicate years) {
+      Days days = this;
+      return new Days() {
+        @Override
+        public OptionalLong on(LocalDate day) {
+          return days.on(day);
+        }
+
+        @Override
+        public boolean mayBeIn(int year) {
+          return years.test(year);
+        }
+      };
+    }
   }
 
   /** The three arguments of a date, in the order of the calendar. */
@@ -84,15 +108,18 @@ final class DiaryRules {
         || !(date.year() instanceof Whole || date.year() == Constant.NIL)) {
       return Optional.empty();
     }
-    return Optional.of(on -> {
-      boolean moved = month == 2 && day == 29 && !on.isLeapYear();
-      long years = date.year() instanceof Whole(long year) ? on.getYear() - year : UNKNOWN_YEARS;
-      return numbered(
-          years > 0
-              && on.getMonthValue() == (moved ? 3 : month)
-              && on.getDayOfMonth() == (moved ? 1 : day),
-          years);
-    });
+    Days days =
+        on -> {
+          boolean moved = month == 2 && day == 29 && !on.isLeapYear();
+          long years =
+              date.year() instanceof Whole(long year) ? on.getYear() - year : UNKNOWN_YEARS;
+          return numbered(
+              years > 0
+                  && on.getMonthValue() == (moved ? 3 : month)
+                  && on.getDayOfMonth() == (moved ? 1 : day),
+              years);
+        };
+    return Optional.of(days.in(in -> !(date.year() instanceof Whole(long year)) || in > year));
   }
 
   private static Optional<Days> block(Parts from, Parts to) {
@@ -100,7 +127,12 @@ final class DiaryRules {
     OptionalLong last = to.absolute();
     return first.isEmpty() || last.isEmpty()
         ? Optional.empty()
-        : Optional.of(on -> isBetween(first.getAsLong(), on, last.getAsLong()));
+        : Optional.of(between(first.getAsLong(), last.getAsLong()));
+  }
+
+  private static Days between(long first, long last) {
+    Days days = on -> isBetween(first, on, last);
+    return days.in(year -> first <= lastDay(year) && lastDay(year - 1) < last);
   }
 
   private static Optional<Days> cycle(DiaryArgument length, Parts date) {
@@ -108,23 +140,38 @@ final class DiaryRules {
     if (!(length instanceof Whole(long days)) || days <= 0 || start.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(on -> {
-      long passed = absolute(on) - start.getAsLong();
-      return numbered(passed >= 0 && passed % days == 0, passed / days);
-    });
+    long first = start.getAsLong();
+    Days cycle =
+        on -> {
+          long passed = absolute(on) - first;
+          return numbered(passed >= 0 && passed % days == 0, passed / days);
+        };
+    return Optional.of(
+        cycle.in(year ->
+            first <= lastDay(year)
+                && Math.floorDiv(lastDay(year) - first, days)
+                    > Math.floorDiv(Math.max(lastDay(year - 1) - first, -1), days)));
   }
 
   private static Optional<Days> dates(Parts date) {
     Optional<LongPredicate> year = values(date.year());
     Optional<LongPredicate> month = values(date.month());
     Optional<LongPredicate> day = values(date.day());
-    return year.isEmpty() || month.isEmpty() || day.isEmpty()
-        ? Optional.empty()
-        : Optional.of(on ->
-            plain(
-                year.get().test(on.getYear())
-                    && month.get().test(on.getMonthValue())
-                    && day.get().test(on.getDayOfMonth())));
+    if (year.isEmpty() || month.isEmpty() || day.isEmpty()) {
+      return Optional.empty();
+    }
+    Predicate<LocalDate> inYear =
+        on -> month.get().test(on.getMonthValue()) && day.get().test(on.getDayOfMonth());
+    Days days = on -> plain(year.get().test(on.getYear()) && inYear.test(on));
+    boolean inLeapYear = hasDay(2024, inYear);
+    boolean inOtherYear = hasDay(2023, inYear);
+    return Optional.of(
+        days.in(on -> year.get().test(on) && (Year.isLeap(on) ? inLeapYear : inOtherYear)));
+  }
+
+  private static boolean hasDay(int year, Predicate<LocalDate> days) {
+    LocalDate first = LocalDate.of(year, 1, 1);
+    return first.datesUntil(first.plusYears(1)).anyMatch(days);
   }
 
   /** Any number for {@code t}, none for {@code nil}. */
@@ -186,11 +233,14 @@ final class DiaryRules {
         || !without.stream().allMatch(Whole.class::isInstance)) {
       return Optional.empty();
     }
-    return Optional.of(on ->
-        dayOfWeek(on) == weekday
-                && !without.contains(new Whole(on.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)))
-            ? isBetween(first.getAsLong(), on, last.getAsLong())
-            : OptionalLong.empty());
+    Days period = between(first.getAsLong(), last.getAsLong());
+    Days days =
+        on ->
+            dayOfWeek(on) == weekday
+                    && !without.contains(new Whole(on.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)))
+                ? period.on(on)
+                : OptionalLong.empty();
+    return Optional.of(days.in(period::mayBeIn));
   }
 
   private static OptionalLong isBetween(long first, LocalDate day, long last) {
@@ -213,6 +263,10 @@ final class DiaryRules {
 
   private static long absolute(LocalDate day) {
     return day.toEpochDay() + EPOCH;
+  }
+
+  private static long lastDay(int year) {
+    return absolute(LocalDate.of(year, 12, 31));
   }
 
   /**

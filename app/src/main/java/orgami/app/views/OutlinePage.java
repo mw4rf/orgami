@@ -83,8 +83,7 @@ public final class OutlinePage {
     }
 
     Predicate<EntryInfo> condition(Query query) {
-      return new QueryMatcher(
-          query, preferences.properties(), today, preferences.agenda().weekStart());
+      return new QueryMatcher(query, preferences, today);
     }
 
     @Override
