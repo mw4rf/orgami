@@ -2,8 +2,9 @@
 
 ## 1.0.0
 
-The first version of orgami: calendar, tasks and notes on top of a folder of Emacs Org files, for
-macOS on Apple Silicon. The files stay plain `.org` files that Emacs and orgami can edit side by
+The first version of orgami: calendar, tasks and notes on top of a folder of Emacs Org files. It is
+made on macOS with Apple Silicon and built for Windows and Linux too, where nobody has used it on
+a desktop yet (see `docs/installing.md`). The files stay plain `.org` files that Emacs and orgami can edit side by
 side. orgami does not need Emacs, starts with the defaults of Org, and takes your keywords, tags,
 properties, views and templates from its own preferences. In English and French.
 
@@ -61,7 +62,8 @@ properties, views and templates from its own preferences. In English and French.
 - Running code blocks, exporting to HTML or PDF, and synchronising with an online calendar.
 - Dragging text in the editor.
 - Automatic updates.
-- Linux and Windows.
+- Installers for Linux and Windows: there the application is a folder to unpack.
+- Several kinds of notes, each with its own template and folder.
 
 ### Known limits
 
@@ -70,9 +72,10 @@ properties, views and templates from its own preferences. In English and French.
   refused and a drawer with Windows endings may not be recognised.
 - Lines of about 100,000 characters or more make the editor slow.
 - A change of several hundred entries at once can take a few seconds.
-- If orgami is stopped by force between two files of one command, the next start may not say that
-  the command was only partly done. When an entry moves between files, its copy is written before
-  the original is removed, so it may then be in both.
+- If orgami is stopped by force between two files of one command, the next start says which
+  command it was, which files were changed and which were not. It does not finish or undo it.
+  When an entry moves between files, its copy is written before the original is removed, so it
+  may then be in both: the two files are named.
 - Archives, files that are not valid UTF-8, and files over 4 MB are read-only. The preference
   `workspace.max_file_size_kb` moves that last limit.
 - Creating a file cannot be undone: orgami never deletes an Org file.

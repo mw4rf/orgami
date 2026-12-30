@@ -113,8 +113,9 @@ default = "B"
 
 Tags outside the lists are accepted when read and offered with a notice when typed.
 Adding a tag of an exclusive group (also `{ }` of `#+TAGS:`) takes the others of the group
-off the entry's own tags; replacing all the tags does not apply the rule. `tags.key` is
-accepted and not used in this version, which a note says.
+off the entry's own tags; replacing all the tags does not apply the rule. `tags.key.<TAG>` is one
+character: it adds or removes the tag while a list of tags is open; the letters of a
+`#+TAGS:` line replace these in their file.
 
 ## 4. Logging
 
@@ -154,9 +155,9 @@ folded = "showeverything"           # org-startup-folded; #+STARTUP: wins per fi
 | Value | Effect |
 |---|---|
 | `never` | orgami never adds an `:ID:` unless a command asks for it (Org's behaviour) |
-| `created` | every entry captured gets one; headings typed in the note editor do not |
-| `touched` | not used in this version: taken as `created`, with a note |
-| `file` | not used in this version: taken as `created`, with a note (the command line's `EnsureIds` does it for a file) |
+| `created` | entries made by a command, added to the note of a day, or typed in the note editor (a heading that is new for certain at the save) |
+| `touched` | also an entry whose text a command changes, in the same write and undo step; moving, promoting, refiling, archiving and deleting do not count |
+| `file` | after a write, every heading of the file that lacks an ID gets one, in a second verified write that the same Undo takes back; overlapping writes are completed once, after the last; not after undo, redo or restore |
 
 ## 6. Typed properties
 
@@ -209,7 +210,8 @@ log_mode = []                       # org-agenda-log-mode-items: "closed", "cloc
 A **view** is the equivalent of an entry of `org-agenda-custom-commands`: a named page made
 of one or more blocks. Each block is a query with presentation options. Views appear in the
 sidebar; the built-in ones (Today, Upcoming, Deadlines) are defined the same way and can be
-replaced. The `key` of a view is accepted and not used in this version, which a note says.
+replaced. The `key` of a view is a text without space: it opens the view from Go to View… or the
+palette, its characters typed in turn.
 
 `default_span`: if the file sets it, a window with no remembered page starts with the
 calendar on this span (**Provisional**, DEC-038). `fortnight` is shown as a month, a number
@@ -361,6 +363,39 @@ Rules (M8-T07):
 - A link without `id:` is written as Emacs does: `#custom-id` if there is one, then
   `*Title`, then an identifier that is there.
 
+Second wave (DEC-040; daily notes and note names shared with Emacs):
+
+```toml
+[notes]
+file_name = "{slug}.org"            # {slug} {yyyy} {MM} {dd} {HH} {mm} {ss}; no folder; a taken name gets -2, -3…
+slug_separator = "-"                # "-" | "_" (with "_", the rule of org-roam)
+# new_note_template: {title} {yyyy} {MM} {dd} {HH} {mm} {now} {id}
+
+[notes.daily]
+also_named = []                     # other names of a file that exists; never given to a new one
+entry = "* {HH}:{mm} {text}"        # Add to Today's Note…; also {yyyy} {MM} {dd} {now}
+entry_under = "file"                # "file" | "first-heading"
+
+[notes.weekly]                      # [notes.monthly] and [notes.yearly] have the same keys
+mode = "off"                        # "file" | "datetree" | "off"
+directory = "journal"
+file_name = "{xxxx}-W{ww}.org"      # monthly "{yyyy}-{MM}.org", yearly "{yyyy}.org"
+template = ["#+title: {xxxx}-W{ww}"] # monthly {yyyy}-{MM}, yearly {yyyy}
+datetree_file = "journal.org"
+also_named = []
+```
+
+- `{now}` is Org's inactive timestamp and `{id}` a new identifier; both are for templates.
+  If a template gives an `:ID:`, `file_id` adds none.
+- The dates of a period are those of its first day. Weeks are ISO 8601 (from Monday)
+  whatever `agenda.week_start` says: `{ww}` is the week and `{xxxx}` its year, and a name
+  with `{ww}` must have `{xxxx}`.
+- If a day or period has two files, the one of `file_name` is shown and the other is told,
+  never merged or renamed.
+- With `slug_separator = "_"` the slug is made as `org-roam-node-slug` makes it, except
+  that orgami still cuts it at 100 bytes and calls it `note` when nothing remains.
+- The recipes for org-roam dailies, org-journal and org-roam notes are in `docs/emacs.md`.
+
 ## 11. Reminders, synchronisation, export, safety, interface
 
 ```toml
@@ -418,15 +453,32 @@ The file is read again when it changes. `language` and `[shortcuts]` apply at th
 start, and the status bar says so; the rest applies at once (M5-T02).
 
 A relative `user_stylesheet` starts at the folder of this file; a missing file is a warning
-and the window opens without it. `menu_bar_item` and `global_capture_shortcut` are accepted
-and not used in this version (M7-T09), which a note says; the preferences window does not
-offer them.
+and the window opens without it. `menu_bar_item` and `global_capture_shortcut` apply at once
+(M7-T09). The shortcut is written as in `[shortcuts]` and needs `Cmd` or `Ctrl` unless its
+key is a function key; another one is refused with a notice. A conflict with another
+program cannot be detected. Where the system has no such part (UI.md §13), the field is
+disabled with a hint and a value in the file gives a note.
+
+```toml
+[calendar]
+system_events = false               # show the events of other calendars, read-only
+system_calendars = []               # only the calendars with these names; empty means all
+ics = []                            # .ics files and folders of them, only read
+```
+
+`system_events` shows the events of the system calendar (macOS, in the packaged
+application); the system asks for permission when it is turned on, never at a start.
+`ics` names iCalendar files, and folders whose own `.ics` files are read (not
+recursive), on every system. `~/` is the home directory; a relative path starts at the
+folder of the preferences; an address is refused. It needs `system_events = true`;
+`system_calendars` filters these too, by `X-WR-CALNAME`, else the file's name (the
+folder's name for a file named after its only event).
 
 ## 12. Org variable equivalents
 
-Each row names the preference that stands for an Org variable, with Org's default. A row
-does not promise that the preference is used: keys not used in this version are marked in
-their section and reported by a note. Where a preference affects written text, the
+Each row names the preference that stands for an Org variable, with Org's default. Since
+the second wave every key of this file is used; a key that the system at hand cannot
+serve is reported by a note. Where a preference affects written text, the
 behaviour is checked against the oracle.
 
 | Org variable | Preference |
@@ -434,7 +486,7 @@ behaviour is checked against the oracle.
 | `org-directory`, `org-agenda-files` | `workspace.roots`, `workspace.area` |
 | `org-todo-keywords` | `todo.sequence`, `todo.keyword.*.key`, `log_enter`, `log_leave` |
 | `org-todo-keyword-faces` | `todo.keyword.*.color` |
-| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` (not used in this version) |
+| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` |
 | `org-use-tag-inheritance`, `org-tags-exclude-from-inheritance` | `tags.inherit`, `tags.exclude_from_inheritance` |
 | `org-tags-column` | `tags.column` |
 | `org-priority-highest`, `-lowest`, `-default` | `priorities.*` |

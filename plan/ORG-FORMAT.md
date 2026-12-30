@@ -246,7 +246,8 @@ Where orgami does not follow Emacs (`LinksDumpTest.DEVIATIONS` lists them link b
 | `links/files`: `file+sys:` | Gives the file to the system, forgets the search | Resolves it like `file:` |
 | `::/regexp/`, `::(ref)` | Shows a sparse tree; goes to the line of code | `UNSUPPORTED_SEARCH` |
 | `links/ids`: `ID:` in capitals | Does nothing | Resolves it like `id:`, as the index does |
-| `links/files`: an abbreviation of `#+LINK:` | Expands it | `NO_SUCH_TARGET` until the resolver expands abbreviations (`M8.md`) |
+| `links/abbreviations`: an abbreviation of `#+LINK:` | Expands it | Expands it, with the lines of the link's own file |
+| `links/abbreviations`: an abbreviation that names a function, `%(…)` | Runs it if it is safe, else warns and looks for the text | `COMPUTED_ABBREVIATION`; no function is run |
 
 Identifiers come from the workspace index, never from `org-id-locations`.
 

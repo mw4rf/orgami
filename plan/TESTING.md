@@ -161,6 +161,8 @@ names the rule, the module, the class and the reference, never file content.
 | A5 Pure `org-core` | `org-core` | No I/O, network, threads, processes, clock, environment (`System`, system properties, default zone, locale and charset) or unseeded randomness. The `java.base` members that use the default locale without naming it are forbidden (`toLowerCase()`, `String.format` without a `Locale`, `formatted`, `DateTimeFormatter.ofPattern(String)`, the `java.text` factories, `Scanner` and the like); the overloads that take a `Locale` are allowed. A short list of exceptions is in the table (atomics, concurrent collections, `System.arraycopy`). |
 | A6 Operating-system tests | all | The strings `os.name`, `os.arch`, `os.version` appear only in `orgami.app.platform` (DEC-003). |
 | A7 tomlj confined | all | `org.tomlj.*` is named only in `orgami.engine.toml.tomlj` (DEP-012). A1 lets `engine` require `org.tomlj`; A3 also forbids tomlj's object binding. |
+| A8 Native code confined | all | `java.lang.foreign` and `System.load*` are named only in `orgami.app.platform` (DEC-033, DEC-041). |
+| A9 AWT confined | all | `java.awt.*` and `javax.swing.*` are named only in `orgami.app.platform`; A1 lets `app` require `java.desktop`. |
 
 Known limits: a forbidden member called through a subclass, what a child process or native
 code writes, and a property name built by concatenation are not seen. In `org-core`, a

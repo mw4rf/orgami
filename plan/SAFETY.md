@@ -33,6 +33,21 @@ Each invariant has an identifier used by tests and code comments.
 | S11 | **Single writer.** All writes of a workspace go through one coordinator, one transaction at a time per file. |
 | S12 | **Read-only fallback.** A file that fails a precondition is opened read-only with a visible reason. Nothing is ever "repaired" silently. |
 
+**Without POSIX permissions (Windows; DEC-041).** S1 to S8 and S10 to S12 hold as designed;
+a file has its old or its new content, whole. Three promises are weaker, named by
+`Guarantee` and listed in the diagnostics. (a) S9: the content is flushed before the
+rename, but a directory cannot be flushed; after a power cut a confirmed write may be gone
+and the old content back, although the journal says committed. If the two files of a move
+are in different folders, the removal may survive without the addition; the text is then in
+the backup of the source. (b) A replaced file keeps its own access list and owner: the new
+file has them before its first byte, and a write that cannot give them is refused. The
+journal, the backups and the locks are for their owner only. Only a volume without
+permissions and access lists (FAT, exFAT) has neither promise; the diagnostic report says
+so for the folders of the workspace. (c) A file has no identity: S7 rests on real path,
+size, time and SHA-256. A file held open by another program is refused, without retry. A
+POSIX system where one of these calls fails refuses or reports as before. None of this has
+run on a real Windows volume before the first run of the workflow `systems.yml`.
+
 ## 2. Text model
 
 - Files are read as bytes and decoded as UTF-8 with a strict decoder. A byte order mark is
@@ -314,6 +329,16 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 - Refused restorations are among the incidents of the diagnostics, in codes. A dry run that
   shows a change is not one: nothing was refused.
 
+**Commands of several writes** (W2): before its first write, such a command (an undo or a
+redo too) is on record in `commands/commands.toml` of the application directory: operation,
+and the files it is to write; never content. The record is removed when the command ends.
+One that a start finds is judged after the recovery, from the journal: the identifiers of
+the transactions of a command are made from its own. Each file is written, written in part,
+not written, or not known (no conclusion, or the end of the journal cannot be read). It is
+told once, and nothing is finished or undone by itself; if all was written, nothing is told.
+An unreadable record is told and removed. The record is only for telling: if it cannot be
+written, the command is made all the same. A dry run records nothing.
+
 ## 9. Read-only conditions (S12)
 
 A file is read-only, with the reason displayed, when: it is not valid UTF-8; S1 fails; it is
@@ -371,6 +396,23 @@ elements of that path, never in a dry run. Nothing is replaced or deleted. A not
 only in a folder whose name was flushed, also if an earlier attempt or another program has
 made the folder. The system opener checks each address again (http, https or mailto, as
 `WebAddress` makes it); `OtherProgramGuard` lists the files that may start another program.
+
+Second wave:
+
+- A capture that creates its file in a folder that the preferences name for notes has that
+  folder flushed first, as a new note does. If the drive does not confirm it, nothing is
+  written and the sheet keeps what was typed.
+- What an event of the system calendar or of a calendar file says (title, place, times,
+  calendar name) stays in memory and on the screen. It is never written to an Org file, an
+  export, the state file, a log, an exception message, the diagnostics or a `toString`. A
+  calendar name is in `preferences.toml` only if the user types it there. The system
+  calendar is only read: the interface has no method to change it. Agents and tests use a
+  fake and invented files only.
+- The files of `calendar.ics` are opened for reading only, never written, locked, moved or
+  created, and nothing is fetched from a network address. Only regular files up to 20 MB
+  are read. The path of an unreadable file is shown in the window and never logged.
+- Native code (`java.lang.foreign`) and AWT are named in `orgami.app.platform` only
+  (TESTING.md §7, A8 and A9), and no agent runs them.
 
 ## 11. Proof obligations (tests that guard the invariants)
 

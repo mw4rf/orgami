@@ -178,6 +178,14 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
   shows its own name there; Metal is the default renderer of JavaFX 27 on macOS.
 - Apple Silicon only in v1 (DEC-003).
 
+Second wave: `--enable-native-access` also lists `orgami.app` (the bindings of
+`orgami.app.platform`). Info.plist has `NSCalendarsFullAccessUsageDescription` (macOS 14 and
+later) and `NSCalendarsUsageDescription` (before); the check of the image requires both with
+their text and refuses any other usage key. The entitlements add
+`com.apple.security.personal-information.calendars`, needed under the hardened runtime.
+`Contents/Resources/{en,fr}.lproj/InfoPlist.strings` hold the two calendar sentences; they
+are written before the signature and compared by the image check.
+
 ## 6. Versioning and updates
 
 Semantic version from the Gradle project. No automatic update in v1; the installer replaces
@@ -185,7 +193,42 @@ the application. The application data directory format is versioned (journal seg
 migrated forward only, never the Org files. `state.toml` has no version: unknown keys are
 kept and a wrong value falls back to its default.
 
-## 7. Linux and Windows (after v1)
+## 7. Linux and Windows (DEC-041)
+
+As built in the second wave; the checklist below stays as the list of what a real desktop of
+each system has to confirm, and its estimates are those of M9-T10.
+
+- Base: `DataDirectory` follows `%APPDATA%` and `XDG_DATA_HOME`, one directory per system.
+  Menus, menu key, default shortcuts and text keys are given by `OperatingSystem` and tested
+  by value for the three systems. No default is Control with Alt off macOS. In the editor,
+  the keys of Emacs and the few Control keys of Vim go before the window's. Fonts are
+  JavaFX's logical ones, with Menlo in a stylesheet read on macOS only. Git is looked for on
+  the search path (`git`, `git.exe`), and its process tree is ended on a time-out; on
+  Windows that end is hard and may leave `index.lock`. `core.autocrlf` is the user's
+  setting: orgami does not change it, and a checkout may rewrite line ends.
+- Build: the JavaFX of `mac-aarch64`, `mac`, `linux`, `linux-aarch64` and `win`; `og.cmd`
+  for check, test, format, run and package; the workflow `.github/workflows/systems.yml`,
+  started by hand only, read-only, without a secret, with its actions pinned by commit. The
+  accessibility sizes and contrasts are compared on macOS only.
+- Application: `./og package` on Linux and `og package` on Windows build the application for
+  their own system: `jlink`, `jpackage --type app-image`, the content check of §1 without
+  its macOS part, a headless smoke start of the JVM and then of the launcher, and an archive
+  (`tar.gz`, `zip`). `./og package link` stops before the start. The workflow does it on
+  both systems with the input `image` and keeps the archives for 7 days. JavaFX's copy of
+  the Microsoft C runtime is left out, because the JDK brings its own and `jlink` refuses
+  duplicates. To do: installers (`.deb`/`.rpm`, `.msi`/`.exe`) with a menu entry, an icon
+  for each system, signature on Windows, AOT cache off macOS, images for ARM.
+- Store: permissions, flushing, file identity, locks and paths are built behind
+  `FileOps.posix()` and tested on a simulated file system (SAFETY.md §1); to confirm on
+  NTFS and exFAT. Atomic replace: refusal, no retry; to confirm with Emacs, an indexer, an
+  antivirus and a cloud client. Junctions are followed like links; placeholders of cloud
+  clients are still to try.
+- Presence: the item of the tray is built in plain Java (`TrayPresence`, `AwtTray`) and was
+  never run. To try per system: icon at each scale, menu, coming to the front, end of the
+  process, X11 and Wayland, a desktop without a tray. No global shortcut in plain Java.
+  `java.desktop` is required by `orgami.app`.
+- Calendar: `calendar.ics` in plain Java on every system; the native calendar is macOS only.
+
 
 `jpackage` produces `.deb`/`.rpm` and `.msi`/`.exe` from the same pipeline; each system needs
 its own build host. Platform services are isolated in `app.platform` (DEC-003).

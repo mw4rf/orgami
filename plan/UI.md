@@ -102,7 +102,8 @@ selected. The list of a day has the note of that day above it, unless `notes.dai
   grouping, the order and the filters in use. The palette finds actions by the start of the
   title or of its words, a part, or letters in order, without regard to case or accents; an
   action that is not available is shown with its reason. As built at M5-T10 the palette lists
-  actions only; views, files and entries by name are a later task.
+  actions only; since W2 it also lists the views, with their key; files and entries by name
+  are a later task.
 - As built (M7-T01), a property column shows its value by type: a web address without its
   scheme, numbers aligned. Its width follows its content, from 3 to 14 em; the tooltip and
   the accessible text have the full value. A value that does not match its type is shown
@@ -111,6 +112,25 @@ selected. The list of a day has the note of that day above it, unless `notes.dai
 - As built (M7-T10): after a command on several entries the same entries stay selected;
   those that left the view are no longer selected. The menu of a selected row acts on the
   whole selection. In a calendar the menu is for the one selected entry.
+
+- As built (DEC-040): "Move Overdue to Today…" (Entry menu, palette, no shortcut) sets to
+  today the scheduled date of every open entry whose scheduled date is over, in the files
+  that lists show. A sheet first says how many entries in how many files, how many repeat,
+  and how many stay in archives or files that cannot be written. Time and cookies are kept,
+  deadlines are not touched, and a date over several days is left out and told. It is one
+  step for Undo. It is not available while the note editor is open.
+- As built (W2): Alt with the menu key or Shift-F10 opens the menu of the list itself while
+  an entry is selected. View > Go to View… (`Cmd-Shift-G`) opens the palette on the views
+  only and waits for a key; a complete key opens its view without Enter, and in the palette
+  a key typed alone selects its view. The key of a view is in its tooltip and accessible
+  text in the sidebar. In the lists of tags (inspector, several entries, row menu > Tags)
+  the letter of `tags.key` is shown beside the tag; typing it adds or removes the tag and
+  closes the list.
+- As built (W2), notes: View has Open Today's Note, Add to Today's Note…, Open This Week's /
+  Month's / Year's Note, none with a shortcut; the last three are disabled with a reason
+  while their mode is off. Above the list of a day: the note of the day with "Add…" and
+  "Open" or "Create", then links to the notes of its week, month and year. Adding asks for
+  one line; a refusal brings the sheet back with its text.
 
 ## 5. Calendar views (in-house)
 
@@ -223,6 +243,50 @@ As built (M6-T08 to M6-T10), the calendar in the window:
   shows the menu of the rows; the menu key does so for the selected entry.
 - Shortcuts: `Cmd-5` is the list by day. `show-three-days`, `show-last-list` (the view, day
   or search shown last) and `toggle-closed-entries` have no default shortcut.
+
+As built in the second wave (DEC-040, DEC-041):
+
+- Note of the day: above the calendar, except in the year (the year has only the link to its
+  own note, if yearly notes are on), one line that never changes height has the note of the
+  day the cursor is on: its date, its first words, a "+" that adds a line to it, and a button
+  that opens or creates it (same question before a missing folder, refused in a dry run).
+  Not there when `notes.daily.mode` is `off`.
+- Notes of periods: that line has, after the note of the day, a link to the note of the
+  period that the view is about: the ISO week of the cursor's day in the week, three days
+  and list, the month shown in the month, the year in the year; the day has all three when
+  there is room, else the week. A period that is `off` has no link. The line keeps its
+  height: the month and the year go first, then the text. Closing a note returns to the
+  calendar as it was left.
+- A new entry by the keyboard, in the hours: Shift with Up and Down draws a range by 15
+  minutes, from the start of the selected entry, else now, else the first whole hour in
+  sight. The arrows alone move it by 15 minutes or a day; Page Up and Down by an hour, or
+  its edge with Shift. Enter opens the sheet; Escape, a click or losing the focus gives up.
+  Each step is told to a screen reader.
+- The dots of the small month mark the days with a line in the agenda, under the filter of
+  the sidebar and with the closed entries if they are shown; today also for a reminder.
+  Their accessible text says so. They mark the days of the user's own entries only.
+- The choice of the view in the header goes under a width of 900 times the text scale,
+  before the title is cut.
+- Events of the system calendar and of calendar files are shown beside the entries and are
+  not entries: hatched in the colour of their calendar, with a neutral outline. They are in
+  the hours, the strip above, the month, the continuous list, and in the lists, in every
+  block with `agenda`: grouped by day, under the title of each day they touch, above its
+  entries, where a day with events only has a title too; otherwise at the top of the block,
+  once each, with their date unless the block is about one day. The title of a day counts
+  entries and events apart. The year does not count them. They are never selected for a
+  command, moved, resized or opened; a click or Enter shows a read-only popover. A screen
+  reader hears "event of the calendar <name>, not in your files". View > Show System Events
+  hides them and is remembered. The closed-entries switch does not apply.
+- If the calendar of the system ended orgami the last time, it is not called: a notice says
+  so, with "Try Again". The preference is not changed, and another version tries again
+  once. In a dry run the events of the system are off; the hint of the field says so and no
+  notice does. Without the packaged application on macOS the notice says that the events
+  cannot be shown.
+- One notice names the calendar files that cannot be read (three at most, then a count)
+  with the reason: missing, unreadable, larger than 20 MB, not a whole iCalendar file. When
+  files are named, a system calendar that is not available or refused gives no notice. The
+  preferences pane says how many files and events were read, and how many events have a
+  repeat, a time zone or a date that is not understood. Files are still shown in a dry run.
 
 ## 6. Editing
 
@@ -436,6 +500,13 @@ testable without a workspace.
   not used for a text that has changed meanwhile. What an input method composes is never
   interrupted. A keyword line counts once it is saved. Enter never ends a list: Shift-Enter
   is the way out (Pending).
+
+As built (W2), links: a link follows the abbreviations that `#+LINK:` lines of its file
+define; the address said under the text is the full one, and an abbreviation that runs a
+function is refused with its reason. A link of a text that is not saved leads where it will
+once it is. If no file has the name in the link, the only one that differs by letter case or
+by the composition of accents is opened, and the note says so; if there are several, none
+is opened.
 
 ### Key maps (DEC-032)
 
@@ -660,3 +731,30 @@ Closing the main window quits orgami. While it runs:
 Both can be switched off. Their mechanism is settled by the spike M0-T12; if a capability
 proves impossible from a JavaFX application, it is dropped with a DEC entry rather than
 approximated.
+
+As built (M7-T09): the menu has the date, the entries of today that are not done (15 at
+most, then how many others), New Entry… and Show orgami. It is rebuilt at each snapshot. An
+entry brings the window to the front and is selected there; when a sheet is open, only the
+window comes forward. The shortcut opens the capture sheet in the window. Both are there
+while the window is, and follow the preferences at once. What the system refuses is said
+once, and not tried again until the preference changes.
+
+Before the first native call of the menu-bar item or of the global shortcut, orgami records
+the trial in its own folder, and takes the record back once the part has survived its first
+use or orgami has ended in order. At a start that finds the record of the same version, or
+one it cannot read, the part is not installed: a notice says that it ended orgami last time
+and stays off, with the button "Try Again". The preference is not changed. Another version
+tries again once. Without a record that can be written the part is not installed, and this
+is told as a failure. In a dry run nothing is recorded, so both parts are off; the hints of
+the two preferences say so, and no notice does.
+
+By system (DEC-041): on macOS with Apple Silicon the item is native. On Windows and Linux it
+is an icon in the tray, by `java.awt.SystemTray`, with the same lines, the date as tooltip,
+and a double click that shows the window. macOS on Intel has neither item nor shortcut: AWT
+beside JavaFX is not known to be safe there (**Provisional**: the owner may decide
+otherwise). A desktop without a tray has no item and no message; the hint of the preference
+says that this can be. The global shortcut exists on macOS with Apple Silicon only:
+elsewhere its field is disabled with a hint, a value in the file is kept and gives a note,
+and "New Entry…" is in the menu of the tray. AWT is not loaded while the preference is off,
+in a dry run, without a screen, or in the smoke check and the training. Notifications of
+the system are not built.

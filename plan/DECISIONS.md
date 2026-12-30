@@ -438,7 +438,9 @@ keys: the key layer filters both, and a modal state must stop both.
 
 Status: Accepted (owner, 2026-12-28). Mechanism provisional (M0-T12): chosen on programs
 that ran but that nobody watched, and stopped before its end; it stands until the owner has
-run the checklist of `spikes/system-presence/README.md`.
+run the checklist of `spikes/system-presence/README.md`. Built in M7-T09 through the Foreign
+Function & Memory API, never executed by an agent, with a trial record (DEC-038, item 59);
+notifications are not built.
 
 Closing the main window quits orgami. Reminders (system notifications) and the menu-bar item
 (today's agenda, quick capture, global shortcut) work while orgami is running. No background
@@ -762,7 +764,22 @@ single list; the documents named hold the detail.
     reported by a note, which is listed and not counted as a warning. `agenda.default_span`,
     when the file sets it, starts a window that remembers no page on the calendar with that
     span. The frames of controls stay fainter than 3:1. Provisional, all three: the owner
-    may prefer the first view at the start, and darker frames.
+    may prefer the first view at the start, and darker frames. Since the second wave
+    (item 59) none of these keys is unused; the note remains for a key that the system at
+    hand cannot serve.
+59. **Second wave: what was parked is built** (after the owner's "not finished", DEC-040,
+    DEC-041). Choices of the lead, all **Provisional** until the owner has used them:
+    a native part (menu-bar item, shortcut, system calendar) records a trial before its
+    first call and is not called again by the same version after it ended orgami; all of
+    them are off in a dry run, without a notice. "Move Overdue to Today…" moves scheduled
+    dates only, asks first, and leaves repeaters as Emacs does. The plain-Java calendar is
+    `calendar.ics`, read-only; macOS on Intel has no menu-bar item, the one exception to the
+    fallback rule. The record of a command of several writes is for telling only: a command
+    is never refused because the record cannot be written. On Windows a replaced file keeps
+    its own access list and owner, or the write is refused. Daily notes follow Emacs through
+    general preferences only (DEC-026): nothing of the owner's configuration is in the code.
+    Collisions of shortcuts off macOS (the keys of Emacs and Vim before the window's;
+    Control-Shift-U under IBus; Alt and the menu bar) are left for the owner.
 
 Later decisions of the run are appended here with the next number.
 
