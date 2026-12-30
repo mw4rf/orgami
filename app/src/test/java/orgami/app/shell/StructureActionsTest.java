@@ -1285,14 +1285,14 @@ class StructureActionsTest {
 
     at.select("Walk");
     ask(CommandId.REFILE);
-    awaitFile(
+    awaitWritten(
         target,
         planned.after(
             new RefileAdd(walk, true, RefilePlace.LAST, LogMode.NONE, new NoteInput.Unasked()),
             target,
             heading,
             0));
-    at.awaitFile(planned.after(new RefileRemove(walk), at.file, input, 1));
+    awaitWritten(at.file, planned.after(new RefileRemove(walk), at.file, input, 1));
     awaitOver();
     at.run(CommandId.UNDO);
     at.awaitFile(input);
@@ -1303,19 +1303,34 @@ class StructureActionsTest {
     at.run(CommandId.ARCHIVE);
     var twoFiles =
         (Archiving.InTwoFiles) Archiving.of(planned.file(at.file, input), 1, at.session.home());
-    at.awaitFile(planned.after(twoFiles.remove(), at.file, input, 1));
-    awaitFile(archive, planned.after(twoFiles.add(true), archive, old, -1));
+    awaitWritten(at.file, planned.after(twoFiles.remove(), at.file, input, 1));
+    awaitWritten(archive, planned.after(twoFiles.add(true), archive, old, -1));
   }
 
   /** Runs a command on the entry, compares the bytes and undoes it. */
   private void check(CommandId id, String expected, String before) {
     at.select("Walk");
     ask(id);
-    at.awaitFile(expected);
+    awaitWritten(at.file, expected);
     awaitOver();
     at.run(CommandId.UNDO);
     at.awaitFile(before);
     awaitListed(before);
+  }
+
+  /**
+   * Waits for a text apart from the identifiers: with {@code ids.ensure = "file"} they come in a
+   * second write, which on a fast disk is over before anyone sees the file between the two.
+   */
+  private void awaitWritten(Path file, String expected) {
+    HeadlessFx.waitUntil(
+        "file but for the identifiers",
+        () ->
+            files
+                .read(file)
+                .replaceAll("(?m)^:ID: .*\n", "")
+                .replace(":PROPERTIES:\n:END:\n", "")
+                .equals(expected));
   }
 
   /** Waits until the rows are those of a text of the file: others may be of entries gone since. */
