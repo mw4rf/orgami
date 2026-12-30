@@ -5,6 +5,11 @@ name: Systems
 on:
   workflow_dispatch:
     inputs:
+      systems:
+        description: Systems to run on
+        type: choice
+        options: [both, linux, windows]
+        default: both
       image:
         description: Also build the application for each system
         type: boolean
@@ -20,7 +25,11 @@ jobs:
       # What fails on one system says nothing of the other.
       fail-fast: false
       matrix:
-        system: [ubuntu-latest, windows-latest]
+        # Both for any other value: the list is never empty.
+        system: >-
+          ${{ fromJSON(inputs.systems == 'linux' && '["ubuntu-latest"]'
+          || inputs.systems == 'windows' && '["windows-latest"]'
+          || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 90
     env:
@@ -53,8 +62,9 @@ jobs:
         shell: cmd
         run: og.cmd test :org-core
       # What ./og check runs, without stopping at the first module that fails. No Emacs: the oracle
-      # is not part of it.
+      # is not part of it. Also after a failure above, which still fails the job.
       - name: Check
+        if: ${{ !cancelled() }}
         run: ./gradlew check --continue
       # Only the results of the tests, which the build writes itself: never a directory in which
       # they worked, nor an image of a window.
@@ -74,7 +84,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [ubuntu-latest, windows-latest]
+        # Both for any other value: the list is never empty.
+        system: >-
+          ${{ fromJSON(inputs.systems == 'linux' && '["ubuntu-latest"]'
+          || inputs.systems == 'windows' && '["windows-latest"]'
+          || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 30
     env:

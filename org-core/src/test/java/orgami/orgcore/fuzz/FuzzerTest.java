@@ -218,7 +218,10 @@ class FuzzerTest {
     return findings.getFirst();
   }
 
+  /**
+   * What was printed, for a terminal and so with the line ends of the system, here as {@code \n}.
+   */
   private String printed() {
-    return printed.toString(StandardCharsets.UTF_8);
+    return printed.toString(StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n");
   }
 }
