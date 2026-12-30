@@ -43,6 +43,11 @@ They are explained in [Safety](safety.md#what-risk-remains):
 - text that is unsaved in Emacs can conflict with a change made here, and the default is to warn,
   not to refuse;
 - on network volumes, the system may not keep the last write through a power cut;
+- on Windows, a power cut just after a change can bring back the previous content of the file
+  (never a damaged one), and a file that another program holds open cannot be changed until it is
+  closed there;
+- on a FAT or exFAT volume, files have no access rights of their own: whoever can use the volume
+  can read them, backups included;
 - links and special attributes of a file are not all kept.
 
 Three more:
