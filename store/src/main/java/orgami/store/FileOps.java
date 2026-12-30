@@ -107,15 +107,39 @@ interface FileOps {
   void move(Path source, Path target) throws FileOpsException;
 
   /**
+   * Gives a file a second name, in the same directory or in another one of the same volume: a hard
+   * link. Never replaces anything, whatever made it and whenever: the file system itself fails with
+   * {@link FileOpsException.Kind#ALREADY_EXISTS} when the name is taken, also by the file itself
+   * where two letter cases are one name.
+   *
+   * <p>With {@link #delete} of the first name, this is the way to give a file another name without
+   * ever replacing one. In between, the file is under both, and {@link #sameFile} tells so. Many
+   * volumes have no such links (FAT, exFAT, some of a network or of a cloud), which fails with
+   * {@link FileOpsException.Kind#OTHER}: {@link #rename} is what is left there.
+   */
+  void link(Path file, Path name) throws FileOpsException;
+
+  /**
+   * Tells whether two names are of one and the same file, and not of two with the same content. A
+   * symbolic link is the same as nothing else; nor is a directory.
+   */
+  boolean sameFile(Path one, Path other) throws FileOpsException;
+
+  /**
    * Gives a file or a directory another name, in the same directory or in another one of the same
-   * volume. Never replaces anything: fails with {@link FileOpsException.Kind#ALREADY_EXISTS} when
-   * the name is taken, and with {@link FileOpsException.Kind#OTHER_VOLUME} between two volumes. A
-   * name that the file system takes for the present one, in other letters, is free.
+   * volume, in one step. Fails with {@link FileOpsException.Kind#ALREADY_EXISTS} when the name is
+   * taken, and with {@link FileOpsException.Kind#OTHER_VOLUME} between two volumes. A name that the
+   * file system takes for the present one, in other letters, is free.
+   *
+   * <p>The name is looked at just before the call, and the two are not one step: a file that
+   * another program makes in between is replaced. {@link #link} has no such moment. This is for
+   * what it cannot do: directories, a change of the letter case only, the volumes without hard
+   * links, and Windows, where a file that another program holds open can get a second name and then
+   * lose neither of them.
    *
    * <p>What is moved is under one of the two names at any moment. A power loss leaves it under one
    * of them too where the file system keeps a journal of its names (APFS, ext4, NTFS); a volume
-   * without one, such as FAT, promises nothing. The name is looked at just before the call: a file
-   * that another program makes between the two is replaced.
+   * without one, such as FAT, promises nothing.
    */
   void rename(Path source, Path target) throws FileOpsException;
 

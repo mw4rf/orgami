@@ -45,8 +45,8 @@ final class Recovery {
         implements Finding {}
 
     /**
-     * The file was to go to another volume: it was copied there, and the original not removed.
-     * Nothing is recorded, as for {@link ChangedElsewhere}, and nothing is removed.
+     * The file was copied to another volume, and the original not removed; or it has two names of
+     * which the old one cannot be removed. Nothing is recorded, as for {@link ChangedElsewhere}.
      */
     record InBothPlaces(Begin transaction) implements Finding {}
 
@@ -207,6 +207,10 @@ final class Recovery {
     boolean here;
     boolean there;
     if (where.what() == What.FILE) {
+      if (isUnderBothNames(transaction, from, to) && finished(from, to)) {
+        flushNames(transaction);
+        return new Finding.Written(transaction);
+      }
       Optional<Fingerprint> old = heldNext(transaction, from, to);
       Optional<Fingerprint> now = heldNext(transaction, to, from);
       flushNames(transaction);
@@ -239,6 +243,30 @@ final class Recovery {
       }
     }
     return there ? new Finding.Written(transaction) : new Finding.NotWritten(transaction);
+  }
+
+  /**
+   * Tells whether a stop came between the new name of a file and the removal of the old one. Two
+   * files with the same content are not that, nor what a later transaction has found there.
+   */
+  private boolean isUnderBothNames(Begin transaction, Path from, Path to) throws FileOpsException {
+    return after(transaction).stream()
+            .noneMatch(later -> later.concerns(from) || later.concerns(to))
+        && Relocations.isAt(ops, from, to)
+        && Relocations.isAt(ops, to, from)
+        && ops.sameFile(from, to);
+  }
+
+  /** Removes the old name. The file stays under the new one, which is made to last first. */
+  private boolean finished(Path from, Path to) throws FileOpsException {
+    ops.forceDirectory(to.getParent());
+    try {
+      ops.delete(from);
+      return true;
+    } catch (FileOpsException e) {
+      // Under both names it can be used: this is told, and tried again at the next start.
+      return !Relocations.isAt(ops, from, to);
+    }
   }
 
   private void flushNames(Begin transaction) throws FileOpsException {

@@ -166,6 +166,17 @@ final class WindowsLikeFileOps implements FileOps {
   }
 
   @Override
+  public void link(Path file, Path name) throws FileOpsException {
+    delegate.link(file, name);
+    access.put(name, access(file));
+  }
+
+  @Override
+  public boolean sameFile(Path one, Path other) throws FileOpsException {
+    return delegate.sameFile(one, other);
+  }
+
+  @Override
   public void rename(Path source, Path target) throws FileOpsException {
     if (open.stream().anyMatch(path -> path.startsWith(source))) {
       throw new FileOpsException(

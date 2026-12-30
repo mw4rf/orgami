@@ -15,9 +15,13 @@ import orgami.store.WriteResult.Refused;
  * Gives a file or a folder another place, as a transaction of the journal, without touching a byte
  * of any content (DEC-043).
  *
- * <p>Within a volume this is one rename: the file is under one of the two names at any moment.
- * Between two volumes the content of a file is copied beside its new name, flushed, read back and
- * compared, then takes that name; only then, and if the original is still what was read, is the
+ * <p>Within a volume, a file gets its new name beside the old one, which is then removed: the file
+ * system refuses a name that is taken, so that nothing is ever replaced, and the file is under both
+ * names for a moment and never under none. Where this cannot be done (see {@link FileOps#rename}),
+ * and for a folder, it is one rename, just after a look at the new name.
+ *
+ * <p>Between two volumes the content of a file is copied beside its new name, flushed, read back
+ * and compared, then takes that name; only then, and if the original is still what was read, is the
  * original removed. So a stop leaves the file in both places at worst, and never in none.
  */
 final class Relocations {
@@ -166,7 +170,11 @@ final class Relocations {
 
     private Made rename() {
       try {
-        ops.rename(from, to);
+        if (plan.wanted().what() != What.FILE) {
+          ops.rename(from, to);
+        } else if (name(from, to)) {
+          return removeOriginal();
+        }
       } catch (FileOpsException e) {
         switch (e.kind()) {
           case OTHER_VOLUME -> {
@@ -203,6 +211,32 @@ final class Relocations {
       return confirm();
     }
 
+    /**
+     * Gives a file a new name.
+     *
+     * @return whether it has the other one too, which is then to be removed
+     */
+    private boolean name(Path file, Path name) throws FileOpsException {
+      if (ops.posix()) {
+        try {
+          ops.link(file, name);
+          return true;
+        } catch (FileOpsException e) {
+          if (isAt(ops, name, file)) {
+            if (ops.sameFile(file, name)) {
+              // It was made all the same.
+              return true;
+            }
+            throw new FileOpsException(
+                FileOpsException.Kind.ALREADY_EXISTS, "link", name, "the name is taken", e);
+          }
+          // No links here, or the present name in other letters.
+        }
+      }
+      ops.rename(file, name);
+      return false;
+    }
+
     private Made copy() {
       Path temp = TempFileName.nextTo(to);
       try {
@@ -220,24 +254,44 @@ final class Relocations {
             Refused.because(
                 new Refusal.WriteFailed(Refusal.Step.WRITE_TEMP, e.getMessage(), remove(temp))));
       }
+      boolean twice;
       try {
-        ops.rename(temp, to);
+        twice = name(temp, to);
       } catch (FileOpsException e) {
         try {
-          if (isAt(ops, temp, temp)) {
+          boolean taken = e.kind() == FileOpsException.Kind.ALREADY_EXISTS;
+          if (isAt(ops, temp, temp) && (taken || !isAt(ops, to, temp))) {
             Optional<Path> leftover = remove(temp);
             return abort(
                 Refused.because(
-                    e.kind() == FileOpsException.Kind.ALREADY_EXISTS
+                    taken
                         ? Refusal.Plain.FILE_EXISTS
                         : new Refusal.WriteFailed(Refusal.Step.MOVE, e.getMessage(), leftover)));
           }
+          if (isAt(ops, temp, temp)) {
+            // Under its new name too, perhaps: the recovery looks.
+            return open(e.getMessage());
+          }
+          twice = false;
         } catch (FileOpsException again) {
           return open(e.getMessage());
         }
       }
+      if (twice) {
+        Optional<Path> leftover = remove(temp);
+        if (leftover.isPresent()) {
+          return takeBack(
+              Refused.because(
+                  new Refusal.WriteFailed(Refusal.Step.MOVE, "cannot remove " + temp, leftover)));
+        }
+      }
+      return removeOriginal();
+    }
+
+    /** Ends a move whose file is under its new name, as a copy or as itself, and the old one. */
+    private Made removeOriginal() {
       try {
-        // Before the original goes, its copy is there for good.
+        // Before the original goes, the new name is there for good.
         ops.forceDirectory(to.getParent());
         requireCopied(to);
       } catch (FileOpsException e) {
@@ -245,7 +299,7 @@ final class Relocations {
       }
       Recheck.Result found = recheck();
       if (found == Recheck.Result.GONE) {
-        // Another program has removed the original: the copy is all there is.
+        // Another program has removed the original: what is under the new name is all there is.
         return confirm();
       }
       if (found != Recheck.Result.UNCHANGED) {
@@ -272,11 +326,17 @@ final class Relocations {
       }
     }
 
-    /** Removes the copy that was just made. The original is there: this is looked at first. */
+    /**
+     * Removes the copy, or the second name, that was just made. The original is there: this is
+     * looked at first.
+     */
     private Made takeBack(WriteResult why) {
       try {
         ops.stat(from);
-        requireCopied(to);
+        // Under a second name is whatever was written meanwhile under the first one.
+        if (!ops.sameFile(from, to)) {
+          requireCopied(to);
+        }
         ops.delete(to);
         // Without this, a power loss could bring back a copy that nobody is told of.
         ops.forceDirectory(to.getParent());

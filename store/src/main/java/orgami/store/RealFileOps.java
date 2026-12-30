@@ -407,6 +407,25 @@ final class RealFileOps implements FileOps {
   }
 
   @Override
+  public void link(Path file, Path name) throws FileOpsException {
+    if (!isFile(file)) {
+      throw new FileOpsException(
+          FileOpsException.Kind.OTHER, "link", file, "this is not a regular file");
+    }
+    call("link", name, () -> Files.createLink(name, file));
+  }
+
+  @Override
+  public boolean sameFile(Path one, Path other) throws FileOpsException {
+    // Files.isSameFile follows links: a symbolic link would be the same as its target.
+    return isFile(one) && isFile(other) && call("compare", one, () -> Files.isSameFile(one, other));
+  }
+
+  private boolean isFile(Path path) throws FileOpsException {
+    return stat(path).type() == FileStat.Type.FILE;
+  }
+
+  @Override
   public void rename(Path source, Path target) throws FileOpsException {
     stat(source);
     if (target.startsWith(source) && !target.equals(source)) {

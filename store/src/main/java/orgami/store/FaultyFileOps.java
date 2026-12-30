@@ -29,6 +29,8 @@ final class FaultyFileOps implements FileOps {
     FORCE,
     FORCE_DIRECTORY,
     MOVE,
+    LINK,
+    SAME_FILE,
     RENAME,
     SAME_VOLUME,
     DELETE,
@@ -42,6 +44,7 @@ final class FaultyFileOps implements FileOps {
             APPEND,
             SET_PERMISSIONS,
             MOVE,
+            LINK,
             RENAME,
             DELETE,
             DELETE_DIRECTORY ->
@@ -54,6 +57,7 @@ final class FaultyFileOps implements FileOps {
             LIST,
             FORCE,
             FORCE_DIRECTORY,
+            SAME_FILE,
             SAME_VOLUME ->
             false;
       };
@@ -64,7 +68,8 @@ final class FaultyFileOps implements FileOps {
    * One call.
    *
    * @param index its rank, from 0
-   * @param paths what it is about: source then target for a move or a rename, one path otherwise
+   * @param paths what it is about: source then target for a move, a link or a rename, one path
+   *     otherwise
    */
   record Call(int index, Kind kind, List<Path> paths) {
     Path path() {
@@ -276,6 +281,16 @@ final class FaultyFileOps implements FileOps {
   @Override
   public void move(Path source, Path target) throws FileOpsException {
     run(Kind.MOVE, List.of(source, target), () -> delegate.move(source, target), () -> {});
+  }
+
+  @Override
+  public void link(Path file, Path name) throws FileOpsException {
+    run(Kind.LINK, List.of(file, name), () -> delegate.link(file, name), () -> {});
+  }
+
+  @Override
+  public boolean sameFile(Path one, Path other) throws FileOpsException {
+    return step(Kind.SAME_FILE, List.of(one, other), () -> delegate.sameFile(one, other), () -> {});
   }
 
   @Override

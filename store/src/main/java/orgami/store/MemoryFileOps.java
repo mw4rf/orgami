@@ -96,6 +96,7 @@ final class MemoryFileOps implements FileOps {
   private final Map<Path, Node> durableNames = new TreeMap<>();
   private final List<NameChange> pendingNames = new ArrayList<>();
   private final Set<Path> volumes = new TreeSet<>();
+  private boolean links = true;
   private long nextIdentity = 1;
 
   /** Creates a file system that holds only its root directory. */
@@ -115,6 +116,11 @@ final class MemoryFileOps implements FileOps {
       putDirectory(directory.getParent());
       put(directory, newNode(FileStat.Type.DIRECTORY, PRIVATE_DIRECTORY));
     }
+  }
+
+  /** Has no hard link be made any more, as on FAT. */
+  synchronized void refuseLinks() {
+    links = false;
   }
 
   /** Has what is below a directory be another volume. */
@@ -187,6 +193,7 @@ final class MemoryFileOps implements FileOps {
         MemoryFileOps state = new MemoryFileOps(clock);
         state.nextIdentity = nextIdentity;
         state.volumes.addAll(volumes);
+        state.links = links;
         kept.forEach((path, node) -> state.names.put(path, copies.get(node)));
         state.durableNames.putAll(state.names);
         states.add(state);
@@ -294,6 +301,7 @@ final class MemoryFileOps implements FileOps {
     MemoryFileOps copy = new MemoryFileOps(clock);
     copy.nextIdentity = nextIdentity;
     copy.volumes.addAll(volumes);
+    copy.links = links;
     Map<Node, Node> copies = new IdentityHashMap<>();
     copyNames(names, copy.names, copies);
     copyNames(durableNames, copy.durableNames, copies);
@@ -453,6 +461,31 @@ final class MemoryFileOps implements FileOps {
       change.put(to, node);
       changeNames(resolvedDirectory, change);
     }
+  }
+
+  @Override
+  public synchronized void link(Path file, Path name) throws FileOpsException {
+    Path from = resolve("link", file, false);
+    Path to = resolve("link", name, false);
+    Node node = find("link", from, false);
+    if (node.type != FileStat.Type.FILE) {
+      throw other("link", file, "not a regular file");
+    }
+    Path directory = writableDirectoryOf("link", to);
+    if (!links || !volumeOf(from.getParent()).equals(volumeOf(directory))) {
+      throw other("link", name, "no hard link can be made there");
+    }
+    if (names.containsKey(to)) {
+      throw new FileOpsException(
+          FileOpsException.Kind.ALREADY_EXISTS, "link", name, "the name is taken");
+    }
+    changeNames(directory, singleton(to, node));
+  }
+
+  @Override
+  public synchronized boolean sameFile(Path one, Path other) throws FileOpsException {
+    Node node = find("compare", one, false);
+    return node.type == FileStat.Type.FILE && node == find("compare", other, false);
   }
 
   @Override

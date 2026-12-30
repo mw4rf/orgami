@@ -238,6 +238,37 @@ abstract class FileOpsContract {
   }
 
   @Test
+  void linkGivesAFileASecondNameAndReplacesNothing() throws Exception {
+    Path file = file("file", "x");
+    Path taken = file("taken", "x");
+    Path folder = directory.resolve("folder");
+    ops.createDirectory(folder);
+    Path symbolic = directory.resolve("symbolic");
+    putLink(symbolic, file);
+    Path name = folder.resolve("name");
+
+    for (Path target : List.of(taken, folder, symbolic, file)) {
+      assertFails(FileOpsException.Kind.ALREADY_EXISTS, () -> ops.link(file, target));
+    }
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.link(directory.resolve("absent"), name));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.link(folder, name));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.link(symbolic, name));
+    FileStat before = ops.stat(file);
+    ops.link(file, name);
+
+    assertEquals(before, ops.stat(file));
+    assertTrue(ops.sameFile(file, name));
+    assertFalse(ops.sameFile(file, taken), "only the content is the same");
+    assertFalse(ops.sameFile(file, symbolic));
+    assertFalse(ops.sameFile(folder, folder));
+    ops.append(name, new byte[] {'y'});
+    assertEquals("xy", text(file));
+    ops.delete(file);
+    assertEquals("xy", text(name));
+    assertEquals("x", text(taken));
+  }
+
+  @Test
   void renameGivesAFileAnotherNameOrDirectory() throws FileOpsException {
     Path file = file("file", "x");
     Path other = directory.resolve("other");

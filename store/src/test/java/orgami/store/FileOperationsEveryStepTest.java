@@ -135,6 +135,33 @@ class FileOperationsEveryStepTest {
         return FileCommand.of(move(FILE, OLD, SUB.resolve("notes.org")));
       }
     },
+    MOVE_WITHOUT_LINKS(MOVE.states) {
+      @Override
+      FileCommand command() {
+        return MOVE.command();
+      }
+
+      @Override
+      boolean links() {
+        return false;
+      }
+    },
+    COPY_WITHOUT_LINKS(MOVE.states) {
+      @Override
+      FileCommand command() {
+        return MOVE.command();
+      }
+
+      @Override
+      boolean links() {
+        return false;
+      }
+
+      @Override
+      Optional<Path> volume() {
+        return Optional.of(SUB);
+      }
+    },
     MOVE_TO_ANOTHER_VOLUME(MOVE.states) {
       @Override
       FileCommand command() {
@@ -216,6 +243,11 @@ class FileOperationsEveryStepTest {
 
     abstract FileCommand command();
 
+    /** Whether the drive can give a file a second name. */
+    boolean links() {
+      return true;
+    }
+
     /** The directory that is another volume than the rest. */
     Optional<Path> volume() {
       return Optional.empty();
@@ -239,6 +271,9 @@ class FileOperationsEveryStepTest {
     MemoryFileOps create() throws FileOpsException {
       MemoryFileOps drive = Desk.drive();
       way.volume().ifPresent(drive::putVolume);
+      if (!way.links()) {
+        drive.refuseLinks();
+      }
       drive.putDirectory(SUB);
       drive.putFile(DEEP, bytes(DEEP_OLD));
       drive.putFile(ARCHIVE, bytes("* Old\n"));
@@ -260,12 +295,13 @@ class FileOperationsEveryStepTest {
     }
 
     void check(Optional<FileResult> told, MemoryFileOps drive) throws FileOpsException {
-      Map<String, String> found = tree(drive);
+      Map<String, String> tree = tree(drive);
+      Map<String, String> found = tree;
       int state = states.indexOf(found);
       boolean both = state < 0;
       if (both) {
         state = bothSince(found);
-        assertTrue(state >= 0, () -> "not a state on the way: " + found);
+        assertTrue(state >= 0, () -> "not a state on the way: " + tree);
       }
       if (told.isPresent()) {
         check(told.get(), state, both);
@@ -275,7 +311,17 @@ class FileOperationsEveryStepTest {
       StartUp report = await(next.coordinator.started());
       assertEquals(Optional.empty(), report.obstacle());
       assertEquals(List.of(), report.problems());
-      assertEquals(found, tree(drive), "changed by the recovery");
+      boolean linked = both && way.volume().isEmpty();
+      if (linked) {
+        // One file with two names: the start has finished the move.
+        state++;
+        found = states.get(state);
+        both = false;
+        assertEquals(
+            List.of(StartUp.Conclusion.WRITTEN),
+            report.interrupted().stream().map(StartUp.Interrupted::conclusion).toList());
+      }
+      assertEquals(found, tree(drive), "after the recovery");
       for (Path directory : drive.list(ORG).contains(SUB) ? List.of(ORG, SUB) : List.of(ORG)) {
         assertTrue(
             drive.list(directory).stream().noneMatch(TempFileName::matches), "a temp file is left");
@@ -329,12 +375,20 @@ class FileOperationsEveryStepTest {
 
     /** The state after which the file is in two places; none if it is in fewer. */
     private int bothSince(Map<String, String> found) {
-      if (way.volume().isEmpty()) {
+      if (way.volume().isEmpty() && !way.links()) {
         return -1;
       }
-      Map<String, String> both = new TreeMap<>(states.getFirst());
-      both.putAll(states.getLast());
-      return found.equals(both) ? 0 : -1;
+      for (int i = 0; i + 1 < states.size(); i++) {
+        Map<String, String> both = new TreeMap<>(states.get(i));
+        both.putAll(states.get(i + 1));
+        // Where a folder moves or a text changes, there is no such state.
+        if (both.size() == states.get(i).size() + 1
+            && states.get(i).size() == states.get(i + 1).size()
+            && found.equals(both)) {
+          return i;
+        }
+      }
+      return -1;
     }
 
     private List<FileUndo.Step> steps(MemoryFileOps drive) throws FileOpsException {
@@ -379,7 +433,14 @@ class FileOperationsEveryStepTest {
 
   /** Two failures in one run, of the operation alone: also while it takes back what it did. */
   @ParameterizedTest
-  @EnumSource(names = {"MOVE", "MOVE_TO_ANOTHER_VOLUME", "RENAME_FOLDER", "CREATE_FOLDER"})
+  @EnumSource(
+      names = {
+        "MOVE",
+        "MOVE_WITHOUT_LINKS",
+        "MOVE_TO_ANOTHER_VOLUME",
+        "RENAME_FOLDER",
+        "CREATE_FOLDER"
+      })
   void aFaultWhileAnotherIsHandledLosesNothing(Way way) throws FileOpsException {
     Stage stage = new Stage(way, false);
     CrashMatrix.check(

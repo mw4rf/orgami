@@ -488,7 +488,11 @@ class FileCommandsTest {
   void whatWasWrittenBeforeAFailureIsToldAndCanBeUndone() throws FileOpsException {
     FaultyFileOps ops =
         new FaultyFileOps(
-            memory, call -> call.kind() == Kind.RENAME ? Action.FAIL_WITHOUT_EFFECT : Action.PASS);
+            memory,
+            call ->
+                call.kind() == Kind.RENAME || call.kind() == Kind.LINK
+                    ? Action.FAIL_WITHOUT_EFFECT
+                    : Action.PASS);
     await(desk.coordinator.shutDown());
     desk = new Desk(ops, 2);
     FileCommand command =
@@ -614,8 +618,135 @@ class FileCommandsTest {
     assertEquals(List.of(), drive.list(SUB));
     assertTrue(
         ops.calls().stream()
-            .noneMatch(call -> call.kind() == Kind.RENAME && TempFileName.matches(call.path())),
+            .noneMatch(call ->
+                (call.kind() == Kind.RENAME || call.kind() == Kind.LINK)
+                    && TempFileName.matches(call.path())),
         "the copy got the name");
+  }
+
+  /** A name that is taken after the last look at it is refused by the drive itself. */
+  @Test
+  void aFileIsRenamedByALinkAndNotByARename() throws FileOpsException {
+    for (Path to : List.of(RENAMED, SUB.resolve("notes.org"))) {
+      MemoryFileOps drive = Desk.drive();
+      drive.putDirectory(SUB);
+      FaultyFileOps ops =
+          new FaultyFileOps(
+              drive,
+              call -> {
+                if (call.kind() == Kind.LINK) {
+                  drive.putFile(to, bytes("* Foreign\n"));
+                }
+                return Action.PASS;
+              });
+
+      NothingDone refused =
+          assertInstanceOf(
+              NothingDone.class,
+              await(new Desk(ops, 1).coordinator.submit(FileCommand.of(move(FILE, OLD, to)))));
+
+      assertEquals(Refused.because(Plain.FILE_EXISTS), refused.why());
+      assertEquals("* Foreign\n", text(drive, to));
+      assertEquals(OLD, text(drive, FILE));
+      assertTrue(ops.calls().stream().noneMatch(call -> call.kind() == Kind.RENAME));
+    }
+  }
+
+  /** Another program writes into the file while it has both names. */
+  @Test
+  void whatIsWrittenUnderBothNamesStaysUnderTheFirst() throws FileOpsException {
+    MemoryFileOps drive = Desk.drive();
+    boolean[] linked = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            drive,
+            call -> {
+              if (linked[0] && call.kind() == Kind.FORCE_DIRECTORY) {
+                linked[0] = false;
+                append(drive, FILE, "* More\n");
+              }
+              linked[0] |= call.kind() == Kind.LINK;
+              return Action.PASS;
+            });
+
+    assertInstanceOf(
+        NothingDone.class,
+        await(new Desk(ops, 1).coordinator.submit(FileCommand.of(move(FILE, OLD, RENAMED)))));
+
+    assertEquals(OLD + "* More\n", text(drive, FILE));
+    assertFalse(drive.list(ORG).contains(RENAMED));
+  }
+
+  private static void append(MemoryFileOps drive, Path file, String text) {
+    try {
+      drive.append(file, bytes(text));
+    } catch (FileOpsException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  /** The program stops between the two names, and the power goes at any call of the next start. */
+  @Test
+  void aPowerCutDuringTheRecoveryLeavesTheFileUnderAName() throws FileOpsException {
+    Path to = SUB.resolve("notes.org");
+    int states = 0;
+    boolean reached = true;
+    for (int at = 0; reached; at++) {
+      MemoryFileOps drive = Desk.drive();
+      drive.putDirectory(SUB);
+      boolean[] linked = {false};
+      FaultyFileOps first =
+          new FaultyFileOps(
+              drive,
+              call -> {
+                if (linked[0]) {
+                  return Action.STOP_BEFORE;
+                }
+                linked[0] = call.kind() == Kind.LINK;
+                return Action.PASS;
+              });
+      assertThrows(
+          FaultyFileOps.Stopped.class,
+          () -> await(new Desk(first, 1).coordinator.submit(FileCommand.of(move(FILE, OLD, to)))));
+      assertTrue(drive.sameFile(FILE, to));
+
+      int stop = at;
+      FaultyFileOps second =
+          new FaultyFileOps(drive, call -> call.index() == stop ? Action.STOP_BEFORE : Action.PASS);
+      try {
+        await(new Desk(second, 2).coordinator.started());
+        reached = false;
+      } catch (FaultyFileOps.Stopped e) {
+        // As wanted.
+      }
+      for (MemoryFileOps survivor : drive.afterPowerLoss()) {
+        assertTrue(snapshot(survivor, ORG).containsValue(OLD), "in none, from call " + stop);
+        states++;
+      }
+    }
+    assertTrue(states > 50, states + " states");
+  }
+
+  /** Two files that hold the same are not one that has two names. */
+  @Test
+  void theRecoveryRemovesNoFileThatIsAnotherOne() throws FileOpsException {
+    MemoryFileOps drive = Desk.drive();
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            drive, call -> call.kind() == Kind.LINK ? Action.STOP_BEFORE : Action.PASS);
+    Desk stopped = new Desk(ops, 1);
+    assertThrows(
+        FaultyFileOps.Stopped.class,
+        () -> await(stopped.coordinator.submit(FileCommand.of(move(FILE, OLD, RENAMED)))));
+    drive.putFile(RENAMED, bytes(OLD));
+
+    StartUp report = await(new Desk(drive, 2).coordinator.started());
+
+    assertEquals(
+        List.of(StartUp.Conclusion.IN_BOTH_PLACES),
+        report.interrupted().stream().map(StartUp.Interrupted::conclusion).toList());
+    assertEquals(OLD, text(drive, FILE));
+    assertEquals(OLD, text(drive, RENAMED));
   }
 
   /** What is in the folder that the file goes to. */
