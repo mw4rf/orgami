@@ -25,7 +25,8 @@ import orgami.store.EntryRef;
  * rewrites before its turn is refused, and so is one that has two turns, or that contains another
  * one if one of the two changes reaches beyond its own entry: its turn would then be about
  * something else than what was found. The order is free. But a change may rewrite the statistics
- * cookie in the titles above it: those above have their turn first.
+ * cookie in the titles above it: those above have their turn first. An entry that a change before
+ * its turn has made look like another one is refused, as it is when it is changed alone.
  *
  * <p>All of them are made with the settings that the file has at the start. If one adds or takes
  * away a line that changes these, such as {@code #+TODO:}, none is made, unless it is the last.
@@ -154,6 +155,9 @@ public record InTurn(String kind, List<Step> steps) implements Operation {
         return outcome;
       }
       if (outcome instanceof Outcome.Planned(EditPlan plan)) {
+        if (entries[i] != NONE && isLikeAnother(sequence.document(), entries[i])) {
+          return new Outcome.Refused(Refusal.ENTRY_AMBIGUOUS_PATH, starts[i]);
+        }
         int[] places = places(plan, sequence.document().allEntries().size());
         for (int later = i + 1; later < entries.length; later++) {
           if (entries[later] != NONE) {
@@ -204,6 +208,15 @@ public record InTurn(String kind, List<Step> steps) implements Operation {
       }
     }
     return false;
+  }
+
+  /**
+   * Whether a change of the entry alone would be refused because another one has its path. The
+   * changes before may have made it so.
+   */
+  private static boolean isLikeAnother(Document document, int entry) {
+    return !(EntryRef.capture(document, entry).resolve(document)
+        instanceof EntryRef.Resolution.Found);
   }
 
   private static boolean isWithinEntry(Step step) {

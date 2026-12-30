@@ -1,9 +1,15 @@
 package orgami.engine.operations;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.EditPlan;
+import orgami.orgcore.edit.EntryChange;
+import orgami.orgcore.edit.OwnSpans;
+import orgami.orgcore.edit.StructuralDelta;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.tree.Document;
 
@@ -71,6 +77,41 @@ final class PlanSequence {
     if (refusal.isPresent()) {
       return refusal.get();
     }
-    return plan.<Outcome>map(Outcome.Planned::new).orElseGet(Outcome.NoChange::new);
+    if (plan.isEmpty() || document().source().equals(first.source())) {
+      return new Outcome.NoChange();
+    }
+    return new Outcome.Planned(withoutUndone(plan.get()));
+  }
+
+  /**
+   * One change may give an entry back the text that another one took from it, as a cookie that is
+   * counted twice: the whole does not change that entry, and must not say so.
+   */
+  private EditPlan withoutUndone(EditPlan whole) {
+    StructuralDelta delta = whole.expectedDelta();
+    OwnSpans old = OwnSpans.of(first);
+    OwnSpans now = OwnSpans.of(document());
+    List<StructuralDelta.Slot> slots = delta.slots(old.entryCount());
+    Set<Integer> same = new HashSet<>();
+    for (int place = 0; place < Math.min(slots.size(), now.entryCount()); place++) {
+      OptionalInt origin = slots.get(place).origin();
+      if (origin.isPresent()
+          && first
+              .source()
+              .text(old.entry(origin.getAsInt()))
+              .equals(document().source().text(now.entry(place)))) {
+        same.add(origin.getAsInt());
+      }
+    }
+    return new EditPlan(
+        whole.edits(),
+        whole.regions(),
+        new StructuralDelta(
+            delta.zerothSection(),
+            delta.entries().stream()
+                .filter(change ->
+                    !(change instanceof EntryChange.Modified(int entry, _) && same.contains(entry)))
+                .toList(),
+            delta.finalNewline()));
   }
 }

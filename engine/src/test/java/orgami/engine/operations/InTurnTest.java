@@ -619,6 +619,38 @@ class InTurnTest {
         written(toFirst(file, plain, bringing), file, -1));
   }
 
+  /** Under two entries without a title, two of one title: alone, neither can be changed then. */
+  @Test
+  void anEntryThatAnEarlierStepMakesLikeAnotherIsRefused() {
+    OrgFile file = file("** \n*** TODO\n*** \n*** TODO\n");
+    assertEquals(
+        new Outcome.Refused(Refusal.ENTRY_AMBIGUOUS_PATH, 4),
+        each(file, new Promote(true), 2, 1).plan(situation(file)));
+    OrgFile now = file(written(new Promote(true), file, 2));
+    assertTrue(Harness.isAmbiguous(now.document(), 1));
+    assertEquals(
+        "** \n** TODO\n*** \n*** TODO\n", written(each(file, new Promote(true), 1), file, -1));
+  }
+
+  /** The counter was out of date: the first removal corrects it, the second returns it. */
+  @Test
+  void aCounterThatIsAtLastWhatItWasIsNotAChange() {
+    String text = "* A [0/1]\n** TODO B\n** TODO C\n** TODO D\n";
+    OrgFile file = file(text);
+    assertEquals("* A [0/1]\n** TODO D\n", written(removing(file, 1, 2), file, -1));
+    OrgFile first = file(written(removing(file, 1), file, -1));
+    assertEquals("* A [0/2]\n** TODO C\n** TODO D\n", first.document().text());
+    assertEquals("* A [0/1]\n** TODO D\n", written(removing(first, 1), first, -1));
+  }
+
+  /** Two that change places twice: nothing is written. */
+  @Test
+  void changesThatUndoEachOtherAreNoChange() {
+    OrgFile file = file("* A\n* B\n* C\n");
+    assertEquals(
+        new Outcome.NoChange(), each(file, new MoveSubtree(1), 0, 1).plan(situation(file)));
+  }
+
   private static InTurn toFirst(OrgFile file, Operation... operations) {
     return new InTurn(
         Stream.of(operations)
