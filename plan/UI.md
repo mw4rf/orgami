@@ -137,7 +137,12 @@ Focus                          Planner                        Strip
 - **Strip**: a narrow window (360 px, 300 to 520) against an edge of the screen, with its
   own remembered frame, above the other windows if `ui.strip.on_top` is set. The search
   field is a second row of the header. Lists, the day, its note, the outline, the search
-  and the editor are shown; the wider calendars are refused with their reason.
+  and the editor are shown; the wider calendars are refused with their reason. As built
+  (M11-T03): the drawers take the whole width, and a page that opens behind the inspector
+  closes it; Previous and Next give way when the buttons of the system leave no room; what
+  is side by side elsewhere is one above the other; the status bar leaves out its counts
+  first; every sheet fits at 300 px. Full screen and the entries beside the calendar are
+  refused too. Leaving the strip gives back the wide frame, not the full screen.
 
 ## 4. Navigation and lists
 

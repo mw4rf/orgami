@@ -215,7 +215,7 @@ Resolved by `platform` (macOS: `~/Library/Application Support/<AppName>/`):
 
 ```
 preferences.toml
-state.toml            window size and place, panes, sidebar groups, the order of Notes and of Files, last view or file, last calendar view with its date and the day it was seen, whether the calendar shows closed entries, recent capture places, the instant up to which reminders were shown (never which ones; written when one falls due, at the end, and otherwise at most every five minutes); safe to delete
+state.toml            window size and place, those of the window as a strip apart (`[strip]`, M11-T03), panes, sidebar groups, the order of Notes and of Files, last view or file, last calendar view with its date and the day it was seen, whether the calendar shows closed entries, recent capture places, the instant up to which reminders were shown (never which ones; written when one falls due, at the end, and otherwise at most every five minutes); safe to delete
 places.toml           the pinned files in their order and the ten last files opened, as paths (M10-T07); safe to delete
 backups/              vault (SAFETY §8)
 journal/              append-only segments
