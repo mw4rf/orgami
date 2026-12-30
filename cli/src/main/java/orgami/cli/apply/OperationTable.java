@@ -46,6 +46,8 @@ import orgami.engine.operations.RefileAdd;
 import orgami.engine.operations.RefilePlace;
 import orgami.engine.operations.RefileRemove;
 import orgami.engine.operations.RemoveDate;
+import orgami.engine.operations.RemoveTag;
+import orgami.engine.operations.RenameTag;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.operations.SetDate;
@@ -125,6 +127,14 @@ final class OperationTable {
               "set-tags",
               "ENTRY --tags A:B:C; all the tags, '' for none",
               (a, c) -> onEntry(a, c, new SetTags(a.required("--tags", Values::tags)))),
+          one(
+              "rename-tag",
+              "FILE --tag TAG --to TAG; on its headlines and in its FILETAGS and TAGS lines",
+              (a, c) -> onFile(a, c, new RenameTag(a.required("--tag"), a.required("--to")))),
+          one(
+              "remove-tag",
+              "FILE --tag TAG; from its headlines and from its FILETAGS and TAGS lines",
+              (a, c) -> onFile(a, c, new RemoveTag(a.required("--tag")))),
           one(
               "set-planning-date",
               "ENTRY --kind scheduled|deadline"
@@ -267,6 +277,10 @@ final class OperationTable {
 
   private static List<Change> onEntry(Arguments arguments, Context context, Operation operation) {
     return List.of(Change.of(context.files().entry(reference(arguments)), operation));
+  }
+
+  private static List<Change> onFile(Arguments arguments, Context context, Operation operation) {
+    return List.of(Change.of(context.files().file(reference(arguments)), operation));
   }
 
   private static List<Change> setState(Arguments a, Context c) {

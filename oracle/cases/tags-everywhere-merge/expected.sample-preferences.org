@@ -1,0 +1,15 @@
+#+STARTUP: overview
+* Out :home:
+** TODO Walk
+*** NEXT-LIKE title :home:
+* DONE [#A] Éte café :home:x:
+* COMMENT Quiet :home:
+text :work:
+#+begin_example
+,* a :work:
+#+end_example
+* TODO :home:
+* :home:
+* Same :home:   
+* Glued:work:
+* Last :x:home:

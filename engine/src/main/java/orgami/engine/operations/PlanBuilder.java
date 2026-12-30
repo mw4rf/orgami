@@ -160,6 +160,11 @@ final class PlanBuilder {
    *     the line ending
    */
   void withinLine(int entry, Span place, String text) {
+    withinLine(new Scope.EntryText(entry), place, text);
+  }
+
+  /** Does the same for a line of any part of the file. */
+  void withinLine(Scope scope, Span place, String text) {
     String old = source.text(place);
     int limit = Math.min(old.length(), text.length());
     int head = 0;
@@ -193,7 +198,7 @@ final class PlanBuilder {
       refuse(Refusal.CARRIAGE_RETURN, place.end());
     }
     add(
-        Region.withinLine(entry, place),
+        new Region(place, scope, Region.Extent.WITHIN_LINE),
         new Change(start, end, text.substring(head, text.length() - tail)));
   }
 

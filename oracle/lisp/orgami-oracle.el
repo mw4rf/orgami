@@ -322,6 +322,31 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
   (interactive)
   (org-map-entries #'org-id-get-create))
 
+;; Org has no command that changes a tag in all of a file: these call `org-set-tags' with the new
+;; list on every entry that has the tag itself.  The lines #+FILETAGS: and #+TAGS: are left alone.
+
+(defun orgami-oracle-rename-tag-everywhere (from to)
+  "Write the tag TO instead of FROM on every entry, once if the entry has both, or one of them twice."
+  (interactive "sTag: \nsNew name: ")
+  (org-map-entries
+   (lambda ()
+     (let ((tags (org-get-tags nil t)))
+       (when (member from tags)
+         (org-set-tags
+          (cl-remove-duplicates
+           (if (member to tags) (delete from tags) (cl-substitute to from tags :test #'equal))
+           :test (lambda (one other) (and (equal one to) (equal other to)))
+           :from-end t)))))))
+
+(defun orgami-oracle-remove-tag-everywhere (tag)
+  "Take TAG away from every entry."
+  (interactive "sTag: ")
+  (org-map-entries
+   (lambda ()
+     (let ((tags (org-get-tags nil t)))
+       (when (member tag tags)
+         (org-set-tags (delete tag tags)))))))
+
 (defun orgami-oracle-datetree-find-today ()
   "Create the day of today in the date tree of the buffer: no command of Org does only that."
   (interactive)

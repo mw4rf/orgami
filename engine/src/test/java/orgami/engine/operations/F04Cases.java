@@ -5,14 +5,18 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.TagSettings;
 
-/** F04: {@link SetTags}. */
+/** F04: {@link SetTags}, {@link RenameTag} and {@link RemoveTag}. */
 final class F04Cases implements FeatureCases {
+  private static final String RENAME = "orgami-oracle-rename-tag-everywhere";
+  private static final String REMOVE = "orgami-oracle-remove-tag-everywhere";
   private static final String CLEAR = "C-a C-k ";
   private static final String ENTER = "RET";
 
@@ -30,7 +34,12 @@ final class F04Cases implements FeatureCases {
   @Override
   public Map<String, Translation> commands() {
     return Map.of(
-        "org-set-tags-command", (step, file, entry) -> new SetTags(typed(step, file, entry)));
+        "org-set-tags-command",
+        (step, file, entry) -> new SetTags(typed(step, file, entry)),
+        RENAME,
+        (step, _, _) -> new RenameTag(step.text(0), step.text(1)),
+        REMOVE,
+        (step, _, _) -> new RemoveTag(step.text(0)));
   }
 
   /**
@@ -48,7 +57,17 @@ final class F04Cases implements FeatureCases {
 
   @Override
   public List<Sample> samples() {
-    return List.of((random, _, _) -> new SetTags(anyTags(random)));
+    return List.of(
+        (random, _, _) -> new SetTags(anyTags(random)),
+        (random, file, _) ->
+            new RenameTag(
+                written(random, file),
+                random.nextInt(12) == 0
+                    ? WRONG[random.nextInt(WRONG.length)]
+                    : random.nextBoolean()
+                        ? written(random, file)
+                        : TAGS[random.nextInt(TAGS.length)]),
+        (random, file, _) -> new RemoveTag(written(random, file)));
   }
 
   /**
@@ -96,6 +115,22 @@ final class F04Cases implements FeatureCases {
     return settings.added(own, List.of(added)).stream()
         .sorted(Comparator.comparingInt(order::indexOf))
         .toList();
+  }
+
+  /** A tag of the file, if it has one. */
+  private static String written(Random random, OrgFile file) {
+    List<String> tags =
+        Stream.of(
+                file.document().allEntries().stream()
+                    .flatMap(entry -> entry.headline().tagNames(file.document().source()).stream()),
+                file.settings().tags().fileTags().stream(),
+                file.settings().tags().offered().stream().map(TagSettings.Offered::tag))
+            .flatMap(Function.identity())
+            .distinct()
+            .toList();
+    return tags.isEmpty()
+        ? TAGS[random.nextInt(TAGS.length)]
+        : tags.get(random.nextInt(tags.size()));
   }
 
   private static List<String> anyTags(Random random) {

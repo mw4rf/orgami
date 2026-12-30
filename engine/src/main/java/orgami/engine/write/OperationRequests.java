@@ -200,6 +200,26 @@ public final class OperationRequests {
   }
 
   /**
+   * Makes the request of an operation on a file that changes several of its entries. With {@code
+   * ids.ensure = "touched"} each of those gets an identifier too, unless the file has more entries
+   * without one by then.
+   *
+   * @param shown the file as displayed
+   * @throws IllegalArgumentException if the operation reaches an entry only
+   */
+  public WriteRequest onEntriesOf(Operation operation, Path file, Document shown) {
+    int missing = EnsureIds.missing(shown);
+    return onFile(
+        identifiers
+            .filter(_ -> preferences.ids().ensure() == IdPreferences.Ensure.TOUCHED && missing > 0)
+            .<Operation>map(ids ->
+                new WithIdentifiers(
+                    operation, WithIdentifiers.Scope.CHANGED_ENTRIES, ids.next(missing)))
+            .orElse(operation),
+        file);
+  }
+
+  /**
    * Makes the request of an operation that writes the first text of a file. The operation gets a
    * file without any text. The coordinator refuses if the file exists by then, or if its directory
    * does not. It never undoes the creation of a file.

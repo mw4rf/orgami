@@ -233,6 +233,9 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `tags-width-keycap-bare` | F04 | The same without the selector. |
 | `tags-width-text-selector` | F04 | A heart with the selector of the text form takes two columns. |
 | `tags-width-skin-tone` | F04 | A skin tone after a sign that has none is an emoji of its own. |
+| `tags-everywhere-remove` | F04 | `org-set-tags` without the tag on every entry that has it. |
+| `tags-everywhere-merge` | F04 | The new name is a tag already: an entry that has both keeps it once. |
+| `tags-everywhere-rename` | F04 | `org-set-tags` with another name on every entry that has the tag: inherited tags are not written, other lines stay as they are. |
 | `schedule-adapt-indentation` | F05 | Date given: format.adapt_indentation = true: the new line is indented. |
 | `schedule-add` | F05 | Date given: a planning line is created under the headline. |
 | `schedule-add-indented-line` | F05 | Date given: an indented planning line keeps its indentation. |

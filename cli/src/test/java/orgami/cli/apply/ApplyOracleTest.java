@@ -77,6 +77,15 @@ class ApplyOracleTest {
             both("priority-add-comment-tags", "set-priority", "@Walk", "--priority", "A"),
             both("tags-add-keeps-order", "set-tags", "@Walk", "--tags", "b:a"),
             both(
+                "tags-everywhere-merge",
+                "rename-tag",
+                "input.org",
+                "--tag",
+                "work",
+                "--to",
+                "home"),
+            both("tags-everywhere-remove", "remove-tag", "input.org", "--tag", "work"),
+            both(
                 "schedule-add-range",
                 "set-planning-date",
                 "@Walk",

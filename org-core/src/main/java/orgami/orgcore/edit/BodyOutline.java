@@ -37,6 +37,10 @@ public record BodyOutline(
     return new BodyOutline(properties, newDrawers, blocks, keywords, unbalanced);
   }
 
+  public BodyOutline withKeywords(List<Property> newKeywords) {
+    return new BodyOutline(properties, drawers, blocks, newKeywords, unbalanced);
+  }
+
   /** Describes the sizes only. */
   @Override
   public String toString() {
