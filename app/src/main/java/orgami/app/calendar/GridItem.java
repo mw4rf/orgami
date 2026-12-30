@@ -78,6 +78,27 @@ public final class GridItem {
     this.title = Objects.requireNonNull(title);
   }
 
+  private GridItem(Optional<EntryRow> row, String title, Tint tint, String time) {
+    this.rank = 0;
+    this.row = row.orElse(null);
+    this.reason = null;
+    this.tint = Objects.requireNonNull(tint);
+    this.time = Objects.requireNonNull(time);
+    this.description = time.isEmpty() ? title : title + ", " + time;
+    this.event = null;
+    this.day = null;
+    this.title = Objects.requireNonNull(title);
+  }
+
+  /**
+   * Makes what is drawn of entries that come from a list and are in the calendar for no date yet.
+   *
+   * @param row the entry if there is one only
+   */
+  static GridItem coming(Optional<EntryRow> row, String title, Tint tint, String time) {
+    return new GridItem(row, title, tint, time);
+  }
+
   /** The event of the calendar of the system that this is, and no entry. */
   public Optional<SystemEvent> event() {
     return Optional.ofNullable(event);

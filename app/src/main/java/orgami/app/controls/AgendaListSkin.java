@@ -55,6 +55,17 @@ import orgami.app.model.TypeAhead;
 final class AgendaListSkin extends SkinBase<AgendaListView> {
   private static final double MIN_THUMB = 32;
 
+  /** The pointer moves by so much before a press is a drag. */
+  private static final double DRAG_START = 4;
+
+  /**
+   * A press on a row, which may become a drag.
+   *
+   * @param alone whether the row was one of several selected ones: without a drag, it is the only
+   *     one once the button is released
+   */
+  private record Press(int index, EntryRow row, double x, double y, boolean alone) {}
+
   private final Pane viewport = new Pane();
   private final Rectangle clip = new Rectangle();
   private final ScrollBar scrollBar = new ScrollBar();
@@ -95,6 +106,12 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private Anchor anchor;
   private int bindings;
 
+  /** Null if no row is pressed that can be dragged. */
+  private Press press;
+
+  /** The rows that the pointer drags; empty if it drags none. */
+  private List<EntryRow> held = List.of();
+
   AgendaListSkin(AgendaListView view) {
     super(view);
     messages = view.messages();
@@ -122,6 +139,8 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     registerChangeListener(scrollBar.valueProperty(), _ -> view.requestLayout());
 
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
+    view.addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
+    view.addEventHandler(MouseEvent.MOUSE_RELEASED, this::released);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
     view.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
     view.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
@@ -129,6 +148,12 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     view.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     listChanged();
     statusChanged();
+  }
+
+  @Override
+  public void dispose() {
+    cancelDrag();
+    super.dispose();
   }
 
   // --- Drawing ---------------------------------------------------------------
@@ -243,7 +268,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       if (same) {
         lines.remove();
         switch (line) {
-          case EntryRowNode node -> node.place(index, (EntryRow) item, layout);
+          case EntryRowNode node -> {
+            node.place(index, (EntryRow) item, layout);
+            node.explain(obstacle(node.row()));
+          }
           case TitleLine node -> node.place(layout);
           case BodyLineNode node -> node.place(layout);
           case EventLine node -> node.place(layout);
@@ -261,6 +289,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     if (item instanceof EntryRow row) {
       EntryRowNode node = take(freeRows, () -> new EntryRowNode(messages));
       node.show(index, row, layout);
+      node.explain(obstacle(row));
       line = node;
     } else if (item instanceof ListItem.BodyLine text) {
       BodyLineNode node = take(freeBodies, BodyLineNode::new);
@@ -284,6 +313,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     // with those of the entry that it showed before.
     line.applyCss();
     return line;
+  }
+
+  private Optional<String> obstacle(EntryRow row) {
+    return getSkinnable().rowDrag().flatMap(drag -> drag.obstacle(row));
   }
 
   private <T extends ListLine> T take(Deque<T> free, Supplier<T> maker) {
@@ -476,6 +509,11 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private void pressed(MouseEvent event) {
     getSkinnable().requestFocus();
     menu.hide();
+    if (!held.isEmpty()) {
+      // Another button, while rows are dragged.
+      return;
+    }
+    cancelDrag();
     if (event.getButton() != MouseButton.PRIMARY) {
       return;
     }
@@ -492,8 +530,67 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     } else if (event.isShortcutDown()) {
       getSkinnable().select(selection.toggle(index));
     } else {
-      getSkinnable().select(Selection.only(index));
+      // Several selected rows are dragged by any of them.
+      boolean several =
+          getSkinnable().rowDrag().isPresent() && selection.size() > 1 && selection.contains(index);
+      if (!several) {
+        getSkinnable().select(Selection.only(index));
+      }
+      if (getSkinnable().rowDrag().isPresent()) {
+        press = new Press(index, node.row(), event.getSceneX(), event.getSceneY(), several);
+      }
     }
+  }
+
+  private void dragged(MouseEvent event) {
+    if (getSkinnable().rowDrag().isEmpty()) {
+      return;
+    }
+    RowDrag drag = getSkinnable().rowDrag().get();
+    if (press != null
+        && Math.hypot(event.getSceneX() - press.x(), event.getSceneY() - press.y()) >= DRAG_START) {
+      EntryRow row = press.row();
+      press = null;
+      Optional<String> obstacle = drag.obstacle(row);
+      if (obstacle.isPresent()) {
+        drag.refused(obstacle.get());
+      } else {
+        List<EntryRow> selected = getSkinnable().selectedRows();
+        // The list may have changed since the press.
+        held = selected.contains(row) ? selected : List.of(row);
+      }
+    }
+    if (!held.isEmpty()) {
+      drag.move(held, event.getSceneX(), event.getSceneY(), event.isAltDown());
+    }
+  }
+
+  private void released(MouseEvent event) {
+    if (event.getButton() != MouseButton.PRIMARY) {
+      return;
+    }
+    Press from = press;
+    press = null;
+    if (from != null
+        && from.alone()
+        && from.index() < list.size()
+        && list.items().get(from.index()) == from.row()) {
+      getSkinnable().select(Selection.only(from.index()));
+    }
+    if (!held.isEmpty()) {
+      List<EntryRow> rows = held;
+      held = List.of();
+      RowDrag drag = getSkinnable().rowDrag().orElseThrow();
+      drag.move(rows, event.getSceneX(), event.getSceneY(), event.isAltDown());
+      drag.drop(rows);
+    }
+  }
+
+  /** Forgets what is pressed, dragged or told of it. */
+  private void cancelDrag() {
+    press = null;
+    held = List.of();
+    getSkinnable().rowDrag().ifPresent(RowDrag::cancel);
   }
 
   private void clicked(MouseEvent event) {
@@ -641,6 +738,15 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   // --- Keyboard --------------------------------------------------------------
 
   private void keyPressed(KeyEvent event) {
+    boolean holds = !held.isEmpty();
+    if (event.getCode() == KeyCode.ESCAPE) {
+      cancelDrag();
+    }
+    if (holds) {
+      // The pointer holds rows, which stay selected.
+      event.consume();
+      return;
+    }
     boolean ends = event.isShortcutDown();
     boolean extend = event.isShiftDown();
     int lead = getSkinnable().getSelection().lead();

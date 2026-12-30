@@ -54,6 +54,15 @@ public final class SideColumn extends Region {
     getChildren().setAll(main, divider, column);
   }
 
+  /** Shows the column, or gives its room to what is beside it. */
+  public void setColumnShown(boolean shown) {
+    if (column.isVisible() != shown) {
+      column.setVisible(shown);
+      divider.setVisible(shown);
+      requestLayout();
+    }
+  }
+
   /** What the user moves to change the width of the column. */
   public Node divider() {
     return divider;
@@ -61,6 +70,10 @@ public final class SideColumn extends Region {
 
   @Override
   protected void layoutChildren() {
+    if (!column.isVisible()) {
+      main.resizeRelocate(0, 0, getWidth(), getHeight());
+      return;
+    }
     double most =
         wanted > 0 ? wanted : Math.clamp(getWidth() - MAIN_WANTED, INITIAL_MIN, INITIAL_MAX);
     double width = Math.clamp(getWidth() - MAIN_MIN, MIN, most);

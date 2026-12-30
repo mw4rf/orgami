@@ -19,6 +19,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.i18n.Messages;
+import orgami.app.write.TimeBlock;
 
 /**
  * Draws a {@link MonthGridView}: 42 cells that stay, each with as many chips as it has lines. The
@@ -100,6 +101,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   public void dispose() {
     press = null;
     gestures.cancel();
+    gestures.sendAway();
     gestures.setOnChanged(() -> {});
     super.dispose();
   }
@@ -201,6 +203,14 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private void gestureChanged() {
     explain();
     getSkinnable().requestLayout();
+  }
+
+  /** Has entries of a list follow the pointer. */
+  void bring(ComingEntries entries, double x, double y) {
+    dayAt(x, y)
+        .ifPresentOrElse(
+            day -> gestures.bring(entries, new TimeBlock(day, Optional.empty())),
+            gestures::sendAway);
   }
 
   /** What is moved stays on its line, over what is there on the other day. */

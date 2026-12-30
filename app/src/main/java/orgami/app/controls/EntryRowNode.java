@@ -65,6 +65,9 @@ final class EntryRowNode extends ListLine {
 
   private final Map<DateMark.Kind, DateLabel> dates = new EnumMap<>(DateMark.Kind.class);
 
+  /** Why the row cannot be dragged. Only a list whose rows can be dragged says it. */
+  private Tooltip obstacle;
+
   private EntryRow row;
   private RowLayout layout;
   private int index;
@@ -174,6 +177,24 @@ final class EntryRowNode extends ListLine {
             ? row.description() + ", " + messages.text("row.blocked")
             : row.description());
     requestLayout();
+  }
+
+  /** Says, or no longer says, why the row stays where it is. */
+  void explain(Optional<String> reason) {
+    if (obstacle != null) {
+      Tooltip.uninstall(this, obstacle);
+      obstacle = null;
+    }
+    reason
+        .map(text -> messages.text("row.not-dragged", text))
+        .ifPresent(text -> {
+          obstacle = new Tooltip(text);
+          obstacle.setWrapText(true);
+          obstacle.setMaxWidth(WIDEST_TOOLTIP);
+          Tooltip.install(this, obstacle);
+        });
+    setAccessibleText(
+        obstacle == null ? row.description() : row.description() + ". " + obstacle.getText());
   }
 
   private void show(Branch branch) {

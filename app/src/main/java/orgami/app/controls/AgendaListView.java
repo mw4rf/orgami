@@ -38,6 +38,9 @@ import orgami.engine.index.EntryInfo;
  * Shift they extend the selection; Command-A selects everything; Enter opens; letters go to the
  * next title that starts with them.
  *
+ * <p>With {@link #setRowDrag}, the selected rows can be dragged out of the list with the pointer;
+ * Escape gives them up.
+ *
  * <p>The heights of the lines come from the stylesheet: {@code -og-row-height}, {@code
  * -og-group-height}, {@code -og-block-height} and {@code -og-body-height}.
  */
@@ -77,6 +80,7 @@ public final class AgendaListView extends Control {
           this, "bodyHeight", "-og-body-height", view -> view.bodyHeight, 22);
   private String emptyText;
   private Branches branches;
+  private RowDrag rowDrag;
   private RowIntent.Handler handler = intent -> {};
   private EntryMatches matches = EntryMatches.SAME_FILES;
   private boolean moving;
@@ -235,6 +239,16 @@ public final class AgendaListView extends Control {
   /** Returns nothing for a list that is not a tree. */
   Optional<Branches> branches() {
     return Optional.ofNullable(branches);
+  }
+
+  /** Lets the user drag rows to something else, and has those that cannot be dragged say why. */
+  public void setRowDrag(RowDrag value) {
+    rowDrag = value;
+    requestLayout();
+  }
+
+  Optional<RowDrag> rowDrag() {
+    return Optional.ofNullable(rowDrag);
   }
 
   void emit(RowIntent intent) {

@@ -11,10 +11,13 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Point2D;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import orgami.app.calendar.CalendarChanges;
+import orgami.app.calendar.ComingEntries;
 import orgami.app.calendar.EntryColors;
 import orgami.app.calendar.GridCursor;
 import orgami.app.calendar.MonthGridModel;
@@ -39,7 +42,9 @@ import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.session.SessionState;
+import orgami.app.theme.Tint;
 import orgami.app.work.Background;
+import orgami.app.write.TimeBlock;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.When;
 import orgami.store.Log;
@@ -131,8 +136,56 @@ public final class CalendarPage {
     year.setOnOtherYear(this::leave);
   }
 
-  public Node node() {
+  public Region node() {
     return pane;
+  }
+
+  // --- Entries of a list -----------------------------------------------------
+
+  /**
+   * Shows where entries of a list would be if the user let go of them now: at a time of the hours,
+   * or on a day alone. The year and the list have no such place.
+   *
+   * @param rows at least one
+   * @param fine whether to take the finer steps
+   */
+  public void bring(List<EntryRow> rows, double sceneX, double sceneY, boolean fine) {
+    if (state == null) {
+      return;
+    }
+    ComingEntries entries =
+        new ComingEntries(
+            rows,
+            rows.size() == 1
+                ? EntryColors.of(state.preferences()).of(rows.getFirst().entry())
+                : Tint.NEUTRAL,
+            state.preferences().agenda().defaultEventMinutes());
+    if (inSight(grid)) {
+      Point2D at = grid.sceneToLocal(sceneX, sceneY);
+      grid.bring(entries, at.getX(), at.getY(), fine);
+    } else if (inSight(month)) {
+      Point2D at = month.sceneToLocal(sceneX, sceneY);
+      month.bring(entries, at.getX(), at.getY());
+    }
+  }
+
+  /** Returns the place where the entries of a list are now, and forgets them. */
+  public Optional<TimeBlock> takeIn() {
+    return inSight(grid)
+        ? grid.takeIn()
+        : inSight(month) ? month.takeIn() : Optional.<TimeBlock>empty();
+  }
+
+  /** Forgets the entries of a list, which are not over the calendar any more. */
+  public void sendAway() {
+    grid.sendAway();
+    month.sendAway();
+  }
+
+  /** Tells the user, in the calendar, why entries cannot come; an empty text tells no more. */
+  public void refuse(String why) {
+    grid.refuse(why);
+    month.refuse(why);
   }
 
   public TimeGridView grid() {
@@ -456,6 +509,7 @@ public final class CalendarPage {
     if (inSight(view)) {
       return;
     }
+    sendAway();
     focus |= pane.getChildren().stream().anyMatch(Node::isFocused);
     pane.getChildren().setAll(view);
   }

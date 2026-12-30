@@ -55,6 +55,7 @@ import orgami.app.calendar.layout.TimedOccurrence;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
@@ -255,6 +256,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private Press grip;
 
+  /** The entries of a list that the pointer brings; null if there are none. */
+  private ComingEntries coming;
+
   /** Where the pointer was pressed on an empty place, as long as it is held. */
   private Blank blank;
 
@@ -348,6 +352,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     release();
     gestures.cancel();
+    sendAway();
     gestures.setOnChanged(() -> {});
     super.dispose();
   }
@@ -762,7 +767,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
           if (ghost.slot().start().toLocalDate().equals(date)) {
             EntryChip chip = ghost(laneGhosts, inLanes++, lanes);
             chip.show(ghost.shown(), ghost.place(), false, false);
-            double y = laneTop(ghost.place()) + 2 + lineOf(ghost) * laneHeight;
+            // Without any lane, it is over the heading of the day.
+            double lowest = top - 1 - headingHeight - laneHeight;
+            double y = Math.min(lowest, laneTop(ghost.place()) + 2 + lineOf(ghost) * laneHeight);
             place(chip, ghost, x, y, chipWidth, laneHeight - 2, styled);
           }
           continue;
@@ -1549,8 +1556,58 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     followPointer();
   }
 
+  /** Has entries of a list follow the pointer. */
+  void bring(ComingEntries entries, double x, double y, boolean finer) {
+    coming = entries;
+    pointerX = x;
+    pointerY = y;
+    fine = finer;
+    followPointer();
+  }
+
+  void sendAway() {
+    if (coming != null) {
+      coming = null;
+      fine = false;
+      scrollIf(false);
+    }
+    gestures.sendAway();
+  }
+
+  /**
+   * Shows the entries of a list where the pointer is: at a time in the hours, on the day alone
+   * above them, where a lane that is empty takes no room.
+   */
+  private void placeComing() {
+    if (arrangements.isEmpty()) {
+      return;
+    }
+    boolean inside =
+        pointerX >= gutter && pointerX < geometry.right() && pointerY >= 0 && pointerY < height;
+    boolean inHours = inside && pointerY >= top;
+    if (inside) {
+      LocalDate day = model.days().get(geometry.dayAt(pointerX)).date();
+      gestures.bring(
+          coming,
+          new TimeBlock(
+              day,
+              inHours
+                  ? Slot.at(day, minuteAt(pointerY), fine ? Slot.FINE_STEP : Slot.STEP)
+                      .when()
+                      .start()
+                  : Optional.empty()));
+    } else {
+      gestures.sendAway();
+    }
+    scrollIf(inHours && scrollPace() != 0);
+  }
+
   /** Puts what the pointer holds where the pointer is now, also after the grid has scrolled. */
   private void followPointer() {
+    if (coming != null) {
+      placeComing();
+      return;
+    }
     if (reach != null) {
       return;
     }

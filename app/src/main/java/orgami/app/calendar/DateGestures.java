@@ -14,6 +14,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
 import orgami.app.platform.SystemEvent;
+import orgami.app.write.TimeBlock;
 import orgami.engine.index.EntryInfo;
 
 /**
@@ -115,6 +116,9 @@ final class DateGestures {
     }
   }
 
+  /** What comes from a list, over a place of the calendar. */
+  private record Coming(TimeBlock block, Ghost ghost) {}
+
   private final Messages messages;
 
   /** Draws again what depends on this. */
@@ -124,6 +128,7 @@ final class DateGestures {
   private TimeGridModel model = TimeGridModel.EMPTY;
   private DateWords words;
   private Hold hold;
+  private Optional<Coming> coming = Optional.empty();
   private final List<Writing> writings = new ArrayList<>();
   private final ReadOnlyObjectWrapper<Notice> notice =
       new ReadOnlyObjectWrapper<>(this, "notice", Notice.NONE);
@@ -157,7 +162,8 @@ final class DateGestures {
     notice.set(new Notice(text, false));
   }
 
-  private void refuse(String text) {
+  /** Tells why something is not possible. */
+  void refuse(String text) {
     notice.set(new Notice(text, true));
   }
 
@@ -395,6 +401,34 @@ final class DateGestures {
             });
   }
 
+  // --- From a list ---------------------------------------------------------------
+
+  /** Shows where entries of a list would be if the user let go of them now. */
+  void bring(ComingEntries entries, TimeBlock block) {
+    if (coming.filter(shown -> shown.block().equals(block)).isPresent()) {
+      return;
+    }
+    clearNotice();
+    GridItem item = entries.item(block, messages, words);
+    Place place = block.start().isPresent() ? Place.HOURS : Place.ALL_DAY;
+    coming =
+        Optional.of(new Coming(block, new Ghost(item, item, place, entries.slot(block), false)));
+    changed.run();
+  }
+
+  /** Nothing comes from a list any more, or it is over no place of the calendar. */
+  void sendAway() {
+    if (coming.isPresent()) {
+      coming = Optional.empty();
+      changed.run();
+    }
+  }
+
+  /** Returns where the entries of a list are now. */
+  Optional<TimeBlock> comingTo() {
+    return coming.map(Coming::block);
+  }
+
   // --- Drawing -----------------------------------------------------------------
 
   /** Whether an item is drawn elsewhere too. */
@@ -410,14 +444,16 @@ final class DateGestures {
   }
 
   List<Ghost> ghosts() {
-    return away()
-        .map(move ->
-            new Ghost(
-                move.item,
-                move.item.at(time(move)),
-                move.place,
-                move.to,
-                hold == null || hold.move != move))
+    return Stream.concat(
+            away()
+                .map(move ->
+                    new Ghost(
+                        move.item,
+                        move.item.at(time(move)),
+                        move.place,
+                        move.to,
+                        hold == null || hold.move != move)),
+            coming.stream().map(Coming::ghost))
         .toList();
   }
 
@@ -455,6 +491,9 @@ final class DateGestures {
       TimeGridModel value, EntryMatches matches, Optional<GridItem> selected) {
     model = value;
     words = new DateWords(messages, value.today());
+    coming =
+        coming.filter(
+            from -> value.days().stream().anyMatch(day -> day.date().equals(from.block().day())));
     if (hold != null && !find(hold.move, matches.now(hold.move.item.row().entry()))) {
       hold = null;
       refuse(messages.text("calendar.move.changed"));

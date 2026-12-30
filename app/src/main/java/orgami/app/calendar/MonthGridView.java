@@ -22,6 +22,7 @@ import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
+import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.OrgDate;
 
@@ -201,6 +202,38 @@ public final class MonthGridView extends Control {
   /** Lets the user move entries to other days; before that, nothing can be dragged. */
   public void setDateChanges(CalendarChanges changes) {
     gestures.setChanges(changes);
+  }
+
+  /**
+   * Shows where entries of a list would be if the user let go of them now.
+   *
+   * @param x in this view, as {@code y}; outside of the days, they are nowhere
+   */
+  public void bring(ComingEntries entries, double x, double y) {
+    if (getSkin() instanceof MonthGridSkin skin) {
+      skin.bring(entries, x, y);
+    }
+  }
+
+  /** Returns the place where the entries of a list are now, and forgets them. */
+  public Optional<TimeBlock> takeIn() {
+    Optional<TimeBlock> place = gestures.comingTo();
+    sendAway();
+    return place;
+  }
+
+  /** Forgets the entries of a list: they are not over this calendar any more. */
+  public void sendAway() {
+    gestures.sendAway();
+  }
+
+  /** Tells the user, in the calendar, why something is not possible; nothing if it is empty. */
+  public void refuse(String why) {
+    if (why.isEmpty()) {
+      gestures.clearNotice();
+    } else {
+      gestures.refuse(why);
+    }
   }
 
   DateGestures gestures() {
