@@ -87,6 +87,34 @@ class JournalFormatTest {
     }
   }
 
+  /** Old journals have these numbers. */
+  @Test
+  void eachKindOfRelocationKeepsItsNumber() {
+    assertEquals(
+        List.of("0 FILE", "1 FOLDER", "2 NEW_FOLDER", "3 REMOVED_FOLDER"),
+        Arrays.stream(JournalRecord.What.values())
+            .map(what -> {
+              Path to = Path.of("/org/b.org").toAbsolutePath();
+              byte[] record =
+                  JournalFormat.encode(
+                      new Begin(
+                          BEGIN.transaction(),
+                          TIME,
+                          "move-file",
+                          BEGIN.file(),
+                          BEGIN.before(),
+                          BEGIN.before(),
+                          List.of(),
+                          false,
+                          Optional.empty(),
+                          Optional.of(new JournalRecord.Relocation(what, to))));
+              // Before the length of the path, which comes last.
+              int length = to.toString().getBytes(StandardCharsets.UTF_8).length;
+              return record[record.length - length - 5] + " " + what;
+            })
+            .toList());
+  }
+
   @Test
   void relocationsAreReadAsWritten() {
     List<JournalRecord> records = new ArrayList<>();

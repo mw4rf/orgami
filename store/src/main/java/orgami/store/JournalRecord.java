@@ -114,7 +114,10 @@ sealed interface JournalRecord {
    */
   record Relocation(What what, Path to) {}
 
-  /** What a relocation is about. */
+  /**
+   * What a relocation is about. The journal keeps the number of the constant: a new one goes last,
+   * and none is ever moved or removed.
+   */
   enum What {
     FILE,
     FOLDER,
