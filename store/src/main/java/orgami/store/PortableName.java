@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -75,6 +76,14 @@ public final class PortableName {
     return name.getBytes(StandardCharsets.UTF_8).length > LONGEST
         ? Optional.of(new Problem(Reason.TOO_LONG, ""))
         : Optional.empty();
+  }
+
+  /**
+   * Tells whether two paths are of one directory, with names that some file system takes for the
+   * same: they differ at most by the letter case, or by how an accent is written.
+   */
+  public static boolean alike(Path one, Path other) {
+    return FileNames.alike(one, other);
   }
 
   /**

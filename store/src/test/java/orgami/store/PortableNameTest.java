@@ -2,7 +2,9 @@ package orgami.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,15 @@ class PortableNameTest {
   void aReservedWordGetsTheSameEndEachTime(String name, String expected) {
     assertEquals(expected, PortableName.withoutDevice(name));
     assertEquals(Optional.empty(), PortableName.problem(expected));
+  }
+
+  @Test
+  void namesThatOnlyCaseOrAccentsTellApartAreAlike() {
+    Path folder = Path.of("some");
+    assertTrue(PortableName.alike(folder.resolve("Ash.org"), folder.resolve("ash.org")));
+    assertTrue(PortableName.alike(folder.resolve("\u00e9"), folder.resolve("e\u0301")));
+    assertFalse(PortableName.alike(folder.resolve("ash.org"), folder.resolve("elm.org")));
+    assertFalse(PortableName.alike(folder.resolve("a"), Path.of("other", "a")));
   }
 
   @Test
