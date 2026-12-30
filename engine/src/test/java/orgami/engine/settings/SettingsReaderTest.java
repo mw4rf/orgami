@@ -23,6 +23,7 @@ import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TagPreferences.Group;
 import orgami.engine.preferences.TodoPreferences.Keyword;
+import orgami.engine.settings.TagSettings.Family;
 import orgami.engine.settings.TagSettings.Offered;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
@@ -177,6 +178,35 @@ class SettingsReaderTest {
         read(PREFERENCES, "#+STARTUP: noptag\n#+TAGS: x\n").settings().tags().offered().stream()
             .map(Offered::tag)
             .toList());
+  }
+
+  /** Oracle {@code groups/odd.org}, but for the group over two lines. */
+  @Test
+  void aGroupMayHaveATagOfItsOwn() {
+    String preferences =
+        "[[tags.group]]\nparent = \"p\"\ntags = [\"q\"]\n[[tags.group]]\ntags = [\"r\", \"s\"]\n";
+    TagSettings tags =
+        read(
+                preferences,
+                "#+TAGS: { g(k) : y {re.+} z(l) } [ out : [ in : x ] v ] [ no : end\n"
+                    + "#+TAGS: two ] [ a b : c ] [ : d ] { e f } [ o : ]\n")
+            .settings()
+            .tags();
+
+    assertEquals(
+        List.of(
+            new Family("p", List.of("q")),
+            new Family("g", List.of("y", "z")),
+            new Family("in", List.of("x")),
+            new Family("no", List.of("end", "two")),
+            new Family("b", List.of("c")),
+            new Family("o", List.of())),
+        tags.families());
+    assertEquals(
+        List.of(new Group(true, List.of("p", "q")), new Group(true, List.of("r", "s"))),
+        tags.groups().subList(0, 2));
+    // The parent is one of the tags of an exclusive group.
+    assertEquals(List.of("g"), tags.added(List.of("y"), List.of("g")));
   }
 
   @Test

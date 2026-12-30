@@ -53,9 +53,10 @@ class DiagnosticsTest {
             "PLANNING_IN_BODY 50:0-27",
             "DIARY_EXPRESSION 51:0-21"),
         found.stream().map(DiagnosticsTest::place).toList());
-    // A habit has a test of its own.
+    // These have tests of their own.
     assertEquals(
-        EnumSet.complementOf(EnumSet.of(Kind.UNREADABLE_HABIT)),
+        EnumSet.complementOf(
+            EnumSet.of(Kind.UNREADABLE_HABIT, Kind.TAG_EXPRESSION, Kind.GROUP_CONTAINS_ITSELF)),
         found.stream().map(Diagnostic::kind).collect(Collectors.toSet()));
   }
 
@@ -213,6 +214,24 @@ class DiagnosticsTest {
 
     assertEquals(
         line == null ? List.of() : List.of(line), lines(found("", text), Kind.UNREADABLE_HABIT));
+  }
+
+  @Test
+  void groupsOfTagsThatEmacsReadsOtherwise() {
+    assertEquals(
+        List.of("TAG_EXPRESSION 1:14-19", "TAG_EXPRESSION 2:8-16"),
+        found("", "#+TAGS: [ g : {p.+} ]\n#+TAGS: {q_.}(k) x\n").stream()
+            .map(DiagnosticsTest::place)
+            .toList());
+    // One of the two groups is in the preferences.
+    assertEquals(
+        List.of("GROUP_CONTAINS_ITSELF 2:10-14", "GROUP_CONTAINS_ITSELF 3:10-11"),
+        found(
+                "[[tags.group]]\nparent = \"b\"\ntags = [\"a\"]\n",
+                "#+TAGS: [ x : a ]\n#+TAGS: { a(k) : b }\n#+TAGS: [ c\n#+TAGS: : c ]\n")
+            .stream()
+            .map(DiagnosticsTest::place)
+            .toList());
   }
 
   private static List<Diagnostic> found(String preferences, String text) {

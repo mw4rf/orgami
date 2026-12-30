@@ -1,0 +1,41 @@
+# Written by ./og oracle --update. Do not edit.
+source: signs.org
+group: signs.org ("signs" "#hash" "per%cent" "@at" "under_score" "été")
+group: signs.org ("@place" "@home" "@shop")
+group: signs.org ("#mark" "point")
+
+tag: #hash
+finds: signs.org:5
+
+tag: #mark
+finds: signs.org:13
+
+tag: @at
+finds: signs.org:7
+
+tag: @home
+finds: signs.org:12
+
+tag: @place
+finds: signs.org:11 signs.org:12
+
+tag: @shop
+finds:
+
+tag: per%cent
+finds: signs.org:6
+
+tag: point
+finds: signs.org:14
+
+tag: signs
+finds: signs.org:6 signs.org:7 signs.org:8 signs.org:9 signs.org:10
+
+tag: under_score
+finds: signs.org:8
+
+tag: ÉTÉ
+finds: signs.org:10
+
+tag: été
+finds: signs.org:9

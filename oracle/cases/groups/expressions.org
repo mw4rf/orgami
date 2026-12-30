@@ -1,0 +1,8 @@
+#+TAGS: [ projects : {P@.+} garden ] [ only : {q_[0-9]+}(q) ]
+
+* Group itself                                                     :projects:
+* Matches the expression                                              :P@one:
+* Plain member                                                       :garden:
+* Group with an expression only                                        :only:
+* Matches the other one                                                 :q_7:
+* Matches neither                                                       :q_x:

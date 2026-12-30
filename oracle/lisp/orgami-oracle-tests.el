@@ -72,6 +72,7 @@ type = \"sequence\"
 active = [\"TODO\"]
 done = [\"DONE\"]
 [tags]
+group_search = true
 inherit = true
 exclude_from_inheritance = []
 column = -77

@@ -16,18 +16,21 @@ import orgami.engine.preferences.TagPreferences.Group;
  * @param offered the tags to choose from: those of the preferences, then those of the {@code
  *     #+TAGS:} lines of the file, each once; a key of the file replaces that of the preferences
  * @param groups the tags that belong together, those of the preferences first
+ * @param families the groups that have a tag of their own, those of the preferences first
  */
 public record TagSettings(
     List<String> fileTags,
     boolean inherit,
     Set<String> excludedFromInheritance,
     List<Offered> offered,
-    List<Group> groups) {
+    List<Group> groups,
+    List<Family> families) {
   public TagSettings {
     fileTags = List.copyOf(fileTags);
     excludedFromInheritance = Set.copyOf(excludedFromInheritance);
     offered = List.copyOf(offered);
     groups = List.copyOf(groups);
+    families = List.copyOf(families);
   }
 
   /**
@@ -61,6 +64,22 @@ public record TagSettings(
     @Override
     public String toString() {
       return "Offered[length=" + tag.length() + "]";
+    }
+  }
+
+  /**
+   * A tag that stands for others, as {@code [ parent : a b ]} says. The same parent may have
+   * several families, and one of the tags may be the parent of another.
+   */
+  public record Family(String parent, List<String> tags) {
+    public Family {
+      tags = List.copyOf(tags);
+    }
+
+    /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Family[tags=" + tags.size() + "]";
     }
   }
 

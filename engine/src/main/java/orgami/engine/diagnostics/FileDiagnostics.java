@@ -59,6 +59,9 @@ public final class FileDiagnostics {
     found.addAll(dayNames(outline, preferences));
     found.addAll(diaryExpressions(outline, preferences));
     found.addAll(unreadableHabits(outline));
+    for (Span expression : new TagLineWords(file).expressions()) {
+      found.add(Diagnostic.at(Kind.TAG_EXPRESSION, file, expression));
+    }
     return Collections.unmodifiableList(found);
   }
 

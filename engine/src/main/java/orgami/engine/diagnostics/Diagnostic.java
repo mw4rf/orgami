@@ -82,7 +82,20 @@ public record Diagnostic(Kind kind, Path file, Span span, TextPosition start, Te
      * scheduled date with a repeater of one day at least, or its limit is not longer than its
      * repeater (oracle {@code agenda/habits-refused.org.habits}). It is listed as any other entry.
      */
-    UNREADABLE_HABIT("unreadable-habit");
+    UNREADABLE_HABIT("unreadable-habit"),
+
+    /**
+     * A regular expression among the tags of a group, {@code [ group : {p_.+} ]}. A search for the
+     * group finds the tags that it matches in Emacs, and not here (oracle {@code
+     * groups/expressions.org}).
+     */
+    TAG_EXPRESSION("tag-expression"),
+
+    /**
+     * The tag of a group that contains itself, directly or through other groups. It stands for
+     * itself alone; in Emacs it finds all of them (oracle {@code groups/itself.org}).
+     */
+    GROUP_CONTAINS_ITSELF("group-contains-itself");
 
     private final String name;
 

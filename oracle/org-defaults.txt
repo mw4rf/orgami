@@ -8,6 +8,7 @@ org-enforce-todo-dependencies nil
 org-enforce-todo-checkbox-dependencies nil
 org-tag-alist nil
 org-tag-persistent-alist nil
+org-group-tags t
 org-use-tag-inheritance t
 org-tags-exclude-from-inheritance nil
 org-tags-column -77

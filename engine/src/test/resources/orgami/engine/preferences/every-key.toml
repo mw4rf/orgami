@@ -37,8 +37,10 @@ persistent = ["été", "@home"]
 inherit = false
 exclude_from_inheritance = ["été"]
 column = 0
+group_search = false
 
 [[tags.group]]
+parent = "weather"
 exclusive = false
 tags = ["sun", "shade"]
 

@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -284,6 +285,13 @@ class SafetyStatesTest {
     Snapshots.save("notices-demo" + suffix(language), scene);
   }
 
+  /** What is about the lines of a file that belong to no entry. */
+  private static final Set<Findings.Kind> ABOVE_THE_ENTRIES =
+      EnumSet.of(
+          Findings.Kind.SETUP_FILE_IGNORED,
+          Findings.Kind.TAG_EXPRESSION,
+          Findings.Kind.GROUP_CONTAINS_ITSELF);
+
   /** Every kind of notice, and those that are not of the engine. */
   private void openWithEverything() throws Exception {
     files.write(
@@ -291,6 +299,8 @@ class SafetyStatesTest {
         """
         #+SETUPFILE: other.setup
         #+TAGS: known
+        #+TAGS: [ trees : {oak.*} ]
+        #+TAGS: [ round : square ] [ square : round ]
         * Top
         ** REVIEW one :strange:
         ** REVIEW two
@@ -350,7 +360,7 @@ class SafetyStatesTest {
                 offset.isPresent()
                     ? OutlinePage.title(state(), path)
                     : path.getFileName().toString());
-            if (offset.isPresent() && group.kind() != Findings.Kind.SETUP_FILE_IGNORED) {
+            if (offset.isPresent() && !ABOVE_THE_ENTRIES.contains(group.kind())) {
               HeadlessFx.waitUntil(
                   finding.toString(),
                   () ->

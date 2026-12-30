@@ -104,6 +104,7 @@ class OrgDefaultsTest {
     org.put("org-tag-persistent-alist", list(tags.persistent()));
     org.put("org-use-tag-inheritance", flag(tags.inherit()));
     org.put("org-tags-exclude-from-inheritance", list(tags.excludeFromInheritance()));
+    org.put("org-group-tags", flag(tags.groupSearch()));
     org.put("org-tags-column", (long) tags.column());
 
     org.put("org-priority-highest", (long) preferences.priorities().highest().value());

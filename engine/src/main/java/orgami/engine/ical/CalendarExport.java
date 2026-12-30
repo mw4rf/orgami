@@ -15,6 +15,7 @@ import orgami.engine.query.ParsedQuery;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
+import orgami.engine.query.TagGroups;
 
 /**
  * The entries that the query {@code ical.include} matches, as the text of a calendar (RFC 5545).
@@ -120,7 +121,8 @@ public sealed interface CalendarExport {
       case ParsedQuery.Valid(var query) -> {
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, clock.getZone());
-        QueryMatcher matcher = new QueryMatcher(query, preferences, today);
+        QueryMatcher matcher =
+            new QueryMatcher(query, preferences, TagGroups.of(files, preferences), today);
         EntryIdentities identities = new EntryIdentities(files, roots);
         EntryEvents dates = new EntryEvents(preferences.agenda(), today);
         List<EntryEvents.Event> events = new ArrayList<>();

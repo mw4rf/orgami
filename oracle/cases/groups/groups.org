@@ -1,0 +1,31 @@
+#+TITLE: Groups of tags
+#+TAGS: { work : lab(l) office(o) } [ plants(p) : tree herb ]
+#+TAGS: alone
+#+TAGS: [ tree : oak pine ] [ herb : sage oak ]
+#+TAGS: [ Letters : Upper lower ]
+#+TAGS: { left right }
+#+TAGS: [ empty : ]
+
+* Group itself                                                         :work:
+* First member                                                          :lab:
+* Second member                                                      :office:
+* Both members                                                   :lab:office:
+** Inherits both
+* Outer group                                                        :plants:
+* Inner group                                                          :tree:
+* Member of the inner group                                            :pine:
+* Member of two inner groups                                            :oak:
+** Inherits it                                                          :sage:
+* Member of the other inner group                                      :sage:
+* Offered alone                                                       :alone:
+* No tag
+* Group in other letters                                              :WORK:
+* Member in other letters                                              :Lab:
+* Letters                                                          :letters:
+* Upper                                                              :UPPER:
+* A word with a member in it                                         :label:
+* A member with a sign after it                                      :lab#1:
+* A member with another sign after it                                :lab@1:
+* Empty group                                                        :empty:
+* One of a plain group                                                :left:
+* A name with a sign between letters                                  :lab%1:

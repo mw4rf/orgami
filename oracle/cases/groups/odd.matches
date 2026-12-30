@@ -1,0 +1,55 @@
+# Written by ./og oracle --update. Do not edit.
+source: odd.org
+group: odd.org ("inside" "within")
+group: odd.org ("name" "member")
+group: odd.org ("nameless")
+group: odd.org ("twice" "one")
+group: odd.org ("twice" "two")
+
+tag: after
+finds: odd.org:12
+
+tag: before
+finds: odd.org:9
+
+tag: colon
+finds: odd.org:20
+
+tag: inside
+finds: odd.org:10 odd.org:11
+
+tag: joined
+finds: odd.org:21
+
+tag: long
+finds: odd.org:13
+
+tag: member
+finds: odd.org:15
+
+tag: name
+finds: odd.org:14 odd.org:15
+
+tag: nameless
+finds: odd.org:16
+
+tag: one
+finds: odd.org:18
+
+tag: open
+finds: odd.org:22
+
+tag: outside
+finds: odd.org:8
+
+tag: twice
+finds: odd.org:17 odd.org:18 odd.org:19
+
+tag: two
+finds: odd.org:19
+
+tag: unclosed
+finds: odd.org:23
+
+tag: within
+finds: odd.org:11

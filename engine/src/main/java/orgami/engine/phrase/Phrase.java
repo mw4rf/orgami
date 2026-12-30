@@ -140,6 +140,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     NO_PLACE_FOR_FILE_ID(
         "with notes.file_id = true, the template needs a line above its first heading"),
     SELECTION_KEY_TAKEN("already the selection key of {0}"),
+    GROUP_CONTAINS_ITSELF("the group {0} contains itself, so its tags are taken one by one"),
     PRIORITIES_MIXED("highest, lowest and default must be all letters or all numbers"),
     PRIORITY_NOT_BEFORE("{0} does not come before the lowest, {1}"),
     PRIORITY_NOT_BETWEEN("{0} is not between {1} and {2}"),

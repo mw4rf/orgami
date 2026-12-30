@@ -68,7 +68,7 @@ public final class SampleWords {
           words.addAll(sequence.done());
         });
     words.addAll(preferences.tags().persistent());
-    preferences.tags().groups().forEach(group -> words.addAll(group.tags()));
+    preferences.tags().groups().forEach(group -> words.addAll(group.all()));
     for (TypedProperty property : preferences.properties()) {
       words.add(property.key());
       words.add(property.label());

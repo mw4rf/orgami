@@ -25,6 +25,7 @@ import orgami.engine.query.Query;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
+import orgami.engine.query.TagGroups;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
@@ -174,6 +175,7 @@ public final class ReminderPlanner {
     private final List<FileOutline> files;
     private final LocalDateTime from;
     private final LocalDateTime to;
+    private final TagGroups tags;
     private final Map<Days, List<Dated>> dates = new HashMap<>();
     private final Map<Key, Cause> found = new LinkedHashMap<>();
 
@@ -181,6 +183,7 @@ public final class ReminderPlanner {
       this.files = files;
       this.from = from;
       this.to = to;
+      this.tags = TagGroups.of(files, preferences);
     }
 
     private List<Reminder> reminders() {
@@ -213,7 +216,7 @@ public final class ReminderPlanner {
       }
       QueryMatcher matcher =
           matchers.computeIfAbsent(
-              due.toLocalDate(), today -> new QueryMatcher(rule.query(), preferences, today));
+              due.toLocalDate(), today -> new QueryMatcher(rule.query(), preferences, tags, today));
       if (matcher.test(date.entry())) {
         found.putIfAbsent(new Key(date, due), new Cause(rule.index(), lead));
       }

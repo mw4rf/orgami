@@ -132,7 +132,10 @@ class PreferencesReaderTest {
                 false,
                 List.of("été"),
                 0,
-                List.of(new TagPreferences.Group(false, List.of("sun", "shade"))),
+                List.of(
+                    new TagPreferences.Group(
+                        false, Optional.of("weather"), List.of("sun", "shade"))),
+                false,
                 Map.of("@home", "h"),
                 Map.of("été", "gold")),
             new PriorityPreferences(new Priority(1), new Priority(64), new Priority(10)),

@@ -51,6 +51,8 @@ public record Findings(List<Group> groups) {
     DAY_NAME_MISMATCH,
     DIARY_EXPRESSION,
     UNREADABLE_HABIT,
+    TAG_EXPRESSION,
+    GROUP_CONTAINS_ITSELF,
     SETUP_FILE_IGNORED,
     /** Nothing is wrong: they are listed, last, and not counted. */
     UNUSED_PREFERENCES;
@@ -68,6 +70,8 @@ public record Findings(List<Group> groups) {
         case DAY_NAME_MISMATCH -> DAY_NAME_MISMATCH;
         case DIARY_EXPRESSION -> DIARY_EXPRESSION;
         case UNREADABLE_HABIT -> UNREADABLE_HABIT;
+        case TAG_EXPRESSION -> TAG_EXPRESSION;
+        case GROUP_CONTAINS_ITSELF -> GROUP_CONTAINS_ITSELF;
       };
     }
 

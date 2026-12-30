@@ -263,7 +263,8 @@ enum Panes {
             Field.words("tags.persistent", defaults.persistent()).withHint(),
             Field.flag("tags.inherit", defaults.inherit()),
             Field.words("tags.exclude_from_inheritance", defaults.excludeFromInheritance()),
-            Field.whole("tags.column", defaults.column()).withHint()),
+            Field.whole("tags.column", defaults.column()).withHint(),
+            Field.flag("tags.group_search", defaults.groupSearch()).withHint()),
         new ItemList(
             context,
             new ItemList.Kind(
@@ -277,6 +278,7 @@ enum Panes {
                             context,
                             path,
                             Field.words("group.tags", List.of()).asRequired(),
+                            Field.text("group.parent", "").withHint(),
                             Field.flag("group.exclusive", true))))),
         new NameList(
             context.messages(),
@@ -284,7 +286,12 @@ enum Panes {
             () -> {
               Set<String> all = new LinkedHashSet<>();
               store.value(tags.key("persistent")).ifPresent(list -> all.addAll(texts(list)));
-              store.items(tags.key("group")).forEach(item -> all.addAll(texts(item.get("tags"))));
+              for (Map<?, ?> item : store.items(tags.key("group"))) {
+                if (item.get("parent") instanceof String parent) {
+                  all.add(parent);
+                }
+                all.addAll(texts(item.get("tags")));
+              }
               for (String key : List.of("key", "color")) {
                 if (store.value(tags.key(key)).orElse(null) instanceof Map<?, ?> table) {
                   table.keySet().forEach(tag -> all.add(tag.toString()));

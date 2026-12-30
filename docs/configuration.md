@@ -73,6 +73,8 @@ Not** adds and removes `ORDERED`.
 | `tags.inherit` | true or false, `true` | Entries also have the tags of those above them |
 | `tags.exclude_from_inheritance` | list of tags, `[]` | Tags that are never inherited |
 | `tags.column` | whole number, `-77` | Where tags are written on the line. Negative: they end at that column. `0`: one space after the title |
+| `tags.group_search` | true or false, `true` | A search for the parent of a group also finds the tags of the group. `false`: it finds the parent alone |
+| `tags.group[].parent` | a tag; none | The tag that stands for the others, as `where` in Org's `{ where : a b }`. It may be one of the tags of another group. A group that contains itself is reported, and its tags are taken one by one |
 | `tags.group[].tags` | list of tags, required | Tags that go together. They are offered too |
 | `tags.group[].exclusive` | true or false, `true` | An entry has at most one of them: adding one takes the others off |
 | `tags.key.<TAG>` | one character, none | The letter that adds or removes this tag while a list of tags is open: in the inspector, for several entries, and in the menu of a row. The letters of a `#+TAGS:` line, as in `work(w)`, replace these in their file |
@@ -254,7 +256,7 @@ with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value
 | `done` | Finished tasks |
 | `project`, `stuck` | A [project](#projects-projects), and a project without a next action |
 | `blocked` | An open task that has to wait, if `todo.enforce_dependencies` or `todo.enforce_checkbox_dependencies` is on |
-| `tag:garden` | A tag, inherited ones included |
+| `tag:garden` | A tag, inherited ones included. If the tag is the parent of a group, in the preferences or in a `#+TAGS:` line of a file that is listed, the tags of the group too, at any depth and whatever their letter case (`tags.group_search`) |
 | `cat:Home` | A category |
 | `prio:A`, `prio:>=B` | A priority |
 | `level:2`, `level:<3`, `level:>=2` | The level of a heading, `1` for those that are under no other. In a file with `#+STARTUP: odd`, they count 1, 2, 3 as in Org |
@@ -452,6 +454,7 @@ and orgami write the same change in two different ways.
 | `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`. The keys of tags have no equivalent in this version |
 | `org-use-tag-inheritance` | `tags.inherit` |
 | `org-tags-exclude-from-inheritance` | `tags.exclude_from_inheritance` |
+| `org-group-tags` | `tags.group_search` |
 | `org-tags-column` | `tags.column` |
 | `org-priority-highest`, `org-priority-lowest`, `org-priority-default` | `priorities.highest`, `priorities.lowest`, `priorities.default` |
 | `org-log-done` | `log.done` |

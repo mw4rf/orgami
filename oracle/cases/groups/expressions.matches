@@ -1,0 +1,28 @@
+# Written by ./og oracle --update. Do not edit.
+source: expressions.org
+group: expressions.org ("projects" "{P@.+}" "garden")
+group: expressions.org ("only" "{q_[0-9]+}")
+
+tag: P@one
+finds: expressions.org:4
+
+tag: garden
+finds: expressions.org:5
+
+tag: only
+finds: expressions.org:6 expressions.org:7
+
+tag: projects
+finds: expressions.org:3 expressions.org:4 expressions.org:5
+
+tag: q_7
+finds: expressions.org:7
+
+tag: q_x
+finds: expressions.org:8
+
+tag: {P@.+}
+finds: expressions.org:4
+
+tag: {q_[0-9]+}
+finds: expressions.org:7

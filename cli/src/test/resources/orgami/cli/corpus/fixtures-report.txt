@@ -149,12 +149,14 @@ Diagnostics
   day-name-mismatch                                        7
   diary-expression                                         0
   duplicate-id                                             0
+  group-contains-itself                                    0
   invalid-property                                         0
   planning-in-body                                         4
   planning-letter-case                                     0
   priority-letter-case                                     0
   probable-keyword                                         72
   setup-file-ignored                                       0
+  tag-expression                                           0
   unknown-tag                                              0
   unreadable-habit                                         0
 Agenda

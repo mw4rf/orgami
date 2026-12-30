@@ -20,6 +20,7 @@
                                             "todo.enforce_checkbox_dependencies")
     (org-tag-alist)
     (org-tag-persistent-alist)
+    (org-group-tags orgami-oracle--boolean "tags.group_search")
     (org-use-tag-inheritance orgami-oracle--boolean "tags.inherit")
     (org-tags-exclude-from-inheritance orgami-oracle--string-list "tags.exclude_from_inheritance")
     (org-tags-column orgami-oracle--integer "tags.column")

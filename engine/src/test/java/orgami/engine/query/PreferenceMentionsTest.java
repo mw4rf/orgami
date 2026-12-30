@@ -17,6 +17,7 @@ class PreferenceMentionsTest {
           [[tags.group]]
           tags = ["home", "away"]
           [[tags.group]]
+          parent = "place"
           tags = ["work", "play"]
           [tags.key]
           work = "w"
@@ -53,6 +54,7 @@ class PreferenceMentionsTest {
             "view[0].block[1].query",
             "ical.include"),
         PreferenceMentions.ofTag(DOCUMENT, "work"));
+    assertEquals(List.of("tags.group[1].parent"), PreferenceMentions.ofTag(DOCUMENT, "place"));
     assertEquals(
         List.of("tags.exclude_from_inheritance"), PreferenceMentions.ofTag(DOCUMENT, "project"));
     assertEquals(

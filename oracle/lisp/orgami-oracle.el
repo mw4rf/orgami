@@ -4,7 +4,7 @@
 
 ;; Started by oracle/run.sh, never by hand, in a temporary directory that holds copies of what it
 ;; needs: lisp/, profiles/, cases/, syntax/, agenda/, links/, tasks/,
-;; attachments/ and out/.  It never knows the path of the repository.
+;; attachments/, groups/ and out/.  It never knows the path of the repository.
 ;; See oracle/README.md.
 
 ;;; Code:
@@ -63,6 +63,7 @@
 (require 'orgami-oracle-attachments)
 (require 'orgami-oracle-links)
 (require 'orgami-oracle-tasks)
+(require 'orgami-oracle-groups)
 
 ;;; Clock
 
@@ -528,6 +529,7 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
         ('("links") (orgami-oracle-links-run-all))
         ('("tasks") (orgami-oracle-tasks-run-all))
         ('("attachments") (orgami-oracle-attachments-run-all))
+        ('("groups") (orgami-oracle-groups-run-all))
         ('("test")
          (require 'orgami-oracle-tests)
          (let ((stats (ert-run-tests-batch)))

@@ -25,7 +25,12 @@ public final class PreferenceMentions {
     PreferencePath tags = PreferencePath.of("tags");
     mentions.look(tags.key("persistent"), holds(tag));
     mentions.look(tags.key("exclude_from_inheritance"), holds(tag));
-    mentions.each(tags.key("group"), group -> mentions.look(group.key("tags"), holds(tag)));
+    mentions.each(
+        tags.key("group"),
+        group -> {
+          mentions.look(group.key("parent"), tag::equals);
+          mentions.look(group.key("tags"), holds(tag));
+        });
     mentions.look(tags.key("key").key(tag), _ -> true);
     mentions.look(tags.key("color").key(tag), _ -> true);
     mentions.each(

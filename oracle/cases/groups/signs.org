@@ -1,0 +1,14 @@
+#+TAGS: [ signs : #hash per%cent @at under_score été ]
+#+TAGS: [ @place : @home @shop ]
+#+TAGS: [ #mark : point ]
+
+* Hash first                                                          :#hash:
+* Percent inside                                                   :per%cent:
+* At first                                                              :@at:
+* Underscore                                                    :under_score:
+* Accents                                                               :été:
+* Accents in capitals                                                   :ÉTÉ:
+* Group with a sign                                                  :@place:
+* Its member                                                          :@home:
+* Group with a hash                                                   :#mark:
+* Its member                                                          :point:

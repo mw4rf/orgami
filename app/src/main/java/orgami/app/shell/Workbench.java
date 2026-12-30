@@ -625,7 +625,7 @@ public final class Workbench {
               }
             });
     sidebarActions.setMoreMenus(
-        key -> key instanceof SidebarItem.Tag(String name) ? tags.menu(name) : filing.menu(key));
+        key -> key instanceof SidebarItem.Tag(String name, _) ? tags.menu(name) : filing.menu(key));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
@@ -1783,17 +1783,17 @@ public final class Workbench {
 
   /** A category or a tag that no entry has any more could not be taken off the filter. */
   private void forgetLostFilters(SidebarModel model) {
-    Set<SidebarItem.Key> keys =
-        model.sections().stream()
-            .flatMap(section -> section.children().stream())
-            .map(SidebarItem::key)
-            .collect(Collectors.toSet());
+    Set<SidebarItem.Key> keys = model.keys();
+    Set<String> tags = new HashSet<>();
+    for (SidebarItem.Key key : keys) {
+      if (key instanceof SidebarItem.Tag tag) {
+        tags.add(tag.name());
+      }
+    }
     Filter known =
         new Filter(
             filter.category().filter(name -> keys.contains(new SidebarItem.Category(name))),
-            filter.tags().stream()
-                .filter(name -> keys.contains(new SidebarItem.Tag(name)))
-                .toList());
+            filter.tags().stream().filter(tags::contains).toList());
     if (!known.equals(filter)) {
       filter = known;
       showPage();
@@ -1900,7 +1900,7 @@ public final class Workbench {
       case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.BadFolder _ -> go(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
-      case SidebarItem.Tag(String name) -> narrow(filter.toggleTag(name));
+      case SidebarItem.Tag(String name, _) -> narrow(filter.toggleTag(name));
       // Groups open and close by themselves.
       case SidebarItem.Section _,
           SidebarItem.Area _,

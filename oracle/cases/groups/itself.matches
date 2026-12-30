@@ -1,0 +1,31 @@
+# Written by ./og oracle --update. Do not edit.
+source: itself.org
+group: itself.org ("self" "self" "other")
+group: itself.org ("first" "second")
+group: itself.org ("second" "third")
+group: itself.org ("third" "first" "last")
+group: itself.org ("above" "first" "calm")
+
+tag: above
+finds: itself.org:7 itself.org:8 itself.org:9 itself.org:10 itself.org:11 itself.org:12
+
+tag: calm
+finds: itself.org:12
+
+tag: first
+finds: itself.org:7 itself.org:8 itself.org:9 itself.org:10
+
+tag: last
+finds: itself.org:10
+
+tag: other
+finds: itself.org:6
+
+tag: second
+finds: itself.org:7 itself.org:8 itself.org:9 itself.org:10
+
+tag: self
+finds: itself.org:5 itself.org:6
+
+tag: third
+finds: itself.org:7 itself.org:8 itself.org:9 itself.org:10

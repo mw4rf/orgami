@@ -8,12 +8,15 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.IdHolder;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.query.TagGroups;
 import orgami.engine.settings.OrgFile;
+import orgami.orgcore.text.Span;
 
 /**
  * The diagnostics of a set of files. Immutable. What concerns one file is kept with it, so that
@@ -55,6 +58,18 @@ public final class WorkspaceDiagnostics {
     for (IdHolder holder : index.duplicateIds()) {
       OrgFile file = files.get(holder.file()).file().outline().file();
       found.add(Diagnostic.at(Kind.DUPLICATE_ID, file, holder.span()));
+    }
+    // What one file says of a group adds to what the others do.
+    Set<String> endless =
+        TagGroups.of(index.files().stream().map(FileIndex::outline).toList(), preferences)
+            .endless();
+    if (!endless.isEmpty()) {
+      for (FileIndex examined : index.files()) {
+        OrgFile file = examined.outline().file();
+        for (Span parent : new TagLineWords(file).parents(endless)) {
+          found.add(Diagnostic.at(Kind.GROUP_CONTAINS_ITSELF, file, parent));
+        }
+      }
     }
     found.sort(
         Comparator.comparing((Diagnostic diagnostic) -> diagnostic.file().toString())

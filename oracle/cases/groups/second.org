@@ -1,0 +1,7 @@
+#+TAGS: [ plants : moss ] [ shared : far ]
+
+* Outer group                                                        :plants:
+* Member named here                                                    :moss:
+* Member named in the other file                                       :tree:
+* Member of a member of the other file                                 :pine:
+* Member of a group of this file                                        :far:

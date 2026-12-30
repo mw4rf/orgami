@@ -168,7 +168,7 @@ final class SampleNames {
   private void add(TagPreferences tags) {
     add("tag", tags.persistent());
     add("tag", tags.excludeFromInheritance());
-    tags.groups().forEach(group -> add("tag", group.tags()));
+    tags.groups().forEach(group -> add("tag", group.all()));
     add("tag", tags.keys().keySet());
     add("tag", tags.colors().keySet());
     add("key of a tag", tags.keys().values());

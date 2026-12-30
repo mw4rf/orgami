@@ -1,0 +1,7 @@
+* Parent of the preferences                                            :kind:
+* Its member                                                          :early:
+* Member of its member                                                 :dawn:
+* Persistent                                                         :always:
+* Member of a set without parent                                       :east:
+* Group of the other file                                              :work:
+* Member of a group of the other file                                   :lab:

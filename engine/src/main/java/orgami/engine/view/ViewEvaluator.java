@@ -33,6 +33,7 @@ import orgami.engine.query.Query;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
+import orgami.engine.query.TagGroups;
 import orgami.engine.report.Total;
 import orgami.engine.view.BlockedTasks.Look;
 import orgami.engine.view.ViewResult.Cell;
@@ -75,12 +76,14 @@ public final class ViewEvaluator {
    */
   public ViewResult evaluate(ViewPreferences view, List<FileOutline> files, LocalDate today) {
     List<FileOutline> all = List.copyOf(files);
+    TagGroups groups = TagGroups.of(all, preferences);
     return new ViewResult(
-        view.name(), view.blocks().stream().map(block -> evaluate(block, all, today)).toList());
+        view.name(),
+        view.blocks().stream().map(block -> evaluate(block, all, groups, today)).toList());
   }
 
   private ViewResult.Block evaluate(
-      ViewPreferences.Block block, List<FileOutline> files, LocalDate today) {
+      ViewPreferences.Block block, List<FileOutline> files, TagGroups tags, LocalDate today) {
     List<ViewProblem> problems = new ArrayList<>();
     List<Column> columns = block.columns().stream().map(this::column).toList();
     Optional<Query> query = Optional.empty();
@@ -110,7 +113,7 @@ public final class ViewEvaluator {
     }
     Predicate<EntryInfo> matcher =
         query
-            .<Predicate<EntryInfo>>map(valid -> new QueryMatcher(valid, preferences, today))
+            .<Predicate<EntryInfo>>map(valid -> new QueryMatcher(valid, preferences, tags, today))
             .orElse(entry -> true);
     if (period.isPresent()) {
       matcher = matcher.and(period.get().matcher(preferences, today));

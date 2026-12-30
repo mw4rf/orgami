@@ -1,0 +1,101 @@
+# Written by ./og oracle --update. Do not edit.
+source: groups.org
+source: plain.org
+setting: org-tag-persistent-alist ((:startgroup) ("work") (:grouptags) ("early") (:endgroup) (:startgrouptag) ("kind") (:grouptags) ("alone") ("dawn") (:endgrouptag))
+group: groups.org ("work" "early")
+group: groups.org ("kind" "alone" "dawn")
+group: groups.org ("work" "lab" "office")
+group: groups.org ("plants" "tree" "herb")
+group: groups.org ("tree" "oak" "pine")
+group: groups.org ("herb" "sage" "oak")
+group: groups.org ("Letters" "Upper" "lower")
+group: groups.org ("empty")
+group: plain.org ("work" "early")
+group: plain.org ("kind" "alone" "dawn")
+
+tag: Lab
+finds: groups.org:23
+
+tag: Letters
+finds: groups.org:24 groups.org:25
+
+tag: UPPER
+finds: groups.org:25
+
+tag: Upper
+finds:
+
+tag: WORK
+finds: groups.org:9 groups.org:22 plain.org:6
+
+tag: alone
+finds: groups.org:20
+
+tag: always
+finds: plain.org:4
+
+tag: dawn
+finds: plain.org:3
+
+tag: early
+finds: plain.org:2
+
+tag: east
+finds: plain.org:5
+
+tag: empty
+finds: groups.org:29
+
+tag: herb
+finds: groups.org:17 groups.org:18 groups.org:19
+
+tag: kind
+finds: groups.org:20 plain.org:1 plain.org:3
+
+tag: lab
+finds: groups.org:10 groups.org:12 groups.org:13 plain.org:7
+
+tag: lab#1
+finds: groups.org:27
+
+tag: lab%1
+finds: groups.org:31
+
+tag: lab@1
+finds: groups.org:28
+
+tag: label
+finds: groups.org:26
+
+tag: left
+finds: groups.org:30
+
+tag: letters
+finds: groups.org:24
+
+tag: lower
+finds:
+
+tag: oak
+finds: groups.org:17 groups.org:18
+
+tag: office
+finds: groups.org:11 groups.org:12 groups.org:13
+
+tag: pine
+finds: groups.org:16
+
+tag: plants
+finds: groups.org:14 groups.org:15 groups.org:16 groups.org:17 groups.org:18 groups.org:19
+
+tag: right
+finds:
+
+tag: sage
+finds: groups.org:18 groups.org:19
+
+tag: tree
+finds: groups.org:15 groups.org:16 groups.org:17 groups.org:18
+
+tag: work
+finds: groups.org:9 groups.org:10 groups.org:11 groups.org:12 groups.org:13 groups.org:22 groups.org:23 groups.org:27 plain.org:2 plain.org:6 plain.org:7

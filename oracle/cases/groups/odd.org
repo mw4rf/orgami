@@ -1,0 +1,23 @@
+#+TAGS: [ outside : before [ inside : within ] after ]
+#+TAGS: [ long name : member ]
+#+TAGS: [ : nameless ]
+#+TAGS: [ twice : one ] [ twice : two ]
+#+TAGS: [ colon: joined ]
+#+TAGS: [ open : unclosed
+
+* Outside                                                           :outside:
+* Before                                                             :before:
+* Inside                                                             :inside:
+* Within                                                             :within:
+* After                                                               :after:
+* Long                                                                 :long:
+* Name                                                                 :name:
+* Member                                                             :member:
+* Nameless                                                         :nameless:
+* Twice                                                               :twice:
+* One                                                                   :one:
+* Two                                                                   :two:
+* Colon                                                               :colon:
+* Joined                                                             :joined:
+* Open                                                                 :open:
+* Unclosed                                                         :unclosed:

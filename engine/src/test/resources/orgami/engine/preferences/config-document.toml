@@ -39,8 +39,10 @@ persistent = []                     # tags always offered
 inherit = true                      # org-use-tag-inheritance
 exclude_from_inheritance = []
 column = -77                        # org-tags-column (Org's default); 0 = one space
+group_search = true                 # org-group-tags: "tag:where" also finds the tags of the group
 
 [[tags.group]]                      # mutually exclusive set, Org's { a b }
+parent = "where"                    # optional: the tag that stands for them, Org's { where : a b }
 exclusive = true
 tags = ["@work", "@home"]
 

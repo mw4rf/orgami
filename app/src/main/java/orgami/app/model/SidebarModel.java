@@ -2,9 +2,12 @@ package orgami.app.model;
 
 import java.nio.file.Path;
 import java.text.Normalizer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +29,6 @@ import orgami.app.model.SidebarItem.NoteFolder;
 import orgami.app.model.SidebarItem.NotesOf;
 import orgami.app.model.SidebarItem.OrgFile;
 import orgami.app.model.SidebarItem.Section;
-import orgami.app.model.SidebarItem.Tag;
 import orgami.app.model.SidebarItem.View;
 import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
@@ -89,6 +91,18 @@ public record SidebarModel(List<SidebarItem> sections) {
     return rows;
   }
 
+  /** Returns the keys of all the lines, those of closed groups included. */
+  public Set<Key> keys() {
+    Set<Key> keys = new HashSet<>();
+    Deque<SidebarItem> left = new ArrayDeque<>(sections);
+    while (!left.isEmpty()) {
+      SidebarItem item = left.removeFirst();
+      keys.add(item.key());
+      left.addAll(item.children());
+    }
+    return keys;
+  }
+
   private static void add(SidebarItem item, int depth, Set<String> toggled, List<Row> rows) {
     boolean expandable = !item.children().isEmpty();
     boolean open = expandable && item.openAtFirst() != toggled.contains(item.key().id());
@@ -119,8 +133,8 @@ public record SidebarModel(List<SidebarItem> sections) {
             case VIEWS -> maker.views();
             case FILES -> maker.files();
             case NOTES -> maker.notes();
-            case CATEGORIES -> maker.counted(Facet.CATEGORY, Category::new);
-            case TAGS -> maker.counted(Facet.TAG, Tag::new);
+            case CATEGORIES -> maker.categories();
+            case TAGS -> maker.tags();
             case PINNED, RECENT -> List.of();
           };
       add(sections, Section.of(group), items, messages);
@@ -192,7 +206,7 @@ public record SidebarModel(List<SidebarItem> sections) {
   }
 
   /** An accented letter is with the plain one: "éclair" is before "zinc". */
-  private static final Comparator<String> BY_NAME =
+  static final Comparator<String> BY_NAME =
       Comparator.comparing(SidebarModel::plain, String.CASE_INSENSITIVE_ORDER)
           .thenComparing(Comparator.naturalOrder());
 
@@ -215,16 +229,21 @@ public record SidebarModel(List<SidebarItem> sections) {
     }
 
     /** The counts are those of the queries that the filters make. */
-    private List<SidebarItem> counted(Facet facet, Function<String, Key> key) {
+    private List<SidebarItem> categories() {
       List<SidebarItem> items = new ArrayList<>();
       state
           .content()
           .listed()
-          .counts(facet)
+          .counts(Facet.CATEGORY)
           .forEach((name, count) ->
-              items.add(new SidebarItem(key.apply(name), name, messages.whole(count))));
+              items.add(new SidebarItem(new Category(name), name, messages.whole(count))));
       items.sort(Comparator.comparing(SidebarItem::label, BY_NAME));
       return items;
+    }
+
+    /** The tags that entries have, under the groups that they belong to. */
+    private List<SidebarItem> tags() {
+      return new TagTree(state, messages).items();
     }
 
     // --- Notes ---------------------------------------------------------------

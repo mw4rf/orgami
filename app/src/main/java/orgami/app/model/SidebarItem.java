@@ -55,7 +55,8 @@ public record SidebarItem(
         case Pinned(KeptPlaces.Place place) -> "pinned:" + place.file();
         case Recent(KeptPlaces.Place place) -> "recent:" + place.file();
         case Category(String name) -> "category:" + name;
-        case Tag(String name) -> "tag:" + name;
+        case Tag(String name, List<String> parents) ->
+            "tag:" + String.join("/", parents) + (parents.isEmpty() ? "" : "/") + name;
       };
     }
   }
@@ -119,7 +120,21 @@ public record SidebarItem(
 
   public record Category(String name) implements Key {}
 
-  public record Tag(String name) implements Key {}
+  /**
+   * A tag. One that belongs to several groups has a line under each.
+   *
+   * @param parents the groups that the line is under, the outermost first
+   */
+  public record Tag(String name, List<String> parents) implements Key {
+    public Tag {
+      parents = List.copyOf(parents);
+    }
+
+    /** Makes the key that stands for the tag wherever it is. */
+    public Tag(String name) {
+      this(name, List.of());
+    }
+  }
 
   /** Describes the kind only: names come from the files (plan/TESTING.md §7). */
   @Override

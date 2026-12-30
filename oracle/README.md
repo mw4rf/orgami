@@ -16,6 +16,7 @@ expected result (`plan/TESTING.md` §4, DEC-014).
 | `cases/links/` | the links family: where links lead, see "Links family" |
 | `cases/tasks/` | the tasks family: which projects are stuck and which tasks have to wait, see "Tasks family" |
 | `cases/attachments/` | the attachments family: attached files and shown images, see "Attachments family" |
+| `cases/groups/` | the groups family: what a search for a tag finds where tags stand for others, see "Groups family" |
 | `cases/versions.txt` | the build that produced the expectations |
 | `org-defaults.txt` | Org's default value of each variable of `plan/CONFIG.md` §12 |
 | `profiles/` | preferences under which cases run |
@@ -64,7 +65,7 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 settles. `./og check` fails when the list and the directories differ.
 
 1. Create `cases/<operation>-<what>/`; the name uses `a-z`, `0-9` and hyphens. `syntax`,
-   `agenda`, `links`, `tasks` and `attachments` are taken.
+   `agenda`, `links`, `tasks`, `attachments` and `groups` are taken.
 2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017). Write
    unusual bytes with `printf`.
 3. Write `case.el`, one property list, read as data and never evaluated:
@@ -631,6 +632,42 @@ then there is a block for each file and one for each of its links.
 | `store` | the same with `org-attach-id-dir` set to `store`, if it is another one |
 | `image` | the file that `org-link-preview-region` shows for the link |
 | `width` | the width that it asks for when `org-image-actual-width` is nil, if it is not that of the image: in pixels, or in columns of a text of 80. With the default value, t, Org reads no width |
+
+## Groups family
+
+`*.matches` says what `+TAG` finds in the tags view of the agenda, for every tag that the files
+offer or that an entry has. The sources are the Org files of `cases/groups/`; `runs.el` gives the
+runs, and is data, never evaluated:
+
+```elisp
+(:name "several-files"                          ; the name of the dump
+ :sources ("groups.org" "second.org")           ; the agenda files
+ :settings "tags.group_search = false")         ; optional
+```
+
+`tags.group` of the preferences becomes `org-tag-persistent-alist`, with `parent` before
+`:grouptags`.
+
+| Field | Value |
+|---|---|
+| `setting` | a variable that the run changes, and its value |
+| `group` | a file, and one of its groups as `org-tag-groups-alist` has it, the parent first |
+| `tag`, `finds` | the tag that is searched for, and the entries, by file and line |
+| `fails` | the message of the error, instead of the entries |
+
+What the dumps establish:
+
+- A parent finds its own tag and the tags below it, at any depth; a tag may have several parents.
+- The groups of the preferences and of all the agenda files add up, also under the same parent.
+- The search for a parent takes no account of letter case, neither in its name nor in what it
+  finds, and looks for whole words, of which `#` is no part: `work : lab` finds `lab#1`, and the
+  member `#hash` is found by its own name alone. Any other tag is compared as written.
+- A group inside the brackets of another one ends it: the outer one is no group.
+- A group that goes on in the next line makes the tags view fail, whatever is searched for.
+- A group that contains itself, and `{…}` among the tags, work in Emacs; orgami does otherwise
+  (`TagGroupsTest`).
+
+In Java, `GroupsDump` of the engine tests reads the dumps, one for each run.
 
 ## Beside an edited file
 

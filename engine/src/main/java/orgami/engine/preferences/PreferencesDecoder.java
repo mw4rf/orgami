@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IllformedLocaleException;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -241,17 +242,32 @@ final class PreferencesDecoder {
     Map<String, String> owners = new LinkedHashMap<>();
     TableReader keyTable = in.table("key");
     keys.forEach((tag, key) -> warnReusedKey(keyTable, tag, Optional.of(key), tag, owners));
-    return new TagPreferences(
-        in.texts("persistent", defaults.persistent(), TextRule.TAG),
-        in.flag("inherit", defaults.inherit()),
-        in.texts("exclude_from_inheritance", defaults.excludeFromInheritance(), TextRule.TAG),
-        in.whole("column", defaults.column(), Integer.MIN_VALUE, Integer.MAX_VALUE),
+    List<TagPreferences.Group> groups =
         in.tables(
             "group",
             defaults.groups(),
             group ->
                 new TagPreferences.Group(
-                    group.flag("exclusive", true), group.requiredTexts("tags", TextRule.TAG))),
+                    group.flag("exclusive", true),
+                    group.text("parent", TextRule.TAG),
+                    group.requiredTexts("tags", TextRule.TAG)));
+    Map<String, Set<String>> families = new LinkedHashMap<>();
+    for (TagPreferences.Group group : groups) {
+      group
+          .parent()
+          .ifPresent(parent ->
+              families.computeIfAbsent(parent, _ -> new LinkedHashSet<>()).addAll(group.tags()));
+    }
+    for (String parent : TagFamilies.endless(families)) {
+      in.warning("group", Phrase.of(Kind.GROUP_CONTAINS_ITSELF, Phrase.quoted(parent)));
+    }
+    return new TagPreferences(
+        in.texts("persistent", defaults.persistent(), TextRule.TAG),
+        in.flag("inherit", defaults.inherit()),
+        in.texts("exclude_from_inheritance", defaults.excludeFromInheritance(), TextRule.TAG),
+        in.whole("column", defaults.column(), Integer.MIN_VALUE, Integer.MAX_VALUE),
+        groups,
+        in.flag("group_search", defaults.groupSearch()),
         keys,
         in.textByKey("color", TextRule.TAG, TextRule.NOT_BLANK));
   }

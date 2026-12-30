@@ -1,0 +1,32 @@
+# Written by ./og oracle --update. Do not edit.
+source: plain.org
+setting: org-tag-persistent-alist (("always") (:startgroup) ("kind") (:grouptags) ("early") ("late") (:endgroup) (:startgrouptag) ("early") (:grouptags) ("dawn") (:endgrouptag) (:startgroup) ("east") ("west") (:endgroup))
+group: plain.org ("kind" "early" "late")
+group: plain.org ("early" "dawn")
+
+tag: always
+finds: plain.org:4
+
+tag: dawn
+finds: plain.org:3
+
+tag: early
+finds: plain.org:2 plain.org:3
+
+tag: east
+finds: plain.org:5
+
+tag: kind
+finds: plain.org:1 plain.org:2 plain.org:3
+
+tag: lab
+finds: plain.org:7
+
+tag: late
+finds:
+
+tag: west
+finds:
+
+tag: work
+finds: plain.org:6

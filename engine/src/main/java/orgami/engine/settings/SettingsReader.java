@@ -154,7 +154,8 @@ public final class SettingsReader {
         preferences.tags().inherit(),
         Set.copyOf(preferences.tags().excludeFromInheritance()),
         offered.offered(),
-        offered.groups());
+        offered.groups(),
+        offered.families());
   }
 
   private static Map<String, String> propertyDefaults(List<PropertyLine> lines) {

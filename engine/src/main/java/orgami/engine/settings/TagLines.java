@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import orgami.engine.preferences.TagPreferences;
 import orgami.engine.preferences.TagPreferences.Group;
+import orgami.engine.settings.TagSettings.Family;
 import orgami.engine.settings.TagSettings.Offered;
 
 /** Collects the tags offered in a file: those of the preferences and of {@code #+TAGS:} lines. */
@@ -25,12 +26,25 @@ final class TagLines {
 
   private Map<String, String> keys = Map.of();
   private final List<Group> groups = new ArrayList<>();
+  private final List<Family> families = new ArrayList<>();
+
+  /** The group that is not closed yet, which may go on in the next line; or null. */
+  private Set<String> group;
+
+  private boolean exclusive;
+
+  /** The last tag before the colon of that group, or null. */
+  private String parent;
+
+  /** What comes after the colon; null before it. */
+  private Set<String> members;
 
   void add(TagPreferences preferences) {
     preferences.persistent().forEach(this::offer);
     for (Group group : preferences.groups()) {
-      group.tags().forEach(this::offer);
-      groups.add(group);
+      group.all().forEach(this::offer);
+      groups.add(new Group(group.exclusive(), group.all()));
+      group.parent().ifPresent(tag -> families.add(new Family(tag, group.tags())));
     }
     preferences.keys().keySet().forEach(this::offer);
     keys = preferences.keys();
@@ -42,22 +56,31 @@ final class TagLines {
 
   /**
    * Adds the tags of a line. {@code { a b }} is a group of which an entry has one at most; {@code [
-   * g : a b ]} and {@code { g : a b }} are groups that have a tag of their own.
+   * g : a b ]} and {@code { g : a b }} are groups that have a tag of their own. A group may go on
+   * in the next line; one that is never closed is none.
    */
   void add(String line) {
-    Set<String> group = null;
-    boolean exclusive = false;
     for (String word : Words.of(line)) {
       switch (word) {
         case "{", "[" -> {
           group = new LinkedHashSet<>();
+          parent = null;
+          members = null;
           exclusive = word.equals("{");
         }
         case "}", "]" -> {
           if (group != null && !group.isEmpty()) {
             groups.add(new Group(exclusive, List.copyOf(group)));
           }
+          if (group != null && members != null && parent != null) {
+            families.add(new Family(parent, List.copyOf(members)));
+          }
           group = null;
+        }
+        case ":" -> {
+          if (group != null && members == null) {
+            members = new LinkedHashSet<>();
+          }
         }
         default -> {
           Matcher tag = TAG.matcher(word);
@@ -68,6 +91,11 @@ final class TagLines {
                 (before, now) -> before.isPresent() ? before : now);
             if (group != null) {
               group.add(tag.group(1));
+              if (members != null) {
+                members.add(tag.group(1));
+              } else {
+                parent = tag.group(1);
+              }
             }
           }
         }
@@ -95,5 +123,9 @@ final class TagLines {
 
   List<Group> groups() {
     return groups;
+  }
+
+  List<Family> families() {
+    return families;
   }
 }

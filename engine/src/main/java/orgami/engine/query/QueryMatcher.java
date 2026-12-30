@@ -25,18 +25,23 @@ import orgami.orgcore.tree.Section;
  *
  * <p>Conditions are what they say and nothing more: {@code not done} also holds for an entry that
  * is no task, and archived or commented entries are not left out. Keywords, tags and categories are
- * compared as written, letter case included, as Org does. A date is that of the timestamp as
- * written, without its repeats; a date that an expression of the diary gives has all the days for
- * which it stands.
+ * compared as written, letter case included, as Org does; {@link TagGroups} says what a tag that
+ * stands for others finds. A date is that of the timestamp as written, without its repeats; a date
+ * that an expression of the diary gives has all the days for which it stands.
  */
 public final class QueryMatcher implements Predicate<EntryInfo> {
   private final Predicate<EntryInfo> condition;
 
-  /** Makes a query ready, with what the preferences say of properties, weeks and projects. */
-  public QueryMatcher(Query query, Preferences preferences, LocalDate today) {
+  /**
+   * Makes a query ready, with what the preferences say of properties, weeks and projects.
+   *
+   * @param groups what a tag that stands for others finds
+   */
+  public QueryMatcher(Query query, Preferences preferences, TagGroups groups, LocalDate today) {
     this(
         query,
         preferences.properties(),
+        groups,
         today,
         preferences.agenda().weekStart(),
         new Projects(preferences),
@@ -46,8 +51,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
 
   /**
    * Makes a query ready where the preferences do not matter otherwise: a project is what Org calls
-   * one without them, no entry waits for another, and the dates in expressions of the diary are in
-   * the order of Emacs.
+   * one without them, no entry waits for another, a tag stands for itself alone, and the dates in
+   * expressions of the diary are in the order of Emacs.
    *
    * @param properties those that the preferences declare
    * @param weekStart the first day of {@code this-week}
@@ -57,6 +62,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
     this(
         query,
         properties,
+        TagGroups.NONE,
         today,
         weekStart,
         new Projects(Preferences.DEFAULTS),
@@ -67,13 +73,15 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
   private QueryMatcher(
       Query query,
       List<TypedProperty> properties,
+      TagGroups groups,
       LocalDate today,
       DayOfWeek weekStart,
       Projects projects,
       Dependencies dependencies,
       ComputedDays computed) {
     this.condition =
-        new Compiler(properties, today, weekStart, projects, dependencies, computed).compile(query);
+        new Compiler(properties, groups, today, weekStart, projects, dependencies, computed)
+            .compile(query);
   }
 
   @Override
@@ -83,6 +91,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
 
   private record Compiler(
       List<TypedProperty> properties,
+      TagGroups groups,
       LocalDate today,
       DayOfWeek weekStart,
       Projects projects,
@@ -122,8 +131,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
             };
         case Query.Keyword(String word) ->
             entry -> entry.keyword().filter(word::equals).isPresent();
-        case Query.Tag(String name) ->
-            entry -> entry.ownTags().contains(name) || entry.inheritedTags().contains(name);
+        case Query.Tag(String name) -> groups.has(name);
         case Query.Category(String name) -> entry -> entry.category().equals(name);
         case Query.Priority priority -> priority(priority);
         case Query.Level(Comparison comparison, int level) ->

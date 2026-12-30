@@ -2,6 +2,7 @@ package orgami.app.views;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +42,7 @@ import orgami.engine.query.Query;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
+import orgami.engine.query.TagGroups;
 import orgami.store.FileSnapshot;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -62,11 +64,12 @@ public final class OutlinePage {
       Path path,
       FileOutline file,
       Preferences preferences,
+      TagGroups tags,
       LocalDate today,
       boolean bodies,
       Optional<Query> filter) {
     boolean isSame(Request other) {
-      return hasSameOutline(other) && filter.equals(other.filter);
+      return hasSameOutline(other) && filter.equals(other.filter) && tags.equals(other.tags);
     }
 
     /** Whether the outlines are the same before they are filtered. */
@@ -79,11 +82,11 @@ public final class OutlinePage {
     }
 
     Request with(Optional<Query> query) {
-      return new Request(path, file, preferences, today, bodies, query);
+      return new Request(path, file, preferences, tags, today, bodies, query);
     }
 
     Predicate<EntryInfo> condition(Query query) {
-      return new QueryMatcher(query, preferences, today);
+      return new QueryMatcher(query, preferences, tags, today);
     }
 
     @Override
@@ -241,7 +244,15 @@ public final class OutlinePage {
       wanted = null;
       return;
     }
-    load(new Request(path, read.get(), state.preferences(), state.today(), bodies, filter));
+    load(
+        new Request(
+            path,
+            read.get(),
+            state.preferences(),
+            groups(state, read.get()),
+            state.today(),
+            bodies,
+            filter));
   }
 
   // --- The filter --------------------------------------------------------------
@@ -400,6 +411,13 @@ public final class OutlinePage {
     }
   }
 
+  /** Returns the groups of tags of the lists, and those of the file, which may be in no list. */
+  private static TagGroups groups(SessionState state, FileOutline file) {
+    List<FileOutline> files = new ArrayList<>(state.content().listedFiles());
+    files.add(file);
+    return TagGroups.of(files, state.preferences());
+  }
+
   public boolean showsBodies() {
     return bodies;
   }
@@ -410,7 +428,13 @@ public final class OutlinePage {
     if (wanted != null) {
       load(
           new Request(
-              wanted.path(), wanted.file(), wanted.preferences(), wanted.today(), bodies, filter));
+              wanted.path(),
+              wanted.file(),
+              wanted.preferences(),
+              wanted.tags(),
+              wanted.today(),
+              bodies,
+              filter));
     }
   }
 

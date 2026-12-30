@@ -12,6 +12,7 @@ import orgami.engine.query.DateField;
 import orgami.engine.query.DateTest;
 import orgami.engine.query.Query;
 import orgami.engine.query.QueryMatcher;
+import orgami.engine.query.TagGroups;
 
 /**
  * The days that a block is about, and which date of an entry they concern: {@code
@@ -68,7 +69,8 @@ public record ViewPeriod(Optional<DateField> field, DateTest dates) {
   /** Tells which entries are listed: for clock lines, those with some time in the period. */
   Predicate<EntryInfo> matcher(Preferences preferences, LocalDate today) {
     if (field.isPresent()) {
-      return new QueryMatcher(new Query.Dated(field.get(), dates), preferences, today);
+      return new QueryMatcher(
+          new Query.Dated(field.get(), dates), preferences, TagGroups.NONE, today);
     }
     Optional<ClockedTime.Period> time = clocked(today, preferences.agenda().weekStart());
     // A range that ends before it starts has no day, hence no entry.

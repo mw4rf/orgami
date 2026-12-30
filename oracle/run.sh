@@ -73,7 +73,7 @@ for directory in "$here"/cases/*/; do
   name=$(basename "$directory")
   # The other families have a layout of their own.
   case $name in
-    syntax | agenda | links | tasks | attachments) continue ;;
+    syntax | agenda | links | tasks | attachments | groups) continue ;;
     *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
   esac
   mkdir "$work/cases/$name"
@@ -115,6 +115,10 @@ mkdir "$work/attachments"
 for directory in "$attachments"/*/; do
   cp -R "${directory%/}" "$work/attachments/"
 done
+
+groups=$here/cases/groups
+copy_sources "$groups" "$work/groups"
+cp "$groups/runs.el" "$work/groups/"
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
 home=$work/home
@@ -194,6 +198,7 @@ run_emacs agenda
 run_emacs links
 run_emacs tasks
 run_emacs attachments
+run_emacs groups
 
 # Compares a produced file with the committed one, both possibly absent, and reports or replaces.
 differences=0
@@ -289,9 +294,19 @@ while IFS= read -r file; do
   attachments_dumps=$((attachments_dumps + 1))
   compare "$work/out/attachments/$file" "$attachments/$file"
 done <"$work/dumps.txt"
+
+# The groups family: what a search for a group of tags finds.
+for directory in "$work/out/groups" "$groups"; do
+  (cd "$directory" && find . -type f -name '*.matches')
+done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
+groups_dumps=0
+while IFS= read -r file; do
+  groups_dumps=$((groups_dumps + 1))
+  compare "$work/out/groups/$file" "$groups/$file"
+done <"$work/dumps.txt"
 checked="$runs case(s), $dumps syntax dump(s), $agenda_dumps agenda dump(s)"
 checked="$checked, $links_dumps links dump(s), $tasks_dumps tasks dump(s)"
-checked="$checked and $attachments_dumps attachments dump(s)"
+checked="$checked, $attachments_dumps attachments dump(s) and $groups_dumps groups dump(s)"
 
 if $update; then
   compare "$work/out/versions.txt" "$here/cases/versions.txt"

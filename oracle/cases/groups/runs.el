@@ -1,0 +1,16 @@
+;; The runs of the groups family; oracle/README.md describes their keys. Data, never evaluated.
+(
+ (:name "groups" :sources ("groups.org"))
+ (:name "groups-off" :sources ("groups.org")
+  :settings "tags.group_search = false")
+ (:name "signs" :sources ("signs.org"))
+ (:name "itself" :sources ("itself.org"))
+ (:name "expressions" :sources ("expressions.org"))
+ (:name "lines" :sources ("lines.org"))
+ (:name "odd" :sources ("odd.org"))
+ (:name "several-files" :sources ("groups.org" "second.org" "plain.org"))
+ (:name "preferences" :sources ("plain.org")
+  :settings "tags.persistent = [\"always\"]\n[[tags.group]]\nparent = \"kind\"\ntags = [\"early\", \"late\"]\n[[tags.group]]\nexclusive = false\nparent = \"early\"\ntags = [\"dawn\"]\n[[tags.group]]\ntags = [\"east\", \"west\"]")
+ (:name "preferences-and-file" :sources ("groups.org" "plain.org")
+  :settings "[[tags.group]]\nparent = \"work\"\ntags = [\"early\"]\n[[tags.group]]\nexclusive = false\nparent = \"kind\"\ntags = [\"alone\", \"dawn\"]")
+)

@@ -1,0 +1,10 @@
+#+TAGS: [ wide : one
+#+TAGS: two three ]
+#+TAGS: [ late
+#+TAGS: : four ]
+
+* Group over two lines                                                 :wide:
+* On its first line                                                     :one:
+* On its second line                                                    :two:
+* Named on the line before                                             :late:
+* Its member                                                           :four:

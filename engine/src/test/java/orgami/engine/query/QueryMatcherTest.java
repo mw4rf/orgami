@@ -264,6 +264,7 @@ class QueryMatcherTest {
                       ParsedQuery.Valid.class, QueryParser.parse("dead:2026-06-12", List.of()))
                   .query(),
               Files.preferences("[agenda]\ndiary_date_style = \"" + style[0] + "\"\n"),
+              TagGroups.NONE,
               TODAY);
       assertEquals(
           style[1],

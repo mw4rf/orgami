@@ -64,7 +64,7 @@ public final class SettingsSummary {
                 "tags",
                 Stream.concat(
                         given.tags().persistent().stream(),
-                        given.tags().groups().stream().flatMap(group -> group.tags().stream()))
+                        given.tags().groups().stream().flatMap(group -> group.all().stream()))
                     .distinct()
                     .count()),
             count("groups", given.tags().groups()),

@@ -47,6 +47,7 @@ import orgami.app.model.SidebarItem.Key;
 import orgami.app.model.SidebarItem.NoteFolder;
 import orgami.app.model.SidebarItem.OrgFile;
 import orgami.app.model.SidebarItem.Section;
+import orgami.app.model.SidebarItem.Tag;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.SidebarModel.Row;
 import orgami.app.theme.Icon;
@@ -88,8 +89,13 @@ public final class SidebarView extends VBox {
   /** The name that is typed in a line; null if none is. */
   private Rename rename;
 
-  /** The line on which the button of the mouse went down; null if it was on none. */
-  private Key pressed;
+  /** Where the button of the mouse went down; null if it was on no line. */
+  private Press pressed;
+
+  /**
+   * @param arrow whether it was on what opens and closes the line
+   */
+  private record Press(Key key, boolean arrow) {}
 
   private final Label problem = new Label();
 
@@ -172,6 +178,11 @@ public final class SidebarView extends VBox {
     if (rename != null) {
       rename.goOn();
     }
+  }
+
+  /** A tag is chosen wherever it is. */
+  private boolean isChosen(Row row) {
+    return chosen.contains(row.key() instanceof Tag(String name, _) ? new Tag(name) : row.key());
   }
 
   /** Returns the lines in the list, those that are scrolled away included. */
@@ -419,7 +430,7 @@ public final class SidebarView extends VBox {
   }
 
   private void mousePressed(MouseEvent event) {
-    pressed = event.getButton() == MouseButton.PRIMARY ? lineAt(event).orElse(null) : null;
+    pressed = event.getButton() == MouseButton.PRIMARY ? pressAt(event).orElse(null) : null;
   }
 
   /**
@@ -427,23 +438,43 @@ public final class SidebarView extends VBox {
    * the list has then given its cells to other lines, and lines may have come above this one.
    */
   private void clicked(MouseEvent event) {
-    Key key = pressed;
-    if (event.getButton() != MouseButton.PRIMARY || key == null) {
+    Press press = pressed;
+    if (event.getButton() != MouseButton.PRIMARY || press == null) {
       return;
     }
     pressed = null;
-    if (!event.isStillSincePress() && !lineAt(event).equals(Optional.of(key))) {
+    if (!event.isStillSincePress()
+        && !pressAt(event).map(Press::key).equals(Optional.of(press.key()))) {
       return;
     }
-    line(key).or(() -> line(renamed.apply(key))).ifPresent(this::choose);
+    line(press.key())
+        .or(() -> line(renamed.apply(press.key())))
+        .ifPresent(row -> {
+          // The rest of the line of a group of tags chooses the group.
+          if (press.arrow() && row.expandable()) {
+            toggle(row);
+          } else {
+            choose(row);
+          }
+        });
   }
 
   private Optional<Row> line(Key key) {
-    return list.getItems().stream().filter(row -> row.key().equals(key)).findFirst();
+    return list.getItems().stream()
+        .filter(row -> row.key().equals(key))
+        .findFirst()
+        // A tag may be in other groups now; it is the same one wherever it is.
+        .or(() ->
+            list.getItems().stream()
+                .filter(row ->
+                    key instanceof Tag(String name, _)
+                        && row.key() instanceof Tag(String other, _)
+                        && name.equals(other))
+                .findFirst());
   }
 
   /** The line under the pointer; none on what does something else in a line. */
-  private Optional<Key> lineAt(MouseEvent event) {
+  private Optional<Press> pressAt(MouseEvent event) {
     for (Node node = event.getPickResult().getIntersectedNode();
         node != null && node != list;
         node = node.getParent()) {
@@ -451,7 +482,8 @@ public final class SidebarView extends VBox {
         return Optional.empty();
       }
       if (node instanceof Cell cell) {
-        return Optional.ofNullable(cell.getItem()).map(Row::key);
+        return Optional.ofNullable(cell.getItem())
+            .map(row -> new Press(row.key(), cell.isArrowAt(event.getSceneX())));
       }
     }
     return Optional.empty();
@@ -467,7 +499,7 @@ public final class SidebarView extends VBox {
   }
 
   private void choose(Row row) {
-    if (row.expandable()) {
+    if (row.expandable() && !(row.key() instanceof Tag)) {
       toggle(row);
     } else {
       onChoose.accept(row.key());
@@ -602,6 +634,11 @@ public final class SidebarView extends VBox {
       });
     }
 
+    private boolean isArrowAt(double sceneX) {
+      return getItem().expandable()
+          && disclosure.localToScene(disclosure.getBoundsInLocal()).getMaxX() + 2 >= sceneX;
+    }
+
     private void menuRequested(ContextMenuEvent event) {
       if (getItem() == null || event.isKeyboardTrigger()) {
         return;
@@ -620,7 +657,7 @@ public final class SidebarView extends VBox {
       boolean ordered = shown && (row.key() == Section.NOTES || row.key() == Section.FILES);
       order.setVisible(ordered);
       order.setManaged(ordered);
-      pseudoClassStateChanged(CHOSEN, shown && chosen.contains(row.key()));
+      pseudoClassStateChanged(CHOSEN, shown && isChosen(row));
       pseudoClassStateChanged(SECTION, shown && row.key() instanceof Section);
       pseudoClassStateChanged(PROBLEM, shown && row.key() instanceof BadFolder);
       if (!shown) {
@@ -653,7 +690,7 @@ public final class SidebarView extends VBox {
                       ? messages.text(row.open() ? "sidebar.open" : "sidebar.closed")
                       : "",
                   ordered ? messages.text("sidebar.ordered") : "",
-                  chosen.contains(row.key()) ? messages.text("sidebar.chosen") : "")
+                  isChosen(row) ? messages.text("sidebar.chosen") : "")
               .stream()
               .filter(text -> !text.isEmpty())
               .collect(Collectors.joining(", ")));

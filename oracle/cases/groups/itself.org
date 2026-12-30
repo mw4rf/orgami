@@ -1,0 +1,12 @@
+#+TAGS: [ self : self other ]
+#+TAGS: [ first : second ] [ second : third ] [ third : first last ]
+#+TAGS: [ above : first calm ]
+
+* Contains itself                                                      :self:
+* Its other member                                                    :other:
+* First of three                                                      :first:
+* Second of three                                                    :second:
+* Third of three                                                      :third:
+* Below the three                                                      :last:
+* Above the three                                                     :above:
+* Beside the three                                                     :calm:

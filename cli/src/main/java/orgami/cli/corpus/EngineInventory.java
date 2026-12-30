@@ -136,7 +136,7 @@ final class EngineInventory {
 
   private static Set<String> tags(TagPreferences preferences) {
     Set<String> names = new TreeSet<>(preferences.persistent());
-    preferences.groups().forEach(group -> names.addAll(group.tags()));
+    preferences.groups().forEach(group -> names.addAll(group.all()));
     names.add(EntryInfo.ARCHIVE_TAG);
     return names;
   }

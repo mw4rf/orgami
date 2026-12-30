@@ -182,12 +182,14 @@ Diagnostics
   day-name-mismatch                                        12
   diary-expression                                         1
   duplicate-id                                             2
+  group-contains-itself                                    0
   invalid-property                                         0
   planning-in-body                                         6
   planning-letter-case                                     2
   priority-letter-case                                     1
   probable-keyword                                         44
   setup-file-ignored                                       1
+  tag-expression                                           0
   unknown-tag                                              7
   unreadable-habit                                         0
 Agenda

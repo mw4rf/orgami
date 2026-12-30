@@ -1,0 +1,22 @@
+# Written by ./og oracle --update. Do not edit.
+source: lines.org
+group: lines.org ("wide" "one" :newline "two" "three")
+group: lines.org (:newline "four")
+
+tag: four
+fails: Types do not match: "wide", :newline
+
+tag: late
+fails: Types do not match: "wide", :newline
+
+tag: one
+fails: Types do not match: "wide", :newline
+
+tag: three
+fails: Types do not match: "wide", :newline
+
+tag: two
+fails: Types do not match: "wide", :newline
+
+tag: wide
+fails: Types do not match: "wide", :newline
