@@ -13,7 +13,6 @@ import static orgami.store.WriteSequence.text;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -99,7 +98,8 @@ class LogTest {
     MemoryFileOps memory = Desk.drive();
     memory.putFile(FILE, bytes(CONTENT));
     memory.putFile(OTHER, bytes(CONTENT));
-    memory.putLink(ORG.resolve(".#notes.org"), Path.of(MARKER + "ann@" + MARKER + "host.7:1"));
+    memory.putLink(
+        ORG.resolve(".#notes.org"), Systems.lockTarget(MARKER + "ann@" + MARKER + "host.7:1"));
     boolean[] unwell = {false};
     FaultyFileOps ops =
         new FaultyFileOps(

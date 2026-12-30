@@ -57,7 +57,7 @@ class ExternalWritersTest {
   }
 
   private void lock() {
-    memory.putLink(LOCK, Path.of("ann@elsewhere.7:1"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@elsewhere.7:1"));
   }
 
   private void autoSave(Path file, Instant modified) throws FileOpsException {
@@ -87,7 +87,7 @@ class ExternalWritersTest {
 
   @Test
   void abandonedLockCountsForNothing() {
-    memory.putLink(LOCK, Path.of("ann@here.7:1"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@here.7:1"));
 
     assertAssessed(SILENT, SILENT);
   }

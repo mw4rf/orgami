@@ -269,7 +269,7 @@ class LogFileTest {
     assertFalse(trace.contains("secret"), trace);
     assertEquals(
         "#"
-            + Fingerprint.of("/org/secret.org".getBytes(StandardCharsets.UTF_8))
+            + Fingerprint.of(secret.toString().getBytes(StandardCharsets.UTF_8))
                 .sha256()
                 .substring(0, 12),
         LogValue.hash(secret).toString());

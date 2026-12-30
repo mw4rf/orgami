@@ -65,7 +65,7 @@ class LockFilesTest {
 
   /** Finds the lock with this content, first as a link then as a regular file. */
   private void assertLock(Optional<Locked> expected, String content) {
-    memory.putLink(LOCK, Path.of(content));
+    memory.putLink(LOCK, Systems.lockTarget(content));
     assertEquals(expected, find(), "link");
     memory.putFile(LOCK, content.getBytes(StandardCharsets.UTF_8));
     assertEquals(expected, find(), "file");
@@ -112,7 +112,7 @@ class LockFilesTest {
 
   @Test
   void hostNameIsComparedAsEmacsWritesIt() {
-    memory.putLink(LOCK, Path.of("ann@h-e-r-e.7:1"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@h-e-r-e.7:1"));
 
     assertEquals(
         Optional.empty(), new LockFiles(memory, machine(Optional.of("h@e r\te"))).find(FILE));
@@ -120,7 +120,7 @@ class LockFilesTest {
 
   @Test
   void lockIsFoundWhenTheNameOfTheMachineIsUnknown() {
-    memory.putLink(LOCK, Path.of("ann@here.lan.7:1"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@here.lan.7:1"));
 
     assertEquals(
         lockOf("ann", "here.lan", 7), new LockFiles(memory, machine(Optional.empty())).find(FILE));
@@ -181,7 +181,7 @@ class LockFilesTest {
 
   @Test
   void lockThatCannotBeReadIsLock() {
-    memory.putLink(LOCK, Path.of("ann@elsewhere.7"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@elsewhere.7"));
     for (Action action : List.of(Action.FAIL_WITHOUT_EFFECT, Action.FAIL_AFTER_EFFECT)) {
       assertEquals(
           LOCK_OF_UNKNOWN, findWhen(FaultyFileOps.when(c -> c.kind() == Kind.READ_LINK, action)));
@@ -214,7 +214,7 @@ class LockFilesTest {
   }
 
   private Optional<Locked> findWhenLinkChanges(Consumer<MemoryFileOps> change) {
-    memory.putLink(LOCK, Path.of("ann@elsewhere.7"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@elsewhere.7"));
     boolean[] done = {false};
     return findWhen(call -> {
       if (call.kind() == Kind.READ_LINK && !done[0]) {
@@ -244,7 +244,9 @@ class LockFilesTest {
   @Test
   void thisMachineKnowsItsProcesses() throws Exception {
     ThisMachine machine = new ThisMachine();
-    assertTrue(machine.runs(1));
+    // Windows gives no process the number 1.
+    assertTrue(
+        machine.runs(Systems.POSIX ? 1 : ProcessHandle.current().parent().orElseThrow().pid()));
     for (long none : new long[] {0, -1, 99_999_999, 1L << 40, Long.MAX_VALUE, Long.MIN_VALUE}) {
       assertFalse(machine.runs(none));
     }
@@ -259,14 +261,14 @@ class LockFilesTest {
     Path lock = directory.resolve(".#notes.org");
     LockFiles locks = new LockFiles(new RealFileOps(), HERE);
 
-    Systems.link(lock, Path.of("ann@elsewhere.7:1"));
+    Systems.link(lock, Systems.lockTarget("ann@elsewhere.7:1"));
     Locked found = locks.find(file).orElseThrow();
     assertEquals(lock, found.lock());
     assertEquals(Optional.of(new Holder("ann", "elsewhere", 7)), found.holder());
     assertTrue(found.since().isPresent());
 
     Files.delete(lock);
-    Systems.link(lock, Path.of("ann@here.lan.7:1"));
+    Systems.link(lock, Systems.lockTarget("ann@here.lan.7:1"));
     assertEquals(Optional.empty(), locks.find(file));
     assertTrue(Files.isSymbolicLink(lock));
   }

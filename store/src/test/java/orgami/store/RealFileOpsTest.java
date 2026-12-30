@@ -15,10 +15,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclFileAttributeView;
-import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -129,52 +130,78 @@ class RealFileOpsTest extends FileOpsContract {
   }
 
   private static FileStat.Type type(boolean file, boolean directory, boolean other) {
-    return RealFileOps.typeWithoutPosix(
-        new BasicFileAttributes() {
-          @Override
-          public FileTime lastModifiedTime() {
-            return FileTime.fromMillis(0);
-          }
+    return RealFileOps.typeWithoutPosix(new Attributes(file, directory, false, other, false));
+  }
 
-          @Override
-          public FileTime lastAccessTime() {
-            return lastModifiedTime();
-          }
+  /** Linux cannot tell of a link whether it is read-only, and macOS of no file. */
+  @Test
+  void onlyARegularFileIsAskedWhetherItIsReadOnly() throws IOException {
+    for (Attributes other :
+        List.of(
+            new Attributes(false, false, true, false, false),
+            new Attributes(false, true, false, false, false),
+            new Attributes(false, false, false, true, false))) {
+      FileStat stat =
+          RealFileOps.describe(
+              () -> other,
+              Optional.of(() -> {
+                throw new FileSystemException("link", null, "too many levels of links");
+              }));
+      assertEquals(RealFileOps.typeWithoutPosix(other), stat.type());
+      assertEquals(PosixFilePermissions.fromString("rw-------"), stat.permissions());
+    }
+    Attributes file = new Attributes(true, false, false, false, true);
+    assertEquals(
+        PosixFilePermissions.fromString("r--------"),
+        RealFileOps.describe(() -> file, Optional.of(() -> file)).permissions());
+    assertEquals(FileStat.Type.FILE, RealFileOps.describe(() -> file, Optional.empty()).type());
+  }
 
-          @Override
-          public FileTime creationTime() {
-            return lastModifiedTime();
-          }
+  private record Attributes(
+      boolean isRegularFile,
+      boolean isDirectory,
+      boolean isSymbolicLink,
+      boolean isOther,
+      boolean isReadOnly)
+      implements DosFileAttributes {
+    @Override
+    public FileTime lastModifiedTime() {
+      return FileTime.fromMillis(0);
+    }
 
-          @Override
-          public boolean isRegularFile() {
-            return file;
-          }
+    @Override
+    public FileTime lastAccessTime() {
+      return lastModifiedTime();
+    }
 
-          @Override
-          public boolean isDirectory() {
-            return directory;
-          }
+    @Override
+    public FileTime creationTime() {
+      return lastModifiedTime();
+    }
 
-          @Override
-          public boolean isSymbolicLink() {
-            return false;
-          }
+    @Override
+    public long size() {
+      return 0;
+    }
 
-          @Override
-          public boolean isOther() {
-            return other;
-          }
+    @Override
+    public Object fileKey() {
+      return null;
+    }
 
-          @Override
-          public long size() {
-            return 0;
-          }
+    @Override
+    public boolean isHidden() {
+      return false;
+    }
 
-          @Override
-          public Object fileKey() {
-            return null;
-          }
-        });
+    @Override
+    public boolean isArchive() {
+      return false;
+    }
+
+    @Override
+    public boolean isSystem() {
+      return false;
+    }
   }
 }

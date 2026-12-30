@@ -63,8 +63,13 @@ class CommandRecordsTest {
                 "set-tags",
                 Course.UNDO,
                 List.of(
-                    Path.of("/org/a \"b\" \\ c.org"),
-                    Path.of("/org/\u00e9 ] = \u007f\n[[command]].org").toAbsolutePath())),
+                    // Windows has no quotation mark and no line break in a name.
+                    Path.of(Systems.POSIX ? "/org/a \"b\" \\ c.org" : "C:\\org\\a.org"),
+                    Path.of(
+                            Systems.POSIX
+                                ? "/org/\u00e9 ] = \u007f\n[[command]].org"
+                                : "/org/\u00e9 ] = \u007f[[command]].org")
+                        .toAbsolutePath())),
             new Entry(UUID.randomUUID(), TIME, "clock-in", Course.REDO, List.of(FILE, FILE)));
 
     assertEquals(Optional.of(entries), CommandRecords.parse(bytes(CommandRecords.text(entries))));

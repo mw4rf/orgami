@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -99,13 +100,28 @@ final class RealFileOps implements FileOps {
         });
   }
 
-  /** Without identity. The attribute "read-only" of Windows is all there is of permissions. */
   private static FileStat describe(Path path) throws IOException {
-    Class<? extends BasicFileAttributes> view =
+    return describe(
+        () -> Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS),
         path.getFileSystem().supportedFileAttributeViews().contains("dos")
-            ? DosFileAttributes.class
-            : BasicFileAttributes.class;
-    BasicFileAttributes attributes = Files.readAttributes(path, view, LinkOption.NOFOLLOW_LINKS);
+            ? Optional.of(() ->
+                Files.readAttributes(path, DosFileAttributes.class, LinkOption.NOFOLLOW_LINKS))
+            : Optional.empty());
+  }
+
+  /**
+   * Without identity. The attribute "read-only" of Windows is all there is of permissions, and it
+   * says something of regular files alone: of nothing else is it asked. Linux has it too, and
+   * cannot give it of a link.
+   */
+  static FileStat describe(
+      Call<BasicFileAttributes> basic, Optional<Call<DosFileAttributes>> withReadOnly)
+      throws IOException {
+    BasicFileAttributes attributes = basic.run();
+    if (attributes.isRegularFile() && withReadOnly.isPresent()) {
+      // All of the description is of one moment.
+      attributes = withReadOnly.get().run();
+    }
     boolean readOnly = attributes instanceof DosFileAttributes its && its.isReadOnly();
     return new FileStat(
         typeWithoutPosix(attributes),
@@ -438,7 +454,7 @@ final class RealFileOps implements FileOps {
     }
   }
 
-  private interface Call<T> {
+  interface Call<T> {
     T run() throws IOException;
   }
 

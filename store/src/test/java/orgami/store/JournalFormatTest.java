@@ -78,7 +78,8 @@ class JournalFormatTest {
 
     byte[] special = JournalFormat.encode(records.get(1));
     byte[] payload = Arrays.copyOfRange(special, 36, special.length);
-    int flags = payload.length - 16 - 4 - "/org/à.org".getBytes(StandardCharsets.UTF_8).length - 2;
+    String other = Path.of("/org/à.org").toAbsolutePath().toString();
+    int flags = payload.length - 16 - 4 - other.getBytes(StandardCharsets.UTF_8).length - 2;
     for (int at : new int[] {flags, flags + 1}) {
       byte[] unknown = payload.clone();
       unknown[at] = 3;

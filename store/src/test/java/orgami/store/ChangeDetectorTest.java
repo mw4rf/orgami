@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -363,7 +362,7 @@ class ChangeDetectorTest {
         // By a rename, so that the listener never sees a file half written.
         Path other = file.resolveSibling("other");
         Files.writeString(other, "new");
-        Files.move(other, file, StandardCopyOption.ATOMIC_MOVE);
+        Systems.replace(other, file);
         noticed.get(30, TimeUnit.SECONDS);
       }
       timer.shutdown();

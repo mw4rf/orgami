@@ -77,7 +77,7 @@ class WorkspaceTest {
   }
 
   private static List<String> names(WorkspaceSnapshot snapshot) {
-    return snapshot.files().keySet().stream().map(Path::toString).toList();
+    return snapshot.files().keySet().stream().map(Systems::name).toList();
   }
 
   private static String text(WorkspaceSnapshot snapshot, String name) {
@@ -127,7 +127,7 @@ class WorkspaceTest {
             "#a.org#")) {
       put(name, "* " + name + "\n");
     }
-    ops.putLink(ROOT.resolve(".#a.org"), Path.of("user@host.1:2"));
+    ops.putLink(ROOT.resolve(".#a.org"), Systems.lockTarget("user@host.1:2"));
 
     WorkspaceSnapshot snapshot = workspace().refresh().join();
 
@@ -152,7 +152,7 @@ class WorkspaceTest {
   void lockAndTempFilesAreLeftOutWithoutAnyPattern() {
     put("a.org", "");
     ops.putFile(TempFileName.nextTo(ROOT.resolve("a.org")), new byte[0]);
-    ops.putLink(ROOT.resolve(".#a.org"), Path.of("user@host.1:2"));
+    ops.putLink(ROOT.resolve(".#a.org"), Systems.lockTarget("user@host.1:2"));
     WorkspaceSettings everything =
         new WorkspaceSettings(List.of(ROOT), List.of("**"), List.of(), List.of(), 100);
 
@@ -502,8 +502,7 @@ class WorkspaceTest {
     Path a = ROOT.resolve("a.org");
 
     FileSnapshot unknown = workspace.refresh().join().files().get(a);
-    assertEquals(
-        List.of(new NoFingerprint("/org/a.org keeps changing")), unknown.readOnlyReasons());
+    assertEquals(List.of(new NoFingerprint(a + " keeps changing")), unknown.readOnlyReasons());
 
     restless[0] = false;
     WorkspaceSnapshot calm = workspace.refresh().join();
@@ -624,7 +623,7 @@ class WorkspaceTest {
     Files.writeString(directory.resolve("sub/b.org"), "* B\n");
     Files.writeString(directory.resolve("sub/.git/c.org"), "* C\n");
     Systems.link(directory.resolve("sub/up"), directory);
-    Systems.link(directory.resolve("sub/.#b.org"), Path.of("user@host.1:2"));
+    Systems.link(directory.resolve("sub/.#b.org"), Systems.lockTarget("user@host.1:2"));
     try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
       Workspace workspace = Workspace.open(sample(directory), SyntaxResolver.DEFAULTS, executor);
       WorkspaceSnapshot snapshot = workspace.refresh().join();

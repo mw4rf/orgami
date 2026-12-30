@@ -394,7 +394,7 @@ class FileLoaderTest {
 
   @Test
   void whatIsNoRegularFileIsMissing() {
-    ops.putLink(ROOT.resolve(".#notes.org"), Path.of("user@host.1:2"));
+    ops.putLink(ROOT.resolve(".#notes.org"), Systems.lockTarget("user@host.1:2"));
 
     for (Path path : List.of(FILE, ROOT, ROOT.resolve(".#notes.org"))) {
       assertInstanceOf(LoadResult.Missing.class, loader(ops).load(path, Optional.empty()));

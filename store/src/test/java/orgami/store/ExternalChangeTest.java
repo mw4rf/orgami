@@ -574,6 +574,7 @@ class ExternalChangeTest {
    */
   @Test
   void saveInTwoPartsIsLostOnlyIfTheWholeWriteFitsInBetween() throws Exception {
+    Systems.needPosix();
     List<Integer> lost = new ArrayList<>();
     for (int second : IntStream.rangeClosed(1, CALLS.size()).toArray()) {
       // The first part is there before our reading: nothing changes until the second.

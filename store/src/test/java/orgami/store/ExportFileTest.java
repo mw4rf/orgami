@@ -376,7 +376,7 @@ class ExportFileTest {
     List<Path> data = memory.list(DIRECTORY);
 
     Outcome outcome =
-        ExportFile.chosen(memory, chosen, true, taking(root))
+        ExportFile.chosen(memory, chosen.toAbsolutePath(), true, taking(root.toAbsolutePath()))
             .write(bytes("a"), WorkspaceSnapshot.EMPTY);
 
     assertEquals(new Outcome.Refused(Reason.WORKSPACE_FILE), outcome);
@@ -392,11 +392,14 @@ class ExportFileTest {
 
     Outcome outcome =
         ExportFile.chosen(
-                memory, chosen, false, taking(Path.of("/missing").toAbsolutePath(), LINKED))
+                memory,
+                chosen.toAbsolutePath(),
+                false,
+                taking(Path.of("/missing").toAbsolutePath(), LINKED))
             .write(bytes("a"), WorkspaceSnapshot.EMPTY);
 
     assertEquals(new Outcome.Written(), outcome);
-    assertEquals(Optional.of("a"), text(memory, chosen));
+    assertEquals(Optional.of("a"), text(memory, chosen.toAbsolutePath()));
   }
 
   private static MemoryFileOps linkedScene() throws FileOpsException {

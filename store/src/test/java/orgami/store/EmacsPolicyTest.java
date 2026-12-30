@@ -60,7 +60,7 @@ class EmacsPolicyTest {
   }
 
   private void lock(long process) {
-    memory.putLink(LOCK, Path.of("ann@here." + process + ":1"));
+    memory.putLink(LOCK, Systems.lockTarget("ann@here." + process + ":1"));
   }
 
   private void autoSave() throws FileOpsException {
@@ -152,7 +152,7 @@ class EmacsPolicyTest {
 
     // The workspace sees the same entries in the directory; the policy adds nothing.
     MemoryFileOps other = Desk.drive();
-    other.putLink(LOCK, Path.of("ann@here.7:1"));
+    other.putLink(LOCK, Systems.lockTarget("ann@here.7:1"));
     other.putFile(AUTO_SAVE, bytes("* Unsaved\n"));
     FaultyFileOps without = new FaultyFileOps(other, call -> Action.PASS);
     new Desk(without, 1).write(addLine("added"));
@@ -168,7 +168,7 @@ class EmacsPolicyTest {
       throws Exception {
     Path file = java.nio.file.Files.writeString(directory.toRealPath().resolve("a.org"), "* A\n");
     Path lock = file.resolveSibling(".#a.org");
-    Systems.link(lock, Path.of("ann@elsewhere.invalid.7:1"));
+    Systems.link(lock, Systems.lockTarget("ann@elsewhere.invalid.7:1"));
     assertInstanceOf(Answer.Refuse.class, EmacsPolicy.of(WhenLocked.REFUSE).mayWrite(file, file));
     assertInstanceOf(Answer.Warn.class, EmacsPolicy.of(WhenLocked.WARN).mayWrite(file, file));
     assertEquals(new Answer.Allow(), EmacsPolicy.of(WhenLocked.IGNORE).mayWrite(file, file));

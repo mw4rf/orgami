@@ -124,7 +124,7 @@ abstract class FileOpsContract {
         FileOpsException.Kind.NOT_FOUND,
         () -> ops.append(directory.resolve("absent"), new byte[] {1}));
     assertFails(FileOpsException.Kind.OTHER, () -> ops.append(link, new byte[] {1}));
-    assertFails(FileOpsException.Kind.OTHER, () -> ops.append(directory, new byte[] {1}));
+    assertFailsAsHere(() -> ops.append(directory, new byte[] {1}));
     assertEquals("old", text(file));
   }
 
@@ -256,7 +256,7 @@ abstract class FileOpsContract {
   void statDescribesTheLinkItself() throws Exception {
     // The shape of an Emacs lock file: a link to something that is not a file.
     Path lock = directory.resolve(".#file.org");
-    putLink(lock, Path.of("user@host.1234:567"));
+    putLink(lock, Systems.lockTarget("user@host.1234:567"));
 
     assertEquals(FileStat.Type.SYMBOLIC_LINK, ops.stat(lock).type());
     assertEquals(List.of(lock), ops.list(directory));
@@ -269,11 +269,11 @@ abstract class FileOpsContract {
   void readLinkGivesWhatTheLinkHoldsAndFollowsNothing() throws Exception {
     Path lock = directory.resolve(".#file.org");
     Path chain = directory.resolve("chain");
-    putLink(lock, Path.of("user@host.1234:567"));
+    putLink(lock, Systems.lockTarget("user@host.1234:567"));
     putLink(chain, Path.of("../a/./b"));
 
-    assertEquals("user@host.1234:567", ops.readLink(lock));
-    assertEquals("../a/./b", ops.readLink(chain));
+    assertEquals(Systems.lockTarget("user@host.1234:567").toString(), ops.readLink(lock));
+    assertEquals(Path.of("../a/./b").toString(), ops.readLink(chain));
     assertFails(FileOpsException.Kind.OTHER, () -> ops.readLink(file("file", "x")));
     assertFails(FileOpsException.Kind.OTHER, () -> ops.readLink(directory));
     assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.readLink(directory.resolve("absent")));
@@ -387,8 +387,8 @@ abstract class FileOpsContract {
 
     // The kind is not specified: for the same cause the JDK says "no such file" here only.
     assertThrows(FileOpsException.class, () -> ops.stat(below));
-    assertFails(FileOpsException.Kind.OTHER, () -> ops.read(below));
-    assertFails(FileOpsException.Kind.OTHER, () -> ops.create(below));
+    assertFailsAsHere(() -> ops.read(below));
+    assertFailsAsHere(() -> ops.create(below));
   }
 
   @Test
@@ -419,6 +419,14 @@ abstract class FileOpsContract {
 
   private static Set<PosixFilePermission> permissions(String mode) {
     return PosixFilePermissions.fromString(mode);
+  }
+
+  /** Windows does not tell these failures from those of a missing file or a missing right. */
+  private static void assertFailsAsHere(Executable call) {
+    FileOpsException failure = assertThrows(FileOpsException.class, call);
+    if (Systems.POSIX) {
+      assertEquals(FileOpsException.Kind.OTHER, failure.kind());
+    }
   }
 
   private static void assertFails(FileOpsException.Kind kind, Executable call) {

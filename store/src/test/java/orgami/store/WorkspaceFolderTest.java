@@ -48,7 +48,7 @@ class WorkspaceFolderTest {
     try (Stream<Path> paths = Files.walk(root.getParent())) {
       return paths
           .filter(path -> !path.equals(root.getParent()))
-          .map(path -> root.getParent().relativize(path).toString())
+          .map(path -> Systems.name(root.getParent().relativize(path)))
           .collect(Collectors.toCollection(TreeSet::new));
     }
   }

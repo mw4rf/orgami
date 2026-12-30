@@ -59,7 +59,8 @@ import orgami.store.WriteResult.Written;
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class WriteCoordinatorTest {
   private static final String NEW = "* One\nbody\nadded\n* Two\nmore\n";
-  private static final Reason LOCKED = new Reason("emacs.lock", "/org/.#notes.org");
+  private static final Reason LOCKED =
+      new Reason("emacs.lock", ORG.resolve(".#notes.org").toString());
 
   private final MemoryFileOps memory = Desk.drive();
 

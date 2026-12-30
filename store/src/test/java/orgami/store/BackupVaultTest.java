@@ -41,11 +41,12 @@ class BackupVaultTest {
     String hash = Fingerprint.of(bytes("old")).sha256();
     assertEquals(
         Path.of(
-            "/app/backups/"
-                + Fingerprint.of(bytes("/org/notes.org")).sha256()
-                + "/00000001-20260102T030405678Z-3-"
-                + hash
-                + ".bak"),
+                "/app/backups/"
+                    + Fingerprint.of(bytes(FILE.toString())).sha256()
+                    + "/00000001-20260102T030405678Z-3-"
+                    + hash
+                    + ".bak")
+            .toAbsolutePath(),
         backup.location());
     assertEquals(List.of(backup), vault.list(FILE));
     assertEquals(List.of(backup.location()), memory.list(backup.location().getParent()));

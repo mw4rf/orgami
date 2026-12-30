@@ -423,7 +423,7 @@ class BackupsTest {
     Desk before = new Desk(ops, 1);
     twoWrites(before);
     await(before.coordinator.shutDown());
-    memory.putLink(ORG.resolve(".#notes.org"), Path.of("ann@here.7:1"));
+    memory.putLink(ORG.resolve(".#notes.org"), Systems.lockTarget("ann@here.7:1"));
     LockFiles.Machine machine =
         new LockFiles.Machine() {
           @Override
