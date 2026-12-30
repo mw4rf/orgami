@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -45,8 +48,38 @@ public final class Systems {
     }
   }
 
-  /** Takes from this account the right to read a file or a directory; closing gives it back. */
+  /**
+   * Takes from this account the right to read a file or a directory; closing gives it back. Leaves
+   * the test out if the account reads it all the same, as an administrator may.
+   */
   public static Closeable closed(Path path) throws IOException {
+    Closeable open = close(path);
+    if (isReadable(path)) {
+      open.close();
+      return abort("this account reads what nobody has the right to read");
+    }
+    return open;
+  }
+
+  /** Reads it, as the rights that a system tells are not always those that it applies. */
+  private static boolean isReadable(Path path) {
+    try {
+      if (Files.isDirectory(path)) {
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(path)) {
+          entries.iterator().hasNext();
+        }
+      } else {
+        try (InputStream in = Files.newInputStream(path)) {
+          in.read();
+        }
+      }
+      return true;
+    } catch (IOException | DirectoryIteratorException e) {
+      return false;
+    }
+  }
+
+  private static Closeable close(Path path) throws IOException {
     if (POSIX) {
       Set<PosixFilePermission> before = Files.getPosixFilePermissions(path);
       Files.setPosixFilePermissions(path, Set.of());
