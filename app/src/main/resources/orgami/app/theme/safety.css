@@ -128,6 +128,10 @@
     -fx-padding: 6px 8px 6px 8px;
 }
 
+.diff-list:focus-visible .diff-line:filled:focused:gap {
+    -fx-padding: 5px 7px 5px 7px;
+}
+
 .diff-line:gap .diff-text {
     -fx-font-family: "System";
     -fx-text-fill: -og-text-faint;
