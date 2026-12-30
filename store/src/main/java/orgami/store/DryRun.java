@@ -23,7 +23,7 @@ public final class DryRun {
   public DryRun(Workspace workspace, WritePolicy policy) {
     this(
         new Evaluator(workspace, Objects.requireNonNull(policy)),
-        new FilePlanner(workspace, policy, _ -> false));
+        new FilePlanner(workspace, policy, Optional.empty()));
   }
 
   DryRun(Evaluator evaluator, FilePlanner planner) {

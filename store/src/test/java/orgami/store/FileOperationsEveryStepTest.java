@@ -459,7 +459,7 @@ class FileOperationsEveryStepTest {
           FileCommand command = way.command();
           Workspace workspace =
               new Workspace(ops, Desk.settings(), SyntaxResolver.DEFAULTS, Runnable::run);
-          FilePlanner planner = new FilePlanner(workspace, WritePolicy.ALWAYS, _ -> false);
+          FilePlanner planner = new FilePlanner(workspace, WritePolicy.ALWAYS, Optional.empty());
           if (!(planner.plan(FilePlanner.Wanted.of(command.operation()))
               instanceof FilePlanner.Planned.Ready(FilePlanner.Plan plan))) {
             return false;

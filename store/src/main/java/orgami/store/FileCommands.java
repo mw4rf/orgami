@@ -304,7 +304,8 @@ final class FileCommands {
                   step.to().orElse(step.file()),
                   step.to().map(_ -> step.file()),
                   what == What.FILE ? seen : Optional.empty(),
-                  false));
+                  false,
+                  true));
     }
   }
 

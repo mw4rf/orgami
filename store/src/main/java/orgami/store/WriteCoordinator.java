@@ -141,8 +141,11 @@ public final class WriteCoordinator {
     this.clock = clock;
     this.processes = processes;
     this.evaluator = new Evaluator(workspace, policy);
-    Path inTrash = application.resolve("trash");
-    this.planner = new FilePlanner(workspace, policy, path -> path.startsWith(inTrash));
+    this.planner =
+        new FilePlanner(
+            workspace,
+            policy,
+            Optional.of(new Trash(new SafetyDirectory(ops, application), clock)));
     this.dryRun = new DryRun(evaluator, planner);
     this.started = submit(this::startUp, StartUp::blocked);
   }

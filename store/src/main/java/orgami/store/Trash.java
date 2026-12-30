@@ -44,6 +44,50 @@ final class Trash {
   }
 
   /**
+   * Tells whether a path leads into the trash through links, or by other letters where the file
+   * system takes them for the same. What is not there is looked for by the folder that is.
+   */
+  boolean holdsReally(Path path) throws FileOpsException {
+    Optional<Path> real = realPath(root);
+    if (real.isEmpty()) {
+      return false;
+    }
+    for (Path at = path; at != null; at = at.getParent()) {
+      Optional<Path> found = realPath(at);
+      if (found.isPresent()) {
+        return found.get().startsWith(real.get());
+      }
+    }
+    return false;
+  }
+
+  private Optional<Path> realPath(Path path) throws FileOpsException {
+    try {
+      return Optional.of(ops.realPath(path));
+    } catch (FileOpsException e) {
+      if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
+        return Optional.empty();
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Tells whether a path is the one that {@link #reserve} has given for a file, by the record that
+   * is beside it. Whether the file is there is not asked.
+   */
+  boolean isPlaceOf(Path path, Path file) throws FileOpsException {
+    Path place = path.getParent();
+    return place != null
+        && root.equals(place.getParent())
+        && NUMBER.matcher(place.getFileName().toString()).matches()
+        && realPath(place).equals(realPath(root).map(real -> real.resolve(place.getFileName())))
+        && about(place)
+            .filter(one -> one.place().equals(path) && one.file().equals(file))
+            .isPresent();
+  }
+
+  /**
    * Makes a place for a file.
    *
    * @param file its path in the workspace

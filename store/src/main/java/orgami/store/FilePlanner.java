@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
+import java.util.stream.Stream;
 import orgami.store.FileLoader.LoadResult;
 import orgami.store.JournalRecord.What;
 import orgami.store.WorkspaceScanner.Scan;
@@ -27,6 +27,9 @@ final class FilePlanner {
    * @param from the file or the folder; the one to make or to remove
    * @param to its new place; empty for the trash, and for a folder to make or to remove
    * @param seen what the files must hold, all of those of a folder; empty for whatever they hold
+   * @param goesBack whether it takes something back to where it was, as an undo and a restoration
+   *     do: only these take something out of the trash, or put it into a place of the trash that is
+   *     there
    */
   record Wanted(
       String operation,
@@ -34,17 +37,26 @@ final class FilePlanner {
       Path from,
       Optional<Path> to,
       Optional<Map<Path, Fingerprint>> seen,
-      boolean overridesPolicy) {
+      boolean overridesPolicy,
+      boolean goesBack) {
     static Wanted of(FileOperation operation) {
       String name = operation.name();
       return switch (operation) {
         case FileOperation.MoveFile(Path file, Path to, Fingerprint seen, boolean overrides) ->
             new Wanted(
-                name, What.FILE, file, Optional.of(to), Optional.of(Map.of(file, seen)), overrides);
+                name,
+                What.FILE,
+                file,
+                Optional.of(to),
+                Optional.of(Map.of(file, seen)),
+                overrides,
+                false);
         case FileOperation.MoveFolder(Path folder, Path to, var seen, boolean overrides) ->
-            new Wanted(name, What.FOLDER, folder, Optional.of(to), Optional.of(seen), overrides);
+            new Wanted(
+                name, What.FOLDER, folder, Optional.of(to), Optional.of(seen), overrides, false);
         case FileOperation.CreateFolder(Path folder) ->
-            new Wanted(name, What.NEW_FOLDER, folder, Optional.empty(), Optional.empty(), false);
+            new Wanted(
+                name, What.NEW_FOLDER, folder, Optional.empty(), Optional.empty(), false, false);
         case FileOperation.TrashFile(Path file, Fingerprint seen, boolean overrides) ->
             new Wanted(
                 name,
@@ -52,7 +64,8 @@ final class FilePlanner {
                 file,
                 Optional.empty(),
                 Optional.of(Map.of(file, seen)),
-                overrides);
+                overrides,
+                false);
         case FileOperation.RestoreFile(TrashedFile trashed) ->
             new Wanted(
                 name,
@@ -60,13 +73,14 @@ final class FilePlanner {
                 trashed.place(),
                 Optional.of(trashed.file()),
                 Optional.empty(),
-                false);
+                false,
+                true);
       };
     }
 
     Wanted seeing(Map<Path, Fingerprint> contents) {
       return new Wanted(
-          operation, what, from, to, Optional.of(Map.copyOf(contents)), overridesPolicy);
+          operation, what, from, to, Optional.of(Map.copyOf(contents)), overridesPolicy, goesBack);
     }
 
     /** Whether the file goes to the trash, to a place that is not made yet. */
@@ -127,22 +141,23 @@ final class FilePlanner {
   private final FileLoader loader;
   private final WorkspaceScanner scanner;
   private final WritePolicy policy;
-  private final Predicate<Path> inTrash;
+  private final Optional<Trash> trash;
 
   /**
-   * @param inTrash tells whether a path is one of a file in the trash
+   * @param trash empty for a program without one, which only asks
    */
-  FilePlanner(Workspace workspace, WritePolicy policy, Predicate<Path> inTrash) {
+  FilePlanner(Workspace workspace, WritePolicy policy, Optional<Trash> trash) {
     this.workspace = workspace;
     this.ops = workspace.ops();
     this.loader = workspace.loader();
     this.scanner = workspace.scanner();
     this.policy = policy;
-    this.inTrash = inTrash;
+    this.trash = trash;
   }
 
   Planned plan(Wanted wanted) {
     try {
+      requirePlaces(wanted);
       if (wanted.to().filter(to -> FileNames.same(to, wanted.from())).isPresent()) {
         return new Planned.Nothing();
       }
@@ -171,9 +186,37 @@ final class FilePlanner {
     }
   }
 
+  /**
+   * Neither end may be in the trash, unless something goes back: then the record of the place says
+   * so. A path that goes up is refused: what is compared here is its beginning.
+   */
+  private void requirePlaces(Wanted wanted) throws Ended, FileOpsException {
+    List<Path> ends = Stream.concat(Stream.of(wanted.from()), wanted.to().stream()).toList();
+    for (Path end : ends) {
+      if (!end.isAbsolute() || !end.equals(end.normalize())) {
+        throw new Ended(end, Refusal.Plain.NOT_IN_WORKSPACE);
+      }
+    }
+    if (trash.isEmpty()) {
+      return;
+    }
+    for (Path end : ends) {
+      if (trash.get().holds(end) || trash.get().holdsReally(end)) {
+        Path other = end.equals(wanted.from()) ? wanted.to().orElse(end) : wanted.from();
+        if (!wanted.goesBack() || !trash.get().isPlaceOf(end, other)) {
+          throw new Ended(end, Refusal.Plain.NOT_IN_WORKSPACE);
+        }
+      }
+    }
+  }
+
+  private boolean inTrash(Path path) {
+    return trash.filter(all -> all.holds(path)).isPresent();
+  }
+
   private Plan file(Wanted wanted) throws Ended, FileOpsException {
     Path from = wanted.from();
-    boolean trashed = inTrash.test(from);
+    boolean trashed = inTrash(from);
     if (!trashed && !scanner.takes(from)) {
       throw new Ended(from, Refusal.Plain.NOT_IN_WORKSPACE);
     }
@@ -196,7 +239,7 @@ final class FilePlanner {
     Optional<Path> realTo = Optional.empty();
     if (wanted.to().isPresent()) {
       Path to = wanted.to().get();
-      if (inTrash.test(to)) {
+      if (inTrash(to)) {
         realTo = Optional.of(ops.realPath(to.getParent()).resolve(to.getFileName()));
         if (isThere(realTo.get())) {
           throw new Ended(to, Refusal.Plain.FILE_EXISTS);

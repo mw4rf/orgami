@@ -74,7 +74,8 @@ class FileCommandsTest {
   }
 
   private Done done(FileOperation operation) {
-    return assertInstanceOf(Done.class, submit(operation));
+    FileResult result = submit(operation);
+    return assertInstanceOf(Done.class, result, () -> result.toString());
   }
 
   private Done undo(FileUndo undo) {
@@ -240,6 +241,64 @@ class FileCommandsTest {
         new RestoreFile(new TrashedFile(foreign, RENAMED, WriteSequence.CLOCK.instant())));
   }
 
+  /** Whatever a caller says of a place: its record names the file, or it is none. */
+  @Test
+  void onlyWhatTheTrashListsIsRestored() throws FileOpsException {
+    Path elsewhere = Path.of("/elsewhere").toAbsolutePath();
+    memory.putDirectory(elsewhere);
+    memory.putFile(elsewhere.resolve("foreign.org"), bytes("* Foreign\n"));
+    done(new TrashFile(FILE, Fingerprint.of(bytes(OLD)), false));
+    TrashedFile real = trash().getFirst();
+    Path root = APPLICATION.resolve("trash");
+    Path number = real.place().getParent();
+    memory.putFile(number.resolve("else.org"), bytes("* Else\n"));
+    memory.putFile(root.resolve("loose.org"), bytes("* Loose\n"));
+    memory.putLink(root.resolve("0000000007"), elsewhere);
+    memory.putFile(
+        elsewhere.resolve("trashed.toml"),
+        text(memory, number.resolve("trashed.toml"))
+            .replace("notes.org", "foreign.org")
+            .getBytes(StandardCharsets.UTF_8));
+
+    for (TrashedFile forged :
+        List.of(
+            new TrashedFile(
+                root.resolve("..").resolve("..").resolve("elsewhere").resolve("foreign.org"),
+                RENAMED,
+                real.time()),
+            new TrashedFile(
+                root.resolve("0000000007").resolve("foreign.org"),
+                ORG.resolve("foreign.org"),
+                real.time()),
+            new TrashedFile(number.resolve("else.org"), RENAMED, real.time()),
+            new TrashedFile(root.resolve("loose.org"), RENAMED, real.time()),
+            new TrashedFile(real.place(), RENAMED, real.time()))) {
+      assertRefused(Plain.NOT_IN_WORKSPACE, new RestoreFile(forged));
+    }
+    done(new RestoreFile(real));
+    assertEquals(OLD, text(memory, FILE));
+  }
+
+  @Test
+  void anUndoPutsNothingElseIntoTheTrash() throws FileOpsException {
+    Done done = done(move(FILE, OLD, RENAMED));
+    done(new TrashFile(OTHER, Fingerprint.of(bytes(OTHER_OLD)), false));
+    Path place = trash().getFirst().place();
+    undo(done(new RestoreFile(trash().getFirst())).undo());
+    FileUndo.Step step = done.undo().steps().getFirst();
+    FileUndo forged =
+        new FileUndo(
+            "move-file",
+            Course.CHANGE,
+            List.of(
+                new FileUndo.Step(
+                    step.transaction(), place.resolveSibling("x.org"), Optional.of(RENAMED))));
+    assertEquals(
+        new Refused(List.of(Plain.NOT_IN_WORKSPACE)),
+        assertInstanceOf(NothingDone.class, await(desk.coordinator.undo(forged))).why());
+    assertEquals(OLD, text(memory, RENAMED));
+  }
+
   @Test
   void maintenanceNeverEmptiesTheTrash() throws FileOpsException {
     done(new TrashFile(FILE, Fingerprint.of(bytes(OLD)), false));
@@ -312,7 +371,7 @@ class FileCommandsTest {
                 List.of(ORG, link), List.of("**/*.org"), List.of(), List.of(), 1 << 20),
             SyntaxResolver.DEFAULTS,
             Runnable::run);
-    FilePlanner planner = new FilePlanner(workspace, WritePolicy.ALWAYS, _ -> false);
+    FilePlanner planner = new FilePlanner(workspace, WritePolicy.ALWAYS, Optional.empty());
     Path there = link.resolve("notes.org");
     assertEquals(
         new FilePlanner.Planned.Refused(there, List.of(Plain.FILE_EXISTS)),
@@ -360,6 +419,57 @@ class FileCommandsTest {
     assertRefused(Plain.NOT_IN_WORKSPACE, new CreateFolder(APPLICATION.resolve("x")));
     assertRefused(Plain.NOT_IN_WORKSPACE, new CreateFolder(ORG.resolve(".x")));
     assertRefused(Plain.NOT_IN_WORKSPACE, moveFolder(SUB, APPLICATION.resolve("x")));
+  }
+
+  /** Nothing gets into the trash but by the command for it, whatever way leads there. */
+  @Test
+  void aPlaceInTheTrashIsNoneOfTheWorkspace() throws FileOpsException {
+    done(new TrashFile(OTHER, Fingerprint.of(bytes(OTHER_OLD)), false));
+    Path root = APPLICATION.resolve("trash");
+    Path link = ORG.resolve("link");
+    memory.putLink(link, root);
+    Path place = trash().getFirst().place();
+    List<Path> places =
+        new ArrayList<>(
+            List.of(
+                root.resolve("x.org"),
+                place.resolveSibling("x.org"),
+                root.resolve("..").resolve("..").resolve("elsewhere").resolve("x.org"),
+                link.resolve("x.org"),
+                link.resolve("absent").resolve("x.org")));
+    if (root.equals(APPLICATION.resolve("TRASH"))) {
+      places.add(APPLICATION.resolve("TRASH").resolve("x.org"));
+    }
+    for (Path to : places) {
+      assertRefused(Plain.NOT_IN_WORKSPACE, move(FILE, OLD, to));
+      assertRefused(Plain.NOT_IN_WORKSPACE, new CreateFolder(to.resolveSibling("x")));
+      assertRefused(Plain.NOT_IN_WORKSPACE, moveFolder(SUB, to.resolveSibling("x")));
+    }
+    // Nor out of it.
+    assertRefused(Plain.NOT_IN_WORKSPACE, move(place, OTHER_OLD, RENAMED));
+    assertRefused(
+        Plain.NOT_IN_WORKSPACE, new TrashFile(place, Fingerprint.of(bytes(OTHER_OLD)), false));
+    assertEquals(1, trash().size());
+  }
+
+  @Test
+  void aLinkThatLeavesTheWorkspaceTakesNothingOut() throws FileOpsException {
+    Path elsewhere = Path.of("/elsewhere").toAbsolutePath();
+    memory.putDirectory(elsewhere);
+    Path link = ORG.resolve("link");
+    memory.putLink(link, elsewhere);
+    memory.putLink(ORG.resolve("near"), SUB);
+    for (FileOperation operation :
+        List.of(
+            move(FILE, OLD, link.resolve("notes.org")),
+            new CreateFolder(link.resolve("x")),
+            moveFolder(SUB, link.resolve("x")))) {
+      Path name = operation instanceof MoveFile ? Path.of("notes.org") : Path.of("x");
+      assertRefused(
+          new Refusal.ReadOnlyFile(new ReadOnlyReason.OutsideRoots(elsewhere.resolve(name))),
+          operation);
+    }
+    done(move(FILE, OLD, ORG.resolve("near").resolve("notes.org")));
   }
 
   @Test
@@ -927,6 +1037,32 @@ class FileCommandsTest {
     TrashedFile trashed =
         assertInstanceOf(TrashList.Found.class, await(coordinator.trash())).files().getFirst();
     assertArrayEquals(content, Files.readAllBytes(trashed.place()));
+    Path foreign =
+        Files.write(
+            Files.createDirectory(root.resolveSibling("elsewhere")).resolve("a.org"), content);
+    Path trash = application.resolve("trash");
+    Path link = root.resolve("link");
+    if (Systems.POSIX) {
+      Files.createSymbolicLink(link, trash);
+    }
+    Path other = Files.write(root.resolve("other.org"), content);
+    Path outside = trash.resolve("..").resolve("..").resolve("elsewhere");
+    for (FileOperation operation :
+        List.of(
+            new MoveFile(other, outside.resolve("moved.org"), seen, false),
+            new MoveFile(other, trash.resolve("x.org"), seen, false),
+            new MoveFile(other, link.resolve("x.org"), seen, false),
+            new RestoreFile(
+                new TrashedFile(
+                    outside.resolve("a.org"), root.resolve("taken.org"), trashed.time())))) {
+      assertInstanceOf(
+          FileResult.NothingDone.class,
+          await(coordinator.submit(FileCommand.of(operation))),
+          operation.name());
+    }
+    assertArrayEquals(content, Files.readAllBytes(foreign));
+    Files.delete(other);
+    Files.deleteIfExists(link);
     for (FileUndo undo : undos.reversed()) {
       assertInstanceOf(Done.class, await(coordinator.undo(undo)));
     }
