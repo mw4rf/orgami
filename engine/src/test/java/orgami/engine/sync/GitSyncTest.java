@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,13 +14,19 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
@@ -554,7 +561,66 @@ class GitSyncTest {
     SyncResult result =
         endedByForce("add", "mkdir .git/index.lock", false, UnaryOperator.identity());
 
-    assertLeft(result, Optional.of(GitIndexLock.Removal.FAILED));
+    assertLeft(result, Optional.of(GitIndexLock.Removal.UNREADABLE));
+  }
+
+  /** On Windows a process has its exit code, for which a handle waits, before it is gone. */
+  @Test
+  void waitsForAGitThatOutlivesItsEndForAMoment() throws IOException {
+    SyncResult result =
+        endedByForce("add", ": > .git/index.lock", false, process -> new Lingering(process, 700));
+
+    assertEquals(Optional.of(GitIndexLock.Removal.REMOVED), result.lock());
+    assertFalse(Files.exists(here.resolve(LOCK)));
+  }
+
+  @Test
+  void leavesTheLockOfAGitThatDoesNotEnd() throws IOException {
+    long start = System.nanoTime();
+
+    SyncResult result =
+        endedByForce(
+            "add", ": > .git/index.lock", false, process -> new Lingering(process, 3_600_000));
+
+    assertLeft(result, Optional.of(GitIndexLock.Removal.PROCESS_ALIVE));
+    // The limit of the command, twice the time to end, and what comes before.
+    assertTrue(System.nanoTime() - start < Duration.ofSeconds(25).toNanos());
+  }
+
+  /** As on Windows while something still has the file open. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void triesAgainWhileTheSystemRefusesTheRemoval(boolean forAMoment) throws IOException {
+    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    Path git = here.resolve(".git");
+    Set<PosixFilePermission> usual = Files.getPosixFilePermissions(git);
+    try {
+      SyncResult result =
+          endedByForce(
+              "add",
+              ": > .git/index.lock",
+              false,
+              process ->
+                  new Followed(
+                      process,
+                      () -> {
+                        Files.setPosixFilePermissions(
+                            git, PosixFilePermissions.fromString("r-xr-xr-x"));
+                        if (forAMoment) {
+                          CompletableFuture.delayedExecutor(300, TimeUnit.MILLISECONDS)
+                              .execute(() -> assertTrue(git.toFile().setWritable(true)));
+                        }
+                      }));
+
+      if (forAMoment) {
+        assertEquals(Optional.of(GitIndexLock.Removal.REMOVED), result.lock());
+        assertFalse(Files.exists(here.resolve(LOCK)));
+      } else {
+        assertLeft(result, Optional.of(GitIndexLock.Removal.REFUSED));
+      }
+    } finally {
+      Files.setPosixFilePermissions(git, usual);
+    }
   }
 
   @Test
@@ -605,16 +671,15 @@ class GitSyncTest {
    * A process after whose end something happens as soon as it is asked for its state, which is
    * between the look at the lock and its removal.
    */
-  private static final class Followed extends Process {
+  private static final class Followed extends Wrapped {
     private interface Event {
       void happen() throws IOException;
     }
 
-    private final Process process;
     private final Event event;
 
     Followed(Process process, Event event) {
-      this.process = process;
+      super(process);
       this.event = event;
     }
 
@@ -629,6 +694,50 @@ class GitSyncTest {
         throw new UncheckedIOException(e);
       }
       return false;
+    }
+  }
+
+  /** A process that is there for some time after its handle says that it has ended. */
+  private static final class Lingering extends Wrapped {
+    private final long milliseconds;
+
+    Lingering(Process process, long milliseconds) {
+      super(process);
+      this.milliseconds = milliseconds;
+    }
+
+    private long left() {
+      Instant end = ended.get();
+      return process.isAlive() || end == null
+          ? milliseconds
+          : milliseconds - Duration.between(end, Instant.now()).toMillis();
+    }
+
+    @Override
+    public boolean isAlive() {
+      return left() > 0;
+    }
+
+    @Override
+    public boolean waitFor(long timeout, TimeUnit unit) throws InterruptedException {
+      long end = System.nanoTime() + unit.toNanos(timeout);
+      while (isAlive()) {
+        if (System.nanoTime() >= end) {
+          return false;
+        }
+        Thread.sleep(10);
+      }
+      return true;
+    }
+  }
+
+  private static class Wrapped extends Process {
+    protected final Process process;
+    protected final AtomicReference<Instant> ended = new AtomicReference<>();
+
+    Wrapped(Process process) {
+      this.process = process;
+      process.toHandle().onExit().thenRun(() -> ended.set(Instant.now()));
     }
 
     @Override

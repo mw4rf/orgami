@@ -118,7 +118,7 @@ class GitIndexLockTest {
             git,
             false);
 
-    assertEquals(Optional.of(Removal.FAILED), lock.remove(lock.look().orElseThrow()));
+    assertEquals(Optional.of(Removal.REFUSED), lock.remove(lock.look().orElseThrow()));
     assertTrue(Files.exists(file));
   }
 
@@ -133,7 +133,7 @@ class GitIndexLockTest {
             git,
             false);
 
-    assertEquals(Optional.of(Removal.FAILED), lock.remove(lock.look().orElseThrow()));
+    assertEquals(Optional.of(Removal.UNREADABLE), lock.remove(lock.look().orElseThrow()));
     assertTrue(Files.exists(file));
   }
 
@@ -143,7 +143,7 @@ class GitIndexLockTest {
     Systems.link(file, git.resolve("index"));
     GitIndexLock lock = new GitIndexLock(git, false);
 
-    assertEquals(Optional.of(Removal.FAILED), lock.remove(lock.look().orElseThrow()));
+    assertEquals(Optional.of(Removal.UNREADABLE), lock.remove(lock.look().orElseThrow()));
     assertTrue(Files.exists(file, LinkOption.NOFOLLOW_LINKS));
   }
 }

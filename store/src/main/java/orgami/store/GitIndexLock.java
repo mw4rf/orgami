@@ -23,8 +23,15 @@ public final class GitIndexLock {
     CHANGED,
     /** It was left: nothing is deleted in a dry run. */
     DRY_RUN,
-    /** It is still there: the file system refused, or it is no regular file. */
-    FAILED
+    /**
+     * It was left: a process of the git that was ended still lives. Only the caller can know, and
+     * does not ask for the removal then.
+     */
+    PROCESS_ALIVE,
+    /** It was left: it could not be looked at, or it is no regular file. */
+    UNREADABLE,
+    /** The file system refused to delete it, or to look at it again. */
+    REFUSED
   }
 
   /** The file as it was at one moment. */
@@ -84,7 +91,7 @@ public final class GitIndexLock {
       return Optional.of(Removal.DRY_RUN);
     }
     if (seen.stat.filter(stat -> stat.type() == FileStat.Type.FILE).isEmpty()) {
-      return Optional.of(Removal.FAILED);
+      return Optional.of(Removal.UNREADABLE);
     }
     try {
       // Its size and its time, and its identity where the system tells one.
@@ -96,7 +103,7 @@ public final class GitIndexLock {
     } catch (FileOpsException e) {
       return e.kind() == FileOpsException.Kind.NOT_FOUND
           ? Optional.empty()
-          : Optional.of(Removal.FAILED);
+          : Optional.of(Removal.REFUSED);
     }
   }
 }

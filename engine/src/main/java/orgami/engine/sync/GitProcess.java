@@ -39,6 +39,16 @@ final class GitProcess {
   /** How long git has to end once it is told to: it removes its lock files. */
   private static final Duration GRACE = Duration.ofSeconds(5);
 
+  /**
+   * On Windows the exit code of a process is there a moment before its files are closed, and of a
+   * process that git has started there is nothing else to wait for. A lock that is still open can
+   * have another size and time a little later.
+   */
+  private static final Duration CLOSING = Duration.ofMillis(100);
+
+  /** The first of the pauses, each twice as long, after which a refused removal is tried again. */
+  private static final Duration RETRY = Duration.ofMillis(50);
+
   /** The commands whose lock may be removed. No other one: a pull may leave more than a lock. */
   private static final Set<String> LOCKING = Set.of("add", "commit");
 
@@ -185,7 +195,8 @@ final class GitProcess {
 
   /**
    * Ends the process and those it started. They are asked first, so that git cleans up; where they
-   * cannot be asked, the lock is removed that git leaves.
+   * cannot be asked, the lock is removed that git leaves. That takes no longer than twice {@link
+   * #GRACE}, or as good as: once to end when asked, once to be gone and to have the lock removed.
    */
   private void stop(Process process, Optional<GitIndexLock> own) {
     List<ProcessHandle> all =
@@ -193,13 +204,56 @@ final class GitProcess {
     all.forEach(ProcessHandle::destroy);
     awaitExit(all, GRACE);
     all.forEach(ProcessHandle::destroyForcibly);
+    long end = System.nanoTime() + GRACE.toNanos();
     awaitExit(all, GRACE);
-    own.ifPresent(one ->
-        one.look()
-            .ifPresent(seen -> {
-              boolean ended = !process.isAlive() && all.stream().noneMatch(ProcessHandle::isAlive);
-              removal = ended ? one.remove(seen) : Optional.of(GitIndexLock.Removal.FAILED);
-            }));
+    if (own.isPresent()) {
+      removal = removeLock(process, all, own.get(), end);
+    }
+  }
+
+  /**
+   * Removes the lock once nothing of this git lives.
+   *
+   * @param end when to give up
+   */
+  private static Optional<GitIndexLock.Removal> removeLock(
+      Process process, List<ProcessHandle> all, GitIndexLock lock, long end) {
+    try {
+      // A handle has its exit code earlier than the process has its end, by which isAlive goes.
+      process.waitFor(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS);
+      Thread.sleep(CLOSING);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    Optional<GitIndexLock.Seen> seen = lock.look();
+    if (seen.isEmpty()) {
+      return Optional.empty();
+    }
+    boolean alive = process.isAlive();
+    long others = all.stream().filter(ProcessHandle::isAlive).count();
+    if (alive || others > 0) {
+      LOG.warning(
+          "index.lock of git: {0}, git itself: {1}, processes: {2} of {3}",
+          LogValue.code(GitIndexLock.Removal.PROCESS_ALIVE),
+          LogValue.flag(alive),
+          LogValue.number(others),
+          LogValue.number(all.size()));
+      return Optional.of(GitIndexLock.Removal.PROCESS_ALIVE);
+    }
+    Optional<GitIndexLock.Removal> removal = lock.remove(seen.get());
+    Duration pause = RETRY;
+    while (removal.equals(Optional.of(GitIndexLock.Removal.REFUSED))
+        && System.nanoTime() + pause.toNanos() < end) {
+      try {
+        Thread.sleep(pause);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        break;
+      }
+      pause = pause.multipliedBy(2);
+      removal = lock.remove(seen.get());
+    }
+    return removal;
   }
 
   private static void awaitExit(List<ProcessHandle> handles, Duration limit) {
