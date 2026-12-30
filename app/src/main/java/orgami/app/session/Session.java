@@ -297,7 +297,8 @@ public final class Session implements AutoCloseable {
         ui.fontScale(),
         ui.menuBarItem(),
         ui.notifications(),
-        ui.globalCaptureShortcut());
+        ui.globalCaptureShortcut(),
+        ui.sidebar());
   }
 
   /** Returns the calendar files, and the folders of them, that preferences name. */

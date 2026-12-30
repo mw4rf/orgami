@@ -709,7 +709,7 @@ final class PreferencesDecoder {
             EmacsPreferences.LockFiles.values()));
   }
 
-  private static InterfacePreferences userInterface(TableReader in) {
+  private InterfacePreferences userInterface(TableReader in) {
     InterfacePreferences defaults = InterfacePreferences.DEFAULTS;
     return new InterfacePreferences(
         in.word("theme", defaults.theme(), InterfacePreferences.Theme.values()),
@@ -720,7 +720,14 @@ final class PreferencesDecoder {
         in.flag("menu_bar_item", defaults.menuBarItem()),
         in.flag("notifications", defaults.notifications()),
         in.textOrNone(
-            "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK));
+            "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK),
+        sidebar(section(in, "sidebar")));
+  }
+
+  private static SidebarPreferences sidebar(TableReader in) {
+    return new SidebarPreferences(
+        in.word(
+            "notes", SidebarPreferences.DEFAULTS.notes(), SidebarPreferences.NotesLayout.values()));
   }
 
   private static EditorPreferences editor(TableReader in) {

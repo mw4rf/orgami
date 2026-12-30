@@ -8,28 +8,37 @@ import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.SidebarItem.Area;
 import orgami.app.model.SidebarItem.BadFolder;
 import orgami.app.model.SidebarItem.Category;
 import orgami.app.model.SidebarItem.Directory;
 import orgami.app.model.SidebarItem.Key;
+import orgami.app.model.SidebarItem.NoteFolder;
+import orgami.app.model.SidebarItem.NotesOf;
 import orgami.app.model.SidebarItem.OrgFile;
 import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarItem.Tag;
 import orgami.app.model.SidebarItem.View;
+import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.Facet;
+import orgami.engine.index.WrittenPath;
+import orgami.engine.notes.Note;
+import orgami.engine.notes.NoteTree;
 import orgami.engine.notes.Notes;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
@@ -38,7 +47,7 @@ import orgami.engine.view.Views;
 import orgami.store.FileSnapshot;
 import orgami.store.ScanProblem;
 
-/** What the sidebar shows under the month: views, files, categories and tags. Immutable. */
+/** What the sidebar shows under the month: views, files, notes, categories and tags. Immutable. */
 public record SidebarModel(List<SidebarItem> sections) {
   public static final SidebarModel EMPTY = new SidebarModel(List.of());
 
@@ -92,10 +101,14 @@ public record SidebarModel(List<SidebarItem> sections) {
     }
   }
 
-  /** Evaluates every view to count its entries. Not on the JavaFX Application Thread. */
-  public static SidebarModel of(SessionState state, Messages messages) {
+  /**
+   * Evaluates every view to count its entries. Not on the JavaFX Application Thread.
+   *
+   * @param disk what was found on the disk for this state
+   */
+  public static SidebarModel of(SessionState state, FilesOnDisk disk, Messages messages) {
     Background.requireBackground();
-    Maker maker = new Maker(state, messages);
+    Maker maker = new Maker(state, disk, messages);
     List<SidebarItem> sections = new ArrayList<>();
     maker.add(sections, Section.VIEWS, "sidebar.views", maker.views());
     maker.add(sections, Section.FILES, "sidebar.files", maker.files());
@@ -130,7 +143,7 @@ public record SidebarModel(List<SidebarItem> sections) {
     return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
   }
 
-  private record Maker(SessionState state, Messages messages) {
+  private record Maker(SessionState state, FilesOnDisk disk, Messages messages) {
     private void add(
         List<SidebarItem> sections, Section section, String title, List<SidebarItem> items) {
       if (!items.isEmpty()) {
@@ -163,14 +176,85 @@ public record SidebarModel(List<SidebarItem> sections) {
       return items;
     }
 
-    /** In the order of the engine: without regard to letter case and accents. */
+    // --- Notes ---------------------------------------------------------------
+
     private List<SidebarItem> notes() {
       WorkspaceContent content = state.content();
-      return Notes.list(
-              content.index(), content.roots(), state.preferences().notes(), content::isArchive)
-          .stream()
+      NotePreferences preferences = state.preferences().notes();
+      List<Path> folders = Notes.folders(content.roots(), preferences);
+      List<SidebarItem> items = new ArrayList<>();
+      for (ScanProblem problem : content.problems()) {
+        if (folders.stream().anyMatch(problem.path()::startsWith)) {
+          items.add(bad(problem, Section.NOTES));
+        }
+      }
+      switch (state.preferences().ui().sidebar().notes()) {
+        case FLAT ->
+            items.addAll(
+                notes(
+                    Notes.list(content.index(), content.roots(), preferences, content::isArchive)));
+        case TREE -> {
+          NoteTree tree =
+              Notes.tree(
+                  content.index(),
+                  content.roots(),
+                  preferences,
+                  content::isArchive,
+                  disk.noteFolders());
+          tree.periods()
+              .forEach((length, notes) ->
+                  items.add(
+                      new SidebarItem(
+                          new NotesOf(length),
+                          messages.text("sidebar.notes." + length.name().toLowerCase(Locale.ROOT)),
+                          messages.whole(notes.size()),
+                          false,
+                          notes(notes))));
+          if (tree.tops().size() == 1) {
+            items.addAll(inside(tree.tops().getFirst()));
+          } else {
+            tree.tops().forEach(top -> items.add(folder(top, topName(top.path()), true)));
+          }
+        }
+      }
+      return items;
+    }
+
+    /** In the order of the engine: without regard to letter case and accents. */
+    private static List<SidebarItem> notes(List<Note> notes) {
+      return notes.stream()
           .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), note.title(), ""))
           .toList();
+    }
+
+    private SidebarItem folder(NoteTree.Folder folder, String name, boolean openAtFirst) {
+      return new SidebarItem(
+          new NoteFolder(folder.path()),
+          name,
+          messages.whole(folder.count()),
+          openAtFirst,
+          inside(folder));
+    }
+
+    private List<SidebarItem> inside(NoteTree.Folder folder) {
+      return Stream.concat(
+              folder.folders().stream().map(one -> folder(one, name(one.path()), false)),
+              notes(folder.notes()).stream())
+          .toList();
+    }
+
+    /** One of several folders of notes: as the preferences name it, in which folder if need be. */
+    private String topName(Path folder) {
+      List<Path> roots = state.content().roots();
+      Path root = state.content().root(folder).orElse(folder);
+      String inRoot = root.equals(folder) ? "" : WrittenPath.of(root.relativize(folder));
+      return roots.size() == 1
+          ? inRoot.isEmpty() ? name(root) : inRoot
+          : inRoot.isEmpty() ? name(root) : name(root) + "/" + inRoot;
+    }
+
+    private static SidebarItem bad(ScanProblem problem, Section section) {
+      return new SidebarItem(new BadFolder(problem.path(), section), name(problem.path()), "");
     }
 
     // --- Files ---------------------------------------------------------------
@@ -191,7 +275,7 @@ public record SidebarModel(List<SidebarItem> sections) {
 
       List<SidebarItem> items = new ArrayList<>();
       for (ScanProblem problem : content.problems()) {
-        items.add(new SidebarItem(new BadFolder(problem.path()), name(problem.path()), ""));
+        items.add(bad(problem, Section.FILES));
       }
       byArea.forEach((area, files) -> {
         if (!files.isEmpty()) {

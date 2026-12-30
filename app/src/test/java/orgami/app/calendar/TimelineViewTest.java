@@ -869,6 +869,7 @@ class TimelineViewTest extends ShownView<TimelineView> {
         standard.fontScale(),
         standard.menuBarItem(),
         standard.notifications(),
-        standard.globalCaptureShortcut());
+        standard.globalCaptureShortcut(),
+        standard.sidebar());
   }
 }

@@ -180,7 +180,7 @@ public final class Workbench {
   private final SearchBox searchBox;
   private final MiniMonth month;
   private final SidebarView sidebar;
-  private final Background.Slot sidebarSlot;
+  private final SidebarActions sidebarActions;
   private final Background.Slot monthSlot;
   private final Background.Slot pageSlot;
   private final Background.Slot looking;
@@ -382,7 +382,17 @@ public final class Workbench {
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
-    this.sidebarSlot = background.slot();
+    this.sidebarActions =
+        new SidebarActions(
+            background,
+            messages,
+            sidebar,
+            model -> {
+              window.showSidebar(sidebar);
+              sidebarReady = true;
+              forgetLostFilters(model);
+            },
+            failure -> logFailure(Part.SIDEBAR, failure));
     this.monthSlot = background.slot();
     this.pageSlot = background.slot();
     this.looking = background.slot();
@@ -440,6 +450,7 @@ public final class Workbench {
         .addListener((_, _, focused) -> {
           if (focused) {
             session.refresh();
+            sidebarActions.lookAgain();
           }
         });
 
@@ -1214,6 +1225,11 @@ public final class Workbench {
     return sidebar;
   }
 
+  /** What makes the sidebar. */
+  SidebarActions sidebarActions() {
+    return sidebarActions;
+  }
+
   /** Whether the sidebar and the list that was asked for are shown. */
   boolean isComplete() {
     return state.phase() instanceof Ready
@@ -1397,9 +1413,9 @@ public final class Workbench {
       }
       another = takeSaved();
       markMonth();
-      countSidebar();
+      sidebarActions.follow(after);
     } else {
-      sidebarSlot.cancel();
+      sidebarActions.cancel();
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
     if (before == null || !before.problems().equals(after.problems())) {
@@ -1481,19 +1497,6 @@ public final class Workbench {
                 && !(built.ui().language().equals(state.preferences().ui().language())
                     && built.shortcuts().equals(state.preferences().shortcuts())));
     window.showStatus(new WindowStatus(workspace, safety, settings));
-  }
-
-  private void countSidebar() {
-    SessionState counted = state;
-    sidebarSlot.submit(
-        () -> SidebarModel.of(counted, messages),
-        model -> {
-          sidebar.show(model);
-          window.showSidebar(sidebar);
-          sidebarReady = true;
-          forgetLostFilters(model);
-        },
-        failure -> logFailure(Part.SIDEBAR, failure));
   }
 
   /** A category or a tag that no entry has any more could not be taken off the filter. */
@@ -1615,7 +1618,11 @@ public final class Workbench {
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
       case SidebarItem.Tag(String name) -> narrow(filter.toggleTag(name));
       // Groups open and close by themselves.
-      case SidebarItem.Section _, SidebarItem.Area _, SidebarItem.Directory _ -> {}
+      case SidebarItem.Section _,
+          SidebarItem.Area _,
+          SidebarItem.Directory _,
+          SidebarItem.NoteFolder _,
+          SidebarItem.NotesOf _ -> {}
     }
   }
 
@@ -2049,7 +2056,10 @@ public final class Workbench {
             state
                 .content()
                 .problems()
-                .forEach(problem -> keys.add(new SidebarItem.BadFolder(problem.path())));
+                .forEach(problem -> {
+                  keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.FILES));
+                  keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.NOTES));
+                });
         case Editing _ -> notes.file().map(SidebarItem.Note::new).ifPresent(keys::add);
         case Start _, Found _, Search _, Diagnostics _ -> {}
       }

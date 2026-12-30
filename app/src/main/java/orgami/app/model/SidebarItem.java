@@ -3,6 +3,7 @@ package orgami.app.model;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import orgami.engine.notes.NoteTree;
 
 /**
  * A line of the sidebar with those under it. Immutable.
@@ -46,7 +47,10 @@ public record SidebarItem(
         case Directory(Path path) -> "directory:" + path;
         case OrgFile(Path path, _) -> "file:" + path;
         case Note(Path path) -> "note:" + path;
-        case BadFolder(Path path) -> "folder:" + path;
+        case NoteFolder(Path path) -> "notes:" + path;
+        case NotesOf(NoteTree.Length length) -> "notes-of:" + length.name();
+        case BadFolder(Path path, Section section) ->
+            (section == Section.NOTES ? "notes-folder:" : "folder:") + path;
         case Category(String name) -> "category:" + name;
         case Tag(String name) -> "tag:" + name;
       };
@@ -77,8 +81,18 @@ public record SidebarItem(
   /** A file of the folders for notes, by its title. */
   public record Note(Path path) implements Key {}
 
-  /** A folder of the workspace that could not be looked into. */
-  public record BadFolder(Path path) implements Key {}
+  /** A folder of notes, or one in it. It is not the {@link Directory} of the files. */
+  public record NoteFolder(Path path) implements Key {}
+
+  /** The notes of days, or of weeks, months or years. */
+  public record NotesOf(NoteTree.Length length) implements Key {}
+
+  /**
+   * A folder of the workspace that could not be looked into.
+   *
+   * @param section where it is said
+   */
+  public record BadFolder(Path path, Section section) implements Key {}
 
   public record Category(String name) implements Key {}
 

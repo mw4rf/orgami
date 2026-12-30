@@ -229,6 +229,9 @@ menu_bar_item = false
 notifications = false
 global_capture_shortcut = "Cmd-Shift-N"
 
+[ui.sidebar]
+notes = "flat"
+
 [editor]
 keymap = "vim"
 

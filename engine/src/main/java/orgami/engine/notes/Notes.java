@@ -4,7 +4,9 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -69,20 +71,66 @@ public final class Notes {
         isArchive);
   }
 
+  /**
+   * Returns the same notes in their folders.
+   *
+   * @param existing the folders that are there, so that those without notes are in the tree too
+   */
+  public static NoteTree tree(
+      WorkspaceIndex index,
+      Collection<Path> roots,
+      NotePreferences preferences,
+      Predicate<Path> isArchive,
+      Collection<Path> existing) {
+    Map<NoteTree.Length, Predicate<Path>> lengths = new EnumMap<>(NoteTree.Length.class);
+    NotePreferences.Daily daily = preferences.daily();
+    if (daily.mode() == NotePreferences.DailyMode.FILE_PER_DAY) {
+      lengths.put(
+          NoteTree.Length.DAY,
+          inRoots(roots, daily.directory(), daily.fileName(), daily.alsoNamed()));
+    }
+    for (NotePeriod period : NotePeriod.values()) {
+      NotePreferences.Periodic wanted = preferences.of(period);
+      if (wanted.mode() == NotePreferences.PeriodMode.FILE) {
+        NoteTree.Length length =
+            switch (period) {
+              case WEEK -> NoteTree.Length.WEEK;
+              case MONTH -> NoteTree.Length.MONTH;
+              case YEAR -> NoteTree.Length.YEAR;
+            };
+        lengths.put(length, ofPeriod(roots, wanted));
+      }
+    }
+    return NoteTree.of(
+        list(index, roots, preferences, isArchive),
+        folders(roots, preferences),
+        existing,
+        file ->
+            lengths.entrySet().stream()
+                .filter(length -> length.getValue().test(file))
+                .map(Map.Entry::getKey)
+                .findFirst());
+  }
+
   private static Predicate<Path> ofPeriod(
       Collection<Path> roots, NotePreferences.Periodic preferences) {
+    return inRoots(roots, preferences.directory(), preferences.fileName(), preferences.alsoNamed());
+  }
+
+  private static Predicate<Path> inRoots(
+      Collection<Path> roots, String directory, String fileName, List<String> alsoNamed) {
     return roots.stream()
-        .flatMap(root -> inside(root.normalize(), preferences.directory()).stream())
-        .map(folder -> named(folder, preferences))
+        .flatMap(root -> inside(root.normalize(), directory).stream())
+        .map(folder -> named(folder, fileName, alsoNamed))
         .reduce(_ -> false, Predicate::or);
   }
 
   /**
    * The files of a folder that have one of the names of the preferences, which may have folders.
    */
-  private static Predicate<Path> named(Path folder, NotePreferences.Periodic preferences) {
+  private static Predicate<Path> named(Path folder, String fileName, List<String> alsoNamed) {
     List<Pattern> names =
-        Stream.concat(Stream.of(preferences.fileName()), preferences.alsoNamed().stream())
+        Stream.concat(Stream.of(fileName), alsoNamed.stream())
             .map(name -> Placeholders.pattern(WrittenPath.read(name, folder)))
             .toList();
     return file -> {

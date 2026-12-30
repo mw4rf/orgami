@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import javafx.scene.Node;
+import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -467,8 +468,10 @@ class NotebookTest {
     awaitEdited(file);
     assertEquals(ID + "#+title: 2026-W49\n", files.read(file));
     note.press("note-editor.close");
-    HeadlessFx.waitUntil(
-        "sidebar", () -> notes().stream().map(Row::label).toList().equals(List.of("2026-W49")));
+    HeadlessFx.waitUntil("sidebar", () -> isInSidebar("Weekly Notes"));
+    assertEquals(List.of(), notes(), "closed at first");
+    click("Weekly Notes");
+    assertEquals(List.of("2026-W49"), notes().stream().map(Row::label).toList());
   }
 
   @Test
@@ -591,26 +594,65 @@ class NotebookTest {
             .toList());
   }
 
-  @Test
-  void theNotesAreListedByTitleAndOpenInTheEditor() {
-    files.write("notes/1.org", "#+title: zinc\n");
-    files.write("notes/deep/2.org", "#+title: Éclair\n");
-    files.write("notes/Dam.org", "No title.\n");
-    open("* One\n", "");
-    assertEquals(List.of("Dam", "Éclair", "zinc"), notes().stream().map(Row::label).toList());
+  private boolean isInSidebar(String label) {
+    return NoteWindow.fx(
+        () -> note.workbench.sidebar().rows().stream().anyMatch(row -> row.label().equals(label)));
+  }
 
+  private void click(String label) {
+    HeadlessFx.awaitLayout(note.scene);
     HeadlessFx.click(
         NoteWindow.fx(() ->
             note.scene.getRoot().lookupAll(".sidebar-row").stream()
                 .filter(node ->
-                    node instanceof javafx.scene.control.ListCell<?> cell
+                    node instanceof ListCell<?> cell
                         && cell.getItem() instanceof Row row
-                        && row.label().equals("Éclair"))
+                        && row.label().equals(label))
                 .findFirst()
                 .orElseThrow()));
+    HeadlessFx.awaitLayout(note.scene);
+  }
+
+  @Test
+  void theNotesAreInTheirFoldersAndOpenInTheEditor() {
+    files.write("notes/1.org", "#+title: zinc\n");
+    files.write("notes/deep/2.org", "#+title: Éclair\n");
+    files.write("notes/Dam.org", "No title.\n");
+    open("* One\n", "");
+    assertEquals(List.of("Dam", "zinc"), notes().stream().map(Row::label).toList());
+    click("deep");
+    assertEquals(List.of("Éclair", "Dam", "zinc"), notes().stream().map(Row::label).toList());
+
+    click("Éclair");
     awaitEdited(path("notes/deep/2.org"));
     note.press("note-editor.close");
     assertTrue(NoteWindow.fx(() -> note.workbench.list().list().getScene() != null));
+  }
+
+  /** What it was before the folders. */
+  @Test
+  void theNotesMayBeInOneList() {
+    files.write("notes/1.org", "#+title: zinc\n");
+    files.write("notes/deep/2.org", "#+title: Éclair\n");
+    open("* One\n", "[ui.sidebar]\nnotes = \"flat\"\n");
+    assertEquals(List.of("Éclair", "zinc"), notes().stream().map(Row::label).toList());
+    assertTrue(notes().stream().allMatch(row -> row.depth() == 0));
+  }
+
+  /** Nothing tells the workspace of it: the window looks when the user comes back to it. */
+  @Test
+  void aNewFolderWithoutNotesIsSeen() throws IOException {
+    files.write("notes/1.org", "One.\n");
+    open("* One\n", "");
+    Files.createDirectories(path("notes/ideas/old"));
+    assertFalse(isInSidebar("ideas"));
+    HeadlessFx.run(() -> note.workbench.sidebarActions().lookAgain());
+    HeadlessFx.waitUntil("folder", () -> isInSidebar("ideas"));
+    click("ideas");
+    assertTrue(isInSidebar("old"));
+    // A folder without lines is no note.
+    click("old");
+    assertFalse(note.isEditing());
   }
 
   // --- Links to notes --------------------------------------------------------

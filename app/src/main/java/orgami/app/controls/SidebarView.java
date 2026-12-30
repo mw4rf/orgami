@@ -31,6 +31,7 @@ import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.model.SidebarItem.BadFolder;
 import orgami.app.model.SidebarItem.Key;
+import orgami.app.model.SidebarItem.NoteFolder;
 import orgami.app.model.SidebarItem.OrgFile;
 import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarModel;
@@ -288,6 +289,8 @@ public final class SidebarView extends VBox {
                   row.label(),
                   count.getText(),
                   key.orElse(""),
+                  // One without lines could be taken for a note.
+                  row.key() instanceof NoteFolder ? messages.text("sidebar.folder") : "",
                   row.expandable()
                       ? messages.text(row.open() ? "sidebar.open" : "sidebar.closed")
                       : "",

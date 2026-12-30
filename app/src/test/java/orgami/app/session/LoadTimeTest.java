@@ -61,7 +61,7 @@ class LoadTimeTest {
           name + ", " + state.content().entryCount() + " entries", "opened, round " + round, start);
 
       start = System.nanoTime();
-      SidebarModel.of(state, Messages.load(Language.ENGLISH));
+      SidebarModel.of(state, FilesOnDisk.look(state), Messages.load(Language.ENGLISH));
       print(name, "sidebar counted", start);
     }
     return session;

@@ -3,20 +3,29 @@ package orgami.app.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
@@ -55,6 +64,10 @@ class SidebarModelTest {
     return HeadlessFx.call(() -> session.stateProperty().get());
   }
 
+  private static SidebarModel of(SessionState state, Messages messages) {
+    return SidebarModel.of(state, FilesOnDisk.look(state), messages);
+  }
+
   private static SidebarItem section(SidebarModel model, Section section) {
     return model.sections().stream()
         .filter(item -> item.key() == section)
@@ -70,7 +83,7 @@ class SidebarModelTest {
   @Test
   void viewsCategoriesAndTagsHaveTheCountsOfTheEngine() {
     files.withDemo();
-    SidebarModel model = SidebarModel.of(state(), messages);
+    SidebarModel model = of(state(), messages);
 
     Preferences preferences =
         new PreferencesReader().read(files.read(files.preferencesFile())).preferences();
@@ -116,10 +129,10 @@ class SidebarModelTest {
 
     assertEquals(
         List.of("Today", "Upcoming", "Deadlines"),
-        labels(section(SidebarModel.of(state, messages), Section.VIEWS)));
+        labels(section(of(state, messages), Section.VIEWS)));
     assertEquals(
         List.of("Aujourd’hui", "À venir", "Échéances"),
-        labels(section(SidebarModel.of(state, Messages.load(Language.FRENCH)), Section.VIEWS)));
+        labels(section(of(state, Messages.load(Language.FRENCH)), Section.VIEWS)));
   }
 
   /** A view of the user has the name that he gave it, in any language. */
@@ -128,7 +141,7 @@ class SidebarModelTest {
     files.withDemo();
     assertEquals(
         List.of("Aujourd’hui", "À venir", "Deadlines", "Hearings", "Waiting", "To bill"),
-        labels(section(SidebarModel.of(state(), Messages.load(Language.FRENCH)), Section.VIEWS)));
+        labels(section(of(state(), Messages.load(Language.FRENCH)), Section.VIEWS)));
   }
 
   @Test
@@ -139,7 +152,7 @@ class SidebarModelTest {
     files.write("other/o.org", "* O\n");
     files.write("top.org", "* T\n");
     files.write("agenda/old.org_archive", "* Old\n");
-    SidebarItem tree = section(SidebarModel.of(state(), messages), Section.FILES);
+    SidebarItem tree = section(of(state(), messages), Section.FILES);
 
     assertEquals(List.of("Agenda", "Notes", "other", "top.org"), labels(tree));
     SidebarItem agenda = tree.children().getFirst();
@@ -156,14 +169,14 @@ class SidebarModelTest {
     files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     assertEquals(
         List.of("dossier", "écrit", "visio", "Zone"),
-        labels(section(SidebarModel.of(state(), messages), Section.TAGS)));
+        labels(section(of(state(), messages), Section.TAGS)));
   }
 
   @Test
   void aClosedGroupHidesItsLinesAndADirectoryIsClosedAtFirst() {
     files.withDemo();
     files.write("agenda/deep/b.org", "* B\n");
-    SidebarModel model = SidebarModel.of(state(), messages);
+    SidebarModel model = of(state(), messages);
 
     List<String> open = model.rows(Set.of()).stream().map(Row::label).toList();
     assertTrue(open.containsAll(List.of("Files", "Agenda", "deep", "demo.org", "Hearings")));
@@ -188,9 +201,110 @@ class SidebarModelTest {
             + ", "
             + TestWorkspace.quoted(missing)
             + "]\n");
-    SidebarItem tree = section(SidebarModel.of(state(), messages), Section.FILES);
+    SidebarItem tree = section(of(state(), messages), Section.FILES);
 
-    assertEquals(new SidebarItem.BadFolder(missing), tree.children().getFirst().key());
+    assertEquals(
+        new SidebarItem.BadFolder(missing, Section.FILES), tree.children().getFirst().key());
     assertEquals(List.of("a.org"), labels(tree.children().get(1)));
+  }
+
+  // --- Notes -----------------------------------------------------------------
+
+  /** Returns the lines under one with their counts, those of the last level between brackets. */
+  private static String text(SidebarItem item) {
+    return item.label()
+        + (item.count().isEmpty() ? "" : " " + item.count())
+        + (item.children().isEmpty()
+            ? ""
+            : item.children().stream().map(SidebarModelTest::text).toList());
+  }
+
+  private String notes(String settings, String... roots) {
+    String all =
+        roots.length == 0
+            ? TestWorkspace.quoted(files.root())
+            : Stream.of(roots)
+                .map(root -> TestWorkspace.quoted(files.root().resolve(root)))
+                .collect(Collectors.joining(", "));
+    files.preferences(settings + "\n[workspace]\nroots = [" + all + "]\n");
+    return text(section(of(state(), messages), Section.NOTES));
+  }
+
+  private void folder(String name) {
+    try {
+      Files.createDirectories(files.root().resolve(name));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  @Test
+  void theNotesAreInTheirFoldersAndDaysUnderOneLine() {
+    files.write("notes/b.org", "#+title: Zinc\n");
+    files.write("notes/plants/trees/a.org", "#+title: Ash\n");
+    files.write("notes/plants/b.org", "#+title: Éclair\n");
+    files.write("notes/days/2026-12-01.org", "One.\n");
+    files.write("journal/2026-W49.org", "Week.\n");
+    files.write("other/x.org", "* X\n");
+    folder("notes/ideas/new");
+    folder("notes/.hidden/x");
+    String settings =
+        "[notes.daily]\ndirectory = \"notes/days\"\n[notes.weekly]\nmode = \"file\"\n";
+    assertEquals(
+        "Notes[Daily Notes 1[2026-12-01], Weekly Notes 1[2026-W49], "
+            + "ideas 0[new 0], plants 2[trees 1[Ash], Éclair], Zinc]",
+        notes(settings));
+
+    SidebarModel model = of(state(), messages);
+    List<String> open = model.rows(Set.of()).stream().map(Row::label).toList();
+    assertTrue(open.containsAll(List.of("Daily Notes", "ideas", "plants", "Zinc")));
+    assertFalse(open.contains("2026-12-01"));
+    assertFalse(open.contains("Éclair"));
+
+    assertEquals(
+        "Notes[2026-12-01, 2026-W49, Ash, Éclair, Zinc]",
+        notes(settings + "[ui.sidebar]\nnotes = \"flat\"\n"));
+  }
+
+  /** The folder may be open among the files and closed among the notes. */
+  @Test
+  void aFolderOfNotesIsNotTheOneOfTheFiles() {
+    files.write("notes/deep/a.org", "One.\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+    List<String> ids =
+        of(state(), messages).rows(Set.of()).stream().map(row -> row.key().id()).toList();
+    assertEquals(ids.size(), Set.copyOf(ids).size());
+  }
+
+  @Test
+  void eachOfSeveralFoldersOfNotesHasALine() {
+    files.write("a/notes/x.org", "One.\n");
+    files.write("a/work/notes/y.org", "Two.\n");
+    files.write("b/notes/z.org", "Three.\n");
+    String several = "[notes]\nroots = [\"notes\", \"work/notes\"]\n";
+    assertEquals("Notes[notes 1[x], work/notes 1[y]]", notes(several, "a"));
+    assertEquals("Notes[a/notes 1[x], a/work/notes 1[y], b/notes 1[z]]", notes(several, "a", "b"));
+    assertEquals("Notes[z]", notes(several, "b"));
+  }
+
+  /** The permissions of a folder do nothing for root, and Windows has others. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void aFolderOfNotesThatCannotBeReadIsNamed() throws IOException {
+    files.write("notes/a.org", "One.\n");
+    files.write("notes/locked/b.org", "Two.\n");
+    Path locked = files.root().resolve("notes/locked");
+    var before = Files.getPosixFilePermissions(locked);
+    Files.setPosixFilePermissions(locked, Set.of());
+    try {
+      assumeFalse(Files.isReadable(locked));
+      files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+      SidebarItem notes = section(of(state(), messages), Section.NOTES);
+      assertEquals(
+          new SidebarItem.BadFolder(locked, Section.NOTES), notes.children().getFirst().key());
+      assertTrue(labels(notes).contains("a"));
+    } finally {
+      Files.setPosixFilePermissions(locked, before);
+    }
   }
 }

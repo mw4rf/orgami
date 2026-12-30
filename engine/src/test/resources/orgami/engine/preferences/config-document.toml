@@ -211,6 +211,9 @@ menu_bar_item = true
 notifications = true                # reminders as notifications of the system too (DEC-033)
 global_capture_shortcut = ""        # empty = none
 
+[ui.sidebar]
+notes = "tree"                      # "tree" | "flat"
+
 [editor]
 keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
 

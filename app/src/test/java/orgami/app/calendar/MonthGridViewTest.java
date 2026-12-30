@@ -862,6 +862,7 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
         standard.fontScale(),
         standard.menuBarItem(),
         standard.notifications(),
-        standard.globalCaptureShortcut());
+        standard.globalCaptureShortcut(),
+        standard.sidebar());
   }
 }

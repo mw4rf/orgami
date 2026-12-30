@@ -1121,7 +1121,8 @@ class TimeGridViewTest {
         standard.fontScale(),
         standard.menuBarItem(),
         standard.notifications(),
-        standard.globalCaptureShortcut());
+        standard.globalCaptureShortcut(),
+        standard.sidebar());
   }
 
   private void save(

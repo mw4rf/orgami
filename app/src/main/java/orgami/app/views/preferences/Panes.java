@@ -29,6 +29,7 @@ import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.RefilePreferences;
+import orgami.engine.preferences.SidebarPreferences;
 import orgami.engine.preferences.StartupPreferences;
 import orgami.engine.preferences.TodoPreferences;
 import orgami.engine.preferences.TypedProperty;
@@ -701,6 +702,11 @@ enum Panes {
             place.hasShortcut()
                 ? shortcut.withHint()
                 : shortcut.withHint("hint-none").asUnavailable(),
+            Field.choice(
+                "ui.sidebar.notes",
+                "notes-layout",
+                SidebarPreferences.NotesLayout.values(),
+                defaults.sidebar().notes()),
             Field.choice(
                 "editor.keymap",
                 "keymap",

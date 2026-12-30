@@ -18,7 +18,8 @@ public record InterfacePreferences(
     double fontScale,
     boolean menuBarItem,
     boolean notifications,
-    Optional<String> globalCaptureShortcut) {
+    Optional<String> globalCaptureShortcut,
+    SidebarPreferences sidebar) {
   public static final InterfacePreferences DEFAULTS =
       new InterfacePreferences(
           Theme.SYSTEM,
@@ -28,7 +29,8 @@ public record InterfacePreferences(
           1.0,
           true,
           true,
-          Optional.empty());
+          Optional.empty(),
+          SidebarPreferences.DEFAULTS);
 
   /** The colours of the window. */
   public enum Theme implements PreferenceWord {
