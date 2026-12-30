@@ -5,17 +5,22 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
+import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -51,6 +56,8 @@ public final class SidebarView extends VBox {
   private final ReadOnlyObjectWrapper<Set<String>> toggled =
       new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
   private Consumer<Key> onChoose = key -> {};
+  private Function<Key, List<MenuItem>> menu = _ -> List.of();
+  private final ContextMenu shownMenu = new ContextMenu();
   private SidebarModel model = SidebarModel.EMPTY;
   private Set<Key> chosen = Set.of();
 
@@ -66,6 +73,7 @@ public final class SidebarView extends VBox {
     list.setAccessibleText(messages.text("sidebar.name"));
     list.setCellFactory(_ -> new Cell());
     list.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+    list.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     list.setMinHeight(0);
     VBox.setVgrow(list, Priority.ALWAYS);
     getChildren().addAll(month, list);
@@ -77,6 +85,11 @@ public final class SidebarView extends VBox {
 
   public void setOnChoose(Consumer<Key> action) {
     onChoose = action;
+  }
+
+  /** Sets what gives the menu of a line; one without items has none. */
+  public void setMenu(Function<Key, List<MenuItem>> items) {
+    menu = items;
   }
 
   /** The identifiers of the groups that the user has closed or opened, to remember. */
@@ -171,6 +184,37 @@ public final class SidebarView extends VBox {
       }
     }
     event.consume();
+  }
+
+  /** The menu is that of the line under the pointer, or with the keyboard of the one it is on. */
+  private void menuRequested(ContextMenuEvent event) {
+    shownMenu.hide();
+    int selected = list.getSelectionModel().getSelectedIndex();
+    if (event.isKeyboardTrigger() && selected >= 0) {
+      list.scrollTo(Math.max(0, selected - 1));
+      list.layout();
+    }
+    list.lookupAll(".sidebar-row").stream()
+        .map(Cell.class::cast)
+        .filter(cell ->
+            !cell.isEmpty()
+                && (event.isKeyboardTrigger()
+                    ? cell.getIndex() == selected
+                    : cell.contains(cell.sceneToLocal(event.getSceneX(), event.getSceneY()))))
+        .findFirst()
+        .ifPresent(cell -> {
+          List<MenuItem> items = menu.apply(cell.getItem().key());
+          if (items.isEmpty()) {
+            return;
+          }
+          shownMenu.getItems().setAll(items);
+          if (event.isKeyboardTrigger()) {
+            shownMenu.show(cell, Side.BOTTOM, 0, 0);
+          } else {
+            shownMenu.show(cell, event.getScreenX(), event.getScreenY());
+          }
+          event.consume();
+        });
   }
 
   private void selectParent(Row row) {

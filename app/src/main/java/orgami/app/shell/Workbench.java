@@ -495,17 +495,22 @@ public final class Workbench {
     new ReminderActions(window, session, messages, ready, this::goTo);
     new ClockActions(
         window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
-    new StructureActions(
-        window,
-        session,
-        background,
-        messages,
-        actions,
-        selected.getReadOnlyProperty(),
-        editing.not(),
-        this::listInSight,
-        this::follow);
+    StructureActions structure =
+        new StructureActions(
+            window,
+            session,
+            background,
+            messages,
+            actions,
+            selected.getReadOnlyProperty(),
+            editing.not(),
+            this::listInSight,
+            this::follow);
     new OverdueActions(window, session, messages, actions, editing, this::listInSight);
+    TagActions tags =
+        new TagActions(window, session, background, messages, actions, structure, editing);
+    sidebar.setMenu(
+        key -> key instanceof SidebarItem.Tag(String name) ? tags.menu(name) : List.of());
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,

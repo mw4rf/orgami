@@ -35,6 +35,9 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Search | `Cmd-F` | `search` |
 | Save Search… | `Cmd-Alt-F` | `save-search` |
 | Command Palette | `Cmd-K` | `palette` |
+| Rename Tag… | none | `rename-tag` |
+| Merge Tag… | none | `merge-tag` |
+| Remove Tag… | none | `remove-tag` |
 
 **Entry**
 

@@ -42,7 +42,8 @@ final class MenuBars {
         menus.menu(
             "menu.edit",
             List.of(CommandId.UNDO, CommandId.REDO),
-            List.of(CommandId.SEARCH, CommandId.SAVE_SEARCH, CommandId.PALETTE));
+            List.of(CommandId.SEARCH, CommandId.SAVE_SEARCH, CommandId.PALETTE),
+            TagActions.ALL);
     edit.getItems().addAll(2, menus.textItems(scene));
     MenuBar bar =
         new MenuBar(

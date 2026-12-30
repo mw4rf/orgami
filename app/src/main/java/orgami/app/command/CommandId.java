@@ -28,6 +28,9 @@ public enum CommandId {
   SEARCH("Cmd-F"),
   SAVE_SEARCH("Cmd-Alt-F", "Cmd-Shift-F"),
   PALETTE("Cmd-K"),
+  RENAME_TAG(""),
+  MERGE_TAG(""),
+  REMOVE_TAG(""),
 
   OPEN_IN_EDITOR("Cmd-E"),
   MARK_DONE("Cmd-Enter"),

@@ -346,6 +346,29 @@ final class StructureActions {
     }
   }
 
+  /** Whether a command is under way that has files to itself. */
+  ObservableBooleanValue busyProperty() {
+    return busy;
+  }
+
+  /** Makes a change of whole files, once every other change has ended, and says what came of it. */
+  void submitFiles(String operation, List<Part> parts) {
+    if (busy.get()) {
+      return;
+    }
+    busy.set(true);
+    writer.alone(release ->
+        submit(
+            parts,
+            Concern.ofFile(operation),
+            false,
+            _ -> {},
+            () -> {
+              release.run();
+              busy.set(false);
+            }));
+  }
+
   /**
    * @param made receives the writes if all of them were made
    */
@@ -697,7 +720,8 @@ final class StructureActions {
     return FileNames.of(state().content().roots(), file);
   }
 
-  private String names(Collection<Path> files) {
+  /** Names some of the files, and says how many others there are. */
+  String names(Collection<Path> files) {
     return names(files, this::name);
   }
 
