@@ -396,6 +396,8 @@ class PreferencesWindowTest {
         PreferencesDocument.of(everyKey().getBytes(StandardCharsets.UTF_8));
     assertEquals(List.of(), byHand.result().problems());
     files.write(files.home().resolve("my.css"), new byte[0]);
+    files.write(files.home().resolve("calendars/home.ics"), new byte[0]);
+    files.write(files.data().resolve("work.ics"), new byte[0]);
     show();
     Map<?, ?> all = (Map<?, ?>) byHand.value(new PreferencePath(List.of())).orElseThrow();
 

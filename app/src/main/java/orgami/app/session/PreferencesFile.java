@@ -29,8 +29,10 @@ final class PreferencesFile {
 
   private static final PreferencePath STYLESHEET = PreferencePath.of("ui", "user_stylesheet");
 
+  private static final PreferencePath CALENDARS = PreferencePath.of("calendar", "ics");
+
   private final ApplicationFile file;
-  private final Function<String, Optional<Path>> stylesheet;
+  private final Function<String, Optional<Path>> places;
   private final boolean globalShortcut;
   private final PreferencesReader reader = new PreferencesReader();
 
@@ -38,13 +40,13 @@ final class PreferencesFile {
   private Optional<byte[]> known = Optional.empty();
 
   /**
-   * @param stylesheet gives the place of the stylesheet that the preferences name
+   * @param places gives the place of a file that the preferences name, such as the stylesheet
    * @param globalShortcut whether a shortcut can work in every application here
    */
   PreferencesFile(
-      Path dataDirectory, Function<String, Optional<Path>> stylesheet, boolean globalShortcut) {
+      Path dataDirectory, Function<String, Optional<Path>> places, boolean globalShortcut) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
-    this.stylesheet = stylesheet;
+    this.places = places;
     this.globalShortcut = globalShortcut;
   }
 
@@ -65,9 +67,16 @@ final class PreferencesFile {
     }
     boolean missing =
         ui.userStylesheet()
-            .filter(written -> stylesheet.apply(written).filter(Files::isReadable).isEmpty())
+            .filter(written -> places.apply(written).filter(Files::isReadable).isEmpty())
             .isPresent();
-    return missing ? document.withWarning(STYLESHEET, Phrase.of(Kind.NO_STYLESHEET)) : document;
+    if (missing) {
+      document = document.withWarning(STYLESHEET, Phrase.of(Kind.NO_STYLESHEET));
+    }
+    List<String> calendars = document.result().preferences().calendar().ics();
+    boolean lacking =
+        calendars.stream()
+            .anyMatch(written -> places.apply(written).filter(Files::exists).isEmpty());
+    return lacking ? document.withWarning(CALENDARS, Phrase.of(Kind.NO_CALENDAR_FILE)) : document;
   }
 
   /**

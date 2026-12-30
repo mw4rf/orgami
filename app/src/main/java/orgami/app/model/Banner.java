@@ -83,7 +83,8 @@ public record Banner(
       REPORT,
       REMINDERS,
       PRESENCE,
-      SYSTEM_CALENDAR
+      SYSTEM_CALENDAR,
+      CALENDAR_FILES
     }
 
     public Subject(Kind kind, Optional<Path> file, String detail) {

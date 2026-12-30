@@ -22,7 +22,8 @@ properties, views and templates from its own preferences. In English and French.
   also with the keyboard. The dots of the small month follow the filter.
   Deadlines have their warning period; repeats and closed entries can be seen.
   The events of the calendar of the system can be shown beside the entries, read-only
-  (`calendar.system_events`, off by default; on macOS, in the packaged application).
+  (`calendar.system_events`, off by default; on macOS, in the packaged application). So can those of
+  iCalendar files (`calendar.ics`), on every system.
 - **Capture.** A sheet with your templates (`Cmd-N`) that shows the lines before they are written.
 - **Inspector and several entries.** State, priority, tags, dates, properties and logbook of an
   entry; refile, archive, move, promote and delete. Most commands also take several entries, as one

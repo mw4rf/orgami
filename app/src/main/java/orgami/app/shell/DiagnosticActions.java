@@ -2,6 +2,8 @@ package orgami.app.shell;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javafx.animation.PauseTransition;
 import javafx.application.ColorScheme;
 import javafx.scene.control.Label;
@@ -13,6 +15,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DiagnosticFacts;
 import orgami.app.model.DiagnosticReport;
 import orgami.app.model.SettingsSummary;
+import orgami.app.platform.FileCalendar;
 import orgami.app.platform.SystemVersions;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -34,14 +37,24 @@ final class DiagnosticActions {
   private final MainWindow window;
   private final Session session;
   private final Messages messages;
+  private final Supplier<FileCalendar.Report> calendars;
   private final Background.Slot slot;
   private final Label status = new Label();
   private final PauseTransition shown = new PauseTransition(Duration.seconds(10));
 
-  DiagnosticActions(MainWindow window, Session session, Background background, Messages messages) {
+  /**
+   * @param calendars what was read of the calendar files
+   */
+  DiagnosticActions(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      Supplier<FileCalendar.Report> calendars) {
     this.window = window;
     this.session = session;
     this.messages = messages;
+    this.calendars = calendars;
     this.slot = background.slot();
     status.getStyleClass().add("diagnostics-status");
     status.setMinWidth(0);
@@ -56,6 +69,7 @@ final class DiagnosticActions {
     SessionState state = session.stateProperty().get();
     SyncState sync = session.syncProperty().get();
     List<Incident> incidents = session.writer().incidents();
+    FileCalendar.Report files = calendars.get();
     boolean dark = window.stage().getScene().getPreferences().getColorScheme() == ColorScheme.DARK;
     slot.submit(
         () ->
@@ -67,7 +81,12 @@ final class DiagnosticActions {
                     state.preferences().ui().theme(),
                     dark,
                     SettingsSummary.of(state.preferences()),
-                    DiagnosticFacts.counts(state, sync),
+                    Stream.concat(
+                            DiagnosticFacts.counts(state, sync).stream(),
+                            DiagnosticFacts.calendarFiles(
+                                files.files(), files.faults().size(), files.events())
+                                .stream())
+                        .toList(),
                     incidents,
                     sync.records(),
                     // A drive that does not answer must not keep the rest away.

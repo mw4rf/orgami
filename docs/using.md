@@ -98,6 +98,27 @@ If you refuse, nothing else changes. To allow it later, open **System Settings >
 Calendars** and give orgami full access. If the events do not appear by themselves then, start orgami
 again.
 
+#### Calendar files
+
+On Linux and Windows, and on macOS without the calendar of the system or beside it, point orgami at files
+in the format iCalendar (`.ics`), for example those that a synchronisation tool such as vdirsyncer keeps:
+
+```toml
+[calendar]
+system_events = true
+ics = ["~/calendars/home", "~/work.ics"]
+```
+
+- A folder stands for the `.ics` files directly in it, not for those of its folders: name each of them.
+- orgami looks for changes every two seconds, and never writes to these files.
+- It fetches nothing: an address such as `https://…` is refused. Let another program download the file.
+- A calendar has the name that its file gives, else that of the file. In a folder with one file for each
+  event, it has the name of the folder. `calendar.system_calendars` selects by these names.
+- The file of **Export Calendar** is left out: its events are your entries.
+- The same calendar in the system and in a file is shown twice. Choose one, or select by name.
+- A notice names the files that cannot be read. Under the preference, a line counts the events whose
+  repeats or time zone orgami does not understand: see [Limitations](limitations.md).
+
 The events are never written: not into your files, the calendar export, the log or the diagnostics.
 
 ## The note editor

@@ -119,6 +119,14 @@ public record DiagnosticFacts(
     return by("not-guaranteed.", missing.stream(), Enum::name);
   }
 
+  /** Counts what the calendar files have, and says nothing else of them. */
+  public static List<Fact> calendarFiles(int files, int unread, int events) {
+    return List.of(
+        Fact.of("calendar.files", files),
+        Fact.of("calendar.files.unreadable", unread),
+        Fact.of("calendar.events", events));
+  }
+
   private static String name(ReadOnlyReason reason) {
     return reason.getClass().getSimpleName();
   }

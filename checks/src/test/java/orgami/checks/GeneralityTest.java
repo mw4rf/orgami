@@ -59,6 +59,8 @@ class GeneralityTest {
           new Allowed("Journal", EVERYWHERE, "daily notes, and the journal of the store"),
           new Allowed("Deadline", EVERYWHERE, "Org's DEADLINE"),
           new Allowed("Entries", EVERYWHERE, "what orgami calls Org's headings"),
+          // iCalendar's vocabulary
+          new Allowed("CANCELLED", EVERYWHERE, "STATUS of an event, RFC 5545 §3.8.1.11"),
           // Common words
           new Allowed("NEXT", IN_SENTENCES, "constant of JavaFX, and of the queries on dates"),
           new Allowed("délai", IN_SENTENCES, "French for the delay of a timestamp"),

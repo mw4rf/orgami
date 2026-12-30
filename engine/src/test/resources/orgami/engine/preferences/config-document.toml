@@ -190,6 +190,7 @@ include = "sched:any or dead:any"
 [calendar]                          # events of the calendar of the system, only shown
 system_events = false
 system_calendars = []               # names of the calendars; empty = all
+ics = []                            # .ics files and folders of them, only read
 
 [safety]
 backup_keep_days = 30

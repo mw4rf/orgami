@@ -149,10 +149,10 @@ public record Environment(
   }
 
   /**
-   * Returns the stylesheet of the preferences, whose folder is that of the preferences file unless
-   * the path says another one; nothing for what cannot be a path.
+   * Returns the stylesheet or a calendar file of the preferences, whose folder is that of the
+   * preferences file unless the path says another one; nothing for what cannot be a path.
    */
-  Optional<Path> stylesheet(String written) {
+  Optional<Path> besidePreferences(String written) {
     try {
       return Optional.of(dataDirectory.resolve(expanded(written)).normalize());
     } catch (InvalidPathException e) {

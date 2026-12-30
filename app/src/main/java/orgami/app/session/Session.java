@@ -240,7 +240,9 @@ public final class Session implements AutoCloseable {
     this.environment = environment;
     this.preferencesFile =
         new PreferencesFile(
-            environment.dataDirectory(), environment::stylesheet, environment.globalShortcut());
+            environment.dataDirectory(),
+            environment::besidePreferences,
+            environment.globalShortcut());
     this.synchronisation =
         new Synchronisation(
             environment.git(),
@@ -284,12 +286,25 @@ public final class Session implements AutoCloseable {
     InterfacePreferences ui = preferences.ui();
     return new InterfacePreferences(
         ui.theme(),
-        ui.userStylesheet().flatMap(environment::stylesheet).map(Path::toString),
+        ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString),
         ui.language(),
         ui.density(),
         ui.fontScale(),
         ui.menuBarItem(),
         ui.globalCaptureShortcut());
+  }
+
+  /** Returns the calendar files, and the folders of them, that preferences name. */
+  public List<Path> calendarFiles(Preferences preferences) {
+    return preferences.calendar().ics().stream()
+        .flatMap(written -> environment.besidePreferences(written).stream())
+        .distinct()
+        .toList();
+  }
+
+  /** How often to look for changes of other programs. */
+  public Duration poll() {
+    return environment.timing().poll();
   }
 
   /** What writes the Org files. */

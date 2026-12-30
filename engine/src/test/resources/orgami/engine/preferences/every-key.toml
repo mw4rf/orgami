@@ -179,6 +179,7 @@ include = "tag:shade"
 [calendar]
 system_events = true
 system_calendars = ["Garden club", "Été"]
+ics = ["~/calendars", "work.ics"]
 
 [safety]
 backup_keep_days = 1

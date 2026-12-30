@@ -83,11 +83,20 @@ Three more:
   you choose **Try Again**, or until a new version. They are off in a dry run. An event that lies at
   the hour when the clocks go back is shown by the clock on the wall, and may look shorter than it is.
 
+- **Calendar files** (`calendar.ics`) are read, never fetched from an address. Daily, weekly, monthly and
+  yearly repeats are followed, with their interval, count, end, days of the week, days of the month and
+  months, exceptions, extra dates and changed occurrences. An event with any other repeat (`BYSETPOS`,
+  `BYWEEKNO`, `BYYEARDAY`, every hour, several rules) is shown its first time only, and counted in the
+  preferences. A change of "this and all following" moves only the one it names. The time zone is taken
+  by its usual name (`Europe/Paris`); one that is not known, such as those of Windows, counts as that of
+  your computer. Files larger than 20 MB are not read.
+
 ## Not in this version yet
 
 - **Notifications of the system.** Reminders are shown in the window of orgami only.
 - **Undo after a restart.** The backups remain.
-- **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
+- **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar),
+  and [calendar files](using.md#calendar-files) can be shown.
 - **Dragging text in the note editor.**
 - **Automatic updates.**
 - **Linux and Windows.**

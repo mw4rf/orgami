@@ -669,7 +669,8 @@ final class PreferencesDecoder {
     CalendarPreferences defaults = CalendarPreferences.DEFAULTS;
     return new CalendarPreferences(
         in.flag("system_events", defaults.systemEvents()),
-        in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK));
+        in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK),
+        in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH));
   }
 
   private static SafetyPreferences safety(TableReader in) {

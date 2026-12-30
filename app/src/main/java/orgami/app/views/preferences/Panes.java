@@ -425,7 +425,8 @@ enum Panes {
         Form.of(
             context,
             Field.flag("calendar.system_events", NONE.calendar().systemEvents()).withHint(),
-            Field.lines("calendar.system_calendars", NONE.calendar().systemCalendars()).withHint()),
+            Field.lines("calendar.system_calendars", NONE.calendar().systemCalendars()).withHint(),
+            Field.lines("calendar.ics", NONE.calendar().ics()).withHint()),
         new StateLine(context.systemCalendar()),
         new ItemList(
             context,

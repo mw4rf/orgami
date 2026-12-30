@@ -1,9 +1,12 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -19,6 +22,7 @@ import orgami.app.controls.EventPopover;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.EventSource;
+import orgami.app.platform.FileCalendar;
 import orgami.app.platform.NativePart;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar;
@@ -28,27 +32,19 @@ import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.work.Background;
 import orgami.engine.preferences.CalendarPreferences;
+import orgami.engine.preferences.Preferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * The events of the calendar of the system in the window (DEC-040): they are read while the
- * preferences ask for them, kept in memory for the days in sight, and shown by the pages, which
- * never wait for them. Nothing of them goes into a file or a log. Used on the JavaFX Application
- * Thread.
+ * The events of the calendar of the system (DEC-040) and those of calendar files (DEC-041) in the
+ * window: they are read while the preferences ask for them, kept in memory for the days in sight,
+ * and shown by the pages, which never wait for them. The two do not depend on each other: a system
+ * without a calendar, one that refuses, and a dry run leave the files as they are. Nothing of them
+ * goes into a file or a log. Used on the JavaFX Application Thread.
  */
 final class SystemEventActions implements EventSource {
   private static final Log LOG = Log.of(SystemEventActions.class);
-
-  /** Days read on each side of those in sight, so that the next page is there at once. */
-  private static final int MARGIN = 31;
-
-  /** Some days, both included. */
-  private record Days(LocalDate first, LocalDate last) {
-    boolean contains(Days other) {
-      return !other.first.isBefore(first) && !other.last.isAfter(last);
-    }
-  }
 
   private final MainWindow window;
   private final Messages messages;
@@ -63,10 +59,15 @@ final class SystemEventActions implements EventSource {
               work -> Thread.ofPlatform().daemon().name("orgami-calendar").unstarted(work)));
 
   private final Background.Slot access = background.slot();
-  private final Background.Slot reading = background.slot();
+  private final EventReading reading;
+  private final CalendarFileActions files;
+  private final Function<Preferences, List<Path>> paths;
   private final ReadOnlyObjectWrapper<State> state =
       new ReadOnlyObjectWrapper<>(this, "state", State.OFF);
   private final ReadOnlyBooleanWrapper asked = new ReadOnlyBooleanWrapper(this, "asked");
+
+  /** Whether the calendar of the system is open, or on its way to be. */
+  private boolean systemOn;
 
   /** Whether the preferences were followed once: from then on, the user has turned them on. */
   private boolean started;
@@ -83,19 +84,13 @@ final class SystemEventActions implements EventSource {
   private List<String> calendars = List.of();
   private LocalDate today = LocalDate.EPOCH;
 
-  /** Null without any. */
-  private Days known;
-
-  /** What is on its way, or was read last; null if nothing was asked for. */
-  private Days wanted;
-
-  private List<SystemEvent> events = List.of();
-
   /** Null before the first one. */
   private EventPopover popover;
 
   /**
    * @param trials empty for a calendar that calls nothing native
+   * @param files that of the files that the preferences name
+   * @param paths gives those files
    * @param ready whether a folder is open
    * @param changed draws the page in sight again
    */
@@ -104,6 +99,8 @@ final class SystemEventActions implements EventSource {
       Messages messages,
       SystemCalendar calendar,
       Optional<NativeTrials> trials,
+      FileCalendar files,
+      Function<Preferences, List<Path>> paths,
       ObservableBooleanValue ready,
       Runnable changed) {
     this.window = window;
@@ -111,6 +108,19 @@ final class SystemEventActions implements EventSource {
     this.calendar = calendar;
     this.trials = trials;
     this.changed = changed;
+    this.paths = paths;
+    this.files = new CalendarFileActions(window, messages, files, this::refresh);
+    this.reading =
+        new EventReading(
+            background,
+            calendar,
+            different -> {
+              endTrial();
+              if (different) {
+                refresh();
+              }
+            },
+            this::failed);
     calendar.setOnChange(() -> Platform.runLater(this::changedOutside));
     BooleanProperty shown = window.systemEventsProperty();
     window.commands().presentWhile(CommandId.TOGGLE_SYSTEM_EVENTS, asked);
@@ -136,14 +146,31 @@ final class SystemEventActions implements EventSource {
     return asked.getReadOnlyProperty();
   }
 
+  /** What was read of the calendar files. */
+  FileCalendar.Report files() {
+    return files.reportProperty().get();
+  }
+
   /** What the preferences window says of the state; empty if there is nothing to say. */
   ObservableValue<String> words() {
-    return state.map(now ->
-        switch (now) {
-          case OFF -> "";
-          case ALLOWED -> messages.text("calendar.system.allowed");
-          default -> messages.text(key(now) + ".title") + " " + messages.text(key(now) + ".text");
-        });
+    return Bindings.createStringBinding(
+        () -> (words(state.get()) + " " + files.words()).strip(), state, files.reportProperty());
+  }
+
+  private String words(State now) {
+    return switch (now) {
+      case OFF -> "";
+      case ALLOWED -> messages.text("calendar.system.allowed");
+      default ->
+          isExpected(now)
+              ? ""
+              : messages.text(key(now) + ".title") + " " + messages.text(key(now) + ".text");
+    };
+  }
+
+  /** Whether the user has named files because of this. */
+  private boolean isExpected(State now) {
+    return files.isOn() && (now == State.NOT_AVAILABLE || now == State.REFUSED);
   }
 
   /** Follows the preferences, before the page is drawn. */
@@ -159,12 +186,20 @@ final class SystemEventActions implements EventSource {
     calendars = wish.systemCalendars();
     // A dry run writes nothing, and without the record of a trial the system is not called.
     boolean on = wished && !after.preferences().safety().dryRun();
-    if (on && !asked.get()) {
-      asked.set(true);
+    boolean hadFiles = files.isOn();
+    files.follow(wished ? paths.apply(after.preferences()) : List.of());
+    asked.set(on || files.isOn());
+    if (!asked.get()) {
+      closePopover();
+    }
+    if (on && !systemOn) {
+      systemOn = true;
       open(turnedOn);
-    } else if (!on && asked.get()) {
-      asked.set(false);
+    } else if (!on && systemOn) {
+      systemOn = false;
       turnOff();
+    } else if (hadFiles != files.isOn()) {
+      notice(state.get());
     }
   }
 
@@ -221,12 +256,8 @@ final class SystemEventActions implements EventSource {
     tell(answer);
     if (answer == State.ALLOWED) {
       // The pages say which days they need.
-      Days again = wanted;
-      wanted = null;
-      if (again == null) {
+      if (!reading.again()) {
         refresh();
-      } else {
-        read(again);
       }
     } else {
       mayCall = false;
@@ -264,22 +295,19 @@ final class SystemEventActions implements EventSource {
 
   /** If it was turned on again since, the trial is another one. */
   private void closed() {
-    if (!asked.get()) {
+    if (!systemOn) {
       endTrial();
     }
   }
 
   private void changedOutside() {
-    if (asked.get()) {
+    if (systemOn) {
       open(false);
     }
   }
 
   private void forget() {
-    reading.cancel();
-    known = null;
-    wanted = null;
-    events = List.of();
+    reading.forget();
     closePopover();
   }
 
@@ -289,8 +317,12 @@ final class SystemEventActions implements EventSource {
       return;
     }
     state.set(now);
+    notice(now);
+  }
+
+  private void notice(State now) {
     window.banners().clear(Banner.Subject.Kind.SYSTEM_CALENDAR);
-    if (now == State.ALLOWED || now == State.OFF) {
+    if (now == State.ALLOWED || now == State.OFF || isExpected(now)) {
       return;
     }
     window
@@ -337,35 +369,17 @@ final class SystemEventActions implements EventSource {
 
   @Override
   public List<SystemEvent> between(LocalDate first, LocalDate last) {
-    if (state.get() != State.ALLOWED || !window.systemEventsProperty().get()) {
+    if (!window.systemEventsProperty().get()) {
       return List.of();
     }
-    Days days = new Days(first, last);
-    if (wanted == null || !wanted.contains(days)) {
-      read(new Days(first.minusDays(MARGIN), last.plusDays(MARGIN)));
+    List<SystemEvent> events = new ArrayList<>(files.between(first, last));
+    if (state.get() == State.ALLOWED) {
+      events.addAll(reading.between(first, last));
     }
-    return known == null
-        ? List.of()
-        : events.stream()
-            .filter(event -> !event.lastDay().isBefore(first) && !event.firstDay().isAfter(last))
-            .filter(event -> calendars.isEmpty() || calendars.contains(event.calendar()))
-            .toList();
-  }
-
-  private void read(Days days) {
-    wanted = days;
-    reading.submit(
-        () -> List.copyOf(calendar.events(days.first(), days.last())),
-        found -> {
-          endTrial();
-          boolean same = days.equals(known) && found.equals(events);
-          known = days;
-          events = found;
-          if (!same) {
-            refresh();
-          }
-        },
-        this::failed);
+    if (!calendars.isEmpty()) {
+      events.removeIf(event -> !calendars.contains(event.calendar()));
+    }
+    return events;
   }
 
   private void refresh() {

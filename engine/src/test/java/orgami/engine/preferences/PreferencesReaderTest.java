@@ -262,7 +262,8 @@ class PreferencesReaderTest {
                     LocalTime.of(23, 59))),
             new GitPreferences(true, "~/garden", "watered"),
             new IcalPreferences(true, "~/garden.ics", "tag:shade"),
-            new CalendarPreferences(true, List.of("Garden club", "Été")),
+            new CalendarPreferences(
+                true, List.of("Garden club", "Été"), List.of("~/calendars", "work.ics")),
             new SafetyPreferences(1, 2, true),
             new EmacsPreferences(EmacsPreferences.LockFiles.REFUSE),
             new InterfacePreferences(

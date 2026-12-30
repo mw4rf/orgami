@@ -158,7 +158,8 @@ public final class SettingsSummary {
             STANDARD.calendar(),
             flag("system_events", given.calendar().systemEvents()),
             // Only how many: the names are those of the user's calendars.
-            count("system_calendars", given.calendar().systemCalendars())),
+            count("system_calendars", given.calendar().systemCalendars()),
+            count("ics", given.calendar().ics())),
         section(
             "safety", given.safety(), STANDARD.safety(), flag("dry_run", given.safety().dryRun())),
         section(

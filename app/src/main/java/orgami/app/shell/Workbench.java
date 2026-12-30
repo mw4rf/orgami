@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -46,6 +47,7 @@ import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.ViewNames;
 import orgami.app.note.Passage;
+import orgami.app.platform.FileCalendar;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
@@ -321,7 +323,15 @@ public final class Workbench {
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendar.node(), Priority.ALWAYS);
     this.systemEvents =
-        new SystemEventActions(window, messages, systemCalendar, trials, ready, this::showEvents);
+        new SystemEventActions(
+            window,
+            messages,
+            systemCalendar,
+            trials,
+            new FileCalendar(session.poll(), ZoneId::systemDefault),
+            session::calendarFiles,
+            ready,
+            this::showEvents);
     list.setEvents(systemEvents);
     calendar.setEvents(systemEvents);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
@@ -428,7 +438,7 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
 
-    new DiagnosticActions(window, session, background, messages);
+    new DiagnosticActions(window, session, background, messages, systemEvents::files);
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, messages, ready);

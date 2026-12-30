@@ -284,8 +284,9 @@ heading, has no place for the ID of the file: with `notes.file_id = true` such a
 | `ical.enabled` | true or false, `false` | Add the command Export Calendar |
 | `ical.output` | whole path, `"~/org/orgami.ics"` | The file that is written. It cannot be an Org file |
 | `ical.include` | query, `"sched:any or dead:any"` | The entries that are exported |
-| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. Off during a dry run |
-| `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars. Empty: of all |
+| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
+| `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
+| `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
 
 See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
 the window of orgami, while it runs. Without a rule there are none.

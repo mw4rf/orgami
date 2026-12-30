@@ -6,7 +6,8 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * The calendar of the system, which is only read (DEC-040). Nothing here can change it.
+ * The calendar of the system, which is only read (DEC-040). Nothing here can change it. The one
+ * that is there on every system is that of files, {@link FileCalendar} (DEC-041).
  *
  * <p><b>Threads.</b> {@link #open}, {@link #events} and {@link #close} may take their time, even
  * until the user has answered a question of the system: they are called one after the other on a

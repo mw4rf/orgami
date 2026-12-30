@@ -110,6 +110,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     PROPERTY_FORMAT("a format with %s for the key and %s for the value"),
     ARCHIVE_LOCATION("a file and a heading separated by ::"),
     EXPORT_FILE("a file that is not an Org file"),
+    LOCAL_PATH("a file or a folder of this computer, not an address"),
     LEAD_TIME("a duration such as 30min, 2h, 1d or 1w"),
     TIME_OF_DAY("a time such as 09:00"),
     LANGUAGE("a language such as en or fr"),
@@ -139,6 +140,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     TRUE_ONLY("expected true; leave the key out otherwise"),
     NO_OUTLINE("only a file and a date tree have an outline"),
     NO_STYLESHEET("there is no such file, nothing is read from it"),
+    NO_CALENDAR_FILE("there is no such file or folder, nothing is read from it"),
 
     // Why a change of the file is not made.
     FILE_HAS_ERRORS("the file has errors"),
