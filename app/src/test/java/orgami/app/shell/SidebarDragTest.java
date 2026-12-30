@@ -22,6 +22,7 @@ import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChoiceButton;
@@ -104,15 +106,24 @@ class SidebarDragTest extends FileWindow {
     HeadlessFx.waitUntil("line", () -> has(key));
     return () -> {
       layout();
-      return shownLine(key)
-          .orElseGet(() -> {
-            sidebar()
-                .scrollTo(
-                    window.workbench.sidebar().rows().stream().map(Row::key).toList().indexOf(key));
-            layout();
-            return shownLine(key).orElseThrow();
-          });
+      return shownLine(key).or(() -> scrollTo(key)).orElseThrow();
     };
+  }
+
+  /**
+   * At some heights of the list, which depend on the font of the system, {@code scrollTo} stops one
+   * line before the last one, however often it is asked. By pixels the list goes to its end.
+   */
+  private Optional<Node> scrollTo(Key key) {
+    ListView<?> list = sidebar();
+    list.scrollTo(window.workbench.sidebar().rows().stream().map(Row::key).toList().indexOf(key));
+    layout();
+    return shownLine(key)
+        .or(() -> {
+          ((VirtualFlow<?>) list.lookup(".virtual-flow")).scrollPixels(list.getHeight() / 2);
+          layout();
+          return shownLine(key);
+        });
   }
 
   private void layout() {
@@ -1008,10 +1019,17 @@ class SidebarDragTest extends FileWindow {
     assertFalse(window.isEnabled(CommandId.UNDO));
   }
 
-  /** A tag is no target and is not dragged; {@link TagFilterTest} has the clicks with a key. */
-  @Test
-  void aTagStaysWhereItIs() {
+  /**
+   * A tag is no target and is not dragged; {@link TagFilterTest} has the clicks with a key.
+   *
+   * @param height of the window; at the lower one the tag, which is last, is out of sight at first
+   */
+  @ParameterizedTest
+  @ValueSource(doubles = {800, 476})
+  void aTagStaysWhereItIs(double height) {
     openWith(FEW, "");
+    HeadlessFx.run(() -> window.window.stage().setHeight(height));
+    HeadlessFx.awaitLayout(window.scene);
     Map<String, String> before = tree();
     Key tag =
         NoteWindow.fx(() ->
