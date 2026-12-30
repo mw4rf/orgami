@@ -88,6 +88,7 @@ public final class SettingsReader {
         startup.log(),
         lines.values("ARCHIVE").stream().findFirst().orElse(preferences.archive().location()),
         linkAbbreviations(lines),
+        startup.oddLevels(),
         lines.spans("SETUPFILE").stream().filter(value -> !value.isEmpty()).toList());
   }
 

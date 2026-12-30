@@ -112,6 +112,13 @@ public final class SettingsSummary {
             flag("skip_timestamp_if_done", given.agenda().skipTimestampIfDone())),
         section("view", given.views(), STANDARD.views(), count("views", given.views())),
         section(
+            "projects",
+            given.projects(),
+            STANDARD.projects(),
+            given("match", given.projects().match(), STANDARD.projects().match()),
+            count("next_keywords", given.projects().nextKeywords()),
+            count("next_tags", given.projects().nextTags())),
+        section(
             "capture",
             given.capture(),
             STANDARD.capture(),

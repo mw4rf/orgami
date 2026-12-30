@@ -73,7 +73,7 @@ for directory in "$here"/cases/*/; do
   name=$(basename "$directory")
   # The other families have a layout of their own.
   case $name in
-    syntax | agenda | links) continue ;;
+    syntax | agenda | links | tasks) continue ;;
     *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
   esac
   mkdir "$work/cases/$name"
@@ -104,6 +104,10 @@ cp "$agenda/runs.el" "$work/agenda/"
 links=$here/cases/links
 copy_sources "$links" "$work/links"
 copy_sources "$here/../fixtures/demo" "$work/links/demo"
+
+tasks=$here/cases/tasks
+copy_sources "$tasks" "$work/tasks"
+cp "$tasks/runs.el" "$work/tasks/"
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
 home=$work/home
@@ -181,6 +185,7 @@ while read -r profile; do
 done <"$work/out/syntax-profiles.txt"
 run_emacs agenda
 run_emacs links
+run_emacs tasks
 
 # Compares a produced file with the committed one, both possibly absent, and reports or replaces.
 differences=0
@@ -255,8 +260,18 @@ while IFS= read -r file; do
   links_dumps=$((links_dumps + 1))
   compare "$work/out/links/$file" "$links/$file"
 done <"$work/dumps.txt"
+
+# The tasks family: the stuck projects and the blocked tasks.
+for directory in "$work/out/tasks" "$tasks"; do
+  (cd "$directory" && find . -type f \( -name '*.stuck' -o -name '*.blocked' \))
+done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
+tasks_dumps=0
+while IFS= read -r file; do
+  tasks_dumps=$((tasks_dumps + 1))
+  compare "$work/out/tasks/$file" "$tasks/$file"
+done <"$work/dumps.txt"
 checked="$runs case(s), $dumps syntax dump(s), $agenda_dumps agenda dump(s)"
-checked="$checked and $links_dumps links dump(s)"
+checked="$checked, $links_dumps links dump(s) and $tasks_dumps tasks dump(s)"
 
 if $update; then
   compare "$work/out/versions.txt" "$here/cases/versions.txt"

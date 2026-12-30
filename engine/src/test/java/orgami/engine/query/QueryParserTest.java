@@ -80,6 +80,10 @@ class QueryParserTest {
     assertEquals(new State(Status.DONE), parse("todo:done"));
     assertEquals(new State(Status.ANY), parse("todo:any"));
     assertEquals(new Text("done"), parse("\"done\""));
+    assertEquals(Query.Condition.PROJECT, parse("project"));
+    assertEquals(new Text("stuck"), parse("\"stuck\""));
+    assertEquals("\"stuck\"", new Text("stuck").print());
+    assertEquals(new Text("projects"), parse("projects"));
     assertEquals(new Keyword("done"), parse("todo:\"done\""));
     assertEquals(new And(List.of(A, new Text("OR"), B)), parse("a OR b"));
     assertEquals(new Text("orange"), parse("orange"));
@@ -103,6 +107,9 @@ class QueryParserTest {
   void comparisonsAreRead() {
     assertEquals(new Query.Priority(Comparison.EQUAL, "A"), parse("prio:A"));
     assertEquals(new Query.Priority(Comparison.AT_LEAST, "10"), parse("prio:>=10"));
+    assertEquals(new Query.Level(Comparison.EQUAL, 2), parse("level:=2"));
+    assertEquals("level:2", parse("level:=2").print());
+    assertEquals(new Query.Level(Comparison.LESS, 3), parse("level:<3"));
     assertEquals(new Query.Property("Owner", Optional.empty()), parse("prop:Owner"));
     assertEquals(test("Owner", Comparison.EQUAL, "a b"), parse("prop:Owner=\"a b\""));
     assertEquals(test("Owner", Comparison.EQUAL, ""), parse("prop:Owner=\"\""));
@@ -170,6 +177,12 @@ class QueryParserTest {
         List.of("prio:|a|", Kind.INVALID_PRIORITY),
         List.of("prio:>|65|", Kind.INVALID_PRIORITY),
         List.of("prio:~|A|", Kind.INVALID_PRIORITY),
+        List.of("level:|0|", Kind.INVALID_LEVEL),
+        List.of("a level:>=|two| b", Kind.INVALID_LEVEL),
+        List.of("level:~|2|", Kind.INVALID_LEVEL),
+        List.of("level:|1234567890|", Kind.INVALID_LEVEL),
+        List.of("|level:|", Kind.MISSING_VALUE),
+        List.of("|level:>=|", Kind.MISSING_VALUE),
         List.of("prop:Owner|!|x", Kind.INVALID_COMPARISON),
         List.of("prop:Hours|>two|", Kind.INVALID_PROPERTY_VALUE),
         List.of("prop:hours|=1,5| a", Kind.INVALID_PROPERTY_VALUE),
@@ -197,8 +210,24 @@ class QueryParserTest {
   }
 
   @Test
+  void whatAProjectIsCannotReferToProjects() {
+    for (Query.Condition word : List.of(Query.Condition.PROJECT, Query.Condition.STUCK)) {
+      String text = "level:1 and (a or " + word.word() + ")";
+
+      assertInstanceOf(ParsedQuery.Valid.class, QueryParser.parse(text, PROPERTIES));
+      assertEquals(
+          new ParsedQuery.Invalid(new QueryError(Kind.PROJECT_IN_ITSELF, 18, word.word().length())),
+          QueryParser.parseProjects(text, PROPERTIES));
+    }
+    assertEquals(
+        new ParsedQuery.Valid(new Text("stuck")),
+        QueryParser.parseProjects("\"stuck\"", List.of()));
+  }
+
+  @Test
   void eachKindOfErrorIsTestedAndHasAKeyOfItsOwn() {
     Set<Object> tested = errors().map(List::getLast).collect(Collectors.toSet());
+    tested.add(Kind.PROJECT_IN_ITSELF);
 
     assertEquals(EnumSet.allOf(Kind.class), tested);
     assertEquals(Kind.values().length, Stream.of(Kind.values()).map(Kind::key).distinct().count());

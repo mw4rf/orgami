@@ -23,6 +23,7 @@ import orgami.engine.preferences.PreferenceWord;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.ProjectPreferences;
 import orgami.engine.preferences.TagPreferences;
 import orgami.engine.preferences.TodoPreferences;
 import orgami.oracle.LispReader.Symbol;
@@ -53,7 +54,10 @@ class OrgDefaultsTest {
           "org-agenda-files",
               "nil means no agenda; without areas, orgami takes every file of the workspace",
           "org-id-method", "no preference: identifiers are always UUIDs",
-          "org-agenda-custom-commands", "the built-in views come with M2-T09");
+          "org-agenda-custom-commands", "the built-in views come with M2-T09",
+          "org-enforce-todo-dependencies", "comes with M10-T19",
+          "org-enforce-todo-checkbox-dependencies", "comes with M10-T19",
+          "org-agenda-dim-blocked-tasks", "comes with M10-T19");
 
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {
@@ -145,6 +149,17 @@ class OrgDefaultsTest {
     org.put("org-agenda-start-on-weekday", (long) agenda.weekStart().getValue());
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
     org.put("calendar-date-style", new Symbol(agenda.diaryDateStyle().word()));
+
+    ProjectPreferences projects = preferences.projects();
+    // The same projects in the two query languages (cases/tasks/projects.org.stuck).
+    assertEquals("level:2 not todo:DONE", projects.match());
+    org.put(
+        "org-stuck-projects",
+        List.of(
+            "+LEVEL=2/-DONE",
+            projects.nextKeywords(),
+            list(projects.nextTags()),
+            projects.nextText()));
 
     org.put("org-capture-templates", list(preferences.capture().templates()));
     org.put("org-refile-targets", list(preferences.refile().targets()));

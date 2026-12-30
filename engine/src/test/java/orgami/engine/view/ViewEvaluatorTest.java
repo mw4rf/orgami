@@ -112,7 +112,7 @@ class ViewEvaluatorTest {
     List<ViewPreferences> views = Views.of(Preferences.DEFAULTS);
 
     assertEquals(
-        List.of("Today", "Upcoming", "Deadlines"),
+        List.of("Today", "Upcoming", "Deadlines", "Stuck Projects"),
         views.stream().map(ViewPreferences::name).toList());
     // Put in a preferences file, the same text gives the same views.
     assertEquals(views, Files.preferences(Views.BUILT_IN).views());
@@ -125,7 +125,8 @@ class ViewEvaluatorTest {
     List<ViewPreferences> views = Views.of(sample);
 
     assertEquals(
-        List.of("Today", "Upcoming", "Deadlines", "Hearings", "Waiting", "To bill"),
+        List.of(
+            "Today", "Upcoming", "Deadlines", "Stuck Projects", "Hearings", "Waiting", "To bill"),
         views.stream().map(ViewPreferences::name).toList());
     assertEquals(sample.views().get(1), views.get(2));
   }
@@ -384,6 +385,31 @@ class ViewEvaluatorTest {
     assertEquals(
         List.of(new ViewProblem.UnknownSort("size")), result.blocks().getLast().problems());
     assertEquals("everything [1]", lines(result.blocks().getLast()));
+  }
+
+  @Test
+  void whatIsWrongWithTheProjectsIsAProblemOfTheListsThatAskForThem() {
+    String match = "projects.match = \"todo:TODO stuck\"\n";
+    ViewProblem bad =
+        new ViewProblem.BadProjects(new QueryError(QueryError.Kind.PROJECT_IN_ITSELF, 10, 5));
+    String nothing = "projects.next_keywords = []\nprojects.next_text = \" \"\n";
+
+    assertEquals(List.of(bad), problems(match, "not (a or stuck)"));
+    assertEquals(List.of(bad), problems(match, "project"));
+    assertEquals(List.of(), problems(match, "a"));
+    assertEquals(List.of(new ViewProblem.NoNextAction()), problems(nothing, "stuck"));
+    assertEquals(List.of(), problems("projects.next_text = \"x\"\n", "stuck"));
+  }
+
+  private static List<ViewProblem> problems(String projects, String query) {
+    Preferences preferences = Files.preferences(projects + view("query = \"" + query + "\""));
+    ViewResult.Block block =
+        new ViewEvaluator(preferences, NO_AGENDA)
+            .evaluate(preferences.views().getFirst(), List.of(outline("a.org", "* a\n")), TODAY)
+            .blocks()
+            .getFirst();
+    assertTrue(block.problems().isEmpty() || block.groups().isEmpty());
+    return block.problems();
   }
 
   /** The reader makes none, but it must not list every entry. */

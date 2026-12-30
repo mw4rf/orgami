@@ -476,6 +476,12 @@ enum Panes {
             Field.lines("calendar.system_calendars", NONE.calendar().systemCalendars()).withHint(),
             Field.lines("calendar.ics", NONE.calendar().ics()).withHint()),
         new StateLine(context.systemCalendar()),
+        Form.of(
+            context,
+            Field.text("projects.match", NONE.projects().match()).withHint(),
+            Field.words("projects.next_keywords", NONE.projects().nextKeywords()).withHint(),
+            Field.words("projects.next_tags", NONE.projects().nextTags()).withHint(),
+            Field.text("projects.next_text", NONE.projects().nextText()).withHint()),
         new ItemList(
             context,
             new ItemList.Kind(

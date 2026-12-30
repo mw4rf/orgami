@@ -129,10 +129,10 @@ class SidebarModelTest {
     SessionState state = state();
 
     assertEquals(
-        List.of("Today", "Upcoming", "Deadlines"),
+        List.of("Today", "Upcoming", "Deadlines", "Stuck Projects"),
         labels(section(of(state, messages), Section.VIEWS)));
     assertEquals(
-        List.of("Aujourd’hui", "À venir", "Échéances"),
+        List.of("Aujourd’hui", "À venir", "Échéances", "Projets à l’arrêt"),
         labels(section(of(state, Messages.load(Language.FRENCH)), Section.VIEWS)));
   }
 
@@ -141,7 +141,14 @@ class SidebarModelTest {
   void theViewsOfTheUserAreNotTranslated() {
     files.withDemo();
     assertEquals(
-        List.of("Aujourd’hui", "À venir", "Deadlines", "Hearings", "Waiting", "To bill"),
+        List.of(
+            "Aujourd’hui",
+            "À venir",
+            "Deadlines",
+            "Projets à l’arrêt",
+            "Hearings",
+            "Waiting",
+            "To bill"),
         labels(section(of(state(), Messages.load(Language.FRENCH)), Section.VIEWS)));
   }
 

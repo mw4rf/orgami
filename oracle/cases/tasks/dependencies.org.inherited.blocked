@@ -1,0 +1,455 @@
+# Written by ./og oracle --update. Do not edit.
+source: dependencies.org
+setting: org-enforce-todo-dependencies t
+setting: org-use-property-inheritance ("ORDERED" "NOBLOCKING")
+
+entry: 6
+refused: entry
+
+entry: 7
+listed: plain
+
+entry: 8
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 9
+listed: plain
+
+entry: 10
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 11
+listed: plain
+
+entry: 12
+listed: plain
+
+entry: 13
+
+entry: 14
+
+entry: 15
+listed: plain
+
+entry: 16
+
+entry: 17
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 18
+refused: entry
+
+entry: 19
+listed: plain
+
+entry: 20
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 21
+
+entry: 22
+listed: plain
+
+entry: 23
+refused: entry
+
+entry: 24
+listed: plain
+
+entry: 25
+
+entry: 26
+listed: plain
+
+entry: 27
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 28
+listed: plain
+
+entry: 29
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 30
+
+entry: 31
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 32
+
+entry: 33
+listed: plain
+
+entry: 34
+
+entry: 35
+listed: plain
+
+entry: 36
+
+entry: 37
+listed: plain
+
+entry: 39
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 40
+listed: plain
+
+entry: 41
+listed: plain
+
+entry: 42
+
+entry: 43
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 44
+listed: plain
+
+entry: 45
+refused: entry
+blocked: yes
+
+entry: 46
+
+entry: 47
+refused: entry
+blocked: yes
+
+entry: 48
+
+entry: 50
+refused: entry
+
+entry: 51
+listed: plain
+
+entry: 55
+listed: plain
+
+entry: 56
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 60
+listed: plain
+
+entry: 61
+listed: plain
+
+entry: 65
+listed: plain
+
+entry: 66
+listed: plain
+
+entry: 70
+listed: plain
+
+entry: 71
+listed: plain
+
+entry: 75
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 76
+listed: plain
+
+entry: 78
+refused: entry
+
+entry: 79
+refused: entry
+
+entry: 83
+listed: plain
+
+entry: 84
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 85
+refused: entry
+
+entry: 86
+
+entry: 87
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 88
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 92
+
+entry: 93
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 94
+listed: plain
+
+entry: 95
+listed: plain
+
+entry: 96
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 97
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 98
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 99
+refused: entry
+
+entry: 103
+
+entry: 104
+listed: plain
+
+entry: 105
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 106
+refused: entry
+
+entry: 110
+refused: entry
+
+entry: 111
+listed: plain
+
+entry: 112
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 113
+refused: entry
+
+entry: 114
+listed: plain
+
+entry: 115
+listed: plain
+
+entry: 116
+refused: entry
+
+entry: 120
+listed: plain
+
+entry: 121
+listed: plain
+
+entry: 122
+refused: entry
+
+entry: 126
+listed: plain
+
+entry: 127
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 128
+refused: entry
+
+entry: 132
+listed: plain
+
+entry: 133
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 134
+refused: entry
+
+entry: 138
+listed: plain
+
+entry: 139
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 140
+refused: entry
+
+entry: 144
+listed: plain
+
+entry: 145
+listed: plain
+
+entry: 149
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 150
+refused: entry
+
+entry: 155
+listed: plain
+
+entry: 156
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 157
+refused: entry
+
+entry: 162
+listed: plain
+
+entry: 163
+refused: entry
+
+entry: 167
+
+entry: 168
+listed: plain
+
+entry: 169
+refused: entry
+
+entry: 173
+
+entry: 174
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 175
+refused: entry
+
+entry: 179
+
+entry: 180
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 182
+refused: entry
+
+entry: 186
+listed: plain
+
+entry: 187
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 188
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 189
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 190
+refused: entry
+
+entry: 191
+listed: plain
+
+entry: 192
+
+entry: 193
+listed: plain
+
+entry: 194
+refused: entry
+
+entry: 195
+listed: plain
+
+entry: 196
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 197
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 199
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 203
+
+entry: 204
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 205
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 206
+listed: plain
+
+entry: 207
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 208
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 209
+refused: entry
+blocked: yes
+listed: dimmed

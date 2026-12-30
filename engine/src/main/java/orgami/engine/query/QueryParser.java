@@ -15,10 +15,11 @@ import orgami.engine.query.QueryError.Kind;
  * <pre>
  * query      = and { "or" and }
  * and        = part { [ "and" ] part }
- * part       = "not" part | "(" query ")" | "done" | filter | text
+ * part       = "not" part | "(" query ")" | "done" | "project" | "stuck" | filter | text
  * filter     = "todo:" ( "any" | "none" | "active" | "done" | value )
  *            | "tag:" value | "cat:" value | "file:" value
  *            | "prio:" [ "=" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ] priority
+ *            | "level:" [ "=" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ] digits
  *            | "prop:" value [ ( "=" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" | "~" ) value ]
  *            | ( "sched:" | "dead:" | "closed:" | "date:" ) dates
  * dates      = "any" | "none" | date | [ date ] ".." [ date ] | ( "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ) date
@@ -48,12 +49,17 @@ public final class QueryParser {
 
   private final String text;
   private final List<TypedProperty> properties;
+
+  /** Whether the text says what a project is. */
+  private final boolean ofProjects;
+
   private int at;
   private int depth;
 
-  private QueryParser(String text, List<TypedProperty> properties) {
+  private QueryParser(String text, List<TypedProperty> properties, boolean ofProjects) {
     this.text = text;
     this.properties = properties;
+    this.ofProjects = ofProjects;
   }
 
   /**
@@ -63,8 +69,18 @@ public final class QueryParser {
    *     match
    */
   public static ParsedQuery parse(String text, List<TypedProperty> properties) {
+    return parse(text, properties, false);
+  }
+
+  /** Reads the query that selects the projects, in which {@code project} has no meaning yet. */
+  public static ParsedQuery parseProjects(String text, List<TypedProperty> properties) {
+    return parse(text, properties, true);
+  }
+
+  private static ParsedQuery parse(
+      String text, List<TypedProperty> properties, boolean ofProjects) {
     try {
-      return new ParsedQuery.Valid(new QueryParser(text, properties).parse());
+      return new ParsedQuery.Valid(new QueryParser(text, properties, ofProjects).parse());
     } catch (Failure failure) {
       return new ParsedQuery.Invalid(failure.error);
     }
@@ -171,9 +187,15 @@ public final class QueryParser {
         throw new Failure(Kind.EXPECTED_CONDITION, start, start + word.length());
       }
       takeWord();
-      return word.equals(QueryWords.DONE)
-          ? new Query.State(Query.State.Status.DONE)
-          : new Query.Text(word);
+      if (word.equals(QueryWords.DONE)) {
+        return new Query.State(Query.State.Status.DONE);
+      }
+      Optional<Query.Condition> condition =
+          Stream.of(Query.Condition.values()).filter(one -> one.word().equals(word)).findFirst();
+      if (ofProjects && condition.isPresent()) {
+        throw new Failure(Kind.PROJECT_IN_ITSELF, start, at);
+      }
+      return condition.<Query>map(one -> one).orElseGet(() -> new Query.Text(word));
     }
     at = colon + 1;
     String name = text.substring(start, colon);
@@ -184,6 +206,7 @@ public final class QueryParser {
       case QueryWords.CATEGORY -> new Query.Category(value(start));
       case QueryWords.FILE -> new Query.InFile(value(start));
       case QueryWords.PRIORITY -> priority(start);
+      case QueryWords.LEVEL -> level(start);
       case QueryWords.PROPERTY -> property(start);
       default -> {
         Optional<DateField> field =
@@ -221,6 +244,16 @@ public final class QueryParser {
       throw new Failure(Kind.INVALID_PRIORITY, valueStart, at);
     }
     return new Query.Priority(comparison, value);
+  }
+
+  private Query level(int start) throws Failure {
+    Comparison comparison = takeComparison().orElse(Comparison.EQUAL);
+    int valueStart = at;
+    String value = value(start);
+    if (comparison == Comparison.CONTAINS || !Query.Level.isLevel(value)) {
+      throw new Failure(Kind.INVALID_LEVEL, valueStart, at);
+    }
+    return new Query.Level(comparison, Integer.parseInt(value));
   }
 
   private Query property(int start) throws Failure {

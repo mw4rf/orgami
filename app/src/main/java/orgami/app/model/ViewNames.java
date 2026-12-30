@@ -11,7 +11,8 @@ public final class ViewNames {
       Map.of(
           "Today", "view.today",
           "Upcoming", "view.upcoming",
-          "Deadlines", "view.deadlines");
+          "Deadlines", "view.deadlines",
+          "Stuck Projects", "view.stuck-projects");
 
   private ViewNames() {}
 

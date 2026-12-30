@@ -1,6 +1,5 @@
 package orgami.engine.reminders;
 
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,7 +19,6 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ReminderPreferences;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
-import orgami.engine.preferences.TypedProperty;
 import orgami.engine.query.Days;
 import orgami.engine.query.ParsedQuery;
 import orgami.engine.query.Query;
@@ -68,8 +66,7 @@ public final class ReminderPlanner {
   /** A time may be that many days after the day under which the agenda lists it: 99:99. */
   private static final int LATEST_DAY = new ClockTime(99, 99).toMinutes() / (24 * 60);
 
-  private final List<TypedProperty> properties;
-  private final DayOfWeek weekStart;
+  private final Preferences preferences;
   private final AgendaSource agenda;
   private final List<Rule> rules = new ArrayList<>();
   private final List<ReminderSchedule.BadRule> problems = new ArrayList<>();
@@ -78,12 +75,11 @@ public final class ReminderPlanner {
    * @param agenda made with the same preferences
    */
   public ReminderPlanner(Preferences preferences, AgendaSource agenda) {
-    this.properties = preferences.properties();
-    this.weekStart = preferences.agenda().weekStart();
+    this.preferences = preferences;
     this.agenda = agenda;
     List<ReminderPreferences> written = preferences.reminders();
     for (int i = 0; i < written.size(); i++) {
-      switch (QueryParser.parse(written.get(i).query(), properties)) {
+      switch (QueryParser.parse(written.get(i).query(), preferences.properties())) {
         case ParsedQuery.Valid(Query query) -> rules.add(new Rule(i, query, written.get(i)));
         case ParsedQuery.Invalid(QueryError error) ->
             problems.add(new ReminderSchedule.BadRule(i, error));
@@ -215,8 +211,7 @@ public final class ReminderPlanner {
       }
       QueryMatcher matcher =
           matchers.computeIfAbsent(
-              due.toLocalDate(),
-              today -> new QueryMatcher(rule.query(), properties, today, weekStart));
+              due.toLocalDate(), today -> new QueryMatcher(rule.query(), preferences, today));
       if (matcher.test(date.entry())) {
         found.putIfAbsent(new Key(date, due), new Cause(rule.index(), lead));
       }

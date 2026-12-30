@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.properties.PropertyDefinition;
@@ -28,13 +29,35 @@ import orgami.orgcore.tree.Section;
 public final class QueryMatcher implements Predicate<EntryInfo> {
   private final Predicate<EntryInfo> condition;
 
+  /** Makes a query ready, with what the preferences say of properties, weeks and projects. */
+  public QueryMatcher(Query query, Preferences preferences, LocalDate today) {
+    this(
+        query,
+        preferences.properties(),
+        today,
+        preferences.agenda().weekStart(),
+        new Projects(preferences));
+  }
+
   /**
+   * Makes a query ready where the preferences do not matter otherwise: a project is what Org calls
+   * one without them.
+   *
    * @param properties those that the preferences declare
    * @param weekStart the first day of {@code this-week}
    */
   public QueryMatcher(
       Query query, List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart) {
-    this.condition = new Compiler(properties, today, weekStart).compile(query);
+    this(query, properties, today, weekStart, new Projects(Preferences.DEFAULTS));
+  }
+
+  private QueryMatcher(
+      Query query,
+      List<TypedProperty> properties,
+      LocalDate today,
+      DayOfWeek weekStart,
+      Projects projects) {
+    this.condition = new Compiler(properties, today, weekStart, projects).compile(query);
   }
 
   @Override
@@ -42,7 +65,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
     return condition.test(entry);
   }
 
-  private record Compiler(List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart) {
+  private record Compiler(
+      List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart, Projects projects) {
     private Predicate<EntryInfo> compile(Query query) {
       return switch (query) {
         case Query.And(List<Query> parts) -> {
@@ -69,12 +93,19 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         }
         case Query.Not(Query part) -> compile(part).negate();
         case Query.State(Query.State.Status status) -> state(status);
+        case Query.Condition condition ->
+            switch (condition) {
+              case PROJECT -> project();
+              case STUCK -> project().and(projects.withoutNextAction());
+            };
         case Query.Keyword(String word) ->
             entry -> entry.keyword().filter(word::equals).isPresent();
         case Query.Tag(String name) ->
             entry -> entry.ownTags().contains(name) || entry.inheritedTags().contains(name);
         case Query.Category(String name) -> entry -> entry.category().equals(name);
         case Query.Priority priority -> priority(priority);
+        case Query.Level(Comparison comparison, int level) ->
+            entry -> comparison.accepts(Integer.compare(entry.level(), level));
         case Query.Property(String key, Optional<Query.ValueTest> test) -> property(key, test);
         case Query.Dated(DateField field, DateTest test) -> dated(field, test);
         case Query.InFile(String path) -> {
@@ -83,6 +114,10 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         }
         case Query.Text(String text) -> entry -> hasText(entry, text);
       };
+    }
+
+    private Predicate<EntryInfo> project() {
+      return projects.query().map(this::compile).orElse(entry -> false);
     }
 
     private static Predicate<EntryInfo> state(Query.State.Status status) {

@@ -871,6 +871,7 @@ public final class Session implements AutoCloseable {
         preferences.properties(),
         preferences.agenda(),
         preferences.views(),
+        preferences.projects(),
         preferences.capture(),
         preferences.refile(),
         preferences.archive(),

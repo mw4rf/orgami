@@ -254,6 +254,7 @@ class DatesTest {
             known.properties(),
             known.agenda(),
             known.views(),
+            known.projects(),
             known.capture(),
             known.refile(),
             known.archive(),

@@ -102,9 +102,7 @@ public sealed interface CalendarExport {
       case ParsedQuery.Valid(var query) -> {
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, clock.getZone());
-        QueryMatcher matcher =
-            new QueryMatcher(
-                query, preferences.properties(), today, preferences.agenda().weekStart());
+        QueryMatcher matcher = new QueryMatcher(query, preferences, today);
         EntryIdentities identities = new EntryIdentities(files, roots);
         EntryEvents dates = new EntryEvents(preferences.agenda(), today);
         List<EntryEvents.Event> events = new ArrayList<>();

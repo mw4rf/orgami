@@ -1,0 +1,136 @@
+#+TITLE: Which checkboxes block a task
+
+* Boxes
+** TODO Without list
+** TODO An open box
+- [ ] Step
+** TODO A box partly checked
+- [-] Step
+  - [X] Part
+** TODO Checked boxes
+- [X] Step
+- [X] Other step
+** TODO Items without box
+- Step
+- [2/3] Step
+** TODO A checked box, then an open one
+- [X] Step
+- [ ] Other step
+** TODO A nested open box
+- Step
+  + [ ] Part
+** TODO A number
+1. [ ] Step
+** TODO A number and a parenthesis
+1) [ ] Step
+** TODO A number that is set
+3. [@3] [ ] Step
+** TODO A letter
+a. [ ] Step
+** TODO A star, indented
+ * [ ] Step
+** TODO No space after the box
+- [ ]Step
+** TODO Nothing after the box
+- [ ]
+** TODO Two spaces before the box
+-  [ ] Step
+** TODO A tab before the box
+-	[ ] Step
+** TODO A described item
+- [ ] Term :: Text
+** TODO A box in the text
+Text - [ ] Step
+** TODO A box that is no item
+[ ] Step
+** TODO A comment
+# - [ ] Step
+** TODO A fixed-width line
+: - [ ] Step
+** TODO A source block
+#+begin_src text
+- [ ] Step
+#+end_src
+** TODO An example block
+#+begin_example
+- [ ] Step
+#+end_example
+** TODO An export block
+#+begin_export html
+- [ ] Step
+#+end_export
+** TODO A verse block
+#+begin_verse
+- [ ] Step
+#+end_verse
+** TODO A comment block
+#+begin_comment
+- [ ] Step
+#+end_comment
+** TODO A quote block
+#+begin_quote
+- [ ] Step
+#+end_quote
+** TODO A centre block
+#+begin_center
+- [ ] Step
+#+end_center
+** TODO A special block
+#+begin_note
+- [ ] Step
+#+end_note
+** TODO A dynamic block
+#+begin: name
+- [ ] Step
+#+end:
+** TODO A drawer
+:NOTES:
+- [ ] Step
+:END:
+** TODO The drawer of the log
+:LOGBOOK:
+- [ ] Step
+:END:
+** TODO The property drawer
+:PROPERTIES:
+:Step: - [ ] Step
+:END:
+** TODO A source block that is not closed
+#+begin_src text
+- [ ] Step
+** TODO A source block in an item
+- Step
+  #+begin_src text
+  - [ ] Step
+  #+end_src
+** TODO A box after a source block
+#+begin_src text
+- [ ] Step
+#+end_src
+- [ ] Step
+** TODO A source block in capitals
+#+BEGIN_SRC text
+- [ ] Step
+#+END_SRC
+** TODO A footnote
+Text[fn:1].
+
+[fn:1] Text
+- [ ] Step
+** TODO Not blocking
+:PROPERTIES:
+:NOBLOCKING: t
+:END:
+- [ ] Step
+** TODO [ ] A box in the title
+** TODO - [ ] An item in the title
+** TODO The box is in a child
+*** TODO Child
+- [ ] Step
+*** Without keyword
+- [ ] Step
+*** DONE Done
+- [ ] Step
+** TODO An open child, and a box
+- [ ] Step
+*** TODO Child

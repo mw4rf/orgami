@@ -20,12 +20,15 @@ public record QueryError(Kind kind, int offset, int length) {
     MISSING_VALUE("query.error.missing-value"),
     INVALID_DATE("query.error.invalid-date"),
     INVALID_PRIORITY("query.error.invalid-priority"),
+    INVALID_LEVEL("query.error.invalid-level"),
     /** What follows the name of a property is no comparison. */
     INVALID_COMPARISON("query.error.invalid-comparison"),
     /** The value does not match the type of the property. */
     INVALID_PROPERTY_VALUE("query.error.invalid-property-value"),
     /** Only numbers, durations and dates come one before the other. */
     PROPERTY_WITHOUT_ORDER("query.error.property-without-order"),
+    /** What a project is cannot be said with the word that stands for it. */
+    PROJECT_IN_ITSELF("query.error.project-in-itself"),
     TOO_DEEP("query.error.too-deep");
 
     private final String key;

@@ -1,0 +1,149 @@
+# Written by ./og oracle --update. Do not edit.
+source: checkboxes.org
+setting: org-enforce-todo-dependencies t
+
+entry: 3
+refused: entry
+
+entry: 4
+listed: plain
+
+entry: 5
+listed: plain
+
+entry: 7
+listed: plain
+
+entry: 10
+listed: plain
+
+entry: 13
+listed: plain
+
+entry: 16
+listed: plain
+
+entry: 19
+listed: plain
+
+entry: 22
+listed: plain
+
+entry: 24
+listed: plain
+
+entry: 26
+listed: plain
+
+entry: 28
+listed: plain
+
+entry: 30
+listed: plain
+
+entry: 32
+listed: plain
+
+entry: 34
+listed: plain
+
+entry: 36
+listed: plain
+
+entry: 38
+listed: plain
+
+entry: 40
+listed: plain
+
+entry: 42
+listed: plain
+
+entry: 44
+listed: plain
+
+entry: 46
+listed: plain
+
+entry: 48
+listed: plain
+
+entry: 50
+listed: plain
+
+entry: 54
+listed: plain
+
+entry: 58
+listed: plain
+
+entry: 62
+listed: plain
+
+entry: 66
+listed: plain
+
+entry: 70
+listed: plain
+
+entry: 74
+listed: plain
+
+entry: 78
+listed: plain
+
+entry: 82
+listed: plain
+
+entry: 86
+listed: plain
+
+entry: 90
+listed: plain
+
+entry: 94
+listed: plain
+
+entry: 98
+listed: plain
+
+entry: 101
+listed: plain
+
+entry: 106
+listed: plain
+
+entry: 111
+listed: plain
+
+entry: 115
+listed: plain
+
+entry: 120
+listed: plain
+
+entry: 125
+listed: plain
+
+entry: 126
+listed: plain
+
+entry: 127
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 128
+listed: plain
+
+entry: 130
+
+entry: 132
+
+entry: 134
+refused: entry
+blocked: yes
+listed: dimmed
+
+entry: 136
+listed: plain

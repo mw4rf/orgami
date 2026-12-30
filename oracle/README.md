@@ -14,6 +14,7 @@ expected result (`plan/TESTING.md` §4, DEC-014).
 | `cases/syntax/` | the syntax family: the headlines Emacs sees, see "Syntax family" |
 | `cases/agenda/` | the agenda family: what entries mean and what the agenda lists, see "Agenda family" |
 | `cases/links/` | the links family: where links lead, see "Links family" |
+| `cases/tasks/` | the tasks family: which projects are stuck and which tasks have to wait, see "Tasks family" |
 | `cases/versions.txt` | the build that produced the expectations |
 | `org-defaults.txt` | Org's default value of each variable of `plan/CONFIG.md` §12 |
 | `profiles/` | preferences under which cases run |
@@ -506,6 +507,37 @@ fails: No match for fuzzy expression: nowhere
 - Files open in the same window (`org-link-frame-setup`), not in another one.
 - The functions that would start a program are replaced, a file outside the throwaway home is refused,
   and the run fails if a link changed or created a file.
+
+## Tasks family
+
+Two dumps say what Org makes of the tasks of a file as a whole. `*.stuck` lists the projects of
+`org-agenda-list-stuck-projects`, in the order of the agenda; `*.blocked` says for each headline
+whether `org-todo` refuses to complete it. Entries are named by line number. The sources are the
+Org files of `cases/tasks/`; `runs.el` gives the runs, and is data, never evaluated:
+
+```elisp
+(:source "projects.org"
+ :name "tags"          ; optional: tells the runs of a source apart
+ :dump stuck           ; or blocked
+ :settings "projects.next_keywords = []\nprojects.next_tags = [\"next\"]")
+```
+
+The query of `projects.match` has another language than Org's matchers. A run can only use one that
+`orgami-oracle-tasks-matchers` (`lisp/orgami-oracle-tasks.el`) translates: add the pair there.
+
+| Field | Value |
+|---|---|
+| `setting` | a variable that the run changes, and its value |
+| `entry` | the line of the headline |
+| `refused` | `entry` or `checkbox`: Org refuses to complete it, because of what. Missing for an entry that is done: nothing completes it |
+| `blocked` | `yes`: `org-entry-blocked-p` |
+| `listed` | `plain`, `dimmed` or `hidden`: how a list of open tasks shows it. Missing if the list has no such entry |
+| `fails` | the message of the error, instead of the entries |
+
+Org asks its two functions in the order in which the variables were set, and stops at the first
+refusal. The harness sets them so that other entries come before checkboxes.
+
+In Java, `TasksDump` of the engine tests reads the dumps, one for each run.
 
 ## Beside an edited file
 

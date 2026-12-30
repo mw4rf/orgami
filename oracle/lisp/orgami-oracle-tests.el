@@ -64,7 +64,10 @@
   (let ((settings
          (orgami-oracle-translate
           (orgami-oracle-toml-parse
-           "[[todo.sequence]]
+           "[todo]
+enforce_dependencies = false
+enforce_checkbox_dependencies = false
+[[todo.sequence]]
 type = \"sequence\"
 active = [\"TODO\"]
 done = [\"DONE\"]

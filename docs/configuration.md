@@ -193,8 +193,9 @@ easter = 1
 
 ## Views: `view`
 
-A view is a page of the sidebar, made of one or more lists called blocks. Three come with orgami:
-Today, Upcoming and Deadlines. A view of yours with one of these English names replaces it.
+A view is a page of the sidebar, made of one or more lists called blocks. Four come with orgami:
+Today, Upcoming, Deadlines and [Stuck Projects](#projects-projects). A view of yours with one of
+these English names replaces it.
 
 | Key | Type and default | Effect |
 |---|---|---|
@@ -241,9 +242,11 @@ with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value
 |---|---|
 | `todo:WAIT`, `todo:any`, `todo:none`, `todo:active`, `todo:done` | A state |
 | `done` | Finished tasks |
+| `project`, `stuck` | A [project](#projects-projects), and a project without a next action |
 | `tag:garden` | A tag, inherited ones included |
 | `cat:Home` | A category |
 | `prio:A`, `prio:>=B` | A priority |
+| `level:2`, `level:<3`, `level:>=2` | The level of a heading, `1` for those that are under no other. In a file with `#+STARTUP: odd`, they count 1, 2, 3 as in Org |
 | `prop:Effort>=1:30`, `prop:Place~shed` | A property, with `=`, `!=`, `<`, `<=`, `>`, `>=`, or `~` for "contains" |
 | `sched:today`, `dead:<+7d`, `closed:this-week` | A scheduled date, a deadline, a closing date |
 | `date:2026-12` | Any active date |
@@ -252,6 +255,19 @@ with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value
 A date is a day, a month, a year, `today`, `+7d`, `this-week`, `last-month`, a range such as
 `2026-12-01..2026-12-15`, `any` or `none`. Repetitions are not counted in queries: only the date
 that is written.
+
+## Projects: `projects`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `projects.match` | query, `"level:2 not todo:DONE"` | Which entries are projects. `project` and `stuck` have no meaning here |
+| `projects.next_keywords` | list of words, `["TODO", "NEXT", "NEXTACTION"]` | A project goes on while a heading in it, its own included, has one of these states. `"*"`: any open state of the file |
+| `projects.next_tags` | list of tags, `[]` | The same for the tags written on the heading. `"*"`: any tag |
+| `projects.next_text` | text, `""` | The same for a text anywhere in the project. It is plain text, and capital letters matter |
+
+A project without any of these is stuck: the view **Stuck Projects** lists it, and `stuck` finds it in
+the queries. The headings are searched at every depth, archived and commented ones too. With
+nothing in the three `next_` keys, no project is stuck and the view says so.
 
 ## New entries: `capture`
 
@@ -425,6 +441,7 @@ and orgami write the same change in two different ways.
 | `org-agenda-start-on-weekday` | `agenda.week_start` |
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
 | `org-agenda-log-mode-items` | `agenda.log_mode` |
+| `org-stuck-projects` | `projects`; the text is plain there, a regular expression in Org |
 | `org-agenda-custom-commands` | `view`, without the keys of the commands |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |

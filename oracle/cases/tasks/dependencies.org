@@ -1,0 +1,209 @@
+#+TITLE: What blocks a task
+#+TODO: TODO NEXT | DONE CANCELLED
+#+TODO: OPEN WAIT | CLOSED
+#+PROPERTY: Color blue
+
+* Children
+** TODO Without child
+** TODO An open child
+*** TODO Child
+** TODO An open child of another sequence
+*** WAIT Child
+** TODO Children that are done
+*** DONE Child
+*** CANCELLED Child
+** TODO A child without keyword
+*** Child
+** TODO An open grandchild under a child without keyword
+*** Child
+**** TODO Grandchild
+** TODO An open grandchild under a done child
+*** DONE Child
+**** TODO Grandchild
+** Without keyword, with an open child
+*** TODO Child
+** DONE Done, with an open child
+*** TODO Child
+** TODO An open child two levels below
+**** TODO Child
+** TODO An archived child
+*** TODO Child                                                      :ARCHIVE:
+** TODO A commented child
+*** TODO COMMENT Child
+** TODO A child whose keyword comes after the word COMMENT
+*** COMMENT TODO Child
+** TODO A keyword that is not declared
+*** LATER Child
+** TODO A tab before the keyword of the child
+***	TODO Child
+** TODO A tab after the stars, two spaces before the keyword
+***  TODO Child
+** TODO A tab after the keyword of the child
+*** TODO	Child
+** TODO A child that is only a keyword
+*** TODO
+** TODO COMMENT Commented, with an open child
+*** TODO Child
+** TODO Archived, with an open child                                :ARCHIVE:
+*** TODO Child
+
+* Not blocking
+** TODO The property is t
+:PROPERTIES:
+:NOBLOCKING: t
+:END:
+*** TODO Child
+** TODO The property is nil
+:PROPERTIES:
+:NOBLOCKING: nil
+:END:
+*** TODO Child
+** TODO The property is empty
+:PROPERTIES:
+:NOBLOCKING:
+:END:
+*** TODO Child
+** TODO The property in small letters
+:PROPERTIES:
+:noblocking: yes
+:END:
+*** TODO Child
+** TODO The parent has the property
+:PROPERTIES:
+:NOBLOCKING: t
+:END:
+*** TODO Child, with a child
+**** TODO Grandchild
+
+* The order of siblings
+** Ordered, the parent without keyword
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** TODO First
+*** TODO Second
+*** Without keyword
+*** DONE Done
+*** TODO Last
+** TODO Ordered, the parent with a keyword
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** DONE First
+*** TODO Second
+**** TODO Its child
+**** TODO Its other child
+*** TODO Third
+**** TODO Child of the third
+***** TODO Grandchild of the third
+** Ordered, an open child below a sibling that is done
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** DONE First
+**** TODO Child
+*** TODO Second
+** Ordered, an open child below a sibling without keyword
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** First
+**** TODO Child
+*** TODO Second
+** Not ordered
+*** TODO First
+*** TODO Second
+** Ordered: nil
+:PROPERTIES:
+:ORDERED:  nil
+:END:
+*** TODO First
+*** TODO Second
+** Ordered: an empty value
+:PROPERTIES:
+:ORDERED:
+:END:
+*** TODO First
+*** TODO Second
+** Ordered: in small letters
+:PROPERTIES:
+:ordered:  t
+:END:
+*** TODO First
+*** TODO Second
+** Ordered: added to nothing
+:PROPERTIES:
+:ORDERED+: t
+:END:
+*** TODO First
+*** TODO Second
+** Ordered: the second one is not blocking
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** TODO First
+*** TODO Second
+:PROPERTIES:
+:NOBLOCKING: t
+:END:
+*** TODO Third
+** Ordered: text that looks like a task, and a level that is skipped
+:PROPERTIES:
+:ORDERED:  t
+:END:
+TODO this is no headline.
+**** TODO First, deeper
+*** TODO Second
+** Ordered: siblings with a tab
+:PROPERTIES:
+:ORDERED:  t
+:END:
+***	TODO First
+*** TODO Second
+** Ordered: a keyword with a tab after it
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** TODO	First
+*** TODO Second
+** Ordered: archived and commented siblings
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** TODO First                                                      :ARCHIVE:
+*** TODO Second
+** Ordered: a commented sibling
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** TODO COMMENT First
+*** TODO Second
+
+* The ancestors
+:PROPERTIES:
+:ORDERED:  t
+:END:
+** TODO First
+** TODO Second, after an open one
+*** TODO Child
+**** TODO Grandchild
+*** Child without keyword
+**** TODO Grandchild under no keyword
+*** DONE Done child
+**** TODO Grandchild under a done child
+** Third, without keyword
+*** TODO Child of the third
+** WAIT Fourth, of the other sequence
+*** WAIT Child of the fourth
+
+* TODO First level, open
+:PROPERTIES:
+:ORDERED:  t
+:END:
+** DONE First
+** TODO Second
+*** TODO Child
+**** NEXT Grandchild
+** TODO Third
+*** TODO Child of the third
+**** NEXT Grandchild of the third

@@ -3,7 +3,7 @@
 ;;; Commentary:
 
 ;; Started by oracle/run.sh, never by hand, in a temporary directory that holds copies of what it
-;; needs: lisp/, profiles/, cases/, syntax/, agenda/, links/ and out/.  It never knows the path of the repository.
+;; needs: lisp/, profiles/, cases/, syntax/, agenda/, links/, tasks/ and out/.  It never knows the path of the repository.
 ;; See oracle/README.md.
 
 ;;; Code:
@@ -60,6 +60,7 @@
 (require 'orgami-oracle-agenda)
 (require 'orgami-oracle-capture)
 (require 'orgami-oracle-links)
+(require 'orgami-oracle-tasks)
 
 ;;; Clock
 
@@ -523,6 +524,7 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
         (`("syntax" ,profile) (orgami-oracle-syntax-run (intern profile)))
         (`("agenda" . ,names) (orgami-oracle-agenda-run-all names))
         ('("links") (orgami-oracle-links-run-all))
+        ('("tasks") (orgami-oracle-tasks-run-all))
         ('("test")
          (require 'orgami-oracle-tests)
          (let ((stats (ert-run-tests-batch)))

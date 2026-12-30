@@ -1,0 +1,27 @@
+# Written by ./og oracle --update. Do not edit.
+source: projects.org
+setting: org-stuck-projects ("+LEVEL<=2/!" ("NEXT") nil "")
+
+entry: 6
+entry: 8
+entry: 9
+entry: 12
+entry: 16
+entry: 50
+entry: 51
+entry: 53
+entry: 55
+entry: 57
+entry: 59
+entry: 63
+entry: 64
+entry: 67
+entry: 69
+entry: 72
+entry: 73
+entry: 75
+entry: 76
+entry: 81
+entry: 82
+entry: 83
+entry: 86

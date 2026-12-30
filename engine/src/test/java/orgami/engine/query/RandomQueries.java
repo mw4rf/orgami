@@ -16,6 +16,9 @@ final class RandomQueries {
           "or",
           "not",
           "done",
+          "project",
+          "stuck",
+          "blocked",
           "any",
           "none",
           "active",
@@ -57,7 +60,7 @@ final class RandomQueries {
   }
 
   Query next(int depth) {
-    int kind = depth == 0 ? 3 + random.nextInt(9) : random.nextInt(12);
+    int kind = depth == 0 ? 3 + random.nextInt(11) : random.nextInt(14);
     return switch (kind) {
       case 0 -> new Query.And(parts(depth));
       case 1 -> new Query.Or(parts(depth));
@@ -82,6 +85,11 @@ final class RandomQueries {
                           random.nextInt(6) == 0 ? "" : value())));
       case 9 -> new Query.Dated(any(DateField.values()), dateTest());
       case 10 -> new Query.InFile(value());
+      case 11 -> any(Query.Condition.values());
+      case 12 ->
+          new Query.Level(
+              any(Stream.of(Comparison.values()).filter(c -> c != Comparison.CONTAINS).toList()),
+              1 + random.nextInt(12));
       default -> new Query.Text(value());
     };
   }
@@ -152,6 +160,9 @@ final class RandomQueries {
             "or",
             "not",
             "done",
+            "project",
+            "stuck",
+            "level:",
             "todo:",
             "tag:",
             "cat:",

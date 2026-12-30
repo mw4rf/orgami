@@ -25,6 +25,7 @@ final class StartupOptions {
   private boolean statesOrderReversed;
   private final LogPreferences.ClockDrawer clockIntoDrawer;
   private boolean persistentTags = true;
+  private boolean oddLevels;
 
   StartupOptions(Preferences preferences) {
     LogPreferences log = preferences.log();
@@ -61,6 +62,8 @@ final class StartupOptions {
         case "logstatesreversed" -> statesOrderReversed = true;
         case "nologstatesreversed" -> statesOrderReversed = false;
         case "noptag" -> persistentTags = false;
+        case "odd" -> oddLevels = true;
+        case "oddeven" -> oddLevels = false;
         default -> {
           for (Folding folding : Folding.values()) {
             if (folding.word().equals(option)) {
@@ -79,6 +82,10 @@ final class StartupOptions {
   LogPreferences log() {
     return new LogPreferences(
         done, intoDrawer, reschedule, redeadline, repeat, statesOrderReversed, clockIntoDrawer);
+  }
+
+  boolean oddLevels() {
+    return oddLevels;
   }
 
   /** Returns whether the tags of the preferences are offered in the file. */

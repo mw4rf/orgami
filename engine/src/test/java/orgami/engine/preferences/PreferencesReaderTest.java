@@ -194,6 +194,7 @@ class PreferencesReaderTest {
                             List.of(),
                             List.of(),
                             Optional.empty())))),
+            new ProjectPreferences("tag:project", List.of("GROW", "*"), List.of("*"), "now"),
             new CapturePreferences(
                 Position.ASK,
                 List.of(

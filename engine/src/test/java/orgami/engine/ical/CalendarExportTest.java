@@ -100,6 +100,7 @@ class CalendarExportTest {
         p.properties(),
         agenda,
         p.views(),
+        p.projects(),
         p.capture(),
         p.refile(),
         p.archive(),

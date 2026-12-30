@@ -481,6 +481,10 @@ public final class ViewRows {
       case ViewProblem.BadQuery(var error) ->
           messages.text(
               "view.problem.query", messages.text(error.kind().key()), error.offset() + 1);
+      case ViewProblem.BadProjects(var error) ->
+          messages.text(
+              "view.problem.projects", messages.text(error.kind().key()), error.offset() + 1);
+      case ViewProblem.NoNextAction _ -> messages.text("view.problem.next-action");
       case ViewProblem.BadPeriod(String period) -> messages.text("view.problem.period", period);
       case ViewProblem.UnknownSort(String criterion) ->
           messages.text("view.problem.sort", criterion);

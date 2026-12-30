@@ -35,6 +35,11 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
   /** {@code org-tag-re}. */
   static final TextRule TAG = matching(Kind.TAG, "[\\p{IsAlphabetic}\\p{IsDigit}_@#%]+");
 
+  /** A tag, or a star for all of them. */
+  static final TextRule TAG_OR_ANY =
+      new TextRule(
+          Kind.TAG, text -> text.equals(ProjectPreferences.ANY) || TAG.accepts().test(text));
+
   /** {@code org-drawer-regexp}. */
   static final TextRule DRAWER = matching(Kind.DRAWER, "[\\p{IsAlphabetic}\\p{IsDigit}_-]+");
 

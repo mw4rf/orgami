@@ -1,0 +1,195 @@
+# Written by ./og oracle --update. Do not edit.
+source: checkboxes.org
+setting: org-enforce-todo-checkbox-dependencies t
+
+entry: 3
+
+entry: 4
+listed: plain
+
+entry: 5
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 7
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 10
+listed: plain
+
+entry: 13
+listed: plain
+
+entry: 16
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 19
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 22
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 24
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 26
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 28
+listed: plain
+
+entry: 30
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 32
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 34
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 36
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 38
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 40
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 42
+listed: plain
+
+entry: 44
+listed: plain
+
+entry: 46
+listed: plain
+
+entry: 48
+listed: plain
+
+entry: 50
+listed: plain
+
+entry: 54
+listed: plain
+
+entry: 58
+listed: plain
+
+entry: 62
+listed: plain
+
+entry: 66
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 70
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 74
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 78
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 82
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 86
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 90
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 94
+listed: plain
+
+entry: 98
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 101
+listed: plain
+
+entry: 106
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 111
+listed: plain
+
+entry: 115
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 120
+listed: plain
+
+entry: 125
+listed: plain
+
+entry: 126
+listed: plain
+
+entry: 127
+listed: plain
+
+entry: 128
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 130
+refused: checkbox
+
+entry: 132
+
+entry: 134
+refused: checkbox
+blocked: yes
+listed: dimmed
+
+entry: 136
+listed: plain

@@ -76,6 +76,12 @@ class QueryMatcherTest {
         "todo:wait | ''",
         "todo:any | b c d e",
         "todo:none | a",
+        "level:1 | a e",
+        "level:>1 | b c d",
+        "level:!=2 | a e",
+        "level:<=2 | a b c d e",
+        "project | b c",
+        "stuck | c",
         "todo:active | b c",
         "done | d e",
         "not done | a b c",
@@ -129,6 +135,17 @@ class QueryMatcherTest {
       })
   void aQuerySelects(String query, String expected) {
     assertEquals(expected, select(query, PREFERENCES, TASKS));
+  }
+
+  /** Under {@code #+STARTUP: odd}, three stars are the second level. */
+  @Test
+  void levelsCountAsForOrg() {
+    String text = "#+STARTUP: odd\n* a\n*** b\n***** c\n";
+
+    assertEquals("b c", select("level:>=2", "", text));
+    assertEquals("b", select("level:2", "", text));
+    assertEquals("c", select("level:3", "", text.replace("odd", "odd oddeven\n#+STARTUP: odd")));
+    assertEquals("b", select("level:3", "", text.replace("odd", "odd oddeven")));
   }
 
   private static final String DATES =

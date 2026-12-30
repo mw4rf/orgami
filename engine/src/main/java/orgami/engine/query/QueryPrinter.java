@@ -45,6 +45,7 @@ final class QueryPrinter {
                 case ANY -> QueryWords.KEYWORD + ":" + QueryWords.ANY;
                 case NONE -> QueryWords.KEYWORD + ":" + QueryWords.NONE;
               });
+      case Query.Condition condition -> out.append(condition.word());
       case Query.Keyword(String word) -> filter(QueryWords.KEYWORD, word, QueryWords.STATES);
       case Query.Tag(String name) -> filter(QueryWords.TAG, name, Set.of());
       case Query.Category(String name) -> filter(QueryWords.CATEGORY, name, Set.of());
@@ -53,6 +54,11 @@ final class QueryPrinter {
               .append(':')
               .append(comparison == Comparison.EQUAL ? "" : comparison.symbol())
               .append(priority);
+      case Query.Level(Comparison comparison, int level) ->
+          out.append(QueryWords.LEVEL)
+              .append(':')
+              .append(comparison == Comparison.EQUAL ? "" : comparison.symbol())
+              .append(level);
       case Query.Property(String key, Optional<Query.ValueTest> test) -> {
         boolean plain =
             isPlain(key) && key.chars().noneMatch(c -> QueryWords.OPERATORS.indexOf(c) >= 0);

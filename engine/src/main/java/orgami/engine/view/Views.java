@@ -32,6 +32,12 @@ public final class Views {
         query = "dead:any and not done"
         group_by = "day"
         sort = ["deadline", "priority"]
+
+      [[view]]
+      name = "Stuck Projects"
+        [[view.block]]
+        query = "stuck"
+        sort = ["priority"]
       """;
 
   private static final List<ViewPreferences> BUILT_IN_VIEWS = readBuiltIn();

@@ -27,6 +27,7 @@ import orgami.engine.query.Days;
 import orgami.engine.query.GroupKey;
 import orgami.engine.query.Grouping;
 import orgami.engine.query.ParsedQuery;
+import orgami.engine.query.Projects;
 import orgami.engine.query.Query;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
@@ -45,6 +46,8 @@ import orgami.engine.view.ViewResult.Row;
  * order of the files, then of the text; an agenda block in the order of the agenda.
  */
 public final class ViewEvaluator {
+  private final Preferences preferences;
+  private final Projects projects;
   private final AgendaPreferences agenda;
   private final List<TypedProperty> properties;
   private final AgendaSource source;
@@ -53,6 +56,8 @@ public final class ViewEvaluator {
    * @param source gives the items of the blocks that have {@code agenda}
    */
   public ViewEvaluator(Preferences preferences, AgendaSource source) {
+    this.preferences = preferences;
+    this.projects = new Projects(preferences);
     this.agenda = preferences.agenda();
     this.properties = preferences.properties();
     this.source = source;
@@ -84,6 +89,15 @@ public final class ViewEvaluator {
         }
       }
     }
+    if (query.filter(Projects::isAskedBy).isPresent()) {
+      projects.error().ifPresent(error -> problems.add(new ViewProblem.BadProjects(error)));
+      if (problems.isEmpty() && !projects.saysWhatIsNext()) {
+        problems.add(new ViewProblem.NoNextAction());
+      }
+      if (!problems.isEmpty()) {
+        return empty(block, columns, problems);
+      }
+    }
     Optional<ViewPeriod> period = block.period().flatMap(ViewPeriod::parse);
     if (block.period().isPresent() && period.isEmpty()) {
       // The totals of every entry would be taken for those of some days.
@@ -92,8 +106,7 @@ public final class ViewEvaluator {
     }
     Predicate<EntryInfo> matcher =
         query
-            .<Predicate<EntryInfo>>map(
-                valid -> new QueryMatcher(valid, properties, today, agenda.weekStart()))
+            .<Predicate<EntryInfo>>map(valid -> new QueryMatcher(valid, preferences, today))
             .orElse(entry -> true);
     if (period.isPresent()) {
       matcher = matcher.and(period.get().matcher(properties, today, agenda.weekStart()));

@@ -96,6 +96,14 @@ public final class EntryInfo {
     return parent;
   }
 
+  /**
+   * Returns the level as Org counts it in searches: the number of stars, or 1, 2, 3 in a file that
+   * has odd levels only ({@code org-reduced-level}).
+   */
+  public int level() {
+    return context.settings().oddLevels() ? entry.level() / 2 + 1 : entry.level();
+  }
+
   /** Returns the line of the headline in the file, from 0. */
   public int line() {
     return source().positionAt(entry.span().start()).line();

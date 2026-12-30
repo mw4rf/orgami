@@ -54,6 +54,25 @@ public sealed interface Query {
     }
   }
 
+  /** What the preferences and the entries below say of an entry. */
+  enum Condition implements Query {
+    /** The entry is selected by {@code projects.match}. */
+    PROJECT(QueryWords.PROJECT),
+    /** It is a project without a next action (oracle {@code tasks/projects.org.*.stuck}). */
+    STUCK(QueryWords.STUCK);
+
+    private final String word;
+
+    Condition(String word) {
+      this.word = word;
+    }
+
+    /** Returns the word of the language. */
+    String word() {
+      return word;
+    }
+  }
+
   /** The entry has this task keyword. */
   record Keyword(String word) implements Query {
     public Keyword {
@@ -92,6 +111,28 @@ public sealed interface Query {
     }
 
     static boolean isPriority(String text) {
+      return VALUE.matcher(text).matches();
+    }
+  }
+
+  /**
+   * The level compares with another. The first one is 1; if the file has odd levels only, they
+   * count 1, 2, 3, as for Org (oracle {@code tasks/projects-odd.org.stuck}).
+   *
+   * @param comparison not {@code CONTAINS}
+   * @param level at least 1
+   */
+  record Level(Comparison comparison, int level) implements Query {
+    /** More digits than any file has stars. */
+    private static final Pattern VALUE = Pattern.compile("[1-9][0-9]{0,8}");
+
+    public Level {
+      if (comparison == Comparison.CONTAINS || level < 1) {
+        throw new IllegalArgumentException("not a comparison of levels");
+      }
+    }
+
+    static boolean isLevel(String text) {
       return VALUE.matcher(text).matches();
     }
   }

@@ -1,0 +1,5 @@
+# Written by ./og oracle --update. Do not edit.
+source: projects.org
+setting: org-stuck-projects ("+project" ("TODO" "NEXT" "NEXTACTION") nil "")
+
+entry: 81

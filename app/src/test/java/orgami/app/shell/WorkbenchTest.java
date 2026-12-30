@@ -280,7 +280,7 @@ class WorkbenchTest {
     assertTrue(texts.stream().anyMatch(text -> text.startsWith("visio ")), "tags");
     Snapshots.save("first-look", scene);
     assertEquals(
-        List.of("Today", "Upcoming", "Deadlines"),
+        List.of("Today", "Upcoming", "Deadlines", "Stuck Projects"),
         HeadlessFx.call(() ->
             workbench.sidebar().rows().stream()
                 .filter(row -> row.key() instanceof SidebarItem.View)

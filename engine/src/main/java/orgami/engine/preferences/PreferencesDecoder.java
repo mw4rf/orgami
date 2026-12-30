@@ -73,6 +73,7 @@ final class PreferencesDecoder {
             properties,
             agenda(section(root, "agenda")),
             views(root, properties),
+            projects(section(root, "projects")),
             capture(section(root, "capture"), todo),
             refile(section(root, "refile")),
             archive(section(root, "archive")),
@@ -549,6 +550,15 @@ final class PreferencesDecoder {
 
   private static Optional<TypedProperty> find(List<TypedProperty> properties, String key) {
     return properties.stream().filter(p -> p.key().equalsIgnoreCase(key)).findFirst();
+  }
+
+  private static ProjectPreferences projects(TableReader in) {
+    ProjectPreferences defaults = ProjectPreferences.DEFAULTS;
+    return new ProjectPreferences(
+        in.text("match", defaults.match(), TextRule.NOT_BLANK),
+        in.texts("next_keywords", defaults.nextKeywords(), TextRule.KEYWORD),
+        in.texts("next_tags", defaults.nextTags(), TextRule.TAG_OR_ANY),
+        in.text("next_text", defaults.nextText(), TextRule.ANY));
   }
 
   private static CapturePreferences capture(TableReader in, TodoPreferences todo) {

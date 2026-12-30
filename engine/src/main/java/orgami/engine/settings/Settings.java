@@ -26,6 +26,8 @@ import orgami.orgcore.text.Span;
  * @param log what is recorded, {@code #+STARTUP:} options included
  * @param archiveLocation as {@code org-archive-location}
  * @param linkAbbreviations what the abbreviations of {@code #+LINK:} lines stand for
+ * @param oddLevels whether the file has odd levels only, so that Org counts them 1, 2, 3; only the
+ *     search language reads it
  * @param setupFiles where the values of {@code #+SETUPFILE:} lines are. orgami does not read the
  *     files they name, so these settings may differ from those of Emacs.
  */
@@ -41,6 +43,7 @@ public record Settings(
     LogPreferences log,
     String archiveLocation,
     Map<String, String> linkAbbreviations,
+    boolean oddLevels,
     List<Span> setupFiles) {
   public Settings {
     propertyDefaults = Collections.unmodifiableMap(new LinkedHashMap<>(propertyDefaults));

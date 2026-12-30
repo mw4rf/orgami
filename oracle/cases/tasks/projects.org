@@ -1,0 +1,86 @@
+#+TITLE: What is a project, and what makes it stuck
+#+TODO: TODO NEXT WAIT PROJECT | DONE CANCELLED
+
+* First level, no project by default
+** Nothing below
+** TODO The keyword is on the project itself
+** NEXT Another keyword of the list on the project itself
+** WAIT Another keyword on the project itself
+** WAIT Only entries without keyword below
+*** Step
+*** WAIT Step that waits
+** WAIT An action deep in the subtree
+*** WAIT Part
+**** Smaller part
+***** TODO Step
+** WAIT The action below is done
+*** DONE Step
+*** CANCELLED Step
+** DONE A project that is done
+*** WAIT Step
+** CANCELLED A project that is closed otherwise, which Org still takes
+*** WAIT Step
+** A keyword that the file does not declare
+*** NEXTACTION Step
+** The keyword is not the first word
+*** Step TODO
+** The keyword is in small letters
+*** todo Step
+** The keyword is a part of a word
+*** TODOS Step
+** The keyword is all there is
+*** TODO
+** The keyword is in the text below
+   TODO this is no headline.
+** The keyword is after a priority
+*** [#A] TODO Step
+** The action is archived
+*** TODO Step                                                       :ARCHIVE:
+** The action is commented
+*** COMMENT TODO Step
+** The commented action has its keyword first
+*** TODO COMMENT Step
+** COMMENT A commented project
+** WAIT An archived project                                         :ARCHIVE:
+** [#C] The last by its priority
+** [#A] The first by its priority
+
+* An important area                                                 :next:
+** The tag is inherited, which does not count
+** WAIT Its own tag                                                 :next:
+** WAIT A tag below
+*** WAIT Step                                                       :home:next:
+** WAIT A longer tag below
+*** WAIT Step                                                       :nextdoor:
+** WAIT The tag in capitals below
+*** WAIT Step                                                       :NEXT:
+** WAIT Another tag below
+*** WAIT Step                                                       :home:
+** WAIT The tag is in the text
+   :next:
+
+* Texts
+** WAIT The text #now is in its own title
+** WAIT The text is in the body below
+*** WAIT Step
+    Do it #now.
+** WAIT The text in capitals
+   Do it #NOW.
+** WAIT The characters of the text in another order
+   Do it now#.
+
+* TODO A project of the first level
+** TODO A project in a project
+*** WAIT Step
+* WAIT A stuck project of the first level
+** WAIT Its part, stuck too
+*** WAIT Step
+* A project by its tag                                              :project:
+** WAIT Its part inherits the tag
+*** NEXT Step
+** WAIT Its other part too
+* PROJECT A project by its keyword
+** WAIT Step
+* PROJECT Another one
+** NEXT Step
+** PROJECT A project in it

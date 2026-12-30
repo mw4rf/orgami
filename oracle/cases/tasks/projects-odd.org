@@ -1,0 +1,9 @@
+#+STARTUP: odd
+
+* First level
+*** Second level
+***** Third level
+*** Second level that goes on
+***** TODO Step
+** Between two levels
+**** Between two other levels
