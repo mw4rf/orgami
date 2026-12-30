@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
@@ -297,6 +298,79 @@ class FileCommandsTest {
         new Refused(List.of(Plain.NOT_IN_WORKSPACE)),
         assertInstanceOf(NothingDone.class, await(desk.coordinator.undo(forged))).why());
     assertEquals(OLD, text(memory, RENAMED));
+  }
+
+  @Test
+  void aDamagedRecordHidesNoOtherFile() throws FileOpsException {
+    done(new TrashFile(FILE, Fingerprint.of(bytes(OLD)), false));
+    done(new TrashFile(OTHER, Fingerprint.of(bytes(OTHER_OLD)), false));
+    List<TrashedFile> files = trash();
+    Path record = files.getFirst().place().resolveSibling("trashed.toml");
+    String good = text(memory, record);
+    String name = "file = \"";
+    int at = good.indexOf(name) + name.length();
+    String after = good.substring(good.indexOf('\n', at));
+
+    assertTrash(files, 0);
+    for (String damaged :
+        List.of(
+            "",
+            "\n\n",
+            good.substring(0, at) + "/\"" + after,
+            good.substring(0, at) + "\\uZZZZ\"" + after,
+            good.substring(0, at) + "a\\u0000b\"" + after,
+            good.substring(0, at) + "\"" + after,
+            good.substring(0, at) + "other.org\"" + after,
+            good.replace("other.org", "another.org"),
+            good.substring(0, good.length() - 9))) {
+      memory.putFile(record, bytes(damaged));
+      assertTrash(files.subList(1, 2), 1);
+    }
+    // One that cannot be read at all, and one that is gone.
+    memory.putFile(record, bytes(good));
+    memory.setPermissions(record, PosixFilePermissions.fromString("---------"));
+    assertTrash(files.subList(1, 2), 1);
+    memory.delete(record);
+    assertTrash(files.subList(1, 2), 1);
+    memory.putFile(record, bytes(good));
+    assertTrash(files, 0);
+
+    // A place from which the file has gone back has lost nothing.
+    done(new RestoreFile(files.getFirst()));
+    memory.putFile(record, bytes("x"));
+    memory.putFile(record.resolveSibling(".DS_Store"), bytes("x"));
+    assertTrash(files.subList(1, 2), 0);
+  }
+
+  private void assertTrash(List<TrashedFile> files, int unreadable) {
+    assertEquals(new TrashList.Found(files, unreadable), await(desk.coordinator.trash()));
+  }
+
+  /** Whatever a record holds, by chance or by a damage to a good one, the other is listed. */
+  @Test
+  void anyBytesMayBeInTheRecord() throws FileOpsException {
+    done(new TrashFile(FILE, Fingerprint.of(bytes(OLD)), false));
+    done(new TrashFile(OTHER, Fingerprint.of(bytes(OTHER_OLD)), false));
+    List<TrashedFile> files = trash();
+    Path record = files.getFirst().place().resolveSibling("trashed.toml");
+    byte[] good = memory.read(record);
+    for (int seed = 0; seed < 5_000; seed++) {
+      Random random = new Random(seed);
+      byte[] bytes = good.clone();
+      if (seed % 5 == 0) {
+        bytes = new byte[random.nextInt(200)];
+        random.nextBytes(bytes);
+      } else {
+        String signs = "\"\\u/\n0 .=:\0\u007f";
+        for (int i = random.nextInt(4); i >= 0; i--) {
+          bytes[random.nextInt(bytes.length)] = (byte) signs.charAt(random.nextInt(signs.length()));
+        }
+      }
+      memory.putFile(record, bytes);
+      TrashList.Found found =
+          assertInstanceOf(TrashList.Found.class, await(desk.coordinator.trash()), "seed " + seed);
+      assertEquals(files.getLast(), found.files().getLast(), "seed " + seed);
+    }
   }
 
   @Test

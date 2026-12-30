@@ -48,6 +48,7 @@ public final class TrashSheet extends VBox {
   private final Runnable close;
   private final ListView<TrashedFile> list = new ListView<>();
   private final Label empty = new Label();
+  private final Label unreadable = new Label();
   private final Label reason = new Label();
   private final Button restore;
   private boolean restoring;
@@ -73,7 +74,7 @@ public final class TrashSheet extends VBox {
     Label explanation = new Label(messages.text("trash.text"));
     explanation.getStyleClass().add("sheet-text");
     reason.getStyleClass().add("refusal-text");
-    for (Label label : List.of(heading, explanation, reason)) {
+    for (Label label : List.of(heading, explanation, unreadable, reason)) {
       label.setWrapText(true);
       label.setMinHeight(USE_PREF_SIZE);
     }
@@ -95,7 +96,9 @@ public final class TrashSheet extends VBox {
     done.setOnAction(_ -> closed());
     FlowPane actions = new FlowPane(restore, done);
     actions.getStyleClass().add("sheet-actions");
-    getChildren().addAll(heading, explanation, list, reason, actions);
+    unreadable.getStyleClass().add("sheet-text");
+    show(unreadable, "");
+    getChildren().addAll(heading, explanation, list, unreadable, reason, actions);
     list.getSelectionModel()
         .selectedItemProperty()
         .addListener((_, _, file) -> {
@@ -149,10 +152,11 @@ public final class TrashSheet extends VBox {
         found -> {
           switch (found) {
             case TrashList.Unavailable(Refusal refusal) -> empty.setText(words.text(refusal));
-            case TrashList.Found(List<TrashedFile> files) -> {
+            case TrashList.Found(List<TrashedFile> files, int lost) -> {
               int before = Math.max(0, list.getSelectionModel().getSelectedIndex());
               list.getItems().setAll(files);
               empty.setText(messages.text("trash.none"));
+              show(unreadable, lost == 0 ? "" : messages.count("trash.unreadable", lost));
               if (!files.isEmpty()) {
                 list.getSelectionModel().clearAndSelect(Math.min(before, files.size() - 1));
               }
@@ -181,10 +185,14 @@ public final class TrashSheet extends VBox {
   }
 
   private void say(String text) {
-    reason.setText(text);
-    reason.setVisible(!text.isEmpty());
-    reason.setManaged(!text.isEmpty());
+    show(reason, text);
     list.setAccessibleHelp(text);
+  }
+
+  private static void show(Label label, String text) {
+    label.setText(text);
+    label.setVisible(!text.isEmpty());
+    label.setManaged(!text.isEmpty());
   }
 
   private final class Cell extends ListCell<TrashedFile> {

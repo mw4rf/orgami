@@ -362,6 +362,29 @@ class FileActionsTest extends FileWindow {
     HeadlessFx.waitUntil("closed", () -> find(TrashSheet.class).isEmpty());
   }
 
+  @Test
+  void aPlaceOfTheTrashThatCannotBeReadIsCounted() throws IOException {
+    open("");
+    goTo(note(path("notes/ash.org")));
+    HeadlessFx.typeShortcut(KeyCode.BACK_SPACE);
+    HeadlessFx.waitUntil("asked", () -> window.says("One link will lead nowhere in one file."));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("trashed", () -> !has(note(path("notes/ash.org"))));
+    Path place = files.data().resolve("trash").resolve("0000000009");
+    Files.createDirectory(place);
+    Files.writeString(place.resolve("trashed.toml"), "version = 1\nfile = \"/\"\n");
+    Files.writeString(place.resolve("a.org"), "* A\n");
+
+    window.run(CommandId.SHOW_TRASH);
+    TrashSheet sheet = sheet(TrashSheet.class);
+    HeadlessFx.waitUntil("listed", () -> sheet.list().getItems().size() == 1);
+    String said = NoteWindow.fx(() -> window.messages.count("trash.unreadable", 1));
+    assertTrue(window.says(said));
+    HeadlessFx.awaitLayout(window.scene);
+    Snapshots.save("files-trash-unreadable", window.scene);
+    assertTrue(Files.exists(place.resolve("a.org")));
+  }
+
   // --- What is not available, and why ----------------------------------------
 
   @Test

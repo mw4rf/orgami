@@ -1,6 +1,5 @@
 package orgami.store;
 
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -9,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import orgami.orgcore.text.Utf8;
 
@@ -25,6 +25,8 @@ import orgami.orgcore.text.Utf8;
 final class Trash {
   private static final Pattern NUMBER = Pattern.compile("[0-9]{10}");
   private static final String RECORD = "trashed.toml";
+  private static final Set<String> OF_NOBODY =
+      Set.of(RECORD, ".DS_Store", "desktop.ini", "Thumbs.db");
 
   private final SafetyDirectory directory;
   private final FileOps ops;
@@ -128,13 +130,30 @@ final class Trash {
     }
   }
 
-  /** Lists the files, the last one put there first. */
-  List<TrashedFile> list() throws FileOpsException {
+  /** Lists the files, the last one put there first. No place keeps the others from being seen. */
+  TrashList.Found list() throws FileOpsException {
     List<TrashedFile> found = new ArrayList<>();
+    int unreadable = 0;
     for (Path place : places().reversed()) {
-      about(place).filter(one -> isFile(one.place())).ifPresent(found::add);
+      Optional<TrashedFile> file = about(place).filter(one -> isFile(one.place()));
+      if (file.isPresent()) {
+        found.add(file.get());
+      } else if (hasSomething(place)) {
+        unreadable++;
+      }
     }
-    return List.copyOf(found);
+    return new TrashList.Found(found, unreadable);
+  }
+
+  /** Whether there is more in a place than its record and what a system puts anywhere. */
+  private boolean hasSomething(Path place) {
+    try {
+      return ops.list(place).stream()
+          .anyMatch(path ->
+              !TempFileName.matches(path) && !OF_NOBODY.contains(path.getFileName().toString()));
+    } catch (FileOpsException e) {
+      return true;
+    }
   }
 
   /** The directories of the files, in the order in which they were made. */
@@ -159,15 +178,13 @@ final class Trash {
     }
   }
 
-  private Optional<TrashedFile> about(Path place) throws FileOpsException {
+  /** Reads the record of a place: nothing if it is missing, cannot be read or says nothing. */
+  private Optional<TrashedFile> about(Path place) {
     byte[] content;
     try {
       content = ops.read(place.resolve(RECORD));
     } catch (FileOpsException e) {
-      if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
-        return Optional.empty();
-      }
-      throw e;
+      return Optional.empty();
     }
     if (!(Utf8.decode(content) instanceof Utf8.Decoded.Valid valid)) {
       return Optional.empty();
@@ -175,9 +192,13 @@ final class Trash {
     List<String> lines = valid.source().text().lines().toList();
     try {
       Path file = Path.of(CommandRecords.value(lines.get(1)));
+      if (!file.isAbsolute() || file.getFileName() == null) {
+        return Optional.empty();
+      }
       Instant time = Instant.parse(CommandRecords.value(lines.get(2)));
       return Optional.of(new TrashedFile(place.resolve(file.getFileName().toString()), file, time));
-    } catch (IndexOutOfBoundsException | InvalidPathException | DateTimeException e) {
+    } catch (IndexOutOfBoundsException | IllegalArgumentException | DateTimeException e) {
+      // A number that is none and a path that the system cannot have are illegal arguments.
       return Optional.empty();
     }
   }

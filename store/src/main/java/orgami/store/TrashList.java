@@ -6,8 +6,10 @@ import java.util.List;
 public sealed interface TrashList {
   /**
    * @param files the last one put there first
+   * @param unreadable how many places have something of which nobody can tell what it was: it stays
+   *     where it is
    */
-  record Found(List<TrashedFile> files) implements TrashList {
+  record Found(List<TrashedFile> files, int unreadable) implements TrashList {
     public Found {
       files = List.copyOf(files);
     }
