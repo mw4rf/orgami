@@ -79,6 +79,39 @@ class FileChangeTest {
   }
 
   @Test
+  void aFolderGoesToTheTrashWithAllThatIsInIt() throws IOException {
+    files.write("sub/b.org", "* B\n");
+    Files.createDirectory(files.org.resolve("sub").resolve("deep"));
+    files.write("sub/deep/picture.png", "png");
+    files.assertDryRun(0, "trash-folder", "sub");
+    assertTrue(files.out.contains("goes     1 Org, 1 other\n"), files.out);
+    assertTrue(files.out.contains("org      " + Path.of("sub", "b.org") + "\n"), files.out);
+    assertTrue(
+        files.out.contains("other    " + Path.of("sub", "deep", "picture.png") + "\n"), files.out);
+    assertTrue(files.out.contains("would be done"), files.out);
+
+    assertEquals(0, files.runAndWrite("trash-folder", "sub"), files.err);
+    assertTrue(files.out.contains("outcome  done"), files.out);
+    assertFalse(Files.exists(files.org.resolve("sub")));
+    try (Stream<Path> tree = Files.walk(files.data.resolve("trash"))) {
+      assertEquals(1, tree.filter(path -> path.endsWith(Path.of("sub", "b.org"))).count());
+    }
+  }
+
+  @Test
+  void aFolderThatMustStayIsRefused() throws IOException {
+    Files.createDirectory(files.org.resolve("sub").resolve(".git"));
+    files.write("sub/.git/HEAD", "ref");
+    files.assertDryRun(1, "trash-folder", "sub");
+    assertTrue(files.out.contains("refused GIT_FOLDER"), files.out);
+    assertEquals(1, files.runAndWrite("trash-folder", "sub"));
+    assertEquals("ref", files.read("sub/.git/HEAD"));
+    files.assertDryRun(2, "trash-folder", "a.org");
+    files.assertDryRun(2, "trash-folder", "absent");
+    files.assertDryRun(2, "trash-folder", "..");
+  }
+
+  @Test
   void aTakenNameIsRefused() throws IOException {
     files.write("b.org", "* B\n");
     files.assertDryRun(1, "rename-file", "a.org", "--to", "B.org");

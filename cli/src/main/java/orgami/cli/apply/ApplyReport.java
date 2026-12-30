@@ -95,6 +95,11 @@ final class ApplyReport {
         yield false;
       }
       case FilePreview.Change change -> {
+        if (command.operation() instanceof FileOperation.TrashFolder) {
+          field("goes", change.files().size() + " Org, " + change.others().size() + " other");
+          change.files().forEach(file -> field("org", shown(file)));
+          change.others().forEach(file -> field("other", shown(file)));
+        }
         outcome("would be done");
         warnings(change.warnings());
         yield true;
