@@ -48,6 +48,7 @@ public record StartUp(
    * @param operation name of the operation
    * @param file with symbolic links resolved
    * @param time when it began
+   * @param to where the file or the folder was to go, if it was not to be written
    * @param backup where the content before it is kept, if it still is and may be needed
    */
   public record Interrupted(
@@ -56,16 +57,22 @@ public record StartUp(
       Path file,
       Instant time,
       Conclusion conclusion,
+      Optional<Path> to,
       Optional<Path> backup) {}
 
   /** What became of an interrupted write. */
   public enum Conclusion {
-    /** It did not take place. A creation may have left an empty file. */
+    /** It did not take place. A creation may have left an empty file. What was to move is there. */
     NOT_WRITTEN,
     /** It took place. */
     WRITTEN,
     /** The file holds something else: another program has written it. Reported until settled. */
     CHANGED_ELSEWHERE,
+    /**
+     * The file was to go to another volume and is whole in both places. Reported until settled, or
+     * until one of them is gone.
+     */
+    IN_BOTH_PLACES,
     /** The file could not be read or flushed. It is not written until there is a conclusion. */
     UNDETERMINED
   }

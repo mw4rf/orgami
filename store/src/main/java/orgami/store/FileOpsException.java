@@ -16,6 +16,8 @@ final class FileOpsException extends Exception {
     ACCESS_DENIED,
     /** Another program probably holds the file open, which on Windows forbids to replace it. */
     IN_USE,
+    /** The two places of a rename are on two volumes: a file has to be copied. */
+    OTHER_VOLUME,
     OTHER
   }
 

@@ -20,6 +20,16 @@ public sealed interface Refusal {
     DIRECTORY_NOT_FOUND,
     /** The file to create exists already. */
     FILE_EXISTS,
+    /** The file does not hold what the user was shown, or the folder has other files. */
+    CHANGED_SINCE_READ,
+    /** A symbolic link, or a folder that holds one which would lead elsewhere from there. */
+    SYMBOLIC_LINK,
+    /** The folder is one of the workspace itself, or holds one. */
+    ROOT_FOLDER,
+    /** A folder cannot go into itself. */
+    INSIDE_ITSELF,
+    /** A folder cannot go to another volume. */
+    OTHER_VOLUME,
     /** Windows has no file with the name of the file to create. */
     FILE_NAME,
     /** The path of the file to create is longer than what most programs of Windows open. */
@@ -115,6 +125,10 @@ public sealed interface Refusal {
     /** Comparing the file with what was read (S7). */
     RECHECK,
     REPLACE,
+    /** Giving a file or a folder another place. */
+    MOVE,
+    /** Removing a file that was copied to another volume, or an empty folder. */
+    REMOVE,
     /** Replacing the file, while another program probably holds it open. */
     FILE_IN_USE
   }

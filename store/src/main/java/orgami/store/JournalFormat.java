@@ -19,7 +19,9 @@ import orgami.store.JournalRecord.Begin;
 import orgami.store.JournalRecord.Commit;
 import orgami.store.JournalRecord.PairMember;
 import orgami.store.JournalRecord.PairSettled;
+import orgami.store.JournalRecord.Relocation;
 import orgami.store.JournalRecord.Unconfirmed;
+import orgami.store.JournalRecord.What;
 
 /**
  * The bytes of a journal segment: records one after the other, numbers in big-endian order.
@@ -30,13 +32,15 @@ import orgami.store.JournalRecord.Unconfirmed;
  *               payload
  * payload     = version (1 byte: 1)
  *               type (1 byte: 1 begin, 2 commit, 3 abort, 4 begin of a creation or of a member
- *                     of a pair, 5 unconfirmed, 6 pair settled)
+ *                     of a pair, 5 unconfirmed, 6 pair settled, 7 begin of a relocation)
  *               transaction (16 bytes)
  *               time (seconds: 8 bytes; nanoseconds: 4 bytes)
  *               for a begin: text operation, text path, fingerprint before, fingerprint after,
  *                            number of edits (4 bytes), edits
  *               for type 4, then: creation (1 byte: 0 or 1), member (1 byte: 0 none, 1 first,
  *                            2 second), and for a member: pair (16 bytes), text path of the other
+ *               for type 7, then: what (1 byte: 0 file, 1 folder, 2 new folder, 3 removed
+ *                            folder), text path of the new place
  * text        = length in bytes (4 bytes), UTF-8
  * fingerprint = size (8 bytes), SHA-256 (32 bytes)
  * edit        = start (4 bytes), end (4 bytes), length (4 bytes), replacement
@@ -50,6 +54,7 @@ final class JournalFormat {
   private static final byte BEGIN_SPECIAL = 4;
   private static final byte UNCONFIRMED = 5;
   private static final byte PAIR_SETTLED = 6;
+  private static final byte BEGIN_RELOCATION = 7;
   private static final int LENGTH_BYTES = 4;
   private static final int HEADER = LENGTH_BYTES + Fingerprint.HASH_BYTES;
 
@@ -68,6 +73,7 @@ final class JournalFormat {
     payload.write(VERSION);
     payload.write(
         switch (record) {
+          case Begin begin when begin.relocation().isPresent() -> BEGIN_RELOCATION;
           case Begin begin -> isSpecial(begin) ? BEGIN_SPECIAL : BEGIN;
           case Commit commit -> COMMIT;
           case Abort abort -> ABORT;
@@ -88,7 +94,11 @@ final class JournalFormat {
         putInt(payload, edit.end());
         putBytes(payload, edit.replacement());
       }
-      if (isSpecial(begin)) {
+      if (begin.relocation().isPresent()) {
+        payload.write(begin.relocation().get().what().ordinal());
+        putBytes(
+            payload, begin.relocation().get().to().toString().getBytes(StandardCharsets.UTF_8));
+      } else if (isSpecial(begin)) {
         payload.write(begin.creation() ? 1 : 0);
         payload.write(begin.pair().map(member -> member.first() ? 1 : 2).orElse(0));
         begin
@@ -174,6 +184,21 @@ final class JournalFormat {
                 member == 0
                     ? Optional.empty()
                     : Optional.of(new PairMember(getId(in), member == 1, Path.of(getText(in)))));
+          }
+          case BEGIN_RELOCATION -> {
+            Begin begin = getBegin(transaction, time, in);
+            What what = What.values()[getUpTo(What.values().length - 1, in)];
+            yield new Begin(
+                transaction,
+                time,
+                begin.operation(),
+                begin.file(),
+                begin.before(),
+                begin.after(),
+                begin.inverse(),
+                false,
+                Optional.empty(),
+                Optional.of(new Relocation(what, Path.of(getText(in)))));
           }
           case COMMIT -> new Commit(transaction, time);
           case ABORT -> new Abort(transaction, time);

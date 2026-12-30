@@ -99,6 +99,7 @@ public final class WriteCoordinator {
   private final InstantSource clock;
   private final InstanceLock.Processes processes;
   private final Evaluator evaluator;
+  private final FilePlanner planner;
   private final DryRun dryRun;
   private final CompletableFuture<StartUp> started;
 
@@ -120,6 +121,8 @@ public final class WriteCoordinator {
   private Transactions transactions;
   private CommandRecords commands;
   private Backups backups;
+  private Trash trash;
+  private FileCommands fileCommands;
   private Instant maintained = Instant.MIN;
 
   WriteCoordinator(
@@ -138,7 +141,9 @@ public final class WriteCoordinator {
     this.clock = clock;
     this.processes = processes;
     this.evaluator = new Evaluator(workspace, policy);
-    this.dryRun = new DryRun(evaluator);
+    Path inTrash = application.resolve("trash");
+    this.planner = new FilePlanner(workspace, policy, path -> path.startsWith(inTrash));
+    this.dryRun = new DryRun(evaluator, planner);
     this.started = submit(this::startUp, StartUp::blocked);
   }
 
@@ -222,6 +227,77 @@ public final class WriteCoordinator {
    */
   public CompletableFuture<PairResult> undoPair(UndoToken first, UndoToken second) {
     return submitPair(undoing(second), undoing(first));
+  }
+
+  /**
+   * Does something with a file or a folder as a whole, with the writes that go with it (DEC-043).
+   * If one of them is refused, nothing is done. If something stands in the way only once some
+   * writes are made, these stay, are told, and can be undone.
+   */
+  public CompletableFuture<FileResult> submit(FileCommand command) {
+    return submit(
+        () -> {
+          if (obstacle.isPresent()) {
+            return new FileResult.NothingDone(
+                command.operation().subject(), Refused.because(obstacle.get()));
+          }
+          Command parts = new Command();
+          return maintained(fileCommands.run(command, parts.id, parts::next));
+        },
+        reason ->
+            new FileResult.NothingDone(command.operation().subject(), Refused.because(reason)));
+  }
+
+  /**
+   * Says what a command would do. Reads the files, in its turn, and writes nothing anywhere: for
+   * the question that is asked before it, and for a dry run.
+   */
+  public CompletableFuture<FilePreview> dryRun(FileCommand command) {
+    return submit(
+        () -> dryRun.of(command),
+        reason -> new FilePreview.Refused(command.operation().subject(), List.of(reason)));
+  }
+
+  /**
+   * Undoes such a command, or redoes one that was undone, with all of its writes, from the last to
+   * the first. Every file must hold exactly what the command left, and its former place must be
+   * free: otherwise nothing is done. A folder takes back what has changed in it since.
+   */
+  public CompletableFuture<FileResult> undo(FileUndo made) {
+    Path subject = made.steps().getLast().file();
+    return submit(
+        () -> {
+          if (obstacle.isPresent()) {
+            return new FileResult.NothingDone(subject, Refused.because(obstacle.get()));
+          }
+          Command parts = new Command();
+          return maintained(fileCommands.undo(made, parts.id, parts::next));
+        },
+        reason -> new FileResult.NothingDone(subject, Refused.because(reason)));
+  }
+
+  private FileResult maintained(FileResult result) {
+    if (result instanceof FileResult.Done) {
+      maintainLater();
+    }
+    return result;
+  }
+
+  /** Lists the files in the trash. {@link FileOperation.RestoreFile} puts one back. */
+  public CompletableFuture<TrashList> trash() {
+    return submit(this::listTrash, TrashList.Unavailable::new);
+  }
+
+  private TrashList listTrash() {
+    if (trash == null) {
+      return new TrashList.Unavailable(obstacle.orElseThrow());
+    }
+    try {
+      return new TrashList.Found(trash.list());
+    } catch (FileOpsException e) {
+      return new TrashList.Unavailable(
+          new Refusal.WriteFailed(Refusal.Step.LOCATE, e.getMessage(), Optional.empty()));
+    }
   }
 
   /** Lists what the application keeps of a file: what it held before each of the writes. */
@@ -491,6 +567,7 @@ public final class WriteCoordinator {
     journal = Journal.open(directory, clock);
     transactions = new Transactions(workspace, evaluator, directory, vault, journal);
     backups = new Backups(ops, vault, journal);
+    trash = new Trash(directory, clock);
     Recovery.Report report = Recovery.run(ops, vault, journal, directoriesOfFiles());
     List<String> problems = new ArrayList<>(report.failures());
     Optional<Journal.History> history = Optional.empty();
@@ -500,6 +577,17 @@ public final class WriteCoordinator {
       problems.add(e.getMessage());
     }
     commands = new CommandRecords(ops, application);
+    fileCommands =
+        new FileCommands(
+            workspace,
+            transactions,
+            planner,
+            new Relocations(ops, vault, journal),
+            journal,
+            trash,
+            commands,
+            clock,
+            this::undoing);
     CommandRecords.Found left = new CommandRecords.Found(List.of(), Optional.empty());
     if (transactions.obstacle().isEmpty()) {
       // Otherwise it stays, for a start that can remove it.
@@ -521,6 +609,11 @@ public final class WriteCoordinator {
   private Collection<Path> directoriesOfFiles() {
     Set<Path> directories = new TreeSet<>();
     workspace.scanner().scan().files().keySet().forEach(file -> directories.add(file.getParent()));
+    try {
+      directories.addAll(trash.places());
+    } catch (FileOpsException e) {
+      // What is there stays, and is not in the way.
+    }
     return directories;
   }
 
@@ -591,10 +684,20 @@ public final class WriteCoordinator {
         conclusion = StartUp.Conclusion.CHANGED_ELSEWHERE;
         backup = changed.backup().map(Backup::location);
       }
+      case Recovery.Finding.InBothPlaces both -> conclusion = StartUp.Conclusion.IN_BOTH_PLACES;
       case Recovery.Finding.Undetermined open -> conclusion = StartUp.Conclusion.UNDETERMINED;
     }
     return new StartUp.Interrupted(
-        begin.transaction(), begin.operation(), begin.file(), begin.time(), conclusion, backup);
+        begin.transaction(),
+        begin.operation(),
+        begin.file(),
+        begin.time(),
+        conclusion,
+        begin
+            .relocation()
+            .filter(where -> !where.to().equals(begin.file()))
+            .map(where -> where.to()),
+        backup);
   }
 
   /** Removes old backups and old records. Returns what could not be removed. */
@@ -818,6 +921,10 @@ public final class WriteCoordinator {
     Begin begin = transaction.begin();
     if (!transaction.committed()) {
       return new Outcome.Refused(UndoRefusals.NOT_WRITTEN);
+    }
+    if (begin.relocation().isPresent()) {
+      // Nothing was written: undo(FileUndo) is for it.
+      return new Outcome.Refused(UndoRefusals.UNKNOWN);
     }
     if (begin.creation()) {
       return new Outcome.Refused(UndoRefusals.CREATED_FILE);

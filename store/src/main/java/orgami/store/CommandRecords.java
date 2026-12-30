@@ -159,7 +159,7 @@ final class CommandRecords {
   }
 
   /** Returns a basic string of TOML and the end of the line. */
-  private static String quoted(String value) {
+  static String quoted(String value) {
     StringBuilder quoted = new StringBuilder("\"");
     for (char c : value.toCharArray()) {
       if (c == '"' || c == '\\') {
@@ -209,7 +209,7 @@ final class CommandRecords {
   }
 
   /** Returns the string between the first quotation mark of a line and the last one. */
-  private static String value(String line) {
+  static String value(String line) {
     String quoted = line.substring(line.indexOf('"') + 1, line.lastIndexOf('"'));
     StringBuilder value = new StringBuilder();
     for (int i = 0; i < quoted.length(); i++) {

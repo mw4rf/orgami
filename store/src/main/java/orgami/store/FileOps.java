@@ -106,6 +106,25 @@ interface FileOps {
    */
   void move(Path source, Path target) throws FileOpsException;
 
+  /**
+   * Gives a file or a directory another name, in the same directory or in another one of the same
+   * volume. Never replaces anything: fails with {@link FileOpsException.Kind#ALREADY_EXISTS} when
+   * the name is taken, and with {@link FileOpsException.Kind#OTHER_VOLUME} between two volumes. A
+   * name that the file system takes for the present one, in other letters, is free.
+   *
+   * <p>What is moved is under one of the two names at any moment. A power loss leaves it under one
+   * of them too where the file system keeps a journal of its names (APFS, ext4, NTFS); a volume
+   * without one, such as FAT, promises nothing. The name is looked at just before the call: a file
+   * that another program makes between the two is replaced.
+   */
+  void rename(Path source, Path target) throws FileOpsException;
+
+  /** Tells whether two existing files or directories are on the same volume. */
+  boolean sameVolume(Path one, Path other) throws FileOpsException;
+
   /** Deletes a file or a symbolic link, never a directory. */
   void delete(Path file) throws FileOpsException;
+
+  /** Deletes a directory that has nothing in it. Fails on any other, and on a link. */
+  void deleteDirectory(Path directory) throws FileOpsException;
 }

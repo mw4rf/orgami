@@ -1,6 +1,9 @@
 package orgami.store;
 
 import java.nio.file.Path;
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
  * The names of new files on Windows. It gives some of them to devices, and drops the dots and
@@ -13,6 +16,20 @@ final class FileNames {
   static final int LONGEST_PATH = 259;
 
   private FileNames() {}
+
+  /**
+   * Tells whether two paths are of one directory, with names that some file system takes for the
+   * same: they differ at most by the letter case, or by how an accent is written.
+   */
+  static boolean alike(Path one, Path other) {
+    return Objects.equals(one.getParent(), other.getParent()) && folded(one).equals(folded(other));
+  }
+
+  /** The upper case first: some letters have the same one and not the same lower case. */
+  private static String folded(Path path) {
+    String name = path.getFileName().toString().toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT);
+    return Normalizer.normalize(name, Normalizer.Form.NFC);
+  }
 
   /** Tells whether the system of these files can have a new one of this name. */
   static boolean fit(FileOps ops, Path file) {

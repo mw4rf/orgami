@@ -20,6 +20,7 @@ import orgami.store.JournalRecord.Begin;
 import orgami.store.JournalRecord.Commit;
 import orgami.store.JournalRecord.PairMember;
 import orgami.store.JournalRecord.PairSettled;
+import orgami.store.JournalRecord.Relocation;
 import orgami.store.JournalRecord.Unconfirmed;
 
 /**
@@ -294,17 +295,65 @@ final class Journal {
     if (directory.readOnly().isPresent()) {
       return directory.readOnly().get();
     }
-    if (unfinished.values().stream()
-        .anyMatch(
-            earlier -> earlier.file().equals(file) && !leftOpen.contains(earlier.transaction()))) {
-      throw new IllegalStateException("an earlier transaction is not settled: " + file);
-    }
+    requireSettled(file);
     if (!backup.isOf(file)) {
       throw new IllegalArgumentException("a backup of another file than " + file);
     }
     if (begin.contentBefore(after).isEmpty()) {
       throw new IllegalArgumentException("the inverse does not lead back to the backup of " + file);
     }
+    return start(begin);
+  }
+
+  /**
+   * Records that a file or a folder is about to get another place, with the conditions of {@link
+   * #begin} for both places. A file needs a backup too: it is whole there, whatever a file system
+   * makes of its names when power is lost.
+   *
+   * @param from absolute path with symbolic links resolved, as that of the relocation
+   * @param backup empty for a folder only
+   */
+  Begun beginRelocation(
+      Path from,
+      Relocation relocation,
+      Optional<Backup> backup,
+      String operation,
+      Supplier<UUID> identifiers) {
+    if (relocation.what().isFolder() != backup.isEmpty()) {
+      throw new IllegalArgumentException("a backup is needed for a file, and for nothing else");
+    }
+    if (backup.stream().anyMatch(one -> !one.isOf(from) && !one.isOf(relocation.to()))) {
+      throw new IllegalArgumentException("a backup of another file than " + from);
+    }
+    if (directory.readOnly().isPresent()) {
+      return directory.readOnly().get();
+    }
+    requireSettled(from);
+    requireSettled(relocation.to());
+    Fingerprint content =
+        backup.map(Backup::fingerprint).orElseGet(() -> Fingerprint.of(new byte[0]));
+    return start(
+        new Begin(
+            identifiers.get(),
+            clock.instant(),
+            operation,
+            from,
+            content,
+            content,
+            List.of(),
+            false,
+            Optional.empty(),
+            Optional.of(relocation)));
+  }
+
+  private void requireSettled(Path file) {
+    if (unfinished.values().stream()
+        .anyMatch(earlier -> earlier.concerns(file) && !leftOpen.contains(earlier.transaction()))) {
+      throw new IllegalStateException("an earlier transaction is not settled: " + file);
+    }
+  }
+
+  private Begun start(Begin begin) {
     Optional<ReadOnly> refused = append(begin);
     if (refused.isPresent()) {
       return refused.get();

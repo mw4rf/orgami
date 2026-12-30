@@ -238,6 +238,100 @@ abstract class FileOpsContract {
   }
 
   @Test
+  void renameGivesAFileAnotherNameOrDirectory() throws FileOpsException {
+    Path file = file("file", "x");
+    Path other = directory.resolve("other");
+    ops.createDirectory(other);
+    Object identity = ops.stat(file).identity();
+
+    ops.rename(file, directory.resolve("renamed"));
+    ops.rename(directory.resolve("renamed"), other.resolve("moved"));
+
+    assertEquals(List.of(other), ops.list(directory));
+    assertEquals("x", text(other.resolve("moved")));
+    assertEquals(identity, ops.stat(other.resolve("moved")).identity());
+  }
+
+  @Test
+  void renameTakesADirectoryWithAllThatIsInIt() throws FileOpsException {
+    Path from = directory.resolve("from");
+    ops.createDirectory(from);
+    ops.createDirectory(from.resolve("deep"));
+    ops.create(from.resolve("deep/file"));
+    ops.append(from.resolve("deep/file"), new byte[] {'x'});
+    Path other = directory.resolve("other");
+    ops.createDirectory(other);
+
+    ops.rename(from, other.resolve("to"));
+
+    assertEquals(List.of(other), ops.list(directory));
+    assertEquals(List.of(other.resolve("to/deep")), ops.list(other.resolve("to")));
+    assertEquals("x", text(other.resolve("to/deep/file")));
+  }
+
+  @Test
+  void renameReplacesNothing() throws Exception {
+    Path file = file("file", "x");
+    Path taken = file("taken", "y");
+    Path folder = directory.resolve("folder");
+    ops.createDirectory(folder);
+    Path link = directory.resolve("link");
+    putLink(link, directory.resolve("absent"));
+
+    for (Path target : List.of(taken, folder, link)) {
+      assertFails(FileOpsException.Kind.ALREADY_EXISTS, () -> ops.rename(file, target));
+      assertFails(
+          FileOpsException.Kind.NOT_FOUND, () -> ops.rename(directory.resolve("gone"), target));
+    }
+    assertFails(FileOpsException.Kind.ALREADY_EXISTS, () -> ops.rename(folder, taken));
+    assertFailsAsHere(() -> ops.rename(folder, folder.resolve("inside")));
+    assertFails(
+        FileOpsException.Kind.NOT_FOUND, () -> ops.rename(file, directory.resolve("gone/file")));
+    assertEquals(List.of(file, folder, link, taken), ops.list(directory));
+    assertEquals("x", text(file));
+    assertEquals("y", text(taken));
+  }
+
+  @Test
+  void renameChangesTheLetterCaseOfAName() throws FileOpsException {
+    Path file = file("file", "x");
+
+    ops.rename(file, directory.resolve("FILE"));
+
+    assertEquals(List.of(directory.resolve("FILE")), ops.list(directory));
+    assertEquals("x", text(directory.resolve("FILE")));
+  }
+
+  @Test
+  void whatIsInOneDirectoryIsOnOneVolume() throws FileOpsException {
+    Path file = file("file", "x");
+
+    assertTrue(ops.sameVolume(file, directory));
+    assertFails(
+        FileOpsException.Kind.NOT_FOUND,
+        () -> ops.sameVolume(directory.resolve("absent"), directory));
+  }
+
+  @Test
+  void onlyAnEmptyDirectoryIsDeletedAsOne() throws Exception {
+    Path file = file("file", "x");
+    Path folder = directory.resolve("folder");
+    ops.createDirectory(folder);
+    ops.create(folder.resolve("inside"));
+    Path link = directory.resolve("link");
+    putLink(link, folder);
+
+    assertFailsAsHere(() -> ops.deleteDirectory(folder));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.deleteDirectory(file));
+    assertFails(FileOpsException.Kind.OTHER, () -> ops.deleteDirectory(link));
+    assertEquals(List.of(folder.resolve("inside")), ops.list(folder));
+    ops.delete(folder.resolve("inside"));
+    ops.deleteDirectory(folder);
+
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.deleteDirectory(folder));
+  }
+
+  @Test
   void deleteRemovesFileOrLinkOnly() throws Exception {
     Path file = file("file", "x");
     Path link = directory.resolve("link");

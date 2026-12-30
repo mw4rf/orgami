@@ -36,6 +36,9 @@ final class Transactions {
   /** The key of the warning that an earlier write was followed by a foreign change. */
   static final String CHANGED_ELSEWHERE = "recovery.changed-elsewhere";
 
+  /** The key of the warning that a move to another volume has left the file in both places. */
+  static final String IN_BOTH_PLACES = "recovery.in-both-places";
+
   private static final Log LOG = Log.of(WriteCoordinator.class);
 
   private final FileOps ops;
@@ -67,7 +70,7 @@ final class Transactions {
     return directory.readOnly().map(Transactions::refusal);
   }
 
-  private static Refusal refusal(ReadOnly reason) {
+  static Refusal refusal(ReadOnly reason) {
     Refusal.Part part =
         switch (reason.part()) {
           case BACKUPS -> Refusal.Part.BACKUPS;
@@ -127,8 +130,13 @@ final class Transactions {
     };
   }
 
+  /** Returns what was found about earlier transactions of a file, which is then told. */
+  List<WritePolicy.Reason> takeUntold(Path real) {
+    return Optional.ofNullable(untold.remove(real)).orElse(List.of());
+  }
+
   /** Concludes on earlier transactions of a file. Returns the result to give if that fails. */
-  private Optional<WriteResult> settle(Path path) {
+  Optional<WriteResult> settle(Path path) {
     if (journal.unfinished().isEmpty()) {
       return Optional.empty();
     }
@@ -148,6 +156,15 @@ final class Transactions {
             untold
                 .computeIfAbsent(real, file -> new ArrayList<>())
                 .add(new WritePolicy.Reason(CHANGED_ELSEWHERE, real.toString()));
+        case Finding.InBothPlaces both ->
+            untold
+                .computeIfAbsent(real, file -> new ArrayList<>())
+                .add(
+                    new WritePolicy.Reason(
+                        IN_BOTH_PLACES,
+                        both.transaction().file()
+                            + ", "
+                            + both.transaction().relocation().orElseThrow().to()));
         case Finding.NotWritten done -> {}
         case Finding.Written done -> {}
       }
@@ -381,7 +398,7 @@ final class Transactions {
       if (change.policy() instanceof WritePolicy.Answer.Warn(List<WritePolicy.Reason> reasons)) {
         warnings.addAll(reasons);
       }
-      Optional.ofNullable(untold.remove(real)).ifPresent(warnings::addAll);
+      warnings.addAll(takeUntold(real));
       return new Written(snapshot, new UndoToken(transaction, path), warnings);
     }
 

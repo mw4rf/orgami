@@ -421,6 +421,7 @@ class RecoveryTest {
         case Written(var transaction) ->
             assertEquals(transaction.after(), last ? found : transaction.after());
         case ChangedElsewhere wrong -> throw new AssertionError("nobody else wrote");
+        case Finding.InBothPlaces wrong -> throw new AssertionError("nothing was moved");
         case Undetermined wrong -> throw new AssertionError("everything can be read");
       }
     }

@@ -87,6 +87,9 @@ public final class Workspace {
   /** What was added since the pass that runs has begun: what it finds may be older. */
   private final Map<Path, FileSnapshot> addedDuringPass = new TreeMap<>();
 
+  /** What has gone elsewhere since then: the pass may still have found it. */
+  private final Set<Path> goneDuringPass = new HashSet<>();
+
   Workspace(FileOps ops, WorkspaceSettings settings, SyntaxResolver resolver, Executor executor) {
     this.ops = ops;
     this.settings = settings;
@@ -168,19 +171,35 @@ public final class Workspace {
    * <p>Before the first pass nothing is added, since a snapshot is never partial.
    */
   void add(FileSnapshot file) {
+    replace(List.of(), List.of(file));
+  }
+
+  /**
+   * Takes files that the coordinator has just given another place, all at once: no snapshot has a
+   * file twice, or not at all.
+   *
+   * @param gone the paths where nothing is any more
+   * @param come the files as {@link #add} takes them
+   */
+  void replace(Collection<Path> gone, Collection<FileSnapshot> come) {
     synchronized (lock) {
       if (running) {
-        addedDuringPass.put(file.path(), file);
+        goneDuringPass.addAll(gone);
+        addedDuringPass.keySet().removeAll(gone);
+        come.forEach(file -> {
+          goneDuringPass.remove(file.path());
+          addedDuringPass.put(file.path(), file);
+        });
       }
       if (current == WorkspaceSnapshot.EMPTY) {
         return;
       }
-      publish(current.with(List.of(file)));
+      publish(current.with(gone, come));
     }
     try {
       executor.execute(() -> {
         tell();
-        lookAgain(file);
+        come.forEach(this::lookAgain);
       });
     } catch (RejectedExecutionException e) {
       tell();
@@ -229,6 +248,7 @@ public final class Workspace {
       pending = null;
       running = true;
       addedDuringPass.clear();
+      goneDuringPass.clear();
     }
     CompletableFuture<WorkspaceSnapshot> pass;
     try {
@@ -287,7 +307,7 @@ public final class Workspace {
               new WorkspaceSnapshot(merge(before, scan, results), scan.problems());
           CompletableFuture<WorkspaceSnapshot> told;
           synchronized (lock) {
-            told = publish(found.with(addedDuringPass.values()));
+            told = publish(found.with(goneDuringPass, addedDuringPass.values()));
             for (Path path : addedDuringPass.keySet()) {
               // It may have been parsed before the settings changed.
               if (request.parse.contains(path)) {

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
@@ -405,6 +406,49 @@ final class RealFileOps implements FileOps {
         });
   }
 
+  @Override
+  public void rename(Path source, Path target) throws FileOpsException {
+    stat(source);
+    if (target.startsWith(source) && !target.equals(source)) {
+      throw new FileOpsException(
+          FileOpsException.Kind.OTHER, "rename", source, "the target is inside it");
+    }
+    if (exists(target) && !isSameName(source, target)) {
+      throw new FileOpsException(
+          FileOpsException.Kind.ALREADY_EXISTS, "rename", target, "the name is taken");
+    }
+    call(
+        "rename",
+        source,
+        () -> {
+          try {
+            // Without this option, the JDK copies between two volumes, where a stop shows.
+            return Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+          } catch (AtomicMoveNotSupportedException e) {
+            throw e;
+          } catch (IOException e) {
+            if (!posix && mayBeInUse(e)) {
+              throw new FileInUseException(source, e);
+            }
+            throw e;
+          }
+        });
+  }
+
+  /** The same file under two names of the same directory that differ by their letter case only. */
+  private static boolean isSameName(Path source, Path target) throws FileOpsException {
+    return FileNames.alike(source, target)
+        && call("compare", source, () -> Files.isSameFile(source, target));
+  }
+
+  @Override
+  public boolean sameVolume(Path one, Path other) throws FileOpsException {
+    return call(
+        "look at the volume of",
+        one,
+        () -> Files.getFileStore(one).equals(Files.getFileStore(other)));
+  }
+
   /**
    * Tells whether a move of Windows failed as it does when another program holds one of the files
    * open. The JDK gives no number for it, and the words are those of the system in its language. A
@@ -432,6 +476,21 @@ final class RealFileOps implements FileOps {
         () -> {
           Files.delete(file);
           return file;
+        });
+  }
+
+  @Override
+  public void deleteDirectory(Path directory) throws FileOpsException {
+    if (stat(directory).type() != FileStat.Type.DIRECTORY) {
+      throw new FileOpsException(
+          FileOpsException.Kind.OTHER, "delete directory", directory, "not a directory");
+    }
+    call(
+        "delete directory",
+        directory,
+        () -> {
+          Files.delete(directory);
+          return directory;
         });
   }
 
@@ -470,6 +529,13 @@ final class RealFileOps implements FileOps {
     } catch (AccessDeniedException e) {
       throw new FileOpsException(
           FileOpsException.Kind.ACCESS_DENIED, operation, path, "access denied", e);
+    } catch (AtomicMoveNotSupportedException e) {
+      throw new FileOpsException(
+          FileOpsException.Kind.OTHER_VOLUME,
+          operation,
+          path,
+          "the target is on another volume",
+          e);
     } catch (FileInUseException e) {
       throw new FileOpsException(
           FileOpsException.Kind.IN_USE, operation, path, e.getMessage(), e.getCause());

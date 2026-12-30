@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import orgami.store.JournalRecord.Begin;
+import orgami.store.JournalRecord.Relocation;
+import orgami.store.JournalRecord.What;
 
 /**
  * What is done at startup, before any write, about the transactions a stop of the program or of the
@@ -41,6 +43,12 @@ final class Recovery {
      */
     record ChangedElsewhere(Begin transaction, Optional<Fingerprint> found, Optional<Backup> backup)
         implements Finding {}
+
+    /**
+     * The file was to go to another volume: it was copied there, and the original not removed.
+     * Nothing is recorded, as for {@link ChangedElsewhere}, and nothing is removed.
+     */
+    record InBothPlaces(Begin transaction) implements Finding {}
 
     /**
      * The file could not be read or its directory not flushed: no conclusion, and nothing recorded.
@@ -98,21 +106,30 @@ final class Recovery {
   static List<Finding> settle(FileOps ops, BackupVault vault, Journal journal, Path file) {
     List<Begin> open =
         journal.unfinished().stream()
-            .filter(begin -> begin.file().equals(file) && !journal.isLeftOpen(begin.transaction()))
+            .filter(begin -> begin.concerns(file) && !journal.isLeftOpen(begin.transaction()))
             .toList();
     if (open.isEmpty()) {
       return List.of();
     }
     Recovery recovery = new Recovery(ops, vault, journal);
     List<Finding> findings = recovery.conclude(open);
-    recovery.removeTempFiles(file.getParent());
+    Set<Path> toClean = new TreeSet<>(Set.of(file.getParent()));
+    open.forEach(transaction -> toClean.addAll(places(transaction)));
+    toClean.forEach(recovery::removeTempFiles);
     return findings;
+  }
+
+  /** Where a transaction may have left a temp file. */
+  private static Set<Path> places(Begin transaction) {
+    Set<Path> places = new TreeSet<>(Set.of(transaction.file().getParent()));
+    transaction.relocation().ifPresent(where -> places.add(where.to().getParent()));
+    return places;
   }
 
   private Report run(Collection<Path> workspace) {
     Set<Path> toClean = new TreeSet<>(workspace);
     List<Begin> open = journal.unfinished();
-    open.forEach(transaction -> toClean.add(transaction.file().getParent()));
+    open.forEach(transaction -> toClean.addAll(places(transaction)));
     List<Finding> findings = conclude(open);
     try {
       toClean.addAll(vault.directories());
@@ -131,6 +148,7 @@ final class Recovery {
         // A refusal is kept by the directory; the conclusion will be drawn again next time.
         case Finding.NotWritten same -> journal.abort(transaction.transaction());
         case Finding.Written same -> journal.commit(transaction.transaction());
+        case Finding.InBothPlaces left -> journal.leaveOpen(transaction.transaction());
         case Finding.ChangedElsewhere left -> journal.leaveOpen(transaction.transaction());
         case Finding.Undetermined left -> {}
       }
@@ -144,6 +162,13 @@ final class Recovery {
    * in it if there is one, since the file then went on from there, or else what it holds now.
    */
   private Finding examine(Begin transaction) {
+    if (transaction.relocation().isPresent()) {
+      try {
+        return examineRelocation(transaction, transaction.relocation().get());
+      } catch (FileOpsException e) {
+        return new Finding.Undetermined(transaction, e.getMessage());
+      }
+    }
     Optional<Fingerprint> found;
     try {
       found = foundByNext(transaction);
@@ -175,6 +200,88 @@ final class Recovery {
     return new Finding.ChangedElsewhere(transaction, found, backupOf(transaction));
   }
 
+  /** Finds out where a file or a folder is that was about to get another place. */
+  private Finding examineRelocation(Begin transaction, Relocation where) throws FileOpsException {
+    Path from = transaction.file();
+    Path to = where.to();
+    boolean here;
+    boolean there;
+    if (where.what() == What.FILE) {
+      Optional<Fingerprint> old = heldNext(transaction, from, to);
+      Optional<Fingerprint> now = heldNext(transaction, to, from);
+      flushNames(transaction);
+      // What has another content is another file: a copy takes its name only once it is whole.
+      Optional<Fingerprint> moved = Optional.of(transaction.before());
+      here = old.equals(moved);
+      there = now.equals(moved);
+      if (here && there) {
+        // One of them may have been removed since, in the application or elsewhere.
+        here = Relocations.isAt(ops, from, to);
+        there = Relocations.isAt(ops, to, from);
+      }
+      if (here && there) {
+        return new Finding.InBothPlaces(transaction);
+      }
+      if (!here && !there) {
+        return new Finding.ChangedElsewhere(
+            transaction, now.isPresent() ? now : old, backupOf(transaction));
+      }
+    } else {
+      here = Relocations.isAt(ops, from, to);
+      there = where.what() == What.FOLDER ? Relocations.isAt(ops, to, from) : !here;
+      flushNames(transaction);
+      if (here == there) {
+        // Within a volume it is never in both: another program has made one of them, or none.
+        return new Finding.ChangedElsewhere(transaction, Optional.empty(), Optional.empty());
+      }
+      if (where.what() == What.NEW_FOLDER) {
+        there = here;
+      }
+    }
+    return there ? new Finding.Written(transaction) : new Finding.NotWritten(transaction);
+  }
+
+  private void flushNames(Begin transaction) throws FileOpsException {
+    for (Path directory : places(transaction)) {
+      try {
+        ops.forceDirectory(directory);
+      } catch (FileOpsException e) {
+        if (e.kind() != FileOpsException.Kind.NOT_FOUND) {
+          throw e;
+        }
+      }
+    }
+  }
+
+  /**
+   * What a place held after a relocation: what a later transaction found there if there is one, or
+   * else what it holds now.
+   *
+   * @param other the other place of the relocation
+   */
+  private Optional<Fingerprint> heldNext(Begin transaction, Path place, Path other)
+      throws FileOpsException {
+    for (Begin later : after(transaction)) {
+      if (later.file().equals(place)) {
+        return later.creation() ? Optional.empty() : Optional.of(later.before());
+      }
+      if (later.relocation().filter(where -> where.to().equals(place)).isPresent()) {
+        return Optional.empty();
+      }
+    }
+    return Relocations.isAt(ops, place, other)
+        ? Optional.of(Fingerprint.of(ops.read(place)))
+        : Optional.empty();
+  }
+
+  private List<Begin> after(Begin transaction) throws FileOpsException {
+    return journal.read().transactions().stream()
+        .map(Journal.Transaction::begin)
+        .dropWhile(begin -> !begin.transaction().equals(transaction.transaction()))
+        .skip(1)
+        .toList();
+  }
+
   /** A file that was to be created is not there, which must be as durable as the record of it. */
   private Finding absent(Begin transaction) {
     try {
@@ -188,10 +295,7 @@ final class Recovery {
   }
 
   private Optional<Fingerprint> foundByNext(Begin transaction) throws FileOpsException {
-    return journal.read().transactions().stream()
-        .map(Journal.Transaction::begin)
-        .dropWhile(begin -> !begin.transaction().equals(transaction.transaction()))
-        .skip(1)
+    return after(transaction).stream()
         .filter(begin -> begin.file().equals(transaction.file()))
         .map(Begin::before)
         .findFirst();
@@ -199,7 +303,11 @@ final class Recovery {
 
   private Optional<Backup> backupOf(Begin transaction) {
     try {
-      return vault.find(transaction.file(), transaction.before());
+      Optional<Backup> backup = vault.find(transaction.file(), transaction.before());
+      // That of a file which was to leave the trash is by its path in the workspace.
+      return backup.isEmpty() && transaction.relocation().isPresent()
+          ? vault.find(transaction.relocation().get().to(), transaction.before())
+          : backup;
     } catch (FileOpsException e) {
       failed(e);
       return Optional.empty();

@@ -166,6 +166,28 @@ final class WindowsLikeFileOps implements FileOps {
   }
 
   @Override
+  public void rename(Path source, Path target) throws FileOpsException {
+    if (open.stream().anyMatch(path -> path.startsWith(source))) {
+      throw new FileOpsException(
+          FileOpsException.Kind.IN_USE, "rename", source, "a file is open in another program");
+    }
+    delegate.rename(source, target);
+    access.put(target, access(source));
+    access.remove(source);
+  }
+
+  @Override
+  public boolean sameVolume(Path one, Path other) throws FileOpsException {
+    return delegate.sameVolume(one, other);
+  }
+
+  @Override
+  public void deleteDirectory(Path directory) throws FileOpsException {
+    delegate.deleteDirectory(directory);
+    access.remove(directory);
+  }
+
+  @Override
   public void delete(Path file) throws FileOpsException {
     if (open.contains(file)) {
       throw new FileOpsException(

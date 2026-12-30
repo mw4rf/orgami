@@ -29,13 +29,33 @@ final class FaultyFileOps implements FileOps {
     FORCE,
     FORCE_DIRECTORY,
     MOVE,
-    DELETE;
+    RENAME,
+    SAME_VOLUME,
+    DELETE,
+    DELETE_DIRECTORY;
 
     /** Tells whether the call changes what programs see. Flushing does not. */
     boolean mutates() {
       return switch (this) {
-        case CREATE, CREATE_DIRECTORY, APPEND, SET_PERMISSIONS, MOVE, DELETE -> true;
-        case READ, STAT, REAL_PATH, READ_LINK, IS_WRITABLE, LIST, FORCE, FORCE_DIRECTORY -> false;
+        case CREATE,
+            CREATE_DIRECTORY,
+            APPEND,
+            SET_PERMISSIONS,
+            MOVE,
+            RENAME,
+            DELETE,
+            DELETE_DIRECTORY ->
+            true;
+        case READ,
+            STAT,
+            REAL_PATH,
+            READ_LINK,
+            IS_WRITABLE,
+            LIST,
+            FORCE,
+            FORCE_DIRECTORY,
+            SAME_VOLUME ->
+            false;
       };
     }
   }
@@ -44,7 +64,7 @@ final class FaultyFileOps implements FileOps {
    * One call.
    *
    * @param index its rank, from 0
-   * @param paths what it is about: source then target for a move, one path otherwise
+   * @param paths what it is about: source then target for a move or a rename, one path otherwise
    */
   record Call(int index, Kind kind, List<Path> paths) {
     Path path() {
@@ -256,6 +276,22 @@ final class FaultyFileOps implements FileOps {
   @Override
   public void move(Path source, Path target) throws FileOpsException {
     run(Kind.MOVE, List.of(source, target), () -> delegate.move(source, target), () -> {});
+  }
+
+  @Override
+  public void rename(Path source, Path target) throws FileOpsException {
+    run(Kind.RENAME, List.of(source, target), () -> delegate.rename(source, target), () -> {});
+  }
+
+  @Override
+  public boolean sameVolume(Path one, Path other) throws FileOpsException {
+    return step(
+        Kind.SAME_VOLUME, List.of(one, other), () -> delegate.sameVolume(one, other), () -> {});
+  }
+
+  @Override
+  public void deleteDirectory(Path directory) throws FileOpsException {
+    run(Kind.DELETE_DIRECTORY, directory, () -> delegate.deleteDirectory(directory));
   }
 
   @Override

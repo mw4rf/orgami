@@ -54,6 +54,28 @@ final class WorkspaceScanner {
     return file.isAbsolute() && roots.stream().anyMatch(root -> takes(root, file));
   }
 
+  /** Tells whether a scan would look into a directory of this path, below a root. */
+  boolean takesFolder(Path folder) {
+    return folder.isAbsolute()
+        && roots.stream()
+            .anyMatch(root ->
+                folder.startsWith(root)
+                    && !folder.equals(root)
+                    && folder.equals(folder.normalize())
+                    && !isExcluded(root.relativize(folder))
+                    && !LockFiles.isLock(folder));
+  }
+
+  /** Tells whether a path below a root, or a directory above it, is left out. */
+  private boolean isExcluded(Path relative) {
+    for (int length = 1; length <= relative.getNameCount(); length++) {
+      if (exclude.match(relative.subpath(0, length))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * Tells whether a file is one that a scan would take, by the path given or by the real one, under
    * a root as it is configured or where it really is. A name of the workspace may lead elsewhere
@@ -90,12 +112,8 @@ final class WorkspaceScanner {
       return false;
     }
     Path relative = root.relativize(file);
-    for (int length = 1; length <= relative.getNameCount(); length++) {
-      if (exclude.match(relative.subpath(0, length))) {
-        return false;
-      }
-    }
-    return !TempFileName.matches(file)
+    return !isExcluded(relative)
+        && !TempFileName.matches(file)
         && !LockFiles.isLock(file)
         && (include.match(relative) || archives.match(relative));
   }

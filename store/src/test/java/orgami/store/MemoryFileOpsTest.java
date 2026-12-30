@@ -169,6 +169,37 @@ class MemoryFileOpsTest extends FileOpsContract {
   }
 
   @Test
+  void aRenameBetweenDirectoriesSurvivesInBothOrInNone() throws FileOpsException {
+    Path elsewhere = Path.of("/elsewhere").toAbsolutePath();
+    memory.putDirectory(elsewhere);
+    memory.putFile(FILE, bytes("x"));
+    Path target = elsewhere.resolve("file");
+
+    memory.rename(FILE, target);
+
+    assertEquals(List.of("- x", "x -"), survivors(FILE, target));
+    MemoryFileOps other = memory.copy();
+    memory.forceDirectory(elsewhere);
+    assertEquals(List.of("- x"), survivors(FILE, target));
+    other.forceDirectory(DIRECTORY);
+    assertEquals(List.of("- x"), survivors(other, FILE, target));
+  }
+
+  @Test
+  void anotherVolumeIsNotReachedByARename() throws FileOpsException {
+    Path drive = DIRECTORY.resolve("drive");
+    memory.putVolume(drive);
+    memory.putFile(FILE, bytes("x"));
+
+    FileOpsException refused =
+        assertThrows(FileOpsException.class, () -> memory.rename(FILE, drive.resolve("file")));
+
+    assertEquals(FileOpsException.Kind.OTHER_VOLUME, refused.kind());
+    assertEquals("x", text(memory, FILE));
+    assertEquals(false, memory.sameVolume(FILE, drive));
+  }
+
+  @Test
   void sameStateIsListedOnce() throws FileOpsException {
     memory.putFile(FILE, bytes("old"));
     assertEquals(1, memory.afterPowerLoss().size());

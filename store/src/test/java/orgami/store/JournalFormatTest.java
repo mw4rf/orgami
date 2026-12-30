@@ -88,6 +88,34 @@ class JournalFormatTest {
   }
 
   @Test
+  void relocationsAreReadAsWritten() {
+    List<JournalRecord> records = new ArrayList<>();
+    for (JournalRecord.What what : JournalRecord.What.values()) {
+      records.add(
+          new Begin(
+              BEGIN.transaction(),
+              TIME,
+              "move-file",
+              BEGIN.file(),
+              BEGIN.before(),
+              BEGIN.before(),
+              List.of(),
+              false,
+              Optional.empty(),
+              Optional.of(
+                  new JournalRecord.Relocation(what, Path.of("/org/là/b.org").toAbsolutePath()))));
+    }
+
+    assertEquals(records, decode(encoded(records)).records());
+
+    byte[] one = JournalFormat.encode(records.getFirst());
+    byte[] payload = Arrays.copyOfRange(one, 36, one.length);
+    String to = Path.of("/org/là/b.org").toAbsolutePath().toString();
+    payload[payload.length - to.getBytes(StandardCharsets.UTF_8).length - 5] = 4;
+    assertEquals(OptionalInt.of(0), decode(framed(payload)).damagedAt());
+  }
+
+  @Test
   void segmentCutAnywhereGivesTheWholeRecordsBeforeTheCut() {
     byte[] bytes = encoded(RECORDS);
     for (int length = 0; length < bytes.length; length++) {

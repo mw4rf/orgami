@@ -47,6 +47,14 @@ public final class WorkspaceSnapshot {
     return new WorkspaceSnapshot(all, problems);
   }
 
+  /** Returns this snapshot without some paths, then with these files. */
+  WorkspaceSnapshot with(Collection<Path> gone, Collection<FileSnapshot> come) {
+    SortedMap<Path, FileSnapshot> all = new TreeMap<>(files);
+    all.keySet().removeAll(gone);
+    come.forEach(file -> all.put(file.path(), file));
+    return new WorkspaceSnapshot(all, problems);
+  }
+
   /** Tells whether nothing differs but what the file system says of files with the same content. */
   boolean showsSameAs(WorkspaceSnapshot other) {
     return problems.equals(other.problems)

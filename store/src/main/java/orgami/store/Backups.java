@@ -40,7 +40,9 @@ final class Backups {
     List<Begin> writes =
         journal.read().transactions().stream()
             .map(Journal.Transaction::begin)
-            .filter(begin -> begin.file().equals(real))
+            .filter(begin ->
+                begin.file().equals(real)
+                    || begin.relocation().filter(where -> where.to().equals(real)).isPresent())
             .toList();
     List<StoredBackup> found = new ArrayList<>();
     // Both in order: each write made its backup and then its record, before the next one began.

@@ -171,6 +171,11 @@ final class FileLoader {
     return found;
   }
 
+  /** Tells whether a file of this path is an archive, if there is one. */
+  boolean isArchive(Path file) {
+    return isArchive(file, settings.roots());
+  }
+
   private boolean isArchive(Path file, List<Path> roots) {
     return roots.stream()
         .anyMatch(root -> file.startsWith(root) && archives.match(root.relativize(file)));

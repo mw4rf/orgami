@@ -7,12 +7,15 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.IntStream;
 
 /**
@@ -24,6 +27,9 @@ import java.util.stream.IntStream;
  * its own part only. The {@code put} methods, {@link #rewriteFile} and {@link #setModified} are not
  * part of {@link FileOps}: they set a scene or play another program, and take effect on the drive
  * at once.
+ *
+ * <p>A {@link #rename} between two directories is one change of both, as on a file system with a
+ * journal: a power loss keeps all of it or nothing, and flushing one of the directories keeps it.
  *
  * <p>Permissions are those of the owner; the right to traverse a directory is not checked.
  */
@@ -69,8 +75,8 @@ final class MemoryFileOps implements FileOps {
     }
   }
 
-  /** A change to the names of one directory; a null node removes the name. */
-  private record NameChange(Path directory, Map<Path, Node> names) {
+  /** A change to the names of one directory, or of two; a null node removes the name. */
+  private record NameChange(Set<Path> directories, Map<Path, Node> names) {
     void applyTo(Map<Path, Node> state) {
       names.forEach((path, node) -> {
         if (node == null) {
@@ -89,6 +95,7 @@ final class MemoryFileOps implements FileOps {
   private final Map<Path, Node> names = new TreeMap<>();
   private final Map<Path, Node> durableNames = new TreeMap<>();
   private final List<NameChange> pendingNames = new ArrayList<>();
+  private final Set<Path> volumes = new TreeSet<>();
   private long nextIdentity = 1;
 
   /** Creates a file system that holds only its root directory. */
@@ -108,6 +115,12 @@ final class MemoryFileOps implements FileOps {
       putDirectory(directory.getParent());
       put(directory, newNode(FileStat.Type.DIRECTORY, PRIVATE_DIRECTORY));
     }
+  }
+
+  /** Has what is below a directory be another volume. */
+  synchronized void putVolume(Path directory) {
+    putDirectory(directory);
+    volumes.add(directory);
   }
 
   /** Puts a new file under this name, replacing what is there. The path must hold no link. */
@@ -152,8 +165,9 @@ final class MemoryFileOps implements FileOps {
    *
    * <p>Each directory and each file has its own fate, whatever happened to the others. The changes
    * to the names of a directory since it was last forced survive up to some point in their order,
-   * possibly none or all of them. The bytes appended to a file since it was last forced are lost,
-   * cut in the middle, or kept; new permissions survive with all of the bytes only.
+   * possibly none or all of them; a rename between two directories is lost or kept in both. The
+   * bytes appended to a file since it was last forced are lost, cut in the middle, or kept; new
+   * permissions survive with all of the bytes only.
    *
    * <p>The number of states is the product, over the directories, of one plus their pending
    * changes, times three at most for each file that kept a name and was not forced. Fates that come
@@ -172,6 +186,7 @@ final class MemoryFileOps implements FileOps {
         }
         MemoryFileOps state = new MemoryFileOps(clock);
         state.nextIdentity = nextIdentity;
+        state.volumes.addAll(volumes);
         kept.forEach((path, node) -> state.names.put(path, copies.get(node)));
         state.durableNames.putAll(state.names);
         states.add(state);
@@ -185,8 +200,11 @@ final class MemoryFileOps implements FileOps {
   private List<Map<Path, Node>> survivingNames() {
     Map<Path, List<NameChange>> pending = new TreeMap<>();
     for (NameChange change : pendingNames) {
-      pending.computeIfAbsent(change.directory(), key -> new ArrayList<>()).add(change);
+      for (Path directory : change.directories()) {
+        pending.computeIfAbsent(directory, key -> new ArrayList<>()).add(change);
+      }
     }
+    List<Path> directories = List.copyOf(pending.keySet());
     List<List<List<NameChange>>> prefixes = new ArrayList<>();
     for (List<NameChange> changes : pending.values()) {
       prefixes.add(
@@ -194,8 +212,23 @@ final class MemoryFileOps implements FileOps {
     }
     Set<Map<Path, Node>> result = new LinkedHashSet<>();
     for (List<List<NameChange>> choice : product(prefixes)) {
+      // A change of two directories is kept if it is kept in both.
+      Set<NameChange> lost = Collections.newSetFromMap(new IdentityHashMap<>());
+      for (NameChange change : pendingNames) {
+        for (int i = 0; i < choice.size(); i++) {
+          if (change.directories().contains(directories.get(i))
+              && choice.get(i).stream().noneMatch(kept -> kept == change)) {
+            lost.add(change);
+          }
+        }
+      }
+      if (choice.stream().anyMatch(changes -> changes.stream().anyMatch(lost::contains))) {
+        continue;
+      }
       Map<Path, Node> state = new TreeMap<>(durableNames);
-      choice.forEach(changes -> changes.forEach(change -> change.applyTo(state)));
+      pendingNames.stream()
+          .filter(change -> !lost.contains(change))
+          .forEach(change -> change.applyTo(state));
       Map<Path, Node> kept = new TreeMap<>();
       // In path order, so that a directory comes before its entries.
       state.forEach((path, node) -> {
@@ -260,13 +293,14 @@ final class MemoryFileOps implements FileOps {
   synchronized MemoryFileOps copy() {
     MemoryFileOps copy = new MemoryFileOps(clock);
     copy.nextIdentity = nextIdentity;
+    copy.volumes.addAll(volumes);
     Map<Node, Node> copies = new IdentityHashMap<>();
     copyNames(names, copy.names, copies);
     copyNames(durableNames, copy.durableNames, copies);
     for (NameChange change : pendingNames) {
       Map<Path, Node> changed = new TreeMap<>();
       copyNames(change.names(), changed, copies);
-      copy.pendingNames.add(new NameChange(change.directory(), changed));
+      copy.pendingNames.add(new NameChange(change.directories(), changed));
     }
     return copy;
   }
@@ -422,6 +456,67 @@ final class MemoryFileOps implements FileOps {
   }
 
   @Override
+  public synchronized void rename(Path source, Path target) throws FileOpsException {
+    Path from = resolve("rename", source, false);
+    Path to = resolve("rename", target, false);
+    find("rename", from, false);
+    Path fromDirectory = writableDirectoryOf("rename", from);
+    Path toDirectory = writableDirectoryOf("rename", to);
+    if (names.containsKey(to)) {
+      throw new FileOpsException(
+          FileOpsException.Kind.ALREADY_EXISTS, "rename", target, "the name is taken");
+    }
+    if (to.startsWith(from)) {
+      throw other("rename", source, "the target is inside it");
+    }
+    if (!volumeOf(fromDirectory).equals(volumeOf(toDirectory)) || volumes.contains(from)) {
+      throw new FileOpsException(
+          FileOpsException.Kind.OTHER_VOLUME, "rename", source, "the target is on another volume");
+    }
+    Map<Path, Node> change = new TreeMap<>();
+    for (Path path : List.copyOf(names.keySet())) {
+      if (path.startsWith(from)) {
+        // What was done below is in the journal of the file system before this.
+        flushNames(path);
+        change.put(path, null);
+      }
+    }
+    for (Path path : List.copyOf(change.keySet())) {
+      change.put(to.resolve(from.relativize(path).toString()).normalize(), names.get(path));
+    }
+    NameChange nameChange =
+        new NameChange(new TreeSet<>(List.of(fromDirectory, toDirectory)), change);
+    nameChange.applyTo(names);
+    pendingNames.add(nameChange);
+    names.get(fromDirectory).modified = clock.instant();
+    names.get(toDirectory).modified = clock.instant();
+  }
+
+  private Path volumeOf(Path path) {
+    return volumes.stream()
+        .filter(path::startsWith)
+        .max(Comparator.comparingInt(Path::getNameCount))
+        .orElse(path.getRoot());
+  }
+
+  @Override
+  public synchronized boolean sameVolume(Path one, Path other) throws FileOpsException {
+    return volumeOf(realPath(one)).equals(volumeOf(realPath(other)));
+  }
+
+  @Override
+  public synchronized void deleteDirectory(Path directory) throws FileOpsException {
+    Path resolved = resolve("delete directory", directory, false);
+    if (find("delete directory", resolved, false).type != FileStat.Type.DIRECTORY) {
+      throw other("delete directory", directory, "not a directory");
+    }
+    if (names.keySet().stream().anyMatch(path -> resolved.equals(path.getParent()))) {
+      throw other("delete directory", directory, "it is not empty");
+    }
+    changeNames(writableDirectoryOf("delete directory", resolved), singleton(resolved, null));
+  }
+
+  @Override
   public synchronized void delete(Path file) throws FileOpsException {
     Path resolved = resolve("delete", file, false);
     findNotDirectory("delete", resolved);
@@ -441,20 +536,24 @@ final class MemoryFileOps implements FileOps {
   }
 
   private void changeNames(Path directory, Map<Path, Node> change) {
-    NameChange nameChange = new NameChange(directory, change);
+    NameChange nameChange = new NameChange(Set.of(directory), change);
     nameChange.applyTo(names);
     pendingNames.add(nameChange);
     names.get(directory).modified = clock.instant();
   }
 
+  /** A change of two directories takes with it what was changed before in the other one. */
   private void flushNames(Path directory) {
-    pendingNames.removeIf(change -> {
-      boolean inside = change.directory().equals(directory);
-      if (inside) {
-        change.applyTo(durableNames);
+    Set<Path> flushed = new TreeSet<>(Set.of(directory));
+    List<NameChange> kept = new ArrayList<>();
+    for (NameChange change : List.copyOf(pendingNames).reversed()) {
+      if (change.directories().stream().anyMatch(flushed::contains)) {
+        flushed.addAll(change.directories());
+        kept.addFirst(change);
+        pendingNames.remove(change);
       }
-      return inside;
-    });
+    }
+    kept.forEach(change -> change.applyTo(durableNames));
   }
 
   /**

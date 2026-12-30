@@ -1,0 +1,148 @@
+package orgami.store;
+
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import orgami.orgcore.text.Utf8;
+
+/**
+ * Where the application puts an Org file that the user wants no longer (DEC-043): nothing here ever
+ * removes one, and no synchronisation carries it.
+ *
+ * <p>Layout: {@code trash/<number>/trashed.toml} says the path that the file had and the time, and
+ * {@code trash/<number>/<name of the file>} is the file itself, under its own name so that it can
+ * be found without the application. The first is flushed before the second comes. A place without
+ * its file is that of one that was restored, or never came: it is not listed, and is used again if
+ * the restoration is undone.
+ */
+final class Trash {
+  private static final Pattern NUMBER = Pattern.compile("[0-9]{10}");
+  private static final String RECORD = "trashed.toml";
+
+  private final SafetyDirectory directory;
+  private final FileOps ops;
+  private final InstantSource clock;
+  private final Path root;
+
+  Trash(SafetyDirectory directory, InstantSource clock) {
+    this.directory = directory;
+    this.ops = directory.ops();
+    this.clock = clock;
+    this.root = directory.resolve("trash");
+  }
+
+  /** Tells whether a path is one of a file in the trash. */
+  boolean holds(Path path) {
+    return path.startsWith(root);
+  }
+
+  /**
+   * Makes a place for a file.
+   *
+   * @param file its path in the workspace
+   * @return where it is to go; nothing is there
+   */
+  Path reserve(Path file) throws FileOpsException {
+    directory.ensure(root);
+    List<Path> places = places();
+    long last = places.isEmpty() ? 0 : Long.parseLong(places.getLast().getFileName().toString());
+    Path place = root.resolve(String.format(Locale.ROOT, "%010d", last + 1));
+    ops.createDirectory(place);
+    Path about = place.resolve(RECORD);
+    try {
+      ops.create(about);
+      ops.append(about, Utf8.encode(text(file, clock.instant())));
+      ops.force(about);
+      ops.forceDirectory(place);
+      ops.forceDirectory(root);
+    } catch (FileOpsException e) {
+      release(about);
+      throw e;
+    }
+    return place.resolve(file.getFileName().toString());
+  }
+
+  /** Takes a place away that no file has come to. If that fails, an empty place stays. */
+  void release(Path reserved) {
+    Path place = reserved.getParent();
+    try {
+      if (ops.list(place).stream().allMatch(path -> path.equals(place.resolve(RECORD)))) {
+        if (!ops.list(place).isEmpty()) {
+          ops.delete(place.resolve(RECORD));
+        }
+        ops.deleteDirectory(place);
+      }
+    } catch (FileOpsException e) {
+      // It is not listed: only a file makes it one of the trash.
+    }
+  }
+
+  /** Lists the files, the last one put there first. */
+  List<TrashedFile> list() throws FileOpsException {
+    List<TrashedFile> found = new ArrayList<>();
+    for (Path place : places().reversed()) {
+      about(place).filter(one -> isFile(one.place())).ifPresent(found::add);
+    }
+    return List.copyOf(found);
+  }
+
+  /** The directories of the files, in the order in which they were made. */
+  List<Path> places() throws FileOpsException {
+    try {
+      return ops.list(root).stream()
+          .filter(path -> NUMBER.matcher(path.getFileName().toString()).matches())
+          .toList();
+    } catch (FileOpsException e) {
+      if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
+        return List.of();
+      }
+      throw e;
+    }
+  }
+
+  private boolean isFile(Path path) {
+    try {
+      return ops.stat(path).type() == FileStat.Type.FILE;
+    } catch (FileOpsException e) {
+      return false;
+    }
+  }
+
+  private Optional<TrashedFile> about(Path place) throws FileOpsException {
+    byte[] content;
+    try {
+      content = ops.read(place.resolve(RECORD));
+    } catch (FileOpsException e) {
+      if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
+        return Optional.empty();
+      }
+      throw e;
+    }
+    if (!(Utf8.decode(content) instanceof Utf8.Decoded.Valid valid)) {
+      return Optional.empty();
+    }
+    List<String> lines = valid.source().text().lines().toList();
+    try {
+      Path file = Path.of(CommandRecords.value(lines.get(1)));
+      Instant time = Instant.parse(CommandRecords.value(lines.get(2)));
+      return Optional.of(new TrashedFile(place.resolve(file.getFileName().toString()), file, time));
+    } catch (IndexOutOfBoundsException | InvalidPathException | DateTimeException e) {
+      return Optional.empty();
+    }
+  }
+
+  private static String text(Path file, Instant time) {
+    return "version = 1\n"
+        + "file = "
+        + CommandRecords.quoted(file.toString())
+        + "time = "
+        + CommandRecords.quoted(time.toString());
+  }
+}

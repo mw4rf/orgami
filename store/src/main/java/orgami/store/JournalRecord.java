@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** One record of the {@link Journal}. */
 sealed interface JournalRecord {
@@ -15,7 +16,7 @@ sealed interface JournalRecord {
   Instant time();
 
   /**
-   * A file is about to be replaced.
+   * A file is about to be replaced; or, with a relocation, to get another place as it is.
    *
    * @param operation name of the operation, never text of the file
    * @param file absolute path with symbolic links resolved
@@ -26,6 +27,8 @@ sealed interface JournalRecord {
    * @param creation whether the file did not exist; {@code before} is then that of an empty file,
    *     which is what a creation starts with
    * @param pair the place of this transaction in a pair, if it belongs to one
+   * @param relocation where the file goes, or what becomes of the folder, if nothing is written:
+   *     {@code before} and {@code after} are then the same, that of an empty file for a folder
    */
   record Begin(
       UUID transaction,
@@ -36,7 +39,8 @@ sealed interface JournalRecord {
       Fingerprint after,
       List<ByteEdit> inverse,
       boolean creation,
-      Optional<PairMember> pair)
+      Optional<PairMember> pair,
+      Optional<Relocation> relocation)
       implements JournalRecord {
     public Begin {
       inverse = List.copyOf(inverse);
@@ -54,6 +58,37 @@ sealed interface JournalRecord {
       this(transaction, time, operation, file, before, after, inverse, false, Optional.empty());
     }
 
+    /** The change of the content of a file. */
+    Begin(
+        UUID transaction,
+        Instant time,
+        String operation,
+        Path file,
+        Fingerprint before,
+        Fingerprint after,
+        List<ByteEdit> inverse,
+        boolean creation,
+        Optional<PairMember> pair) {
+      this(
+          transaction,
+          time,
+          operation,
+          file,
+          before,
+          after,
+          inverse,
+          creation,
+          pair,
+          Optional.empty());
+    }
+
+    /** Whether the transaction decides what is at a path, in a folder around it or below it. */
+    boolean concerns(Path path) {
+      boolean folder = relocation.isPresent() && relocation.get().what().isFolder();
+      return Stream.concat(Stream.of(file), relocation.map(Relocation::to).stream())
+          .anyMatch(place -> place.startsWith(path) || folder && path.startsWith(place));
+    }
+
     /**
      * Rebuilds the content before from the content after. Empty if this is not the content after,
      * or if the result is not the content before.
@@ -68,6 +103,28 @@ sealed interface JournalRecord {
       } catch (IllegalArgumentException e) {
         return Optional.empty();
       }
+    }
+  }
+
+  /**
+   * Another place for a file or a folder, whose content nobody touches.
+   *
+   * @param to absolute path with symbolic links resolved; that of the folder itself if it is made
+   *     or removed
+   */
+  record Relocation(What what, Path to) {}
+
+  /** What a relocation is about. */
+  enum What {
+    FILE,
+    FOLDER,
+    /** An empty folder is made. */
+    NEW_FOLDER,
+    /** An empty folder is removed. */
+    REMOVED_FOLDER;
+
+    boolean isFolder() {
+      return this != FILE;
     }
   }
 
