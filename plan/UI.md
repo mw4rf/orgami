@@ -145,6 +145,11 @@ The menu of a line opens with the pointer or with the key of the menu.
   "Open" or "Create", then links to the notes of its week, month and year. Adding asks for
   one line; a refusal brings the sheet back with its text.
 
+- As built (M10-T04): Show Entries Beside the Calendar shows a column with a list
+  beside the calendar of a day, three days, a week or a month; the year and the list
+  have none. Its rows are dragged onto the calendar to schedule them, and Schedule
+  acts on its selected rows from the keyboard. Whether it is shown is kept in
+  `state.toml` (`last.entries_column`).
 - As built (M10-T17 to M10-T21): a habit has its graph at the end of its row in the list of
   today and in the agenda of a day; the graph goes when the list is too narrow, its words
   stay. Stuck Projects is the fourth built-in view. A task that has to wait is pale in
