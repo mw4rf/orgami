@@ -10,6 +10,10 @@ on:
         type: choice
         options: [both, linux, windows]
         default: both
+      checks:
+        description: Run the checks
+        type: boolean
+        default: true
       image:
         description: Also build the application and its installers
         type: boolean
@@ -21,6 +25,7 @@ permissions:
 jobs:
   check:
     name: Check on ${{ matrix.system }}
+    if: inputs.checks
     strategy:
       # What fails on one system says nothing of the other.
       fail-fast: false
