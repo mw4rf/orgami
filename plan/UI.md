@@ -108,6 +108,9 @@ selected. The list of a day has the note of that day above it, unless `notes.dai
   the accessible text have the full value. A value that does not match its type is shown
   as text with a notice. The total of a property that is shown as a column stands under
   that column, written as its values are.
+- As built (M7-T10): after a command on several entries the same entries stay selected;
+  those that left the view are no longer selected. The menu of a selected row acts on the
+  whole selection. In a calendar the menu is for the one selected entry.
 
 ## 5. Calendar views (in-house)
 
@@ -320,9 +323,16 @@ As built (M6-T08 to M6-T10), the calendar in the window:
   where it is from; changing it writes on the entry shown, and it cannot be deleted from
   there. A state that requires values the entry lacks opens a sheet with their editors and
   the lines that will be written. The order of the questions is: required values, many
-  repetitions, note. Giving up at any of them writes nothing for that entry. With several
-  entries, each is asked for in turn, before the first write. Values typed for a change
+  repetitions, note. Giving up at any of them writes nothing. Several entries that lack the
+  same values are asked for them once. Values typed for a change
   that was not made come back for the same entry and state only, until they are written.
+- **Several entries** (M7-T10): the inspector shows what they have in common, "Several
+  values" where they differ, and on how many a tag or property is. A typed tag waits for
+  its button: add, or replace all. `++2d` moves the date of each. One command is one undo
+  step. Entries that cannot be changed are named before anything is written, and the
+  others can still be changed. Required values, each kind of note and many repetitions are
+  asked for once; values can be asked for each entry, and identifiers always are. Giving
+  up writes nothing. Links and what links here are for one entry alone.
 
 ## 7. Custom controls
 
@@ -532,6 +542,13 @@ on them. If another program removed the entry, it stays. A change of an entry th
 refused again is offered once, with the values given last. With several folders, a title
 names the file with its folder.
 
+A command on several entries of which some were refused (M7-T10): one banner with how many
+were changed, the reasons by entry, and buttons to see them in the notices, to select them
+and, if only the policy refuses, to write anyway. Each is a notice with its own button and
+goes when its entry is changed. If a write is not certain, the banner says how many
+entries were changed for certain and offers no "write anyway". A dry run has one page per
+file.
+
 ## 11. Accessibility and localisation
 
 - Full keyboard operation, visible focus, sufficient contrast in both themes, accessible
@@ -582,7 +599,8 @@ The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-do
 `remove-scheduled`, `remove-deadline`, `copy-diagnostics`, `insert-drawer`,
 `insert-properties`, `insert-row`, `delete-row`, `insert-column`, `delete-column`,
 `insert-rule`, `copy-report`, `export-report`, `refile`, `archive`, `toggle-archive-tag`,
-`move-up`, `move-down`, `promote`, `demote` and `delete-entry` have no default shortcut;
+`move-up`, `move-down`, `promote`, `demote`, `delete-entry`, `set-state`, `set-priority`
+and `set-property` have no default shortcut;
 neither have `sync`, `show-sync-log`, `export-calendar` and `show-reminders`, which exist
 only while their preference is on.
 

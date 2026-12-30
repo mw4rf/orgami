@@ -108,6 +108,15 @@ not made (M9-T05). If the step created a file, its undo
 is refused as a whole. A synchronisation waits for the last write. A deletion is refused if
 the entry, or anything under it, is not what the user was shown.
 
+As built (M7-T10): a change of fields of several entries is not all or nothing. It is tried
+first without writing, and what is refused is told before the first write. If a write is
+refused later, its file is tried again entry by entry, what stands in the way is left out,
+and the rest is written through the same gate. After a write that is not certain nothing
+more is written. Undo takes back all that was written. Commands that change the structure
+still refuse as a whole, also when one of their steps, other than the last, changes the
+settings of the file (a `#+TODO:` line that leaves with an entry): the later steps would be
+planned with settings that no longer hold.
+
 A transaction left without completion is examined by the recovery before its file is read
 again for a write; if no conclusion is possible, the write is refused (M3-T09: the journal
 refuses to begin over an unsettled transaction of the same file).
