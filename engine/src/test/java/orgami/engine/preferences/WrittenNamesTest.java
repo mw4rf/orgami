@@ -27,28 +27,38 @@ class WrittenNamesTest {
     assertEquals(severity, found.getFirst().severity());
   }
 
-  /** Whatever they name is a new file. */
+  /** Notes may be there under such names: the preferences still apply. */
   @ParameterizedTest
   @ValueSource(strings = {"notes", "notes.daily", "notes.weekly", "notes.monthly", "notes.yearly"})
-  void aPatternThatNotEverySystemTakesIsAnError(String table) {
+  void aPatternThatNotEverySystemTakesIsAWarning(String table) {
     String key = table + ".file_name = ";
-    assertProblem(key + "'{yyyy}: a.org'", Severity.ERROR, CHARACTER.formatted(":"));
-    assertProblem(key + "'{yyyy}?.org'", Severity.ERROR, CHARACTER.formatted("?"));
-    assertProblem(key + "'Con.{yyyy}.org'", Severity.ERROR, DEVICE.formatted("Con"));
+    assertProblem(key + "'{yyyy}: a.org'", Severity.WARNING, CHARACTER.formatted(":"));
+    assertProblem(key + "'{yyyy}?.org'", Severity.WARNING, CHARACTER.formatted("?"));
+    assertProblem(key + "'Con.{yyyy}.org'", Severity.WARNING, DEVICE.formatted("Con"));
     assertProblem(
         key + "'{yyyy}.org '",
-        Severity.ERROR,
+        Severity.WARNING,
         "the name of a file cannot end with a dot or a space on Windows");
     assertProblem(
         key + "'" + "a".repeat(260) + "'",
-        Severity.ERROR,
+        Severity.WARNING,
         "the name of a file cannot have more than 255 bytes");
+  }
+
+  @Test
+  void aPatternWithAWarningApplies() {
+    var read =
+        new PreferencesReader()
+            .read("notes.daily.file_name = '{yyyy}: {MM}{dd}.org'\nnotes.roots = ['n']");
+    assertEquals(1, read.problems().size());
+    assertEquals("{yyyy}: {MM}{dd}.org", read.preferences().notes().daily().fileName());
+    assertEquals(List.of("n"), read.preferences().notes().roots());
   }
 
   @Test
   void theFoldersOfAPatternAreLookedAtToo() {
     assertProblem(
-        "notes.daily.file_name = 'aux/{dd}.org'", Severity.ERROR, DEVICE.formatted("aux"));
+        "notes.daily.file_name = 'aux/{dd}.org'", Severity.WARNING, DEVICE.formatted("aux"));
     assertEquals(List.of(), problems("notes.daily.file_name = '../{yyyy}/./{MM}-{dd}.org'"));
   }
 

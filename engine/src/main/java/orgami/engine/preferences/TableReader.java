@@ -274,21 +274,11 @@ final class TableReader {
   }
 
   /** Reports a text that a rule accepts, but {@code message} finds wrong. */
-  void errorText(String key, TextRule rule, Function<String, Optional<Phrase>> message) {
-    checkText(key, rule, message).ifPresent(found -> error(key, found));
-  }
-
-  /** As {@link #errorText}. */
   void warnText(String key, TextRule rule, Function<String, Optional<Phrase>> message) {
-    checkText(key, rule, message).ifPresent(found -> warning(key, found));
-  }
-
-  private Optional<Phrase> checkText(
-      String key, TextRule rule, Function<String, Optional<Phrase>> message) {
-    return node(key).orElse(null) instanceof TomlNode.Scalar(_, String text)
-            && rule.accepts().test(text)
-        ? message.apply(text)
-        : Optional.empty();
+    if (node(key).orElse(null) instanceof TomlNode.Scalar(_, String text)
+        && rule.accepts().test(text)) {
+      message.apply(text).ifPresent(found -> warning(key, found));
+    }
   }
 
   void warning(String key, Phrase message) {

@@ -93,11 +93,13 @@ public final class NoteWriter {
     }
     NotePreferences notes = preferences.notes();
     String slug = name(stripped, notes.slugSeparator());
-    String name =
-        PortableName.withoutDevice(
-            Placeholders.fill(
-                notes.fileName(),
-                word -> word.equals("slug") ? slug : Placeholders.ofTime(word, today, now)));
+    String made = named(notes.fileName(), slug, today);
+    // A reserved word that the user wrote is not changed, and refused below.
+    boolean ofUser =
+        PortableName.problem(named(notes.fileName(), UNNAMED, today))
+            .filter(problem -> problem.reason() == PortableName.Reason.RESERVED)
+            .isPresent();
+    String name = ofUser ? made : PortableName.withoutDevice(made);
     Path file;
     try {
       file = file(folder, name, taken);
@@ -108,6 +110,11 @@ public final class NoteWriter {
       case Text.Made(CreateFile operation) -> new NewNote.Planned(file, operation);
       case Text.Refused(Refusal reason) -> new NewNote.Refused(reason);
     };
+  }
+
+  private String named(String pattern, String slug, LocalDate today) {
+    return Placeholders.fill(
+        pattern, word -> word.equals("slug") ? slug : Placeholders.ofTime(word, today, now));
   }
 
   private static Optional<Refusal> obstacle(String title) {

@@ -603,8 +603,8 @@ final class PreferencesDecoder {
     NotePreferences defaults = NotePreferences.DEFAULTS;
     TableReader daily = section(in, "daily");
     NotePreferences.Daily day = defaults.daily();
-    in.errorText("file_name", TextRule.NOTE_FILE, WrittenNames::ofPattern);
-    daily.errorText("file_name", TextRule.DAY_FILE, WrittenNames::ofPattern);
+    in.warnText("file_name", TextRule.NOTE_FILE, WrittenNames::ofPattern);
+    daily.warnText("file_name", TextRule.DAY_FILE, WrittenNames::ofPattern);
     daily.warnText("datetree_file", TextRule.NOT_BLANK, WrittenNames::ofFile);
     return new NotePreferences(
         in.texts("roots", defaults.roots(), TextRule.NOT_BLANK),
@@ -630,7 +630,7 @@ final class PreferencesDecoder {
       TableReader notes, NotePeriod period, TextRule name, TextRule line) {
     TableReader in = section(notes, period.word());
     NotePreferences.Periodic defaults = NotePreferences.DEFAULTS.of(period);
-    in.errorText("file_name", name, WrittenNames::ofPattern);
+    in.warnText("file_name", name, WrittenNames::ofPattern);
     in.warnText("datetree_file", TextRule.NOT_BLANK, WrittenNames::ofFile);
     return new NotePreferences.Periodic(
         in.word("mode", defaults.mode(), NotePreferences.PeriodMode.values()),

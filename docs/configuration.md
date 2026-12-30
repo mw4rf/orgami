@@ -302,11 +302,10 @@ more than 255 bytes (an accented letter counts for two or more), or be a word th
 or without an extension: `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CONIN$`, `CONOUT$`.
 
 - A name made from a title is adapted: the note "Con" is `con_.org`.
-- The names of `file_name`, their folders included, are those of new files: another one is an error of the
-  preferences.
-- `datetree_file`, `archive.location`, `ical.output` and the `file` and `datetree` of a capture template may
-  name a file that is there, which orgami uses under any name. You get a warning, and a new file of that
-  name is refused; but a new archive is made, as Emacs does, where the system takes its name.
+- A name that you write in the preferences is not changed: `file_name` (with its folders),
+  `datetree_file`, `archive.location`, `ical.output`, and the `file` and `datetree` of a capture template.
+  You get a warning that says what is wrong, and the preferences apply. A file that is there is used under any name, and a new file of
+  that name is refused; but a new archive is made, as Emacs does, where the system takes its name.
 
 A line `#+ARCHIVE:` in a file wins over `archive.location`. A template that is empty, or starts with a
 heading, has no place for the ID of the file: with `notes.file_id = true` such a note is refused, unless

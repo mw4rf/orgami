@@ -369,6 +369,38 @@ class NoteWriterTest {
         daily(also, index(ROOT, Map.of("journal/con.org", "x\n"))));
   }
 
+  /** The notes that a pattern has made on macOS or Linux are used; no other is made. */
+  @Test
+  void aPatternThatNotEverySystemTakesFindsItsNotes() {
+    String pattern = "'con.{yyyy}{MM}{dd}.org'";
+    var read =
+        new orgami.engine.preferences.PreferencesReader()
+            .read(
+                "notes.file_name = 'con.{slug}.org'\nnotes.daily.file_name = "
+                    + pattern
+                    + "\nnotes.monthly = { mode = 'file', file_name = "
+                    + pattern
+                    + " }");
+    NoteWriter writer = new NoteWriter(read.preferences(), () -> ID);
+    WorkspaceIndex there =
+        index(ROOT, Map.of("journal/con.20240209.org", "x\n", "journal/con.20240201.org", "x\n"));
+    List<Path> roots = List.of(ROOT);
+
+    assertEquals(
+        Optional.of(new DailyNote.InFile(ROOT.resolve("journal/con.20240209.org"))),
+        writer.daily(there, roots, DAY));
+    assertEquals(
+        Optional.of(new DailyNote.InFile(ROOT.resolve("journal/con.20240201.org"))),
+        writer.periodic(NotePeriod.MONTH, there, roots, DAY));
+    Optional<DailyNote> refused = Optional.of(new DailyNote.Refused(Refusal.NAME_NOT_PORTABLE));
+    assertEquals(
+        new NewNote.Refused(Refusal.NAME_NOT_PORTABLE),
+        writer.note("Walk", FOLDER, List.of(), DAY),
+        "a word that the user wrote is not changed");
+    assertEquals(refused, writer.daily(WorkspaceIndex.EMPTY, roots, DAY));
+    assertEquals(refused, writer.periodic(NotePeriod.MONTH, WorkspaceIndex.EMPTY, roots, DAY));
+  }
+
   /** The slug is cut, and the rest of the pattern is counted when the note is made. */
   @Test
   void aNameWithTooManyBytesIsRefused() {
