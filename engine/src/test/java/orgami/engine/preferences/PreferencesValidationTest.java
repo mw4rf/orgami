@@ -238,16 +238,6 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
         "5:31: view[0].block[0].sum: no integer, decimal or duration property has this key");
   }
 
-  /** A key that is not used is checked all the same. */
-  @Test
-  void aNoteIsNoWarning() {
-    assertEquals(
-        List.of(Severity.NOTE, Severity.WARNING),
-        reader.read("[tags.key]\na = \"x\"\nb = \"x\"").problems().stream()
-            .map(PreferenceProblem::severity)
-            .toList());
-  }
-
   /** The clocked time is no property, and Org reads its name in any letter case. */
   @ParameterizedTest
   @ValueSource(strings = {"CLOCKSUM", "clocksum"})

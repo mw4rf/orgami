@@ -5,11 +5,9 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import orgami.app.i18n.Messages;
@@ -20,7 +18,9 @@ import orgami.app.model.ListItem.TagMark;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.app.write.SelectedEntry;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.settings.Settings;
+import orgami.engine.settings.TagSettings;
 
 /**
  * What the inspector shows of several entries: what they have in common, and where they differ.
@@ -30,7 +30,7 @@ import orgami.engine.settings.Settings;
  * @param states the keywords that at least one of the files accepts
  * @param priorities those that at least one of the files accepts, the highest first
  * @param tags those that at least one entry has itself
- * @param offeredTags what to choose from
+ * @param offeredTags what to choose from, each once, with the key of the first file that has one
  * @param properties those that at least one entry has itself, without the identifier
  * @param addable properties that the preferences declare and no entry has
  */
@@ -42,7 +42,7 @@ public record SeveralModel(
     Shared<Optional<PriorityChoice>> priority,
     List<Offered<PriorityChoice>> priorities,
     List<Offered<TagMark>> tags,
-    List<String> offeredTags,
+    List<TagSettings.Offered> offeredTags,
     Shared<Optional<DateMark>> scheduled,
     Shared<Optional<DateMark>> deadline,
     List<SharedProperty> properties,
@@ -112,8 +112,6 @@ public record SeveralModel(
     Background.requireBackground();
     List<InspectorModel> each =
         entries.stream().map(entry -> InspectorModel.of(entry, session, messages)).toList();
-    Set<String> offered = new LinkedHashSet<>();
-    each.stream().map(InspectorModel::offeredTags).forEach(offered::addAll);
     Map<String, SharedProperty> properties = new LinkedHashMap<>();
     for (InspectorModel one : each) {
       for (Property property : one.properties()) {
@@ -148,11 +146,24 @@ public record SeveralModel(
             .sorted(Comparator.comparingInt(one -> one.value().value()))
             .toList(),
         counted(each, InspectorModel::ownTags, TagMark::name),
-        new ArrayList<>(offered),
+        offeredTags(entries.stream().map(SelectedEntry::info).toList()),
         dates(each, InspectorModel::scheduled),
         dates(each, InspectorModel::deadline),
         new ArrayList<>(properties.values()),
         new ArrayList<>(addable.values()));
+  }
+
+  /** Returns the tags to choose from for some entries: those of their files, each once. */
+  public static List<TagSettings.Offered> offeredTags(List<EntryInfo> entries) {
+    Map<String, TagSettings.Offered> offered = new LinkedHashMap<>();
+    entries.stream()
+        .map(EntryInfo::file)
+        .distinct()
+        .flatMap(file -> file.settings().tags().offered().stream())
+        .forEach(tag ->
+            offered.merge(
+                tag.tag(), tag, (before, now) -> before.key().isPresent() ? before : now));
+    return List.copyOf(offered.values());
   }
 
   private static SharedProperty both(SharedProperty before, SharedProperty one) {

@@ -19,6 +19,7 @@ import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.FileNames;
+import orgami.app.note.AddedLines;
 import orgami.app.note.CopyBelow;
 import orgami.app.note.DiscardSheet;
 import orgami.app.note.OrgEditor;
@@ -464,12 +465,13 @@ final class NoteActions {
     writer.save(
         passage.path(),
         requests -> passage.request(requests, text),
-        outcome -> {
+        (outcome, completed) -> {
           saving = false;
           if (isOpen()) {
             if (outcome instanceof Outcome.Finished finished) {
               switch (finished.result()) {
-                case WriteResult.Written written -> saved(passage, text, written.snapshot());
+                case WriteResult.Written written ->
+                    saved(passage, text, written.snapshot(), completed);
                 // It is only the end of the last line that is not the same.
                 case WriteResult.NoChange _ -> editor.take(passage);
                 default -> {}
@@ -490,29 +492,42 @@ final class NoteActions {
     }
   }
 
-  /** Takes the text as it is in the file now, which may have got a final newline. */
-  private void saved(Passage passage, String text, FileSnapshot written) {
+  /**
+   * Takes the text as it is in the file now, which may have got a final newline and identifiers.
+   *
+   * @param completed the file after a second write, which gave the identifiers
+   */
+  private void saved(
+      Passage passage, String text, FileSnapshot written, Optional<FileSnapshot> completed) {
     editor.clearNotice();
     reason = "";
-    if (!(written.content() instanceof OrgText org)) {
-      return;
-    }
-    OrgFile file =
-        new OrgFile(
-            written.path(),
-            org.document(),
-            new SettingsReader(state.preferences()).settings(org.document()));
-    passage
-        .inWritten(FileOutline.of(file))
+    outline(written)
+        .flatMap(passage::inWritten)
+        .map(now -> completed.flatMap(this::outline).map(now::completed).orElse(now))
         .ifPresent(now -> {
           disk = new Known();
           submitted = Optional.empty();
           if (editor.text().equals(text)) {
             editor.take(now);
           } else {
-            editor.rebase(now);
+            // More was typed since: the save must not take the new lines away when it is made
+            // again.
+            AddedLines.between(text, now.text())
+                .into(editor.text())
+                .ifPresentOrElse(more -> editor.takeTyped(now, more), () -> editor.rebase(now));
           }
         });
+  }
+
+  private Optional<FileOutline> outline(FileSnapshot file) {
+    return file.content() instanceof OrgText org
+        ? Optional.of(
+            FileOutline.of(
+                new OrgFile(
+                    file.path(),
+                    org.document(),
+                    new SettingsReader(state.preferences()).settings(org.document()))))
+        : Optional.empty();
   }
 
   /** Whether nothing was written because the file is not the one that is shown. */

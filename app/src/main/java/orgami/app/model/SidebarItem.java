@@ -2,21 +2,37 @@ package orgami.app.model;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A line of the sidebar with those under it. Immutable.
  *
  * @param count empty if there is nothing to count
+ * @param selectionKey what is typed to choose a view, if it has a key
  * @param openAtFirst whether the lines under it are shown until the user closes it
  */
 public record SidebarItem(
-    Key key, String label, String count, boolean openAtFirst, List<SidebarItem> children) {
+    Key key,
+    String label,
+    String count,
+    Optional<String> selectionKey,
+    boolean openAtFirst,
+    List<SidebarItem> children) {
   public SidebarItem {
     children = List.copyOf(children);
   }
 
   SidebarItem(Key key, String label, String count) {
-    this(key, label, count, false, List.of());
+    this(key, label, count, Optional.empty());
+  }
+
+  SidebarItem(Key key, String label, String count, Optional<String> selectionKey) {
+    this(key, label, count, selectionKey, false, List.of());
+  }
+
+  SidebarItem(
+      Key key, String label, String count, boolean openAtFirst, List<SidebarItem> children) {
+    this(key, label, count, Optional.empty(), openAtFirst, children);
   }
 
   /** What a line stands for; it is the same in the next state of the files. */

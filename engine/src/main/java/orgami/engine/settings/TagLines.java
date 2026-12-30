@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import orgami.engine.preferences.TagPreferences;
 import orgami.engine.preferences.TagPreferences.Group;
 import orgami.engine.settings.TagSettings.Offered;
@@ -19,19 +20,24 @@ final class TagLines {
   private static final Pattern TAG =
       Pattern.compile("([\\p{L}\\p{M}\\p{Nl}\\p{Nd}_@#%]+)(?:\\((.)\\))?");
 
+  /** Those to choose from, with the key that a line of the file gives. */
   private final Map<String, Optional<String>> offered = new LinkedHashMap<>();
+
+  private Map<String, String> keys = Map.of();
   private final List<Group> groups = new ArrayList<>();
 
   void add(TagPreferences preferences) {
-    preferences.persistent().forEach(tag -> offer(tag, preferences));
+    preferences.persistent().forEach(this::offer);
     for (Group group : preferences.groups()) {
-      group.tags().forEach(tag -> offer(tag, preferences));
+      group.tags().forEach(this::offer);
       groups.add(group);
     }
+    preferences.keys().keySet().forEach(this::offer);
+    keys = preferences.keys();
   }
 
-  private void offer(String tag, TagPreferences preferences) {
-    offered.putIfAbsent(tag, Optional.ofNullable(preferences.keys().get(tag)));
+  private void offer(String tag) {
+    offered.putIfAbsent(tag, Optional.empty());
   }
 
   /**
@@ -56,7 +62,10 @@ final class TagLines {
         default -> {
           Matcher tag = TAG.matcher(word);
           if (tag.matches()) {
-            offered.putIfAbsent(tag.group(1), Optional.ofNullable(tag.group(2)));
+            offered.merge(
+                tag.group(1),
+                Optional.ofNullable(tag.group(2)),
+                (before, now) -> before.isPresent() ? before : now);
             if (group != null) {
               group.add(tag.group(1));
             }
@@ -66,9 +75,21 @@ final class TagLines {
     }
   }
 
+  /**
+   * Returns the tags with their keys. A key of the file is that of its tag alone: it replaces the
+   * one of the preferences, and a tag of the preferences that has the same goes without.
+   */
   List<Offered> offered() {
+    Set<String> ofFile =
+        offered.values().stream().flatMap(Optional::stream).collect(Collectors.toSet());
     return offered.entrySet().stream()
-        .map(tag -> new Offered(tag.getKey(), tag.getValue()))
+        .map(tag ->
+            new Offered(
+                tag.getKey(),
+                tag.getValue()
+                    .or(() ->
+                        Optional.ofNullable(keys.get(tag.getKey()))
+                            .filter(key -> !ofFile.contains(key)))))
         .toList();
   }
 

@@ -242,6 +242,14 @@ public final class Passage {
         : in(now);
   }
 
+  /**
+   * Returns the passage in the same file after its entries were given identifiers: each is where it
+   * was among them.
+   */
+  public Passage completed(FileOutline now) {
+    return new Passage(now, entry, extent);
+  }
+
   private static List<String> path(EntryRef reference) {
     return reference.reference() instanceof Reference.ByContent(List<String> path, _, _)
         ? path

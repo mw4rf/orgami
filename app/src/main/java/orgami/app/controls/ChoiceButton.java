@@ -7,6 +7,7 @@ import javafx.scene.AccessibleAttribute;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyEvent;
@@ -67,12 +68,43 @@ public final class ChoiceButton extends MenuButton {
     return value == null || value.isEmpty() || value.equals(name) ? name : name + ", " + value;
   }
 
-  /** Makes a menu of its own out of choices. */
+  /**
+   * Makes a menu of its own out of choices. While a {@link #submenu} of it is open, the keys are
+   * those of that one.
+   */
   public static ContextMenu menu(List<Choice> choices) {
     ContextMenu menu = new ContextMenu();
     setItems(menu.getItems()::setAll, choices);
-    menu.addEventHandler(KeyEvent.KEY_TYPED, event -> choose(event, choices, menu::hide));
+    menu.addEventHandler(
+        KeyEvent.KEY_TYPED,
+        event ->
+            choose(
+                event,
+                menu.getItems().stream()
+                    .filter(Submenu.class::isInstance)
+                    .map(Submenu.class::cast)
+                    .filter(Menu::isShowing)
+                    .findFirst()
+                    .map(open -> open.choices)
+                    .orElse(choices),
+                menu::hide));
     return menu;
+  }
+
+  /** Makes a line of a {@link #menu} that opens other choices. */
+  public static Menu submenu(String name, List<Choice> choices) {
+    return new Submenu(name, choices);
+  }
+
+  private static final class Submenu extends Menu {
+    private final List<Choice> choices;
+
+    Submenu(String name, List<Choice> choices) {
+      super(name);
+      this.choices = List.copyOf(choices);
+      setMnemonicParsing(false);
+      setItems(getItems()::setAll, choices);
+    }
   }
 
   /** Runs the first choice that has the character typed, as a click on it would. */

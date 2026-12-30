@@ -41,8 +41,6 @@ import orgami.engine.toml.TomlNode;
  */
 final class PreferencesDecoder {
   /** Of a key that is read so that a file with it is right, and that nothing follows yet. */
-  private static final Phrase NOT_USED = Phrase.of(Kind.NOT_USED);
-
   private final Problems problems;
 
   PreferencesDecoder(Problems problems) {
@@ -225,9 +223,6 @@ final class PreferencesDecoder {
     Map<String, String> keys = in.textByKey("key", TextRule.TAG, TextRule.SELECTION_KEY);
     Map<String, String> owners = new LinkedHashMap<>();
     TableReader keyTable = in.table("key");
-    if (!keys.isEmpty()) {
-      in.note("key", NOT_USED);
-    }
     keys.forEach((tag, key) -> warnReusedKey(keyTable, tag, Optional.of(key), tag, owners));
     return new TagPreferences(
         in.texts("persistent", defaults.persistent(), TextRule.TAG),
@@ -336,13 +331,8 @@ final class PreferencesDecoder {
 
   private static IdPreferences ids(TableReader in) {
     IdPreferences defaults = IdPreferences.DEFAULTS;
-    IdPreferences.Ensure ensure =
-        in.word("ensure", defaults.ensure(), IdPreferences.Ensure.values());
-    if (ensure == IdPreferences.Ensure.TOUCHED || ensure == IdPreferences.Ensure.FILE) {
-      in.note("ensure", Phrase.of(Kind.NOT_USED_TAKEN_AS, Phrase.quoted("created")));
-    }
     return new IdPreferences(
-        ensure,
+        in.word("ensure", defaults.ensure(), IdPreferences.Ensure.values()),
         in.word("case", defaults.letterCase(), IdPreferences.LetterCase.values()),
         in.flag("link_with_id", defaults.linkWithId()));
   }
@@ -439,9 +429,6 @@ final class PreferencesDecoder {
           String name = in.required("name", TextRule.NOT_BLANK);
           Optional<String> key = in.text("key", TextRule.SELECTION_KEYS);
           warnReusedKey(in, "key", key, name, owners);
-          if (key.isPresent()) {
-            in.note("key", NOT_USED);
-          }
           in.checkNotEmpty("block");
           if (!in.has("block")) {
             in.error("block", Phrase.of(Kind.MISSING, Phrase.of(Kind.ONE_BLOCK)));

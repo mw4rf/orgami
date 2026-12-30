@@ -37,6 +37,11 @@ final class Identifiers {
    * (oracle {@code id-existing-then-empty}). Links may lead to any of them, so all count here.
    */
   static List<String> of(Optional<PropertyDrawer> drawer, SourceText source) {
+    return written(drawer, source).filter(value -> !value.equals(NIL)).toList();
+  }
+
+  /** Returns the same with {@code nil}, by which the store may know an entry all the same. */
+  private static Stream<String> written(Optional<PropertyDrawer> drawer, SourceText source) {
     return drawer.map(PropertyDrawer::properties).orElse(List.of()).stream()
         .filter(line ->
             orgami.engine.operations.PropertyDrawer.isSameKey(
@@ -44,9 +49,7 @@ final class Identifiers {
         .map(NodeProperty::value)
         .flatMap(Optional::stream)
         .map(source::text)
-        .filter(value -> !value.equals(NIL))
-        .filter(value -> !value.chars().allMatch(c -> OrgCharacters.isWhitespace((char) c)))
-        .toList();
+        .filter(value -> !value.chars().allMatch(c -> OrgCharacters.isWhitespace((char) c)));
   }
 
   /** Returns those of the entries and of the file itself. */
@@ -58,6 +61,11 @@ final class Identifiers {
             document.allEntries().stream().map(Entry::propertyDrawer))
         .forEach(drawer -> found.addAll(of(drawer, document.source())));
     return found;
+  }
+
+  /** Whether an entry has something for an identifier, {@code nil} included. */
+  static boolean hasText(Document document, Optional<PropertyDrawer> drawer) {
+    return written(drawer, document.source()).findAny().isPresent();
   }
 
   static boolean hasOne(Document document, Optional<PropertyDrawer> drawer) {

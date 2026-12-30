@@ -9,6 +9,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -48,10 +49,17 @@ public record SidebarModel(List<SidebarItem> sections) {
   /**
    * A line as it is drawn.
    *
+   * @param selectionKey the key of a view
    * @param open whether the lines under it follow
    */
   public record Row(
-      Key key, String label, String count, int depth, boolean expandable, boolean open) {
+      Key key,
+      String label,
+      String count,
+      Optional<String> selectionKey,
+      int depth,
+      boolean expandable,
+      boolean open) {
     /** Describes the kind only: names come from the files (plan/TESTING.md §7). */
     @Override
     public String toString() {
@@ -74,7 +82,9 @@ public record SidebarModel(List<SidebarItem> sections) {
   private static void add(SidebarItem item, int depth, Set<String> toggled, List<Row> rows) {
     boolean expandable = !item.children().isEmpty();
     boolean open = expandable && item.openAtFirst() != toggled.contains(item.key().id());
-    rows.add(new Row(item.key(), item.label(), item.count(), depth, expandable, open));
+    rows.add(
+        new Row(
+            item.key(), item.label(), item.count(), item.selectionKey(), depth, expandable, open));
     if (open) {
       // Titles are no parents: what is under one starts at the margin.
       int under = item.key() instanceof Section ? 0 : depth + 1;
@@ -135,7 +145,8 @@ public record SidebarModel(List<SidebarItem> sections) {
               new SidebarItem(
                   new View(view.name()),
                   ViewNames.of(view, preferences, messages),
-                  messages.whole(count(view, state))))
+                  messages.whole(count(view, state)),
+                  view.key()))
           .toList();
     }
 

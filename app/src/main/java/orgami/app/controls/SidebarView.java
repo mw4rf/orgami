@@ -2,6 +2,7 @@ package orgami.app.controls;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -14,6 +15,7 @@ import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -186,6 +188,7 @@ public final class SidebarView extends VBox {
   private final class Cell extends ListCell<Row> {
     private static final double INDENT = 14;
 
+    private final Tooltip tooltip = new Tooltip();
     private final Region margin = new Region();
     private final Node disclosure = Icon.FORWARD.node();
     private final Label name = new Label();
@@ -223,6 +226,7 @@ public final class SidebarView extends VBox {
       pseudoClassStateChanged(PROBLEM, shown && row.key() instanceof BadFolder);
       if (!shown) {
         setAccessibleText(null);
+        setTooltip(null);
         return;
       }
       margin.setMinWidth(row.depth() * INDENT);
@@ -231,10 +235,15 @@ public final class SidebarView extends VBox {
       name.setText(row.label());
       boolean readOnly = row.key() instanceof OrgFile file && !file.writable();
       count.setText(readOnly ? messages.text("sidebar.read-only") : row.count());
+      Optional<String> key =
+          row.selectionKey().map(typed -> messages.text("sidebar.view-key", typed));
+      tooltip.setText(key.orElse(""));
+      setTooltip(key.isPresent() ? tooltip : null);
       setAccessibleText(
           List.of(
                   row.label(),
                   count.getText(),
+                  key.orElse(""),
                   row.expandable()
                       ? messages.text(row.open() ? "sidebar.open" : "sidebar.closed")
                       : "",

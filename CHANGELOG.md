@@ -62,8 +62,6 @@ properties, views and templates from its own preferences. In English and French.
 - Dragging text in the editor.
 - Automatic updates.
 - Linux and Windows.
-- Some preferences are read but not used in this version, and orgami says which: the `key` of a
-  view, `tags.key`, and the values `touched` and `file` of `ids.ensure`.
 
 ### Known limits
 

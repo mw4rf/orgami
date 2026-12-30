@@ -95,13 +95,7 @@ class DocumentedPreferencesTest {
         PreferencesResult read =
             new PreferencesReader().read(row.group(1) + " = " + row.group(2) + "\n");
         assertEquals(Preferences.DEFAULTS, read.preferences(), row.group(1));
-        // What the reader notes as not used, the page must not promise.
-        assertTrue(
-            read.problems().stream()
-                .allMatch(problem ->
-                    problem.severity() == PreferenceProblem.Severity.NOTE
-                        && line.contains("Not used in this version")),
-            row.group(1));
+        assertEquals(List.of(), read.problems(), row.group(1));
         defaults++;
       }
     }

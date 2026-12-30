@@ -277,7 +277,10 @@ enum Panes {
             tag ->
                 new Form(
                     context,
-                    List.of(new Form.Place(color("tag.color"), tags.key("color").key(tag))))));
+                    List.of(
+                        new Form.Place(
+                            Field.text("tag.key", "").withHint(), tags.key("key").key(tag)),
+                        new Form.Place(color("tag.color"), tags.key("color").key(tag))))));
   }
 
   private static List<Section> priorities(Context context) {
@@ -335,19 +338,11 @@ enum Panes {
 
   private static List<Section> ids(Context context) {
     IdPreferences defaults = NONE.ids();
-    // The two others are not used in this version: one is offered only where the file has it.
-    Object written = context.store().value(PreferencePath.of("ids", "ensure")).orElse("");
-    List<String> ensure =
-        Field.words(IdPreferences.Ensure.values()).stream()
-            .filter(word ->
-                word.equals(IdPreferences.Ensure.NEVER.word())
-                    || word.equals(IdPreferences.Ensure.CREATED.word())
-                    || word.equals(written))
-            .toList();
     return List.of(
         Form.of(
             context,
-            Field.choice("ids.ensure", "ensure", ensure, defaults.ensure().word()).withHint(),
+            Field.choice("ids.ensure", "ensure", IdPreferences.Ensure.values(), defaults.ensure())
+                .withHint(),
             Field.choice(
                 "ids.case", "case", IdPreferences.LetterCase.values(), defaults.letterCase()),
             Field.flag("ids.link_with_id", defaults.linkWithId())));
@@ -443,7 +438,11 @@ enum Panes {
                         List.of(newBlock())),
                 path ->
                     List.of(
-                        Form.of(context, path, Field.text("view.name", "").withHint().asRequired()),
+                        Form.of(
+                            context,
+                            path,
+                            Field.text("view.name", "").withHint().asRequired(),
+                            Field.text("view.key", "").withHint()),
                         blocks(context, path.key("block"))))));
   }
 

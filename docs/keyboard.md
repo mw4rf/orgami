@@ -95,6 +95,7 @@ command, and Enter runs it. It also shows the shortcuts, and says why a command 
 | Show Year | `Cmd-4` | `show-year` |
 | Show List | `Cmd-5` | `show-list` |
 | Show Last List | none | `show-last-list` |
+| Go to View… | `Cmd-Shift-G` | `go-to-view` |
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
 | Show System Events | none | `toggle-system-events` |
 | Show Reminders | none | `show-reminders` |

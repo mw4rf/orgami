@@ -11,11 +11,13 @@ import orgami.app.model.TypeAhead;
 /**
  * A line of the command palette, as things are when the palette opens.
  *
+ * @param key the characters that choose it when they are typed alone
  * @param reason why it is not available, if that is known
  */
 public record PaletteItem(
     String title,
     Optional<KeyCombination> shortcut,
+    Optional<String> key,
     boolean available,
     Optional<String> reason,
     Runnable action) {
@@ -25,27 +27,57 @@ public record PaletteItem(
     return new PaletteItem(
         command.title(),
         command.shortcut(),
+        Optional.empty(),
         !command.disabled().get(),
         command.disabledReason(),
         command::run);
   }
 
+  /** Makes the line of a view. */
+  public static PaletteItem ofView(String title, Optional<String> key, Runnable action) {
+    return new PaletteItem(title, Optional.empty(), key, true, Optional.empty(), action);
+  }
+
+  /** What is shown beside the title: the shortcut, or the key to type here. */
+  public String keys() {
+    return shortcut.map(KeyCombination::getDisplayText).or(() -> key).orElse("");
+  }
+
+  /** Returns the items whose key starts with what is typed, the one that it is first. */
+  public static List<PaletteItem> withKey(String typed, List<PaletteItem> items) {
+    if (typed.isEmpty()) {
+      return List.copyOf(items);
+    }
+    return items.stream()
+        .filter(item -> item.key().filter(key -> key.startsWith(typed)).isPresent())
+        .sorted(Comparator.comparing(item -> !item.isKey(typed)))
+        .toList();
+  }
+
+  /** Whether what is typed is the key of this item. */
+  public boolean isKey(String typed) {
+    return key.filter(typed::equals).isPresent();
+  }
+
   /**
-   * Returns the items that match what is typed, whatever its letter case and its accents: first
-   * those whose title starts with it, then those with a word that does, those with words that start
-   * with each of its words, those that contain it, and those that have its letters in order. Among
-   * equals, what is available comes first.
+   * Returns the items that match what is typed: first the one whose key it is, with its letter
+   * case; then, whatever the letter case and the accents, those whose title starts with it, then
+   * those with a word that does, those with words that start with each of its words, those that
+   * contain it, and those that have its letters in order. Among equals, what is available comes
+   * first.
    */
   public static List<PaletteItem> matching(String typed, List<PaletteItem> items) {
     String wanted = plain(typed);
-    if (wanted.isEmpty()) {
+    if (wanted.isEmpty() && items.stream().noneMatch(item -> item.isKey(typed))) {
       return List.copyOf(items);
     }
     record Found(PaletteItem item, int rank) {}
     List<Found> found = new ArrayList<>();
     for (PaletteItem item : items) {
       int rank = rank(wanted, plain(item.title()));
-      if (rank >= 0) {
+      if (item.isKey(typed)) {
+        found.add(new Found(item, -1));
+      } else if (rank >= 0) {
         found.add(new Found(item, 2 * rank + (item.available() ? 0 : 1)));
       }
     }
@@ -54,6 +86,9 @@ public record PaletteItem(
   }
 
   private static int rank(String wanted, String title) {
+    if (wanted.isEmpty()) {
+      return 0;
+    }
     if (title.startsWith(wanted)) {
       return 0;
     }

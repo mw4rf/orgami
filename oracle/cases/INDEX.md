@@ -491,6 +491,9 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `property-value-kept` | F09 | A value with accents; the white space around it is removed. |
 | `id-append` | F10 | In an existing drawer, :ID: goes last. |
 | `id-create` | F10 | A new drawer under the planning line. |
+| `id-after-state` | F10 | ids.ensure = "touched" (DEC-028): a change of state, then an ID. The drawer goes above the record of the state. |
+| `id-after-schedule` | F10 | ids.ensure = "touched": a date, then an ID. The drawer goes under the new planning line. |
+| `id-after-schedule-adapt-indentation` | F10 | ids.ensure = "touched" with format.adapt_indentation = true: everything that is new is indented. |
 | `id-everywhere` | F10 | ids.ensure = "file" (DEC-028): every headline without ID gets one, in document order: archived, commented and empty ones, and headline-like lines in blocks. The text before the first headline gets none. |
 | `id-everywhere-complete` | F10 | ids.ensure = "file" when every entry has an ID: nothing is written. |
 | `id-everywhere-crlf` | F10 | ids.ensure = "file" on a CRLF file. |

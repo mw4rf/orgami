@@ -350,40 +350,7 @@ class PreferencesWindowTest {
   private static String everyKey() throws IOException {
     return Files.readString(
             Path.of("../engine/src/test/resources/orgami/engine/preferences/every-key.toml"))
-        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"')
-        // What nothing follows in this version has no field.
-        .replaceAll("(?m)^ensure = \"touched\"$", "")
-        .replaceAll("(?s)(\\[tags.key].*?)(?=\n\\[)", "")
-        .replaceAll("(?s)(\\[\\[view]]\\s+name = [^\n]*\n)key = [^\n]*\n", "$1");
-  }
-
-  @Test
-  void whatIsNotUsedInThisVersionHasNoFieldAndAWrittenValueIsKept() {
-    files.preferences(
-        """
-        [ids]
-        ensure = "file"
-        [[view]]
-        name = "V"
-        key = "v"
-        [[view.block]]
-        query = "q"
-        """);
-    show();
-    pane(Panes.VIEWS);
-    assertFalse(isEdited(VIEWS.item(0).key("key")));
-    pane(Panes.IDS);
-    ChoiceEditor ensure = (ChoiceEditor) editor("ids.ensure");
-    assertEquals(Optional.of("file"), HeadlessFx.call(ensure::chosen));
-    assertEquals(3, HeadlessFx.call(ensure::options).size());
-    choose(ensure, "created");
-    settle();
-    assertTrue(text().contains("ensure = \"created\""));
-    assertTrue(text().contains("key = \"v\""));
-    pane(Panes.VIEWS);
-    pane(Panes.IDS);
-    ChoiceEditor again = (ChoiceEditor) editor("ids.ensure");
-    assertEquals(2, HeadlessFx.call(again::options).size());
+        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"');
   }
 
   /**
@@ -409,7 +376,7 @@ class PreferencesWindowTest {
       fill(new PreferencePath(List.of()), all);
     }
     pane(Panes.TAGS);
-    for (String table : List.of("color")) {
+    for (String table : List.of("key", "color")) {
       ((Map<?, ?>) byHand.value(PreferencePath.of("tags", table)).orElseThrow())
           .forEach((tag, value) -> {
             NameList names = HeadlessFx.call(() -> window.section(NameList.class));

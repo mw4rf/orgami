@@ -25,6 +25,7 @@ import javafx.beans.value.ObservableValue;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import orgami.app.command.Command;
@@ -43,6 +44,7 @@ import orgami.app.model.InspectorModel;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
+import orgami.app.model.SeveralModel;
 import orgami.app.note.DrawerSheet;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Questions;
@@ -506,7 +508,15 @@ final class EntryActions {
         MenuItem item = new MenuItem(command.title());
         item.setDisable(command.disabled().get());
         item.setOnAction(_ -> command.run());
-        menu.getItems().add(item);
+        List<ChoiceButton.Choice> tags =
+            id == CommandId.TAGS && !command.disabled().get() ? tags(selected) : List.of();
+        if (tags.isEmpty()) {
+          menu.getItems().add(item);
+        } else {
+          Menu choices = ChoiceButton.submenu(messages.text("inspector.tags"), tags);
+          choices.getItems().addAll(new SeparatorMenuItem(), item);
+          menu.getItems().add(choices);
+        }
       }
     }
     menu.show(place, Side.BOTTOM, 0, 0);
@@ -515,6 +525,44 @@ final class EntryActions {
   private static List<EntryInfo> selection(EntryRow row, AgendaListView list) {
     List<EntryInfo> selected = list.selectedRows().stream().map(EntryRow::entry).toList();
     return selected.contains(row.entry()) ? selected : List.of(row.entry());
+  }
+
+  /** The tags that the files offer: one that all the entries have goes, another one comes. */
+  private List<ChoiceButton.Choice> tags(List<EntryInfo> entries) {
+    return SeveralModel.offeredTags(entries).stream()
+        .map(tag -> {
+          String name = tag.tag();
+          boolean all = entries.stream().allMatch(entry -> entry.ownTags().contains(name));
+          return new ChoiceButton.Choice(
+              name,
+              tag.key(),
+              all,
+              () -> {
+                if (entries.size() == 1) {
+                  submit(tags(new SelectedEntry(entries.getFirst()), name, all));
+                } else {
+                  change(
+                      entries.stream().map(SelectedEntry::new).toList(),
+                      new EachEntry.Command(
+                          "set-tags",
+                          entry ->
+                              entry.info().ownTags().contains(name) == all
+                                  ? new EachEntry.Do(tags(entry, name, all))
+                                  : new EachEntry.Same()),
+                      () -> {});
+                }
+              });
+        })
+        .toList();
+  }
+
+  private static Change tags(SelectedEntry entry, String name, boolean remove) {
+    List<String> own = entry.info().ownTags();
+    return Change.tags(
+        entry,
+        remove
+            ? own.stream().filter(tag -> !tag.equals(name)).toList()
+            : entry.file().settings().tags().added(own, List.of(name)));
   }
 
   /** The states that one of the entries can have; where a file does not have it, that is said. */

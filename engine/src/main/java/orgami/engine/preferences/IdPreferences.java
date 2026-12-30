@@ -15,7 +15,7 @@ public record IdPreferences(Ensure ensure, LetterCase letterCase, boolean linkWi
   public enum Ensure implements PreferenceWord {
     /** None: only a command adds one. */
     NEVER("never"),
-    /** The headings orgami creates. */
+    /** The headings orgami creates, and those that are typed in its note editor. */
     CREATED("created"),
     /** Also the entries orgami modifies. */
     TOUCHED("touched"),

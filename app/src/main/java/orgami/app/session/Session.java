@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
@@ -61,6 +62,7 @@ import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.view.WorkspaceAgenda;
+import orgami.engine.write.EntryIdentifiers;
 import orgami.engine.write.OperationRequests;
 import orgami.store.ChangeDetector;
 import orgami.store.ExportFile;
@@ -897,7 +899,13 @@ public final class Session implements AutoCloseable {
     Environment.Writing writing = environment.writing();
     writer.prepare(
         preferences,
-        new OperationRequests(preferences, writing.clock()),
+        new OperationRequests(
+            preferences,
+            writing.clock(),
+            new EntryIdentifiers(
+                UUID::randomUUID,
+                preferences,
+                id -> !latest.content().index().withId(id).isEmpty())),
         current.writes ? Optional.empty() : Optional.of(Outcome.Obstacle.INVALID_PREFERENCES));
     if (!current.writes) {
       return;

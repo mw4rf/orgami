@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
@@ -27,7 +28,11 @@ public record EnsureIds(List<String> ids) implements Operation {
 
   /** Returns how many entries of a file have no identifier. */
   public static int missing(OrgFile file) {
-    Document document = file.document();
+    return missing(file.document());
+  }
+
+  /** Returns the same for a file as the store has read it. */
+  public static int missing(Document document) {
     return (int)
         document.allEntries().stream()
             .filter(entry -> !Identifiers.hasOne(document, entry.propertyDrawer()))
@@ -46,13 +51,22 @@ public record EnsureIds(List<String> ids) implements Operation {
 
   @Override
   public Outcome plan(Situation situation) {
+    return plan(situation, _ -> true, ids);
+  }
+
+  /**
+   * Does it for some entries only.
+   *
+   * @param wanted says it of a place in {@code Document.allEntries}
+   */
+  static Outcome plan(Situation situation, IntPredicate wanted, List<String> ids) {
     Document document = situation.file().document();
     PlanBuilder plan = new PlanBuilder(document);
     Set<String> used = new HashSet<>(Identifiers.in(situation.file()));
     Iterator<String> next = ids.iterator();
     List<Entry> entries = document.allEntries();
     for (int i = 0; i < entries.size() && !plan.isRefused(); i++) {
-      if (Identifiers.hasOne(document, entries.get(i).propertyDrawer())) {
+      if (!wanted.test(i) || Identifiers.hasOne(document, entries.get(i).propertyDrawer())) {
         continue;
       }
       int offset = entries.get(i).span().start();

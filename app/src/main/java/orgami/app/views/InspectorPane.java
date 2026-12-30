@@ -55,6 +55,7 @@ import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.SetTags;
 import orgami.engine.settings.Settings;
+import orgami.engine.settings.TagSettings;
 import orgami.orgcore.tree.PlanningKeyword;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -927,7 +928,7 @@ public final class InspectorPane extends StackPane {
 
     void show(InspectorModel entry, boolean enabled) {
       names = entry.ownTags().stream().map(TagMark::name).toList();
-      offered = entry.offeredTags();
+      offered = entry.offeredTags().stream().map(TagSettings.Offered::tag).toList();
       pills.getChildren().clear();
       entry.ownTags().forEach(tag -> pills.getChildren().add(pill(tag, enabled)));
       for (TagMark tag : entry.inheritedTags()) {
@@ -943,8 +944,9 @@ public final class InspectorPane extends StackPane {
       offer.show(
           messages.text("inspector.tags.offer"),
           entry.offeredTags().stream()
-              .filter(tag -> !names.contains(tag))
-              .map(tag -> new Choice(tag, false, () -> add(List.of(tag))))
+              .map(tag ->
+                  new Choice(
+                      tag.tag(), tag.key(), names.contains(tag.tag()), () -> toggle(tag.tag())))
               .toList());
       ready(offer, enabled && !offer.getItems().isEmpty());
       other.show("", enabled);
@@ -965,8 +967,7 @@ public final class InspectorPane extends StackPane {
       remove.setGraphic(Icon.CLOSE.node());
       remove.getStyleClass().addAll("icon-button", "small-button");
       remove.setAccessibleText(messages.text("inspector.tags.remove", tag.name()));
-      remove.setOnAction(
-          _ -> change(entry -> ownTags(entry).filter(name -> !name.equals(tag.name())).toList()));
+      remove.setOnAction(_ -> remove(tag.name()));
       // The name of the row stands beside the first line of tags.
       HBox box =
           new HBox(pill, remove) {
@@ -989,6 +990,19 @@ public final class InspectorPane extends StackPane {
         replaced = ownTags(entry).filter(tag -> !after.contains(tag)).distinct().toList();
         return after;
       });
+    }
+
+    /** What the menu does: a tag that the entry has goes. */
+    private void toggle(String tag) {
+      if (names.contains(tag)) {
+        remove(tag);
+      } else {
+        add(List.of(tag));
+      }
+    }
+
+    private void remove(String tag) {
+      change(entry -> ownTags(entry).filter(name -> !name.equals(tag)).toList());
     }
 
     /**

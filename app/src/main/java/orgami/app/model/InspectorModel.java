@@ -49,8 +49,7 @@ import orgami.store.ReadOnlyReason;
  * @param states the keywords that the file accepts, in order, each once
  * @param priorities those to choose from; the entry may have another one
  * @param ownTags in order
- * @param offeredTags what to choose from: the persistent tags of the preferences, then those of the
- *     file
+ * @param offeredTags what to choose from: those of the preferences, then those of the file
  * @param properties those of the entry, in order, without its identifier, then those that it
  *     inherits
  * @param addable properties that the preferences declare and the entry does not have
@@ -69,7 +68,7 @@ public record InspectorModel(
     List<PriorityChoice> priorities,
     List<TagMark> ownTags,
     List<TagMark> inheritedTags,
-    List<String> offeredTags,
+    List<TagSettings.Offered> offeredTags,
     Optional<DateMark> scheduled,
     Optional<DateMark> deadline,
     Optional<DateMark> closed,
@@ -178,7 +177,7 @@ public record InspectorModel(
         priorities(settings.priorities()),
         entry.ownTags().stream().map(rows::tag).toList(),
         entry.inheritedTags().stream().map(rows::tag).toList(),
-        settings.tags().offered().stream().map(TagSettings.Offered::tag).toList(),
+        settings.tags().offered(),
         rows.date(entry, DateMark.Kind.SCHEDULED),
         rows.date(entry, DateMark.Kind.DEADLINE),
         rows.date(entry, DateMark.Kind.CLOSED),

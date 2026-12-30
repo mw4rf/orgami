@@ -15,10 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.Files;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
@@ -42,44 +40,6 @@ class PreferencesReaderTest {
   @ValueSource(strings = {Texts.SAMPLE, Texts.CONFIG_DOCUMENT, Texts.EVERY_KEY})
   void completeFileHasNoErrorAndNoUnknownKey(String resource) {
     assertEquals(List.of(), Files.problems(reader.read(Texts.bytes(resource))));
-  }
-
-  /** What a file sets and nothing follows is said, and only that. */
-  @ParameterizedTest
-  @CsvSource(
-      delimiter = '|',
-      textBlock =
-          """
-          /demo/preferences.toml          | ids.ensure, view[0].key, view[1].key, view[2].key, view[3].key
-          /second-sample/preferences.toml | tags.key, view[0].key, view[1].key, view[2].key, view[3].key
-          every-key.toml                  | ids.ensure, tags.key, view[0].key
-          """)
-  void aKeyThatIsNotUsedInThisVersionIsSaid(String resource, String keys) {
-    List<PreferenceProblem> problems = reader.read(Texts.bytes(resource)).problems();
-
-    assertEquals(
-        Stream.of(keys.split(", ")).sorted().toList(),
-        problems.stream().map(PreferenceProblem::path).sorted().toList());
-    for (PreferenceProblem problem : problems) {
-      assertEquals(PreferenceProblem.Severity.NOTE, problem.severity());
-      assertEquals(
-          problem.path().equals("ids.ensure")
-              ? "not used in this version, taken as \"created\""
-              : "not used in this version",
-          problem.message());
-    }
-  }
-
-  @Test
-  void whatIsNotAskedForIsNotSaid() {
-    String text =
-        """
-        ids.ensure = "created"
-        ui.menu_bar_item = true
-        ui.global_capture_shortcut = "Ctrl-Alt-N"
-        """;
-    assertEquals(List.of(), reader.read(text).problems());
-    assertEquals(List.of(), reader.read("ids.ensure = \"never\"\n").problems());
   }
 
   @Test

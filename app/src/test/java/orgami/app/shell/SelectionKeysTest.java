@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -15,11 +16,16 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.geometry.Point2D;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
@@ -38,13 +44,17 @@ import orgami.app.controls.ChoiceButton;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.SidebarModel.Row;
 import orgami.app.shell.StructureActionsTest.PlannedText;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.operations.SetTags;
 
-/** The letters of the states, and the groups of which an entry has one tag, in the window. */
+/**
+ * The letters of the states, tags and views, and the groups of which an entry has one tag, in the
+ * window.
+ */
 @ExtendWith(HeadlessFx.class)
 class SelectionKeysTest {
   @TempDir private Path directory;
@@ -77,6 +87,8 @@ class SelectionKeysTest {
     files.preferences(
         Files.readString(Path.of("..", "fixtures" + resource))
                 .replace("\"" + folder + "\"", "\"" + files.root() + "\"")
+                // Nothing but the change itself is looked at here.
+                .replace("ensure = \"file\"", "ensure = \"never\"")
             + EntryWindow.ALL);
     at = EntryWindow.opened(files, messages);
   }
@@ -137,9 +149,31 @@ class SelectionKeysTest {
             .toList());
   }
 
+  private void openRowMenu() {
+    HeadlessFx.run(() -> {
+      Node row = at.list().leadRow().orElseThrow();
+      Point2D place = row.localToScene(200, 8);
+      Point2D screen = row.localToScreen(200, 8);
+      row.fireEvent(
+          new ContextMenuEvent(
+              ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+              place.getX(),
+              place.getY(),
+              screen.getX(),
+              screen.getY(),
+              false,
+              new PickResult(row, place.getX(), place.getY())));
+    });
+    HeadlessFx.waitUntil("menu", () -> menu().isPresent());
+  }
+
   private ChoiceButton openStates() {
+    return openList("inspector.state");
+  }
+
+  private ChoiceButton openList(String name) {
     HeadlessFx.awaitLayout(at.scene);
-    ChoiceButton states = at.find(ChoiceButton.class, messages.text("inspector.state"));
+    ChoiceButton states = at.find(ChoiceButton.class, messages.text(name));
     HeadlessFx.run(() -> {
       states.requestFocus();
       states.show();
@@ -168,21 +202,7 @@ class SelectionKeysTest {
     open(resource, folder, "* A1\n", "* B1\n");
 
     at.select("A1");
-    HeadlessFx.run(() -> {
-      Node row = at.list().leadRow().orElseThrow();
-      Point2D place = row.localToScene(200, 8);
-      Point2D screen = row.localToScreen(200, 8);
-      row.fireEvent(
-          new ContextMenuEvent(
-              ContextMenuEvent.CONTEXT_MENU_REQUESTED,
-              place.getX(),
-              place.getY(),
-              screen.getX(),
-              screen.getY(),
-              false,
-              new PickResult(row, place.getX(), place.getY())));
-    });
-    HeadlessFx.waitUntil("menu", () -> menu().isPresent());
+    openRowMenu();
     List<String> shown = keys(menu().orElseThrow().getItems());
     assertTrue(shown.contains(stateOfRow + "=" + ofRow.getName().toLowerCase(Locale.ROOT)));
     HeadlessFx.type(ofRow);
@@ -223,6 +243,210 @@ class SelectionKeysTest {
     HeadlessFx.type(KeyCode.X);
     HeadlessFx.awaitLayout(at.scene);
     assertTrue(read("a.org").contains("* SHUT A1\n"));
+  }
+
+  // --- Tags ------------------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "/demo/preferences.toml, ~/org, '#+TAGS: { near(n) wide(w) }\n', N, near, W, wide",
+    "/second-sample/preferences.toml, ~/toolshed, '', N, @north_shed, S, @south_shed",
+  })
+  void aLetterAddsOrRemovesATagInEveryList(
+      String resource,
+      String folder,
+      String lines,
+      KeyCode keyOfOne,
+      String one,
+      KeyCode keyOfTwo,
+      String two)
+      throws IOException {
+    String a = lines + "* A1 :own:\n";
+    String b = lines + "* B1 :" + one + ":\n";
+    open(resource, folder, a, b);
+    PlannedText planned = new PlannedText(at.session.stateProperty().get().preferences());
+    Path fileA = files.root().resolve("a.org");
+    Path fileB = files.root().resolve("b.org");
+    String ownAndOne = planned.after(new SetTags(List.of("own", one)), fileA, a, 0);
+    String ownAndTwo = planned.after(new SetTags(List.of("own", two)), fileA, a, 0);
+
+    String ownAlone = planned.after(new SetTags(List.of("own")), fileA, ownAndTwo, 0);
+
+    // In the menu of a row, the letters are those of the tags while these are shown.
+    at.select("A1");
+    openRowMenu();
+    Menu tags =
+        (Menu)
+            fx(() ->
+                menu().orElseThrow().getItems().stream()
+                    .filter(item -> messages.text("inspector.tags").equals(item.getText()))
+                    .findFirst()
+                    .orElseThrow());
+    assertTrue(
+        keys(tags.getItems()).contains(one + "=" + keyOfOne.getName().toLowerCase(Locale.ROOT)));
+    HeadlessFx.run(tags::show);
+    HeadlessFx.awaitLayout(at.scene);
+    HeadlessFx.type(keyOfOne);
+    await("a.org", ownAndOne);
+    assertTrue(menu().isEmpty());
+
+    at.select("A1");
+    ChoiceButton list = openList("inspector.tags.add");
+    assertTrue(
+        fx(() ->
+            list.getItems().stream()
+                .filter(item -> one.equals(item.getText()))
+                .allMatch(item -> ((CheckMenuItem) item).isSelected())));
+    HeadlessFx.type(keyOfTwo);
+    await("a.org", ownAndTwo);
+    assertFalse(fx(list::isShowing));
+    openList("inspector.tags.add");
+    HeadlessFx.type(keyOfTwo);
+    await("a.org", ownAlone);
+
+    // It comes to the entries that lack it, and goes once all have it.
+    selectAll("A1", "B1");
+    openList("inspector.tags.add");
+    HeadlessFx.type(keyOfOne);
+    await("a.org", ownAndOne);
+    assertEquals(b, read("b.org"));
+    selectAll("A1", "B1");
+    HeadlessFx.waitUntil(
+        "all have it",
+        () ->
+            fx(() -> at.find(ChoiceButton.class, messages.text("inspector.tags.add")))
+                .getItems()
+                .stream()
+                .anyMatch(item ->
+                    one.equals(item.getText())
+                        && item instanceof CheckMenuItem check
+                        && check.isSelected()));
+    openList("inspector.tags.add");
+    HeadlessFx.type(keyOfOne);
+    await("b.org", planned.after(new SetTags(List.of()), fileB, b, 0));
+    await("a.org", ownAlone);
+  }
+
+  // --- Views -----------------------------------------------------------------
+
+  private String shown() {
+    return fx(() ->
+        at.window.shownProperty().get().orElseThrow() instanceof WindowState.ShownView view
+            ? view.name()
+            : "");
+  }
+
+  private void awaitShown(String name) {
+    HeadlessFx.waitUntil("view " + name, () -> shown().equals(name));
+    HeadlessFx.awaitLayout(at.scene);
+  }
+
+  private boolean isPaletteOpen() {
+    return fx(() -> {
+      Node palette = at.scene.lookup(".palette");
+      return palette != null && EntryWindow.isInSight(palette);
+    });
+  }
+
+  private List<String> spokenLines() {
+    return fx(() ->
+        at.scene.getRoot().lookupAll(".palette-row").stream()
+            .filter(node -> node instanceof ListCell<?> cell && !cell.isEmpty())
+            .map(Node::getAccessibleText)
+            .toList());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/demo/preferences.toml, ~/org, H, h, Hearings",
+    "/second-sample/preferences.toml, ~/toolshed, O, o, Out on loan",
+  })
+  void theKeyOfAViewOpensIt(String resource, String folder, KeyCode key, String typed, String name)
+      throws IOException {
+    open(resource, folder, "* A1\n", "* B1\n");
+    assertEquals("All", shown());
+
+    at.run(CommandId.GO_TO_VIEW);
+    assertTrue(isPaletteOpen());
+    String line = messages.text("palette.view", name);
+    assertTrue(spokenLines().contains(messages.text("palette.key", line, typed)));
+    HeadlessFx.type(key);
+    awaitShown(name);
+    assertFalse(isPaletteOpen());
+
+    // In the palette of the commands it chooses the line, and Enter opens it.
+    at.run(CommandId.SHOW_LAST_LIST);
+    HeadlessFx.click(sidebarLine("All"));
+    awaitShown("All");
+    at.run(CommandId.PALETTE);
+    HeadlessFx.type(key);
+    HeadlessFx.awaitLayout(at.scene);
+    assertEquals("All", shown());
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitShown(name);
+
+    ListCell<?> cell = sidebarLine(name);
+    String said = messages.text("sidebar.view-key", typed);
+    assertEquals(said, fx(() -> cell.getTooltip().getText()));
+    assertTrue(fx(cell::getAccessibleText).contains(said));
+    assertNull(fx(() -> sidebarLine("All").getTooltip()));
+  }
+
+  private ListCell<?> sidebarLine(String name) {
+    return fx(() ->
+        (ListCell<?>)
+            at.scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.label().equals(name))
+                .findFirst()
+                .orElseThrow());
+  }
+
+  /** As in the agenda dispatcher of Org; where a key starts another one, Enter ends it. */
+  @Test
+  void theCharactersOfAKeyAreTypedInTurn() throws IOException {
+    files.write("a.org", "* A1\n");
+    files.preferences(
+        "[workspace]\nroots = [\""
+            + files.root()
+            + "\"]\n"
+            + Stream.of("g", "gx", "nn")
+                .map(key ->
+                    "[[view]]\nname = \"View "
+                        + key
+                        + "\"\nkey = \""
+                        + key
+                        + "\"\n[[view.block]]\nquery = \"done or not done\"\n")
+                .collect(Collectors.joining())
+            + EntryWindow.ALL);
+    at = EntryWindow.opened(files, messages);
+    at.run(CommandId.GO_TO_VIEW);
+    HeadlessFx.type(KeyCode.N);
+    HeadlessFx.awaitLayout(at.scene);
+    assertTrue(isPaletteOpen());
+    HeadlessFx.type(KeyCode.N);
+    awaitShown("View nn");
+    at.run(CommandId.GO_TO_VIEW);
+    HeadlessFx.type(KeyCode.G);
+    HeadlessFx.awaitLayout(at.scene);
+    assertTrue(isPaletteOpen());
+    assertEquals("View nn", shown());
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitShown("View g");
+    at.run(CommandId.GO_TO_VIEW);
+    HeadlessFx.type(KeyCode.G, KeyCode.X);
+    awaitShown("View gx");
+    // Another letter is no key, and Escape leaves everything as it is.
+    at.run(CommandId.GO_TO_VIEW);
+    HeadlessFx.type(KeyCode.Q);
+    HeadlessFx.awaitLayout(at.scene);
+    assertTrue(at.says(messages.text("palette.views.none")));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.awaitLayout(at.scene);
+    assertFalse(isPaletteOpen());
+    assertEquals("View gx", shown());
   }
 
   // --- Groups of tags --------------------------------------------------------
@@ -292,5 +516,7 @@ class SelectionKeysTest {
                 .orElseThrow()
                 .getScene()));
     HeadlessFx.run(states::hide);
+    at.run(CommandId.GO_TO_VIEW);
+    Snapshots.save("selection-views" + suffix, at.scene);
   }
 }

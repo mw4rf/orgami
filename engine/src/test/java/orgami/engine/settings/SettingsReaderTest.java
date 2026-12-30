@@ -179,6 +179,23 @@ class SettingsReaderTest {
             .toList());
   }
 
+  @Test
+  void theKeyOfATagIsThatOfTheFileElseThatOfThePreferences() {
+    String preferences = "tags.key = { always = \"a\", more = \"m\", last = \"l\" }\n";
+    TagSettings tags =
+        read(preferences, "#+TAGS: always(b) x(m) y\n#+TAGS: always(c) y(z)\n").settings().tags();
+    assertEquals(
+        List.of(
+            // The first key of the file counts.
+            new Offered("always", Optional.of("b")),
+            // Another tag of the file has its letter.
+            new Offered("more", Optional.empty()),
+            new Offered("last", Optional.of("l")),
+            new Offered("x", Optional.of("m")),
+            new Offered("y", Optional.of("z"))),
+        tags.offered());
+  }
+
   @ParameterizedTest
   @CsvSource({
     // own, added, after

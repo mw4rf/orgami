@@ -24,9 +24,6 @@ name = "Garden"
 paths = ["garden/**"]
 ```
 
-"Not used in this version" marks a key that orgami reads and checks, but that changes nothing yet. If
-your file has one, the list of notices says so. Nothing is wrong, and the file applies.
-
 ## Folders: `workspace`
 
 | Key | Type and default | Effect |
@@ -68,7 +65,7 @@ its own keyword lines uses those only.
 | `tags.column` | whole number, `-77` | Where tags are written on the line. Negative: they end at that column. `0`: one space after the title |
 | `tags.group[].tags` | list of tags, required | Tags that go together. They are offered too |
 | `tags.group[].exclusive` | true or false, `true` | An entry has at most one of them: adding one takes the others off |
-| `tags.key.<TAG>` | one character, none | Not used in this version. Selection key |
+| `tags.key.<TAG>` | one character, none | The letter that adds or removes this tag while a list of tags is open: in the inspector, for several entries, and in the menu of a row. The letters of a `#+TAGS:` line, as in `work(w)`, replace these in their file |
 | `tags.color.<TAG>` | colour, none | The colour of the tag |
 | `priorities.highest` | capital letter or number, `"A"` | The highest priority |
 | `priorities.lowest` | the same, `"C"` | The lowest one |
@@ -101,10 +98,15 @@ works, and is then the same in both.
 | `format.blank_before_new_entry` | `"auto"`, `"always"` or `"never"`, `"auto"` | A blank line before a new entry. `"auto"` does as the entries around it |
 | `format.adapt_indentation` | true or false, `false` | Indent dates, properties and records under their title |
 | `format.list_indent_offset` | whole number, `0` | More indentation for nested lists, in the note editor |
-| `ids.ensure` | `"never"`, `"created"`, `"touched"` or `"file"`, `"never"` | `"never"`: no `:ID:` is added. `"created"`: an entry made with **New Entry…**, or added to the note of a day, gets one. `"touched"` and `"file"` are not used in this version, and taken as `"created"` |
+| `ids.ensure` | `"never"`, `"created"`, `"touched"` or `"file"`, `"never"` | `"never"`: no `:ID:` is added. `"created"`: an entry made with **New Entry…**, added to the note of a day or typed in the note editor gets one. `"touched"`: an entry whose text orgami changes gets one too. `"file"`: every entry of a file gets one when orgami writes to the file. See below |
 | `ids.case` | `"lower"` or `"upper"`, `"lower"` | The letters of a new ID |
 | `ids.link_with_id` | true or false, `false` | Links to entries use their ID, and an entry without one gets it |
 | `startup.folded` | `"showeverything"` and the words below, `"showeverything"` | How the outline of a file opens |
+
+With `"created"` and `"touched"` the ID is part of the change. With `"file"` it is a second write,
+right after the first. Edit > Undo takes both back at once. Moving, promoting, refiling or archiving
+an entry does not change its text: `"touched"` gives it no ID. An entry typed in the note editor is
+one whose title was not there when the text was last saved.
 
 The words of `startup.folded` are those of `#+STARTUP:`: `overview`, `content`, `show2levels` to
 `show5levels`, `showall`, `showeverything`, `fold` and `nofold`. A file with its own line follows
@@ -169,7 +171,7 @@ Today, Upcoming and Deadlines. A view of yours with one of these English names r
 | Key | Type and default | Effect |
 |---|---|---|
 | `view[].name` | text, required | The name in the sidebar |
-| `view[].key` | text without space, none | Not used in this version. Selection key |
+| `view[].key` | text without space, none | Opens the view: type it in **Go to View…** (`Cmd-Shift-G`) or in the Command Palette. Its characters are typed one after the other |
 | `view[].block[].title` | text, `""` | The title above the list |
 | `view[].block[].query` | query, required without `agenda` | Which entries are listed |
 | `view[].block[].agenda` | a span, none | Show the agenda of these days. `query` then only leaves entries out |
@@ -410,10 +412,3 @@ command gives another text there and here.
 | `org-datetree-add-timestamp` | The headings of a date tree have no timestamp |
 | `org-scheduled-past-days`, `org-deadline-past-days` | An open task that is late stays in the agenda for 10,000 days |
 | `org-extend-today-until` | A day ends at midnight |
-
-## Not in this version yet
-
-These keys are read and checked, and change nothing:
-
-- the selection keys of tags and of views: `tags.key` and `view[].key`;
-- the values `"touched"` and `"file"` of `ids.ensure`, which do what `"created"` does.

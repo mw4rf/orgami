@@ -866,6 +866,15 @@ public final class OrgEditor {
   }
 
   /**
+   * Does the same when more was typed since: what is typed gets the lines that the save has added.
+   *
+   * @param typed with these lines
+   */
+  public void takeTyped(Passage now, String typed) {
+    take(now, typed, control.document()::asOneStep);
+  }
+
+  /**
    * Does the same with a text that somebody else has written, at least in part. To undo it runs
    * what {@link #setOnReloadCrossed} was given: the text is then older than the file.
    *

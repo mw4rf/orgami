@@ -14,7 +14,7 @@ import orgami.engine.preferences.TagPreferences.Group;
  * @param inherit whether an entry has the tags of its ancestors and of the file
  * @param excludedFromInheritance tags that are never inherited
  * @param offered the tags to choose from: those of the preferences, then those of the {@code
- *     #+TAGS:} lines of the file, each once
+ *     #+TAGS:} lines of the file, each once; a key of the file replaces that of the preferences
  * @param groups the tags that belong together, those of the preferences first
  */
 public record TagSettings(

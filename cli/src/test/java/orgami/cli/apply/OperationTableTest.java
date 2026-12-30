@@ -22,11 +22,15 @@ import org.junit.jupiter.api.Test;
 import orgami.engine.operations.InTurn;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Unchanged;
+import orgami.engine.operations.WithIdentifiers;
 
 class OperationTableTest {
   /** They run other operations, and have the name of what they run. */
   private static final Set<String> CARRIERS =
-      Set.of(internalName(InTurn.class), internalName(Unchanged.class));
+      Set.of(
+          internalName(InTurn.class),
+          internalName(Unchanged.class),
+          internalName(WithIdentifiers.class));
 
   private static final String OPERATION = internalName(Operation.class);
 

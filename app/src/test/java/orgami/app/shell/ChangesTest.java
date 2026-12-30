@@ -1249,7 +1249,7 @@ class ChangesTest {
     open("#+FILETAGS: :f:\n* A :x:x:\n", "tags.persistent = [\"home\", \"x\"]\ntags.column = 0");
     select("A");
     assertEquals(
-        List.of("home"),
+        List.of("home", "x"),
         fx(() ->
             find(ChoiceButton.class, "Add a tag").getItems().stream()
                 .map(MenuItem::getText)

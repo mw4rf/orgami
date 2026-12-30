@@ -3,20 +3,44 @@ package orgami.engine.write;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import orgami.engine.operations.AddNote;
+import orgami.engine.operations.ClockCancel;
 import orgami.engine.operations.ClockIn;
+import orgami.engine.operations.ClockOut;
+import orgami.engine.operations.DeleteProperty;
+import orgami.engine.operations.EnsureIds;
+import orgami.engine.operations.InTurn;
+import orgami.engine.operations.MoveTimestamp;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome;
+import orgami.engine.operations.PropertyHolder;
+import orgami.engine.operations.RemoveDate;
+import orgami.engine.operations.ReplaceBody;
+import orgami.engine.operations.SetDate;
+import orgami.engine.operations.SetPriority;
+import orgami.engine.operations.SetProperty;
+import orgami.engine.operations.SetState;
+import orgami.engine.operations.SetStateWithProperties;
+import orgami.engine.operations.SetTags;
+import orgami.engine.operations.SetTitle;
+import orgami.engine.operations.SetWarning;
 import orgami.engine.operations.Situation;
+import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.operations.ToggleCheckbox;
+import orgami.engine.operations.WithIdentifiers;
+import orgami.engine.preferences.IdPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.tree.Document;
 import orgami.store.EntryRef;
+import orgami.store.GateTarget;
 import orgami.store.GateTarget.Extent;
 import orgami.store.Operation.Base;
 import orgami.store.WriteCoordinator;
@@ -49,11 +73,29 @@ public final class OperationRequests {
   private final Preferences preferences;
   private final SettingsReader reader;
   private final Clock clock;
+  private final Optional<EntryIdentifiers> identifiers;
 
   /**
+   * Makes requests that give no identifier but those of the operations.
+   *
    * @param clock gives the time that operations record, in the time zone of the user
    */
   public OperationRequests(Preferences preferences, Clock clock) {
+    this(preferences, clock, Optional.empty());
+  }
+
+  /**
+   * Makes requests that also give the identifiers that {@code ids.ensure} wants (DEC-028).
+   *
+   * @param identifiers makes them
+   */
+  public OperationRequests(Preferences preferences, Clock clock, EntryIdentifiers identifiers) {
+    this(preferences, clock, Optional.of(identifiers));
+  }
+
+  private OperationRequests(
+      Preferences preferences, Clock clock, Optional<EntryIdentifiers> identifiers) {
+    this.identifiers = identifiers;
     this.preferences = Objects.requireNonNull(preferences);
     this.reader = new SettingsReader(preferences);
     this.clock = Objects.requireNonNull(clock);
@@ -88,8 +130,9 @@ public final class OperationRequests {
     return onEntry(operation, file, entry, now());
   }
 
-  private WriteRequest onEntry(Operation operation, Path file, EntryRef entry, LocalDateTime now) {
+  private WriteRequest onEntry(Operation asked, Path file, EntryRef entry, LocalDateTime now) {
     Objects.requireNonNull(entry);
+    Operation operation = identified(asked, file, Optional.of(entry));
     WriteTarget target =
         switch (operation.reach()) {
           case ENTRY -> new WriteTarget.Entry(entry, Extent.ENTRY);
@@ -143,8 +186,9 @@ public final class OperationRequests {
    *
    * @throws IllegalArgumentException if the operation reaches an entry only
    */
-  public WriteRequest onFile(Operation operation, Path file) {
-    requireWholeFile(operation);
+  public WriteRequest onFile(Operation asked, Path file) {
+    requireWholeFile(asked);
+    Operation operation = identified(asked, file, Optional.empty());
     return request(
         operation,
         file,
@@ -170,6 +214,99 @@ public final class OperationRequests {
         new WriteTarget.NewFile(operation.writesArchives()),
         Optional.empty(),
         now());
+  }
+
+  /**
+   * Makes the request that gives an identifier to every entry of a file that has none, after a
+   * write of that file; nothing unless {@code ids.ensure} is {@code file} and there is one. It is a
+   * change of its own (plan/SAFETY.md §10).
+   *
+   * @param document the file as it was read after the write
+   */
+  public Optional<WriteRequest> completing(Path file, Document document) {
+    if (preferences.ids().ensure() != IdPreferences.Ensure.FILE) {
+      return Optional.empty();
+    }
+    int missing = EnsureIds.missing(document);
+    return identifiers
+        .filter(_ -> missing > 0)
+        .map(ids -> onFile(new EnsureIds(ids.next(missing)), file));
+  }
+
+  /**
+   * Adds what {@code ids.ensure} wants to a change. With {@code file} it comes after the write, see
+   * {@link #completing}.
+   */
+  private Operation identified(Operation operation, Path file, Optional<EntryRef> entry) {
+    IdPreferences.Ensure ensure = preferences.ids().ensure();
+    if (identifiers.isEmpty()
+        || ensure != IdPreferences.Ensure.CREATED && ensure != IdPreferences.Ensure.TOUCHED) {
+      return operation;
+    }
+    EntryIdentifiers ids = identifiers.get();
+    boolean touched = ensure == IdPreferences.Ensure.TOUCHED;
+    return switch (operation) {
+      case ReplaceBody body ->
+          new WithIdentifiers(
+              body,
+              touched ? WithIdentifiers.Scope.CHANGED_ENTRIES : WithIdentifiers.Scope.NEW_HEADINGS,
+              ids.next(headings(body.after()) + 1));
+      case InTurn(String kind, List<InTurn.Step> steps) when touched ->
+          new InTurn(
+              kind,
+              steps.stream()
+                  .map(step ->
+                      new InTurn.Step(
+                          step.entry(), identified(step.operation(), file, step.entry())))
+                  .toList());
+      // The clock that this one stops is of another entry.
+      case ClockIn clock when touched && clock.reach() == Operation.Reach.WHOLE_FILE ->
+          new WithIdentifiers(clock, WithIdentifiers.Scope.CHANGED_ENTRIES, ids.next(2));
+      // An entry that is found by its identifier has one.
+      case Operation change
+          when touched
+              && isChangeOfEntry(change)
+              && entry.isPresent()
+              && entry.get().reference() instanceof GateTarget.Reference.ByContent ->
+          new WithIdentifiers(
+              change, WithIdentifiers.Scope.ENTRY, List.of(ids.of(file, entry.get())));
+      default -> operation;
+    };
+  }
+
+  /**
+   * Whether an operation changes what the entry says. One that moves, copies or removes entries, or
+   * changes their level, leaves them as they are.
+   */
+  private static boolean isChangeOfEntry(Operation operation) {
+    return switch (operation) {
+      case SetState _,
+          SetStateWithProperties _,
+          SetPriority _,
+          SetTags _,
+          SetTitle _,
+          SetDate _,
+          RemoveDate _,
+          SetWarning _,
+          MoveTimestamp _,
+          AddNote _,
+          ToggleArchiveTag _,
+          ClockIn _,
+          ClockOut _,
+          ClockCancel _ ->
+          true;
+      case ToggleCheckbox toggle -> toggle.reach() == Operation.Reach.ENTRY;
+      case SetProperty set -> set.holder() == PropertyHolder.ENTRY;
+      // Whoever removes the identifier does not want another one.
+      case DeleteProperty delete ->
+          delete.holder() == PropertyHolder.ENTRY && !delete.key().equalsIgnoreCase("ID");
+      default -> false;
+    };
+  }
+
+  /** Returns how many headings a text may have at most. */
+  private static int headings(String text) {
+    return (int) text.lines().filter(line -> line.startsWith("*")).count();
   }
 
   private static void requireWholeFile(Operation operation) {

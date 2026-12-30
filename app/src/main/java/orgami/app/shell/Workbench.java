@@ -29,6 +29,7 @@ import orgami.app.calendar.Period;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.command.PaletteItem;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
@@ -377,6 +378,7 @@ public final class Workbench {
         messages.text("palette.reason.sheet"));
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
+    window.setViews(this::viewItems, ready);
     commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
     implementCalendar(commands);
@@ -1620,6 +1622,17 @@ public final class Workbench {
 
   private List<ViewPreferences> views() {
     return Views.of(state.preferences());
+  }
+
+  /** The views as lines of the palette. */
+  private List<PaletteItem> viewItems() {
+    return views().stream()
+        .map(view ->
+            PaletteItem.ofView(
+                messages.text("palette.view", ViewNames.of(view, state.preferences(), messages)),
+                view.key(),
+                () -> goAndFocus(new View(view.name()))))
+        .toList();
   }
 
   private void showView(ViewPreferences view) {

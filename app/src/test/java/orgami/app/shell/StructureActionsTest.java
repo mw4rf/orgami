@@ -381,6 +381,31 @@ class StructureActionsTest {
     at.awaitFile(text("refile-file-last-child/expected.org"));
   }
 
+  /** Both files are completed, and all of it is one step (ids.ensure). */
+  @Test
+  void aRefileGivesTheIdentifiersThatBothFilesWant() {
+    Path target = files.write("target.org", "* Plan\n");
+    String before = "* Walk\n* Stay\n";
+    open(before, WORKSPACE_TARGETS + "[ids]\nensure = \"file\"\n");
+    at.select("Walk");
+    at.run(CommandId.REFILE);
+    refileTo("target plan");
+    HeadlessFx.waitUntil("both", () -> ids(at.file) == 1 && ids(target) == 2);
+    awaitOver();
+    String[] after = {files.read(at.file), files.read(target)};
+    at.run(CommandId.UNDO);
+    at.awaitFile(before);
+    awaitFile(target, "* Plan\n");
+    HeadlessFx.waitUntil("one step", () -> !at.isEnabled(CommandId.UNDO));
+    at.run(CommandId.REDO);
+    awaitFile(target, after[1]);
+    at.awaitFile(after[0]);
+  }
+
+  private long ids(Path file) {
+    return files.read(file).lines().filter(line -> line.startsWith(":ID: ")).count();
+  }
+
   @Test
   void theFirstEntryOfAnArchiveIsConfirmed() {
     String before = text("archive-new-file/input.org");

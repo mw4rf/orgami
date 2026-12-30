@@ -21,7 +21,8 @@ class PaletteItemTest {
   }
 
   private static PaletteItem item(String title, boolean available) {
-    return new PaletteItem(title, Optional.empty(), available, Optional.empty(), () -> {});
+    return new PaletteItem(
+        title, Optional.empty(), Optional.empty(), available, Optional.empty(), () -> {});
   }
 
   @Test
@@ -34,6 +35,25 @@ class PaletteItemTest {
         List.of("Show the List", "Show or Hide Split"),
         matching("sh li", "Show or Hide Split", "Show the List"));
     assertEquals(List.of(), matching("yad", "Show Day"));
+  }
+
+  @Test
+  void whatIsTypedIsTheKeyOfAViewFirst() {
+    List<PaletteItem> items =
+        List.of(
+            item("We", true),
+            PaletteItem.ofView("Far", Optional.of("we"), () -> {}),
+            PaletteItem.ofView("Near", Optional.of("w"), () -> {}),
+            PaletteItem.ofView("Out", Optional.of("W"), () -> {}));
+    assertEquals(List.of("Near", "We"), titles(PaletteItem.matching("w", items)));
+    assertEquals(List.of("Far", "We"), titles(PaletteItem.matching("we", items)));
+    assertEquals(List.of("Near", "Far"), titles(PaletteItem.withKey("w", items)));
+    assertEquals(List.of("Out"), titles(PaletteItem.withKey("W", items)));
+    assertEquals(4, PaletteItem.withKey("", items).size());
+  }
+
+  private static List<String> titles(List<PaletteItem> items) {
+    return items.stream().map(PaletteItem::title).toList();
   }
 
   @Test

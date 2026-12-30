@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
@@ -216,6 +217,7 @@ public final class Writer {
   private Optional<Obstacle> obstacle = Optional.empty();
   private Optional<WriteCoordinator> coordinator = Optional.empty();
   private final List<Waiting> waiting = new ArrayList<>();
+
   private final Deque<Step> undo = new ArrayDeque<>();
   private final Deque<Step> redo = new ArrayDeque<>();
 
@@ -230,6 +232,16 @@ public final class Writer {
 
   /** How many batches, undos and redos are on their way. */
   private int running;
+
+  /** The files whose entries could not be given identifiers, as the user has been told. */
+  private final Set<Path> incomplete = new HashSet<>();
+
+  /**
+   * The files that were written while other changes were on their way. They are given identifiers
+   * once: after the first of two writes, the entry of the second would be another one, and the
+   * second could not be undone after them.
+   */
+  private final Map<Path, Owed> owed = new LinkedHashMap<>();
 
   /** Whether another program works on the files: every write is refused. */
   private boolean held;
@@ -342,6 +354,7 @@ public final class Writer {
         refused.operation(),
         refused.file(),
         refused.overriding().orElseThrow(),
+        true,
         outcome -> Platform.runLater(() -> listener.accept(outcome, concern)));
   }
 
@@ -352,11 +365,24 @@ public final class Writer {
    * @param done receives what became of it, in place of the listener
    */
   public void restore(Path file, WriteRequest request, Consumer<Outcome> done) {
-    write(request.name(), file, request, outcome -> Platform.runLater(() -> done.accept(outcome)));
+    write(
+        request.name(),
+        file,
+        request,
+        false,
+        outcome -> Platform.runLater(() -> done.accept(outcome)));
   }
 
+  /**
+   * @param completes whether the file is then given the identifiers that it wants; one that gets
+   *     the content of a backup is to have that and nothing else
+   */
   private void write(
-      String operation, Path file, WriteRequest request, Consumer<Outcome> outcomes) {
+      String operation,
+      Path file,
+      WriteRequest request,
+      boolean completes,
+      Consumer<Outcome> outcomes) {
     Consumer<Outcome> done =
         outcome -> {
           settle(outcome);
@@ -387,15 +413,23 @@ public final class Writer {
         return;
       }
       int asked = history;
+      BiConsumer<WriteResult, List<Completion>> end =
+          (result, completions) -> {
+            record(
+                operation,
+                result,
+                asked,
+                request.target() instanceof WriteTarget.NewFile,
+                completions);
+            done.accept(Finished.of(operation, file, result, request));
+            ended();
+          };
       toWrite(
           open ->
-              open.submit(request)
-                  .thenAccept(result ->
-                      host.post(() -> {
-                        record(operation, result, asked);
-                        done.accept(Finished.of(operation, file, result, request));
-                        ended();
-                      })),
+              completes
+                  ? submit(open, target.get(), request, end)
+                  : open.submit(request)
+                      .thenAccept(result -> host.post(() -> end.accept(result, List.of()))),
           refused);
     });
   }
@@ -523,7 +557,7 @@ public final class Writer {
     write(
         ready.request().file(),
         now -> Optional.of(now).filter(ready::isFrom).map(_ -> ready.request()),
-        done);
+        (outcome, _) -> done.accept(outcome));
   }
 
   /**
@@ -535,6 +569,19 @@ public final class Writer {
    */
   public void save(
       Path file, Function<OperationRequests, WriteRequest> maker, Consumer<Outcome> done) {
+    save(file, maker, (outcome, _) -> done.accept(outcome));
+  }
+
+  /**
+   * Does the same for an editor that must know the file as it is in the end.
+   *
+   * @param done also receives the file after the write that gave identifiers to its entries, if
+   *     there was one
+   */
+  public void save(
+      Path file,
+      Function<OperationRequests, WriteRequest> maker,
+      BiConsumer<Outcome, Optional<FileSnapshot>> done) {
     write(file, now -> Optional.of(maker.apply(now.requests())), done);
   }
 
@@ -542,16 +589,19 @@ public final class Writer {
    * @param maker nothing if the request is not for the folder that is open
    */
   private void write(
-      Path file, Function<Target, Optional<WriteRequest>> maker, Consumer<Outcome> done) {
+      Path file,
+      Function<Target, Optional<WriteRequest>> maker,
+      BiConsumer<Outcome, Optional<FileSnapshot>> done) {
     host.post(() -> {
       running++;
       int asked = history;
-      Consumer<Outcome> end =
-          outcome -> {
+      BiConsumer<Outcome, Optional<FileSnapshot>> over =
+          (outcome, completed) -> {
             settle(outcome);
-            Platform.runLater(() -> done.accept(outcome));
+            Platform.runLater(() -> done.accept(outcome, completed));
             ended();
           };
+      Consumer<Outcome> end = outcome -> over.accept(outcome, Optional.empty());
       Optional<WriteRequest> made;
       try {
         made = target.flatMap(maker);
@@ -577,12 +627,21 @@ public final class Writer {
       }
       toWrite(
           open ->
-              open.submit(request)
-                  .thenAccept(result ->
-                      host.post(() -> {
-                        record(request.name(), result, asked);
-                        end.accept(Finished.of(request.name(), file, result, request));
-                      })),
+              submit(
+                  open,
+                  target.get(),
+                  request,
+                  (result, completions) -> {
+                    record(
+                        request.name(),
+                        result,
+                        asked,
+                        request.target() instanceof WriteTarget.NewFile,
+                        completions);
+                    over.accept(
+                        Finished.of(request.name(), file, result, request),
+                        completions.stream().findFirst().map(Completion::snapshot));
+                  }),
           refused);
     });
   }
@@ -733,6 +792,7 @@ public final class Writer {
         return;
       }
       int asked = history;
+      Target origin = target.get();
       toWrite(
           open -> {
             Command command =
@@ -741,14 +801,25 @@ public final class Writer {
                     pair.second().name(),
                     Course.CHANGE,
                     Stream.of(pair.first(), pair.second()).map(WriteRequest::file).toList());
-            return command
+            CompletableFuture<Void> last = new CompletableFuture<>();
+            command
                 .submitPair(pair.first(), pair.second())
                 .thenAccept(result ->
                     host.post(() -> {
-                      PairOutcome outcome = conclude(open, pair, result, asked);
                       command.end();
-                      over.accept(outcome);
+                      complete(
+                          open,
+                          origin,
+                          result instanceof PairResult.Done(Written first, Written second)
+                              ? List.of(first, second)
+                              : List.of(),
+                          pair.first().overridesPolicy(),
+                          completions -> {
+                            over.accept(conclude(open, pair, result, asked, completions));
+                            last.complete(null);
+                          });
                     }));
+            return last;
           },
           refused);
     });
@@ -794,12 +865,20 @@ public final class Writer {
   }
 
   /** Remembers what was written, and has the state of the session follow it. */
-  private PairOutcome conclude(WriteCoordinator open, Pair pair, PairResult result, int asked) {
+  private PairOutcome conclude(
+      WriteCoordinator open,
+      Pair pair,
+      PairResult result,
+      int asked,
+      List<Completion> completions) {
     return switch (result) {
       case PairResult.Done(Written first, Written second) -> {
         if (asked == history) {
-          last = List.of(first.undo(), second.undo());
-          push(undo, step(pair, first.undo(), second.undo()));
+          Step step = step(pair, first.undo(), second.undo());
+          List<Unit> units = new ArrayList<>(step.units());
+          units.addAll(units(completions));
+          last = tokens(units);
+          push(undo, new Step(step.operation(), List.copyOf(units)));
           redo.clear();
           showSteps();
         }
@@ -973,6 +1052,10 @@ public final class Writer {
     private final Target target;
     private final int history;
     private final Map<Path, Document> written = new HashMap<>();
+
+    /** The last write of each file. */
+    private final Map<Path, Written> last = new LinkedHashMap<>();
+
     private final List<Unit> units = new ArrayList<>();
     private final List<Finished> writes = new ArrayList<>();
 
@@ -1006,6 +1089,7 @@ public final class Writer {
 
     void add(WriteRequest request, Written result) {
       writes.add(finished(request, result));
+      last.put(request.file(), result);
       if (result.snapshot().content() instanceof OrgText text) {
         written.put(request.file(), text.document());
       }
@@ -1071,7 +1155,15 @@ public final class Writer {
   private void writeNext(WriteCoordinator open, Parts parts, Consumer<PartsOutcome> over) {
     Part part = parts.left.peek();
     if (part == null) {
-      over.accept(conclude(parts, Optional.empty()));
+      complete(
+          open,
+          parts.target,
+          parts.last.values(),
+          parts.overriding,
+          completions -> {
+            parts.units.addAll(units(completions));
+            over.accept(conclude(parts, Optional.empty()));
+          });
       return;
     }
     Consumer<PairOutcome> stop = why -> over.accept(conclude(parts, Optional.of(why)));
@@ -1814,6 +1906,8 @@ public final class Writer {
   /** Forgets what can be undone: other folders are opened. */
   public void forgetSteps() {
     history++;
+    incomplete.clear();
+    owed.clear();
     last = List.of();
     undo.clear();
     redo.clear();
@@ -1861,6 +1955,10 @@ public final class Writer {
   }
 
   private void ended() {
+    if (running == 1 && !owed.isEmpty()) {
+      completeOwed();
+      return;
+    }
     running--;
     while (running == 0 && !afterwards.isEmpty()) {
       afterwards.poll().run();
@@ -2046,17 +2144,42 @@ public final class Writer {
     }
     toWrite(
         open ->
-            open.submit(request)
-                .thenAccept(result ->
-                    host.post(() -> {
-                      record(operation.name(), result, asked.history);
-                      end(
-                          asked,
-                          change,
-                          typed,
-                          Finished.of(operation.name(), file, result, request));
-                    })),
+            submit(
+                open,
+                asked.target,
+                request,
+                (result, completions) -> {
+                  record(operation.name(), result, asked.history, false, completions);
+                  end(asked, change, typed, Finished.of(operation.name(), file, result, request));
+                }),
         refused);
+  }
+
+  /**
+   * Writes, then gives the identifiers that the file wants.
+   *
+   * @param then receives what became of it and the writes after it
+   * @return completes when all of it is over: a synchronisation waits for the last write
+   */
+  private CompletionStage<?> submit(
+      WriteCoordinator open,
+      Target asked,
+      WriteRequest request,
+      BiConsumer<WriteResult, List<Completion>> then) {
+    CompletableFuture<Void> over = new CompletableFuture<>();
+    open.submit(request)
+        .thenAccept(result ->
+            host.post(() ->
+                complete(
+                    open,
+                    asked,
+                    written(result),
+                    request.overridesPolicy(),
+                    completions -> {
+                      then.accept(result, completions);
+                      over.complete(null);
+                    })));
+    return over;
   }
 
   /** The message of an exception may hold a text of a file. */
@@ -2135,14 +2258,177 @@ public final class Writer {
 
   /** Remembers a write, which is not one of an undo. */
   private void record(String operation, WriteResult result, int asked) {
+    record(operation, result, asked, false, List.of());
+  }
+
+  /**
+   * Remembers a write and those that gave identifiers after it: one step.
+   *
+   * @param creates whether it created its file
+   */
+  private void record(
+      String operation, WriteResult result, int asked, boolean creates, List<Completion> after) {
     token(result)
         .filter(_ -> asked == history)
         .ifPresent(token -> {
-          last = List.of(token);
-          push(undo, new Step(operation, token));
+          List<Unit> units = new ArrayList<>();
+          units.add(new Unit(token, Optional.empty(), creates));
+          units.addAll(units(after));
+          last = tokens(units);
+          push(undo, new Step(operation, List.copyOf(units)));
           redo.clear();
           showSteps();
         });
+  }
+
+  // --- The identifiers that a file wants after a write -----------------------
+
+  /**
+   * A write that gave identifiers to the entries of a file (plan/SAFETY.md §10).
+   *
+   * @param snapshot the file after it
+   */
+  private record Completion(UndoToken token, FileSnapshot snapshot) {}
+
+  /**
+   * A file that wants identifiers.
+   *
+   * @param overriding whether the user has decided against the advice of the policy
+   */
+  private record Owed(FileSnapshot file, boolean overriding) {}
+
+  private static List<Unit> units(List<Completion> completions) {
+    return completions.stream().map(one -> new Unit(one.token(), Optional.empty(), false)).toList();
+  }
+
+  private static List<Written> written(WriteResult... results) {
+    return Stream.of(results).filter(Written.class::isInstance).map(Written.class::cast).toList();
+  }
+
+  /**
+   * Gives an identifier to every entry that has none of the files that a command has just written,
+   * if the preferences want so. Each file is a write of its own. One that is refused is told, and
+   * takes nothing back; it is told again only once the file could be completed meanwhile.
+   *
+   * @param asked what the command was made with; if that is over, nothing more is written
+   * @param overriding whether the user has decided against the advice of the policy
+   * @param then receives the writes that were made
+   */
+  private void complete(
+      WriteCoordinator open,
+      Target asked,
+      Collection<Written> writes,
+      boolean overriding,
+      Consumer<List<Completion>> then) {
+    writes.forEach(write -> {
+      owed.remove(write.snapshot().path());
+      owed.put(write.snapshot().path(), new Owed(write.snapshot(), overriding));
+    });
+    if (running > 1 || writes.isEmpty()) {
+      then.accept(List.of());
+    } else {
+      completeNext(open, asked, takeOwed(), new ArrayList<>(), then);
+    }
+  }
+
+  /** The file that was written last comes first. */
+  private Deque<Owed> takeOwed() {
+    Deque<Owed> files = new ArrayDeque<>();
+    owed.values().forEach(files::addFirst);
+    owed.clear();
+    return files;
+  }
+
+  /** Does it after the last of several changes if that one has written nothing. */
+  private void completeOwed() {
+    Deque<Owed> files = takeOwed();
+    Optional<Step> step = Optional.ofNullable(undo.peek());
+    if (target.isEmpty() || step.isEmpty()) {
+      ended();
+      return;
+    }
+    toWrite(
+        open -> {
+          CompletableFuture<Void> over = new CompletableFuture<>();
+          completeNext(
+              open,
+              target.get(),
+              files,
+              new ArrayList<>(),
+              completions -> {
+                addTo(step.get(), units(completions));
+                ended();
+                over.complete(null);
+              });
+          return over;
+        },
+        _ -> ended());
+  }
+
+  /** Has the undo of a step take these writes back too. */
+  private void addTo(Step step, List<Unit> more) {
+    if (more.isEmpty() || !undo.contains(step)) {
+      return;
+    }
+    List<Unit> units = new ArrayList<>(step.units());
+    units.addAll(more);
+    Step whole = new Step(step.operation(), List.copyOf(units));
+    if (step.equals(undo.peek())) {
+      last = tokens(units);
+    }
+    List<Step> steps = new ArrayList<>(undo);
+    steps.replaceAll(one -> one.equals(step) ? whole : one);
+    undo.clear();
+    undo.addAll(steps);
+    showSteps();
+  }
+
+  private void completeNext(
+      WriteCoordinator open,
+      Target asked,
+      Deque<Owed> left,
+      List<Completion> made,
+      Consumer<List<Completion>> then) {
+    Optional<WriteRequest> next = Optional.empty();
+    while (next.isEmpty() && !left.isEmpty()) {
+      Owed wanted = left.remove();
+      FileSnapshot file = wanted.file();
+      boolean goesOn = target.filter(now -> now == asked).isPresent() && obstacle.isEmpty();
+      // An archive is written by what archives only (DEC-029).
+      next =
+          file.writable()
+              .filter(_ -> goesOn)
+              .flatMap(text -> asked.requests().completing(file.path(), text.document()))
+              .map(write -> wanted.overriding() ? write.overridingPolicy() : write);
+    }
+    if (next.isEmpty()) {
+      then.accept(List.copyOf(made));
+      return;
+    }
+    WriteRequest request = next.get();
+    open.submit(request)
+        .thenAccept(result ->
+            host.post(() -> {
+              if (result instanceof Written written) {
+                made.add(new Completion(written.undo(), written.snapshot()));
+                incomplete.remove(request.file());
+              } else {
+                token(result)
+                    .ifPresent(token ->
+                        ((ReplacedNotConfirmed) result)
+                            .snapshot()
+                            .ifPresent(file -> made.add(new Completion(token, file))));
+                Finished refused = finished(request, result);
+                if (!refused.goesOn()) {
+                  if (incomplete.add(request.file())) {
+                    tell(refused);
+                  } else {
+                    note(refused);
+                  }
+                }
+              }
+              completeNext(open, asked, left, made, then);
+            }));
   }
 
   private static Optional<UndoToken> token(WriteResult result) {

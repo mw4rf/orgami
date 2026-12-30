@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.beans.Observable;
@@ -13,6 +14,7 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextField;
@@ -60,6 +62,8 @@ public final class MainWindow {
   private final Messages messages;
   private final StackPane overlay = new StackPane();
   private final CommandPalette palette;
+  private final BooleanProperty viewsReady = new SimpleBooleanProperty();
+  private Supplier<List<PaletteItem>> views = List::of;
   private final ObjectProperty<Set<String>> sidebarGroups =
       new SimpleObjectProperty<>(this, "sidebarGroups");
   private final ObjectProperty<Optional<WindowState.Shown>> shown =
@@ -324,6 +328,11 @@ public final class MainWindow {
         },
         noSheet,
         sheetFirst);
+    commands.on(
+        CommandId.GO_TO_VIEW,
+        () -> palette.openByKey(views.get()),
+        noSheet.and(viewsReady),
+        messages.text("palette.reason.no-folder"));
     commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()), noSheet, sheetFirst);
     commands.on(CommandId.ABOUT, this::showAbout, noSheet, sheetFirst);
   }
@@ -349,7 +358,20 @@ public final class MainWindow {
         .subscribe(bounds -> overlay.resizeRelocate(0, 0, bounds.getWidth(), bounds.getHeight()));
   }
 
-  /** Everything that the menu bar has: the commands, then the actions of text fields. */
+  /**
+   * Sets the views that the palette offers, with their keys.
+   *
+   * @param ready whether there are any
+   */
+  void setViews(Supplier<List<PaletteItem>> views, ObservableBooleanValue ready) {
+    this.views = views;
+    viewsReady.bind(ready);
+  }
+
+  /**
+   * Everything that the menu bar has, the commands, then the actions of text fields; and last the
+   * views.
+   */
   List<PaletteItem> paletteItems() {
     List<PaletteItem> items = new ArrayList<>();
     commands.all().stream()
@@ -361,11 +383,15 @@ public final class MainWindow {
           new PaletteItem(
               messages.text(action.messageKey()),
               action.shortcut(),
+              Optional.empty(),
               field.isPresent(),
               field.isPresent()
                   ? Optional.empty()
                   : Optional.of(messages.text("palette.reason.text-field")),
               () -> field.ifPresent(action::run)));
+    }
+    if (viewsReady.get()) {
+      items.addAll(views.get());
     }
     return items;
   }

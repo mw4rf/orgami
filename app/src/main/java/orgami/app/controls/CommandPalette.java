@@ -28,6 +28,9 @@ import orgami.app.i18n.Messages;
  *
  * <p>Keys: up, down, Page Up and Page Down choose; Enter runs what is chosen, unless it is not
  * available; Escape closes.
+ *
+ * <p>It also serves to go to a view by its key ({@link #openByKey}), as the agenda dispatcher of
+ * Org does: what is typed is a key then, and runs what it chooses.
  */
 public final class CommandPalette extends StackPane {
   private static final PseudoClass UNAVAILABLE = PseudoClass.getPseudoClass("unavailable");
@@ -36,9 +39,15 @@ public final class CommandPalette extends StackPane {
   private final StackPane overlay;
   private final TextField field = new SpokenField();
   private final ListView<PaletteItem> list = new ListView<>();
+  private final Messages messages;
+  private final Label none;
   private final ChangeListener<Node> focus = (_, _, owner) -> focusMoved(owner);
 
   private List<PaletteItem> items = List.of();
+
+  /** Whether keys are typed, not names. */
+  private boolean byKey;
+
   private Node before;
 
   /** The first line in sight. */
@@ -49,17 +58,15 @@ public final class CommandPalette extends StackPane {
    */
   public CommandPalette(Messages messages, StackPane overlay) {
     this.overlay = overlay;
+    this.messages = messages;
     getStyleClass().add("palette");
     field.getStyleClass().add("palette-field");
-    field.setPromptText(messages.text("palette.prompt"));
-    field.setAccessibleText(messages.text("palette.name"));
     field.textProperty().addListener((_, _, _) -> filter());
     field.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
 
-    Label none = new Label(messages.text("palette.none"));
+    none = new Label();
     none.getStyleClass().add("palette-none");
     list.getStyleClass().add("palette-list");
-    list.setAccessibleText(messages.text("palette.name"));
     list.setPlaceholder(none);
     list.setFocusTraversable(false);
     list.setCellFactory(_ -> new Cell());
@@ -96,8 +103,29 @@ public final class CommandPalette extends StackPane {
   public void toggle(List<PaletteItem> actions) {
     if (isOpen()) {
       close();
-      return;
+    } else {
+      open(actions, false);
     }
+  }
+
+  /**
+   * Opens it on what a key chooses. One that is complete runs at once, unless it is the start of
+   * another one: Enter then decides.
+   */
+  public void openByKey(List<PaletteItem> actions) {
+    if (isOpen()) {
+      close();
+    }
+    open(actions, true);
+  }
+
+  private void open(List<PaletteItem> actions, boolean keys) {
+    byKey = keys;
+    String kind = keys ? "palette.views." : "palette.";
+    field.setPromptText(messages.text(kind + "prompt"));
+    field.setAccessibleText(messages.text(kind + "name"));
+    list.setAccessibleText(messages.text(kind + "name"));
+    none.setText(messages.text(kind + "none"));
     items = List.copyOf(actions);
     Scene scene = overlay.getScene();
     before = scene.getFocusOwner();
@@ -136,7 +164,13 @@ public final class CommandPalette extends StackPane {
   }
 
   private void filter() {
-    List<PaletteItem> found = PaletteItem.matching(field.getText(), items);
+    String typed = field.getText();
+    List<PaletteItem> found =
+        byKey ? PaletteItem.withKey(typed, items) : PaletteItem.matching(typed, items);
+    if (byKey && isOpen() && found.size() == 1 && found.getFirst().isKey(typed)) {
+      run(found.getFirst());
+      return;
+    }
     list.getItems().setAll(found);
     top = 0;
     int first = 0;
@@ -192,8 +226,10 @@ public final class CommandPalette extends StackPane {
     }
   }
 
-  private static String spoken(PaletteItem item) {
-    return item.reason().map(reason -> item.title() + ", " + reason).orElse(item.title());
+  private String spoken(PaletteItem item) {
+    String name =
+        item.key().map(key -> messages.text("palette.key", item.title(), key)).orElse(item.title());
+    return item.reason().map(reason -> name + ", " + reason).orElse(name);
   }
 
   private final class Cell extends ListCell<PaletteItem> {
@@ -231,8 +267,7 @@ public final class CommandPalette extends StackPane {
       pseudoClassStateChanged(UNAVAILABLE, shown && !item.available());
       title.setText(shown ? item.title() : "");
       reason.setText(shown ? item.reason().orElse("") : "");
-      keys.setText(
-          shown ? item.shortcut().map(combination -> combination.getDisplayText()).orElse("") : "");
+      keys.setText(shown ? item.keys() : "");
       setAccessibleText(shown ? spoken(item) : null);
     }
   }

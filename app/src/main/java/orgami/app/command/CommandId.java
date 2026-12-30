@@ -84,6 +84,7 @@ public enum CommandId {
   SHOW_YEAR("Cmd-4"),
   SHOW_LIST("Cmd-5"),
   SHOW_LAST_LIST(""),
+  GO_TO_VIEW("Cmd-Shift-G"),
   TOGGLE_CLOSED_ENTRIES(""),
   TOGGLE_SYSTEM_EVENTS(""),
   SHOW_REMINDERS(""),

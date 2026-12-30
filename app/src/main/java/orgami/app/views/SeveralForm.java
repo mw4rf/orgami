@@ -11,7 +11,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -386,6 +385,10 @@ final class SeveralForm extends ScrollPane {
       return entry.file().settings().tags().added(entry.ownTags(), names);
     }
 
+    private void remove(String name) {
+      set(entry -> entry.ownTags().stream().filter(other -> !other.equals(name)).toList());
+    }
+
     /** Says which tags went by themselves, those that no entry has any more. */
     private void showExclusive() {
       List<String> gone =
@@ -420,14 +423,15 @@ final class SeveralForm extends ScrollPane {
               .filter(tag -> tag.count() == model.entries().size())
               .map(tag -> tag.value().name())
               .toList();
-      List<Choice> choices =
-          Stream.concat(
-                  model.tags().stream().map(tag -> tag.value().name()),
-                  model.offeredTags().stream())
-              .distinct()
-              .filter(name -> !shared.contains(name))
-              .map(name -> new Choice(name, false, () -> add(List.of(name))))
-              .toList();
+      Map<String, Optional<String>> keys = new LinkedHashMap<>();
+      model.tags().forEach(tag -> keys.put(tag.value().name(), Optional.empty()));
+      model.offeredTags().forEach(tag -> keys.put(tag.tag(), tag.key()));
+      List<Choice> choices = new ArrayList<>();
+      keys.forEach((name, key) ->
+          choices.add(
+              shared.contains(name)
+                  ? new Choice(name, key, true, () -> remove(name))
+                  : new Choice(name, key, false, () -> add(List.of(name)))));
       offer.show(messages.text("inspector.tags.offer"), choices);
       visible(offer, enabled && !choices.isEmpty());
       visible(typed, enabled);
@@ -455,8 +459,7 @@ final class SeveralForm extends ScrollPane {
         remove.setGraphic(Icon.CLOSE.node());
         remove.getStyleClass().addAll("icon-button", "small-button");
         remove.setAccessibleText(messages.text("inspector.tags.remove", name));
-        remove.setOnAction(_ ->
-            set(entry -> entry.ownTags().stream().filter(other -> !other.equals(name)).toList()));
+        remove.setOnAction(_ -> remove(name));
         box.getChildren().add(remove);
       }
       return box;
