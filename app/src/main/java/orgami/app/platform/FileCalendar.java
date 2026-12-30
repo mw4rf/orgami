@@ -177,7 +177,14 @@ public final class FileCalendar implements SystemCalendar {
           for (Occurrence one : calendar.on(days)) {
             events.add(
                 new SystemEvent(
-                    one.title(), one.start(), one.end(), one.wholeDay(), name, color, one.place()));
+                    one.title(),
+                    one.start(),
+                    one.end(),
+                    one.wholeDay(),
+                    name,
+                    color,
+                    one.place(),
+                    false));
           }
         }));
     return events;

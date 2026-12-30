@@ -7,10 +7,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * An event of a {@link SystemCalendar}, to be looked at only (DEC-040). Its texts are shown and go
- * nowhere else: into no file, export, log or diagnostics, and so not into {@link #toString}. One
- * that is repeated is one event for each time that it takes place. Times are local and floating, as
- * those of the entries, in whole minutes.
+ * An event of a {@link SystemCalendar}, or a holiday of the preferences, to be looked at only
+ * (DEC-040). Its texts are shown and go nowhere else: into no file, export, log or diagnostics, and
+ * so not into {@link #toString}. One that is repeated is one event for each time that it takes
+ * place. Times are local and floating, as those of the entries, in whole minutes.
  *
  * @param title may be empty
  * @param start midnight of the first day if it takes whole days
@@ -19,6 +19,8 @@ import java.util.Optional;
  * @param calendar the name of the calendar that has it
  * @param color that of the calendar, as {@code #rrggbb}
  * @param place where it takes place
+ * @param holiday whether the preferences have it, and no calendar; {@code calendar} is then the
+ *     word for holidays
  */
 public record SystemEvent(
     String title,
@@ -27,7 +29,8 @@ public record SystemEvent(
     boolean allDay,
     String calendar,
     Optional<String> color,
-    Optional<String> place) {
+    Optional<String> place,
+    boolean holiday) {
   public SystemEvent {
     title = title.strip();
     start = start.truncatedTo(ChronoUnit.MINUTES);
@@ -48,7 +51,7 @@ public record SystemEvent(
       String calendar,
       Optional<String> color,
       Optional<String> place) {
-    return new SystemEvent(title, start, end, false, calendar, color, place);
+    return new SystemEvent(title, start, end, false, calendar, color, place, false);
   }
 
   /**
@@ -64,7 +67,27 @@ public record SystemEvent(
       Optional<String> color,
       Optional<String> place) {
     return new SystemEvent(
-        title, first.atStartOfDay(), last.plusDays(1).atStartOfDay(), true, calendar, color, place);
+        title,
+        first.atStartOfDay(),
+        last.plusDays(1).atStartOfDay(),
+        true,
+        calendar,
+        color,
+        place,
+        false);
+  }
+
+  /** Makes a holiday of the preferences. */
+  public static SystemEvent holiday(String name, LocalDate day, String word) {
+    return new SystemEvent(
+        name,
+        day.atStartOfDay(),
+        day.plusDays(1).atStartOfDay(),
+        true,
+        word,
+        Optional.empty(),
+        Optional.empty(),
+        true);
   }
 
   public LocalDate firstDay() {

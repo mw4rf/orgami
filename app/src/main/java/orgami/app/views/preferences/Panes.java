@@ -399,6 +399,10 @@ enum Panes {
                             Field.flag("property.read_only", false))))));
   }
 
+  private static Field oneOf(String id, Field.Kind kind, Object fallback, List<String> others) {
+    return Field.of(id, new Field.Alternative(kind, others), fallback).withHint();
+  }
+
   private static List<Section> views(Context context) {
     AgendaPreferences defaults = NONE.agenda();
     return List.of(
@@ -430,7 +434,42 @@ enum Panes {
             Field.of(
                 "agenda.log_mode",
                 new Field.Checks("log-mode", Field.words(LogRecordKind.values())),
-                List.of())),
+                List.of()),
+            Field.choice(
+                    "agenda.diary_date_style",
+                    "diary-date-style",
+                    AgendaPreferences.DiaryDateStyle.values(),
+                    defaults.diaryDateStyle())
+                .withHint()),
+        new ItemList(
+            context,
+            new ItemList.Kind(
+                "holiday",
+                PreferencePath.of("agenda", "holiday"),
+                item -> text(item, "name"),
+                () ->
+                    table(
+                        "name",
+                        context.messages().text("preferences.new.holiday"),
+                        "date",
+                        "01-01"),
+                path ->
+                    List.of(
+                        Form.of(
+                            context,
+                            path,
+                            Field.text("holiday.name", "").asRequired(),
+                            oneOf("holiday.date", new Field.Text(), "", List.of("float", "easter")),
+                            oneOf(
+                                "holiday.float",
+                                new Field.Weekday(),
+                                Map.of(),
+                                List.of("date", "easter")),
+                            oneOf(
+                                "holiday.easter",
+                                new Field.Whole(),
+                                "",
+                                List.of("date", "float")))))),
         Form.of(
             context,
             Field.flag("calendar.system_events", NONE.calendar().systemEvents()).withHint(),

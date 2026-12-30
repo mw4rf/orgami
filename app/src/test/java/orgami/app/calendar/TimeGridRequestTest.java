@@ -355,4 +355,42 @@ class TimeGridRequestTest {
             "Title, Tuesday 3 March 2026, 9:00, repeat of Monday 2 March 2026, demo"),
         model.days().stream().flatMap(GridDay::items).map(GridItem::description).toList());
   }
+
+  /** 2 March 2026 is the first Monday of its month. */
+  @Test
+  void theDatesOfTheDiaryAreOnTheirDaysAndStay() {
+    TimeGridModel model =
+        model(
+            """
+            * Club
+            %%(diary-float t 1 1) Meeting of the *board* 10:00-11:30
+            %%(diary-float t 1 1) Rent
+            %%(diary-float t 1 1)
+            %%(diary-float t 1) Unread
+            * TODO Report
+            <%%(diary-float t 1 1)>
+            * TODO Bill
+            DEADLINE: <%%(diary-float t 2 1)>
+            """,
+            MONDAY, 2);
+
+    assertEquals(2, model.days().size());
+    GridDay monday = model.days().getFirst();
+    assertEquals(
+        List.of("Meeting of the board 10:00-11:30"),
+        monday.timed().stream().map(item -> item.key().row().plainTitle()).toList());
+    assertEquals(
+        List.of("Report", "Rent", "Club"),
+        monday.allDay().stream().map(item -> item.row().plainTitle()).toList());
+    assertEquals(
+        List.of("Bill"),
+        model.days().getLast().deadlines().stream().map(item -> item.row().plainTitle()).toList());
+    List<GridItem> all = new ArrayList<>(monday.allDay());
+    monday.timed().forEach(item -> all.add(item.key()));
+    all.addAll(model.days().getLast().deadlines());
+    for (GridItem item : all) {
+      assertEquals(Optional.of(MovableDate.Obstacle.COMPUTED), new MovableDate(item).obstacle());
+      assertTrue(item.row().dates().stream().allMatch(mark -> mark.stamp().isEmpty()));
+    }
+  }
 }

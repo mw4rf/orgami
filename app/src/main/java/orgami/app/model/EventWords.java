@@ -80,7 +80,9 @@ public final class EventWords {
 
   /** Says whose it is, and that it is no entry. */
   public String origin(SystemEvent event) {
-    return messages.text("calendar.event.origin", event.calendar());
+    return event.holiday()
+        ? messages.text("calendar.holiday.origin")
+        : messages.text("calendar.event.origin", event.calendar());
   }
 
   /** Returns the whole of it, for a screen reader. */

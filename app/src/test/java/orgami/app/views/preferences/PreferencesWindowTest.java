@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
+import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -58,6 +60,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -385,6 +388,12 @@ class PreferencesWindowTest {
           }
         }
       }
+      case WeekdayEditor day -> {
+        Map<?, ?> table = (Map<?, ?>) value;
+        choose(day.rank(), table.get("rank"));
+        choose(day.weekday(), table.get("weekday"));
+        choose(day.month(), table.get("month"));
+      }
       case TargetEditor target -> {
         Map<?, ?> table = (Map<?, ?>) value;
         Object kind =
@@ -500,6 +509,31 @@ class PreferencesWindowTest {
 
     assertEquals(byHand.result().preferences(), written());
     assertEquals(List.of(), new PreferencesReader().read(text()).problems());
+  }
+
+  /** Exactly one of three keys says when a holiday is: the one that is given takes the place. */
+  @Test
+  void aHolidayHasOneKindOfDay() {
+    files.preferences("agenda.holiday = [{ name = \"H\", date = \"12-25\" }]\n");
+    show();
+    pane(Panes.VIEWS);
+    PreferencePath item = PreferencePath.of("agenda", "holiday").item(0);
+
+    enter(item.key("easter"), 1L);
+    assertEquals(new Holiday.FromEaster(1), written().agenda().holidays().getFirst().rule());
+    enter(item.key("float"), Map.of("month", 11L, "weekday", "thursday", "rank", -1L));
+    assertEquals(
+        new Holiday.OnWeekday(11, DayOfWeek.THURSDAY, -1),
+        written().agenda().holidays().getFirst().rule());
+    HeadlessFx.run(() ->
+        scene.getRoot().lookupAll(".scroll-pane").stream()
+            .map(ScrollPane.class::cast)
+            .forEach(pane -> pane.setVvalue(0.6)));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("preferences-holiday", scene);
+    enter(item.key("date"), "02-29");
+    assertEquals(
+        new Holiday.OnDate(MonthDay.of(2, 29)), written().agenda().holidays().getFirst().rule());
   }
 
   /** Enters what the pane that is shown has a field or a list for. */

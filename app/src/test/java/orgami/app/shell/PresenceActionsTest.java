@@ -234,6 +234,19 @@ class PresenceActionsTest {
     awaitMenu("Another day");
   }
 
+  /** 2 December 2026 is the first Wednesday of its month. */
+  @Test
+  void theMenuHasTheDatesOfTheDiary() {
+    files.write(
+        "a.org", "* Club\n%%(diary-float t 3 1) The *monthly* meeting\n%%(diary-float t 4) x\n");
+    open("");
+    awaitMenu(TODAY);
+
+    assertEquals(
+        List.of(TODAY, "The monthly meeting", "", "New Entry…", "Show orgami"),
+        HeadlessFx.call(presence::texts));
+  }
+
   @Test
   void aDayWithNothingSaysSo() {
     files.write("a.org", "* TODO Some day\n");

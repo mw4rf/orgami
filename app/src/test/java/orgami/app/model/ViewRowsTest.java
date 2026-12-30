@@ -441,4 +441,50 @@ class ViewRowsTest {
             })
         .toList();
   }
+
+  /** 2 December 2026 is the first Wednesday of its month. */
+  @Test
+  void theDatesOfTheDiaryShowTheirDay() {
+    FileOutline file =
+        SampleAgenda.outline(
+            preferences,
+            """
+            * Club
+            %%(diary-float t 3 1) Meeting
+            * TODO Bill
+            DEADLINE: <%%(diary-float t 3 1)>
+            """);
+    List<FileOutline> files = List.of(file);
+    WorkspaceAgenda agenda = WorkspaceAgenda.of(files, preferences.agenda());
+    ViewResult result =
+        new ViewEvaluator(preferences, agenda::items)
+            .evaluate(
+                new ViewPreferences(
+                    "Days",
+                    Optional.empty(),
+                    List.of(
+                        new ViewPreferences.Block(
+                            "",
+                            "",
+                            Optional.of(new AgendaPreferences.Days(1)),
+                            NamedGroup.DAY,
+                            List.of(),
+                            List.of(),
+                            Optional.empty()))),
+                files,
+                SampleAgenda.TODAY);
+    List<EntryRow> found =
+        rows.of(result).items().stream()
+            .filter(EntryRow.class::isInstance)
+            .map(EntryRow.class::cast)
+            .toList();
+
+    assertEquals(
+        List.of("Bill", "Meeting"), found.stream().map(EntryRow::plainTitle).sorted().toList());
+    for (EntryRow row : found) {
+      assertEquals(1, row.dates().size());
+      assertEquals(Optional.empty(), row.dates().getFirst().stamp());
+      assertFalse(row.dates().getFirst().toString().contains("%%"));
+    }
+  }
 }

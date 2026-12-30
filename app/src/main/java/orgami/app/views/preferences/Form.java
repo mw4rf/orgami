@@ -133,8 +133,9 @@ final class Form implements Section {
   }
 
   private FieldEditor editor(Field field) {
+    Field.Kind kind = field.kind() instanceof Field.Alternative one ? one.kind() : field.kind();
     FieldEditor editor =
-        switch (field.kind()) {
+        switch (kind) {
           case Field.Flag _ -> ChecksEditor.flag(label(field));
           case Field.Checks checks -> ChecksEditor.list(checks, messages);
           case Field.Order order -> new OrderEditor(order, messages);
@@ -142,7 +143,8 @@ final class Form implements Section {
           case Field.Lines(boolean folders) when folders ->
               new FoldersEditor(messages, context.chooser());
           case Field.Target _ -> new TargetEditor(messages);
-          default -> TextEditor.of(field.kind(), messages);
+          case Field.Weekday _ -> new WeekdayEditor(messages);
+          default -> TextEditor.of(kind, messages);
         };
     if (!(field.kind() instanceof Field.Flag
         || field.kind() instanceof Field.Checks
@@ -370,7 +372,8 @@ final class Form implements Section {
     Object value = row.wanted;
     List<PreferencesChange> changes = new ArrayList<>();
     if (value instanceof Map<?, ?> table && !table.isEmpty()) {
-      Map<?, ?> before = (Map<?, ?>) row.current();
+      // A key without a value has none of the parts.
+      Map<?, ?> before = row.current() instanceof Map<?, ?> parts ? parts : Map.of();
       table.forEach((key, part) -> {
         if (!part.equals(before.get(key))) {
           changes.add(new PreferencesChange.Set(path.key((String) key), part));
@@ -394,18 +397,21 @@ final class Form implements Section {
       choice
           .exclusive()
           .filter(exclusive -> !exclusive.value().equals(value))
-          .map(exclusive ->
-              rows.stream()
-                  .filter(other -> other.place.field().key().equals(exclusive.key()))
-                  .findFirst()
-                  .orElseThrow())
-          .ifPresent(other -> {
-            other.wanted = null;
-            if (context.store().isSet(other.place.path())) {
-              changes.add(new PreferencesChange.Remove(other.place.path()));
-            }
-          });
+          .ifPresent(exclusive -> changes.addAll(without(exclusive.key())));
+    }
+    if (field.kind() instanceof Field.Alternative one && !field.isAbsent(value)) {
+      one.others().forEach(other -> changes.addAll(without(other)));
     }
     return changes;
+  }
+
+  /** Forgets what is wanted for another key of the same table, and takes it out of the file. */
+  private List<PreferencesChange> without(String key) {
+    Row other =
+        rows.stream().filter(row -> row.place.field().key().equals(key)).findFirst().orElseThrow();
+    other.wanted = null;
+    return context.store().isSet(other.place.path())
+        ? List.of(new PreferencesChange.Remove(other.place.path()))
+        : List.of();
   }
 }

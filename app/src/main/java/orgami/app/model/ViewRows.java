@@ -131,7 +131,8 @@ public final class ViewRows {
         Optional.empty(),
         dates(entry, Optional.empty(), Optional.empty()),
         List.of(),
-        Optional.of(branch));
+        Optional.of(branch),
+        Optional.empty());
   }
 
   // --- Rows ------------------------------------------------------------------
@@ -155,16 +156,24 @@ public final class ViewRows {
             row.item(),
             group instanceof GroupKey.Day(LocalDate day) ? Optional.of(day) : Optional.empty()),
         cells,
-        Optional.empty());
+        Optional.empty(),
+        row.item().flatMap(AgendaItem::text));
   }
 
+  /**
+   * @param text what the agenda shows instead of the title, for a line of the diary
+   */
   private EntryRow row(
       EntryInfo entry,
       Optional<String> category,
       List<DateMark> dates,
       List<CellText> cells,
-      Optional<Branch> branch) {
-    List<TitleRun> title = TitleRuns.of(entry);
+      Optional<Branch> branch,
+      Optional<String> text) {
+    List<TitleRun> title =
+        text.map(TitleRuns::of)
+            .filter(runs -> !runs.isEmpty())
+            .orElseGet(() -> TitleRuns.of(entry));
     if (title.isEmpty()) {
       title =
           List.of(new TitleRun(messages.text("list.untitled"), Set.of(TitleRun.Style.ANNOTATION)));
@@ -239,11 +248,15 @@ public final class ViewRows {
   private List<DateMark> dates(
       EntryInfo entry, Optional<AgendaItem> reason, Optional<LocalDate> shown) {
     List<DateMark> marks = new ArrayList<>();
-    planned(entry, PlanningKeyword.SCHEDULED)
-        .map(stamp -> mark(DateMark.Kind.SCHEDULED, "date.scheduled", stamp, entry, shown))
+    computed(reason, AgendaItem.Kind.SCHEDULED, "date.scheduled", shown)
+        .or(() ->
+            planned(entry, PlanningKeyword.SCHEDULED)
+                .map(stamp -> mark(DateMark.Kind.SCHEDULED, "date.scheduled", stamp, entry, shown)))
         .ifPresent(marks::add);
-    planned(entry, PlanningKeyword.DEADLINE)
-        .map(stamp -> mark(DateMark.Kind.DEADLINE, "date.deadline", stamp, entry, shown))
+    computed(reason, AgendaItem.Kind.DEADLINE, "date.deadline", shown)
+        .or(() ->
+            planned(entry, PlanningKeyword.DEADLINE)
+                .map(stamp -> mark(DateMark.Kind.DEADLINE, "date.deadline", stamp, entry, shown)))
         .ifPresent(marks::add);
     Optional<DateMark> listed = reason.flatMap(item -> listed(item, shown));
     if (listed.isPresent()) {
@@ -254,6 +267,22 @@ public final class ViewRows {
           .ifPresent(marks::add);
     }
     return marks;
+  }
+
+  /** The planned date that a line of the agenda is there for, if an expression gives it. */
+  private Optional<DateMark> computed(
+      Optional<AgendaItem> reason, AgendaItem.Kind kind, String key, Optional<LocalDate> shown) {
+    return reason
+        .filter(item -> item.kind() == kind && item.isComputed())
+        .map(item ->
+            mark(
+                kind == AgendaItem.Kind.DEADLINE ? DateMark.Kind.DEADLINE : DateMark.Kind.SCHEDULED,
+                key,
+                item.day().orElseThrow(),
+                item.time().map(when -> words.time(when.start(), Optional.empty())),
+                item.time().map(when -> words.time(when.start(), when.end())),
+                DateMark.Tone.NORMAL,
+                shown));
   }
 
   /** What the agenda lists for another reason than a planned date. */
@@ -270,7 +299,7 @@ public final class ViewRows {
     }
     String key =
         switch (item.kind()) {
-          case TIMESTAMP -> "date.timestamp";
+          case TIMESTAMP, SEXP -> "date.timestamp";
           case RANGE -> "date.range";
           case CLOSED -> "date.closed";
           case CLOCK -> "date.clock";
@@ -293,7 +322,8 @@ public final class ViewRows {
             DateMark.Tone.NORMAL,
             shown);
     boolean movable =
-        item.kind() == AgendaItem.Kind.TIMESTAMP || item.kind() == AgendaItem.Kind.RANGE;
+        !item.isComputed()
+            && (item.kind() == AgendaItem.Kind.TIMESTAMP || item.kind() == AgendaItem.Kind.RANGE);
     int start = item.entry().entry().span().start();
     return Optional.of(
         movable

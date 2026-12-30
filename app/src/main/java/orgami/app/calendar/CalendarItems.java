@@ -101,13 +101,13 @@ final class CalendarItems {
   /**
    * Whether a line is there because of a date of its own day or a repeat of it. The reminders of
    * today are not, as their dates are on other days, unless a repeat of a late date is due today:
-   * then the reminder is all that the agenda says of it. Neither are the expressions of the diary,
-   * which have no day. Of the log, only the closing dates are there, and only if they are asked
-   * for.
+   * then the reminder is all that the agenda says of it. Neither are the expressions of the diary
+   * that are not read, which have no day. Of the log, only the closing dates are there, and only if
+   * they are asked for.
    */
   static boolean isOnItsDay(AgendaItem reason, boolean closed) {
     return switch (reason.kind()) {
-      case SCHEDULED, DEADLINE, TIMESTAMP, RANGE -> true;
+      case SCHEDULED, DEADLINE, TIMESTAMP, RANGE, SEXP -> true;
       case SCHEDULED_REMINDER, DEADLINE_OVERDUE -> reason.due().isPresent();
       case CLOSED -> closed;
       case DEADLINE_WARNING, CLOCK, STATE, DIARY -> false;

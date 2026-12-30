@@ -1161,4 +1161,40 @@ class SystemEventsTest {
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("events-popover" + suffix, scene);
   }
+
+  /** Those of the preferences need no calendar of the system, and are there without a restart. */
+  @ParameterizedTest
+  @EnumSource(names = {"SHOW_DAY", "SHOW_WEEK", "SHOW_MONTH", "SHOW_LIST"})
+  void theHolidaysOfThePreferencesAreOnTheirDays(CommandId view) {
+    String holiday = "agenda.holiday = [{ name = \"Leap day\", date = \"02-29\" }]\n";
+    open(holiday);
+    byte[] before = read("a.org");
+    show(view);
+    awaitEvents(1);
+
+    assertTrue(events().getFirst().startsWith("Leap day, "), events().toString());
+    assertTrue(
+        events().getFirst().endsWith("holiday of the preferences, not in your files"),
+        events().toString());
+    HeadlessFx.click(event("Leap day"));
+    HeadlessFx.waitUntil("popover", () -> popover().isPresent());
+    assertTrue(says("A holiday of the preferences. It is not in your files."));
+
+    change("");
+    awaitEvents(0);
+    change(holiday.replace("02-29", "02-28").replace("}]", "}, { name = \"B\", easter = -31 }]"));
+    awaitEvents(view == CommandId.SHOW_DAY ? 1 : 2);
+    assertArrayEquals(before, read("a.org"));
+  }
+
+  @Test
+  void aHolidayIsNotMoved() {
+    open("agenda.holiday = [{ name = \"Leap day\", date = \"02-29\" }]\n");
+    show(CommandId.SHOW_MONTH);
+    awaitEvents(1);
+    HeadlessFx.drag(event("Leap day"), -120, 0);
+    HeadlessFx.awaitLayout(scene);
+
+    assertTrue(says("This is a holiday of the preferences. Change it there."));
+  }
 }

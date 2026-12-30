@@ -37,7 +37,7 @@ import orgami.engine.view.ViewResult;
  *   <li>an entry closed on the day, if they are asked for, is where a timestamp would be;
  *   <li>the reminders of today are left out, as their dates are on other days, except those of a
  *       repeat that is due today, which are where the repeat belongs. So are the other records of
- *       the log and the expressions of the diary, which have no day.
+ *       the log and the expressions of the diary that are not read, which have no day.
  * </ul>
  *
  * @param first the first day shown
@@ -176,7 +176,7 @@ public record TimeGridRequest(
         return;
       }
       switch (reason.kind()) {
-        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP, CLOSED -> {
+        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP, SEXP, CLOSED -> {
           if (CalendarItems.timeOfDay(reason).isPresent()) {
             addTimed(rank, row, reason);
           } else {

@@ -71,7 +71,8 @@ public record TodayMenu(String title, List<Line> lines, Optional<String> more) {
               DEADLINE_WARNING,
               DEADLINE_OVERDUE,
               TIMESTAMP,
-              RANGE ->
+              RANGE,
+              SEXP ->
               true;
           // What was done, and what only Emacs knows the days of.
           case CLOSED, CLOCK, STATE, DIARY -> false;
@@ -82,7 +83,12 @@ public record TodayMenu(String title, List<Line> lines, Optional<String> more) {
   private static String text(AgendaItem item, DateWords words, Messages messages) {
     // A line of a menu is one line.
     String plain =
-        TitleRuns.plain(TitleRuns.of(item.entry())).replaceAll("\\p{Cntrl}+", " ").strip();
+        item.text()
+            .map(text -> TitleRuns.plain(TitleRuns.of(text)))
+            .filter(text -> !text.isBlank())
+            .orElseGet(() -> TitleRuns.plain(TitleRuns.of(item.entry())))
+            .replaceAll("\\p{Cntrl}+", " ")
+            .strip();
     String title = plain.isEmpty() ? messages.text("list.untitled") : shortened(plain);
     String line =
         item.time()

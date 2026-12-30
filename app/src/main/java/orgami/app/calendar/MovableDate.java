@@ -35,6 +35,8 @@ final class MovableDate {
   enum Obstacle {
     /** Only the date itself moves, and its repeats with it. */
     REPEAT,
+    /** An expression of the diary gives its days; to change it is to write another one. */
+    COMPUTED,
     /** It is there because the entry was closed, and not because of a date that one could plan. */
     LOG_RECORD,
     /** Emacs removes {@code CLOSED} when it sets a date: a drag must not. */
@@ -73,6 +75,9 @@ final class MovableDate {
   }
 
   private Optional<Obstacle> findObstacle() {
+    if (reason.isComputed()) {
+      return Optional.of(Obstacle.COMPUTED);
+    }
     if (CalendarItems.isClosed(reason)) {
       return Optional.of(Obstacle.LOG_RECORD);
     }

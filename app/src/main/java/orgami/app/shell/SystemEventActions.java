@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -32,6 +33,7 @@ import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.work.Background;
 import orgami.engine.preferences.CalendarPreferences;
+import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.Preferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -82,6 +84,10 @@ final class SystemEventActions implements EventSource {
   private int request;
 
   private List<String> calendars = List.of();
+
+  /** Those of the preferences, which are shown whether or not the events are. */
+  private List<Holiday> holidays = List.of();
+
   private LocalDate today = LocalDate.EPOCH;
 
   /** Null before the first one. */
@@ -179,6 +185,7 @@ final class SystemEventActions implements EventSource {
     if (after.phase() instanceof Starting || after.hasInvalidPreferences()) {
       return;
     }
+    holidays = after.preferences().agenda().holidays();
     CalendarPreferences wish = after.preferences().calendar();
     boolean turnedOn = started && wish.systemEvents() && !wished;
     started = true;
@@ -369,6 +376,17 @@ final class SystemEventActions implements EventSource {
 
   @Override
   public List<SystemEvent> between(LocalDate first, LocalDate last) {
+    String word = messages.text("calendar.holiday");
+    return Stream.concat(
+            holidays.stream()
+                .flatMap(holiday ->
+                    holiday.between(first, last).stream()
+                        .map(day -> SystemEvent.holiday(holiday.name(), day, word))),
+            ofCalendars(first, last).stream())
+        .toList();
+  }
+
+  private List<SystemEvent> ofCalendars(LocalDate first, LocalDate last) {
     if (!window.systemEventsProperty().get()) {
       return List.of();
     }

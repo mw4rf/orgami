@@ -49,6 +49,7 @@ public record Findings(List<Group> groups) {
     PLANNING_LETTER_CASE,
     PRIORITY_LETTER_CASE,
     DAY_NAME_MISMATCH,
+    DIARY_EXPRESSION,
     SETUP_FILE_IGNORED,
     /** Nothing is wrong: they are listed, last, and not counted. */
     UNUSED_PREFERENCES;
@@ -64,6 +65,7 @@ public record Findings(List<Group> groups) {
         case PLANNING_LETTER_CASE -> PLANNING_LETTER_CASE;
         case PRIORITY_LETTER_CASE -> PRIORITY_LETTER_CASE;
         case DAY_NAME_MISMATCH -> DAY_NAME_MISMATCH;
+        case DIARY_EXPRESSION -> DIARY_EXPRESSION;
       };
     }
 

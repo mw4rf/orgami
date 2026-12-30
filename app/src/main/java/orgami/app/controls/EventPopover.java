@@ -50,9 +50,16 @@ public final class EventPopover extends Pane {
         .place()
         .map(place -> messages.text("calendar.event.place", place))
         .ifPresent(text -> card.getChildren().add(line(text, "event-detail")));
+    if (!event.holiday()) {
+      card.getChildren()
+          .add(line(messages.text("calendar.event.calendar", event.calendar()), "event-detail"));
+    }
     card.getChildren()
-        .add(line(messages.text("calendar.event.calendar", event.calendar()), "event-detail"));
-    card.getChildren().add(line(messages.text("calendar.event.read-only"), "date-popover-about"));
+        .add(
+            line(
+                messages.text(
+                    event.holiday() ? "calendar.holiday.read-only" : "calendar.event.read-only"),
+                "date-popover-about"));
     close.setText(messages.text("calendar.event.close"));
     close.setOnAction(_ -> close());
     card.getChildren().add(close);

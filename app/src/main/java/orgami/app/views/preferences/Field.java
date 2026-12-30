@@ -58,6 +58,17 @@ record Field(
   /** Where a capture template puts the entry. */
   record Target() implements Kind {}
 
+  /** A day of the week in a month, by its rank. */
+  record Weekday() implements Kind {}
+
+  /**
+   * One of several keys of a table that has only one of them.
+   *
+   * @param kind how its value is edited
+   * @param others the keys that go when this one is set
+   */
+  record Alternative(Kind kind, List<String> others) implements Kind {}
+
   /** A list of some of a few words. */
   record Checks(String set, List<String> words) implements Kind {}
 

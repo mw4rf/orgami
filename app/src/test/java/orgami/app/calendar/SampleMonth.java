@@ -126,7 +126,7 @@ final class SampleMonth {
   /** The rule of the calendar: the reminders stay out, except those of a repeat due today. */
   static boolean isInCalendar(AgendaItem item) {
     return switch (item.kind()) {
-      case SCHEDULED, DEADLINE, TIMESTAMP, RANGE -> true;
+      case SCHEDULED, DEADLINE, TIMESTAMP, RANGE, SEXP -> true;
       default -> item.due().isPresent();
     };
   }
