@@ -277,7 +277,8 @@ final class WindowHeader extends HBox {
             whole, Math.ceil(longestTitle) + title.snappedLeftInset() + title.snappedRightInset());
     boolean shown = views != Arrangement.Views.NONE && room - choice >= wanted;
     show(List.of(switcher), shown);
-    title.setMinWidth(Math.clamp(room - (shown ? choice : 0), 0, whole));
+    // With the choice, the room of the longest title, or the choice would move with the title.
+    title.setMinWidth(shown ? wanted : Math.clamp(room, 0, whole));
   }
 
   /** What is not in sight has no style yet, and another width. */

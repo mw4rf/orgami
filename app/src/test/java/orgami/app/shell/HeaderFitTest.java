@@ -86,6 +86,13 @@ class HeaderFitTest {
     return (Labeled) scene.lookup(".view-title");
   }
 
+  private Bounds place() {
+    return fx(() -> {
+      Node choice = scene.lookup(".view-switcher");
+      return choice.localToScene(choice.getLayoutBounds());
+    });
+  }
+
   private boolean isOffered() {
     return fx(() -> EntryWindow.isInSight(scene.lookup(".view-switcher")));
   }
@@ -160,8 +167,12 @@ class HeaderFitTest {
         assertEquals(fx(() -> search.minWidth(-1)), search.getWidth(), 1, "nothing else gives way");
       }
       // The choice does not come and go from one day to another.
+      Bounds before = place();
       title("May");
       assertEquals(offered, isOffered(), "with a short title at " + width);
+      if (offered) {
+        assertEquals(before, place(), "it does not move either, at " + width);
+      }
     }
     System.out.println(
         "Header, " + layout + ", " + language + ", " + scale + ": the views from " + first);

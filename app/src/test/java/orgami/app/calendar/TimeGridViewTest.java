@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.calendar.SampleGrid.DEMO_WEEK;
 import static orgami.app.calendar.SampleGrid.MONDAY;
@@ -390,6 +391,26 @@ class TimeGridViewTest {
   }
 
   // --- Now -------------------------------------------------------------------
+
+  @Test
+  void theLineOfNowDoesNotCrossTheTitleOfAnEntry() {
+    LocalDate day = LocalDate.of(2026, 12, 2);
+    now = day.atTime(10, 9);
+    show(model(entry("long", day, "10:00-12:00"), day, 1));
+    Bounds line = bounds(".now-line");
+    Bounds entry = bounds(chip("long"));
+    assertTrue(entry.contains(line.getCenterX(), line.getCenterY()), "it is where the entry is");
+    Node chip = chip("long");
+    HeadlessFx.run(() -> {
+      Node drawn = view.lookup(".now-line");
+      assertSame(drawn.getParent(), chip.getParent());
+      assertEquals(chip.getViewOrder(), drawn.getViewOrder());
+      List<Node> all = drawn.getParent().getChildrenUnmodifiable();
+      assertTrue(all.indexOf(drawn) < all.indexOf(chip), "behind the entry");
+      assertTrue(view.lookup(".now-dot").getViewOrder() < chip.getViewOrder(), "not the dot");
+    });
+    Snapshots.save("time-grid-now-in-an-entry", view.getScene());
+  }
 
   @Test
   void theLineOfNowFollowsTheClockThatIsGiven() {

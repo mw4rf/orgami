@@ -271,5 +271,5 @@
 /* The list whose entries are dragged onto the calendar */
 .entries-column {
     -fx-spacing: 6px;
-    -fx-padding: 6px 8px 0 8px;
+    -fx-padding: 6px 0 0 0;
 }

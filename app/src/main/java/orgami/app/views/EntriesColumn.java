@@ -3,6 +3,7 @@ package orgami.app.views;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javafx.geometry.Insets;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -63,6 +64,8 @@ public final class EntriesColumn {
     node = new VBox(menu, page.node());
     node.getStyleClass().add("entries-column");
     VBox.setVgrow(page.node(), Priority.ALWAYS);
+    // The name of the list starts where its rows start.
+    VBox.setMargin(menu, new Insets(0, 8, 0, 14));
   }
 
   public Region node() {

@@ -105,6 +105,8 @@ public final class OrgEditor {
   private final VBox about = new VBox(title, place);
   private final HBox above = new HBox();
   private final HBox header = new HBox();
+  private final Region space = new Region();
+  private final Label leave = new Label();
   private final Button save = new Button();
   private final Button close = new Button();
   private final NoteNotice notice = new NoteNotice();
@@ -188,13 +190,12 @@ public final class OrgEditor {
     close.setText(messages.text("note-editor.close"));
     close.setAccessibleHelp(messages.text("note-editor.close.help"));
     close.setOnAction(_ -> onClose.run());
-    Region space = new Region();
     HBox.setHgrow(space, Priority.ALWAYS);
     ModeIndicator indicator = new ModeIndicator(layer, messages);
     for (Region fixed : List.of(mark, indicator, save, close)) {
       fixed.setMinWidth(Region.USE_PREF_SIZE);
     }
-    Label leave = new Label(messages.text("text.leave"));
+    leave.setText(messages.text("text.leave"));
     leave.getStyleClass().add("text-leave");
     leave.setMinWidth(0);
     // Nothing depends on it: in a narrow page it is there as a whole or not at all.
@@ -252,6 +253,9 @@ public final class OrgEditor {
     if (narrow != above.isVisible()) {
       (narrow ? header : above).getChildren().remove(about);
       (narrow ? above : header).getChildren().addFirst(about);
+      // Under the title, and not anywhere between it and the buttons.
+      header.getChildren().remove(leave);
+      header.getChildren().add(header.getChildren().indexOf(space) + (narrow ? 0 : 1), leave);
       above.setVisible(narrow);
       above.setManaged(narrow);
     }

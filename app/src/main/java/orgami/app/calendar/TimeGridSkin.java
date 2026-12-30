@@ -382,7 +382,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     hourNames.getFirst().setVisible(false);
     hours.getChildren().addAll(hourLines);
     hours.getChildren().addAll(hourNames);
-    nowLine.setViewOrder(-1);
+    // Behind the entries, whose titles it would cross; the dot is beside them.
     nowDot.setViewOrder(-1);
     hours.getChildren().addAll(nowLine, nowDot);
   }
