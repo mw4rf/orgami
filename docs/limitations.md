@@ -38,6 +38,10 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
   after about two seconds, not at once. So do those in a folder that is reached through a link. If
   the notifications of macOS ever ended orgami, those of Java are used until its next version, or
   until you turn `workspace.watch` off and on again.
+- On macOS, a file can be bound to a program of its own, as the Finder does with "Open with" in the
+  information window of one file. If you follow the link to such an attached file, the system opens it in
+  that program, whatever its extension. orgami does not see this: look at the file in the Finder first if
+  you do not trust where it comes from.
 - In a reminder, an entry without an ID is known by its place and title. If you rename it, its reminder
   goes from the list.
 
