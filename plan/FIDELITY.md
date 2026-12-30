@@ -688,6 +688,15 @@ matched (a regular expression of Emacs is not one of Java). A group that contain
 is plain tags, with a notice; Emacs expands it. A group written over two lines makes
 Emacs's own match fail; orgami joins the lines.
 
+**Places that orgami's reader does not know (M10-T14, M10-T12).** LaTeX fragments and
+environments, source code and calls in a line, export snippets, citations and diary
+expressions are text for orgami, and it sees the links written in them. The mentions
+leave these places out and no link is written there (`UnreadPlaces`; oracle
+`links/mentions`: orgami never offers a mention where Emacs reads no link, and in twelve
+listed cases leaves out words that Emacs would link). A rename rewrites a path there
+only when the link keeps its form and the new path can neither close nor open the
+object; otherwise the link is left behind and listed.
+
 ## Upkeep over a workspace (M10)
 
 These have no single Emacs command; each file changes through the gate, and the whole is

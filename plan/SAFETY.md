@@ -221,8 +221,13 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   files are removed at startup after journal recovery.
 - Symbolic links are resolved; the real file is replaced, the link is kept.
 - A write-protected file is refused, although a rename could replace it. The new file is
-  another file under the same name: hard links, group, access control lists, extended
-  attributes and creation time are not carried over (M3-T06 looks at what that costs).
+  another file under the same name: hard links, group, access control lists and extended
+  attributes are not carried over (M3-T06 looks at what that costs). Its creation time
+  is, as a best effort (M10-T07, lead's decision: the sidebar can be ordered by it): it
+  is set on the temp file after the flush of step 10 and before the recheck of step 11,
+  also when a move to another volume copies. A failure there changes nothing and is not
+  reported, and no check, journal record or backup depends on that time. On Linux the
+  JDK does not set it. A new file and an export have the time the system gives them.
 - Flushing uses the strongest durability primitive the platform offers. On macOS
   `FileChannel.force` issues `F_FULLFSYNC` for files and for directories (M3-T05, read in
   the native code of JDK 25.0.5.1 and consistent with timings: about 4 ms a flush against
@@ -267,7 +272,9 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   store (DEC-043, M10-T11): through the coordinator and the journal, under the conditions of
   a write, with the bytes unchanged. The trash is in orgami's data directory; orgami never
   empties it and never deletes an Org file otherwise. Between two volumes the original is
-  removed only after the copy was read back and its hash compared.
+  removed only after the copy was read back and its hash compared. A place in the trash
+  is an end of an operation only for what goes back, as its record says; every other
+  path must be absolute, normalised and, by its real path, in the workspace.
   As built (M10-T11): where the file system has hard links, a file takes its new name by a
   link, which fails if anything has that name, and the old name is removed after a last
   look; nothing is ever replaced. Elsewhere (folders, a change of letter case only, volumes
@@ -484,6 +491,12 @@ start with `user.`, and reading the attribute needs a native call, which no agen
 (below). `docs/limitations.md` says so; lifting it is the owner's decision. The marks of a
 downloaded file (`com.apple.quarantine`, `Zone.Identifier`) are no reason to refuse: the
 system asks its own question.
+
+Showing a file or a folder in the file manager (`FileRevealer`, M10-T13) is the second
+place that asks the system for something. It looks at the disk again just before, on
+every system: a folder must be a folder (Linux is given its real path) and a file must
+be there; otherwise no program is started and the window says so. No caller can skip
+this look.
 
 ## 11. Proof obligations (tests that guard the invariants)
 

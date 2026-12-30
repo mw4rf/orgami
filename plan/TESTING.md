@@ -93,6 +93,9 @@ Purpose: establish what Emacs writes, instead of guessing.
   (`PathsIgnoringCase`, the JDK's own `DefaultFileSystemProvider`; M10-T11).
 - Groups family (M10-T23): `oracle/cases/groups/` holds sources with group tags and the
   entries that `org-tags-view` lists for each search.
+- The links family has two workspaces more (M10-T12, M10-T14): `places` says where
+  `org-open-at-point` opens a link (`.places` dump), `mentions` which links Emacs reads
+  after one was written at the words of a mention.
 - Tasks family (M10-T18, M10-T19): `oracle/cases/tasks/` holds synthetic sources; the
   dumps say, by line, which entries `org-agenda-list-stuck-projects` lists and which
   entries Emacs refuses to finish, dims or hides under each setting.
@@ -130,6 +133,9 @@ Purpose: establish what Emacs writes, instead of guessing.
 
 ## 6. Store: fault injection and interleaving
 
+- For the operations on files (`FileOperationsEveryStepTest`), a stop before a call is
+  left out when the call before it only asked: it leaves what the stop before that call
+  left (`CrashMatrix.checkEachStateOnce`, M10-T11). The other matrices check every stop.
 - `FileOps` has a fault-injecting implementation (`FaultyFileOps`, M3-T10): any call can
   fail with no, half or full effect, and a "crash" can be simulated before or in the middle
   of any call; the in-memory implementation then gives every state a power loss may leave
@@ -152,7 +158,10 @@ Purpose: establish what Emacs writes, instead of guessing.
   the redundant code). PIT (DEP-011) stays recorded but is not what the gate uses. For the
   coordinator, `MutateGate.java --coordinator` applies `coordinator-mutants.txt` (160 mutants
   of the coordinator, the recheck, undo, the instance lock, entry references and the Emacs
-  policy, none surviving at M3-T07; a full pass takes about 50 minutes). An interrupted run
+  policy, none surviving at M3-T07; 183 since M10, which added those of the operations on
+  files, of the trash and of the creation time, and repaired five entries that no longer
+  found their text, three of them since M9-T09: only the repaired and the new ones were
+  run again, all killed; a full pass takes about 50 minutes). An interrupted run
   restores the source; after a hard kill, check `git diff` before committing: a mutant may
   be left in the sources.
 - **Coordinator stress**: concurrent submissions on many files with a deterministic
