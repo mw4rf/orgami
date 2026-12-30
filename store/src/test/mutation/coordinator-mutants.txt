@@ -301,9 +301,9 @@ mutant old-content-not-recognised in store/src/main/java/orgami/store/Transactio
 + false\n                ?
 killed by WriteCoordinatorTest.oldContentAfterAReplaceIsRecognised
 
-mutant details-of-the-reasons-logged in store/src/main/java/orgami/store/Transactions.java
-- ", " + reason.key()
-+ ", " + reason
+mutant details-of-the-reasons-logged in store/src/main/java/orgami/store/RefusalCodes.java
+- LogValue.key(reason.key())
++ LogValue.words(LogValue.key(reason.key()), LogValue.list(reason.sign().stream().flatMap(sign -> sign instanceof Assessment.Locked lock ? lock.holder().stream() : java.util.stream.Stream.empty()).map(holder -> LogValue.key(holder.user())).toList()))
 killed by LogTest.noLineHoldsContentOrTheNameOfAHolder
 
 mutant recheck-without-the-links in store/src/main/java/orgami/store/Recheck.java
@@ -617,7 +617,7 @@ mutant creation-without-a-final-newline in store/src/main/java/orgami/store/Writ
 killed by SessionTest.creationIsRefusedWhereAFileIsOrCannotBe
 
 mutant obstacle-of-the-start-not-heeded in store/src/main/java/orgami/store/WriteCoordinator.java
--           obstacle = Optional.of(new Refusal.OtherInstance(process));\n          LOG.log(Level.WARNING, "another instance is running: nothing will be written");\n          return StartUp.blocked(obstacle.get());
+-           obstacle = Optional.of(new Refusal.OtherInstance(process));\n          LOG.warning("another instance is running: nothing will be written");\n          return StartUp.blocked(obstacle.get());
 +           return StartUp.blocked(new Refusal.OtherInstance(process));
 killed by SessionTest.onlyOneInstanceWrites
 
@@ -797,16 +797,121 @@ mutant maintenance-again-while-it-runs in store/src/main/java/orgami/store/Write
 killed by SessionTest.maintenanceLetsWritesPass
 
 mutant defect-of-the-maintenance-escapes in store/src/main/java/orgami/store/WriteCoordinator.java
-- LOG.log(Level.ERROR, () -> "a defect of the maintenance: " + name);
-+ throw new IllegalStateException(name);
+- LOG.error("a defect of the maintenance: {0}", LogValue.type(e));
++ throw e;
 killed by SessionTest.defectOfTheMaintenanceStopsNothing
 
 mutant unknown-pair-is-settled in store/src/main/java/orgami/store/WriteCoordinator.java
-- .anyMatch(begin -> begin.pair().orElseThrow().pair().equals(identifier))
-+ .anyMatch(begin -> true)
+- .noneMatch(begin -> begin.pair().orElseThrow().pair().equals(identifier))
++ .noneMatch(begin -> true)
 killed by SessionTest.failureBetweenTheTwoIsReportedUntilSettled
 
 mutant settled-without-a-journal in store/src/main/java/orgami/store/WriteCoordinator.java
-- if (obstacle.isPresent()) {\n      return false;
-+ if (false) {\n      return false;
+- if (obstacle.isPresent()) {\n      return Settled.NOT_RECORDED;
++ if (false) {\n      return Settled.NOT_RECORDED;
 killed by LogTest.nothingIsADefectWhenTheWorkspaceCannotBeOpened
+
+mutant relative-path-is-a-place in store/src/main/java/orgami/store/FilePlanner.java
+- if (!end.isAbsolute() || !end.equals(end.normalize()))
++ if (!end.equals(end.normalize()))
+killed by FileCommandsTest.aPathThatIsNotWrittenOutIsNoPlace
+
+mutant path-that-goes-up-is-a-place in store/src/main/java/orgami/store/FilePlanner.java
+- if (!end.isAbsolute() || !end.equals(end.normalize()))
++ if (!end.isAbsolute())
+killed by FileCommandsTest.aPathThatIsNotWrittenOutIsNoPlace
+
+mutant link-into-the-trash-not-seen in store/src/main/java/orgami/store/FilePlanner.java
+- if (trash.get().holds(end) || trash.get().holdsReally(end))
++ if (trash.get().holds(end))
+killed by FileCommandsTest.aPlaceInTheTrashIsNoneOfTheWorkspace
+
+mutant place-that-no-record-names-is-given-back in store/src/main/java/orgami/store/FilePlanner.java
+- if (!wanted.goesBack() || !trash.get().isPlaceOf(end, other))
++ if (!wanted.goesBack())
+killed by FileCommandsTest.anUndoPutsNothingElseIntoTheTrash and 2 more
+
+mutant trash-is-a-place-for-any-operation in store/src/main/java/orgami/store/FilePlanner.java
+- if (!wanted.goesBack() || !trash.get().isPlaceOf(end, other))
++ if (!trash.get().isPlaceOf(end, other))
+killed by FileCommandsTest.aPlaceInTheTrashIsNoneOfTheWorkspace
+
+mutant folder-goes-with-what-is-left-open in store/src/main/java/orgami/store/FilePlanner.java
+- if (open.isPresent())
++ if (false)
+killed by FileCommandsTest.aFolderStaysWhileWhatIsInItIsLeftOpen and 2 more
+
+mutant write-that-nobody-looked-at-is-settled in store/src/main/java/orgami/store/WriteCoordinator.java
+- if (journal.isLeftOpen(identifier)\n        && 
++ if (
+killed by WriteCoordinatorTest.unconfirmedWriteIsOnRecordAsSuch
+
+mutant settled-though-not-on-record in store/src/main/java/orgami/store/WriteCoordinator.java
+- return refused.isEmpty() ? Settled.RECORDED : Settled.NOT_RECORDED;
++ return Settled.RECORDED;
+killed by SessionTest.decisionThatCannotBeRecordedIsNotTaken
+
+mutant last-look-at-a-file-that-moves-not-heeded in store/src/main/java/orgami/store/Relocations.java
+- (SAFETY S7).\n          try (FileOps.Turn _ = ops.alone(from)) {\n            Recheck.Result found = recheck();\n            yield found == Recheck.Result.UNCHANGED ? rename() : abort(whyNot(found));
++ (SAFETY S7).\n          try (FileOps.Turn _ = ops.alone(from)) {\n            Recheck.Result found = recheck();\n            yield rename();
+killed by FileCommandsTest.aChangeSeenAtTheLastLookStopsTheMove
+
+mutant last-look-at-a-folder-that-moves-not-heeded in store/src/main/java/orgami/store/Relocations.java
+- to the rename.\n          try (FileOps.Turn _ = ops.alone(from)) {\n            Recheck.Result found = recheck();\n            yield found == Recheck.Result.UNCHANGED ? rename() : abort(whyNot(found));
++ to the rename.\n          try (FileOps.Turn _ = ops.alone(from)) {\n            Recheck.Result found = recheck();\n            yield rename();
+killed by FileCommandsTest.[1] false
+
+mutant last-look-at-a-folder-that-is-copied-not-heeded in store/src/main/java/orgami/store/Relocations.java
+- if (found != Recheck.Result.UNCHANGED) {\n          return discard(
++ if (false) {\n          return discard(
+killed by FileCommandsTest.[2] true
+
+mutant name-taken-at-the-link-is-renamed-over in store/src/main/java/orgami/store/Relocations.java
+- if (isAt(ops, name, file))
++ if (false)
+killed by FileCommandsTest.aFileIsRenamedByALinkAndNotByARename
+
+mutant copied-file-not-compared in store/src/main/java/orgami/store/Relocations.java
+-         ops.force(temp);\n        requireCopied(temp);
++         ops.force(temp);
+killed by FileCommandsTest.aDamagedCopyNeverTakesTheName
+
+mutant new-name-not-compared-before-the-original-goes in store/src/main/java/orgami/store/Relocations.java
+-         ops.forceDirectory(to.getParent());\n        requireCopied(to);
++         ops.forceDirectory(to.getParent());
+killed by FileCommandsTest.theOriginalStaysWhenItsCopyIsDamagedUnderTheNewName
+
+mutant original-changed-since-the-copy-is-removed in store/src/main/java/orgami/store/Relocations.java
+- if (found != Recheck.Result.UNCHANGED) {\n        return takeBack(
++ if (false) {\n        return takeBack(
+killed by FileCommandsTest.whatAnotherProgramWritesIsNeverLost
+
+mutant copy-taken-back-without-its-original in store/src/main/java/orgami/store/Relocations.java
+-         ops.stat(from);\n        // Under a second name is whatever was written meanwhile under the first one.\n        if (!ops.sameFile(from, to))
++         if (!isAt(ops, from, from) || !ops.sameFile(from, to))
+killed by FileCommandsTest.aCopyWhoseOriginalIsGoneIsNotTakenBack
+
+mutant foreign-text-taken-back-with-the-copy in store/src/main/java/orgami/store/Relocations.java
+-         if (!ops.sameFile(from, to)) {\n          requireCopied(to);\n        }\n
++ 
+killed by FileCommandsTest.whatAnotherProgramWritesIsNeverLost
+
+mutant copied-folder-not-compared in store/src/main/java/orgami/store/FolderCopy.java
+- if (!isSameFile(original, made))
++ if (false)
+killed by FileCommandsTest.aDamagedCopyOfAFolderNeverTakesItsPlace
+
+mutant folder-removed-that-is-not-in-the-copy in store/src/main/java/orgami/store/FolderCopy.java
+- if (!isIn(leftover, tree, to))
++ if (false)
+killed by FileCommandsTest.whatIsWrittenInAFolderThatGoesIsNeverLost
+
+mutant rename-over-a-name-that-is-taken in store/src/main/java/orgami/store/RealFileOps.java
+- if (exists(target) && !isSameName(source, target))
++ if (false)
+killed by RealFileOpsTest$WithoutPosix.renameReplacesNothing and 1 more
+
+mutant failed-creation-time-stops-the-save in store/src/main/java/orgami/store/CreationTime.java
+- // Not all systems and volumes let it be set. The write goes on.
++ throw new IllegalStateException(e);
+killed by CreationTimeTest.aFailureOfTheTwoCallsChangesNothingElse and 4 more

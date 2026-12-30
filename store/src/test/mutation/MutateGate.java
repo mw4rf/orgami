@@ -61,7 +61,13 @@ final class MutateGate {
         "--tests",
         "orgami.store.LogTest",
         "--tests",
-        "orgami.store.RestorationTest");
+        "orgami.store.RestorationTest",
+        "--tests",
+        "orgami.store.FileCommandsTest",
+        "--tests",
+        "orgami.store.CreationTimeTest",
+        "--tests",
+        "orgami.store.RealFileOpsTest");
 
     final Path list;
     final List<String> tests;
