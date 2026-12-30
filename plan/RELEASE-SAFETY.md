@@ -3,8 +3,8 @@
 Each criterion of `SAFETY.md` §12. A row is closed only by a run on the released commit.
 The runs are kept short on the owner's order (DEC-039): one hour of fuzzing in all.
 
-The released code is now that of the second wave (DEC-040, DEC-041), `542c8e1c`: each row says what was run again on it. Nothing of it has run on Windows or Linux
-except in the workflow `systems.yml`, whose result is below the table.
+The rows are those of the second wave (DEC-040, DEC-041), `542c8e1c`: each row says what was run again on it. The third wave (DEC-038 item 60) and the runs of the workflow `systems.yml`,
+the only place where anything has run on Windows or Linux, are below the table.
 
 | Criterion | Evidence | Date | Run by | State |
 |---|---|---|---|---|
@@ -17,6 +17,41 @@ except in the workflow `systems.yml`, whose result is below the table.
 | Dry-run mode | `ApplyCommandTest`, `PartsTest.aDryRunShowsEveryFile`, `WriteCoordinatorTest.dryRunShowsTheChangeAndWritesNothingAnywhere` Second wave: in the lead's check at `542c8e1c`. | 2026-12-29 / 2026-12-30 | implementer (tests); in the lead's check at `d5c46a75` | met |
 | Dry runs on a copy of the real directory | `./og apply <copy of org dir> <operation> FILE:LINE …` without `--write`: operations tried ____; unexpected outcomes ____ | ____ | owner | open |
 
+## Third wave and the workflow on Linux and Windows
+
+On macOS, at `83e64faa` (2026-12-30, lead, unattended): `./og check` exit 0 in 36 minutes —
+`org-core` 1,199 tests, `store` 923 (8 skipped), `engine` 29,611, `app` 4,518, `cli` 140,
+`oracle` 4,409, `checks` 355, none failed; `./og oracle` without `--update`: 2,071 cases, no
+difference, on the reference Emacs built from source (warning for another build only); `./og
+package link` exit 0. The lead planted 51 faults of its own in the lots of the second and
+third waves: 50 failed a test, at once or after a test was added for them, and one changes
+nothing (a link in a watched folder is kept out twice). Fuzzing was not run again (DEC-039):
+the gate and the parser are as in the rows above, except for the turns of `OrderedFileOps`,
+which do nothing with POSIX.
+
+The workflow is started by hand and uses the owner's minutes. Runs of 2026-12-30, with the
+commit and what they showed:
+
+| Run | Commit | Systems | Result |
+|---|---|---|---|
+| 52719531018 | `448e4a51` | both, with the image | Images built and started headless on both. Checks: Linux `store` 3 and `app` 55 failed; Windows stopped at the first command (line ends). |
+| 52723493060 | `ce344e80` | Windows | `cli` 93, `engine` 62, `store` 64 failed; `app` cut by its time limit. All were paths, line ends and names in tests, and three defects of the product (the lock name of Emacs, the search of a path, the stat of a link). |
+| 52745727032 | `257159d8` | both | Linux: 1 failed in `app`. Windows: all green but `app`, 20 failed of 4,248. |
+| 52751876579 | `bc015b86` | both, image only | Windows: `.msi` made, taken apart, checked and started headless. Linux: `.deb` and `.rpm` made, but without their icon. |
+| 52753091647 | `f8a047e3` | Linux, image only | `.deb` and `.rpm` made, checked with their icon, started headless; `apt-get --simulate` accepts the `.deb`. |
+| 52778948425 | `c681bf7b` | both | **Linux: the whole check green.** Windows: 15 failed of about 39,700 (9 of M10 in `store`; the lock of DEC-042 never removed, 4; a name refusal, 1; `FILE_IN_USE`, 1). |
+| 52806645943 | `83e64faa` | Windows | The six of the waves are gone: the lock is removed on a real Windows, no `FILE_IN_USE`. Left: 9 of M10 in `store`, 1 of M10 and 1 of the calendar in `app`. |
+| 52815703157 | `9493e65d` | both | Linux: the whole check green, `:store:testIgnoringCase` included. Windows: 7 failed of about 41,800, all in tests that M10 added since the run before (`app` 6, `engine` 1); nothing of the waves fails, `store` 938 without a failure, the change of the letter case of a name included. |
+
+What the runs do not show: an installation, an upgrade or a removal of a package; the window
+on a lit screen, its look, input methods, screen readers and the tray; a power cut; FAT and
+exFAT volumes; a file held open by Emacs or a scanner, which is refused at once and never
+tried again (`SAFETY.md` §1). The move by one pixel of the calendar on Windows came now and
+then (runs 52745727032 and 52806645943): its likely cause is fixed (`480a3ec0`), and one
+green run does not prove it.
+
+## Notes
+
 What the owner's two commands print: counts, Org words, names declared in the preferences,
 places of problems, hashes and sizes, and the relative names of files (the five largest and
 any with a problem). A file name can be personal: read the output before pasting it
@@ -27,5 +62,5 @@ Known limits: the window between the recheck and the rename (§3); no real power
 cloud-synchronised folders not tested (M3-T06); after a stop between two files of one
 command, the next start says which files were written and which not, but does not finish
 or undo the command, and says nothing if the record of the command could not be written;
-nothing of the store has run on Windows or Linux outside the workflow `systems.yml`; a foreign empty file put
+nothing of the store has run on Windows or Linux outside the workflow `systems.yml` (see above); a foreign empty file put
 under the name of a file being created is taken for ours.

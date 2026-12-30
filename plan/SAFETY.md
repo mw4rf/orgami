@@ -48,8 +48,9 @@ size, time and SHA-256. A file held open by another program is refused, without 
 orgami is never that program: where an open file cannot be replaced, its own looks at a
 file and the replacement of that file take turns (`OrderedFileOps`), and the turn is taken
 before the check of S7, so the write waits for nothing between its check and its rename. A
-POSIX system where one of these calls fails refuses or reports as before. None of this has
-run on a real Windows volume before the first run of the workflow `systems.yml`.
+POSIX system where one of these calls fails refuses or reports as before. On a real
+Windows volume (NTFS) all of this has run only in the workflow `systems.yml`, whose runs are
+in `RELEASE-SAFETY.md`; never on FAT or exFAT, and never under a power cut.
 
 ## 2. Text model
 
