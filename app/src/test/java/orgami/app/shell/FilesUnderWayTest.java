@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -21,6 +23,8 @@ import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.PaletteItem;
 import orgami.app.controls.FileChangeSheet;
@@ -31,7 +35,12 @@ import orgami.app.model.SidebarItem;
 import orgami.app.note.Passage;
 import orgami.app.session.SessionProblem;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.store.FileCommand;
+import orgami.store.FileOperation;
+import orgami.store.FilePreview;
 import orgami.store.MirrorDrive;
+import orgami.store.Refusal;
 
 /**
  * Where a file could be lost: a note that is open while its folder moves, and what stops midway.
@@ -408,6 +417,129 @@ class FilesUnderWayTest extends FileWindow {
                     .anyMatch(one -> one.kind() == SessionProblem.Kind.FILE_IN_BOTH_PLACES)));
     window.awaitSaid("session.problem.file-in-both-places.title");
     assertEquals(both, onDrive());
+  }
+
+  /** Leaves a file in two places, as the end of another session. */
+  private void leaveInTwoPlaces() throws IOException {
+    openOnDrive();
+    drive.putVolume(path("empty"));
+    open("");
+    Path old = path("notes/ash.org");
+    edit(old);
+    goTo(note(old));
+    window.run(CommandId.MOVE_FILE);
+    FolderSheet folders = sheet(FolderSheet.class);
+    HeadlessFx.run(() -> folders.field().setText("empty"));
+    HeadlessFx.type(KeyCode.ENTER);
+    sheet(FileChangeSheet.class);
+    drive.refuseRemoving(old, path("empty/ash.org"));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
+    window.close();
+    drive.heal();
+  }
+
+  /** Opens the window again, and the page of the problems from the banner that tells of them. */
+  private void openProblems() throws IOException {
+    window = new NoteWindow(files, path("a.org"), window.messages);
+    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
+    HeadlessFx.run(window.banners().getFirst().actions().getFirst().run());
+    HeadlessFx.awaitLayout(window.scene);
+  }
+
+  private List<SessionProblem.Kind> problems() {
+    return NoteWindow.fx(() ->
+        window.session.stateProperty().get().problems().stream()
+            .map(SessionProblem::kind)
+            .toList());
+  }
+
+  private void awaitRefused(FileOperation operation, boolean refused) {
+    AtomicReference<FilePreview> answer = new AtomicReference<>();
+    HeadlessFx.run(
+        () -> window.session.writer().rehearseFiles(FileCommand.of(operation), answer::set));
+    HeadlessFx.waitUntil("rehearsed", () -> answer.get() != null);
+    if (refused) {
+      assertEquals(
+          List.of(Refusal.Plain.LEFT_OPEN),
+          assertInstanceOf(FilePreview.Refused.class, answer.get()).reasons());
+    } else {
+      assertInstanceOf(FilePreview.Change.class, answer.get());
+    }
+  }
+
+  private FileOperation trashNotes() {
+    Path folder = path("notes");
+    return new FileOperation.TrashFolder(
+        folder,
+        FileOperation.seen(
+            NoteWindow.fx(() -> window.session.stateProperty().get().content().files()), folder),
+        false);
+  }
+
+  /** The user has looked at it: that is all that orgami needs to know. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void whatWasLookedAtIsToldNoMore(boolean changed) throws IOException {
+    leaveInTwoPlaces();
+    if (changed) {
+      drive.write(path("notes/ash.org"), "* One\n");
+      drive.write(path("empty/ash.org"), "* Other\n");
+    }
+    SessionProblem.Kind kind =
+        changed
+            ? SessionProblem.Kind.WRITE_CHANGED_ELSEWHERE
+            : SessionProblem.Kind.FILE_IN_BOTH_PLACES;
+    openProblems();
+    awaitProblem(kind);
+    window.awaitSaid("problems.checked.text");
+    HeadlessFx.awaitLayout(window.scene);
+    Snapshots.save("problem-checked-" + (changed ? "changed" : "twice"), window.scene);
+    Map<String, String> before = onDrive();
+    awaitRefused(trashNotes(), true);
+
+    window.press("problems.checked");
+    HeadlessFx.waitUntil("told no more", () -> problems().isEmpty());
+    HeadlessFx.waitUntil(
+        "page left",
+        () -> !window.says(window.messages.text("session.problem." + kind.key() + ".title")));
+    assertEquals(List.of(), window.banners());
+    assertEquals(before, onDrive());
+    awaitRefused(trashNotes(), false);
+
+    window.close();
+    window = new NoteWindow(files, path("a.org"), window.messages);
+    awaitRefused(trashNotes(), false);
+    assertEquals(List.of(), problems());
+    assertEquals(before, onDrive());
+  }
+
+  @Test
+  void aWordThatCannotBeKeptIsSaidToBeLost() throws IOException {
+    leaveInTwoPlaces();
+    openProblems();
+    window.awaitSaid("problems.checked.text");
+    drive.refuseCreating(files.data());
+    window.press("problems.checked");
+    window.awaitSaid("problems.checked.failed");
+    assertEquals(List.of(SessionProblem.Kind.FILE_IN_BOTH_PLACES), problems());
+  }
+
+  @Test
+  void aDryRunKeepsNoWordOfTheUser() throws IOException {
+    leaveInTwoPlaces();
+    open("[safety]\ndry_run = true\n");
+    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
+    HeadlessFx.run(window.banners().getFirst().actions().getFirst().run());
+    window.awaitSaid("problems.checked.dry-run");
+    assertTrue(NoteWindow.fx(() -> window.scene.getRoot().lookup(".problem-checked").isDisabled()));
+    SessionProblem problem =
+        NoteWindow.fx(() -> window.session.stateProperty().get().problems().getFirst());
+    AtomicReference<Boolean> ended = new AtomicReference<>();
+    window.session.settle(problem, ended::set);
+    HeadlessFx.waitUntil("answered", () -> ended.get() != null);
+    assertFalse(ended.get());
+    assertEquals(List.of(SessionProblem.Kind.FILE_IN_BOTH_PLACES), problems());
   }
 
   // --- What is refused -------------------------------------------------------

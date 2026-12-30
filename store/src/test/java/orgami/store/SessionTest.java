@@ -212,7 +212,7 @@ class SessionTest {
         only(
             assertInstanceOf(NothingDone.class, await(refused.submitPair(adding(), removing())))
                 .result()));
-    assertFalse(refused.settle(UUID.randomUUID()).join());
+    assertEquals(Settled.NOT_RECORDED, refused.settle(UUID.randomUUID()).join());
     assertInstanceOf(Preview.Change.class, refused.dryRun(addLine("x")).join());
     await(refused.shutDown());
     assertEquals(OLD, text(memory, FILE));
@@ -432,8 +432,8 @@ class SessionTest {
     Desk desk = new Desk(memory, 4);
     UUID transaction = start(desk).interrupted().getFirst().transaction();
     written(desk.write(addLine(FILE, "* Foreign\n", 0, "x")));
-    assertTrue(desk.coordinator.settle(transaction).join());
-    assertFalse(desk.coordinator.settle(transaction).join());
+    assertEquals(Settled.RECORDED, desk.coordinator.settle(transaction).join());
+    assertEquals(Settled.NOT_OPEN, desk.coordinator.settle(transaction).join());
     assertEquals(List.of(), start(new Desk(memory, 5)).interrupted());
   }
 
@@ -448,7 +448,7 @@ class SessionTest {
     assertInstanceOf(Refusal.WorkspaceReadOnly.class, report.obstacle().orElseThrow());
     UUID transaction = report.interrupted().getFirst().transaction();
     List<Path> segments = memory.list(journal);
-    assertFalse(desk.coordinator.settle(transaction).join());
+    assertEquals(Settled.NOT_RECORDED, desk.coordinator.settle(transaction).join());
     assertEquals(segments, memory.list(journal));
   }
 
@@ -753,8 +753,8 @@ class SessionTest {
     assertEquals(half.pair(), reported.pair());
     assertEquals(OTHER, reported.first());
     assertEquals(FILE, reported.second());
-    assertFalse(desk.coordinator.settle(UUID.randomUUID()).join());
-    assertTrue(desk.coordinator.settle(half.pair()).join());
+    assertEquals(Settled.NOT_OPEN, desk.coordinator.settle(UUID.randomUUID()).join());
+    assertEquals(Settled.RECORDED, desk.coordinator.settle(half.pair()).join());
     assertEquals(List.of(), start(new Desk(memory, 3)).halfPairs());
   }
 
@@ -961,6 +961,35 @@ class SessionTest {
     assertTrue(journal.read().transactions().stream().allMatch(Journal.Transaction::committed));
     assertEquals(new Journal.Pruned(10, List.of()), journal.prune(never, 0));
     assertEquals(1, memory.list(root).size());
+  }
+
+  /** What the user is still told of keeps its record, and all that is after it. */
+  @Test
+  void whatIsLeftOpenKeepsTheJournalUntilItIsSettled() throws FileOpsException {
+    SafetyDirectory directory = new SafetyDirectory(memory, APPLICATION);
+    BackupVault vault = BackupVault.open(directory, WriteSequence.CLOCK);
+    Journal journal = Journal.open(directory, WriteSequence.CLOCK, 1);
+    List<UUID> transactions = new ArrayList<>();
+    for (Path file : List.of(OTHER, FILE, OTHER, OTHER)) {
+      Backup backup = assertInstanceOf(Backup.class, vault.store(file, bytes("a")));
+      UUID transaction =
+          assertInstanceOf(
+                  Journal.Started.class,
+                  journal.begin(
+                      file, backup, "test", bytes("b"), List.of(new ByteEdit(0, 1, bytes("a")))))
+              .transaction();
+      transactions.add(transaction);
+      if (file.equals(FILE)) {
+        journal.leaveOpen(transaction);
+      } else {
+        journal.commit(transaction);
+      }
+    }
+    java.time.Instant later = WriteSequence.CLOCK.instant().plusSeconds(1);
+    assertEquals(new Journal.Pruned(2, List.of()), journal.prune(later, Long.MAX_VALUE));
+    assertEquals(new Journal.Pruned(0, List.of()), journal.prune(later, 0));
+    assertEquals(Optional.empty(), journal.abort(transactions.get(1)));
+    assertEquals(new Journal.Pruned(5, List.of()), journal.prune(later, Long.MAX_VALUE));
   }
 
   @Test

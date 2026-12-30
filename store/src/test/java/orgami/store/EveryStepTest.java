@@ -662,7 +662,8 @@ class EveryStepTest {
                 StartUp report = await(desk.coordinator.started());
                 return settling
                     && !report.halfPairs().isEmpty()
-                    && await(desk.coordinator.settle(report.halfPairs().getFirst().pair()));
+                    && await(desk.coordinator.settle(report.halfPairs().getFirst().pair()))
+                        == Settled.RECORDED;
               },
               (run, drive, powerLost) -> {
                 Map<Path, String> found = texts(drive);

@@ -47,6 +47,11 @@ public final class MirrorDrive {
     }
   }
 
+  /** Writes a file as another program. */
+  public void write(Path file, String text) {
+    memory.putFile(file, text.getBytes(StandardCharsets.UTF_8));
+  }
+
   /** Has what is below a folder be another volume. */
   public void putVolume(Path folder) {
     memory.putVolume(folder);

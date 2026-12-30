@@ -73,6 +73,7 @@ import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.Session;
+import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
@@ -1805,7 +1806,8 @@ public final class Workbench {
       sidebarActions.cancel();
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
-    if (before == null || !before.problems().equals(after.problems())) {
+    // One that has ended is no news.
+    if (before == null || !before.problems().containsAll(after.problems())) {
       actions.tellProblems(after, opening, () -> go(new Problems()));
     }
     showPage();
@@ -2338,7 +2340,7 @@ public final class Workbench {
               "",
               null,
               state.hasInvalidPreferences() || !state.problems().isEmpty()
-                  ? pages.problems(state, session::retry, null)
+                  ? pages.problems(state, this::checked, session::retry, null)
                   : pages.welcome());
       case Loading progress -> {
         loading.show(progress);
@@ -2375,7 +2377,12 @@ public final class Workbench {
       return;
     }
     if (state.content().files().isEmpty()) {
-      show("", null, hasNews() ? pages.problems(state, session::retry, null) : pages.noFile(state));
+      show(
+          "",
+          null,
+          hasNews()
+              ? pages.problems(state, this::checked, session::retry, null)
+              : pages.noFile(state));
       return;
     }
     if (place instanceof Problems && !hasNews() && state.preferenceProblems().isEmpty()) {
@@ -2426,7 +2433,10 @@ public final class Workbench {
         show(messages.text("map.title"), null, linkMap.node());
       }
       case Problems _ ->
-          show("", null, pages.problems(state, session::retry, () -> go(afterProblems())));
+          show(
+              "",
+              null,
+              pages.problems(state, this::checked, session::retry, () -> go(afterProblems())));
       // Shown above.
       case Editing _, DayNote _ -> {}
     }
@@ -2491,6 +2501,27 @@ public final class Workbench {
         dayPage.setText(new MessagePane(reason, ""));
       }
     }
+  }
+
+  /** The user has looked at a problem of the start. What is left of the page keeps the keyboard. */
+  private void checked(SessionProblem problem, Runnable failed) {
+    session.settle(
+        problem,
+        ended -> {
+          if (ended) {
+            if (state.problems().isEmpty()) {
+              window.banners().clear(Banner.Subject.Kind.PROBLEMS);
+            }
+            Node next = shown == null ? null : shown.lookup(".problem-checked");
+            if (next == null) {
+              focusContent();
+            } else {
+              next.requestFocus();
+            }
+          } else {
+            failed.run();
+          }
+        });
   }
 
   private Place afterProblems() {

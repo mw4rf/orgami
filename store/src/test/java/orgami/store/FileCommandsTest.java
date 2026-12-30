@@ -33,6 +33,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.store.FaultyFileOps.Action;
 import orgami.store.FaultyFileOps.Kind;
 import orgami.store.FileOperation.CreateFolder;
@@ -1379,6 +1381,49 @@ class FileCommandsTest {
     done(moveFolder(SUB, moved));
     await(desk.coordinator.shutDown());
     assertEquals(List.of(), await(new Desk(memory, 8).coordinator.started()).interrupted());
+  }
+
+  /** The user says that both were looked at: no file changes, and nothing is told or refused. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void theWordOfTheUserEndsWhatIsLeftOpen(boolean changed) throws FileOpsException {
+    leaveDeepOpen();
+    Path renamed = SUB.resolve("renamed.org");
+    if (changed) {
+      memory.putFile(DEEP, bytes("* One\n"));
+      memory.putFile(renamed, bytes("* Another\n"));
+    }
+    UUID transaction = null;
+    for (int session = 4; session < 7; session++) {
+      await(desk.coordinator.shutDown());
+      desk = new Desk(memory, session);
+      StartUp.Interrupted told = await(desk.coordinator.started()).interrupted().getFirst();
+      assertEquals(
+          changed ? StartUp.Conclusion.CHANGED_ELSEWHERE : StartUp.Conclusion.IN_BOTH_PLACES,
+          told.conclusion());
+      transaction = told.transaction();
+      await(desk.workspace.refresh());
+      assertRefused(Plain.LEFT_OPEN, moveFolder());
+      assertRefused(Plain.LEFT_OPEN, trashSub());
+    }
+    String one = text(memory, DEEP);
+    String other = text(memory, renamed);
+    List<Path> names = memory.list(SUB);
+
+    assertEquals(Settled.RECORDED, await(desk.coordinator.settle(transaction)));
+    assertEquals(Settled.NOT_OPEN, await(desk.coordinator.settle(transaction)));
+
+    assertEquals(names, memory.list(SUB));
+    assertEquals(one, text(memory, DEEP));
+    assertEquals(other, text(memory, renamed));
+    undo(done(trashSub()).undo());
+    done(moveFolder());
+    await(desk.coordinator.shutDown());
+    assertEquals(List.of(), await(new Desk(memory, 8).coordinator.started()).interrupted());
+  }
+
+  private FileOperation moveFolder() {
+    return FileOperation.moveFolder(desk.workspace.current(), SUB, ORG.resolve("moved"));
   }
 
   /** One of the two may get another name as well, or go elsewhere without orgami. */

@@ -858,7 +858,8 @@ class WriteCoordinatorTest {
 
     // It is for the recovery to conclude: the user has not been asked anything.
     faults.clear();
-    assertFalse(desk.coordinator.settle(transaction.begin().transaction()).join());
+    assertEquals(
+        Settled.NOT_OPEN, desk.coordinator.settle(transaction.begin().transaction()).join());
     assertEquals(Optional.empty(), history().transactions().getFirst().completion());
   }
 

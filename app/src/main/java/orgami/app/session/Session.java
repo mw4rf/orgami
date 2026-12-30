@@ -82,6 +82,7 @@ import orgami.store.PortableName;
 import orgami.store.Refusal;
 import orgami.store.Retention;
 import orgami.store.Scheduler;
+import orgami.store.Settled;
 import orgami.store.StartUp;
 import orgami.store.WakeUpSource;
 import orgami.store.Workspace;
@@ -343,6 +344,44 @@ public final class Session implements AutoCloseable {
   /** The reminders that are due. To be read on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<ReminderState> remindersProperty() {
     return due.getReadOnlyProperty();
+  }
+
+  /**
+   * Records that the user has looked at a case that orgami cannot end by itself: it is not told any
+   * more, now or at the next start. No Org file is touched. With a dry run it is refused, as every
+   * record of a change.
+   *
+   * @param problem one that is {@link SessionProblem#open}
+   * @param done receives, on the JavaFX Application Thread, whether it is told no more
+   */
+  public void settle(SessionProblem problem, Consumer<Boolean> done) {
+    UUID identifier = problem.open().orElseThrow();
+    Consumer<Boolean> answer = ended -> Platform.runLater(() -> done.accept(ended));
+    post(() -> {
+      Opened current = opened;
+      if (current == null
+          || current.coordinator.isEmpty()
+          || latest.preferences().safety().dryRun()) {
+        answer.accept(false);
+        return;
+      }
+      current
+          .coordinator
+          .get()
+          .settle(identifier)
+          .thenAccept(result ->
+              post(() -> {
+                boolean ended = result != Settled.NOT_RECORDED;
+                if (ended && current == opened) {
+                  publish(
+                      latest.with(
+                          latest.problems().stream()
+                              .filter(one -> !one.open().equals(problem.open()))
+                              .toList()));
+                }
+                answer.accept(ended);
+              }));
+    });
   }
 
   /** Takes reminders off those that are due, for good; no Org file is written. */
@@ -1016,13 +1055,13 @@ public final class Session implements AutoCloseable {
         case NOT_WRITTEN -> problems.add(new SessionProblem(Kind.WRITE_LOST, file));
         case CHANGED_ELSEWHERE ->
             problems.add(
-                new SessionProblem(
+                SessionProblem.open(
                     Kind.WRITE_CHANGED_ELSEWHERE,
-                    write.backup().map(backup -> file + " (" + backup + ")").orElse(file)));
+                    named(write) + write.backup().map(backup -> " (" + backup + ")").orElse(""),
+                    write.transaction()));
         case IN_BOTH_PLACES ->
             problems.add(
-                new SessionProblem(
-                    Kind.FILE_IN_BOTH_PLACES, file + ", " + write.to().orElseThrow()));
+                SessionProblem.open(Kind.FILE_IN_BOTH_PLACES, named(write), write.transaction()));
         case UNDETERMINED -> problems.add(new SessionProblem(Kind.WRITE_UNDETERMINED, file));
       }
     }
@@ -1030,7 +1069,8 @@ public final class Session implements AutoCloseable {
         .halfPairs()
         .forEach(pair ->
             problems.add(
-                new SessionProblem(half(pair.operation()), pair.first() + ", " + pair.second())));
+                SessionProblem.open(
+                    half(pair.operation()), pair.first() + ", " + pair.second(), pair.pair())));
     for (StartUp.Stopped command : found.stopped()) {
       // Of one that this run has begun, in a folder that was closed since, the writer tells.
       if (!writer.hasBegun(command.command())) {
@@ -1038,7 +1078,9 @@ public final class Session implements AutoCloseable {
             command.files().stream()
                 .map(file -> file.file().toString())
                 .collect(Collectors.joining(", "));
-        problems.add(new SessionProblem(Kind.COMMAND_STOPPED, files, Optional.of(command)));
+        problems.add(
+            new SessionProblem(
+                Kind.COMMAND_STOPPED, files, Optional.of(command), Optional.empty()));
       }
     }
     found
@@ -1051,6 +1093,10 @@ public final class Session implements AutoCloseable {
     if (!problems.equals(latest.problems())) {
       publish(latest.with(problems));
     }
+  }
+
+  private static String named(StartUp.Interrupted write) {
+    return write.file() + write.to().map(to -> ", " + to).orElse("");
   }
 
   /** Tells the pairs apart by the name of one of their two changes. */

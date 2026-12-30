@@ -193,7 +193,7 @@ class LogTest {
     memory.setPermissions(
         Desk.APPLICATION, java.nio.file.attribute.PosixFilePermissions.fromString("r-x------"));
     WriteCoordinator coordinator = new Desk(memory, 1).coordinator;
-    assertFalse(coordinator.settle(java.util.UUID.randomUUID()).join());
+    assertEquals(Settled.NOT_RECORDED, coordinator.settle(java.util.UUID.randomUUID()).join());
     assertInstanceOf(WriteResult.Refused.class, coordinator.submit(addLine("x")).join());
     assertEquals(List.of(), lines.stream().filter(line -> line.contains("defect")).toList());
   }

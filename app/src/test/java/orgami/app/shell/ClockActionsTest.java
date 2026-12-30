@@ -684,6 +684,20 @@ class ClockActionsTest {
     for (String part : List.of(".title", ".text")) {
       assertTrue(messages.find("session.problem.half-clocked" + part).isPresent());
     }
+    SessionProblem problem = fx(() -> session.stateProperty().get().problems().getFirst());
+    session.settle(problem, _ -> {});
+    TestWorkspace.await(session, state -> state.problems().isEmpty());
+    session.close();
+    Session next = files.open();
+    session = next;
+    EntryInfo entry =
+        fx(() ->
+            next.stateProperty().get().content().outline(first).orElseThrow().entries().getFirst());
+    AtomicReference<Outcome> outcome = new AtomicReference<>();
+    HeadlessFx.run(
+        () -> next.writer().submit(Change.title(new SelectedEntry(entry), "Z"), outcome::set));
+    HeadlessFx.waitUntil("outcome", () -> outcome.get() != null);
+    assertEquals(List.of(), fx(() -> next.stateProperty().get().problems()));
   }
 
   private static EntryRef reference(Workspace workspace, Path file) {

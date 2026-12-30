@@ -1,6 +1,7 @@
 package orgami.app.session;
 
 import java.util.Optional;
+import java.util.UUID;
 import orgami.store.StartUp;
 
 /**
@@ -9,10 +10,16 @@ import orgami.store.StartUp;
  *
  * @param detail a path or a reason, for the user; never content of an Org file
  * @param stopped the command of which the end is not known, for {@link Kind#COMMAND_STOPPED}
+ * @param open what {@link Session#settle} ends, if the case is told until the user has looked at it
  */
-public record SessionProblem(Kind kind, String detail, Optional<StartUp.Stopped> stopped) {
+public record SessionProblem(
+    Kind kind, String detail, Optional<StartUp.Stopped> stopped, Optional<UUID> open) {
   public SessionProblem(Kind kind, String detail) {
-    this(kind, detail, Optional.empty());
+    this(kind, detail, Optional.empty(), Optional.empty());
+  }
+
+  static SessionProblem open(Kind kind, String detail, UUID identifier) {
+    return new SessionProblem(kind, detail, Optional.empty(), Optional.of(identifier));
   }
 
   /** What happened. The key of its text is {@code session.problem.} and {@link #key}. */

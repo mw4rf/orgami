@@ -325,14 +325,14 @@ public final class WriteCoordinator {
   }
 
   /**
-   * Records that the user has dealt with a case that is otherwise reported at each start.
+   * Records that the user has dealt with a case that is otherwise reported at each start. No Org
+   * file is read or written.
    *
    * @param identifier that of an interrupted write that was changed elsewhere, or of a half-done
    *     pair
-   * @return whether there was such a case and the decision is on record
    */
-  public CompletableFuture<Boolean> settle(UUID identifier) {
-    return submit(() -> settleCase(identifier), reason -> false);
+  public CompletableFuture<Settled> settle(UUID identifier) {
+    return submit(() -> settleCase(identifier), reason -> Settled.NOT_RECORDED);
   }
 
   /**
@@ -809,22 +809,26 @@ public final class WriteCoordinator {
         : new PairResult.HalfDone(pair, added, Optional.of(removed));
   }
 
-  private boolean settleCase(UUID identifier) {
+  private Settled settleCase(UUID identifier) {
     if (obstacle.isPresent()) {
-      return false;
+      return Settled.NOT_RECORDED;
     }
-    // When the workspace is read-only, the journal refuses the record.
+    Optional<ReadOnly> refused;
     if (journal.isLeftOpen(identifier)
         && journal.unfinished().stream().anyMatch(b -> b.transaction().equals(identifier))) {
-      return journal.abort(identifier).isEmpty();
+      refused = journal.abort(identifier);
+    } else {
+      try {
+        if (journal.read().halfPairs().stream()
+            .noneMatch(begin -> begin.pair().orElseThrow().pair().equals(identifier))) {
+          return Settled.NOT_OPEN;
+        }
+      } catch (FileOpsException e) {
+        return Settled.NOT_RECORDED;
+      }
+      refused = journal.settlePair(identifier);
     }
-    try {
-      return journal.read().halfPairs().stream()
-              .anyMatch(begin -> begin.pair().orElseThrow().pair().equals(identifier))
-          && journal.settlePair(identifier).isEmpty();
-    } catch (FileOpsException e) {
-      return false;
-    }
+    return refused.isEmpty() ? Settled.RECORDED : Settled.NOT_RECORDED;
   }
 
   private BackupList listBackups(Path file) {

@@ -139,13 +139,20 @@ on the page "Something needs your attention":
 | "A file changed while it was being written" | orgami stopped during a write, and another program has changed the file since. Look at the file; the backup is there if you need it |
 | "The last write is not confirmed" | The file cannot be read now, for example because its disk is not connected. It is not edited until it can |
 | "A text is in two files" | A move stopped between the two files. Nothing is lost: delete the copy that you do not want, in Emacs |
-| "A file is in two places" | orgami was moving it to another disk. The two copies were the same: delete the one you do not want |
+| "Something is in two places" | orgami was moving a file or a folder to another disk. Nothing is lost: look at both places, and delete what you do not want |
 | "An identifier is there without its link" | Make the link again if you still want it |
 | "A command did not finish" | The message says which files were changed and which were not. Finish it yourself, or use the backups |
 | "A clock was stopped, and the next one was not started" | Start the clock again if you want it |
 | "A backup file could not be checked" | Your Org files are not affected |
 
 orgami never repairs an Org file by itself at the start.
+
+Some of these are told at every start, because only you can say that they are dealt with: a file that
+changed while it was being written, something in two places, and the three where a command stopped between
+two files (a text in two files, an identifier without its link, a clock that was not started). When you have
+looked, choose **I Have Checked It** below the message. orgami then stops telling it, and the folders around
+the file can be renamed, moved and put in the trash again. None of your files is changed; only the journal
+notes it, so this is not possible during a dry run.
 
 ## Not in this version yet
 

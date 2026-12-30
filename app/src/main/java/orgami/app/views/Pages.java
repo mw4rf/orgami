@@ -3,6 +3,7 @@ package orgami.app.views;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -65,10 +66,16 @@ public final class Pages {
   /**
    * Explains everything that kept a folder or the preferences from being read.
    *
+   * @param checked ends a problem that is {@link SessionProblem#open}, and is told what to do if
+   *     that fails
    * @param retry looks at the folders again
    * @param proceed leaves the page; null if there is nothing else to show
    */
-  public Node problems(SessionState state, Runnable retry, Runnable proceed) {
+  public Node problems(
+      SessionState state,
+      BiConsumer<SessionProblem, Runnable> checked,
+      Runnable retry,
+      Runnable proceed) {
     VBox page = page(messages.text("problems.title"));
     if (state.hasInvalidPreferences()) {
       section(
@@ -95,6 +102,9 @@ public final class Pages {
                   WriteTexts.stopped(
                       command, file -> FileNames.of(state.content().roots(), file), messages))
               .orElseGet(() -> messages.text(key + ".text", problem.detail())));
+      if (problem.open().isPresent()) {
+        check(page, problem, state.preferences().safety().dryRun(), checked);
+      }
     }
     for (ScanProblem problem : state.content().problems()) {
       String key =
@@ -117,6 +127,33 @@ public final class Pages {
       buttons.add(button("problems.continue", proceed));
     }
     return scrolled(page, buttons);
+  }
+
+  /** What orgami tells until the user has looked at it. */
+  private void check(
+      VBox page,
+      SessionProblem problem,
+      boolean dryRun,
+      BiConsumer<SessionProblem, Runnable> checked) {
+    Label about =
+        text(
+            messages.text(dryRun ? "problems.checked.dry-run" : "problems.checked.text"),
+            "page-text");
+    Button button = new Button(messages.text("problems.checked"));
+    button.getStyleClass().add("problem-checked");
+    button.setAccessibleHelp(messages.text("session.problem." + problem.kind().key() + ".title"));
+    button.setDisable(dryRun);
+    button.setOnAction(_ -> {
+      button.setDisable(true);
+      checked.accept(
+          problem,
+          () -> {
+            about.setText(messages.text("problems.checked.failed"));
+            button.setDisable(false);
+            button.requestFocus();
+          });
+    });
+    page.getChildren().addAll(about, button);
   }
 
   private void list(VBox page, SessionState state, PreferenceProblem.Severity severity) {
