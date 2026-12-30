@@ -20,6 +20,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
+import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -279,8 +280,15 @@ final class EntryWindow {
   }
 
   void run(CommandId id) {
-    HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
-    HeadlessFx.run(window.commands().get(id)::run);
+    // In one go: a command that is disabled again does nothing, and says nothing.
+    HeadlessFx.waitUntil(
+        id + " enabled",
+        () -> {
+          Command command = window.commands().get(id);
+          boolean enabled = !command.disabled().get();
+          command.run();
+          return enabled;
+        });
     HeadlessFx.awaitLayout(scene);
   }
 

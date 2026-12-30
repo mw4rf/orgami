@@ -24,6 +24,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.StageStyle;
+import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -167,8 +168,15 @@ final class NoteWindow implements AutoCloseable {
   }
 
   void run(CommandId id) {
-    HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
-    HeadlessFx.run(window.commands().get(id)::run);
+    // In one go: a command that is disabled again does nothing, and says nothing.
+    HeadlessFx.waitUntil(
+        id + " enabled",
+        () -> {
+          Command command = window.commands().get(id);
+          boolean enabled = !command.disabled().get();
+          command.run();
+          return enabled;
+        });
     HeadlessFx.awaitLayout(scene);
   }
 
@@ -310,7 +318,18 @@ final class NoteWindow implements AutoCloseable {
   }
 
   void awaitFile(String expected) {
-    HeadlessFx.waitUntil("file", () -> files.read(file).equals(expected));
+    try {
+      HeadlessFx.waitUntil("file", () -> files.read(file).equals(expected));
+    } catch (AssertionError e) {
+      // What the window says may tell why.
+      boolean asked = fx(() -> window.sheets().openProperty().get());
+      throw new AssertionError(
+          e.getMessage()
+              + (asked ? ", a sheet is open" : "")
+              + ", banners: "
+              + banners().stream().map(banner -> banner.tone() + " " + banner.title()).toList(),
+          e);
+    }
     assertFile(expected);
   }
 
