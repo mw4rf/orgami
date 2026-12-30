@@ -48,6 +48,11 @@ public record Capture(
       return request;
     }
 
+    /** Returns the file that it writes, or creates. */
+    public Path file() {
+      return request.file();
+    }
+
     /** Returns whether it was made with these preferences and folders. */
     boolean isFrom(Object current) {
       return origin == current;

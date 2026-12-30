@@ -14,6 +14,7 @@ import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.Situation;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.SourceText;
@@ -135,6 +136,27 @@ public final class Passage {
   /** The change that puts another text in its place. */
   ReplaceBody replacement(String after) {
     return new ReplaceBody(extent, ReplaceBody.body(file(), entry, extent), after);
+  }
+
+  /** Returns the file as it would be with another text in its place. */
+  public OrgFile with(String typed, Preferences preferences) {
+    String all = source().text();
+    Span place = ReplaceBody.span(file(), entry, extent);
+    String before = all.substring(0, place.start());
+    String after = all.substring(place.end());
+    // The headline of the last entry may have no line break, nor what is typed.
+    boolean first = typed.isEmpty() || before.isEmpty() || before.endsWith("\n");
+    boolean last = typed.isEmpty() || after.isEmpty() || typed.endsWith("\n");
+    boolean marked = before.equals("\uFEFF");
+    return new SettingsReader(preferences)
+        .read(
+            path(),
+            SourceText.of(
+                before
+                    + (first || marked ? "" : newLine())
+                    + typed
+                    + (last ? "" : newLine())
+                    + after));
   }
 
   /** Returns why a text cannot be put in its place, and where the reason is in that text. */

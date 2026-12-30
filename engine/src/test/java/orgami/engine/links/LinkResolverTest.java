@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
@@ -22,6 +23,7 @@ import orgami.engine.links.Resolution.ToFile;
 import orgami.engine.links.Resolution.ToPlace;
 import orgami.engine.links.Resolution.Unresolved;
 import orgami.engine.oracle.LinksDump;
+import orgami.engine.settings.OrgFile;
 import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
@@ -230,6 +232,98 @@ class LinkResolverTest {
     assertEquals(
         "NO_SUCH_HEADING", show(resolver, resolver.resolve(created, edited, links.get(0))));
     assertEquals("a.org:1 FILE", show(resolver, resolver.resolve(created, edited, links.get(2))));
+  }
+
+  /** What a text that is not saved leads to is what it leads to once it is. */
+  @Test
+  void theTextOfAnEditorCanStandForTheFile() {
+    LinkResolver before = resolver(Map.of(A, "* A\n", B, "[[file:../a.org::*New]]\n"));
+    String text =
+        "#+LINK: b file:sub/b.org\n[[*A]] [[*New]] [[b:]] [[id:n]]\n* New\n:PROPERTIES:\n:ID: n\n:END:\n* A\n";
+    OrgFile file = Files.file(A.toString(), "", text);
+    SourceText edited = file.document().source();
+    LinkResolver now = before.with(file);
+
+    List<String> answers =
+        links(edited).stream().map(link -> show(now, now.resolve(A, edited, link))).toList();
+
+    assertEquals(
+        // The line of the definition has a link of its own.
+        List.of(
+            "sub/b.org:1 FILE",
+            "a.org:7 ENTRY",
+            "a.org:3 ENTRY",
+            "sub/b.org:1 FILE",
+            "a.org:3 ENTRY"),
+        answers);
+    LinkResolver saved = resolver(Map.of(A, text, B, "[[file:../a.org::*New]]\n"));
+    assertEquals(
+        links(edited).stream().map(link -> show(saved, saved.resolve(A, edited, link))).toList(),
+        answers);
+    // The one before is what it was.
+    assertEquals("NO_SUCH_HEADING", show(before, "[[*New]]"));
+  }
+
+  /** The abbreviations are those of the file that has the link (oracle links/abbreviations). */
+  @Test
+  void anAbbreviationLeadsWhereItsFileSays() {
+    Map<Path, String> texts =
+        Map.of(
+            A, "#+LINK: b file:sub/b.org::*\n#+LINK: web https://a.example/%h/%h\n", B, "* Oak\n");
+
+    assertEquals("sub/b.org:1 ENTRY", resolve(texts, "[[b:Oak][text]]"));
+    assertEquals("https //a.example/a%20%C3%A9/%h", resolve(texts, "[[web:a é]]"));
+    assertEquals("news x", resolve(texts, "[[news:x]]"));
+    LinkResolver resolver = resolver(texts);
+    SourceText source = SourceText.of("[[b:Oak]]");
+    assertEquals(
+        "NO_SUCH_TARGET", show(resolver, resolver.resolve(B, source, links(source).getFirst())));
+    assertEquals("UNSUPPORTED_SEARCH", resolve(Map.of(A, "#+LINK: none %s\n"), "[[none:]]"));
+    assertEquals(
+        "COMPUTED_ABBREVIATION", resolve(Map.of(A, "#+LINK: f %(getenv)\n"), "[[f:HOME]]"));
+  }
+
+  @Test
+  void anAbbreviationMakesABacklink() {
+    LinkResolver resolver =
+        resolver(Map.of(A, "#+LINK: b file:sub/b.org::*\n* One\n[[b:Oak]]\n", B, "* Oak\n"));
+    EntryInfo oak = index(resolver).file(B).orElseThrow().outline().entries().getFirst();
+
+    assertEquals(1, Backlinks.of(resolver).to(oak).size());
+  }
+
+  @Test
+  void aNameThatDiffersByCapitalsOrByTheFormOfItsAccentsIsTaken() {
+    Path composed = ROOT.resolve("Caf\u00e9.org");
+    Path decomposed = ROOT.resolve("Cafe\u0301.org");
+    for (String link :
+        List.of("[[file:Caf\u00e9.org]]", "[[file:cafe\u0301.org]]", "[[file:CAF\u00c9.ORG]]")) {
+      for (Path file : List.of(composed, decomposed)) {
+        LinkResolver resolver = resolver(Map.of(A, "", file, "* Oak\n"));
+        SourceText source = SourceText.of(link);
+        Link parsed = links(source).getFirst();
+
+        assertEquals(new Resolution.ToFile(file), resolver.resolve(A, source, parsed));
+        boolean same = link.equals("[[file:" + file.getFileName() + "]]");
+        assertEquals(
+            same ? Optional.empty() : Optional.of(file), resolver.otherName(A, source, parsed));
+      }
+    }
+    // Without its accent it is another name.
+    assertEquals(
+        "NOT_A_WORKSPACE_FILE cafe.org", resolve(Map.of(A, "", composed, ""), "[[file:cafe.org]]"));
+  }
+
+  @Test
+  void ofSeveralNamesThatAreAlikeNoneIsTaken() {
+    Map<Path, String> texts =
+        Map.of(A, "", ROOT.resolve("Oak.org"), "* 1\n", ROOT.resolve("OAK.org"), "* 2\n");
+
+    assertEquals("SEVERAL_FILES_ALIKE oak.org", resolve(texts, "[[file:oak.org::*1]]"));
+    assertEquals("Oak.org:1 FILE", resolve(texts, "[[file:Oak.org]]"));
+    LinkResolver resolver = resolver(texts);
+    SourceText source = SourceText.of("[[file:oak.org]]");
+    assertEquals(Optional.empty(), resolver.otherName(A, source, links(source).getFirst()));
   }
 
   @Test

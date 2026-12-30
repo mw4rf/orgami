@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -47,6 +48,7 @@ import orgami.app.note.Passage;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
+import orgami.app.session.FolderOutcome;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Loading;
@@ -687,7 +689,7 @@ public final class Workbench {
    * Goes where a link leads, and opens the text there. What is typed is saved first, as whenever
    * the editor is left: the files may be other ones after that.
    */
-  private void follow(Resolution.Found target) {
+  private void follow(Resolution.Found target, String said) {
     leaveNote(() -> {
       Optional<FileOutline> file = state.content().outline(target.file());
       Optional<SelectedEntry> entry =
@@ -719,6 +721,9 @@ public final class Workbench {
             entry.map(now -> start(now.info())).orElse(0)
                 - target.entry().map(Workbench::start).orElse(0);
         notes.editor().moveTo(passage.offsetOf(place.offset() + moved));
+      }
+      if (!said.isEmpty()) {
+        notes.editor().tell(said);
       }
     });
   }
@@ -972,6 +977,15 @@ public final class Workbench {
           case Editing _ -> notes.file();
           default -> Optional.empty();
         };
+      }
+
+      @Override
+      public void keepFolder(Path file, Consumer<Boolean> then) {
+        session.keepFolder(
+            file.getParent(),
+            state.today(),
+            // Whatever else is wrong with the folder, the write says it.
+            kept -> then.accept(!(kept instanceof FolderOutcome.Failed)));
       }
 
       @Override

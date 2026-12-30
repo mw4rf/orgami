@@ -39,6 +39,8 @@ import orgami.engine.preferences.EditorPreferences.Keymap;
 class NoteScenarioTest {
   private static final UUID NEW = UUID.fromString("11111111-2222-4333-8444-555555555555");
 
+  private static final UUID LINKED = UUID.fromString("66666666-7777-4888-8999-aaaaaaaaaaaa");
+
   /** The days of the entries: that of the one that is edited is today, the other is linked to. */
   private static final LocalDate EDITED = LocalDate.of(2026, 12, 4);
 
@@ -162,6 +164,11 @@ class NoteScenarioTest {
   }
 
   private void link(EntryInfo target) {
+    choose(target);
+    HeadlessFx.waitUntil("link", () -> note.text().contains("[[id:"));
+  }
+
+  private void choose(EntryInfo target) {
     note.run(CommandId.INSERT_LINK);
     HeadlessFx.waitUntil("sheet", () -> sheet() != null);
     HeadlessFx.run(() -> sheet().field().setText(target.title()));
@@ -174,7 +181,6 @@ class NoteScenarioTest {
                 new KeyEvent(
                     KeyEvent.KEY_PRESSED, "\r", "", KeyCode.ENTER, false, false, false, false)));
     HeadlessFx.waitUntil("sheet closed", () -> sheet() == null);
-    HeadlessFx.waitUntil("link", () -> note.text().contains("[[id:"));
   }
 
   // --- The scenario ------------------------------------------------------------------
@@ -225,6 +231,15 @@ class NoteScenarioTest {
     assertTrue(from.entry().orElseThrow().title().equals(entry.title()), "where the link is");
     assertTrue(from.line().equals("See " + target.title()), "its line");
     assertTrue(note.says("Linked from 1 place"));
+    HeadlessFx.run(() -> places.buttons().getFirst().fire());
+    HeadlessFx.waitUntil(
+        "source",
+        () ->
+            note.workbench
+                .inspector()
+                .model()
+                .filter(model -> model.entry().info().line() == moved(entry).line())
+                .isPresent());
 
     // The note of the day, in a folder that the user agrees to, then above the list of the day.
     String day = files.today.toString();
@@ -282,12 +297,42 @@ class NoteScenarioTest {
     note.awaitSaid("note-editor.conflict.title");
     assertTrue(note.text().equals(mine), "what is typed is kept");
     assertTrue(files.read(note.file).equals(changed), "the file is as the other program left it");
+    note.press("note-editor.conflict.compare");
+    assertTrue(note.says("\u2212 " + note.messages.text("note-editor.compare.file")));
     note.press("note-editor.conflict.both");
     note.awaitSaved();
     String end = start.substring(0, place) + theirs + "\n" + mine + start.substring(place);
     HeadlessFx.waitUntil("file", () -> files.read(note.file).equals(end));
     assertFalse(note.says(note.messages.text("note-editor.conflict.title")));
     assertEquals(noted, files.read(daily));
+
+    // It does so again, and what is typed is given up.
+    append(second, "Bring water. And bread.", " Not kept.");
+    ended(second);
+    files.edit(note.file, "Bring tea.\n", "Bring milk.\n");
+    String again = end.replace("Bring tea.\n", "Bring milk.\n");
+    files.refresh(note.session, note.file);
+    note.awaitSaid("note-editor.conflict.title");
+    note.press("note-editor.conflict.discard");
+    assertTrue(note.text().equals((theirs + "\n" + mine).replace("tea.", "milk.")), "theirs");
+    assertTrue(files.read(note.file).equals(again), "nothing is written");
+
+    // A link to an entry without identifier, which another program adds, gives it one.
+    HeadlessFx.run(() -> note.workbench.links().setIdentifiers(() -> LINKED));
+    Path added = files.write("added.org", "* Heron pond\n");
+    files.refresh(note.session, added);
+    HeadlessFx.waitUntil(
+        "added",
+        () -> Sample.entries(note.session).anyMatch(one -> Sample.path(one).equals(added)));
+    append(second, "Bring water. And bread.", " See ");
+    choose(Sample.only(note.session, one -> Sample.path(one).equals(added)));
+    HeadlessFx.waitUntil("link", () -> note.text().contains("[[id:" + LINKED + "][Heron pond]]"));
+    ended(second);
+    assertEquals(
+        "* Heron pond\n:PROPERTIES:\n:ID:       " + LINKED + "\n:END:\n", files.read(added));
+    assertTrue(files.read(note.file).equals(again), "the text is not saved by that");
+    saveAndAssert(
+        again.replace(" And bread.\n", " And bread. See [[id:" + LINKED + "][Heron pond]]\n"));
   }
 
   /** An entry as the window has it now: the lines above it may have changed. */

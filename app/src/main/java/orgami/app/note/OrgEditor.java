@@ -510,6 +510,7 @@ public final class OrgEditor {
     int asked = opening;
     links.follow(
         passage,
+        control.text(),
         link,
         why -> {
           if (asked == opening) {
@@ -517,6 +518,11 @@ public final class OrgEditor {
           }
         });
     return true;
+  }
+
+  /** Says something under the text, until the next key. */
+  public void tell(String text) {
+    layer.tell(text);
   }
 
   /** Asks what to link to, and writes the link at the caret or in place of what is selected. */

@@ -653,6 +653,41 @@ class CaptureTest {
     assertArrayEquals(written, bytes(made));
   }
 
+  /** The folder above cannot be flushed: an entry that is said to be written might be lost. */
+  @Test
+  void noFileIsMadeInAFolderThatTheDiskMayNotKeep() throws IOException {
+    files.write("a.org", "* A\n");
+    Path above = Files.createDirectories(files.root().resolve("my/notes")).getParent();
+    open("notes.roots = [\"my/notes\"]");
+    start(CommandId.CAPTURE);
+    choosePlace("my/notes/ideas.org", "my/notes/ideas.org");
+    title("New");
+    awaitLines("New");
+    var before = Files.getPosixFilePermissions(above);
+    Files.setPosixFilePermissions(
+        above, java.nio.file.attribute.PosixFilePermissions.fromString("-wx------"));
+    Path made = files.root().resolve("my/notes/ideas.org");
+    try {
+      HeadlessFx.type(KeyCode.ENTER);
+      HeadlessFx.waitUntil(
+          "refused",
+          () ->
+              sheet().lookupAll(".label").stream()
+                  .anyMatch(label ->
+                      label instanceof javafx.scene.control.Label one
+                          && messages
+                              .text("capture.folder.not-kept", "my/notes")
+                              .equals(one.getText())));
+    } finally {
+      Files.setPosixFilePermissions(above, before);
+    }
+    assertFalse(Files.exists(made));
+
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitClosed();
+    assertTrue(Files.exists(made));
+  }
+
   // --- The identifier --------------------------------------------------------
 
   @ParameterizedTest

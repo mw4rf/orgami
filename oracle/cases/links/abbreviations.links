@@ -1,0 +1,163 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: abbreviations
+profile: org-defaults
+file: a.org
+file: b.org
+
+link: a.org 26:17 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 26:33 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 26:50 bracket file b.org::*Nowhere
+asks: create
+fails: No match for fuzzy expression: *Nowhere
+
+link: a.org 26:68 bracket file b.org::*
+asks: create
+fails: No match for fuzzy expression: *
+
+link: a.org 26:79 bracket file b.org::*
+asks: create
+fails: No match for fuzzy expression: *
+
+link: a.org 26:89 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 27:16 bracket https //a.example/find?q=x&all
+external: yes
+
+link: a.org 27:27 bracket https //a.example/find?q=&all
+external: yes
+
+link: a.org 27:36 bracket https //a.example/find?q=a%20b&all
+external: yes
+
+link: a.org 27:50 bracket mailto a@b.example
+external: yes
+
+link: a.org 28:30 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 29:19 bracket fuzzy b.org::*%s
+asks: create
+fails: No match for fuzzy expression: b.org::*%s
+
+link: a.org 29:35 bracket file b.org::*%hAlpha
+asks: create
+fails: No match for fuzzy expression: *%hAlpha
+
+link: a.org 30:15 bracket fuzzy *Links
+opens: a.org 25:1 headline Links
+
+link: a.org 30:29 bracket fuzzy *Nowhere
+asks: create
+fails: No match for fuzzy expression: *Nowhere
+
+link: a.org 30:45 bracket custom-id mine
+opens: a.org 47:1 headline Mine
+
+link: a.org 30:59 bracket fuzzy Links
+opens: a.org 25:1 headline Links
+
+link: a.org 30:74 bracket fuzzy target
+opens: a.org 46:1 target target
+
+link: a.org 31:16 bracket id beta-id
+opens: b.org 2:1 headline Beta
+
+link: a.org 31:34 bracket id nobody
+fails: Cannot find entry with ID "nobody"
+
+link: a.org 32:37 bracket fuzzy plain:Alpha
+asks: create
+fails: No match for fuzzy expression: plain:Alpha
+
+link: a.org 33:14 bracket fuzzy cased
+asks: create
+fails: No match for fuzzy expression: cased
+
+link: a.org 33:24 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 33:34 bracket fuzzy PLAIN:Alpha
+asks: create
+fails: No match for fuzzy expression: PLAIN:Alpha
+
+link: a.org 34:12 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 34:32 bracket file b.org::*
+asks: create
+fails: No match for fuzzy expression: *
+
+link: a.org 35:8 bracket file b.org::*Beta
+opens: b.org 2:1 headline Beta
+
+link: a.org 36:32 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 36:47 bracket file b.org::*Beta
+opens: b.org 2:1 headline Beta
+
+link: a.org 36:62 bracket file b.org::*//a.example/
+asks: create
+fails: No match for fuzzy expression: *//a.example/
+
+link: a.org 37:23 angle news Alpha
+external: yes
+
+link: a.org 37:36 plain news Alpha
+external: yes
+
+link: a.org 38:11 bracket fuzzy computed:ALPHA
+asks: create
+fails: No match for fuzzy expression: computed:ALPHA
+
+link: a.org 38:30 bracket fuzzy unsafe:HOME
+asks: create
+fails: No match for fuzzy expression: unsafe:HOME
+
+link: a.org 39:11 bracket file b.org::*Box [a]
+opens: b.org 6:1 headline Box [a]
+
+link: a.org 39:25 bracket file b.org::*Box [a]
+opens: b.org 6:1 headline Box [a]
+
+link: a.org 40:19 bracket fuzzy alone:Alpha
+asks: create
+fails: No match for fuzzy expression: alone:Alpha
+
+link: a.org 40:35 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: a.org 40:51 bracket file ./b.org
+opens: b.org 1:1 headline Alpha
+
+link: a.org 40:59 bracket file ./b.org:*Alpha
+opens: a.org unmoved
+
+link: a.org 41:9 bracket file b.org::*Ratio 1:2
+opens: b.org 7:1 headline Ratio 1:2
+
+link: a.org 41:29 bracket file b.org::*:Alpha
+asks: create
+fails: No match for fuzzy expression: *:Alpha
+
+link: a.org 42:10 bracket https //a.example/find?q=%C3%A9%2F%26%3F%2525~-_.&all
+external: yes
+
+link: a.org 43:17 bracket file b.org::*Two words
+opens: b.org 8:1 headline Two words
+
+link: a.org 44:9 bracket file b.org::*Alpha
+opens: b.org 1:1 headline Alpha
+
+link: b.org 10:25 bracket fuzzy plain:Alpha
+asks: create
+fails: No match for fuzzy expression: plain:Alpha
+
+link: b.org 10:41 bracket fuzzy site:x
+asks: create
+fails: No match for fuzzy expression: site:x

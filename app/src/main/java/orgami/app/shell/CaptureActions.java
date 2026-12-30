@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
@@ -49,6 +50,14 @@ final class CaptureActions {
 
     /** The file that the middle pane shows, if it is one. */
     Optional<Path> shownFile();
+
+    /**
+     * Has the folder of a new file kept by the drive, if it is one that the preferences name for
+     * notes: an attempt to create it may have failed halfway.
+     *
+     * @param then gets whether the file may be created
+     */
+    void keepFolder(Path file, Consumer<Boolean> then);
 
     void show(Path file);
 
@@ -382,6 +391,34 @@ final class CaptureActions {
     writing = true;
     outdated = false;
     sheet.setWaiting(true);
+    Path file = ready.file();
+    if (surroundings.state().content().files().containsKey(file)) {
+      submit(ready);
+      return;
+    }
+    surroundings.keepFolder(
+        file,
+        kept -> {
+          if (kept) {
+            submit(ready);
+            return;
+          }
+          writing = false;
+          sheet.setWaiting(false);
+          refused =
+              Optional.of(
+                  messages.text(
+                      "capture.folder.not-kept",
+                      FileNames.of(surroundings.state().content().roots(), file.getParent())));
+          sheet.explain(refused);
+          sheet.requestFocus();
+          if (outdated) {
+            changed();
+          }
+        });
+  }
+
+  private void submit(Capture.Ready ready) {
     Optional<CapturePlace> chosen = sheet.chosenPlace();
     writer.write(
         ready,

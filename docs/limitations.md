@@ -62,7 +62,6 @@ Three more:
   system.** Reminders are shown in the window of orgami only.
 - **The note of the day inside the calendar.** It is above the list of the day.
 - **Undo after a restart.** The backups remain.
-- **`#+LINK:` abbreviations.** They are kept as they are.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
 - **Drawing a range in the calendar with the keyboard**, and dragging text in the note editor.
 - **Automatic updates.**

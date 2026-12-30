@@ -1,0 +1,50 @@
+#+LINK: plain file:b.org::*
+#+LINK: site https://a.example/find?q=%s&all
+#+LINK: coded https://a.example/find?q=%h&all
+#+LINK: capital file:b.org::*%S
+#+LINK: twice %s::*%s
+#+LINK: both file:b.org::*%h%s
+#+LINK: own *
+#+LINK: here #
+#+LINK: name %s
+#+LINK: ident id:%s
+#+LINK: mail mailto:%s@b.example
+#+LINK: again plain:%s
+#+LINK: Cased file:b.org::*Alpha
+#+LINK: "two words" file:b.org::*%s
+#+LINK: double file:b.org::*Alpha
+#+LINK: double file:b.org::*Beta
+#+LINK: news file:b.org::*%s
+#+LINK: computed file:b.org::*%(downcase)
+#+LINK: unsafe file:b.org::*%(getenv)
+#+LINK: bracket file:b.org::*Box [%s]
+#+LINK: alone
+#+link: lower file:b.org::*%s
+#+LINK: rel ./b.org
+#+LINK: https file:b.org::*%s
+* Links
+No placeholder: [[plain:Alpha]] [[plain::Alpha]] [[plain:Nowhere]] [[plain:]] [[plain]] [[plain:Alpha][Shown]]
+A placeholder: [[site:x]] [[site]] [[coded:a b]] [[mail:a]]
+Capitals in the placeholder: [[capital:Alpha]]
+Two placeholders: [[twice:b.org]] [[both:Alpha]]
+In this file: [[own:Links]] [[own:Nowhere]] [[here:mine]] [[name:Links]] [[name:target]]
+An identifier: [[ident:beta-id]] [[ident:nobody]]
+An abbreviation of an abbreviation: [[again:Alpha]]
+Letter case: [[cased]] [[Cased]] [[PLAIN:Alpha]]
+Two words: [[two words:Alpha]] [[two words]]
+Twice: [[double]]
+Another type of the same name: [[news:Alpha]] [[https:Beta]] [[https://a.example/]]
+Not between brackets: <news:Alpha> news:Alpha
+Computed: [[computed:ALPHA]] [[unsafe:HOME]]
+Brackets: [[bracket:a]] [[plain:Box \[a\]]]
+Nothing after it: [[alone:Alpha]] [[lower:Alpha]] [[rel]] [[rel:::*Alpha]]
+Colons: [[plain:Ratio 1:2]] [[plain:::Alpha]]
+Encoded: [[coded:é/&?%25~-_.]]
+Over two lines: [[plain:Two
+words]] [[two
+words:Alpha]]
+<<target>>
+* Mine
+:PROPERTIES:
+:CUSTOM_ID: mine
+:END:

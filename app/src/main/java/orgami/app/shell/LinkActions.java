@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -67,7 +68,7 @@ final class LinkActions implements LinkCommands {
 
   private final Messages messages;
   private final EntryActions actions;
-  private final Consumer<Found> goTo;
+  private final BiConsumer<Found, String> goTo;
   private final WorkspaceLinks links;
   private final Background.Slot following;
   private final Background.Slot writing;
@@ -75,7 +76,7 @@ final class LinkActions implements LinkCommands {
   private Supplier<UUID> identifiers = UUID::randomUUID;
 
   /**
-   * @param goTo goes to a place of the files
+   * @param goTo goes to a place of the files, and says something there unless it is empty
    */
   private Optional<Waiting> waiting = Optional.empty();
 
@@ -85,7 +86,7 @@ final class LinkActions implements LinkCommands {
       Background background,
       Messages messages,
       EntryActions actions,
-      Consumer<Found> goTo) {
+      BiConsumer<Found, String> goTo) {
     this.window = window;
     this.session = session;
     this.background = background;
@@ -127,15 +128,41 @@ final class LinkActions implements LinkCommands {
 
   // --- Following -------------------------------------------------------------
 
+  /**
+   * Where a link leads.
+   *
+   * @param other the file that was taken for the one that the link names
+   */
+  private record Followed(Resolution resolution, Optional<Path> other) {}
+
+  private static Followed followed(LinkResolver resolver, Path from, LinkText link) {
+    return new Followed(
+        resolver.resolve(from, link.source(), link.link()),
+        resolver.otherName(from, link.source(), link.link()));
+  }
+
   @Override
-  public void follow(Passage passage, LinkText link, Consumer<String> tell) {
+  public void follow(Passage passage, String typed, LinkText link, Consumer<String> tell) {
+    Preferences preferences = state().preferences();
     links.ask(
         following,
         state().content(),
-        resolver -> resolver.resolve(passage.path(), link.source(), link.link()),
-        found -> {
-          switch (found) {
-            case Found place -> goTo.accept(place);
+        resolver ->
+            followed(
+                passage.text().equals(typed)
+                    ? resolver
+                    : resolver.with(passage.with(typed, preferences)),
+                passage.path(),
+                link),
+        followed -> {
+          switch (followed.resolution()) {
+            case Found place ->
+                goTo.accept(
+                    place,
+                    followed
+                        .other()
+                        .map(file -> messages.text("editor.link.other-name", file.getFileName()))
+                        .orElse(""));
             case Resolution.External(String type, String path) -> open(type, path, tell);
             case Resolution.Unresolved unresolved -> tell.accept(reason(unresolved));
           }

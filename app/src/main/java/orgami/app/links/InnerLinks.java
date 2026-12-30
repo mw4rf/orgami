@@ -3,6 +3,7 @@ package orgami.app.links;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 import orgami.engine.index.FileIndex;
 
 /**
@@ -10,6 +11,9 @@ import orgami.engine.index.FileIndex;
  * is nothing to index. It may say yes in vain, never no. Immutable; a file is looked at once.
  */
 final class InnerLinks {
+  private static final Pattern ABBREVIATION =
+      Pattern.compile("#\\+link:", Pattern.CASE_INSENSITIVE);
+
   static final InnerLinks NONE = new InnerLinks(Map.of());
 
   /** By the index of the file, which has no equality but identity. */
@@ -40,6 +44,10 @@ final class InnerLinks {
       if (!text.startsWith("https://", at + 2) && !text.startsWith("http://", at + 2)) {
         return true;
       }
+    }
+    if (ABBREVIATION.matcher(text).find()) {
+      // Any word may lead anywhere.
+      return true;
     }
     for (int at = text.indexOf(':'); at >= 0; at = text.indexOf(':', at + 1)) {
       if (at + 1 < text.length()

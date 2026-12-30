@@ -65,8 +65,12 @@ class LinksDumpTest {
     all.put("demo demo.org 650:1 file", outside + "another");
     all.put("demo demo.org 936:1 file", outside + "another");
     all.put("demo demo.org 979:1 file", outside + "another");
-    // The parser does not know the abbreviations of #+LINK: lines.
-    all.put("files links.org 26:18 file other.org::*Alpha", "unresolved: NO_SUCH_TARGET");
+    // Emacs refuses these functions with a warning, and looks for the text of the link then.
+    String computed = "unresolved: COMPUTED_ABBREVIATION";
+    all.put("abbreviations a.org 38:11 fuzzy computed:ALPHA", computed);
+    all.put("abbreviations a.org 38:30 fuzzy unsafe:HOME", computed);
+    // A file that does not exist, again.
+    all.put("abbreviations a.org 40:59 file ./b.org:*Alpha", notAFile + "b.org:*Alpha");
     return all;
   }
 
@@ -154,7 +158,11 @@ class LinksDumpTest {
   private static boolean agrees(Followed followed, Resolution resolution, String answer) {
     String outcome = followed.outcome();
     return switch (resolution) {
-      case External _ -> outcome.equals("external: yes");
+      case External(String type, String path) ->
+          outcome.equals("external: yes")
+              && type.equals(followed.type())
+              // The dump of the demo has no text.
+              && (followed.path().isEmpty() || path.equals(followed.path()));
       case ToEntry _ -> outcome.equals(answer);
       case ToPlace place when place.kind() != ToPlace.Kind.LINE -> outcome.equals(answer);
       case ToPlace _ -> outcome.startsWith(answer + " ");
@@ -173,7 +181,12 @@ class LinksDumpTest {
             case UNSUPPORTED_SEARCH ->
                 outcome.equals("fails: Invalid search string \"\"")
                     || outcome.startsWith("fails: No match for coderef: ");
-            case DUPLICATE_ID, OUTSIDE_WORKSPACE, NOT_A_WORKSPACE_FILE -> false;
+            case DUPLICATE_ID,
+                OUTSIDE_WORKSPACE,
+                NOT_A_WORKSPACE_FILE,
+                SEVERAL_FILES_ALIKE,
+                COMPUTED_ABBREVIATION ->
+                false;
           };
     };
   }
@@ -181,7 +194,7 @@ class LinksDumpTest {
   /** Writes an answer as the dump does. */
   private static String line(LinksDump dump, WorkspaceIndex index, Resolution resolution) {
     return switch (resolution) {
-      case External _ -> "external: yes";
+      case External(String type, String path) -> "external: " + type + " " + path;
       case ToFile file -> "opens: " + name(dump, file.file()) + " 1:1";
       case ToEntry entry ->
           ("opens: " + opened(dump, index, entry) + " headline " + entry.target().title());

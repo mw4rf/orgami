@@ -33,9 +33,10 @@ public interface LinkCommands {
    * Goes where a link leads.
    *
    * @param passage what is open in the editor
+   * @param typed its text, which may not be saved: the link leads where it will once it is
    * @param tell gets the reason if that is not possible
    */
-  void follow(Passage passage, LinkText link, Consumer<String> tell);
+  void follow(Passage passage, String typed, LinkText link, Consumer<String> tell);
 
   /**
    * Asks what to link to, and writes the link.

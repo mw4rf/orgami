@@ -1,0 +1,10 @@
+* Alpha
+* Beta
+:PROPERTIES:
+:ID: beta-id
+:END:
+* Box [a]
+* Ratio 1:2
+* Two words
+* Back
+None of the other file: [[plain:Alpha]] [[site:x]]

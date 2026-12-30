@@ -162,6 +162,11 @@ class CaptureActionsTest {
       }
 
       @Override
+      public void keepFolder(Path created, java.util.function.Consumer<Boolean> then) {
+        then.accept(true);
+      }
+
+      @Override
       public void show(Path shown) {}
 
       @Override

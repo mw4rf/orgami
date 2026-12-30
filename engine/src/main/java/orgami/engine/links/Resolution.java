@@ -116,6 +116,13 @@ public sealed interface Resolution {
        * left out by the preferences, not readable, a directory, or no Org file.
        */
       NOT_A_WORKSPACE_FILE,
+      /**
+       * No file has the path as written, and several differ from it only by the letter case or by
+       * the composition of accents.
+       */
+      SEVERAL_FILES_ALIKE,
+      /** The abbreviation of a line {@code #+LINK:} names a function, which orgami does not run. */
+      COMPUTED_ABBREVIATION,
       /** The search is empty, a regular expression or a reference to a line of code. */
       UNSUPPORTED_SEARCH
     }

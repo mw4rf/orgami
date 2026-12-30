@@ -200,6 +200,62 @@ class NoteLinksTest {
     note.assertFile("* One\nSee " + link + " now.\n");
   }
 
+  /** Lines, headlines and targets that are typed count as they do once they are saved. */
+  @ParameterizedTest
+  @CsvSource({"[[*New]], New, 0", "[[here]], New, 5", "[[near:Pine]], Pine, 0"})
+  void aLinkOfATextThatIsNotSavedGoesWhereItWillOnceItIs(String link, String title, int caret) {
+    open("* One\nSee this now.\n", "");
+    note.replace(
+        "* One\nSee this now.\n",
+        "#+LINK: near file:sub/b.org::*\n* One\nSee " + link + " now.\n* New\nText <<here>>.\n");
+    caretAt(link, 3);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    HeadlessFx.waitUntil(
+        "entry",
+        () ->
+            passage()
+                .flatMap(Passage::entry)
+                .filter(entry -> entry.title().equals(title))
+                .isPresent());
+    assertEquals(
+        caret,
+        NoteWindow.fx(
+            () -> note.control().document().offsetOf(note.control().selection().caret())));
+    HeadlessFx.waitUntil("saved", () -> files.read(note.file).contains("* New\n"));
+  }
+
+  @Test
+  void anAbbreviationIsOpenedAndToldInFull() {
+    open(
+        "#+LINK: find https://example.org/?q=%h\n#+LINK: run shell:\n#+LINK: lisp %(message)\n"
+            + "* One\n[[find:a b]] [[run:touch x]] [[lisp:x]]\n",
+        "");
+    caretAt("[[find:", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.opened", "https://example.org/?q=a%20b");
+    assertEquals(List.of(URI.create("https://example.org/?q=a%20b")), opened);
+
+    caretAt("[[run:", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.code", "shell");
+    caretAt("[[lisp:", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.computed-abbreviation");
+    assertEquals(1, opened.size());
+  }
+
+  /** The file that is taken for the one that is named is told, in its own text. */
+  @Test
+  void aFileWhoseNameDiffersByCapitalsIsOpenedAndTold() {
+    open("* One\n[[file:SUB/B.org::*Pine]] [[file:sub/b.org::*Oak]]\n", "");
+    caretAt("[[file:SUB", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.other-name", "b.org");
+    assertEquals("Pine", passage().orElseThrow().entry().orElseThrow().title());
+  }
+
   @Test
   void whatIsTypedIsSavedBeforeTheEditorIsLeft() {
     open("* One\nSee [[id:oak-1]] now.\n", "");

@@ -1,10 +1,12 @@
 package orgami.engine.links;
 
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
@@ -26,9 +28,16 @@ public final class LinkIndex {
   /** By the index of the file, which has no equality but identity. */
   private final Map<FileIndex, FileTargets> targets;
 
+  /** By their path without what {@link #alike} does not look at. */
+  private final Map<String, List<Path>> paths;
+
   private LinkIndex(WorkspaceIndex workspace, Map<FileIndex, FileTargets> targets) {
     this.workspace = workspace;
     this.targets = targets;
+    this.paths =
+        workspace.files().stream()
+            .map(file -> file.outline().file().path())
+            .collect(Collectors.groupingBy(LinkIndex::plain));
   }
 
   public static LinkIndex of(WorkspaceIndex workspace) {
@@ -48,6 +57,20 @@ public final class LinkIndex {
   /** Returns the index that this one is made of. */
   public WorkspaceIndex workspace() {
     return workspace;
+  }
+
+  /**
+   * Returns the files whose path is another one only by the letter case or by the composition of
+   * accents, in the order of the paths. An accent that is missing makes another name.
+   */
+  List<Path> alike(Path file) {
+    return paths.getOrDefault(plain(file), List.of());
+  }
+
+  private static String plain(Path file) {
+    // Another letter case may have its accents composed otherwise.
+    String composed = Normalizer.normalize(file.toString(), Normalizer.Form.NFC);
+    return Normalizer.normalize(OrgCharacters.foldCase(composed), Normalizer.Form.NFC);
   }
 
   Optional<FileTargets> targets(Path file) {

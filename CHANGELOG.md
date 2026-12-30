@@ -26,8 +26,9 @@ properties, views and templates from its own preferences. In English and French.
   step for Undo. One command moves the unfinished entries of past days to today.
 - **Note editor.** Org text with styles and folding, lists with checkboxes, and tables; key maps
   for macOS, Emacs and Vim. If the text also changed in the file, you compare and choose.
-- **Links and notes.** Insert and follow links, see what links to an entry or a file, create notes,
-  and keep a daily note, shown above the list of its day.
+- **Links and notes.** Insert and follow links, with the abbreviations of `#+LINK:`. See
+  what links to an entry or a file, create notes, and keep a daily note, shown above the list of
+  its day.
 - **Properties and reports.** Properties with a type, as columns and fields; states that ask for
   the properties they require; clocking; totals by group and period, copied or exported as CSV.
 - **Git synchronisation.** One command pulls, commits the files of the workspace and pushes, with
@@ -48,7 +49,7 @@ properties, views and templates from its own preferences. In English and French.
   `ui.menu_bar_item` and `ui.global_capture_shortcut` do nothing yet.
 - The daily note inside the calendar views.
 - Undo after a restart. The backups remain.
-- `#+LINK:` abbreviations, `#+SETUPFILE:` and diary expressions. They are kept as they are.
+- `#+SETUPFILE:` and diary expressions. They are kept as they are.
 - Formulas of tables: they are neither computed nor changed.
 - Running code blocks, exporting to HTML or PDF, and synchronising with an online calendar.
 - Drawing a range in the calendar with the keyboard, and dragging text in the editor.

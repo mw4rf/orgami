@@ -96,6 +96,10 @@ follows the link at the caret.
 - Only `http`, `https` and `mailto` links leave orgami. The address that was opened is then shown under
   the text.
 - Nothing else is opened, and the code in a link is never run.
+- Abbreviations that `#+LINK:` lines of the same file define are followed, as in Emacs, unless they
+  run a function.
+- If no file has the name in the link, but one differs from it only by capitals or by the form of
+  its accents, orgami opens that one and says so. If there are several, it opens none.
 
 With `ids.link_with_id = true`, a link uses the ID of the entry, and the entry gets one if it has none.
 Without it, orgami uses the title, as Org does. The inspector lists the places that link to the selected

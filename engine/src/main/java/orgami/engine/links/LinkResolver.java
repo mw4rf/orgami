@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
+import orgami.engine.links.Abbreviations.Expansion;
 import orgami.engine.links.FileTargets.Spot;
 import orgami.engine.links.LinkIndex.Holder;
 import orgami.engine.links.Resolution.External;
@@ -16,6 +17,8 @@ import orgami.engine.links.Resolution.ToFile;
 import orgami.engine.links.Resolution.ToPlace;
 import orgami.engine.links.Resolution.Unresolved;
 import orgami.engine.links.Resolution.Unresolved.Reason;
+import orgami.engine.settings.OrgFile;
+import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
@@ -64,21 +67,99 @@ public final class LinkResolver {
   }
 
   /**
+   * Returns a resolver for the workspace as it would be with another text of one of its files, such
+   * as the one in an editor once it is saved.
+   */
+  public LinkResolver with(OrgFile file) {
+    return new LinkResolver(index.update(index.workspace().with(FileIndex.of(file))), roots, home);
+  }
+
+  /**
    * Resolves a link of a text that may differ from the file, such as that of an editor. The places
-   * it can lead to are still those of the index, in this file too.
+   * it can lead to are still those of the index, in this file too, and so are the abbreviations
+   * that {@code #+LINK:} lines define; {@link #with} gives those of the text.
    *
    * @param from the file that has the link, or will have it
    * @param source the text that the link was parsed from
    */
   public Resolution resolve(Path from, SourceText source, Link link) {
+    return switch (written(from, source, link)) {
+      case Written.Plain(SourceText text, Link plain) -> follow(from, text, plain);
+      case Written.Computed _ -> Unresolved.of(Reason.COMPUTED_ABBREVIATION);
+      case Written.Nothing _ -> Unresolved.of(Reason.UNSUPPORTED_SEARCH);
+    };
+  }
+
+  /**
+   * Returns the file that a link is taken to mean, if no file has the name that it gives: the only
+   * one whose path differs from it by the letter case or by the composition of accents alone. The
+   * user is to be told, as this may be another file.
+   */
+  public Optional<Path> otherName(Path from, SourceText source, Link link) {
+    return written(from, source, link) instanceof Written.Plain(SourceText text, Link plain)
+            && plain.kind() == Link.Kind.FILE
+        ? file(from, plain.pathText(text))
+            .filter(file -> index.workspace().file(file).isEmpty())
+            .map(index::alike)
+            .filter(alike -> alike.size() == 1)
+            .map(List::getFirst)
+        : Optional.empty();
+  }
+
+  /** A link with its abbreviation written out. */
+  private sealed interface Written {
+    /** What the parser makes of it. */
+    record Plain(SourceText source, Link link) implements Written {}
+
+    /** A function would have to be run. */
+    record Computed() implements Written {}
+
+    /** It stands for no target at all. */
+    record Nothing() implements Written {}
+  }
+
+  private Written written(Path from, SourceText source, Link link) {
+    Optional<Expansion> expansion =
+        link.form() == Link.Form.BRACKET
+            ? index
+                .workspace()
+                .file(from)
+                .map(file -> file.outline().file().settings().linkAbbreviations())
+                .filter(known -> !known.isEmpty())
+                .flatMap(
+                    known -> Abbreviations.expand(partText(link, link.target(), source), known))
+            : Optional.empty();
+    return expansion
+        .<Written>map(found ->
+            switch (found) {
+              case Expansion.Computed _ -> new Written.Computed();
+              case Expansion.Target(String text) -> parsed(text);
+            })
+        .orElseGet(() -> new Written.Plain(source, link));
+  }
+
+  /** Has the parser read a target, as if it was between brackets. */
+  private static Written parsed(String target) {
+    if (target.isBlank()) {
+      return new Written.Nothing();
+    }
+    SourceText source = SourceText.of(LinkWriter.text(target, ""));
+    Span whole = new Span(0, source.length());
+    return InlineParser.parse(source, whole).stream()
+        .filter(object -> object instanceof Link && object.span().equals(whole))
+        .<Written>map(link -> new Written.Plain(source, (Link) link))
+        .findFirst()
+        .orElseGet(Written.Nothing::new);
+  }
+
+  private Resolution follow(Path from, SourceText source, Link link) {
     String path = link.pathText(source);
     return switch (link.kind()) {
       case EXTERNAL ->
           new External(
               link.type().map(source::text).map(OrgCharacters::foldCase).orElseThrow(), path);
       case ID -> byIdentifier(from, path);
-      case FILE ->
-          byPath(from, path, link.search().map(search -> searchText(link, search, source)));
+      case FILE -> byPath(from, path, link.search().map(search -> partText(link, search, source)));
       case CUSTOM_ID -> search(from, Optional.empty(), "#" + path);
       case HEADING -> search(from, Optional.empty(), "*" + path);
       case FUZZY -> search(from, Optional.empty(), path);
@@ -86,15 +167,15 @@ public final class LinkResolver {
     };
   }
 
-  /** The search is written as a path is: with the same protected brackets and line ends. */
-  private static String searchText(Link link, Span search, SourceText source) {
+  /** A part of a target is written as a path is: with the same protected brackets and line ends. */
+  private static String partText(Link link, Span part, SourceText source) {
     return new Link(
             link.span(),
             link.form(),
             Link.Kind.FUZZY,
-            search,
+            part,
             Optional.empty(),
-            search,
+            part,
             Optional.empty(),
             Optional.empty())
         .pathText(source);
@@ -140,7 +221,14 @@ public final class LinkResolver {
     if (named.isEmpty()) {
       return Unresolved.of(Reason.NOT_A_WORKSPACE_FILE);
     }
-    Path file = named.get();
+    List<Path> alike =
+        index.workspace().file(named.get()).isPresent()
+            ? List.of(named.get())
+            : index.alike(named.get());
+    if (alike.size() > 1) {
+      return new Unresolved(Reason.SEVERAL_FILES_ALIKE, named);
+    }
+    Path file = alike.isEmpty() ? named.get() : alike.getFirst();
     Optional<FileIndex> known = index.workspace().file(file);
     if (known.isEmpty()) {
       boolean inside = roots.stream().anyMatch(file::startsWith);
