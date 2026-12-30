@@ -17,6 +17,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
@@ -114,6 +115,54 @@ class HeadlessFxTest {
     Stage stage = HeadlessFx.call(Stage::new);
     assertThrows(IllegalArgumentException.class, () -> HeadlessFx.show(stage, 1001, 100));
     assertFalse(HeadlessFx.call(stage::isShowing));
+  }
+
+  /** The platform cannot draw it; it is not the fault of a window that is inside the screen. */
+  @Test
+  void aFrameThatComesLateIsNoFailure() {
+    showControls();
+    Platform.runLater(() -> {
+      throw late();
+    });
+    HeadlessFx.run(() -> {});
+    IndexOutOfBoundsException other = new IndexOutOfBoundsException("other");
+    Platform.runLater(() -> {
+      throw other;
+    });
+    assertSame(
+        other, assertThrows(IndexOutOfBoundsException.class, () -> HeadlessFx.run(() -> {})));
+  }
+
+  private static IndexOutOfBoundsException late() {
+    IndexOutOfBoundsException late = new IndexOutOfBoundsException();
+    late.setStackTrace(
+        new StackTraceElement[] {
+          new StackTraceElement(
+              "com.sun.glass.ui.headless.HeadlessWindow", "blit", "HeadlessWindow.java", 333)
+        });
+    return late;
+  }
+
+  @Test
+  void aWindowOutsideTheScreenIsAFailure() {
+    Stage stage =
+        HeadlessFx.call(() -> {
+          Stage result = new Stage();
+          result.setScene(new Scene(new VBox()));
+          return result;
+        });
+    HeadlessFx.show(stage, 1000, 1000);
+    AssertionError error =
+        assertThrows(
+            AssertionError.class,
+            () -> {
+              HeadlessFx.run(() -> {
+                stage.setY(60);
+                stage.getScene().setFill(Color.RED);
+              });
+              HeadlessFx.waitUntil("a frame", Duration.ofSeconds(10), () -> false);
+            });
+    assertTrue(error.getMessage().startsWith("Outside the headless screen"), error.getMessage());
   }
 
   private void showControls() {

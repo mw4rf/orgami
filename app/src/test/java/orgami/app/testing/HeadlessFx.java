@@ -59,8 +59,9 @@ import orgami.app.platform.DataDirectory;
  *       free again. The toolkit never keeps the JVM alive.
  *   <li>What an action throws is thrown in the test thread. Exceptions that reach the handler of
  *       the JavaFX Application Thread (from listeners, pulses or {@code runLater}) are thrown by
- *       the next call, at the latest at the end of the test. Errors of the render thread are only
- *       printed, and shown in the output of the build.
+ *       the next call, at the latest at the end of the test, but for that of a frame that came late
+ *       ({@link #caught}). Errors of the render thread are only printed, and shown in the output of
+ *       the build.
  *   <li>All windows are closed after each test. The toolkit survives the last window.
  * </ul>
  *
@@ -398,6 +399,33 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
     });
   }
 
+  /**
+   * Keeps what JavaFX has handed to the thread, but for a frame that came late. The headless
+   * platform draws each frame at the place that the window has when the frame arrives, without
+   * looking whether it has the size of the window. Where it goes over the end of the screen
+   * although every window is inside, the frame is one of an earlier size: a window that leaves the
+   * full screen may have moved since. The next one is right, and no other system draws in this way.
+   */
+  private static void caught(Throwable e) {
+    if (e instanceof IndexOutOfBoundsException
+        && Stream.of(e.getStackTrace())
+            .anyMatch(frame ->
+                frame.getClassName().equals(HEADLESS_GLASS + "HeadlessWindow")
+                    && frame.getMethodName().equals("blit"))) {
+      Rectangle2D screen = Screen.getPrimary().getBounds();
+      List<Rectangle2D> outside =
+          Window.getWindows().stream()
+              .map(one -> new Rectangle2D(one.getX(), one.getY(), one.getWidth(), one.getHeight()))
+              .filter(place -> !screen.contains(place))
+              .toList();
+      if (!outside.isEmpty()) {
+        UNCAUGHT.add(new AssertionError("Outside the headless screen: " + outside, e));
+      }
+      return;
+    }
+    UNCAUGHT.add(e);
+  }
+
   private static synchronized void start() {
     if (started) {
       return;
@@ -415,7 +443,7 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
     FutureTask<StackTraceElement[]> firstAction =
         new FutureTask<>(() -> {
           fxThread = Thread.currentThread();
-          fxThread.setUncaughtExceptionHandler((thread, e) -> UNCAUGHT.add(e));
+          fxThread.setUncaughtExceptionHandler((thread, e) -> caught(e));
           Platform.setImplicitExit(false);
           return fxThread.getStackTrace();
         });
