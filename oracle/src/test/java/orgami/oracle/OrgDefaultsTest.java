@@ -147,11 +147,12 @@ class OrgDefaultsTest {
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
     org.put("calendar-date-style", new Symbol(agenda.diaryDateStyle().word()));
 
-    org.put("org-enforce-todo-dependencies", preferences.todo().enforceDependencies());
+    org.put("org-enforce-todo-dependencies", flag(preferences.todo().enforceDependencies()));
     org.put(
-        "org-enforce-todo-checkbox-dependencies", preferences.todo().enforceCheckboxDependencies());
+        "org-enforce-todo-checkbox-dependencies",
+        flag(preferences.todo().enforceCheckboxDependencies()));
     assertEquals(AgendaPreferences.DimBlocked.DIM, agenda.dimBlocked());
-    org.put("org-agenda-dim-blocked-tasks", true);
+    org.put("org-agenda-dim-blocked-tasks", new Symbol("t"));
 
     ProjectPreferences projects = preferences.projects();
     // The same projects in the two query languages (cases/tasks/projects.org.stuck).
