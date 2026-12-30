@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,14 +37,26 @@ class PlacesFileTest {
     return new Place(directory.resolve(name), opening);
   }
 
+  private static boolean isAName(String name) {
+    try {
+      return Path.of(name) != null;
+    } catch (InvalidPathException e) {
+      return false;
+    }
+  }
+
   @Test
   void thePlacesSurviveARestart() {
     assertEquals(KeptPlaces.NONE, open().read());
     assertFalse(Files.exists(file()));
-    KeptPlaces places =
-        new KeptPlaces(
-            List.of(place("b c/été \"1\".org", Opening.EDITOR), place("a.org", Opening.OUTLINE)),
-            List.of(place("a.org", Opening.EDITOR)));
+    List<Place> pinned = new ArrayList<>();
+    pinned.add(place("b c/été '1'.org", Opening.EDITOR));
+    if (isAName("\"")) {
+      // Not on Windows, where no file has such a name.
+      pinned.add(place("b c/été \"1\".org", Opening.EDITOR));
+    }
+    pinned.add(place("a.org", Opening.OUTLINE));
+    KeptPlaces places = new KeptPlaces(pinned, List.of(place("a.org", Opening.EDITOR)));
     save(places);
     assertEquals(places, open().read());
 
