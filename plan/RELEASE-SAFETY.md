@@ -50,6 +50,25 @@ tried again (`SAFETY.md` §1). The move by one pixel of the calendar on Windows 
 then (runs 52745727032 and 52806645943): its likely cause is fixed (`480a3ec0`), and one
 green run does not prove it.
 
+## Version 1.1.0 (M10)
+
+Run by the lead, unattended, on 2026-12-30, in proportion (DEC-039). The batch was checked
+alone at `bd550c04`, then moved onto M11 (`5f7dabd3`), which had reached `master`
+meanwhile, and checked whole again at `96e34b17`.
+
+| Check | Commit | Result |
+|---|---|---|
+| `./og check` | `96e34b17` | BUILD SUCCESSFUL in 27m 52s, no failure. Before the move, at `bd550c04`: BUILD SUCCESSFUL in 30m 41s, no failure. A run before the last fixes had one failure of 4,782 in `app` (`ChangesTest.aFieldCommittedWhileTheEntryIsReadIsAppliedToWhatIsRead`, a test older than M10); it passed alone and in both runs since. |
+| `./og oracle` | `bd550c04` | 2093 cases, 54 syntax, 163 agenda, 10 links, 20 tasks, 2 attachments and 10 groups dumps: no difference (the warning of another build only). Not repeated after the move: M11 changed nothing that the oracle reads but five keys of the preferences. |
+| `./og fuzz --target all --minutes 10` | `bd550c04` | seed 1798663354180: parser 332,750 inputs, inline 1,936,581, timestamp 15,660,514, diary 10,587,062, codec 9,970,356; no finding. |
+| `./og fuzz --target operations --minutes 10` | `336d8d9d`, the branch of the fix, before the last commits of the store | seed 1798662412838: 65,736 files, no finding. Before the fix: a finding in the rename of links (M10-T12), seeds 1798657330004, 1798659168858 and 1798661061532, which now replay clean. |
+| Mutation | `ba677ba4`, on its branch | the 5 repaired and 21 new entries of `coordinator-mutants.txt` only: all killed. No full pass. |
+| The workflow of the other systems | | started by the session that leads Linux and Windows, after this record; its runs are in the table above. |
+
+Not shown by these: anything on a lit screen; Show in the File Manager and the opening of an
+attached file by the system, which no agent runs; a move between two real disks; the creation
+time on NTFS.
+
 ## Notes
 
 What the owner's two commands print: counts, Org words, names declared in the preferences,
