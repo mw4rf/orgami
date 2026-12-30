@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import orgami.cli.corpus.Corpus.Problem;
+import orgami.engine.agenda.AgendaFile;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
 import orgami.engine.index.EntryInfo;
@@ -174,16 +175,18 @@ final class EngineInventory {
 
   private void addAgenda(List<FileOutline> outlines) {
     WorkspaceAgenda dates = WorkspaceAgenda.of(outlines, preferences.agenda());
-    // The expressions of the diary are listed whatever the days.
-    LocalDate first = today.orElse(LocalDate.EPOCH);
-    String diary = "expressions of the diary, not evaluated";
-    agenda.with(diary);
-    for (AgendaItem item : dates.items(outlines, first, first, first)) {
-      if (item.kind() == AgendaItem.Kind.DIARY) {
-        agenda.add(diary);
+    String read = "expressions of the diary, read";
+    String unread = "expressions of the diary, not read";
+    agenda.with(read, unread);
+    for (FileOutline outline : outlines) {
+      AgendaFile file = AgendaFile.of(outline);
+      int others = file.unreadDiaryExpressions(preferences.agenda().diaryDateStyle()).size();
+      for (int i = 0; i < file.diaryExpressions(); i++) {
+        agenda.add(i < others ? unread : read);
       }
     }
     if (today.isPresent()) {
+      LocalDate first = today.get();
       for (int days : new int[] {7, 30}) {
         String label = String.format(Locale.ROOT, "occurrences in %2d days", days);
         agenda.with(label);

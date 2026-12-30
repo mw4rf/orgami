@@ -147,6 +147,7 @@ Repeaters where the agenda reads dates
   with a limit, as in +2d/4d                               1
 Diagnostics
   day-name-mismatch                                        7
+  diary-expression                                         0
   duplicate-id                                             0
   invalid-property                                         0
   planning-in-body                                         4
@@ -156,4 +157,5 @@ Diagnostics
   setup-file-ignored                                       0
   unknown-tag                                              0
 Agenda
-  expressions of the diary, not evaluated                  1
+  expressions of the diary, not read                       0
+  expressions of the diary, read                           1

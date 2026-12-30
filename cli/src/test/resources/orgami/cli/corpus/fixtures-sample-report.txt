@@ -5,9 +5,9 @@ Files
   skipped, unreadable                                      0
   skipped, symbolic links                                  0
   hidden directories not entered                           0
-  bytes                                                    56346
-  characters                                               55789
-  lines                                                    1787
+  bytes                                                    56375
+  characters                                               55818
+  lines                                                    1788
   entries                                                  317
 Integrity
   round-trip and tiling failures                           0
@@ -107,7 +107,7 @@ Nodes
   ZerothSection                                            4
 Largest files
   51323 bytes, 1535 lines: demo/demo.org
-  1382 bytes, 50 lines: synthetic/diagnostics.org
+  1411 bytes, 51 lines: synthetic/diagnostics.org
   1245 bytes, 64 lines: synthetic/reading-log.org
   444 bytes, 16 lines: synthetic/timestamp-forms.org
   269 bytes, 21 lines: synthetic/lists.org
@@ -180,6 +180,7 @@ Repeaters where the agenda reads dates
   with a limit, as in +2d/4d                               1
 Diagnostics
   day-name-mismatch                                        12
+  diary-expression                                         1
   duplicate-id                                             2
   invalid-property                                         0
   planning-in-body                                         6
@@ -189,6 +190,7 @@ Diagnostics
   setup-file-ignored                                       1
   unknown-tag                                              7
 Agenda
-  expressions of the diary, not evaluated                  1
+  expressions of the diary, not read                       1
+  expressions of the diary, read                           1
   occurrences in  7 days                                   19
-  occurrences in 30 days                                   33
+  occurrences in 30 days                                   34

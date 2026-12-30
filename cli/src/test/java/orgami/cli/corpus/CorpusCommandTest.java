@@ -128,6 +128,8 @@ class CorpusCommandTest {
         SCHEDULED: <2026-12-01 Tue .+2d/4d>
         * TODO [#a] b <2026-12-01 Tue ++1w> <2026-12-01 Tue +1m>--<2026-12-02 Wed>
         %%(diary-float t 4 2) c
+        %%(diary-float t 4) secret
+        * c <%%(secret-function 4)>
         """);
     write("b.org", "* TODO [#A] a\n* DONE b\n");
     write("c.org", "* a\r* b\r");
@@ -157,9 +159,12 @@ class CorpusCommandTest {
     expected.put("Repeaters where the agenda reads dates/.+", 1);
     expected.put("Repeaters where the agenda reads dates/with a limit, as in +2d/4d", 1);
     expected.put("Diagnostics/priority-letter-case", 1);
-    expected.put("Agenda/expressions of the diary, not evaluated", 1);
+    expected.put("Diagnostics/diary-expression", 2);
+    expected.put("Agenda/expressions of the diary, read", 1);
+    expected.put("Agenda/expressions of the diary, not read", 2);
     Map<String, Integer> counts = counts();
     expected.forEach((label, count) -> assertEquals(count, counts.get(label), label));
+    assertFalse(out.contains("secret"), out);
   }
 
   /** The figures of plan/examples/DEMO-NOTES.md §2. */
