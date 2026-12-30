@@ -14,7 +14,6 @@ import java.time.YearMonth;
 import java.time.temporal.IsoFields;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -23,6 +22,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
+import orgami.app.model.TagFilter;
 import orgami.app.testing.SampleAgenda;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
@@ -170,7 +170,7 @@ class MonthGridRequestTest {
             Preferences.DEFAULTS,
             MARCH,
             SampleAgenda.TODAY,
-            new Filter(Optional.empty(), List.of("a")),
+            Filter.NONE.with(TagFilter.NONE.after(TagFilter.Step.ADD, "a")),
             Language.ENGLISH);
 
     assertEquals("One", text(model, MONDAY));

@@ -50,6 +50,7 @@ import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarItem.Tag;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.model.TagFilter.Step;
 import orgami.app.theme.Icon;
 
 /**
@@ -62,6 +63,7 @@ import orgami.app.theme.Icon;
  */
 public final class SidebarView extends VBox {
   private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
+  private static final PseudoClass LEFT_OUT = PseudoClass.getPseudoClass("left-out");
   private static final PseudoClass SECTION = PseudoClass.getPseudoClass("section");
   private static final PseudoClass PROBLEM = PseudoClass.getPseudoClass("problem");
 
@@ -71,10 +73,12 @@ public final class SidebarView extends VBox {
   private final ReadOnlyObjectWrapper<Set<String>> toggled =
       new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
   private Consumer<Key> onChoose = key -> {};
+  private BiConsumer<String, Step> onStep = (name, step) -> {};
   private Function<Key, Optional<ContextMenu>> menu = key -> Optional.empty();
   private Optional<ContextMenu> openMenu = Optional.empty();
   private SidebarModel model = SidebarModel.EMPTY;
   private Set<Key> chosen = Set.of();
+  private Set<String> leftOut = Set.of();
   private final ReadOnlyObjectWrapper<Optional<Key>> current =
       new ReadOnlyObjectWrapper<>(this, "current", Optional.empty());
 
@@ -94,8 +98,9 @@ public final class SidebarView extends VBox {
 
   /**
    * @param arrow whether it was on what opens and closes the line
+   * @param step what the keys that were held then ask of a tag
    */
-  private record Press(Key key, boolean arrow) {}
+  private record Press(Key key, boolean arrow, Step step) {}
 
   private final Label problem = new Label();
 
@@ -141,6 +146,11 @@ public final class SidebarView extends VBox {
     onChoose = action;
   }
 
+  /** Sets what a click on a tag does, which depends on the keys that are held. */
+  public void setOnTag(BiConsumer<String, Step> action) {
+    onStep = action;
+  }
+
   /** Sets what makes the menu of a line, if it has one. */
   public void setMenu(Function<Key, Optional<ContextMenu>> value) {
     menu = value;
@@ -171,9 +181,14 @@ public final class SidebarView extends VBox {
     showRows();
   }
 
-  /** Marks what the content shows: its view, day or file, and the filters. */
-  public void mark(Set<Key> keys) {
+  /**
+   * Marks what the content shows: its view, day or file, and the filters.
+   *
+   * @param without the tags that the filter leaves out
+   */
+  public void mark(Set<Key> keys, Set<String> without) {
     chosen = Set.copyOf(keys);
+    leftOut = Set.copyOf(without);
     list.refresh();
     if (rename != null) {
       rename.goOn();
@@ -183,6 +198,10 @@ public final class SidebarView extends VBox {
   /** A tag is chosen wherever it is. */
   private boolean isChosen(Row row) {
     return chosen.contains(row.key() instanceof Tag(String name, _) ? new Tag(name) : row.key());
+  }
+
+  private boolean isLeftOut(Row row) {
+    return row.key() instanceof Tag(String name, _) && leftOut.contains(name);
   }
 
   /** Returns the lines in the list, those that are scrolled away included. */
@@ -454,9 +473,17 @@ public final class SidebarView extends VBox {
           if (press.arrow() && row.expandable()) {
             toggle(row);
           } else {
-            choose(row);
+            choose(row, press.step());
+          }
+          if (row.key() instanceof Tag) {
+            // The list takes the cursor away from a line that is clicked again with a key.
+            select(row.key());
           }
         });
+  }
+
+  private static Step step(MouseEvent event) {
+    return event.isShortcutDown() ? Step.ADD : event.isAltDown() ? Step.LEAVE_OUT : Step.ALONE;
   }
 
   private Optional<Row> line(Key key) {
@@ -483,7 +510,7 @@ public final class SidebarView extends VBox {
       }
       if (node instanceof Cell cell) {
         return Optional.ofNullable(cell.getItem())
-            .map(row -> new Press(row.key(), cell.isArrowAt(event.getSceneX())));
+            .map(row -> new Press(row.key(), cell.isArrowAt(event.getSceneX()), step(event)));
       }
     }
     return Optional.empty();
@@ -498,8 +525,10 @@ public final class SidebarView extends VBox {
     showRows();
   }
 
-  private void choose(Row row) {
-    if (row.expandable() && !(row.key() instanceof Tag)) {
+  private void choose(Row row, Step step) {
+    if (row.key() instanceof Tag(String name, _)) {
+      onStep.accept(name, step);
+    } else if (row.expandable()) {
       toggle(row);
     } else {
       onChoose.accept(row.key());
@@ -536,7 +565,7 @@ public final class SidebarView extends VBox {
           toggle(row);
         }
       }
-      case ENTER, SPACE -> choose(row);
+      case ENTER, SPACE -> choose(row, Step.ALONE);
       default -> {
         return;
       }
@@ -592,7 +621,14 @@ public final class SidebarView extends VBox {
     /** Never has the focus: the line has it, and its menu is the same. */
     private final StackPane order = new StackPane(Icon.SORT.node());
 
-    private final HBox line = new HBox(margin, disclosure, name, count, order);
+    private final Tooltip orderTip = new Tooltip();
+
+    /** Says with more than a colour what the filter does with a tag. */
+    private final Node taken = Icon.CHECK.node();
+
+    private final Node excluded = Icon.REMOVE.node();
+
+    private final HBox line = new HBox(margin, disclosure, name, taken, excluded, count, order);
 
     Cell() {
       getStyleClass().add("sidebar-row");
@@ -603,6 +639,8 @@ public final class SidebarView extends VBox {
       HBox.setHgrow(name, Priority.ALWAYS);
       count.getStyleClass().add("sidebar-count");
       count.setMinWidth(Region.USE_PREF_SIZE);
+      taken.getStyleClass().add("mark-chosen");
+      excluded.getStyleClass().add("mark-left-out");
       setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
       setPrefWidth(0);
       setGraphic(line);
@@ -624,8 +662,7 @@ public final class SidebarView extends VBox {
       setOnContextMenuRequested(this::menuRequested);
       order.getStyleClass().add("sidebar-order");
       order.setAccessibleRole(AccessibleRole.BUTTON);
-      order.setAccessibleText(messages.text("sort.menu"));
-      Tooltip.install(order, new Tooltip(messages.text("sort.menu")));
+      Tooltip.install(order, orderTip);
       order.setOnMouseClicked(event -> {
         if (event.getButton() == MouseButton.PRIMARY) {
           showMenu(getItem(), order);
@@ -649,14 +686,26 @@ public final class SidebarView extends VBox {
       event.consume();
     }
 
+    private static void show(Node node, boolean value) {
+      node.setVisible(value);
+      node.setManaged(value);
+    }
+
     @Override
     protected void updateItem(Row row, boolean empty) {
       super.updateItem(row, empty);
       boolean shown = !empty && row != null;
       line.setVisible(shown);
       boolean ordered = shown && (row.key() == Section.NOTES || row.key() == Section.FILES);
-      order.setVisible(ordered);
-      order.setManaged(ordered);
+      boolean matched = shown && row.key() == Section.TAGS;
+      show(order, ordered || matched);
+      if (ordered || matched) {
+        orderTip.setText(messages.text(matched ? "sidebar.tags.menu" : "sort.menu"));
+        order.setAccessibleText(orderTip.getText());
+      }
+      show(taken, shown && row.key() instanceof Tag && isChosen(row));
+      show(excluded, shown && isLeftOut(row));
+      pseudoClassStateChanged(LEFT_OUT, shown && isLeftOut(row));
       pseudoClassStateChanged(CHOSEN, shown && isChosen(row));
       pseudoClassStateChanged(SECTION, shown && row.key() instanceof Section);
       pseudoClassStateChanged(PROBLEM, shown && row.key() instanceof BadFolder);
@@ -690,6 +739,8 @@ public final class SidebarView extends VBox {
                       ? messages.text(row.open() ? "sidebar.open" : "sidebar.closed")
                       : "",
                   ordered ? messages.text("sidebar.ordered") : "",
+                  matched ? messages.text("sidebar.tags.ordered") : "",
+                  isLeftOut(row) ? messages.text("sidebar.left-out") : "",
                   isChosen(row) ? messages.text("sidebar.chosen") : "")
               .stream()
               .filter(text -> !text.isEmpty())

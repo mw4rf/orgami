@@ -68,6 +68,11 @@ final class NoteWindow implements AutoCloseable {
 
   /** Opens the window on the files as they are, with preferences that have the view. */
   NoteWindow(TestWorkspace files, Path file, Messages messages) {
+    this(files, file, messages, WindowState.DEFAULT);
+  }
+
+  /** Does the same with what another window left. */
+  NoteWindow(TestWorkspace files, Path file, Messages messages, WindowState state) {
     this.files = files;
     this.file = file;
     this.messages = messages;
@@ -80,14 +85,14 @@ final class NoteWindow implements AutoCloseable {
               InterfacePreferences.DEFAULTS,
               messages,
               new Commands(messages, Map.of()),
-              WindowState.DEFAULT);
+              state);
       workbench =
           new Workbench(window, session, new Background(files.work), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 800);
     scene = fx(() -> window.stage().getScene());
     session.start();
-    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+    TestWorkspace.await(session, now -> now.phase() instanceof Ready);
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
     HeadlessFx.awaitLayout(scene);
     SidebarLines.click(scene, "All");

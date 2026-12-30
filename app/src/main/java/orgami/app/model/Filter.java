@@ -3,9 +3,8 @@ package orgami.app.model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.SortedSet;
-import java.util.TreeSet;
 import java.util.stream.Stream;
+import orgami.app.i18n.Messages;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.ParsedQuery;
@@ -13,15 +12,11 @@ import orgami.engine.query.Query;
 import orgami.engine.query.QueryParser;
 
 /**
- * What the sidebar adds to the query of a view: entries of one category, that have every one of
- * some tags, inherited ones included. Immutable.
+ * What the sidebar adds to the query of a view: entries of one category, that have some tags and
+ * not others, inherited ones included. Immutable.
  */
-public record Filter(Optional<String> category, List<String> tags) {
-  public static final Filter NONE = new Filter(Optional.empty(), List.of());
-
-  public Filter {
-    tags = List.copyOf(tags);
-  }
+public record Filter(Optional<String> category, TagFilter tags) {
+  public static final Filter NONE = new Filter(Optional.empty(), TagFilter.NONE);
 
   public boolean isEmpty() {
     return category.isEmpty() && tags.isEmpty();
@@ -33,18 +28,20 @@ public record Filter(Optional<String> category, List<String> tags) {
         category.filter(name::equals).isPresent() ? Optional.empty() : Optional.of(name), tags);
   }
 
-  /** Asks for one tag more, or no longer for it. */
-  public Filter toggleTag(String name) {
-    SortedSet<String> changed = new TreeSet<>(tags);
-    if (!changed.remove(name)) {
-      changed.add(name);
-    }
-    return new Filter(category, List.copyOf(changed));
+  /** Returns no filter, with the same choice between all of the tags and any. */
+  public Filter cleared() {
+    return NONE.with(tags.cleared());
   }
 
-  /** Returns the category and the tags, for a title. */
-  public List<String> names() {
-    return Stream.concat(category.stream(), tags.stream()).toList();
+  public Filter with(TagFilter value) {
+    return new Filter(category, value);
+  }
+
+  /** Returns the category and what is said of the tags, for a title. */
+  public List<String> names(Messages messages) {
+    return Stream.concat(category.stream(), Stream.of(tags.words(messages)))
+        .filter(name -> !name.isEmpty())
+        .toList();
   }
 
   /** Returns a view with this filter in the query of each of its blocks. */
@@ -69,7 +66,7 @@ public record Filter(Optional<String> category, List<String> tags) {
       parts.addAll(query instanceof Query.And(List<Query> all) ? all : List.of(query));
     }
     category.map(Query.Category::new).ifPresent(parts::add);
-    tags.stream().map(Query.Tag::new).forEach(parts::add);
+    parts.addAll(tags.parts());
     Query whole = parts.size() == 1 ? parts.getFirst() : new Query.And(parts);
     return block.withQuery(whole.print());
   }
@@ -77,6 +74,6 @@ public record Filter(Optional<String> category, List<String> tags) {
   /** Describes the size only: names come from the files (plan/TESTING.md §7). */
   @Override
   public String toString() {
-    return "Filter[" + names().size() + "]";
+    return "Filter[category=" + category.isPresent() + ", " + tags + "]";
   }
 }

@@ -38,6 +38,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarOrders;
+import orgami.app.model.TagFilter;
 import orgami.app.platform.MenuKey;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemMenu;
@@ -55,6 +56,7 @@ public final class MainWindow {
   private final Stage stage = new Stage();
   private final Scene scene;
   private final BorderPane root = new BorderPane();
+  private final BorderPane middle = new BorderPane();
   private final ThreePanes panes;
   private final WindowHeader header;
   private final StatusBar status;
@@ -88,6 +90,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "shown");
   private final ObjectProperty<SidebarOrders> sidebarOrders =
       new SimpleObjectProperty<>(this, "sidebarOrders", SidebarOrders.DEFAULT);
+  private final ObjectProperty<TagFilter> tags =
+      new SimpleObjectProperty<>(this, "tags", TagFilter.NONE);
   private final ObjectProperty<KeptPlaces> places =
       new SimpleObjectProperty<>(this, "places", KeptPlaces.NONE);
   private final ObjectProperty<List<CapturePlace>> captured =
@@ -121,6 +125,7 @@ public final class MainWindow {
         new ThreePanes(
             messages.text("window.sidebar-width"), messages.text("window.inspector-width"));
     panes.layoutProperty().set(state.panes());
+    panes.setContent(middle);
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
     captured.set(state.captured());
@@ -128,6 +133,7 @@ public final class MainWindow {
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
     entriesColumn.set(state.entriesColumn());
+    tags.set(state.tags());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -211,7 +217,8 @@ public final class MainWindow {
             closedEntries.get(),
             systemEvents.get(),
             sidebarOrders.get(),
-            entriesColumn.get());
+            entriesColumn.get(),
+            tags.get());
     return normal;
   }
 
@@ -231,7 +238,8 @@ public final class MainWindow {
             closedEntries,
             systemEvents,
             sidebarOrders,
-            entriesColumn)) {
+            entriesColumn,
+            tags)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -258,6 +266,11 @@ public final class MainWindow {
   /** The orders of the notes and of the files in the sidebar. */
   ObjectProperty<SidebarOrders> sidebarOrdersProperty() {
     return sidebarOrders;
+  }
+
+  /** The tags that the lists are filtered by, but for those of a search. */
+  ObjectProperty<TagFilter> tagsProperty() {
+    return tags;
   }
 
   /**
@@ -299,7 +312,12 @@ public final class MainWindow {
    */
   public void showContent(String title, CommandId kind, Node content) {
     showTitle(title, kind);
-    panes.setContent(content);
+    middle.setCenter(content);
+  }
+
+  /** Sets the line above the content, which hides itself when it has nothing to say. */
+  void setAboveContent(Node line) {
+    middle.setTop(line);
   }
 
   /** Changes the title of what the middle pane shows. */

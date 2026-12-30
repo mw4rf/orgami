@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
+import orgami.app.model.TagFilter;
 import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
@@ -86,9 +87,11 @@ class SameEntriesTest {
           _ -> true,
           Filter.NONE.toggleCategory("Garden"),
           entry -> entry.category().equals("Garden"),
-          Filter.NONE.toggleTag("shade"),
+          Filter.NONE.with(new TagFilter(false, List.of("shade"), List.of())),
           entry -> entry.tags().contains("shade"),
-          Filter.NONE.toggleCategory("Garden").toggleTag("green").toggleTag("shade"),
+          Filter.NONE
+              .toggleCategory("Garden")
+              .with(new TagFilter(false, List.of("green", "shade"), List.of())),
           entry ->
               entry.category().equals("Garden")
                   && entry.tags().containsAll(List.of("green", "shade")));
@@ -153,7 +156,7 @@ class SameEntriesTest {
                       SampleMonth.isInCalendar(item) || item.kind() == AgendaItem.Kind.CLOSED)
                   .map(AgendaItem::entry)
                   .filter(accepted));
-      String where = filter.names().size() + " names, " + day + ", closed " + closed;
+      String where = filter + ", " + day + ", closed " + closed;
       LocalDate on = day;
 
       assertEquals(

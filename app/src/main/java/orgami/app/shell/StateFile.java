@@ -23,6 +23,7 @@ import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrder;
 import orgami.app.model.SidebarOrders;
+import orgami.app.model.TagFilter;
 import orgami.app.session.Environment;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
@@ -59,6 +60,13 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath GROUPS = PreferencePath.of("sidebar", "groups");
   private static final PreferencePath NOTES_ORDER = PreferencePath.of("sidebar", "notes_order");
   private static final PreferencePath FILES_ORDER = PreferencePath.of("sidebar", "files_order");
+  private static final PreferencePath TAGS = PreferencePath.of("sidebar", "tags");
+  private static final PreferencePath WITHOUT_TAGS = PreferencePath.of("sidebar", "without_tags");
+  private static final PreferencePath TAGS_MATCH = PreferencePath.of("sidebar", "tags_match");
+
+  /** One of the tags is enough; the other word is "all". */
+  private static final String ANY = "any";
+
   private static final PreferencePath INSPECTOR = PreferencePath.of("inspector", "shown");
   private static final PreferencePath INSPECTOR_WIDTH = PreferencePath.of("inspector", "width");
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
@@ -138,7 +146,12 @@ final class StateFile implements AutoCloseable {
         new SidebarOrders(
             order(document, NOTES_ORDER).orElse(defaults.sidebarOrders().notes()),
             order(document, FILES_ORDER).orElse(defaults.sidebarOrders().files())),
-        flag(document, COLUMN).orElse(defaults.entriesColumn()));
+        flag(document, COLUMN).orElse(defaults.entriesColumn()),
+        // Without the word, as in a file that has the tags alone, an entry has them all.
+        new TagFilter(
+            text(document, TAGS_MATCH).filter(ANY::equals).isPresent(),
+            texts(document, TAGS),
+            texts(document, WITHOUT_TAGS)));
   }
 
   /**
@@ -365,8 +378,13 @@ final class StateFile implements AutoCloseable {
     }
     after = withOrder(after, NOTES_ORDER, state.sidebarOrders().notes());
     after = withOrder(after, FILES_ORDER, state.sidebarOrders().files());
+    after = withTags(after, TAGS, state.tags().tags());
+    after = withTags(after, WITHOUT_TAGS, state.tags().without());
     if (state.entriesColumn() || after.value(COLUMN).isPresent()) {
       after = set(after, COLUMN, state.entriesColumn());
+    }
+    if (state.tags().any() || after.value(TAGS_MATCH).isPresent()) {
+      after = set(after, TAGS_MATCH, state.tags().any() ? ANY : "all");
     }
     if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
       after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
@@ -378,6 +396,11 @@ final class StateFile implements AutoCloseable {
       StateDocument document, String word, LocalDate date, LocalDate seen) {
     StateDocument after = set(document, CALENDAR, word);
     return set(set(after, DATE, date.toString()), CALENDAR_SEEN, seen.toString());
+  }
+
+  private static StateDocument withTags(
+      StateDocument document, PreferencePath path, List<String> tags) {
+    return tags.isEmpty() && document.value(path).isEmpty() ? document : set(document, path, tags);
   }
 
   private static StateDocument withOrder(

@@ -13,12 +13,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.model.Filter;
+import orgami.app.model.TagFilter;
 import orgami.app.testing.SampleAgenda;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
@@ -159,7 +159,7 @@ class YearRequestTest {
             preferences,
             YEAR,
             SampleAgenda.TODAY,
-            new Filter(Optional.empty(), List.of("a")));
+            Filter.NONE.with(new TagFilter(false, List.of("a"), List.of())));
     assertEquals(1, filtered.count(thursday));
     assertEquals(model.holidays(), filtered.holidays());
   }
@@ -186,7 +186,7 @@ class YearRequestTest {
             Preferences.DEFAULTS,
             YEAR,
             SampleAgenda.TODAY,
-            new Filter(Optional.empty(), List.of("a")));
+            Filter.NONE.with(TagFilter.NONE.after(TagFilter.Step.ADD, "a")));
 
     assertEquals(1, model.count(day));
   }

@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -99,6 +100,9 @@ final class TagActions {
     }
   }
 
+  private BiConsumer<String, String> onRenaming = (_, _) -> {};
+  private BiConsumer<String, Optional<String>> onChanged = (_, _) -> {};
+
   /**
    * @param editing whether the note editor is open: its text may be that of one of the files
    */
@@ -140,6 +144,16 @@ final class TagActions {
               && content.files().values().stream()
                   .anyMatch(file -> file.readOnlyReasons().isEmpty()));
     }
+  }
+
+  /** Receives a tag and its new name before anything is written, which may still be refused. */
+  void setOnRenaming(BiConsumer<String, String> action) {
+    onRenaming = action;
+  }
+
+  /** Receives a tag that was changed everywhere, with its new name if it was not removed. */
+  void setOnChanged(BiConsumer<String, Optional<String>> action) {
+    onChanged = action;
   }
 
   /** Makes the lines of the menu of a tag. */
@@ -260,7 +274,16 @@ final class TagActions {
                                       requests.onEntriesOf(
                                           operation, path, outline.file().document()))))));
       if (!parts.isEmpty()) {
-        changes.submitFiles(operation.name(), parts, () -> {});
+        if (id != CommandId.REMOVE_TAG) {
+          onRenaming.accept(wanted.word(), wanted.into());
+        }
+        changes.submitFiles(
+            operation.name(),
+            parts,
+            () ->
+                onChanged.accept(
+                    wanted.word(),
+                    id == CommandId.REMOVE_TAG ? Optional.empty() : Optional.of(wanted.into())));
       }
     });
   }

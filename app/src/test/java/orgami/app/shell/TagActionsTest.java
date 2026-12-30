@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.stage.PopupWindow;
@@ -31,6 +32,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.model.TagFilter;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
@@ -275,12 +277,45 @@ class TagActionsTest {
         Stream.of("rename-tag", "merge-tag", "remove-tag")
             .map(name -> messages.text("command." + name))
             .toList(),
-        HeadlessFx.call(() -> menu().stream().map(MenuItem::getText).toList()));
-    HeadlessFx.run(() -> menu().getFirst().fire());
+        HeadlessFx.call(() ->
+            menu().stream()
+                .dropWhile(item -> !(item instanceof SeparatorMenuItem))
+                .skip(1)
+                .map(MenuItem::getText)
+                .toList()));
+    HeadlessFx.run(() -> menu().get(menu().size() - 3).fire());
     UpkeepSheet sheet = sheet();
     assertEquals("work", HeadlessFx.call(() -> sheet.word().getValue()));
     assertTrue(HeadlessFx.call(() -> sheet.name().isFocused()));
     assertFalse(remark(sheet).isEmpty());
+  }
+
+  private void awaitFilter(TagFilter filter) {
+    HeadlessFx.waitUntil("filter", () -> at.window.tagsProperty().get().equals(filter));
+  }
+
+  /** The archive cannot be written: some entry still has the old name, and Undo brings it back. */
+  @Test
+  void theFilterFollowsATagThatChanges() {
+    open(NO_ALIGNMENT);
+    HeadlessFx.waitUntil("tag", () -> line(SidebarItem.Tag.class, "work").isPresent());
+    HeadlessFx.click(at.scene, () -> line(SidebarItem.Tag.class, "work").orElseThrow());
+    awaitFilter(new TagFilter(false, List.of("work"), List.of()));
+
+    UpkeepSheet sheet = ask(CommandId.RENAME_TAG, "work");
+    HeadlessFx.run(() -> sheet.name().setText("duty"));
+    agree(CommandId.RENAME_TAG);
+    awaitFilter(new TagFilter(false, List.of("duty"), List.of()));
+    HeadlessFx.waitUntil("line", () -> line(SidebarItem.Tag.class, "duty").isPresent());
+    awaitFilter(new TagFilter(false, List.of("duty"), List.of()));
+    HeadlessFx.waitUntil("idle", () -> !command(CommandId.UNDO).disabled().get());
+    at.run(CommandId.UNDO);
+    awaitFilter(new TagFilter(false, List.of("work"), List.of()));
+
+    HeadlessFx.waitUntil("idle", () -> !command(CommandId.REMOVE_TAG).disabled().get());
+    ask(CommandId.REMOVE_TAG, "work");
+    agree(CommandId.REMOVE_TAG);
+    awaitFilter(TagFilter.NONE);
   }
 
   private enum Way {

@@ -278,6 +278,7 @@ final class SidebarActions {
   // --- Menus -----------------------------------------------------------------
 
   private Function<SidebarItem.Key, List<MenuItem>> more = _ -> List.of();
+  private Supplier<Optional<ContextMenu>> tagChoice = Optional::empty;
 
   private Optional<ContextMenu> menu(SidebarItem.Key key) {
     if (state == null) {
@@ -288,6 +289,7 @@ final class SidebarActions {
           Optional.of(orders(orders.get().notes(), order -> orders.get().withNotes(order)));
       case Section section when section == Section.FILES ->
           Optional.of(orders(orders.get().files(), order -> orders.get().withFiles(order)));
+      case Section section when section == Section.TAGS -> tagChoice.get();
       case SidebarItem.Note(Path file) -> Optional.of(menu(key, file));
       case SidebarItem.OrgFile(Path file, _) -> Optional.of(menu(key, file));
       case SidebarItem.Pinned(Place place) -> Optional.of(menu(key, place.file()));
@@ -299,6 +301,11 @@ final class SidebarActions {
             : Optional.of(new ContextMenu(items.toArray(MenuItem[]::new)));
       }
     };
+  }
+
+  /** Sets what makes the menu of the title of the tags. */
+  void setTagChoice(Supplier<ContextMenu> menu) {
+    tagChoice = () -> Optional.of(menu.get());
   }
 
   /** Sets what gives the menu of a line, or adds to it if it has one here; no items, no menu. */

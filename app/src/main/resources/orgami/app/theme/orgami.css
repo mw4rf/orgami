@@ -957,6 +957,14 @@
     -fx-text-fill: -og-text-secondary;
 }
 
+.sidebar-row:left-out .sidebar-name {
+    -fx-text-fill: -og-text-faint;
+}
+
+.sidebar-row:left-out .sidebar-name > .text {
+    -fx-strikethrough: true;
+}
+
 .sidebar-row:problem .sidebar-name {
     -fx-text-fill: -og-notice;
 }
@@ -1051,7 +1059,7 @@
 
 /* ---- Search and command palette ----------------------------------------------------------- */
 
-.search-bar {
+.search-bar, .filter-line {
     -fx-alignment: center-left;
     -fx-spacing: 8px;
     -fx-padding: 6px 12px 6px 16px;
@@ -1059,7 +1067,7 @@
     -fx-background-insets: 0, 0 0 1px 0;
 }
 
-.search-bar > .label {
+.search-bar > .label, .filter-line > .label {
     -fx-font-size: 0.923em;
     -fx-text-fill: -og-text-secondary;
 }

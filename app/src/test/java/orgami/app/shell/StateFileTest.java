@@ -24,6 +24,7 @@ import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrder;
 import orgami.app.model.SidebarOrders;
+import orgami.app.model.TagFilter;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
 import orgami.app.shell.WindowState.ShownCalendar;
@@ -49,7 +50,8 @@ class StateFileTest {
           true,
           false,
           new SidebarOrders(SidebarOrder.CHANGED_DESCENDING, SidebarOrder.TITLE_DESCENDING),
-          true);
+          true,
+          new TagFilter(true, List.of("a", "é"), List.of("c")));
 
   @TempDir private Path directory;
 
@@ -93,7 +95,8 @@ class StateFileTest {
             false,
             true,
             SidebarOrders.DEFAULT,
-            false);
+            false,
+            TagFilter.NONE);
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
   }
@@ -111,7 +114,18 @@ class StateFileTest {
         STATE.closedEntries(),
         STATE.systemEvents(),
         STATE.sidebarOrders(),
-        STATE.entriesColumn());
+        STATE.entriesColumn(),
+        STATE.tags());
+  }
+
+  /** Without the word that says how, the tags of a file are all wanted, and none is left out. */
+  @Test
+  void aListOfTagsAloneAsksForAllOfThem() throws IOException {
+    write("[sidebar]\ntags = [\"b\", \"a\"]\n");
+    assertEquals(new TagFilter(false, List.of("a", "b"), List.of()), open(NEVER).read().tags());
+
+    write("[sidebar]\ntags = [\"a\"]\nwithout_tags = [\"a\", 3]\ntags_match = \"other\"\n");
+    assertEquals(new TagFilter(false, List.of("a"), List.of()), open(NEVER).read().tags());
   }
 
   @Test

@@ -337,7 +337,8 @@ class SidebarWindowTest {
     choose("Title, Z to A");
     await(Section.NOTES, "Cedar", "Birch", "Ash");
     // A line that has no order has no target for it.
-    assertFalse(NoteWindow.fx(() -> cell(Section.TAGS, "").lookup(".sidebar-order").isVisible()));
+    assertFalse(
+        NoteWindow.fx(() -> cell(Section.CATEGORIES, "").lookup(".sidebar-order").isVisible()));
   }
 
   // --- The groups ------------------------------------------------------------

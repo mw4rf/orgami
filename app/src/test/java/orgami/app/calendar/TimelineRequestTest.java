@@ -16,6 +16,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
+import orgami.app.model.TagFilter;
 import orgami.app.testing.SampleAgenda;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
@@ -213,7 +214,7 @@ class TimelineRequestTest {
             Preferences.DEFAULTS,
             WEEK,
             SampleAgenda.TODAY,
-            new Filter(Optional.empty(), List.of("a")),
+            Filter.NONE.with(TagFilter.NONE.after(TagFilter.Step.ADD, "a")),
             Language.ENGLISH);
 
     assertEquals(1, model.days().getFirst().items().size());

@@ -140,7 +140,8 @@ class CaptureTest {
             first.closedEntries(),
             first.systemEvents(),
             first.sidebarOrders(),
-            first.entriesColumn());
+            first.entriesColumn(),
+            first.tags());
   }
 
   @AfterEach

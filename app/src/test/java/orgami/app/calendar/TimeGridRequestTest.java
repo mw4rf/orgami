@@ -20,6 +20,7 @@ import orgami.app.calendar.layout.DayPart;
 import orgami.app.calendar.layout.TimedOccurrence;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
+import orgami.app.model.TagFilter;
 import orgami.app.testing.SampleAgenda;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.Preferences;
@@ -242,7 +243,7 @@ class TimeGridRequestTest {
             MONDAY,
             1,
             SampleAgenda.TODAY,
-            new Filter(Optional.empty(), List.of("a")),
+            Filter.NONE.with(TagFilter.NONE.after(TagFilter.Step.ADD, "a")),
             Language.ENGLISH);
 
     assertEquals(List.of(" | One | "), texts(model));

@@ -10,6 +10,7 @@ import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrders;
+import orgami.app.model.TagFilter;
 
 /**
  * What a window remembers. A value; {@link StateFile} keeps it between two starts.
@@ -23,6 +24,7 @@ import orgami.app.model.SidebarOrders;
  *     preferences ask for them
  * @param sidebarOrders the orders of the notes and of the files in the sidebar
  * @param entriesColumn whether a list of entries is beside the calendar
+ * @param tags the tags that the lists are filtered by
  */
 public record WindowState(
     double width,
@@ -36,7 +38,8 @@ public record WindowState(
     boolean closedEntries,
     boolean systemEvents,
     SidebarOrders sidebarOrders,
-    boolean entriesColumn) {
+    boolean entriesColumn,
+    TagFilter tags) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -54,7 +57,8 @@ public record WindowState(
           false,
           true,
           SidebarOrders.DEFAULT,
-          false);
+          false,
+          TagFilter.NONE);
 
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
@@ -114,7 +118,8 @@ public record WindowState(
         closedEntries,
         systemEvents,
         sidebarOrders,
-        entriesColumn);
+        entriesColumn,
+        tags);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

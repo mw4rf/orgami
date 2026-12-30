@@ -122,6 +122,9 @@ public enum CommandId {
   UNPIN(""),
   MOVE_PIN_UP(""),
   MOVE_PIN_DOWN(""),
+  ONLY_TAG(""),
+  ADD_TAG(""),
+  LEAVE_OUT_TAG(""),
   TOGGLE_SIDEBAR("Cmd-Alt-S", "F9"),
   TOGGLE_INSPECTOR("Cmd-Alt-I", "Shift-F9"),
 

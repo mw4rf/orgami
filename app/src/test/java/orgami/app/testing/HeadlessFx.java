@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import orgami.app.editor.KeyStroke.Modifier;
 import orgami.app.platform.DataDirectory;
 
 /**
@@ -269,6 +271,50 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
   /** Clicks the centre of a node with the primary button. */
   public static void click(Node node) {
     run(() -> clickNow(node));
+  }
+
+  /**
+   * Finds a node and clicks its centre while a key is held, in one task. The events are made here:
+   * the robot of the headless platform gives none of its keys to those of the mouse.
+   */
+  public static void click(Scene scene, Modifier held, Supplier<Node> wanted) {
+    run(() -> {
+      scene.getRoot().applyCss();
+      scene.getRoot().layout();
+      Node node = wanted.get();
+      fireHeld(node, MouseEvent.MOUSE_PRESSED, Set.of(held));
+      fireHeld(node, MouseEvent.MOUSE_RELEASED, Set.of(held));
+      fireHeld(node, MouseEvent.MOUSE_CLICKED, Set.of(held));
+    });
+  }
+
+  /** Sends one event of the primary button to the centre of a node, on the thread of JavaFX. */
+  public static void fireHeld(Node node, EventType<MouseEvent> type, Set<Modifier> held) {
+    Bounds bounds = node.getLayoutBounds();
+    Point2D scene = node.localToScene(bounds.getCenterX(), bounds.getCenterY());
+    Point2D screen = node.localToScreen(bounds.getCenterX(), bounds.getCenterY());
+    boolean shortcut = held.contains(Modifier.SHORTCUT);
+    Event.fireEvent(
+        node,
+        new MouseEvent(
+            type,
+            scene.getX(),
+            scene.getY(),
+            screen.getX(),
+            screen.getY(),
+            MouseButton.PRIMARY,
+            1,
+            held.contains(Modifier.SHIFT),
+            held.contains(Modifier.CONTROL) || shortcut && !HostKeys.COMMAND,
+            held.contains(Modifier.ALT),
+            shortcut && HostKeys.COMMAND,
+            type == MouseEvent.MOUSE_PRESSED,
+            false,
+            false,
+            true,
+            false,
+            true,
+            new PickResult(node, scene.getX(), scene.getY())));
   }
 
   private static void clickNow(Node node) {

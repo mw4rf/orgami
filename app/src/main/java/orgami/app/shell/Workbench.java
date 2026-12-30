@@ -24,6 +24,8 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.calendar.MarkedDays;
@@ -33,6 +35,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.FilterLine;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
 import orgami.app.controls.QueryBox;
@@ -53,6 +56,7 @@ import orgami.app.model.RecentEntries;
 import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
+import orgami.app.model.TagFilter;
 import orgami.app.model.ViewNames;
 import orgami.app.model.WorkspaceNames;
 import orgami.app.note.Passage;
@@ -267,6 +271,11 @@ public final class Workbench {
   /** The list or the calendar that the filters apply to, to come back to it. */
   private Place lastPage = new Start();
 
+  private final TagFilterActions tagFilter;
+
+  /** Above what the filters apply to. */
+  private final FilterLine filterLine;
+
   private Filter filter = Filter.NONE;
 
   /** What the dots of the month were last asked for; null before that. */
@@ -447,6 +456,21 @@ public final class Workbench {
     this.pageSlot = background.slot();
     this.looking = background.slot();
 
+    this.tagFilter =
+        new TagFilterActions(
+            window.commands(),
+            messages,
+            sidebar,
+            () -> filter.tags(),
+            value -> narrow(filter.with(value)));
+    this.filterLine =
+        new FilterLine(
+            messages,
+            () -> {
+              narrow(filter.with(filter.tags().cleared()));
+              focusContent();
+            });
+    window.setAboveContent(filterLine);
     window.sidebarGroupsProperty().bind(sidebar.toggledProperty());
     window.setOnDiagnostics(this::showDiagnostics);
     window.banners().setOnMore(this::showDiagnostics);
@@ -624,8 +648,24 @@ public final class Workbench {
                 closeTrashed(gone);
               }
             });
-    sidebarActions.setMoreMenus(
-        key -> key instanceof SidebarItem.Tag(String name, _) ? tags.menu(name) : filing.menu(key));
+    tags.setOnRenaming(tagFilter::expect);
+    tags.setOnChanged((tag, name) -> {
+      Filter followed = filter.with(tagFilter.follow(tag, name));
+      if (!followed.equals(filter)) {
+        filter = followed;
+        showPage();
+      }
+    });
+    sidebarActions.setTagChoice(tagFilter::choice);
+    sidebarActions.setMoreMenus(key ->
+        key instanceof SidebarItem.Tag(String name, _)
+            ? Stream.of(
+                    tagFilter.menu(name),
+                    List.<MenuItem>of(new SeparatorMenuItem()),
+                    tags.menu(name))
+                .flatMap(List::stream)
+                .toList()
+            : filing.menu(key));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
@@ -1620,7 +1660,7 @@ public final class Workbench {
         place = after.firstLaunch() ? new Found() : remembered();
         lastList = place instanceof View ? place : new Start();
         lastPage = place instanceof Calendar ? place : lastList;
-        filter = Filter.NONE;
+        filter = Filter.NONE.with(window.tagsProperty().get());
         if (hasNews()) {
           place = new Problems();
         }
@@ -1793,7 +1833,7 @@ public final class Workbench {
     Filter known =
         new Filter(
             filter.category().filter(name -> keys.contains(new SidebarItem.Category(name))),
-            filter.tags().stream().filter(tags::contains).toList());
+            tagFilter.known(tags));
     if (!known.equals(filter)) {
       filter = known;
       showPage();
@@ -1900,9 +1940,9 @@ public final class Workbench {
       case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.BadFolder _ -> go(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
-      case SidebarItem.Tag(String name, _) -> narrow(filter.toggleTag(name));
-      // Groups open and close by themselves.
-      case SidebarItem.Section _,
+      // Groups open and close by themselves, and the tags have a way of their own.
+      case SidebarItem.Tag _,
+          SidebarItem.Section _,
           SidebarItem.Area _,
           SidebarItem.Directory _,
           SidebarItem.NoteFolder _,
@@ -1918,12 +1958,31 @@ public final class Workbench {
   }
 
   private void narrow(Filter value) {
+    boolean same = filter.equals(value) || filter.isEmpty() && value.isEmpty();
     filter = value;
+    if (same) {
+      // Without a tag "any" is the same as "all", and nothing changes in sight.
+      keepTags();
+      return;
+    }
     if (place instanceof DayNote) {
       showPage();
     } else {
       go(lastPage);
     }
+  }
+
+  /**
+   * Remembers the tags for the next window. A search has a filter of its own, but for the choice
+   * between all and any.
+   */
+  private void keepTags() {
+    window
+        .tagsProperty()
+        .set(
+            left != null && lastPage instanceof Search
+                ? left.filter().tags().matching(filter.tags().any())
+                : filter.tags());
   }
 
   private void go(Place wanted) {
@@ -2019,7 +2078,7 @@ public final class Workbench {
   private void startSearch() {
     if (!(place instanceof Search)) {
       left = new Left(place, lastList, lastPage, filter);
-      filter = Filter.NONE;
+      filter = filter.cleared();
       search.start();
     }
   }
@@ -2030,7 +2089,7 @@ public final class Workbench {
       left = null;
       lastList = before.lastList();
       lastPage = before.lastPage();
-      filter = before.filter();
+      filter = before.filter().with(before.filter().tags().matching(filter.tags().any()));
       go(before.place());
     }
   }
@@ -2057,7 +2116,7 @@ public final class Workbench {
     saved = null;
     left = null;
     // The query of the view has the filters of the search.
-    filter = Filter.NONE;
+    filter = filter.cleared();
     searchBox.stop();
     return true;
   }
@@ -2125,6 +2184,7 @@ public final class Workbench {
       }
       case Ready _ -> {
         showReady();
+        keepTags();
         searchBox.show(place instanceof Search(String text) ? text : "");
       }
     }
@@ -2299,7 +2359,7 @@ public final class Workbench {
   }
 
   private String filtered(String title) {
-    return Stream.concat(Stream.of(title), filter.names().stream())
+    return Stream.concat(Stream.of(title), filter.names(messages).stream())
         .collect(Collectors.joining(" · "));
   }
 
@@ -2335,6 +2395,9 @@ public final class Workbench {
       inColumn = false;
       window.showContent(title, kind, node);
     }
+    boolean narrowed =
+        Stream.of(listPage, search.node(), calendarPage, dayPage.node()).anyMatch(node::equals);
+    filterLine.show(narrowed ? filter.tags() : TagFilter.NONE);
     listed.set(node == listPage);
     searching.set(node == search.node());
     editing.set(isInText());
@@ -2381,9 +2444,9 @@ public final class Workbench {
         case Start _, Found _, Search _, Diagnostics _, Links _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
-      filter.tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);
+      filter.tags().tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);
     }
-    sidebar.mark(keys);
+    sidebar.mark(keys, Set.copyOf(filter.tags().without()));
     month.setCurrent(day);
   }
 }
