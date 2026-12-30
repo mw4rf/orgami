@@ -200,6 +200,7 @@ They change the headings of all your files, and the lines `#+FILETAGS:` and `#+T
 sheet first says how many entries in how many files, and one Undo takes all of it back. Archives, and files
 that cannot be written, stay as they are and are named.
 
+- These commands wait until you leave the note editor, whose text could have the tag or the word.
 - The preferences that name a tag are listed and not changed.
 - For a keyword, a box also changes it in the preferences. Undo takes back the files, not the preferences.
 - Renaming a keyword is no change of state: nothing is logged, and the records of the past keep the old
