@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.SidebarModel;
+import orgami.app.model.SidebarOrders;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
@@ -61,7 +62,11 @@ class LoadTimeTest {
           name + ", " + state.content().entryCount() + " entries", "opened, round " + round, start);
 
       start = System.nanoTime();
-      SidebarModel.of(state, FilesOnDisk.look(state), Messages.load(Language.ENGLISH));
+      SidebarModel.of(
+          state,
+          FilesOnDisk.look(state, false),
+          SidebarOrders.DEFAULT,
+          Messages.load(Language.ENGLISH));
       print(name, "sidebar counted", start);
     }
     return session;

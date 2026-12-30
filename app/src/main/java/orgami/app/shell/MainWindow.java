@@ -36,6 +36,8 @@ import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.model.CapturePlace;
+import orgami.app.model.KeptPlaces;
+import orgami.app.model.SidebarOrders;
 import orgami.app.platform.MenuKey;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemMenu;
@@ -81,6 +83,10 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "sidebarGroups");
   private final ObjectProperty<Optional<WindowState.Shown>> shown =
       new SimpleObjectProperty<>(this, "shown");
+  private final ObjectProperty<SidebarOrders> sidebarOrders =
+      new SimpleObjectProperty<>(this, "sidebarOrders", SidebarOrders.DEFAULT);
+  private final ObjectProperty<KeptPlaces> places =
+      new SimpleObjectProperty<>(this, "places", KeptPlaces.NONE);
   private final ObjectProperty<List<CapturePlace>> captured =
       new SimpleObjectProperty<>(this, "captured", List.of());
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
@@ -116,6 +122,7 @@ public final class MainWindow {
     captured.set(state.captured());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
+    sidebarOrders.set(state.sidebarOrders());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -197,7 +204,8 @@ public final class MainWindow {
             shown.get(),
             captured.get(),
             closedEntries.get(),
-            systemEvents.get());
+            systemEvents.get(),
+            sidebarOrders.get());
     return normal;
   }
 
@@ -215,7 +223,8 @@ public final class MainWindow {
             shown,
             captured,
             closedEntries,
-            systemEvents)) {
+            systemEvents,
+            sidebarOrders)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -237,6 +246,18 @@ public final class MainWindow {
   /** Where the last new entries went, the latest first; the capture keeps it up to date. */
   ObjectProperty<List<CapturePlace>> capturedProperty() {
     return captured;
+  }
+
+  /** The orders of the notes and of the files in the sidebar. */
+  ObjectProperty<SidebarOrders> sidebarOrdersProperty() {
+    return sidebarOrders;
+  }
+
+  /**
+   * The files pinned and opened last. It is no part of {@link #state}: it has a file of its own.
+   */
+  ObjectProperty<KeptPlaces> placesProperty() {
+    return places;
   }
 
   /** What a click on the number of remarks does. */

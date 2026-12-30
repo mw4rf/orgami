@@ -45,6 +45,7 @@ import orgami.app.model.EntryMatches;
 import orgami.app.model.Filter;
 import orgami.app.model.Findings;
 import orgami.app.model.FirstLook;
+import orgami.app.model.KeptPlaces;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
@@ -96,6 +97,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.links.Resolution;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.operations.ReplaceBody;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
@@ -384,6 +386,7 @@ public final class Workbench {
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
     this.sidebarActions =
         new SidebarActions(
+            window,
             background,
             messages,
             sidebar,
@@ -522,7 +525,7 @@ public final class Workbench {
     TagActions tags =
         new TagActions(window, session, background, messages, actions, structure, editing);
     new KeywordActions(window, session, background, messages, actions, structure, editing);
-    sidebar.setMenu(
+    sidebarActions.setMoreMenus(
         key -> key instanceof SidebarItem.Tag(String name) ? tags.menu(name) : List.of());
 
     commands.on(
@@ -535,6 +538,8 @@ public final class Workbench {
         () -> actions.showBackups(file.get().orElseThrow()),
         actions.available().and(Bindings.createBooleanBinding(() -> file.get().isPresent(), file)),
         messages.text("palette.reason.no-file"));
+
+    sidebarActions.implement(commands, file);
 
     session.stateProperty().addListener((_, before, after) -> follow(before, after));
     follow(null, state);
@@ -1047,6 +1052,9 @@ public final class Workbench {
       place = new Editing(place);
       showPage();
       notes.editor().requestFocus();
+      if (passage.extent() == ReplaceBody.Extent.WHOLE_FILE) {
+        sidebarActions.opened(passage.path(), KeptPlaces.Opening.EDITOR);
+      }
     });
   }
 
@@ -1413,7 +1421,7 @@ public final class Workbench {
       }
       another = takeSaved();
       markMonth();
-      sidebarActions.follow(after);
+      sidebarActions.follow(after, opening);
     } else {
       sidebarActions.cancel();
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
@@ -1614,6 +1622,8 @@ public final class Workbench {
       case SidebarItem.View(String name) -> go(new View(name));
       case SidebarItem.OrgFile(Path path, _) -> go(new File(path));
       case SidebarItem.Note(Path path) -> openWhole(path);
+      case SidebarItem.Pinned(KeptPlaces.Place kept) -> open(kept);
+      case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.BadFolder _ -> go(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
       case SidebarItem.Tag(String name) -> narrow(filter.toggleTag(name));
@@ -1623,6 +1633,13 @@ public final class Workbench {
           SidebarItem.Directory _,
           SidebarItem.NoteFolder _,
           SidebarItem.NotesOf _ -> {}
+    }
+  }
+
+  private void open(KeptPlaces.Place kept) {
+    switch (kept.opening()) {
+      case EDITOR -> openWhole(kept.file());
+      case OUTLINE -> go(new File(kept.file()));
     }
   }
 
@@ -1647,6 +1664,9 @@ public final class Workbench {
     searchBox.stop();
     place = wanted;
     showPage();
+    if (wanted instanceof File(Path path)) {
+      sidebarActions.opened(path, KeptPlaces.Opening.OUTLINE);
+    }
   }
 
   private void showDiagnostics() {
@@ -2034,6 +2054,15 @@ public final class Workbench {
     updateSelected();
   }
 
+  /** Marks a file in all the groups that say how it is opened only by where it is. */
+  private static void markFile(Set<SidebarItem.Key> keys, Path file) {
+    keys.add(new SidebarItem.Note(file));
+    for (KeptPlaces.Opening opening : KeptPlaces.Opening.values()) {
+      keys.add(new SidebarItem.Pinned(new KeptPlaces.Place(file, opening)));
+      keys.add(new SidebarItem.Recent(new KeptPlaces.Place(file, opening)));
+    }
+  }
+
   private void mark() {
     Set<SidebarItem.Key> keys = new HashSet<>();
     LocalDate day = null;
@@ -2047,7 +2076,7 @@ public final class Workbench {
           notes.file().map(SidebarItem.Note::new).ifPresent(keys::add);
         }
         case File(Path path) -> {
-          keys.add(new SidebarItem.Note(path));
+          markFile(keys, path);
           for (boolean writable : new boolean[] {true, false}) {
             keys.add(new SidebarItem.OrgFile(path, writable));
           }
@@ -2060,7 +2089,7 @@ public final class Workbench {
                   keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.FILES));
                   keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.NOTES));
                 });
-        case Editing _ -> notes.file().map(SidebarItem.Note::new).ifPresent(keys::add);
+        case Editing _ -> notes.file().ifPresent(path -> markFile(keys, path));
         case Start _, Found _, Search _, Diagnostics _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);

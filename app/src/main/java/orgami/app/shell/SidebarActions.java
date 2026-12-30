@@ -1,36 +1,72 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.value.ObservableValue;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.ChoiceButton;
+import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
+import orgami.app.model.KeptPlaces;
+import orgami.app.model.KeptPlaces.Opening;
+import orgami.app.model.KeptPlaces.Place;
+import orgami.app.model.SidebarItem;
+import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarModel;
+import orgami.app.model.SidebarOrder;
+import orgami.app.model.SidebarOrders;
 import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
+import orgami.engine.notes.Notes;
 
 /**
- * Makes what the sidebar shows, and makes it again when the files or the preferences change. Used
- * on the JavaFX Application Thread.
+ * Makes what the sidebar shows, and makes it again when the files or the preferences change. It
+ * also has the menus of its lines, the pinned files and those opened last. Used on the JavaFX
+ * Application Thread.
  */
 final class SidebarActions {
-  /** What was made, with what was found on the disk for it. */
-  private record Made(FilesOnDisk disk, SidebarModel model) {}
+  /** What was made of a state, with what was found on the disk for it. */
+  private record Made(SessionState state, FilesOnDisk disk, SidebarModel model) {}
 
   private final Messages messages;
   private final SidebarView sidebar;
+  private final ObjectProperty<SidebarOrders> orders;
+  private final ObjectProperty<KeptPlaces> places;
   private final Consumer<SidebarModel> onShown;
   private final Consumer<Throwable> onFailure;
   private final Background.Slot counting;
   private final Background.Slot looking;
   private SessionState state;
 
+  /** The files of the state; the commands depend on it. */
+  private final ReadOnlyObjectWrapper<Optional<WorkspaceContent>> content =
+      new ReadOnlyObjectWrapper<>(Optional.empty());
+
   /** What the sidebar was made with; null before that. */
-  private FilesOnDisk disk;
+  private Made made;
 
   /**
    * @param onShown called each time that the sidebar shows something else
    */
   SidebarActions(
+      MainWindow window,
       Background background,
       Messages messages,
       SidebarView sidebar,
@@ -38,35 +74,61 @@ final class SidebarActions {
       Consumer<Throwable> onFailure) {
     this.messages = messages;
     this.sidebar = sidebar;
+    this.orders = window.sidebarOrdersProperty();
+    this.places = window.placesProperty();
     this.onShown = onShown;
     this.onFailure = onFailure;
     this.counting = background.slot();
     this.looking = background.slot();
+    sidebar.setMenu(this::menu);
+    orders.addListener((_, _, _) -> {
+      if (state != null) {
+        count();
+      }
+    });
+    places.addListener((_, _, _) -> {
+      if (made != null) {
+        show();
+      }
+    });
   }
 
-  /** Makes the sidebar of a state whose files are read. */
-  void follow(SessionState state) {
+  // --- What is shown ---------------------------------------------------------
+
+  /**
+   * Makes the sidebar of a state whose files are read.
+   *
+   * @param opening whether the files were not open before
+   */
+  void follow(SessionState state, boolean opening) {
     this.state = state;
+    content.set(Optional.of(state.content()));
+    if (opening) {
+      forgetLostFiles(state.content());
+    }
     count();
   }
 
   /** Makes nothing more until there are files again. */
   void cancel() {
     state = null;
+    made = null;
+    content.set(Optional.empty());
     counting.cancel();
     looking.cancel();
   }
 
   /** Looks for what the workspace does not tell, such as a new folder without files. */
   void lookAgain() {
-    if (state == null || disk == null) {
+    if (made == null) {
       return;
     }
     SessionState seen = state;
+    SidebarOrders wanted = orders.get();
     looking.submit(
-        () -> FilesOnDisk.look(seen),
+        () -> FilesOnDisk.look(seen, wanted.needTimes()),
         found -> {
-          if (!found.equals(disk)) {
+          if (made != null && !found.equals(made.disk())) {
             count();
           }
         },
@@ -75,16 +137,196 @@ final class SidebarActions {
 
   private void count() {
     SessionState counted = state;
+    SidebarOrders wanted = orders.get();
     counting.submit(
         () -> {
-          FilesOnDisk found = FilesOnDisk.look(counted);
-          return new Made(found, SidebarModel.of(counted, found, messages));
+          FilesOnDisk found = FilesOnDisk.look(counted, wanted.needTimes());
+          return new Made(counted, found, SidebarModel.of(counted, found, wanted, messages));
         },
-        made -> {
-          disk = made.disk();
-          sidebar.show(made.model());
-          onShown.accept(made.model());
+        value -> {
+          made = value;
+          show();
         },
         onFailure);
+  }
+
+  private void show() {
+    SidebarModel model = made.model().with(places.get(), made.state(), messages);
+    sidebar.show(model);
+    onShown.accept(model);
+  }
+
+  // --- Pinned files and files opened last ------------------------------------
+
+  /**
+   * A file that is not there now may be back in a moment, as when another program writes it. It is
+   * forgotten at the next opening only, and only if its folder is there and could be read.
+   */
+  private void forgetLostFiles(WorkspaceContent content) {
+    places.set(
+        places
+            .get()
+            .without(file ->
+                !content.files().containsKey(file)
+                    && content.root(file).isPresent()
+                    && content.problems().stream()
+                        .noneMatch(problem -> file.startsWith(problem.path()))));
+  }
+
+  /** Takes note of a file that is opened. */
+  void opened(Path file, Opening opening) {
+    if (isThere(file)) {
+      change(kept -> kept.opened(new Place(file, opening)));
+    }
+  }
+
+  /** Follows a file or a folder that has another path now. */
+  void moved(Path from, Path to) {
+    change(kept -> kept.moved(from, to));
+  }
+
+  private void change(UnaryOperator<KeptPlaces> change) {
+    places.set(change.apply(places.get()));
+  }
+
+  private boolean isThere(Path file) {
+    return content.get().filter(files -> files.files().containsKey(file)).isPresent();
+  }
+
+  /** Returns the pinned files in sight: others may be of another workspace. */
+  private List<Path> pinned() {
+    return places.get().pinned().stream().map(Place::file).filter(this::isThere).toList();
+  }
+
+  /** A note is opened in the editor, whatever it is shown in when it is pinned. */
+  private Opening opening(Path file) {
+    return Notes.folders(state.content().roots(), state.preferences().notes()).stream()
+            .anyMatch(file::startsWith)
+        ? Opening.EDITOR
+        : Opening.OUTLINE;
+  }
+
+  private void pin(Path file) {
+    change(kept -> kept.pin(new Place(file, opening(file))));
+  }
+
+  private void unpin(Path file) {
+    change(kept -> kept.unpin(file));
+  }
+
+  private boolean canMove(Path file, int by) {
+    List<Path> pinned = pinned();
+    int from = pinned.indexOf(file);
+    return from >= 0 && from + by >= 0 && from + by < pinned.size();
+  }
+
+  /** Moves a file by one line, over those that are out of sight. */
+  private void move(Path file, int by) {
+    if (!canMove(file, by)) {
+      return;
+    }
+    List<Path> pinned = pinned();
+    int before = pinned.indexOf(file) + (by < 0 ? by : by + 1);
+    change(kept ->
+        kept.movePinned(
+            file, before < pinned.size() ? Optional.of(pinned.get(before)) : Optional.empty()));
+  }
+
+  /**
+   * Gives the commands what they do.
+   *
+   * @param file the one that they are about: that which is shown, or of the selected entries
+   */
+  void implement(Commands commands, ObservableValue<Optional<Path>> file) {
+    String notPinned = messages.text("palette.reason.not-pinned");
+    Supplier<Path> wanted = () -> file.getValue().orElseThrow();
+    commands.on(
+        CommandId.PIN,
+        () -> pin(wanted.get()),
+        when(file, path -> !places.get().isPinned(path)),
+        messages.text("palette.reason.pinned"));
+    commands.on(
+        CommandId.UNPIN,
+        () -> unpin(wanted.get()),
+        when(file, path -> places.get().isPinned(path)),
+        notPinned);
+    commands.on(
+        CommandId.MOVE_PIN_UP,
+        () -> move(wanted.get(), -1),
+        when(file, path -> canMove(path, -1)),
+        messages.text("palette.reason.pin-first"));
+    commands.on(
+        CommandId.MOVE_PIN_DOWN,
+        () -> move(wanted.get(), 1),
+        when(file, path -> canMove(path, 1)),
+        messages.text("palette.reason.pin-last"));
+  }
+
+  private BooleanBinding when(ObservableValue<Optional<Path>> file, Predicate<Path> condition) {
+    return Bindings.createBooleanBinding(
+        () -> file.getValue().filter(this::isThere).filter(condition).isPresent(),
+        file,
+        places,
+        content);
+  }
+
+  // --- Menus -----------------------------------------------------------------
+
+  private Function<SidebarItem.Key, List<MenuItem>> more = _ -> List.of();
+
+  private Optional<ContextMenu> menu(SidebarItem.Key key) {
+    if (state == null) {
+      return Optional.empty();
+    }
+    return switch (key) {
+      case Section section when section == Section.NOTES ->
+          Optional.of(orders(orders.get().notes(), order -> orders.get().withNotes(order)));
+      case Section section when section == Section.FILES ->
+          Optional.of(orders(orders.get().files(), order -> orders.get().withFiles(order)));
+      case SidebarItem.Note(Path file) -> Optional.of(menu(file));
+      case SidebarItem.OrgFile(Path file, _) -> Optional.of(menu(file));
+      case SidebarItem.Pinned(Place place) -> Optional.of(menu(place.file()));
+      case SidebarItem.Recent(Place place) -> Optional.of(menu(place.file()));
+      default -> {
+        List<MenuItem> items = more.apply(key);
+        yield items.isEmpty()
+            ? Optional.empty()
+            : Optional.of(new ContextMenu(items.toArray(MenuItem[]::new)));
+      }
+    };
+  }
+
+  /** Sets what gives the menu of the lines that have none here; no items, no menu. */
+  void setMoreMenus(Function<SidebarItem.Key, List<MenuItem>> items) {
+    more = items;
+  }
+
+  private ContextMenu orders(SidebarOrder current, Function<SidebarOrder, SidebarOrders> with) {
+    return ChoiceButton.menu(
+        Stream.of(SidebarOrder.values())
+            .map(order ->
+                new Choice(
+                    messages.text("sidebar.order." + order.word()),
+                    order == current,
+                    () -> orders.set(with.apply(order))))
+            .toList());
+  }
+
+  private ContextMenu menu(Path file) {
+    if (!places.get().isPinned(file)) {
+      return new ContextMenu(item(CommandId.PIN, () -> pin(file), true));
+    }
+    return new ContextMenu(
+        item(CommandId.UNPIN, () -> unpin(file), true),
+        item(CommandId.MOVE_PIN_UP, () -> move(file, -1), canMove(file, -1)),
+        item(CommandId.MOVE_PIN_DOWN, () -> move(file, 1), canMove(file, 1)));
+  }
+
+  private MenuItem item(CommandId command, Runnable action, boolean available) {
+    MenuItem item = new MenuItem(messages.text(command.messageKey()));
+    item.setMnemonicParsing(false);
+    item.setDisable(!available);
+    item.setOnAction(_ -> action.run());
+    return item;
   }
 }

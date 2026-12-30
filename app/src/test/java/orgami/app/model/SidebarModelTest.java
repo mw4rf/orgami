@@ -65,7 +65,7 @@ class SidebarModelTest {
   }
 
   private static SidebarModel of(SessionState state, Messages messages) {
-    return SidebarModel.of(state, FilesOnDisk.look(state), messages);
+    return SidebarModel.of(state, FilesOnDisk.look(state, false), SidebarOrders.DEFAULT, messages);
   }
 
   private static SidebarItem section(SidebarModel model, Section section) {

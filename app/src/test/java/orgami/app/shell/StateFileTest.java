@@ -22,6 +22,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
+import orgami.app.model.SidebarOrder;
+import orgami.app.model.SidebarOrders;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
 import orgami.app.shell.WindowState.ShownCalendar;
@@ -45,7 +47,8 @@ class StateFileTest {
                   Path.of("/x/a.org").toAbsolutePath(), List.of("To \"bill\"", "Été\\2")),
               new CapturePlace(Path.of("/x/b.org").toAbsolutePath(), List.of())),
           true,
-          false);
+          false,
+          new SidebarOrders(SidebarOrder.CHANGED_DESCENDING, SidebarOrder.TITLE_DESCENDING));
 
   @TempDir private Path directory;
 
@@ -87,7 +90,8 @@ class StateFileTest {
             Optional.of(new ShownFile(Path.of("/x/a.org").toAbsolutePath())),
             List.of(),
             false,
-            true);
+            true,
+            SidebarOrders.DEFAULT);
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
   }
@@ -103,7 +107,8 @@ class StateFileTest {
         Optional.of(shown),
         STATE.captured(),
         STATE.closedEntries(),
-        STATE.systemEvents());
+        STATE.systemEvents(),
+        STATE.sidebarOrders());
   }
 
   @Test

@@ -12,6 +12,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
@@ -27,6 +28,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.model.SidebarItem.BadFolder;
@@ -39,12 +41,12 @@ import orgami.app.model.SidebarModel.Row;
 import orgami.app.theme.Icon;
 
 /**
- * The left pane: the month, then the views, the files, the categories and the tags. It shows a
- * {@link SidebarModel}, remembers which groups are closed, and hands what the user chooses to an
+ * The left pane: the month, then the groups of the views, the files, the notes and so on. It shows
+ * a {@link SidebarModel}, remembers which groups are closed, and hands what the user chooses to an
  * action; it does not decide what is marked as chosen.
  *
  * <p>Keys in the list: arrows, Home and End move; Left and Right close and open a group; Enter and
- * the space bar choose.
+ * the space bar choose; the key of the menu opens that of the line.
  */
 public final class SidebarView extends VBox {
   private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
@@ -57,8 +59,8 @@ public final class SidebarView extends VBox {
   private final ReadOnlyObjectWrapper<Set<String>> toggled =
       new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
   private Consumer<Key> onChoose = key -> {};
-  private Function<Key, List<MenuItem>> menu = _ -> List.of();
-  private final ContextMenu shownMenu = new ContextMenu();
+  private Function<Key, Optional<ContextMenu>> menu = key -> Optional.empty();
+  private Optional<ContextMenu> openMenu = Optional.empty();
   private SidebarModel model = SidebarModel.EMPTY;
   private Set<Key> chosen = Set.of();
 
@@ -88,9 +90,9 @@ public final class SidebarView extends VBox {
     onChoose = action;
   }
 
-  /** Sets what gives the menu of a line; one without items has none. */
-  public void setMenu(Function<Key, List<MenuItem>> items) {
-    menu = items;
+  /** Sets what makes the menu of a line, if it has one. */
+  public void setMenu(Function<Key, Optional<ContextMenu>> value) {
+    menu = value;
   }
 
   /** The identifiers of the groups that the user has closed or opened, to remember. */
@@ -187,35 +189,25 @@ public final class SidebarView extends VBox {
     event.consume();
   }
 
-  /** The menu is that of the line under the pointer, or with the keyboard of the one it is on. */
+  /** Asked with the keys: the menu is that of the line that the cursor is on. */
   private void menuRequested(ContextMenuEvent event) {
-    shownMenu.hide();
-    int selected = list.getSelectionModel().getSelectedIndex();
-    if (event.isKeyboardTrigger() && selected >= 0) {
-      list.scrollTo(Math.max(0, selected - 1));
-      list.layout();
+    Row row = list.getSelectionModel().getSelectedItem();
+    if (!event.isKeyboardTrigger() || row == null) {
+      return;
     }
+    list.scrollTo(row);
+    list.layout();
     list.lookupAll(".sidebar-row").stream()
-        .map(Cell.class::cast)
-        .filter(cell ->
-            !cell.isEmpty()
-                && (event.isKeyboardTrigger()
-                    ? cell.getIndex() == selected
-                    : cell.contains(cell.sceneToLocal(event.getSceneX(), event.getSceneY()))))
+        .filter(node -> node instanceof Cell cell && cell.getItem() == row)
         .findFirst()
-        .ifPresent(cell -> {
-          List<MenuItem> items = menu.apply(cell.getItem().key());
-          if (items.isEmpty()) {
-            return;
-          }
-          shownMenu.getItems().setAll(items);
-          if (event.isKeyboardTrigger()) {
-            shownMenu.show(cell, Side.BOTTOM, 0, 0);
-          } else {
-            shownMenu.show(cell, event.getScreenX(), event.getScreenY());
-          }
-          event.consume();
-        });
+        .ifPresent(cell -> showMenu(row, cell));
+    event.consume();
+  }
+
+  private void showMenu(Row row, Node below) {
+    openMenu.ifPresent(ContextMenu::hide);
+    openMenu = menu.apply(row.key());
+    openMenu.ifPresent(shown -> shown.show(below, Side.BOTTOM, 0, 0));
   }
 
   private void selectParent(Row row) {
@@ -238,7 +230,11 @@ public final class SidebarView extends VBox {
     private final Node disclosure = Icon.FORWARD.node();
     private final Label name = new Label();
     private final Label count = new Label();
-    private final HBox line = new HBox(margin, disclosure, name, count);
+
+    /** Never has the focus: the line has it, and its menu is the same. */
+    private final StackPane order = new StackPane(Icon.SORT.node());
+
+    private final HBox line = new HBox(margin, disclosure, name, count, order);
 
     Cell() {
       getStyleClass().add("sidebar-row");
@@ -253,6 +249,17 @@ public final class SidebarView extends VBox {
       setPrefWidth(0);
       setGraphic(line);
       setOnMouseClicked(this::clicked);
+      setOnContextMenuRequested(this::menuRequested);
+      order.getStyleClass().add("sidebar-order");
+      order.setAccessibleRole(AccessibleRole.BUTTON);
+      order.setAccessibleText(messages.text("sort.menu"));
+      Tooltip.install(order, new Tooltip(messages.text("sort.menu")));
+      order.setOnMouseClicked(event -> {
+        if (event.getButton() == MouseButton.PRIMARY) {
+          showMenu(getItem(), order);
+          event.consume();
+        }
+      });
     }
 
     private void clicked(MouseEvent event) {
@@ -261,11 +268,24 @@ public final class SidebarView extends VBox {
       }
     }
 
+    private void menuRequested(ContextMenuEvent event) {
+      if (getItem() == null || event.isKeyboardTrigger()) {
+        return;
+      }
+      openMenu.ifPresent(ContextMenu::hide);
+      openMenu = menu.apply(getItem().key());
+      openMenu.ifPresent(shown -> shown.show(this, event.getScreenX(), event.getScreenY()));
+      event.consume();
+    }
+
     @Override
     protected void updateItem(Row row, boolean empty) {
       super.updateItem(row, empty);
       boolean shown = !empty && row != null;
       line.setVisible(shown);
+      boolean ordered = shown && (row.key() == Section.NOTES || row.key() == Section.FILES);
+      order.setVisible(ordered);
+      order.setManaged(ordered);
       pseudoClassStateChanged(CHOSEN, shown && chosen.contains(row.key()));
       pseudoClassStateChanged(SECTION, shown && row.key() instanceof Section);
       pseudoClassStateChanged(PROBLEM, shown && row.key() instanceof BadFolder);
@@ -294,6 +314,7 @@ public final class SidebarView extends VBox {
                   row.expandable()
                       ? messages.text(row.open() ? "sidebar.open" : "sidebar.closed")
                       : "",
+                  ordered ? messages.text("sidebar.ordered") : "",
                   chosen.contains(row.key()) ? messages.text("sidebar.chosen") : "")
               .stream()
               .filter(text -> !text.isEmpty())

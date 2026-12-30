@@ -102,24 +102,72 @@ public record SidebarModel(List<SidebarItem> sections) {
   }
 
   /**
-   * Evaluates every view to count its entries. Not on the JavaFX Application Thread.
+   * Evaluates every view to count its entries. Not on the JavaFX Application Thread. The files that
+   * the user has pinned or opened are not in it yet; see {@link #with}.
    *
    * @param disk what was found on the disk for this state
    */
-  public static SidebarModel of(SessionState state, FilesOnDisk disk, Messages messages) {
+  public static SidebarModel of(
+      SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
     Background.requireBackground();
-    Maker maker = new Maker(state, disk, messages);
+    Maker maker = new Maker(state, disk, orders, messages);
     List<SidebarItem> sections = new ArrayList<>();
-    maker.add(sections, Section.VIEWS, "sidebar.views", maker.views());
-    maker.add(sections, Section.FILES, "sidebar.files", maker.files());
-    maker.add(sections, Section.NOTES, "sidebar.notes", maker.notes());
-    maker.add(
-        sections,
-        Section.CATEGORIES,
-        "sidebar.categories",
-        maker.counted(Facet.CATEGORY, Category::new));
-    maker.add(sections, Section.TAGS, "sidebar.tags", maker.counted(Facet.TAG, Tag::new));
+    maker.add(sections, Section.VIEWS, maker.views());
+    maker.add(sections, Section.FILES, maker.files());
+    maker.add(sections, Section.NOTES, maker.notes());
+    maker.add(sections, Section.CATEGORIES, maker.counted(Facet.CATEGORY, Category::new));
+    maker.add(sections, Section.TAGS, maker.counted(Facet.TAG, Tag::new));
     return new SidebarModel(sections);
+  }
+
+  /**
+   * Returns this sidebar with the files that the user has pinned and those opened last, as far as
+   * they are in the workspace. Nothing is read or evaluated for it.
+   *
+   * @param state the one that this sidebar was made of
+   */
+  public SidebarModel with(KeptPlaces places, SessionState state, Messages messages) {
+    List<SidebarItem> all = new ArrayList<>();
+    for (Section section : Section.values()) {
+      switch (section) {
+        case PINNED ->
+            add(all, section, items(places.pinned(), SidebarItem.Pinned::new, state), messages);
+        case RECENT ->
+            add(all, section, items(places.recent(), SidebarItem.Recent::new, state), messages);
+        default -> sections.stream().filter(one -> one.key() == section).forEach(all::add);
+      }
+    }
+    return new SidebarModel(all);
+  }
+
+  private static List<SidebarItem> items(
+      List<KeptPlaces.Place> places, Function<KeptPlaces.Place, Key> key, SessionState state) {
+    WorkspaceContent content = state.content();
+    return places.stream()
+        .filter(place -> content.files().containsKey(place.file()))
+        .map(place -> new SidebarItem(key.apply(place), label(place, content), ""))
+        .toList();
+  }
+
+  /** A note has the title that it has among the notes. */
+  private static String label(KeptPlaces.Place place, WorkspaceContent content) {
+    return Optional.of(place)
+        .filter(one -> one.opening() == KeptPlaces.Opening.EDITOR)
+        .flatMap(one -> content.outline(one.file()))
+        .map(Notes::title)
+        .orElseGet(() -> name(place.file()));
+  }
+
+  private static void add(
+      List<SidebarItem> sections, Section section, List<SidebarItem> items, Messages messages) {
+    if (!items.isEmpty()) {
+      String title = messages.text("sidebar." + section.name().toLowerCase(Locale.ROOT));
+      sections.add(new SidebarItem(section, title, "", true, items));
+    }
+  }
+
+  private static String name(Path path) {
+    return path.getFileName() == null ? path.toString() : path.getFileName().toString();
   }
 
   /** Returns how many entries a view lists; one in several groups or blocks counts once. */
@@ -143,12 +191,10 @@ public record SidebarModel(List<SidebarItem> sections) {
     return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
   }
 
-  private record Maker(SessionState state, FilesOnDisk disk, Messages messages) {
-    private void add(
-        List<SidebarItem> sections, Section section, String title, List<SidebarItem> items) {
-      if (!items.isEmpty()) {
-        sections.add(new SidebarItem(section, messages.text(title), "", true, items));
-      }
+  private record Maker(
+      SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
+    private void add(List<SidebarItem> sections, Section section, List<SidebarItem> items) {
+      SidebarModel.add(sections, section, items, messages);
     }
 
     private List<SidebarItem> views() {
@@ -220,9 +266,11 @@ public record SidebarModel(List<SidebarItem> sections) {
       return items;
     }
 
-    /** In the order of the engine: without regard to letter case and accents. */
-    private static List<SidebarItem> notes(List<Note> notes) {
-      return notes.stream()
+    /**
+     * @param notes in the order of their titles, without regard to letter case and accents
+     */
+    private List<SidebarItem> notes(List<Note> notes) {
+      return orders.notes().files(notes, Note::file, disk.changed()).stream()
           .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), note.title(), ""))
           .toList();
     }
@@ -238,7 +286,8 @@ public record SidebarModel(List<SidebarItem> sections) {
 
     private List<SidebarItem> inside(NoteTree.Folder folder) {
       return Stream.concat(
-              folder.folders().stream().map(one -> folder(one, name(one.path()), false)),
+              orders.notes().folders(folder.folders()).stream()
+                  .map(one -> folder(one, name(one.path()), false)),
               notes(folder.notes()).stream())
           .toList();
     }
@@ -302,7 +351,7 @@ public record SidebarModel(List<SidebarItem> sections) {
     /** Returns the directories, then the files, that are in a directory. */
     private List<SidebarItem> tree(Path directory, List<FileSnapshot> files) {
       SortedMap<String, List<FileSnapshot>> directories = new TreeMap<>(BY_NAME);
-      List<SidebarItem> here = new ArrayList<>();
+      List<FileSnapshot> here = new ArrayList<>();
       for (FileSnapshot file : files) {
         Path relative = directory.relativize(file.path());
         if (relative.getNameCount() > 1) {
@@ -310,18 +359,22 @@ public record SidebarModel(List<SidebarItem> sections) {
               .computeIfAbsent(relative.getName(0).toString(), _ -> new ArrayList<>())
               .add(file);
         } else {
-          here.add(
-              new SidebarItem(
-                  new OrgFile(file.path(), file.writable().isPresent()), name(file.path()), ""));
+          here.add(file);
         }
       }
-      here.sort(Comparator.comparing(SidebarItem::label, BY_NAME));
+      here.sort(Comparator.comparing((FileSnapshot file) -> name(file.path()), BY_NAME));
       List<SidebarItem> items = new ArrayList<>();
-      directories.forEach((name, inside) -> {
+      for (String name : orders.files().folders(List.copyOf(directories.keySet()))) {
         Path path = directory.resolve(name);
-        items.add(new SidebarItem(new Directory(path), name, "", false, tree(path, inside)));
-      });
-      items.addAll(here);
+        items.add(
+            new SidebarItem(
+                new Directory(path), name, "", false, tree(path, directories.get(name))));
+      }
+      for (FileSnapshot file : orders.files().files(here, FileSnapshot::path, disk.changed())) {
+        items.add(
+            new SidebarItem(
+                new OrgFile(file.path(), file.writable().isPresent()), name(file.path()), ""));
+      }
       return items;
     }
 
@@ -334,10 +387,6 @@ public record SidebarModel(List<SidebarItem> sections) {
         }
       }
       return common;
-    }
-
-    private static String name(Path path) {
-      return path.getFileName() == null ? path.toString() : path.getFileName().toString();
     }
   }
 

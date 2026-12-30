@@ -21,6 +21,8 @@ import java.util.stream.Stream;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
+import orgami.app.model.SidebarOrder;
+import orgami.app.model.SidebarOrders;
 import orgami.app.session.Environment;
 import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
@@ -55,6 +57,8 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath SIDEBAR = PreferencePath.of("sidebar", "shown");
   private static final PreferencePath SIDEBAR_WIDTH = PreferencePath.of("sidebar", "width");
   private static final PreferencePath GROUPS = PreferencePath.of("sidebar", "groups");
+  private static final PreferencePath NOTES_ORDER = PreferencePath.of("sidebar", "notes_order");
+  private static final PreferencePath FILES_ORDER = PreferencePath.of("sidebar", "files_order");
   private static final PreferencePath INSPECTOR = PreferencePath.of("inspector", "shown");
   private static final PreferencePath INSPECTOR_WIDTH = PreferencePath.of("inspector", "width");
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
@@ -129,7 +133,10 @@ final class StateFile implements AutoCloseable {
         calendar(document).or(() -> shownFile).or(() -> text(document, VIEW).map(ShownView::new)),
         texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList(),
         flag(document, CLOSED).orElse(defaults.closedEntries()),
-        flag(document, EVENTS).orElse(defaults.systemEvents()));
+        flag(document, EVENTS).orElse(defaults.systemEvents()),
+        new SidebarOrders(
+            order(document, NOTES_ORDER).orElse(defaults.sidebarOrders().notes()),
+            order(document, FILES_ORDER).orElse(defaults.sidebarOrders().files())));
   }
 
   /**
@@ -209,6 +216,10 @@ final class StateFile implements AutoCloseable {
         .filter(String.class::isInstance)
         .map(String.class::cast)
         .filter(text -> !text.isEmpty());
+  }
+
+  private static Optional<SidebarOrder> order(StateDocument document, PreferencePath path) {
+    return text(document, path).flatMap(SidebarOrder::of);
   }
 
   private static List<String> texts(StateDocument document, PreferencePath path) {
@@ -350,6 +361,8 @@ final class StateFile implements AutoCloseable {
     if (!state.systemEvents() || after.value(EVENTS).isPresent()) {
       after = set(after, EVENTS, state.systemEvents());
     }
+    after = withOrder(after, NOTES_ORDER, state.sidebarOrders().notes());
+    after = withOrder(after, FILES_ORDER, state.sidebarOrders().files());
     if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
       after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
     }
@@ -360,6 +373,13 @@ final class StateFile implements AutoCloseable {
       StateDocument document, String word, LocalDate date, LocalDate seen) {
     StateDocument after = set(document, CALENDAR, word);
     return set(set(after, DATE, date.toString()), CALENDAR_SEEN, seen.toString());
+  }
+
+  private static StateDocument withOrder(
+      StateDocument document, PreferencePath path, SidebarOrder order) {
+    return order == SidebarOrder.TITLE && document.value(path).isEmpty()
+        ? document
+        : set(document, path, order.word());
   }
 
   private static StateDocument set(StateDocument document, PreferencePath path, Object value) {

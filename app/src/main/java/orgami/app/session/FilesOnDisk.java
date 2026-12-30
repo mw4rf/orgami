@@ -5,8 +5,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -20,18 +23,36 @@ import orgami.store.PathPatterns;
  * the background, and only read.
  *
  * @param noteFolders the folders that exist among those of the notes, at any depth
+ * @param changed when each file was changed last; empty if nobody asked, and without the files that
+ *     do not tell it
  */
-public record FilesOnDisk(Set<Path> noteFolders) {
-  public static final FilesOnDisk NOTHING = new FilesOnDisk(Set.of());
+public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
 
   public FilesOnDisk {
     noteFolders = Set.copyOf(noteFolders);
+    changed = Map.copyOf(changed);
   }
 
-  /** Looks at the disk. Not on the JavaFX Application Thread. */
-  public static FilesOnDisk look(SessionState state) {
+  /**
+   * Looks at the disk. Not on the JavaFX Application Thread.
+   *
+   * @param times whether the times of the files are of use
+   */
+  public static FilesOnDisk look(SessionState state, boolean times) {
     Background.requireBackground();
-    return new FilesOnDisk(noteFolders(state));
+    return new FilesOnDisk(noteFolders(state), times ? changed(state) : Map.of());
+  }
+
+  private static Map<Path, Instant> changed(SessionState state) {
+    Map<Path, Instant> changed = new HashMap<>();
+    for (Path file : state.content().files().keySet()) {
+      try {
+        changed.put(file, Files.getLastModifiedTime(file).toInstant());
+      } catch (IOException e) {
+        // It has just been removed; the next state is without it.
+      }
+    }
+    return changed;
   }
 
   /**
@@ -77,6 +98,6 @@ public record FilesOnDisk(Set<Path> noteFolders) {
   /** Describes the size only (plan/TESTING.md §7). */
   @Override
   public String toString() {
-    return "FilesOnDisk[noteFolders=" + noteFolders.size() + "]";
+    return "FilesOnDisk[noteFolders=" + noteFolders.size() + ", changed=" + changed.size() + "]";
   }
 }

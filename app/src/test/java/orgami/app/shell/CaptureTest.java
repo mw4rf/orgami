@@ -138,7 +138,8 @@ class CaptureTest {
             Optional.of(new WindowState.ShownView("All")),
             first.captured(),
             first.closedEntries(),
-            first.systemEvents());
+            first.systemEvents(),
+            first.sidebarOrders());
   }
 
   @AfterEach

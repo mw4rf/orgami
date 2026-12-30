@@ -102,6 +102,10 @@ public enum CommandId {
   SHOW_DIAGNOSTICS(""),
   SHOW_LAST_CHANGE(""),
   SHOW_BACKUPS(""),
+  PIN(""),
+  UNPIN(""),
+  MOVE_PIN_UP(""),
+  MOVE_PIN_DOWN(""),
   TOGGLE_SIDEBAR("Cmd-Alt-S", "F9"),
   TOGGLE_INSPECTOR("Cmd-Alt-I", "Shift-F9"),
 

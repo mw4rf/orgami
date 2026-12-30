@@ -15,6 +15,7 @@ import javafx.beans.value.ObservableValue;
 import javafx.stage.Screen;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
+import orgami.app.model.KeptPlaces;
 import orgami.app.platform.DataDirectory;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
@@ -108,6 +109,8 @@ public final class Main {
       Session session,
       StateFile stateFile,
       WindowState window,
+      PlacesFile placesFile,
+      KeptPlaces places,
       Optional<NativeParts> nativeParts) {}
 
   /**
@@ -148,6 +151,10 @@ public final class Main {
     // However the application ends: its last window, its menu, or the end of the user's session.
     Runtime.getRuntime()
         .addShutdownHook(Thread.ofPlatform().name("orgami-state-end").unstarted(stateFile::close));
+    PlacesFile placesFile = new PlacesFile(environment.dataDirectory());
+    Runtime.getRuntime()
+        .addShutdownHook(
+            Thread.ofPlatform().name("orgami-places-end").unstarted(placesFile::close));
     Session session = new Session(environment.keeping(stateFile.lastSeen()));
     Runtime.getRuntime()
         .addShutdownHook(
@@ -158,7 +165,8 @@ public final class Main {
                   // The last one to have something to say.
                   log.close();
                 }));
-    return new Opening(session, stateFile, stateFile.read(), nativeParts);
+    return new Opening(
+        session, stateFile, stateFile.read(), placesFile, placesFile.read(), nativeParts);
   }
 
   /** Returns the trials of native code, which end with the process if it ends in order. */
@@ -234,6 +242,10 @@ public final class Main {
                   .map(Opening::window)
                   .orElse(WindowState.DEFAULT)
                   .on(Screen.getScreens().stream().map(Screen::getVisualBounds).toList()));
+      opening.ifPresent(opened -> {
+        window.placesProperty().set(opened.places());
+        window.placesProperty().addListener((_, _, places) -> opened.placesFile().save(places));
+      });
       Background background = Background.standard();
       Optional<NativeParts> nativeParts = opening.flatMap(Opening::nativeParts);
       Optional<NativeTrials> trials = nativeParts.map(NativeParts::trials);

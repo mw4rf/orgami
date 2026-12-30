@@ -51,6 +51,8 @@ public record SidebarItem(
         case NotesOf(NoteTree.Length length) -> "notes-of:" + length.name();
         case BadFolder(Path path, Section section) ->
             (section == Section.NOTES ? "notes-folder:" : "folder:") + path;
+        case Pinned(KeptPlaces.Place place) -> "pinned:" + place.file();
+        case Recent(KeptPlaces.Place place) -> "recent:" + place.file();
         case Category(String name) -> "category:" + name;
         case Tag(String name) -> "tag:" + name;
       };
@@ -60,6 +62,8 @@ public record SidebarItem(
   /** A title. */
   public enum Section implements Key {
     VIEWS,
+    PINNED,
+    RECENT,
     FILES,
     NOTES,
     CATEGORIES,
@@ -93,6 +97,12 @@ public record SidebarItem(
    * @param section where it is said
    */
   public record BadFolder(Path path, Section section) implements Key {}
+
+  /** A file that the user has pinned. */
+  public record Pinned(KeptPlaces.Place place) implements Key {}
+
+  /** A file opened lately. */
+  public record Recent(KeptPlaces.Place place) implements Key {}
 
   public record Category(String name) implements Key {}
 

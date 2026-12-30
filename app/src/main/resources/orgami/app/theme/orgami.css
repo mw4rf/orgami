@@ -847,6 +847,16 @@
     -og-icon: -og-text-faint;
 }
 
+.sidebar-order {
+    -fx-background-radius: 6px;
+    -fx-padding: 3px;
+    -fx-max-height: 1.7em;
+}
+
+.sidebar-order:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
 .sidebar-name {
     -fx-text-fill: -og-text;
 }

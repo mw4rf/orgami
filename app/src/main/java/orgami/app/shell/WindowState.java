@@ -9,6 +9,7 @@ import javafx.geometry.Rectangle2D;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
+import orgami.app.model.SidebarOrders;
 
 /**
  * What a window remembers. A value; {@link StateFile} keeps it between two starts.
@@ -20,6 +21,7 @@ import orgami.app.model.CapturePlace;
  * @param closedEntries whether the calendar shows the entries closed on its days
  * @param systemEvents whether the events of the calendar of the system are in sight, if the
  *     preferences ask for them
+ * @param sidebarOrders the orders of the notes and of the files in the sidebar
  */
 public record WindowState(
     double width,
@@ -31,7 +33,8 @@ public record WindowState(
     Optional<Shown> shown,
     List<CapturePlace> captured,
     boolean closedEntries,
-    boolean systemEvents) {
+    boolean systemEvents,
+    SidebarOrders sidebarOrders) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -47,7 +50,8 @@ public record WindowState(
           Optional.empty(),
           List.of(),
           false,
-          true);
+          true,
+          SidebarOrders.DEFAULT);
 
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
@@ -105,7 +109,8 @@ public record WindowState(
         shown,
         captured,
         closedEntries,
-        systemEvents);
+        systemEvents,
+        sidebarOrders);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

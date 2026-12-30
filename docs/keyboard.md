@@ -119,6 +119,10 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Notices | none | `show-diagnostics` |
 | Show Last Change | none | `show-last-change` |
 | Show Backups | none | `show-backups` |
+| Pin in the Sidebar | none | `pin` |
+| Unpin from the Sidebar | none | `unpin` |
+| Move Pinned Up | none | `move-pin-up` |
+| Move Pinned Down | none | `move-pin-down` |
 | Show or Hide Sidebar | `Cmd-Alt-S` | `toggle-sidebar` |
 | Show or Hide Inspector | `Cmd-Alt-I` | `toggle-inspector` |
 
