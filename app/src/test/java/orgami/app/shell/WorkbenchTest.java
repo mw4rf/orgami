@@ -36,11 +36,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.app.calendar.MarkedDays;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Filter;
 import orgami.app.model.ListItem.BodyLine;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.SidebarItem;
@@ -53,7 +55,6 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.views.DayView;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
 
@@ -480,7 +481,7 @@ class WorkbenchTest {
     SessionState state = HeadlessFx.call(() -> session.stateProperty().get());
     List<java.time.LocalDate> range = HeadlessFx.call(() -> workbench.sidebar().month().range());
     Set<java.time.LocalDate> days =
-        DayView.daysWithEntries(state, range.getFirst(), range.getLast());
+        MarkedDays.between(range.getFirst(), range.getLast(), Filter.NONE, state, false);
     assertTrue(days.contains(files.today) && days.size() > 1, "" + days);
     HeadlessFx.waitUntil(
         "dots",

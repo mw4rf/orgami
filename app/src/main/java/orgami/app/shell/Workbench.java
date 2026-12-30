@@ -23,6 +23,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import orgami.app.calendar.MarkedDays;
 import orgami.app.calendar.Period;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
@@ -193,6 +194,11 @@ public final class Workbench {
   /** The list, below the note of the day when it is that of a day. */
   private final VBox listPage;
 
+  private final DayNotePane calendarNote;
+
+  /** The calendar, below the note of the day that the user is on. */
+  private final VBox calendarPage;
+
   private SessionState state;
   private Place place = new Start();
 
@@ -203,6 +209,10 @@ public final class Workbench {
   private Place lastPage = new Start();
 
   private Filter filter = Filter.NONE;
+
+  /** What the dots of the month were last asked for; null before that. */
+  private Marks marks;
+
   private Node shown;
 
   /** Null if no search was started. */
@@ -223,6 +233,13 @@ public final class Workbench {
   private int failures;
 
   private boolean sidebarReady;
+
+  /**
+   * What the dots of the month follow.
+   *
+   * @param closed whether the entries closed on a day are there
+   */
+  private record Marks(Filter filter, boolean closed) {}
 
   /** Puts the session in the window, and makes the changes that the user asks for. */
   public Workbench(
@@ -276,6 +293,10 @@ public final class Workbench {
             () -> LocalDateTime.now(session.clock()),
             new WriterChanges(session.writer(), () -> state, messages),
             handler);
+    this.calendarNote = DayNotePane.inOneLine(background, messages, notebook::openDay);
+    this.calendarPage = new VBox(calendarNote, calendar.node());
+    calendarPage.getStyleClass().add("calendar-with-note");
+    VBox.setVgrow(calendar.node(), Priority.ALWAYS);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -510,6 +531,10 @@ public final class Workbench {
   private void followCalendar() {
     month.goTo(calendar.date());
     month.setCurrent(calendar.date());
+    // A year is for finding a day, not for being on it.
+    calendarNote.show(
+        calendar.kind() == Period.Kind.YEAR ? Optional.empty() : Optional.of(calendar.date()),
+        state);
     window
         .shownProperty()
         .set(
@@ -537,7 +562,7 @@ public final class Workbench {
       if (ready.get() && actions.available().get()) {
         editEntry(row.entry());
       }
-    } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && shown == calendar.node()) {
+    } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && shown == calendarPage) {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
@@ -608,6 +633,11 @@ public final class Workbench {
   /** The note of the day that is shown. */
   DayNotePane dayNote() {
     return dayNote;
+  }
+
+  /** The note of the day that the user is on in the calendar. */
+  DayNotePane calendarNote() {
+    return calendarNote;
   }
 
   private void listLinks() {
@@ -786,7 +816,7 @@ public final class Workbench {
   private void toggleDone() {
     if (editing.get()) {
       actions.toggle(selected.get());
-    } else if (shown == calendar.node()) {
+    } else if (shown == calendarPage) {
       actions.handle(new RowIntent.ToggleDone(calendar.selectedRows()), list.list());
     } else {
       shownList().toggleSelectedDone();
@@ -797,7 +827,7 @@ public final class Workbench {
   private Node row() {
     return editing.get()
         ? notes.node()
-        : shown == calendar.node()
+        : shown == calendarPage
             ? calendar.selectedNode()
             : shownList().leadRow().orElse(shownList());
   }
@@ -879,7 +909,7 @@ public final class Workbench {
 
   /** The same, unless the entries are selected in a calendar. */
   private Optional<AgendaListView> listInSight() {
-    return shown == calendar.node() ? Optional.empty() : Optional.of(shownList());
+    return shown == calendarPage ? Optional.empty() : Optional.of(shownList());
   }
 
   private void updateSelected() {
@@ -895,7 +925,7 @@ public final class Workbench {
                 ? outline.outline().selectedRows()
                 : shown == search.node()
                     ? search.list().selectedRows()
-                    : shown == calendar.node() ? calendar.selectedRows() : List.of();
+                    : shown == calendarPage ? calendar.selectedRows() : List.of();
     selected.set(rows.stream().map(EntryRow::entry).distinct().toList());
     List<Path> of = selected.get().stream().map(entry -> entry.file().path()).distinct().toList();
     file.set(
@@ -913,8 +943,7 @@ public final class Workbench {
     return state.phase() instanceof Ready
         && sidebarReady
         && (shown == listPage && list.list().statusProperty().get() == AgendaListView.Status.READY
-            || shown == calendar.node()
-                && calendar.statusProperty().get() == CalendarPage.Status.READY
+            || shown == calendarPage && calendar.statusProperty().get() == CalendarPage.Status.READY
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }
@@ -1184,12 +1213,17 @@ public final class Workbench {
     }
   }
 
+  /** Marks the days of the month of the sidebar that have what the calendar shows. */
   private void markMonth() {
     SessionState marked = state;
+    Marks wanted = new Marks(filter, window.closedEntriesProperty().get());
+    marks = wanted;
     List<LocalDate> range = month.range();
     monthSlot.submit(
-        () -> DayView.daysWithEntries(marked, range.getFirst(), range.getLast()),
-        month::setMarked,
+        () ->
+            MarkedDays.between(
+                range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed()),
+        days -> month.setMarked(days, !wanted.filter().isEmpty(), wanted.closed()),
         failure -> logFailure(Part.MONTH, failure));
   }
 
@@ -1397,7 +1431,7 @@ public final class Workbench {
       notes.editor().requestFocus();
     } else if (shown == diagnostics.node()) {
       diagnostics.panel().requestFocus();
-    } else if (shown == calendar.node()) {
+    } else if (shown == calendarPage) {
       calendar.requestFocus();
     } else {
       window.stage().getScene().getRoot().requestFocus();
@@ -1415,6 +1449,10 @@ public final class Workbench {
     }
     if (!(place instanceof Calendar)) {
       calendar.cancel();
+      calendarNote.show(Optional.empty(), state);
+    }
+    if (!new Marks(filter, window.closedEntriesProperty().get()).equals(marks)) {
+      markMonth();
     }
     switch (state.phase()) {
       case Starting _ -> {}
@@ -1474,7 +1512,7 @@ public final class Workbench {
         lastPage = place;
         calendar.show(filter, state, window.closedEntriesProperty().get());
         followCalendar();
-        show(filtered(calendar.title(state.today())), command(calendar.kind()), calendar.node());
+        show(filtered(calendar.title(state.today())), command(calendar.kind()), calendarPage);
       }
       case File(Path path) -> showFile(path);
       case Search(String text) -> {

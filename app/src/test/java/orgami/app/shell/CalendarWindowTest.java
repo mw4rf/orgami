@@ -37,6 +37,7 @@ import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -1829,6 +1830,301 @@ class CalendarWindowTest {
     CaptureSheet sheet = awaitSheet();
     assertEquals("2024-02-29 15:00-24:00", scheduled(sheet));
     assertTrue(write(sheet, "Party").contains("SCHEDULED: <2024-02-29 Thu 15:00-24:00>\n"));
+  }
+
+  // --- A new entry with the keyboard -----------------------------------------
+
+  private void shift(KeyCode... keys) {
+    on(() -> {
+      Robot robot = new Robot();
+      robot.keyPress(KeyCode.SHIFT);
+      Stream.of(keys).forEach(robot::keyType);
+      robot.keyRelease(KeyCode.SHIFT);
+    });
+  }
+
+  private void keys(KeyCode... keys) {
+    HeadlessFx.type(keys);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** What a screen reader finds where the user is in the grid. */
+  private String said() {
+    return fx(() ->
+        calendar().grid().queryAccessibleAttribute(AccessibleAttribute.FOCUS_ITEM)
+                instanceof Node node
+            ? String.valueOf(node.getAccessibleText())
+            : "");
+  }
+
+  @Test
+  void aRangeIsDrawnWithTheKeyboard() {
+    openWeek("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    assertTrue(isFocused(calendar().grid()));
+    // It is 14:05, and the user is on the day alone.
+    shift(KeyCode.DOWN, KeyCode.DOWN);
+    assertEquals("14:00–14:30", drawing());
+    assertEquals(
+        "Thursday 29 February 2024, 14:00–14:30. Enter makes a new entry, Escape gives up.",
+        said());
+    assertEquals(said(), notice());
+    // Over the edge that stays, and there is always a range.
+    shift(KeyCode.UP, KeyCode.UP, KeyCode.UP);
+    assertEquals("13:30–14:00", drawing());
+    shift(KeyCode.PAGE_DOWN);
+    assertEquals("14:00–14:30", drawing());
+    keys(KeyCode.UP, KeyCode.PAGE_UP);
+    assertEquals("12:45–13:15", drawing());
+    shift(KeyCode.PAGE_DOWN);
+    keys(KeyCode.RIGHT);
+    assertEquals("12:45–14:15", drawing());
+    assertEquals("1", current());
+    assertTrue(said().startsWith("Friday 1"), said());
+    Snapshots.save("window-drawing-keys-en", scene);
+    keys(KeyCode.ENTER);
+
+    CaptureSheet sheet = awaitSheet();
+    assertEquals("", drawing());
+    assertEquals("", notice());
+    assertEquals("2024-03-01 12:45-14:15", scheduled(sheet));
+    assertTrue(write(sheet, "Beans").contains("SCHEDULED: <2024-03-01 Fri 12:45-14:15>\n"));
+  }
+
+  @Test
+  void theKeyboardDrawsFromTheSelectedEntryAndWithinTheDay() {
+    openWeek("* Walk\n<2024-02-29 Thu 10:05-12:00>\n", "");
+    HeadlessFx.click(chip("Walk"));
+    shift(KeyCode.DOWN);
+    assertEquals("10:00–10:15", drawing());
+    for (int i = 0; i < 20; i++) {
+      shift(KeyCode.PAGE_DOWN);
+    }
+    assertEquals("10:00–24:00", drawing());
+    keys(KeyCode.PAGE_DOWN, KeyCode.DOWN);
+    assertEquals("10:00–24:00", drawing());
+    ScrollBar bar = fx(() -> (ScrollBar) calendar().grid().lookup(".scroll-bar"));
+    assertEquals(bar.getMax(), bar.getValue(), 1, "the end is in sight");
+    for (int i = 0; i < 20; i++) {
+      keys(KeyCode.PAGE_UP);
+    }
+    assertEquals("0:00–14:00", drawing());
+    // From the start of a day, there is nothing before.
+    keys(KeyCode.ESCAPE);
+    assertEquals("", drawing());
+  }
+
+  /** Escape, another place for the keyboard and a click give up, and nothing is written. */
+  @Test
+  void aRangeOfTheKeyboardIsGivenUp() {
+    String text = "* Walk\n<2024-02-29 Thu 10:00-12:00>\n";
+    openWeek(text, "");
+    shift(KeyCode.DOWN);
+    // The pointer that passes, and the files that change, leave it alone.
+    mouse(MouseEvent.MOUSE_MOVED, calendar().grid(), place(1, 9), 0, false);
+    files.edit(file, "Walk", "Swim");
+    files.refresh(session, file);
+    HeadlessFx.waitUntil("entry", () -> hasInWeek("Swim"));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals("14:00–14:15", drawing());
+    assertTrue(notice().contains("14:00–14:15"), notice());
+    keys(KeyCode.ESCAPE);
+    assertEquals("", drawing());
+    assertEquals("", notice());
+    assertEquals("Today, Thursday 29 February 2024, 1 entry", said());
+    keys(KeyCode.ENTER);
+    assertFalse(hasSheet());
+
+    shift(KeyCode.DOWN);
+    keys(KeyCode.TAB);
+    assertFalse(isFocused(calendar().grid()));
+    assertEquals("", drawing());
+    assertEquals("", notice());
+
+    on(calendar().grid()::requestFocus);
+    shift(KeyCode.DOWN);
+    mouse(MouseEvent.MOUSE_PRESSED, calendar().grid(), place(2, 9), 1, true);
+    drop(place(2, 9));
+    assertEquals("", drawing());
+    assertFalse(hasSheet());
+    assertEquals(text.replace("Walk", "Swim"), files.read(file));
+  }
+
+  // --- The note of the day ----------------------------------------------------
+
+  private String noteLine() {
+    return fx(() ->
+        !isInSight(workbench.calendarNote())
+            ? ""
+            : all(workbench.calendarNote())
+                .filter(node -> node instanceof Labeled)
+                .map(node -> ((Labeled) node).getText())
+                .distinct()
+                .collect(Collectors.joining(" | ")));
+  }
+
+  private void awaitNote(String line) {
+    HeadlessFx.waitUntil(line, () -> noteLine().equals(line));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = Kind.class,
+      names = {"DAY", "THREE_DAYS", "WEEK", "MONTH"})
+  void theCalendarHasTheNoteOfTheDay(Kind kind) {
+    files.write("journal/2024-02-29.org", "#+title: x\nSaw a heron.\nRain.\nWind.\n");
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
+    awaitNote("Note of Thursday 29 February 2024 | Saw a heron.  Rain.  Wind. | Open");
+    Button button = workbench.calendarNote().open();
+    assertEquals("Open the note of Thursday 29 February 2024", fx(button::getAccessibleText));
+    Bounds before = fx(() -> calendar().node().getBoundsInParent());
+    Snapshots.save("window-note-" + kind.word() + "-en", scene);
+
+    // The day after, which is in another period or in this one.
+    keys(KeyCode.RIGHT);
+    if (kind == Kind.DAY || kind == Kind.THREE_DAYS) {
+      run(CommandId.GO_FORWARD);
+    }
+    LocalDate day = kind == Kind.THREE_DAYS ? calendar().date() : TODAY.plusDays(1);
+    HeadlessFx.waitUntil("day", () -> calendar().date().equals(day));
+    HeadlessFx.waitUntil("none", () -> noteLine().endsWith(" | None yet | Create"));
+    assertEquals(before, fx(() -> calendar().node().getBoundsInParent()), "nothing moves");
+
+    // The keyboard goes there. The calendar is still on the day afterwards.
+    on(button::requestFocus);
+    HeadlessFx.type(KeyCode.SPACE);
+    Path note = files.root().resolve("journal/" + day + ".org");
+    HeadlessFx.waitUntil("made", () -> Files.exists(note));
+    HeadlessFx.waitUntil(
+        "edited",
+        () -> workbench.notes().editor().passage().filter(p -> p.path().equals(note)).isPresent());
+    assertEquals("", noteLine());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("closed", () -> !isEditing());
+    run(command(kind));
+    HeadlessFx.waitUntil("back", () -> noteLine().endsWith("Open"));
+    assertEquals(day, calendar().date());
+    assertEquals(kind, calendar().kind());
+  }
+
+  @Test
+  void theNoteOfTheCalendarAsksForItsFolder() {
+    openWeek("* Walk\n<2024-02-29 Thu>\n", "");
+    HeadlessFx.waitUntil("none", () -> noteLine().endsWith("Create"));
+    Path folder = files.root().resolve("journal");
+    for (String answer : List.of("notes.folder.no", "notes.folder.yes")) {
+      on(workbench.calendarNote().open()::fire);
+      HeadlessFx.waitUntil("question", () -> window.sheets().openProperty().get());
+      assertFalse(Files.exists(folder));
+      String text = Messages.load(Language.ENGLISH).text(answer);
+      on(() ->
+          all(scene.getRoot())
+              .filter(node -> node instanceof Button button && text.equals(button.getText()))
+              .map(Button.class::cast)
+              .findFirst()
+              .orElseThrow()
+              .fire());
+      HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
+    }
+    HeadlessFx.waitUntil("made", () -> Files.exists(folder.resolve("2024-02-29.org")));
+  }
+
+  @Test
+  void aDryRunMakesNoNoteFromTheCalendar() {
+    openWeek("* Walk\n<2024-02-29 Thu>\n", "[safety]\ndry_run = true\n");
+    HeadlessFx.waitUntil("none", () -> noteLine().endsWith("Create"));
+    int before = banners().size();
+    on(workbench.calendarNote().open()::fire);
+    HeadlessFx.waitUntil("told", () -> banners().size() > before);
+    assertFalse(hasSheet());
+    assertFalse(Files.exists(files.root().resolve("journal")));
+  }
+
+  @Test
+  void withoutDailyNotesOrInAYearTheCalendarHasNoLine() {
+    openWeek("* Walk\n<2024-02-29 Thu>\n", "[notes.daily]\nmode = \"off\"\n");
+    assertEquals("", noteLine());
+    settings("");
+    session.refresh();
+    HeadlessFx.waitUntil("line", () -> !noteLine().isEmpty());
+    run(CommandId.SHOW_YEAR);
+    awaitCalendar("2024");
+    assertEquals("", noteLine());
+    run(CommandId.SHOW_LIST);
+    HeadlessFx.waitUntil("line", () -> !noteLine().isEmpty());
+  }
+
+  // --- The dots of the month --------------------------------------------------
+
+  private String dots() {
+    return fx(() ->
+        scene.getRoot().lookupAll(".month-day").stream()
+            .filter(day -> !has(day, "outside") && day.lookup(".day-dot").isVisible())
+            .map(Node::getAccessibleText)
+            .collect(Collectors.joining("; ")));
+  }
+
+  @Test
+  void theDotsFollowWhatTheCalendarShows() {
+    files.write("b.org", "#+CATEGORY: House\n* Sweep\n<2024-02-28 Wed>\n");
+    openWeek(
+        "#+CATEGORY: Garden\n* Walk\n<2024-02-29 Thu>\n* DONE Dig\nCLOSED: [2024-02-27 Tue 10:00]\n",
+        "");
+    String sweep = "Wednesday 28 February 2024, has entries";
+    HeadlessFx.waitUntil(
+        "all", () -> dots().equals(sweep + "; Thursday 29 February 2024, has entries"));
+    run(CommandId.TOGGLE_CLOSED_ENTRIES);
+    String closed = ", closed ones included";
+    HeadlessFx.waitUntil(
+        "closed",
+        () ->
+            dots()
+                .equals(
+                    "Tuesday 27 February 2024, has entries"
+                        + closed
+                        + "; "
+                        + sweep
+                        + closed
+                        + "; Thursday 29 February 2024, has entries"
+                        + closed));
+    Node house =
+        fx(() ->
+            scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.label().equals("House"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.click(house);
+    HeadlessFx.waitUntil("House", () -> dots().equals(sweep + " that the filter shows" + closed));
+    run(CommandId.TOGGLE_CLOSED_ENTRIES);
+    HeadlessFx.waitUntil("open", () -> dots().equals(sweep + " that the filter shows"));
+    // The files change: the filter stays.
+    files.write("b.org", "#+CATEGORY: House\n* Sweep\n<2024-02-26 Mon>\n");
+    files.refresh(session, files.root().resolve("b.org"));
+    HeadlessFx.waitUntil(
+        "moved", () -> dots().equals("Monday 26 February 2024, has entries that the filter shows"));
+  }
+
+  // --- The title ----------------------------------------------------------------
+
+  /** At 130 % the choice of the view goes before the title is cut. */
+  @Test
+  void theTitleOfAWeekHasItsRoomWithALargerText() {
+    file = files.write("a.org", "* Walk\n<2024-02-29 Thu>\n");
+    settings("[ui]\nfont_scale = 1.3\n");
+    show(Language.FRENCH, WindowState.DEFAULT);
+    awaitReady();
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Semaine 9, février 2024");
+    Snapshots.save("window-week-large-fr", scene);
+    Labeled title = fx(() -> (Labeled) scene.lookup(".view-title"));
+    assertTrue(fx(() -> title.getWidth() >= title.prefWidth(-1)), "the whole title");
+    assertFalse(fx(() -> scene.lookup(".view-switcher").isVisible()));
   }
 
   @Test

@@ -502,10 +502,6 @@ class AccessibilityTest {
       showCalendar(CommandId.SHOW_YEAR, ".year-view");
       sizes("year", scene.getRoot());
     }
-    if (language == Language.FRENCH) {
-      // The title of the view gives way to the rest of the header, whose buttons are longer here.
-      audit.sizes().removeIf(line -> line.startsWith("week | Label.label.view-title in "));
-    }
     AccessibilityBaseline.check("large", audit);
   }
 

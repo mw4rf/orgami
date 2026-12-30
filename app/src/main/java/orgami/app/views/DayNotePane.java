@@ -10,9 +10,11 @@ import java.util.function.Consumer;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.work.Background;
@@ -37,22 +39,44 @@ public final class DayNotePane extends HBox {
 
   private final Messages messages;
   private final Background.Slot slot;
+  private final Label title = new Label();
   private final Label text = new Label();
   private final Button open = new Button();
+  private final boolean inOneLine;
   private Optional<LocalDate> day = Optional.empty();
 
   /**
    * @param open opens the note of a day, and creates it first if there is none
    */
   public DayNotePane(Background background, Messages messages, Consumer<LocalDate> open) {
+    this(background, messages, open, false);
+  }
+
+  /**
+   * Makes one that is always one line high, whatever is in the note, and that names its day: for a
+   * view of several days, which must stay in its place while the user goes from day to day.
+   */
+  public static DayNotePane inOneLine(
+      Background background, Messages messages, Consumer<LocalDate> open) {
+    return new DayNotePane(background, messages, open, true);
+  }
+
+  private DayNotePane(
+      Background background, Messages messages, Consumer<LocalDate> open, boolean inOneLine) {
     this.messages = messages;
+    this.inOneLine = inOneLine;
     this.slot = background.slot();
     getStyleClass().add("day-note");
-    Label title = new Label(messages.text("notes.day.title"));
+    title.setText(messages.text("notes.day.title"));
     title.getStyleClass().add("inspector-section");
     text.getStyleClass().add("day-note-text");
-    text.setWrapText(true);
-    VBox about = new VBox(title, text);
+    text.setWrapText(!inOneLine);
+    Pane about = inOneLine ? new HBox(title, text) : new VBox(title, text);
+    if (inOneLine) {
+      about.getStyleClass().add("day-note-line");
+      title.setMinWidth(USE_PREF_SIZE);
+      text.setMinWidth(0);
+    }
     about.setMinWidth(0);
     setHgrow(about, Priority.ALWAYS);
     this.open.setMinWidth(USE_PREF_SIZE);
@@ -81,6 +105,10 @@ public final class DayNotePane extends HBox {
       open.setDisable(true);
     }
     day = wanted;
+    String name = new DateWords(messages, state.today()).full(asked);
+    if (inOneLine) {
+      title.setText(messages.text("notes.day.of", name));
+    }
     setVisible(true);
     setManaged(true);
     slot.submit(
@@ -89,9 +117,14 @@ public final class DayNotePane extends HBox {
           text.setText(
               found
                   .map(lines ->
-                      lines.isEmpty() ? messages.text("notes.day.empty") : String.join("\n", lines))
-                  .orElseGet(() -> messages.text("notes.day.none")));
+                      lines.isEmpty()
+                          ? messages.text(inOneLine ? "notes.day.empty.short" : "notes.day.empty")
+                          : String.join(inOneLine ? "  " : "\n", lines))
+                  .orElseGet(
+                      () -> messages.text(inOneLine ? "notes.day.none.short" : "notes.day.none")));
           open.setText(messages.text(found.isPresent() ? "notes.day.open" : "notes.day.create"));
+          open.setAccessibleText(
+              messages.text(found.isPresent() ? "notes.day.open.of" : "notes.day.create.of", name));
           open.setDisable(false);
         },
         failure -> LOG.error("The note of a day was not found: {0}", LogValue.type(failure)));

@@ -45,6 +45,21 @@
     -fx-border-color: transparent transparent -og-line transparent;
 }
 
+/* In the calendar it is one line, which leaves the room to the hours. */
+
+.calendar-with-note > .day-note {
+    -fx-padding: 2px 16px 6px 16px;
+}
+
+.day-note-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.day-note-line > .inspector-section {
+    -fx-padding: 0;
+}
+
 .day-note-text {
     -fx-text-fill: -og-text-secondary;
 }

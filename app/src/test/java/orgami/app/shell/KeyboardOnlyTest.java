@@ -236,6 +236,27 @@ class KeyboardOnlyTest {
     assertTrue(isIn("agenda-list"), "the keyboard is back in the list");
   }
 
+  /** With Alt it is the menu of the list, although an entry is selected. */
+  @Test
+  void theListHasItsOwnMenuOnTheKeyboard() {
+    selectFirst();
+    HeadlessFx.run(() -> {
+      Robot robot = new Robot();
+      robot.keyPress(KeyCode.ALT);
+      robot.keyPress(KeyCode.SHIFT);
+      robot.keyType(KeyCode.F10);
+      robot.keyRelease(KeyCode.SHIFT);
+      robot.keyRelease(KeyCode.ALT);
+    });
+    HeadlessFx.waitUntil("menu", () -> menu().isPresent());
+    ContextMenu menu = fx(() -> menu().orElseThrow());
+    String title = messages.text("sort.title");
+    assertTrue(fx(() -> menu.getItems().stream().anyMatch(item -> title.equals(item.getText()))));
+    HeadlessFx.run(menu::hide);
+    assertTrue(isIn("agenda-list"), "the keyboard is back in the list");
+    assertEquals(1, fx(() -> window.workbench.selectedEntriesProperty().get().size()));
+  }
+
   private static Optional<ContextMenu> menu() {
     return Window.getWindows().stream()
         .filter(shown -> shown instanceof ContextMenu && shown.isShowing())

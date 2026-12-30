@@ -62,11 +62,18 @@ month in the sidebar. **Show Last List** goes back to the list that you left.
 - **Move an entry**: drag it to another time or day. Times go by 15 minutes, or by 5 with `Alt`.
 - **Change its length**: drag its end.
 - **Make one**: draw on an empty place, or double-click. The sheet of a new entry opens with that date.
+  With the keyboard, `Shift-Down` draws a range among the hours. Enter opens the sheet.
 - **Escape** gives up. An entry that cannot be moved says why.
 
 Only the date that is written can be moved, not its repeats. The colours follow the category, the state
 or the tag, as `agenda.color_by` says. **View > Closed Entries in the Calendar** also shows what is
 finished, on the day it was closed.
+
+A dot in the small month marks each day that has something in the calendar. The dots follow the filter of
+the sidebar and the closed entries.
+
+Except in the year, the line above the calendar is the note of the day you are on: its first words, and a
+button that opens it or makes it.
 
 The next start shows the last view again.
 
@@ -165,7 +172,5 @@ explanation. Enter goes to the place.
 
 ## Not in this version yet
 
-- The note of the day inside the calendar.
-- Drawing a new entry in the calendar with the keyboard. Use **New Entry…** and type the date.
 - Dragging a selected text in the note editor. Cut and paste.
 - Notifications of the system.

@@ -151,6 +151,11 @@ final class DateGestures {
     return shown;
   }
 
+  /** Tells what something else than a move does. */
+  void tell(String text) {
+    notice.set(new Notice(text, false));
+  }
+
   private void refuse(String text) {
     notice.set(new Notice(text, true));
   }

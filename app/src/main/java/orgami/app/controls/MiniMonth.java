@@ -53,6 +53,8 @@ public final class MiniMonth extends VBox {
   private LocalDate current;
   private LocalDate cursor;
   private Set<LocalDate> marked = Set.of();
+  private boolean filtered;
+  private boolean closed;
 
   public MiniMonth(Messages messages, LocalDate today) {
     this.messages = messages;
@@ -124,7 +126,19 @@ public final class MiniMonth extends VBox {
 
   /** Puts a dot under these days. Those of another month do no harm. */
   public void setMarked(Set<LocalDate> value) {
+    setMarked(value, false, false);
+  }
+
+  /**
+   * The same, for some of the entries only.
+   *
+   * @param isFiltered whether only the entries of a filter count
+   * @param withClosed whether an entry counts on the day it was closed too
+   */
+  public void setMarked(Set<LocalDate> value, boolean isFiltered, boolean withClosed) {
     marked = Set.copyOf(value);
+    filtered = isFiltered;
+    closed = withClosed;
     show();
   }
 
@@ -160,7 +174,14 @@ public final class MiniMonth extends VBox {
   }
 
   private String name(String day, LocalDate date) {
-    return marked.contains(date) ? messages.text("month.day-with-entries", day) : day;
+    if (!marked.contains(date)) {
+      return day;
+    }
+    return filtered
+        ? messages.text(
+            closed ? "month.day-with-entries.filtered-closed" : "month.day-with-entries.filtered",
+            day)
+        : messages.text(closed ? "month.day-with-entries.closed" : "month.day-with-entries", day);
   }
 
   /** The first of what the Tab key reaches. */

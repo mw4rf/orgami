@@ -169,6 +169,7 @@ See [In the menu bar](using.md#in-the-menu-bar).
 | `+`, `-`, `*` (outline) | Unfold, fold, unfold everything inside |
 | Enter | Open the entry in the note editor |
 | Shift-F10, or the menu key | The menu of the selection |
+| The same with `Alt` (lists) | The menu of the list itself: its order, and its period if it has one |
 
 ## In the calendar
 
@@ -180,10 +181,14 @@ See [In the menu bar](using.md#in-the-menu-bar).
 | Enter | Open the entry. In the month: go into the entries of the day; Escape goes back. In the year: show the day |
 | `Alt` with the arrows | Move the entry: by a step or a day in the hours, by a day or a week in the month |
 | `Alt-Shift-Up`, `Alt-Shift-Down` | Hours: move the end of the entry |
+| `Shift-Up`, `Shift-Down` | Hours: draw the time of a new entry, by a quarter of an hour. It starts at the selected entry, else now, else at the first hour in sight |
 | `+`, `-`, `0`, also with `Cmd` | Hours: higher, lower, as at first |
 | Shift-F10, or the menu key | The menu of the entry |
 
 In the hours, a move is written when you let go of `Alt`. Escape cancels it.
+
+While a new entry is drawn, the arrows alone move it by a quarter of an hour or by a day, and Page Up and
+Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new entry. Escape gives up.
 
 ## Elsewhere in the window
 

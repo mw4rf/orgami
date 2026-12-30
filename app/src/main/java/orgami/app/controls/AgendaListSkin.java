@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import javafx.collections.FXCollections;
 import javafx.geometry.Orientation;
+import javafx.geometry.Point2D;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
@@ -558,6 +559,13 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       double y = getSkinnable().sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
       index = geometry.at(top() + Math.max(0, y));
     }
+    if (showOwnMenu(index, event.getScreenX(), event.getScreenY())) {
+      event.consume();
+    }
+  }
+
+  /** Opens the menu of the list itself, for the block of a line. Returns whether there is one. */
+  private boolean showOwnMenu(int index, double screenX, double screenY) {
     if (list.size() > 0) {
       List<MenuItem> items =
           new ArrayList<>(
@@ -568,9 +576,9 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       }
       items.addAll(SortMenu.items(messages, list, index, intent -> getSkinnable().emit(intent)));
       menu.getItems().setAll(items);
-      menu.show(getSkinnable(), event.getScreenX(), event.getScreenY());
-      event.consume();
+      menu.show(getSkinnable(), screenX, screenY);
     }
+    return list.size() > 0;
   }
 
   private static Node titleAt(ContextMenuEvent event) {
@@ -630,6 +638,16 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
           return;
         }
         getSkinnable().select(getSkinnable().getSelection().all(list));
+      }
+      case F10, CONTEXT_MENU -> {
+        // Without Alt, it is the menu of the selected entry.
+        if (!event.isAltDown()
+            || event.getCode() == KeyCode.F10 && !extend
+            || getSkinnable().branches().isPresent()) {
+          return;
+        }
+        Point2D corner = getSkinnable().localToScreen(0, 0);
+        showOwnMenu(Math.max(0, lead), corner.getX(), corner.getY());
       }
       case ESCAPE -> {
         if (!typeAhead.isActive(System.nanoTime())) {

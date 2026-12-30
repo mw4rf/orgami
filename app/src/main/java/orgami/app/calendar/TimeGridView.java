@@ -45,7 +45,8 @@ import orgami.engine.operations.When;
  * Enter opens an entry, or the list of those behind a "+N"; {@code +} and {@code -} change the
  * height of the hours, {@code 0} restores it, with Command or without. With Alt held, the arrows
  * move the selected entry by a step or a day, and Shift with Up and Down its end; it is dropped
- * when Alt is released, and Escape puts it back.
+ * when Alt is released, and Escape puts it back. Shift with Up and Down draws the range of a new
+ * entry; the arrows alone then move it, Enter gives it, and Escape drops it.
  *
  * <p>The heights come from the stylesheet: {@code -og-hour-height}, {@code -og-lane-height}.
  */

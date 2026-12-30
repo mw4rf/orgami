@@ -28,8 +28,14 @@ import orgami.app.theme.Icon;
  * of the view, search and capture. Every button is a command of the registry.
  */
 final class WindowHeader extends HBox {
-  /** Under this width the choice of the view is left to the menu and to the shortcuts. */
+  /**
+   * Under this width the choice of the view is left to the menu and to the shortcuts. It is for a
+   * text of the usual size; a larger one needs more, or the title is cut.
+   */
   private static final double SWITCHER_MIN_WIDTH = 900;
+
+  /** The size of the title when the text has the usual size. */
+  private static final double TITLE_SIZE = 16;
 
   private static final List<CommandId> VIEWS =
       List.of(
@@ -86,7 +92,8 @@ final class WindowHeader extends HBox {
     // again:
     // a narrow window would keep room for it.
     setMinWidth(0);
-    widthProperty().subscribe(width -> showSwitcher(width.doubleValue() >= SWITCHER_MIN_WIDTH));
+    widthProperty().subscribe(this::showSwitcher);
+    title.fontProperty().subscribe(this::showSwitcher);
   }
 
   /** Puts the header in the title bar of an extended window. */
@@ -116,7 +123,10 @@ final class WindowHeader extends HBox {
     }
   }
 
-  private void showSwitcher(boolean shown) {
+  private void showSwitcher() {
+    double larger = Math.max(1, title.getFont().getSize() / TITLE_SIZE);
+    // Rounded: the title is a little more than 16 points at the usual size.
+    boolean shown = getWidth() >= Math.floor(larger * 10) / 10 * SWITCHER_MIN_WIDTH;
     switcher.setVisible(shown);
     switcher.setManaged(shown);
   }

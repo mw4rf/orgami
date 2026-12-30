@@ -105,6 +105,42 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
    */
   private record Blank(LocalDate day, double x, double y, double minute) {}
 
+  /**
+   * A range that the keyboard draws.
+   *
+   * @param anchor the minute of the day of the edge that stays
+   * @param head that of the edge that Shift and the arrows move, before or after the other
+   */
+  private record Reach(LocalDate day, int anchor, int head) {
+    /** Moves the edge over the other one if need be: there is always a range. */
+    Reach extended(int minutes) {
+      int wanted = Math.clamp(head + minutes, 0, DayPart.DAY_MINUTES);
+      if (wanted == anchor) {
+        wanted = Math.clamp(anchor + Integer.signum(minutes) * Slot.STEP, 0, DayPart.DAY_MINUTES);
+      }
+      return wanted == anchor ? this : new Reach(day, anchor, wanted);
+    }
+
+    /** Moves both edges, within the day. */
+    Reach moved(int minutes) {
+      int by =
+          Math.clamp(
+              minutes, -Math.min(anchor, head), DayPart.DAY_MINUTES - Math.max(anchor, head));
+      return new Reach(day, anchor + by, head + by);
+    }
+
+    Reach on(LocalDate other) {
+      return new Reach(other, anchor, head);
+    }
+
+    Slot slot() {
+      LocalDateTime midnight = day.atStartOfDay();
+      return new Slot(
+          midnight.plusMinutes(Math.min(anchor, head)),
+          Optional.of(midnight.plusMinutes(Math.max(anchor, head))));
+    }
+  }
+
   /** Lines of a lane, the one of "+N" included. */
   private static final int LANE_LINES = 4;
 
@@ -222,8 +258,11 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   /** Where the pointer was pressed on an empty place, as long as it is held. */
   private Blank blank;
 
-  /** What is drawn from there; null before the pointer has moved. */
+  /** What is drawn from there, or with the keyboard; null before the pointer has moved. */
   private Slot drawn;
+
+  /** What the keyboard draws; null if it draws nothing. */
+  private Reach reach;
 
   private double pointerX;
   private double pointerY;
@@ -746,7 +785,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private void placeDrawing() {
-    int day = drawn == null ? -1 : dayOf(blank.day());
+    int day = drawn == null ? -1 : dayOf(drawn.start().toLocalDate());
     drawing.setVisible(day >= 0);
     if (day < 0) {
       return;
@@ -987,7 +1026,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     // Until the next pulse, keys and clicks find no days rather than those of the last model.
     arrangements = List.of();
     press = null;
-    if (!gestures.isHolding() && (drawn == null || dayOf(blank.day()) < 0)) {
+    if (!gestures.isHolding() && (drawn == null || dayOf(drawn.start().toLocalDate()) < 0)) {
       release();
     }
     menu.hide();
@@ -1098,7 +1137,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void keyPressed(KeyEvent event) {
     if (event.getCode() == KeyCode.ESCAPE) {
-      boolean held = press != null || blank != null || gestures.isHolding();
+      boolean held = press != null || blank != null || reach != null || gestures.isHolding();
       release();
       gestures.cancel();
       if (gestures.clearNotice() || held) {
@@ -1112,6 +1151,12 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       return;
     }
     if (arrangements.isEmpty()) {
+      return;
+    }
+    if (reach != null || startsReach(event)) {
+      if (!event.isShortcutDown() && reachByKey(event)) {
+        event.consume();
+      }
       return;
     }
     if (event.isAltDown()) {
@@ -1158,6 +1203,110 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       }
     }
     event.consume();
+  }
+
+  // --- A new entry with the keyboard -----------------------------------------
+
+  private boolean startsReach(KeyEvent event) {
+    return event.isShiftDown()
+        && !event.isAltDown()
+        && !event.isShortcutDown()
+        && (event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN)
+        && drawn == null
+        && !gestures.isHolding()
+        && getSkinnable().onCreate().isPresent();
+  }
+
+  /**
+   * Draws the range of a new entry: Shift with Up and Down moves one edge, the arrows alone the
+   * whole range, Page Up and Down do so by an hour. Returns whether the key was for it.
+   */
+  private boolean reachByKey(KeyEvent event) {
+    if (event.isAltDown()) {
+      return true;
+    }
+    if (reach == null) {
+      if (day() < 0) {
+        goTo(firstDay(), -1);
+      }
+      LocalDate day = model.days().get(day()).date();
+      gestures.clearNotice();
+      int start = reachStart(day);
+      Reach first = new Reach(day, start, start).extended(minutes(event));
+      show(first.head() == start ? first.extended(Slot.STEP) : first);
+      return true;
+    }
+    switch (event.getCode()) {
+      case UP, DOWN, PAGE_UP, PAGE_DOWN ->
+          show(event.isShiftDown() ? reach.extended(minutes(event)) : reach.moved(minutes(event)));
+      case LEFT, RIGHT -> {
+        int step = event.getCode() == KeyCode.LEFT ? -1 : 1;
+        int next = Math.clamp(dayOf(reach.day()) + step, 0, arrangements.size() - 1);
+        LocalDate day = model.days().get(next).date();
+        getSkinnable().moveTo(GridCursor.on(day));
+        show(reach.on(day));
+      }
+      case ENTER -> {
+        When when = drawn.when();
+        release();
+        create(when);
+      }
+      default -> {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static int minutes(KeyEvent event) {
+    return switch (event.getCode()) {
+      case UP -> -Slot.STEP;
+      case PAGE_UP -> -60;
+      case PAGE_DOWN -> 60;
+      default -> Slot.STEP;
+    };
+  }
+
+  /**
+   * Returns the minute at which the keyboard begins to draw, as a day has no place among the hours:
+   * the start of the selected entry, else now, else the first whole hour, the last two if they are
+   * in sight.
+   */
+  private int reachStart(LocalDate day) {
+    Optional<Stop> entry = stop().filter(stop -> stop.place() == Place.HOURS);
+    double first = geometry.minuteAt(scrolled());
+    int minute = Math.min((int) Math.ceil(first / 60) * 60, DayPart.DAY_MINUTES - 60);
+    LocalDateTime now = getSkinnable().nowProperty().get();
+    int present = now.getHour() * 60 + now.getMinute();
+    if (entry.isPresent()) {
+      minute = entry.get().at();
+    } else if (now.toLocalDate().equals(day)
+        && present >= first
+        && present < geometry.minuteAt(scrolled() + viewHeight)) {
+      minute = present;
+    }
+    return Math.min(minute - minute % Slot.STEP, DayPart.DAY_MINUTES - Slot.STEP);
+  }
+
+  /** Shows a range that the keyboard draws, and says it. */
+  private void show(Reach value) {
+    reach = value;
+    drawn = value.slot();
+    When when = drawn.when();
+    DateWords words = new DateWords(messages, model.today());
+    String told =
+        messages.text(
+            "calendar.draw.range",
+            words.full(value.day()),
+            words.time(when.start().orElseThrow(), when.end()));
+    drawing.setAccessibleText(told);
+    gestures.tell(told);
+    boolean before = value.head() < value.anchor();
+    bringIntoView(
+        before ? value.head() : value.head() - Slot.STEP,
+        before ? value.head() + Slot.STEP : value.head());
+    changed(Change.GESTURE);
+    getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
   }
 
   /** Several steps are one change, which is made when Alt is released. */
@@ -1220,6 +1369,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       gestures.cancel();
       gestures.clearNotice();
     }
+    if (!getSkinnable().isFocused() && reach != null) {
+      release();
+    }
   }
 
   private void keyTyped(KeyEvent event) {
@@ -1242,6 +1394,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private void pressed(MouseEvent event) {
     getSkinnable().requestFocus();
     menu.hide();
+    if (reach != null) {
+      release();
+    }
     if (drawn != null || gestures.isHolding() && !gestures.isHoldingWithKeys()) {
       // Another button, while an entry is dragged or drawn.
       return;
@@ -1314,7 +1469,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
    * What to do with an entry is chosen on its chip, which is selected first, or on the selected.
    */
   private void menuRequested(ContextMenuEvent event) {
-    if (gestures.isHolding()) {
+    if (gestures.isHolding() || drawn != null) {
       return;
     }
     if (!event.isKeyboardTrigger()) {
@@ -1389,6 +1544,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   /** Puts what the pointer holds where the pointer is now, also after the grid has scrolled. */
   private void followPointer() {
+    if (reach != null) {
+      return;
+    }
     if (drawn != null && !arrangements.isEmpty()) {
       Slot now =
           Slot.drawn(
@@ -1451,10 +1609,15 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
   }
 
-  /** Forgets the pointer. */
+  /** Forgets the pointer, and the range that is drawn. */
   private void release() {
     press = null;
     blank = null;
+    if (reach != null) {
+      reach = null;
+      gestures.clearNotice();
+      getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
+    }
     if (drawn != null) {
       drawn = null;
       changed(Change.GESTURE);
@@ -1559,7 +1722,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     return switch (attribute) {
       case ITEM_COUNT -> count;
       case ITEM_AT_INDEX -> parameters[0] instanceof Integer index ? nodeAt(index) : null;
-      case FOCUS_ITEM -> node().orElse(null);
+      case FOCUS_ITEM -> reach != null ? drawing : node().orElse(null);
       case SELECTED_ITEMS ->
           FXCollections.observableArrayList(
               cursor().item().isEmpty() ? List.of() : node().stream().toList());

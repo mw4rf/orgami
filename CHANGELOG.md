@@ -18,7 +18,8 @@ properties, views and templates from its own preferences. In English and French.
   and columns; the outline of each file; search with a query language, and searches kept as views;
   a palette of all commands (`Cmd-K`).
 - **Calendar.** Day, three days, week, month, year and a continuous list. Entries are moved with
-  the pointer or the keyboard, resized in the time grid, and created by drawing on an empty slot.
+  the pointer or the keyboard, resized in the time grid, and created by drawing on an empty slot,
+  also with the keyboard. The dots of the small month follow the filter.
   Deadlines have their warning period; repeats and closed entries can be seen.
 - **Capture.** A sheet with your templates (`Cmd-N`) that shows the lines before they are written.
 - **Inspector and several entries.** State, priority, tags, dates, properties and logbook of an
@@ -28,7 +29,7 @@ properties, views and templates from its own preferences. In English and French.
   for macOS, Emacs and Vim. If the text also changed in the file, you compare and choose.
 - **Links and notes.** Insert and follow links, with the abbreviations of `#+LINK:`. See
   what links to an entry or a file, create notes, and keep a daily note, shown above the list of
-  its day.
+  its day and above the calendar.
 - **Properties and reports.** Properties with a type, as columns and fields; states that ask for
   the properties they require; clocking; totals by group and period, copied or exported as CSV.
 - **Git synchronisation.** One command pulls, commits the files of the workspace and pushes, with
@@ -48,12 +49,11 @@ properties, views and templates from its own preferences. In English and French.
 ### Not in this version
 
 - Notifications of the system.
-- The daily note inside the calendar views.
 - Undo after a restart. The backups remain.
 - `#+SETUPFILE:` and diary expressions. They are kept as they are.
 - Formulas of tables: they are neither computed nor changed.
 - Running code blocks, exporting to HTML or PDF, and synchronising with an online calendar.
-- Drawing a range in the calendar with the keyboard, and dragging text in the editor.
+- Dragging text in the editor.
 - Automatic updates.
 - Linux and Windows.
 - Some preferences are read but not used in this version, and orgami says which: the `key` of a
