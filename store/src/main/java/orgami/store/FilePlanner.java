@@ -203,6 +203,10 @@ final class FilePlanner {
         }
       } else {
         realTo = Optional.of(target(to, Optional.of(realFrom), false));
+        // The same place by another path, through a link: it has one name, which must not go.
+        if (FileNames.same(realTo.get(), realFrom)) {
+          throw new Ended(to, Refusal.Plain.FILE_EXISTS);
+        }
         warnings.addAll(ask(wanted, to, realTo.get()));
       }
     }

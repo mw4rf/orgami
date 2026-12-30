@@ -302,6 +302,24 @@ class FileCommandsTest {
   }
 
   @Test
+  void aFileIsNotMovedOntoItself() throws FileOpsException {
+    Path link = Path.of("/link").toAbsolutePath();
+    memory.putLink(link, ORG);
+    Workspace workspace =
+        new Workspace(
+            memory,
+            new WorkspaceSettings(
+                List.of(ORG, link), List.of("**/*.org"), List.of(), List.of(), 1 << 20),
+            SyntaxResolver.DEFAULTS,
+            Runnable::run);
+    FilePlanner planner = new FilePlanner(workspace, WritePolicy.ALWAYS, _ -> false);
+    Path there = link.resolve("notes.org");
+    assertEquals(
+        new FilePlanner.Planned.Refused(there, List.of(Plain.FILE_EXISTS)),
+        planner.plan(FilePlanner.Wanted.of(move(FILE, OLD, there))));
+  }
+
+  @Test
   void whatIsThereAlreadyIsNoChange() {
     assertInstanceOf(FileResult.NoChange.class, submit(move(FILE, OLD, FILE)));
   }
