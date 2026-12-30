@@ -132,6 +132,14 @@ selected. The list of a day has the note of that day above it, unless `notes.dai
   "Open" or "Create", then links to the notes of its week, month and year. Adding asks for
   one line; a refusal brings the sheet back with its text.
 
+- As built (M10-T01, M10-T02): Show Note of the Day (`Cmd-6`, "Note" in the header) is a
+  page with the note editor on the note of one day and the list of that day in a column
+  beside it. Open Today's Note goes there and no longer creates the note: a day without one
+  shows an empty text and Create the Note; the first change creates the file from the
+  template, and what was typed goes below it. Previous, Next, Today and the small month
+  move the page, saving first. The small month marks the days that have a note with a
+  turned corner. With `notes.daily.mode = "off"` there is no page, command or mark.
+
 ## 5. Calendar views (in-house)
 
 | View | Content |
