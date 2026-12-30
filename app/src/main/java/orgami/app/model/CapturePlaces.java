@@ -35,7 +35,7 @@ public final class CapturePlaces {
   /** What there is to see of a place, and the same without case and accents. */
   private record Known(CapturePlace place, String name, String folded) {
     Known(CapturePlace place, String name) {
-      this(place, name, TypeAhead.folded(name));
+      this(place, name, CapturePlaces.folded(name));
     }
   }
 
@@ -131,7 +131,7 @@ public final class CapturePlaces {
    * @param without places that are not wanted
    */
   public List<CapturePlace> matching(String text, Collection<CapturePlace> without, int limit) {
-    List<String> words = List.of(TypeAhead.folded(text.strip()).split("\\s+"));
+    List<String> words = List.of(folded(text.strip()).split("\\s+"));
     boolean all = !text.isBlank();
     Set<CapturePlace> left = Set.copyOf(without);
     return known.stream()
@@ -143,10 +143,14 @@ public final class CapturePlaces {
         .toList();
   }
 
+  static String folded(String name) {
+    return TypeAhead.folded(FileNames.toFind(name));
+  }
+
   /** Whether the name of a place has every word of a text. */
   public boolean matches(CapturePlace place, String text) {
-    String name = TypeAhead.folded(name(place));
-    return Stream.of(TypeAhead.folded(text.strip()).split("\\s+")).allMatch(name::contains);
+    String name = folded(name(place));
+    return Stream.of(folded(text.strip()).split("\\s+")).allMatch(name::contains);
   }
 
   /** Returns the new file that a text names, if it is the path of an Org file in the folders. */

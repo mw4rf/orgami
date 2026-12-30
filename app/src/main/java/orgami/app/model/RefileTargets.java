@@ -92,7 +92,7 @@ public final class RefileTargets {
         steps.addAll(heading.outlinePath());
         steps.add(heading.title());
         String name = String.join(CapturePlaces.STEP, steps);
-        targets.add(new Target(heading, name, TypeAhead.folded(name)));
+        targets.add(new Target(heading, name, CapturePlaces.folded(name)));
       }
     }
     return new RefileTargets(targets);
@@ -118,7 +118,7 @@ public final class RefileTargets {
    * accents: first those that were chosen last, then the others in the order of the files.
    */
   public List<Target> matching(String text, Collection<CapturePlace> recent) {
-    List<String> words = List.of(TypeAhead.folded(text.strip()).split("\\s+"));
+    List<String> words = List.of(CapturePlaces.folded(text.strip()).split("\\s+"));
     List<Target> found =
         targets.stream()
             .filter(target -> words.stream().allMatch(target.folded()::contains))

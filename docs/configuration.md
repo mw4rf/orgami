@@ -39,6 +39,10 @@ paths = ["garden/**"]
 
 Without areas, all files count for the agenda. So does a file that no area claims.
 
+On Windows, write a path between single quotes, as in `roots = ['C:\Users\me\org']`, or with slashes:
+between double quotes, TOML reads a backslash as the start of a special character. `~/` is the
+folder of your account there too.
+
 ## Keywords: `todo`
 
 | Key | Type and default | Effect |

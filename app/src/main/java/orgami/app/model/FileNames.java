@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import orgami.engine.index.WrittenPath;
 
 /** What the window calls a file, so that no two files of the workspace have one name. */
 public final class FileNames {
@@ -28,5 +29,13 @@ public final class FileNames {
               : name.resolve(path).toString();
         })
         .orElseGet(file::toString);
+  }
+
+  /**
+   * Returns a name, or what is typed to find one, with slashes: on Windows a user writes either
+   * separator, whichever the window shows.
+   */
+  public static String toFind(String text) {
+    return WrittenPath.read(text, Path.of(""));
   }
 }

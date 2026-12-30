@@ -635,14 +635,16 @@ final class NotebookActions {
   /** The notes whose title or path has each word that is typed, then a new note of this title. */
   private List<LinkSheet.Row> rows(String typed, SessionState state, List<Path> folders) {
     WorkspaceContent content = state.content();
-    List<String> words = List.of(PlainText.of(typed.strip()).split("\\s+"));
+    List<String> words = List.of(PlainText.of(FileNames.toFind(typed.strip())).split("\\s+"));
     Stream<LinkSheet.Row> known =
         Notes.list(
                 content.index(), content.roots(), state.preferences().notes(), content::isArchive)
             .stream()
             .filter(note -> {
               String text =
-                  PlainText.of(note.title() + " " + FileNames.of(content.roots(), note.file()));
+                  PlainText.of(
+                      FileNames.toFind(
+                          note.title() + " " + FileNames.of(content.roots(), note.file())));
               return words.stream().allMatch(text::contains);
             })
             .limit(LinkSheet.LIMIT)
