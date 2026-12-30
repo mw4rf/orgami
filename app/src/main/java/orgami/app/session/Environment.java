@@ -11,7 +11,6 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import orgami.app.platform.ReminderNotifier;
 import orgami.app.platform.SystemPresence;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
@@ -33,7 +32,7 @@ import orgami.store.WritePolicy;
  * @param timing how often to look for changes of other programs
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
- * @param reminding what reminders need
+ * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
  */
 public record Environment(
@@ -45,7 +44,7 @@ public record Environment(
     ChangeDetector.Timing timing,
     Writing writing,
     GitSync git,
-    Reminding reminding,
+    LastSeen lastSeen,
     boolean globalShortcut) {
   /**
    * What writes need.
@@ -73,7 +72,10 @@ public record Environment(
     }
   }
 
-  /** The instant up to which reminders were shown, kept between two starts. */
+  /**
+   * The instant up to which reminders were shown, kept between two starts. Used on the thread of
+   * the session.
+   */
   public interface LastSeen {
     /**
      * Returns the one that was saved last, even if it is not on disk yet; nothing if there is none,
@@ -97,21 +99,6 @@ public record Environment(
         };
   }
 
-  /**
-   * What reminders need. Both are used on the thread of the session.
-   *
-   * @param notifier announces them outside the window
-   */
-  public record Reminding(ReminderNotifier notifier, LastSeen lastSeen) {
-    /** In the window only, and only while it is open. */
-    public static final Reminding DEFAULT = new Reminding(ReminderNotifier.NONE, LastSeen.NOT_KEPT);
-
-    public Reminding {
-      Objects.requireNonNull(notifier);
-      Objects.requireNonNull(lastSeen);
-    }
-  }
-
   public Environment {
     dataDirectory = dataDirectory.toAbsolutePath().normalize();
     home = home.toAbsolutePath().normalize();
@@ -121,7 +108,7 @@ public record Environment(
     Objects.requireNonNull(timing);
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
-    Objects.requireNonNull(reminding);
+    Objects.requireNonNull(lastSeen);
   }
 
   /** Returns this environment with a place for the instant up to which reminders were shown. */
@@ -135,7 +122,7 @@ public record Environment(
         timing,
         writing,
         git,
-        new Reminding(reminding.notifier(), lastSeen),
+        lastSeen,
         globalShortcut);
   }
 
@@ -178,7 +165,7 @@ public record Environment(
         ChangeDetector.Timing.DEFAULT,
         Writing.DEFAULT,
         new GitSync(),
-        Reminding.DEFAULT,
+        LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut());
   }
 }

@@ -225,6 +225,7 @@ language = "fr"
 density = "compact"
 font_scale = 2
 menu_bar_item = false
+notifications = false
 global_capture_shortcut = "Cmd-Shift-N"
 
 [editor]

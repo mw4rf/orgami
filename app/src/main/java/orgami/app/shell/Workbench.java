@@ -19,8 +19,10 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -57,6 +59,7 @@ import orgami.app.platform.LinkOpener;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.Session;
@@ -260,6 +263,9 @@ public final class Workbench {
 
   /** Null on a system that has no place for it. */
   private PresenceActions presence;
+
+  /** Null on a system that has none. */
+  private NotificationActions notifications;
 
   /** What could not be made, for the check of the start. */
   private int failures;
@@ -1240,6 +1246,19 @@ public final class Workbench {
             window, session, background, messages, presence, trials, this::goToLine);
   }
 
+  /** Has reminders shown by the system too. After {@link #setPresence}, which a click needs. */
+  public void setNotifications(SystemNotifications system, NativeTrials trials) {
+    notifications =
+        new NotificationActions(
+            window,
+            session,
+            messages,
+            system,
+            trials,
+            presence::open,
+            () -> presence.runInFront(CommandId.SHOW_REMINDERS));
+  }
+
   /** Sets what opens the links that lead to the web or to a mail address. */
   public void setLinkOpener(LinkOpener opener) {
     links.setOpener(opener);
@@ -1550,11 +1569,22 @@ public final class Workbench {
     return presence == null ? SystemPresence.Place.NONE : presence.place();
   }
 
+  /** What is to say of the notifications of the system. */
+  ObservableValue<String> notificationWords() {
+    return notifications == null ? new ReadOnlyStringWrapper("") : notifications.words();
+  }
+
   private void showPreferences() {
     if (preferences == null) {
       preferences =
           new PreferencesWindow(
-              session, messages, window.commands(), chooser, systemEvents.words(), this::place);
+              session,
+              messages,
+              window.commands(),
+              chooser,
+              systemEvents.words(),
+              notificationWords(),
+              this::place);
       // The application ends with its main window.
       window
           .stage()

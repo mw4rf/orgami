@@ -24,7 +24,7 @@ final class AwtTray implements TrayToolkit {
   /** Null while there is none. */
   private TrayIcon icon;
 
-  /** What a double click on the icon does. */
+  /** What a double click on the icon does, or a click on its message. */
   private Runnable open = () -> {};
 
   @Override
@@ -80,6 +80,11 @@ final class AwtTray implements TrayToolkit {
     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
     image.setRGB(0, 0, width, height, TrayPresence.icon(width, height), 0, width);
     return image;
+  }
+
+  @Override
+  public void message(String title, String body) {
+    icon.displayMessage(title, body, TrayIcon.MessageType.NONE);
   }
 
   @Override

@@ -264,6 +264,7 @@ class PreferencesReaderTest {
                 InterfacePreferences.Density.COMPACT,
                 2.0,
                 false,
+                false,
                 Optional.of("Cmd-Shift-N")),
             new EditorPreferences(EditorPreferences.Keymap.VIM),
             new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),

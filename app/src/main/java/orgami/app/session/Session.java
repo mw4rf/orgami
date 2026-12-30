@@ -269,7 +269,7 @@ public final class Session implements AutoCloseable {
         new Reminders(
             clock(),
             this::later,
-            environment.reminding(),
+            environment.lastSeen(),
             next -> Platform.runLater(() -> due.set(next)));
     this.latest = SessionState.starting(environment.today().get());
     this.state = new ReadOnlyObjectWrapper<>(this, "state", latest);
@@ -293,6 +293,7 @@ public final class Session implements AutoCloseable {
         ui.density(),
         ui.fontScale(),
         ui.menuBarItem(),
+        ui.notifications(),
         ui.globalCaptureShortcut());
   }
 

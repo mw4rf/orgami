@@ -2,12 +2,8 @@ package orgami.app.platform;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
-import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
@@ -30,14 +26,6 @@ final class MacEventKit implements EventKit {
   private static final long EVENTS = 0;
 
   private static final String CHANGED = "changed:";
-
-  /** {@code BLOCK_IS_GLOBAL | BLOCK_HAS_SIGNATURE}. */
-  private static final int GLOBAL_BLOCK = 1 << 28 | 1 << 30;
-
-  private static final MemoryLayout BLOCK =
-      MemoryLayout.structLayout(ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS);
-  private static final MemoryLayout BLOCK_DESCRIPTOR =
-      MemoryLayout.structLayout(JAVA_LONG, JAVA_LONG, ADDRESS);
 
   /**
    * What is made once and stays: native code may call it at any time.
@@ -90,40 +78,26 @@ final class MacEventKit implements EventKit {
   private static MemorySegment newObserver(MacSemaphore changed) {
     return MacRuntime.newReceiver(
         "OrgamiCalendarObserver",
-        CHANGED,
-        MacRuntime.stub(
-            MethodHandles.dropArguments(
-                changed.signalling(),
-                0,
-                MemorySegment.class,
-                MemorySegment.class,
-                MemorySegment.class),
-            FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS)));
+        MacRuntime.Method.ofObject(
+            CHANGED,
+            MacRuntime.stub(
+                MethodHandles.dropArguments(
+                    changed.signalling(),
+                    0,
+                    MemorySegment.class,
+                    MemorySegment.class,
+                    MemorySegment.class),
+                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS))));
   }
 
-  /**
-   * Makes a {@code void (^)(BOOL granted, NSError *error)}, laid out as the compiler does for one
-   * that captures nothing (the block ABI of clang). It is never copied nor freed.
-   */
+  /** Makes a {@code void (^)(BOOL granted, NSError *error)}. */
   private static MemorySegment newBlock(MacSemaphore changed, MacSemaphore answered) {
     MethodHandle signals = MethodHandles.foldArguments(changed.signalling(), answered.signalling());
-    MemorySegment invoke =
-        MacRuntime.stub(
-            MethodHandles.dropArguments(
-                signals, 0, MemorySegment.class, boolean.class, MemorySegment.class),
-            FunctionDescriptor.ofVoid(ADDRESS, JAVA_BOOLEAN, ADDRESS));
-    Arena arena = Arena.global();
-    MemorySegment descriptor = arena.allocate(BLOCK_DESCRIPTOR);
-    descriptor.set(JAVA_LONG, 0, 0);
-    descriptor.set(JAVA_LONG, 8, BLOCK.byteSize());
-    descriptor.set(ADDRESS, 16, arena.allocateFrom("v20@?0B8@\"NSError\"12"));
-    MemorySegment block = arena.allocate(BLOCK);
-    block.set(ADDRESS, 0, MacRuntime.systemSymbol("_NSConcreteGlobalBlock"));
-    block.set(JAVA_INT, 8, GLOBAL_BLOCK);
-    block.set(JAVA_INT, 12, 0);
-    block.set(ADDRESS, 16, invoke);
-    block.set(ADDRESS, 24, descriptor);
-    return block;
+    return MacBlocks.newBlock(
+        MethodHandles.dropArguments(
+            signals, 0, MemorySegment.class, boolean.class, MemorySegment.class),
+        FunctionDescriptor.ofVoid(ADDRESS, JAVA_BOOLEAN, ADDRESS),
+        "v20@?0B8@\"NSError\"12");
   }
 
   /** Waits for changes, on a thread of its own that stays; many at once are told once. */
@@ -146,7 +120,8 @@ final class MacEventKit implements EventKit {
       MemorySegment bundle =
           MacRuntime.present(
               MacRuntime.send(MacRuntime.classNamed("NSBundle"), "mainBundle"), "a bundle");
-      return text(MacRuntime.send(bundle, "objectForInfoDictionaryKey:", MacRuntime.string(key)));
+      return MacRuntime.text(
+          MacRuntime.send(bundle, "objectForInfoDictionaryKey:", MacRuntime.string(key)));
     });
   }
 
@@ -272,13 +247,13 @@ final class MacEventKit implements EventKit {
     boolean hasCalendar = !MacRuntime.isNil(calendar);
     return Optional.of(
         new Found(
-            text(MacRuntime.send(event, "title")).orElse(""),
+            MacRuntime.text(MacRuntime.send(event, "title")).orElse(""),
             seconds(start),
             seconds(MacRuntime.isNil(end) ? start : end),
             MacRuntime.flag(event, "isAllDay"),
-            hasCalendar ? text(MacRuntime.send(calendar, "title")).orElse("") : "",
+            hasCalendar ? MacRuntime.text(MacRuntime.send(calendar, "title")).orElse("") : "",
             hasCalendar ? color(MacRuntime.send(calendar, "color")) : Optional.empty(),
-            text(MacRuntime.send(event, "location"))));
+            MacRuntime.text(MacRuntime.send(event, "location"))));
   }
 
   private static MemorySegment date(Instant instant) {
@@ -310,17 +285,6 @@ final class MacEventKit implements EventKit {
                 MacRuntime.decimal(converted, "redComponent"),
                 MacRuntime.decimal(converted, "greenComponent"),
                 MacRuntime.decimal(converted, "blueComponent")));
-  }
-
-  /** Returns an {@code NSString} in Java; nothing for nil and for what cannot be written. */
-  private static Optional<String> text(MemorySegment string) {
-    if (MacRuntime.isNil(string)) {
-      return Optional.empty();
-    }
-    MemorySegment characters = MacRuntime.send(string, "UTF8String");
-    return MacRuntime.isNil(characters)
-        ? Optional.empty()
-        : Optional.of(characters.reinterpret(Long.MAX_VALUE).getString(0));
   }
 
   @Override

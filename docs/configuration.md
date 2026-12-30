@@ -337,7 +337,8 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
 
 See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
-the window of orgami, while it runs. Without a rule there are none.
+the window of orgami, while it runs, and as notifications of the system if `ui.notifications` is true.
+Without a rule there are none.
 
 ## Safety and Emacs: `safety`, `emacs`
 
@@ -358,6 +359,7 @@ the window of orgami, while it runs. Without a rule there are none.
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
 | `ui.user_stylesheet` | file, `""` | A style sheet of yours, read after that of orgami. A path without `/` or `~/` in front starts at the folder of `preferences.toml` |
 | `ui.menu_bar_item` | true or false, `true` | Show orgami in the menu bar, or in the tray of Windows and Linux, while it runs, with the agenda of today: see [Using orgami](using.md#in-the-menu-bar-or-the-tray) |
+| `ui.notifications` | true or false, `true` | Show reminders as [notifications of the system](using.md#notifications-of-the-system) too, where it has them. Not during a dry run |
 | `ui.global_capture_shortcut` | shortcut, `""` | A shortcut that opens the capture sheet from any application, such as `"Ctrl-Alt-Cmd-N"`: `Cmd` or `Ctrl` with a key, or a function key. On macOS only: elsewhere it is kept and not used |
 | `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |

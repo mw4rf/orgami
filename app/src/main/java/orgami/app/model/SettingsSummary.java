@@ -179,6 +179,7 @@ public final class SettingsSummary {
             code("language", given.ui().language()),
             code("density", given.ui().density()),
             flag("menu_bar_item", given.ui().menuBarItem()),
+            flag("notifications", given.ui().notifications()),
             given(
                 "global_capture_shortcut",
                 given.ui().globalCaptureShortcut(),

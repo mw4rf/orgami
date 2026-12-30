@@ -629,6 +629,16 @@ enum Panes {
                             Field.text("reminder.all_day_at", "09:00"))))),
         Form.of(
             context,
+            Field.flag("ui.notifications", NONE.ui().notifications())
+                .withHint(
+                    switch (context.place().get()) {
+                      case MENU_BAR -> "hint";
+                      case TRAY -> "hint-tray";
+                      case NONE -> "hint-none";
+                    })),
+        new StateLine(context.notifications()),
+        Form.of(
+            context,
             Field.flag("git.enabled", NONE.git().enabled()),
             Field.text("git.repository", NONE.git().repository()),
             Field.text("git.commit_message", NONE.git().commitMessage()),

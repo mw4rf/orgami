@@ -60,8 +60,11 @@ class RemindersTest {
             }
           };
         },
-        outside.services(),
-        next -> state = next);
+        outside,
+        next -> {
+          state = next;
+          outside.accept(next);
+        });
   }
 
   private static String rule(String query, String before, String allDayAt) {

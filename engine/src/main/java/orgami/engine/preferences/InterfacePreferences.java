@@ -7,6 +7,7 @@ import java.util.Optional;
  *
  * @param userStylesheet a CSS file loaded after the theme
  * @param fontScale greater than 0
+ * @param notifications whether reminders are also notifications of the system
  * @param globalCaptureShortcut a key combination, not checked here
  */
 public record InterfacePreferences(
@@ -16,6 +17,7 @@ public record InterfacePreferences(
     Density density,
     double fontScale,
     boolean menuBarItem,
+    boolean notifications,
     Optional<String> globalCaptureShortcut) {
   public static final InterfacePreferences DEFAULTS =
       new InterfacePreferences(
@@ -24,6 +26,7 @@ public record InterfacePreferences(
           Language.SYSTEM,
           Density.COMFORTABLE,
           1.0,
+          true,
           true,
           Optional.empty());
 

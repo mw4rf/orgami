@@ -276,12 +276,13 @@ final class PresenceActions {
     return lines;
   }
 
-  private void open(EntryInfo entry) {
+  /** Brings the window to the front, and goes to an entry. */
+  void open(EntryInfo entry) {
     showWindow(() -> goTo.accept(entry));
   }
 
   /** A command that is not available does nothing; the window says why by what it shows. */
-  private void runInFront(CommandId command) {
+  void runInFront(CommandId command) {
     showWindow(window.commands().get(command)::run);
   }
 

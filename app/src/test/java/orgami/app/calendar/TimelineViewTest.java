@@ -868,6 +868,7 @@ class TimelineViewTest extends ShownView<TimelineView> {
         InterfacePreferences.Density.COMPACT,
         standard.fontScale(),
         standard.menuBarItem(),
+        standard.notifications(),
         standard.globalCaptureShortcut());
   }
 }

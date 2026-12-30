@@ -41,7 +41,9 @@ properties, views and templates from its own preferences. In English and French.
 - **Git synchronisation.** One command pulls, commits the files of the workspace and pushes, with
   the `git` of the system (2.26 or later). It never forces and never resolves a conflict for you.
 - **Calendar export.** One command writes an iCalendar file for other calendar applications.
-- **Reminders.** Shown in the window while orgami runs, with a list of those you missed.
+- **Reminders.** Shown in the window while orgami runs, with a list of those you missed, and as
+  notifications of the system (`ui.notifications`): on macOS with Apple Silicon, and at the icon in the
+  tray of Windows and Linux. The notifications have not been tried yet.
 - **Menu bar.** An item with the agenda of today and a new entry, and a shortcut of your choice that
   opens the capture sheet from any application. Both can be turned off. The item is made for the tray
   of Windows and Linux too, where it has not been tried yet; the shortcut is for macOS only.
@@ -55,7 +57,6 @@ properties, views and templates from its own preferences. In English and French.
 
 ### Not in this version
 
-- Notifications of the system.
 - Undo after a restart. The backups remain.
 - `#+SETUPFILE:` and diary expressions. They are kept as they are.
 - Formulas of tables: they are neither computed nor changed.

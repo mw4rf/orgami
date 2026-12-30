@@ -717,6 +717,7 @@ final class PreferencesDecoder {
         in.word("density", defaults.density(), InterfacePreferences.Density.values()),
         in.positive("font_scale", defaults.fontScale()),
         in.flag("menu_bar_item", defaults.menuBarItem()),
+        in.flag("notifications", defaults.notifications()),
         in.textOrNone(
             "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK));
   }

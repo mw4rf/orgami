@@ -23,6 +23,7 @@ import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
+import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.SystemVersions;
 import orgami.app.session.Environment;
@@ -227,8 +228,13 @@ public final class Main {
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
         made.setLinkOpener(LinkOpener.SYSTEM);
-        trials.ifPresent(
-            all -> SystemPresence.current().ifPresent(presence -> made.setPresence(presence, all)));
+        trials.ifPresent(all ->
+            SystemPresence.current()
+                .ifPresent(presence -> {
+                  made.setPresence(presence, all);
+                  SystemNotifications.of(presence)
+                      .ifPresent(system -> made.setNotifications(system, all));
+                }));
       });
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {

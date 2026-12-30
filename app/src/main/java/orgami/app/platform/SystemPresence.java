@@ -100,7 +100,8 @@ public interface SystemPresence {
   static Optional<SystemPresence> current() {
     return switch (placeOf(System::getProperty)) {
       case MENU_BAR -> Optional.of(new MacPresence());
-      case TRAY -> Optional.of(new TrayPresence(new AwtTray(), Platform::runLater));
+      case TRAY ->
+          Optional.of(new TrayPresence(new AwtTray(), Platform::runLater, System::nanoTime));
       case NONE -> Optional.empty();
     };
   }

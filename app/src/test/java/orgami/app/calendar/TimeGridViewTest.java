@@ -1120,6 +1120,7 @@ class TimeGridViewTest {
         InterfacePreferences.Density.COMPACT,
         standard.fontScale(),
         standard.menuBarItem(),
+        standard.notifications(),
         standard.globalCaptureShortcut());
   }
 

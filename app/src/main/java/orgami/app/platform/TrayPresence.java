@@ -1,7 +1,10 @@
 package orgami.app.platform;
 
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -12,19 +15,44 @@ import orgami.store.LogValue;
 final class TrayPresence implements SystemPresence {
   private static final Log LOG = Log.of(TrayPresence.class);
 
+  /** How long a message may be in sight. */
+  static final Duration MESSAGE_STAYS = Duration.ofMinutes(1);
+
+  /** How long the toolkit may take for one. */
+  private static final Duration LONGEST_MESSAGE = Duration.ofSeconds(10);
+
   private final TrayToolkit toolkit;
 
   /** Runs something on the JavaFX Application Thread. */
   private final Consumer<Runnable> interfaceThread;
+
+  /** Gives the time in nanoseconds, as {@link System#nanoTime} does. */
+  private final LongSupplier time;
+
+  /** Whether the icon is in the tray, as far as is known. */
+  private volatile boolean icon;
+
+  /** Told when that changes, on the JavaFX Application Thread. */
+  private volatile Runnable onIcon = () -> {};
+
+  /** What a click means as long as a message may be there; null without one. */
+  private volatile Message message;
 
   /** Whether the thread of the toolkit was asked for anything. */
   private boolean used;
 
   private volatile boolean closed;
 
-  TrayPresence(TrayToolkit toolkit, Consumer<Runnable> interfaceThread) {
+  /**
+   * @param clicked what a click on it does
+   * @param since when it was shown
+   */
+  private record Message(Runnable clicked, long since) {}
+
+  TrayPresence(TrayToolkit toolkit, Consumer<Runnable> interfaceThread, LongSupplier time) {
     this.toolkit = toolkit;
     this.interfaceThread = interfaceThread;
+    this.time = time;
   }
 
   @Override
@@ -45,13 +73,14 @@ final class TrayPresence implements SystemPresence {
             menu.lines().stream()
                 .map(line -> new Line(line.text(), line.action().map(this::handedOver)))
                 .toList(),
-            handedOver(menu.open()));
+            handedOver(() -> opened(menu.open())));
     CompletableFuture<Void> shown = new CompletableFuture<>();
     used = true;
     toolkit.later(() -> {
       try {
         if (!closed) {
           toolkit.show(handed);
+          setIcon(true);
         }
         interfaceThread.accept(() -> shown.complete(null));
       } catch (Exception | Error e) {
@@ -59,6 +88,60 @@ final class TrayPresence implements SystemPresence {
       }
     });
     return shown;
+  }
+
+  private void setIcon(boolean there) {
+    if (icon != there) {
+      icon = there;
+      interfaceThread.accept(() -> onIcon.run());
+    }
+  }
+
+  // --- Messages --------------------------------------------------------------
+
+  /** Whether there is an icon at which a message can be shown. From any thread. */
+  boolean hasIcon() {
+    return icon;
+  }
+
+  void setOnIcon(Runnable action) {
+    onIcon = action;
+  }
+
+  /**
+   * Shows a message at the icon, and waits until the toolkit has taken it: on neither of the two
+   * threads. Fails without the icon.
+   *
+   * @param clicked runs on the JavaFX Application Thread
+   */
+  void tell(String title, String body, Runnable clicked) {
+    CompletableFuture<Void> told = new CompletableFuture<>();
+    toolkit.later(() -> {
+      try {
+        if (!icon) {
+          throw new IllegalStateException("no icon");
+        }
+        message = new Message(clicked, time.getAsLong());
+        toolkit.message(title, body);
+        told.complete(null);
+      } catch (RuntimeException | Error e) {
+        told.completeExceptionally(e);
+      }
+    });
+    told.orTimeout(LONGEST_MESSAGE.toMillis(), TimeUnit.MILLISECONDS).join();
+  }
+
+  /**
+   * A click on a message comes as one on the icon: the first one soon after it is taken as such.
+   */
+  private void opened(Runnable open) {
+    Message last = message;
+    message = null;
+    if (last != null && time.getAsLong() - last.since() < MESSAGE_STAYS.toNanos()) {
+      last.clicked().run();
+    } else {
+      open.run();
+    }
   }
 
   /** What the user chose just before the end is not done after it. */
@@ -75,6 +158,7 @@ final class TrayPresence implements SystemPresence {
   public void hideMenu() {
     if (used) {
       toolkit.later(() -> {
+        setIcon(false);
         try {
           toolkit.remove();
         } catch (RuntimeException | Error e) {

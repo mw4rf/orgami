@@ -19,6 +19,12 @@ interface TrayToolkit {
    */
   void show(Menu menu) throws Exception;
 
+  /**
+   * Shows a message at the icon. On its thread, and only while the icon is there. A click on it
+   * does what a double click on the icon does: the toolkit does not tell which it was.
+   */
+  void message(String title, String body);
+
   /** Takes the icon out of the tray, if it is there; its thread then ends. On its thread. */
   void remove();
 }

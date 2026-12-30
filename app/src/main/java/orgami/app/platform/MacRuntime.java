@@ -13,11 +13,12 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The part of the Objective-C runtime that the presence and the calendar need (DEC-033). {@code
- * objc_msgSend} has one exact descriptor for each shape of a call.
+ * The part of the Objective-C runtime that the presence, the calendar and the notifications need
+ * (DEC-033). {@code objc_msgSend} has one exact descriptor for each shape of a call.
  *
  * <p>An Objective-C exception ends the process and no Java code can catch it. So each message is
  * checked before it is sent: the receiver is an object, and it answers to the message. What fails
@@ -73,6 +74,7 @@ final class MacRuntime {
   private static final MethodHandle Z_P = message(JAVA_BOOLEAN, ADDRESS);
   private static final MethodHandle V = message(null);
   private static final MethodHandle V_P = message(null, ADDRESS);
+  private static final MethodHandle V_PP = message(null, ADDRESS, ADDRESS);
   private static final MethodHandle V_PPPP = message(null, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
   private static final MethodHandle V_J = message(null, JAVA_LONG);
   private static final MethodHandle V_JP = message(null, JAVA_LONG, ADDRESS);
@@ -110,6 +112,11 @@ final class MacRuntime {
 
   static MethodHandle runtime(String name, FunctionDescriptor descriptor) {
     return function(RUNTIME, name, descriptor);
+  }
+
+  /** Returns a handle that calls the native code whose address it is given first. */
+  static MethodHandle pointer(FunctionDescriptor descriptor) {
+    return LINKER.downcallHandle(descriptor);
   }
 
   /** Makes native code of a handle, for as long as the process lives. */
@@ -164,11 +171,24 @@ final class MacRuntime {
   }
 
   /**
-   * Makes a class with one method that takes an object, and one instance of it; neither ever goes.
+   * A method that the system can call.
+   *
+   * @param name its selector
+   * @param types as the compiler writes them
+   */
+  record Method(String name, MemorySegment code, String types) {
+    /** One that takes an object. */
+    static Method ofObject(String name, MemorySegment code) {
+      return new Method(name, code, "v@:@");
+    }
+  }
+
+  /**
+   * Makes a class with some methods, and one instance of it; neither ever goes.
    *
    * @param name of a class that does not exist yet
    */
-  static MemorySegment newReceiver(String name, String method, MemorySegment code) {
+  static MemorySegment newReceiver(String name, Method... methods) {
     Arena arena = Arena.global();
     try {
       MemorySegment made =
@@ -176,11 +196,17 @@ final class MacRuntime {
               (MemorySegment)
                   NEW_CLASS.invokeExact(classNamed("NSObject"), arena.allocateFrom(name), 0L),
               name);
-      boolean added =
-          (boolean)
-              ADD_METHOD.invokeExact(made, selector(method), code, arena.allocateFrom("v@:@"));
-      if (!added) {
-        throw new IllegalStateException("not added: " + method);
+      for (Method method : methods) {
+        boolean added =
+            (boolean)
+                ADD_METHOD.invokeExact(
+                    made,
+                    selector(method.name()),
+                    method.code(),
+                    arena.allocateFrom(method.types()));
+        if (!added) {
+          throw new IllegalStateException("not added: " + method.name());
+        }
       }
       REGISTER_CLASS.invokeExact(made);
       return send(made, "new");
@@ -249,6 +275,17 @@ final class MacRuntime {
           send(classNamed("NSString"), "stringWithUTF8String:", arena.allocateFrom(text)),
           "a text");
     }
+  }
+
+  /** Returns an {@code NSString} in Java; nothing for nil and for what cannot be written. */
+  static Optional<String> text(MemorySegment string) {
+    if (isNil(string)) {
+      return Optional.empty();
+    }
+    MemorySegment characters = send(string, "UTF8String");
+    return isNil(characters)
+        ? Optional.empty()
+        : Optional.of(characters.reinterpret(Long.MAX_VALUE).getString(0));
   }
 
   // --- Messages --------------------------------------------------------------
@@ -363,6 +400,14 @@ final class MacRuntime {
   static void run(MemorySegment to, String name, MemorySegment a) {
     try {
       V_P.invokeExact(to, checked(to, name), a);
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  static void run(MemorySegment to, String name, MemorySegment a, MemorySegment b) {
+    try {
+      V_PP.invokeExact(to, checked(to, name), a, b);
     } catch (Throwable e) {
       throw failure(e);
     }

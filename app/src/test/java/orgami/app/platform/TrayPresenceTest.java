@@ -28,6 +28,7 @@ class TrayPresenceTest {
   private final List<String> calls = new ArrayList<>();
   private final List<String> done = new ArrayList<>();
   private Optional<Menu> shown = Optional.empty();
+  private long now = -5;
   private boolean supported = true;
   private Optional<Error> failure = Optional.empty();
 
@@ -55,6 +56,14 @@ class TrayPresenceTest {
             }
 
             @Override
+            public void message(String title, String body) {
+              calls.add("message " + title + ", " + body);
+              failure.ifPresent(error -> {
+                throw error;
+              });
+            }
+
+            @Override
             public void remove() {
               calls.add("remove");
               failure.ifPresent(error -> {
@@ -63,7 +72,8 @@ class TrayPresenceTest {
               shown = Optional.empty();
             }
           },
-          interfaceThread::add);
+          interfaceThread::add,
+          () -> now);
 
   private static void run(Queue<Runnable> thread) {
     while (!thread.isEmpty()) {

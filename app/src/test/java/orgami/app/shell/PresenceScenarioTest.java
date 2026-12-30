@@ -125,7 +125,7 @@ class PresenceScenarioTest {
     files = new TestWorkspace(directory);
     files.clock = clock;
     files.today = dates.start().toLocalDate();
-    files.reminding = outside.services();
+    files.lastSeen = outside;
     repositories = new TestRepositories(directory, files.root(), SHARED);
     files.git =
         new GitSync(
@@ -143,6 +143,7 @@ class PresenceScenarioTest {
     repositories.git(files.root(), "push", "--quiet");
     repositories.git(repositories.there, "pull", "--quiet");
     at = EntryWindow.opened(files, Messages.load(Messages.Language.ENGLISH));
+    HeadlessFx.run(() -> at.session.remindersProperty().subscribe(outside::accept));
   }
 
   private Preferences preferences() {

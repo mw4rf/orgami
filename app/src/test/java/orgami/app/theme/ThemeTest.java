@@ -138,6 +138,7 @@ class ThemeTest {
               Density.COMPACT,
               2,
               true,
+              true,
               Optional.empty()));
       scene.getRoot().applyCss();
     });

@@ -71,6 +71,7 @@ class PreferencesWindowTest {
 
   private Place place = Place.MENU_BAR;
   private final ReadOnlyStringWrapper systemCalendar = new ReadOnlyStringWrapper("");
+  private final ReadOnlyStringWrapper notifications = new ReadOnlyStringWrapper("");
   private TestWorkspace files;
   private Session session;
   private PreferencesWindow window;
@@ -101,6 +102,7 @@ class PreferencesWindowTest {
                 new Commands(messages, Map.of()),
                 (_, _, _, chosen) -> chosen.accept(folderToChoose),
                 systemCalendar,
+                notifications,
                 () -> place));
     HeadlessFx.run(window::show);
     HeadlessFx.show(window.stage(), 860, 700);
@@ -161,6 +163,33 @@ class PreferencesWindowTest {
     HeadlessFx.run(() -> systemCalendar.set("Refused"));
     HeadlessFx.awaitLayout(scene);
     assertTrue(isSaid("Refused"));
+  }
+
+  /** Where they are asked for: with the rules, not with the other presence of the application. */
+  @ParameterizedTest
+  @CsvSource({"MENU_BAR, hint", "TRAY, hint-tray", "NONE, hint-none"})
+  void saysWhatBecomesOfTheNotifications(Place where, String hint) {
+    place = where;
+    show();
+    pane(Panes.SYNC);
+    Messages messages = Messages.load(Language.ENGLISH);
+    String key = "preferences.field.ui.notifications";
+    assertTrue(isSaid(".preference-hint", messages.text(key + "." + hint)));
+    HeadlessFx.run(() -> notifications.set("Refused"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(isSaid("Refused"));
+
+    CheckBox box =
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".check-box").stream()
+                .map(CheckBox.class::cast)
+                .filter(check -> check.getText().equals(messages.text(key)))
+                .findFirst()
+                .orElseThrow());
+    assertTrue(HeadlessFx.call(box::isSelected));
+    HeadlessFx.run(box::fire);
+    settle();
+    assertFalse(written().ui().notifications());
   }
 
   /** Each system has its own text for the item, and the shortcut only where it can work. */

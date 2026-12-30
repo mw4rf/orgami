@@ -59,6 +59,7 @@ class PreferencesAccessibilityTest {
                   new Commands(messages, Map.of()),
                   (_, _, _, _) -> {},
                   new ReadOnlyStringWrapper("The state"),
+                  new ReadOnlyStringWrapper("Another state"),
                   () -> Place.TRAY));
       HeadlessFx.run(window::show);
       HeadlessFx.show(window.stage(), 860, 900);

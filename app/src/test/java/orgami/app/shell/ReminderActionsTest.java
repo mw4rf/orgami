@@ -112,7 +112,7 @@ class ReminderActionsTest {
   void prepare() {
     files = new TestWorkspace(directory);
     files.clock = clock;
-    files.reminding = outside.services();
+    files.lastSeen = outside;
     file = files.write("a.org", TEXT);
   }
 
@@ -146,6 +146,7 @@ class ReminderActionsTest {
               WindowState.DEFAULT);
       workbench =
           new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
+      session.remindersProperty().subscribe(outside::accept);
     });
     HeadlessFx.show(window.stage(), 1000, 700);
     scene = HeadlessFx.call(() -> window.stage().getScene());
@@ -592,7 +593,7 @@ class ReminderActionsTest {
       Environment.LastSeen kept;
       try (StateFile state = new StateFile(files.data())) {
         kept = state.lastSeen();
-        files.reminding = new Environment.Reminding(outside, kept);
+        files.lastSeen = kept;
         open(RULES);
         at("2026-12-02T11:00");
         assertEquals(2, due().size());
@@ -606,7 +607,7 @@ class ReminderActionsTest {
       clock.set("2026-12-03T10:00");
       files.today = LocalDate.parse("2026-12-03");
       try (StateFile state = new StateFile(files.data())) {
-        files.reminding = new Environment.Reminding(outside, state.lastSeen());
+        files.lastSeen = state.lastSeen();
         show();
         assertEquals(List.of("Call the plumber"), due());
         assertTrue(
@@ -614,7 +615,7 @@ class ReminderActionsTest {
         files.close();
       }
       try (StateFile state = new StateFile(files.data())) {
-        files.reminding = new Environment.Reminding(outside, state.lastSeen());
+        files.lastSeen = state.lastSeen();
         show();
         assertEquals(List.of(), due());
         files.close();
@@ -636,7 +637,7 @@ class ReminderActionsTest {
         files.data().resolve("state.toml"),
         "[reminders]\nseen = \"2026-12-02T08:00:00Z\"\n".getBytes(StandardCharsets.UTF_8));
     try (StateFile state = new StateFile(files.data(), Duration.ofHours(1))) {
-      files.reminding = new Environment.Reminding(outside, state.lastSeen());
+      files.lastSeen = state.lastSeen();
       open("");
       clock.set("2026-12-02T10:30");
       preferences(RULES);

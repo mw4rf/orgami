@@ -6,15 +6,12 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
 import orgami.app.session.ReminderState.Due;
 import orgami.engine.preferences.Preferences;
@@ -89,13 +86,10 @@ final class Reminders {
 
   private final Clock clock;
   private final Scheduler scheduler;
-  private final Environment.Reminding services;
+  private final Environment.LastSeen lastSeen;
   private final Consumer<ReminderState> publisher;
 
   private final Map<ReminderId, Told> told = new LinkedHashMap<>();
-
-  /** Those that the notifier was told of last, without having been told that they are gone. */
-  private Set<ReminderId> announced = Set.of();
 
   private ReminderState published = ReminderState.NONE;
 
@@ -128,11 +122,11 @@ final class Reminders {
   Reminders(
       Clock clock,
       Scheduler scheduler,
-      Environment.Reminding services,
+      Environment.LastSeen lastSeen,
       Consumer<ReminderState> publisher) {
     this.clock = clock;
     this.scheduler = scheduler;
-    this.services = services;
+    this.lastSeen = lastSeen;
     this.publisher = publisher;
   }
 
@@ -195,8 +189,8 @@ final class Reminders {
   }
 
   /**
-   * Ends everything; what was announced outside the window goes away. To be called while the files
-   * are still followed: the next start goes on from here.
+   * Ends everything: nothing is due any more. To be called while the files are still followed: the
+   * next start goes on from here.
    */
   void close() {
     if (planner != null) {
@@ -231,7 +225,7 @@ final class Reminders {
   private void keep(Instant instant) {
     if (!instant.equals(kept)) {
       kept = instant;
-      services.lastSeen().save(Optional.of(instant));
+      lastSeen.save(Optional.of(instant));
     }
   }
 
@@ -242,8 +236,8 @@ final class Reminders {
     }
     off = true;
     // What falls due from now on is not missed: nobody wants to know.
-    if (seen != null || services.lastSeen().read().isPresent()) {
-      services.lastSeen().save(Optional.empty());
+    if (seen != null || lastSeen.read().isPresent()) {
+      lastSeen.save(Optional.empty());
     }
     seen = null;
     kept = null;
@@ -259,7 +253,7 @@ final class Reminders {
     Instant now = now();
     next = now;
     if (seen == null) {
-      kept = services.lastSeen().read().orElse(null);
+      kept = lastSeen.read().orElse(null);
       seen = kept == null ? now : kept;
     }
     ZoneId zone = clock.getZone();
@@ -330,19 +324,6 @@ final class Reminders {
       published = state;
       publisher.accept(state);
     }
-    Set<ReminderId> now = new HashSet<>();
-    List<Due> fresh = new ArrayList<>();
-    for (Due due : state.due()) {
-      now.add(due.reminder().id());
-      if (!announced.contains(due.reminder().id())) {
-        fresh.add(due);
-      }
-    }
-    Set<ReminderId> before = announced;
-    announced = now;
-    before.stream().filter(id -> !now.contains(id)).forEach(services.notifier()::gone);
-    // The earliest first, as they fell due.
-    fresh.reversed().forEach(due -> services.notifier().due(due.reminder(), due.missed()));
   }
 
   private void startTimer() {

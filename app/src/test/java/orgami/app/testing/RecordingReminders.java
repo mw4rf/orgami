@@ -5,13 +5,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import orgami.app.platform.ReminderNotifier;
 import orgami.app.session.Environment;
-import orgami.engine.reminders.Reminder;
+import orgami.app.session.ReminderState;
+import orgami.app.session.ReminderState.Due;
 import orgami.engine.reminders.ReminderId;
 
-/** Stands in for the notifications and for the instant kept between two starts. */
-public final class RecordingReminders implements ReminderNotifier, Environment.LastSeen {
+/** Follows which reminders are due, and stands in for the instant kept between two starts. */
+public final class RecordingReminders implements Environment.LastSeen {
   private final List<String> calls = new CopyOnWriteArrayList<>();
   private final List<ReminderId> open = new CopyOnWriteArrayList<>();
 
@@ -21,8 +21,21 @@ public final class RecordingReminders implements ReminderNotifier, Environment.L
   /** How often another instant was saved. */
   public volatile int saves;
 
-  public Environment.Reminding services() {
-    return new Environment.Reminding(this, this);
+  /** Takes a state that was published, and tells what differs, the earliest first. */
+  public void accept(ReminderState state) {
+    List<ReminderId> now = state.due().stream().map(due -> due.reminder().id()).toList();
+    for (ReminderId id : List.copyOf(open)) {
+      if (!now.contains(id)) {
+        open.remove(id);
+        calls.add("gone");
+      }
+    }
+    for (Due due : state.due().reversed()) {
+      if (!open.contains(due.reminder().id())) {
+        open.add(due.reminder().id());
+        calls.add((due.missed() ? "missed " : "due ") + due.reminder().entry().title());
+      }
+    }
   }
 
   /** Returns what was told since the last time, such as {@code due a} or {@code gone 1}. */
@@ -35,20 +48,6 @@ public final class RecordingReminders implements ReminderNotifier, Environment.L
   /** How many reminders the user would see now. */
   public int open() {
     return open.size();
-  }
-
-  @Override
-  public void due(Reminder reminder, boolean missed) {
-    open.add(reminder.id());
-    calls.add((missed ? "missed " : "due ") + reminder.entry().title());
-  }
-
-  @Override
-  public void gone(ReminderId reminder) {
-    if (!open.remove(reminder)) {
-      throw new AssertionError("was not told, or is gone already");
-    }
-    calls.add("gone");
   }
 
   @Override

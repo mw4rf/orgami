@@ -215,6 +215,23 @@ touched.
 
 What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
 
+### Notifications of the system
+
+Each reminder is also shown once as a notification of the system, unless you turn off **Show reminders as
+notifications of the system too** in **Preferences… > Reminders and exchange**. A click on it brings the
+window to the front and goes to the entry; the reminder stays in the list until you dismiss it. More than
+three at once are one notification, which opens the list. They go when you quit.
+
+- **macOS on Apple Silicon**: macOS asks you first. orgami lets it ask only when you choose **Ask for
+  Permission** in the message of the window, or turn the preference on. You can change your answer in
+  System Settings > Notifications.
+- **Windows, and Linux with a tray**: they are shown at the icon of orgami, so they need that
+  [icon](#in-the-menu-bar-or-the-tray). For a minute after one, a double click on the icon goes to the
+  entry too.
+- **Elsewhere** there are none. The preference says why.
+
+Without a rule, and during a dry run, there are none either.
+
 ## In the menu bar or the tray
 
 While orgami runs, its item shows the agenda of today: what is not done yet, 15 entries at most. It is

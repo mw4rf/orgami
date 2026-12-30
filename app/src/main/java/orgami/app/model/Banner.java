@@ -84,6 +84,7 @@ public record Banner(
       REMINDERS,
       PRESENCE,
       SYSTEM_CALENDAR,
+      NOTIFICATIONS,
       CALENDAR_FILES
     }
 

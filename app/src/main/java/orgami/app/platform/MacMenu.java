@@ -33,11 +33,12 @@ final class MacMenu {
     target =
         MacRuntime.newReceiver(
             "OrgamiMenuTarget",
-            CHOOSE,
-            MacRuntime.stub(
-                MethodHandles.dropArguments(
-                    callbacks.to(this::choose), 0, MemorySegment.class, MemorySegment.class),
-                FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS)));
+            MacRuntime.Method.ofObject(
+                CHOOSE,
+                MacRuntime.stub(
+                    MethodHandles.dropArguments(
+                        callbacks.to(this::choose), 0, MemorySegment.class, MemorySegment.class),
+                    FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS))));
   }
 
   /** The line may be gone since: the array keeps its object, so no other one has its address. */

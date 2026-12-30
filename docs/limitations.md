@@ -90,6 +90,13 @@ Three more:
   you choose **Try Again**, or until a new version. They are off in a dry run. An event that lies at
   the hour when the clocks go back is shown by the clock on the wall, and may look shorter than it is.
 
+- **The notifications of the system** for reminders are new and have not been tried yet. There are none on
+  macOS on Intel, on a desktop without a tray, nor when orgami is started from its source folder on macOS
+  with `./og run`. On macOS the application is not signed by a registered developer, and macOS may refuse
+  its notifications for that reason: the preferences then say so. On Windows and Linux the system does
+  not take a notification back when you dismiss the reminder. The same note as above keeps a fault from
+  ending orgami twice. They only come while orgami runs. Reminders are always in the window as well.
+
 - **Calendar files** (`calendar.ics`) are read, never fetched from an address. Daily, weekly, monthly and
   yearly repeats are followed, with their interval, count, end, days of the week, days of the month and
   months, exceptions, extra dates and changed occurrences. An event with any other repeat (`BYSETPOS`,
@@ -101,7 +108,6 @@ Three more:
 
 ## Not in this version yet
 
-- **Notifications of the system.** Reminders are shown in the window of orgami only.
 - **Undo after a restart.** The backups remain.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar),
   and [calendar files](using.md#calendar-files) can be shown.

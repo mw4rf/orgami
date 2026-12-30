@@ -6,7 +6,8 @@ public enum NativePart {
   /** The same item in the tray of a system without a menu bar. */
   TRAY("tray"),
   CAPTURE_SHORTCUT("capture-shortcut"),
-  SYSTEM_CALENDAR("system-calendar");
+  SYSTEM_CALENDAR("system-calendar"),
+  NOTIFICATIONS("notifications");
 
   private final String word;
 

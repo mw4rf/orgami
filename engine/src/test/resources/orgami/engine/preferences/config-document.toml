@@ -207,6 +207,7 @@ language = "system"                 # "system" | "fr" | "en"
 density = "comfortable"             # "comfortable" | "compact"
 font_scale = 1.0
 menu_bar_item = true
+notifications = true                # reminders as notifications of the system too (DEC-033)
 global_capture_shortcut = ""        # empty = none
 
 [editor]
