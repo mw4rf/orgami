@@ -778,3 +778,28 @@ mutation passes of the gate and the coordinator (about 50 minutes each) are not 
 for the release unless the owner asks. The safety rules themselves (`SAFETY.md`) do not
 change: every write still goes through the gate.
 
+## DEC-040 — Three additions asked by the owner after the first release record
+
+Status: Accepted (owner, 2026-12-30). Details provisional (lead), marked below.
+
+After the record of version 1.0.0 the owner compared orgami with its reference, NotePlan
+(`PLAN.md` §1), and asked for three additions:
+
+1. **Events of the system calendar**, shown read-only beside the entries in the calendar
+   views and the lists of a day. They are never written to an Org file, to the exported
+   calendar, to a log or to the diagnostics. Provisional: off by default (a preference turns
+   it on, because the system then asks for the permission); on macOS through EventKit and
+   the Foreign Function & Memory API, behind `orgami.app.platform`, as DEC-033 does for the
+   menu-bar item; a failure never stops or delays the launch. The native path is never run
+   by an agent (`AGENTS.md` rule 8, and the owner's calendar is real user data): it is tested
+   against a fake, and the owner's first launch with the preference on is its first run.
+2. **Unfinished entries of past days moved to today in one gesture**: one command, one undo
+   step, through the existing change of a scheduled date of several entries. Provisional:
+   scheduled dates only, never deadlines; the time of day is kept.
+3. **Notes of the week, the month and the year**, beside the daily note, with the same rules
+   (`CONFIG.md` §10): created only on demand, a missing folder only after a question.
+
+These are part of version 1; the non-goals of `PLAN.md` §4 are unchanged (no CalDAV,
+Exchange or Google synchronisation: the system calendar is read on the machine only). The
+release record (`RELEASE-SAFETY.md`) is repeated on the commit that has them.
+
