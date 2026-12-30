@@ -159,6 +159,12 @@
     -fx-background-color: -og-text-faint;
 }
 
+/* A task that is there because it is in the note of the day: a page in place of the bar */
+.chip-note {
+    -fx-shape: "M0 0L6 0L9 3L9 11L0 11zM1.5 5L7.5 5L7.5 6.2L1.5 6.2zM1.5 7.8L7.5 7.8L7.5 9L1.5 9z";
+    -fx-background-color: -og-tint;
+}
+
 .entry-chip:repeat > .chip-bar {
     -fx-opacity: 0.4;
 }

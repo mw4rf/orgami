@@ -1,0 +1,7 @@
+* Day
+** 08:00 Fed the hens
+** TODO Water the ferns
+   SCHEDULED: <2024-02-29 Thu>
+ Text.
+ - item
+* Other

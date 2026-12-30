@@ -153,7 +153,13 @@ final class StructureOracleTest {
   private static EditResult cycle(StructureEditCase one, EditorText text, Selection at) {
     KeywordResult first =
         StructureCommands.cycleKeyword(
-            text, at, one.again(), one.time(), new NoteInput.Unasked(), Repetition.CONTINUE);
+            text,
+            at,
+            one.again(),
+            one.time(),
+            new NoteInput.Unasked(),
+            Repetition.CONTINUE,
+            (_, _) -> one.scheduled());
     if (one.note() instanceof NoteInput.Unasked) {
       return assertInstanceOf(Answered.class, first).result();
     }

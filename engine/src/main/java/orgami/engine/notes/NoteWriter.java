@@ -40,6 +40,7 @@ import orgami.engine.preferences.Placeholders;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.edit.EditPlan;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.StructureDigest.Property;
@@ -338,9 +339,14 @@ public final class NoteWriter {
    * Returns what adds a line to the note of a day, as a heading made by {@code notes.daily.entry}.
    * It is for the file of the note, which must be there or have a date tree.
    *
+   * <p>If {@code notes.daily.entry} begins with a keyword, the entry is a task. With {@code
+   * notes.daily.tasks = "schedule"} an open one is scheduled for the day of the note, as {@code
+   * org-schedule} does (oracle {@code capture-then-schedule-*}).
+   *
    * @param text one line that is not blank
+   * @param keywords those of the file
    */
-  public CaptureEntry entry(String text, LocalDate day) {
+  public CaptureEntry entry(String text, LocalDate day, TodoKeywords keywords) {
     NotePreferences.Daily daily = preferences.notes().daily();
     CaptureEntry.Target target =
         daily.mode() == NotePreferences.DailyMode.DATETREE
@@ -349,9 +355,17 @@ public final class NoteWriter {
               case FILE -> new CaptureEntry.Target.TopLevel();
               case FIRST_HEADING -> new CaptureEntry.Target.UnderFirstHeading();
             };
+    String pattern = daily.entry().replaceFirst("^\\*+ +", "");
+    int end = pattern.indexOf(' ');
+    // Only the pattern gives a keyword, not what the user types.
+    Optional<String> keyword =
+        Optional.of(pattern.substring(0, Math.max(0, end))).filter(keywords::contains);
+    boolean scheduled =
+        daily.tasks() == NotePreferences.DayTasks.SCHEDULE
+            && keyword.filter(word -> !keywords.isDone(word)).isPresent();
     String title =
         Placeholders.fill(
-            daily.entry().replaceFirst("^\\*+ ", ""),
+            keyword.isPresent() ? pattern.substring(end + 1) : pattern,
             word -> word.equals("text") ? text.strip() : ofTemplate(word, day));
     List<Property> properties =
         preferences.ids().ensure() == IdPreferences.Ensure.NEVER
@@ -359,15 +373,20 @@ public final class NoteWriter {
             : List.of(new Property("ID", ids.get()));
     NewEntry entry =
         new NewEntry(
-            Optional.empty(),
+            keyword,
             Optional.empty(),
             title,
             List.of(),
-            Optional.empty(),
+            scheduled ? Optional.of(NewEntry.PlannedDate.byCommand(day)) : Optional.empty(),
             Optional.empty(),
             properties,
             "");
     return new CaptureEntry(target, CaptureEntry.Position.LAST, entry);
+  }
+
+  /** Does the same for a file that has the keywords of the preferences. */
+  public CaptureEntry entry(String text, LocalDate day) {
+    return entry(text, day, read(Path.of("new.org"), "").settings().keywords());
   }
 
   private String ofTemplate(String word, LocalDate day) {

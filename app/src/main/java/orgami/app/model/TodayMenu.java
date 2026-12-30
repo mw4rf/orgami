@@ -75,7 +75,8 @@ public record TodayMenu(String title, List<Line> lines, Optional<String> more) {
               DEADLINE_OVERDUE,
               TIMESTAMP,
               RANGE,
-              SEXP ->
+              SEXP,
+              NOTE ->
               true;
           // What was done, and what only Emacs knows the days of.
           case CLOSED, CLOCK, STATE, DIARY -> false;

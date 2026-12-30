@@ -233,7 +233,8 @@ class PreferencesReaderTest {
                     "days.txt",
                     List.of("{MM}{dd}.org"),
                     "** {text}",
-                    NotePreferences.EntryUnder.FIRST_HEADING),
+                    NotePreferences.EntryUnder.FIRST_HEADING,
+                    NotePreferences.DayTasks.SHOW),
                 new NotePreferences.Periodic(
                     NotePreferences.PeriodMode.FILE,
                     "w",

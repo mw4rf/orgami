@@ -47,15 +47,19 @@ import orgami.app.views.ReadOnlyTexts;
 import orgami.app.write.DateDraft;
 import orgami.engine.editing.lists.ListCommands;
 import orgami.engine.editing.structure.EditResult;
+import orgami.engine.editing.structure.EntryDays;
 import orgami.engine.editing.structure.StructureCommands;
 import orgami.engine.links.LinkWriter;
+import orgami.engine.notes.DayNotes;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.ToggleCheckbox.Change;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.edit.LineDiff;
@@ -107,6 +111,10 @@ public final class OrgEditor {
   private String missing;
 
   private Preferences preferences = Preferences.DEFAULTS;
+
+  /** Null unless a new task of the note of a day is to be scheduled. */
+  private DayNotes dayNotes;
+
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
@@ -334,6 +342,10 @@ public final class OrgEditor {
       layer.use(preferences.editor().keymap());
       mode.setSettings(this::settings);
     }
+    dayNotes =
+        preferences.notes().daily().tasks() == NotePreferences.DayTasks.SCHEDULE
+            ? DayNotes.of(preferences.notes(), state.content().roots())
+            : null;
     if (passage == null) {
       return;
     }
@@ -494,7 +506,7 @@ public final class OrgEditor {
         say(input ->
             input.keyword((text, selection) ->
                 StructureCommands.cycleKeyword(
-                    text, selection, again, questions.now(), note, repetition)));
+                    text, selection, again, questions.now(), note, repetition, entryDays())));
     if (question.isPresent()) {
       Consumer<Runnable> then = goingOn();
       if (question.get() == Question.MANY_REPETITIONS) {
@@ -511,6 +523,13 @@ public final class OrgEditor {
     } else if (control.document().revision() != before) {
       cycled = new Cycled(control.document().revision(), control.selection());
     }
+  }
+
+  /** The day of the note that is open, if a task of it is to be scheduled for this day. */
+  private EntryDays entryDays() {
+    return dayNotes == null
+        ? EntryDays.NONE
+        : (file, entry) -> dayNotes.dayOf(new OrgFile(passage.path(), file, settings(file)), entry);
   }
 
   /** Asks for a date, and writes it at the caret or in place of the one that is there. */

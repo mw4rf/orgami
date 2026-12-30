@@ -43,7 +43,7 @@ final class EntryChip extends Region {
   private static final double ARROW = 8;
   private static final double SIGN = 9;
 
-  /** What the sign of a closed entry takes more than the bar, in whose place it is. */
+  /** What the sign of a closed entry or of a note takes more than the bar, in whose place it is. */
   private static final double CHECK_ROOM = 8;
 
   private final Messages messages;
@@ -69,6 +69,9 @@ final class EntryChip extends Region {
 
   /** Only an entry that is there because it was closed has it. */
   private Region check;
+
+  /** Only a task that is there because it is in the note of the day has it. */
+  private Region page;
 
   private GridItem item;
   private DayArrangement.Place place;
@@ -159,6 +162,10 @@ final class EntryChip extends Region {
       check = part("chip-check");
       getChildren().add(check);
     }
+    if (value.isOfNote() && page == null) {
+      page = part("chip-note");
+      getChildren().add(page);
+    }
     setAccessibleRoleDescription(
         messages.text(
             value.event().isPresent()
@@ -224,8 +231,9 @@ final class EntryChip extends Region {
     double height = getHeight();
     background.resizeRelocate(0, 0, width, height);
     boolean closed = item.isClosed();
-    double left = closed ? LEFT + CHECK_ROOM : LEFT;
-    bar.setVisible(place != DayArrangement.Place.DEADLINES && !closed);
+    boolean ofNote = item.isOfNote();
+    double left = closed || ofNote ? LEFT + CHECK_ROOM : LEFT;
+    bar.setVisible(place != DayArrangement.Place.DEADLINES && !closed && !ofNote);
     bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
     placeArrow(arrowBefore, before, 1);
     placeArrow(arrowAfter, after, height - 5);
@@ -241,6 +249,10 @@ final class EntryChip extends Region {
     if (check != null) {
       check.setVisible(closed);
       check.resizeRelocate(4, signTop, SIGN, SIGN);
+    }
+    if (page != null) {
+      page.setVisible(ofNote);
+      page.resizeRelocate(4, signTop, SIGN, SIGN);
     }
     if (sign != null) {
       // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.

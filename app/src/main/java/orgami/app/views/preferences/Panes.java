@@ -667,7 +667,13 @@ enum Panes {
                 "notes.daily.entry_under",
                 "entry_under",
                 NotePreferences.EntryUnder.values(),
-                daily.entryUnder())),
+                daily.entryUnder()),
+            Field.choice(
+                    "notes.daily.tasks",
+                    "day_tasks",
+                    NotePreferences.DayTasks.values(),
+                    daily.tasks())
+                .withHint()),
         periodic(context, NotePeriod.WEEK),
         periodic(context, NotePeriod.MONTH),
         periodic(context, NotePeriod.YEAR));

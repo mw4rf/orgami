@@ -14,6 +14,8 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.notes.DailyNote;
@@ -132,6 +134,55 @@ class EmacsDailyNotesTest {
     assertEquals(
         ":PROPERTIES:\n:ID:       " + ID + "\n:END:\n#+title: L'\u00E9t\u00E9 -- of the Herons!\n",
         note.operation().text());
+  }
+
+  /** The bytes are those of a capture and of org-schedule one after the other. */
+  @ParameterizedTest
+  @ValueSource(strings = {"top-level", "adapt-indentation", "datetree"})
+  void aTaskIsScheduledForTheDayOfTheNote(String name) {
+    OperationCase one = OperationCase.all().get("capture-then-schedule-" + name);
+    Preferences preferences =
+        orgami.engine.Files.preferences(
+            "[ids]\nensure = \"created\"\n[format]\nadapt_indentation = "
+                + name.startsWith("adapt")
+                + "\n[notes.daily]\nmode = \""
+                + (name.equals("datetree") ? "datetree" : "file-per-day")
+                + "\"\nentry = \"* TODO {HH}:{mm} {text}\"\ntasks = \"schedule\"\n");
+    LocalDate day = one.steps().getFirst().time().toLocalDate();
+    // The day of the note counts, not that of the computer.
+    LocalDateTime later = LocalDateTime.of(2024, 3, 20, 9, 5);
+    String text = one.files().get("target.org");
+    var operation = new NoteWriter(preferences, () -> ID, later).entry("Water the ferns", day);
+    var result = Harness.run(operation, Harness.file(preferences, text), -1, preferences, later);
+    assertEquals(
+        one.expectedFiles("org-defaults").get("target.org"),
+        assertInstanceOf(Harness.Result.Written.class, result).after().text());
+  }
+
+  /** Only the pattern makes a task, with a keyword that the file has. */
+  @Test
+  void onlyAnOpenTaskIsScheduled() {
+    assertEquals("* TODO x\n", added("* TODO {text}", "off", "x", ""));
+    assertEquals("* TODO x\n", added("* TODO {text}", "show", "x", ""));
+    assertEquals("* DONE x\n", added("* DONE {text}", "schedule", "x", ""));
+    assertEquals("* LATER x\n", added("* LATER {text}", "schedule", "x", ""));
+    assertEquals(
+        "#+TODO: LATER | GONE\n* LATER x\nSCHEDULED: <2024-02-09 Fri>\n",
+        added("* LATER {text}", "schedule", "x", "#+TODO: LATER | GONE\n"));
+  }
+
+  private static String added(String pattern, String tasks, String typed, String text) {
+    Preferences preferences =
+        orgami.engine.Files.preferences(
+            "ids.ensure = \"never\"\n[notes.daily]\nentry = \""
+                + pattern
+                + "\"\ntasks = \""
+                + tasks
+                + "\"\n");
+    var file = Harness.file(preferences, text);
+    var operation = writer(preferences).entry(typed, DAY, file.settings().keywords());
+    var result = Harness.run(operation, file, -1, preferences, NOW);
+    return assertInstanceOf(Harness.Result.Written.class, result).after().text();
   }
 
   /** The files of both programs may be there: the name of a new one wins, both are told. */

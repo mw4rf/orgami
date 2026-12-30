@@ -328,6 +328,7 @@ come first.
 | `notes.daily.also_named` | list of texts, `[]` | Other names that a file which is there may have. A new file never gets one |
 | `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to Today’s Note… makes. `{text}` is what you type; its level is that of its place |
 | `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
+| `notes.daily.tasks` | `"off"`, `"schedule"` or `"show"`, `"off"` | The day of an open task without a date in the note of a day: none, as in Emacs; the day of the note, for which it is scheduled when a command gives it its keyword; the day of the note, on which orgami lists it without writing anything |
 | `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
 | `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
 | `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |

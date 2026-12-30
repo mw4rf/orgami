@@ -17,10 +17,11 @@ import orgami.orgcore.text.Span;
  * @param habit the graph of a habit, seen from today, if the entry is listed as one. Such an item
  *     may be on today before its date, if the preferences ask for every habit
  * @param span the text that is the reason: a timestamp with its brackets, both dates of a range, a
- *     log record or an expression of the diary, with the rest of the line for {@link Kind#SEXP}
+ *     log record or an expression of the diary, with the rest of the line for {@link Kind#SEXP};
+ *     the headline for {@link Kind#NOTE}
  * @param text for {@link Kind#SEXP} only, what Emacs shows instead of the title, possibly empty
  * @param date the date written in the timestamp, which is not {@code day} for a reminder or a
- *     repeat; nothing for a range, a log record and a line of the diary
+ *     repeat; nothing for a range, a log record, a task of a note and a line of the diary
  * @param repeat whether {@code day} is a repeat of {@code date}
  * @param time the time of day, with its end if it has one; nothing for the whole day and for a
  *     reminder
@@ -68,6 +69,11 @@ public record AgendaItem(
     /** A day of a line {@code %%(…)}: an expression of the diary that is read, and a text. */
     SEXP,
     /**
+     * Emacs has no such line: an open task without planning date in the note of the day, with
+     * {@code notes.daily.tasks = "show"}.
+     */
+    NOTE,
+    /**
      * An expression {@code %%(…)} that is not read, of which only Emacs knows the days. It is
      * listed whatever the period, so that the entry is not missed.
      */
@@ -83,7 +89,14 @@ public record AgendaItem(
       case SEXP, DIARY -> true;
       case SCHEDULED, DEADLINE, TIMESTAMP ->
           entry.file().document().source().text().startsWith("<%%(", span.start());
-      case SCHEDULED_REMINDER, DEADLINE_WARNING, DEADLINE_OVERDUE, RANGE, CLOSED, CLOCK, STATE ->
+      case SCHEDULED_REMINDER,
+          DEADLINE_WARNING,
+          DEADLINE_OVERDUE,
+          RANGE,
+          CLOSED,
+          CLOCK,
+          STATE,
+          NOTE ->
           false;
     };
   }

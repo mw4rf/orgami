@@ -284,6 +284,7 @@ public final class ReminderPlanner {
               CLOCK,
               STATE,
               SEXP,
+              NOTE,
               DIARY ->
               Optional.empty();
         };

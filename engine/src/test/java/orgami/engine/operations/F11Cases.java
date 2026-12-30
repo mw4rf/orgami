@@ -308,6 +308,8 @@ final class F11Cases implements FeatureCases {
           "capture-datetree-odd-levels",
           "capture-datetree-preamble-only",
           "capture-top-level-blank-end",
+          "capture-then-schedule-adapt-indentation",
+          "capture-then-schedule-top-level",
           "capture-top-level-last",
           "capture-top-level-last-blank-always-spaced",
           "capture-top-level-last-spaced",

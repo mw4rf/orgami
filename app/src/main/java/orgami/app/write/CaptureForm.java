@@ -16,6 +16,7 @@ import orgami.app.model.TypedTitle;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.engine.index.FileOutline;
+import orgami.engine.notes.DayNotes;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.CaptureTemplates;
 import orgami.engine.operations.CaptureTemplates.Answers;
@@ -26,6 +27,7 @@ import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.preferences.CapturePreferences;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
 import orgami.engine.preferences.CapturePreferences.Template;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.text.SourceText;
@@ -185,7 +187,11 @@ public record CaptureForm(
                 under ? selected : Optional.empty(),
                 !under && !state.content().files().containsKey(file.get()),
                 new CaptureEntry(
-                    filled.target(), filled.position(), entry(filled.entry(), typed)))),
+                    filled.target(),
+                    filled.position(),
+                    under
+                        ? inNote(entry(filled.entry(), typed), keywords, state)
+                        : entry(filled.entry(), typed)))),
         missing);
   }
 
@@ -217,6 +223,34 @@ public record CaptureForm(
         typed.deadline().or(filled::deadline),
         properties,
         body);
+  }
+
+  /**
+   * Schedules a new task that goes under an entry of the note of a day for this day, if the
+   * preferences want it and it has no date.
+   */
+  private NewEntry inNote(NewEntry entry, TodoKeywords keywords, SessionState state) {
+    NotePreferences notes = state.preferences().notes();
+    if (notes.daily().tasks() != NotePreferences.DayTasks.SCHEDULE
+        || entry.keyword().filter(word -> !keywords.isDone(word)).isEmpty()
+        || entry.scheduled().isPresent()
+        || entry.deadline().isPresent()) {
+      return entry;
+    }
+    SelectedEntry above = selected.orElseThrow();
+    return DayNotes.of(notes, state.content().roots())
+        .dayUnder(above.file(), above.index())
+        .map(day ->
+            new NewEntry(
+                entry.keyword(),
+                entry.priority(),
+                entry.title(),
+                entry.tags(),
+                Optional.of(PlannedDate.byCommand(day)),
+                Optional.empty(),
+                entry.properties(),
+                entry.body()))
+        .orElse(entry);
   }
 
   /**

@@ -1,10 +1,14 @@
 package orgami.engine.preferences;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.IsoFields;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -95,14 +99,48 @@ public final class Placeholders {
     return String.format(Locale.ROOT, "%0" + length + "d", number);
   }
 
+  /**
+   * Returns the day for which {@link #fill} makes a name of a text that has the words for a day
+   * only; nothing if the text makes another name whatever the day, or the same one for several.
+   *
+   * @param name what the text may have become
+   */
+  public static Optional<LocalDate> dayOf(String text, String name) {
+    if (!in(text).toList().containsAll(OF_DAYS) || !pattern(text).matcher(name).matches()) {
+      return Optional.empty();
+    }
+    // Each word has as many digits as letters, so that its place is the same in every name.
+    Map<String, Integer> numbers = new HashMap<>();
+    String[] parts = parts(text);
+    int at = 0;
+    for (int i = 0; i < parts.length; i++) {
+      int end = at + parts[i].length();
+      if (i % 2 == 1) {
+        numbers.put(parts[i], Integer.parseInt(name.substring(at, end)));
+      }
+      at = end;
+    }
+    try {
+      LocalDate day = LocalDate.of(numbers.get("yyyy"), numbers.get("MM"), numbers.get("dd"));
+      // A word that is there twice may have two values.
+      return Optional.of(day).filter(it -> fill(text, word -> ofDay(word, it)).equals(name));
+    } catch (DateTimeException e) {
+      return Optional.empty();
+    }
+  }
+
   /** Returns a pattern for what {@link #fill} makes of a text, whatever the day. */
   public static Pattern pattern(String text) {
-    String[] parts = fill(text, word -> "\0" + word + "\0").split("\0", -1);
-    // Every second part is a word.
+    String[] parts = parts(text);
     return Pattern.compile(
         IntStream.range(0, parts.length)
             .mapToObj(
                 i -> i % 2 == 0 ? Pattern.quote(parts[i]) : "[0-9]{" + parts[i].length() + "}")
             .collect(Collectors.joining()));
+  }
+
+  /** Splits a text at its words in braces: every second part is a word. */
+  private static String[] parts(String text) {
+    return fill(text, word -> "\0" + word + "\0").split("\0", -1);
   }
 }

@@ -1,13 +1,17 @@
 package orgami.engine.editing.structure;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
+import orgami.engine.notes.DayNotes;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.Repetition;
+import orgami.engine.operations.SetDate;
 import orgami.engine.operations.SetState;
+import orgami.engine.operations.When;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.settings.KeywordSequence;
 import orgami.engine.settings.TodoKeywords;
@@ -15,10 +19,15 @@ import orgami.orgcore.edit.EditPlan;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
+import orgami.orgcore.tree.PlanningKeyword;
 
-/** Gives an entry its next state with the operation {@link SetState}, and follows the caret. */
+/**
+ * Gives an entry its next state with the operation {@link SetState}, and a date with {@link
+ * SetDate} if it is to have one, and follows the caret.
+ */
 final class KeywordCycle {
   private final Frame frame;
   private final Lines lines;
@@ -30,7 +39,8 @@ final class KeywordCycle {
     this.source = frame.document().source();
   }
 
-  KeywordResult result(boolean again, LocalDateTime now, NoteInput note, Repetition repetition) {
+  KeywordResult result(
+      boolean again, LocalDateTime now, NoteInput note, Repetition repetition, EntryDays days) {
     int entry = frame.entryOf(frame.caret());
     if (entry < 0) {
       return new KeywordResult.Answered(new EditResult.NothingToDo());
@@ -41,6 +51,14 @@ final class KeywordCycle {
       return new KeywordResult.Answered(new EditResult.NothingToDo());
     }
     Outcome outcome = frame.run(new SetState(next, note, repetition), entry, now);
+    if (current.isEmpty()
+        && next.filter(word -> !frame.editor().settings().keywords().isDone(word)).isPresent()
+        && !DayNotes.isPlanned(frame.entries().get(entry))) {
+      Optional<LocalDate> day = days.of(frame.document(), entry);
+      if (day.isPresent()) {
+        outcome = scheduled(outcome, entry, day.get(), now);
+      }
+    }
     return switch (outcome) {
       case Outcome.NeedsInput(Outcome.Question question) -> new KeywordResult.Asks(question);
       case Outcome.Planned(EditPlan plan) -> {
@@ -52,6 +70,28 @@ final class KeywordCycle {
       }
       case Outcome.NoChange _, Outcome.Refused _ ->
           new KeywordResult.Answered(frame.without(outcome));
+    };
+  }
+
+  /** Adds the scheduled date to a change of state, or refuses both. */
+  private Outcome scheduled(Outcome outcome, int entry, LocalDate day, LocalDateTime now) {
+    if (!(outcome instanceof Outcome.Planned(EditPlan state))) {
+      return outcome;
+    }
+    SetDate date =
+        new SetDate(
+            PlanningKeyword.SCHEDULED,
+            When.day(OrgDate.of(day)),
+            Optional.empty(),
+            Optional.empty(),
+            new NoteInput.Unasked());
+    return switch (frame.runAfter(state, date, entry, now)) {
+      case Outcome.Planned(EditPlan dated) ->
+          new Outcome.Planned(state.then(frame.document(), dated));
+      case Outcome.Refused(var reason, _) ->
+          new Outcome.Refused(reason, frame.entries().get(entry).span().start());
+      // Neither is possible for an entry that has no such date.
+      case Outcome.NoChange _, Outcome.NeedsInput _ -> outcome;
     };
   }
 

@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.engine.editing.structure.EditResult.Edits;
 import orgami.engine.editing.structure.EditResult.NothingToDo;
@@ -434,5 +437,55 @@ final class StructureCommandsTest {
     for (String description : new String[] {text.toString(), result.toString()}) {
       assertFalse(description.contains("Garden") || description.contains("Before"));
     }
+  }
+
+  /** What the oracle says of the others is in {@code edit-structure-todo-schedule-*}. */
+  @ParameterizedTest
+  @CsvSource({
+    "'* a|\nSCHEDULED: <2024-03-01 Fri>\n', '* TODO a|\nSCHEDULED: <2024-03-01 Fri>\n'",
+    "'* a|\nDEADLINE: <2024-03-01 Fri>\n', '* TODO a|\nDEADLINE: <2024-03-01 Fri>\n'",
+    "'* TODO a|\n', '* DONE a|\n'",
+    "'* DONE a|\n', '* a|\n'",
+    "'* a|\n', '* TODO a|\nSCHEDULED: <2024-02-20 Tue>\n'"
+  })
+  void onlyANewTaskWithoutDateIsScheduled(String input, String expected) {
+    MarkedText marked = MarkedText.of(input.replace("|", "<!>"));
+    EditorText text = text("", marked, "", Extent.FILE);
+    KeywordResult result =
+        StructureCommands.cycleKeyword(
+            text,
+            marked.selection(),
+            false,
+            NOW,
+            new NoteInput.Unasked(),
+            Repetition.CONTINUE,
+            (_, _) -> Optional.of(LocalDate.of(2024, 2, 20)));
+    EditResult.Edits edits =
+        assertInstanceOf(
+            EditResult.Edits.class,
+            assertInstanceOf(KeywordResult.Answered.class, result).result());
+    assertEquals(
+        expected.replace("|", "<!>"),
+        MarkedText.write(edits.apply(marked.text()), edits.selection()));
+  }
+
+  /** The place of the entry is that in the whole file, which has other text around the editor. */
+  @Test
+  void theDayIsAskedForTheEntryOfTheFile() {
+    MarkedText marked = MarkedText.of("** b<!>\n");
+    List<Integer> asked = new ArrayList<>();
+    StructureCommands.cycleKeyword(
+        text("* a\n", marked, "* c\n", Extent.SUBTREE),
+        marked.selection(),
+        false,
+        NOW,
+        new NoteInput.Unasked(),
+        Repetition.CONTINUE,
+        (file, entry) -> {
+          asked.add(entry);
+          asked.add(file.allEntries().size());
+          return Optional.empty();
+        });
+    assertEquals(List.of(1, 3), asked);
   }
 }

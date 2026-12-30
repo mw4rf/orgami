@@ -37,7 +37,25 @@ public final class StructureCommands {
       LocalDateTime now,
       NoteInput note,
       Repetition repetition) {
-    return new KeywordCycle(Frame.of(text, selection)).result(again, now, note, repetition);
+    return cycleKeyword(text, selection, again, now, note, repetition, EntryDays.NONE);
+  }
+
+  /**
+   * Does the same, and schedules an entry that had no keyword and becomes an open task, as {@code
+   * org-schedule} does when it is called next (oracle {@code edit-structure-todo-schedule-*}). An
+   * entry that is scheduled or has a deadline stays as it is.
+   *
+   * @param days the day for which it is scheduled, if there is one
+   */
+  public static KeywordResult cycleKeyword(
+      EditorText text,
+      Selection selection,
+      boolean again,
+      LocalDateTime now,
+      NoteInput note,
+      Repetition repetition,
+      EntryDays days) {
+    return new KeywordCycle(Frame.of(text, selection)).result(again, now, note, repetition, days);
   }
 
   /**

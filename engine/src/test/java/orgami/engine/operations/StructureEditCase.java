@@ -1,8 +1,10 @@
 package orgami.engine.operations;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import orgami.engine.operations.CaseForm.Symbol;
 import orgami.engine.operations.OperationCase.Step;
@@ -17,6 +19,7 @@ import orgami.engine.preferences.Preferences;
  * @param again whether the form says that the command before was the same
  * @param keys what is typed at the prompt; may be empty
  * @param fails whether Emacs ends in an error
+ * @param scheduled the date with which the form calls {@code org-schedule} after the command
  */
 public record StructureEditCase(
     String name,
@@ -28,7 +31,8 @@ public record StructureEditCase(
     String keys,
     LocalDateTime time,
     NoteInput note,
-    boolean fails) {
+    boolean fails,
+    Optional<LocalDate> scheduled) {
   private static final Set<String> COMMANDS =
       Set.of(
           "org-toggle-heading",
@@ -75,7 +79,19 @@ public record StructureEditCase(
         step.input().orElse(""),
         step.time(),
         step.note(),
-        one.fails());
+        one.fails(),
+        scheduled(step.arguments()));
+  }
+
+  /** Finds {@code (org-schedule nil "2024-02-29")}. */
+  private static Optional<LocalDate> scheduled(List<?> form) {
+    if (!form.isEmpty() && form.getFirst().equals(new Symbol("org-schedule"))) {
+      return Optional.of(LocalDate.parse((String) form.getLast()));
+    }
+    return form.stream()
+        .filter(List.class::isInstance)
+        .flatMap(item -> scheduled((List<?>) item).stream())
+        .findFirst();
   }
 
   private static void collect(List<?> form, List<String> words) {

@@ -163,7 +163,14 @@ final class EntryLines {
     if (!planning.isEmpty()) {
       List<String> items =
           planning.stream().map(item -> item.keyword() + ": " + item.timestamp()).toList();
-      lines.add(indented(String.join(" ", items), column));
+      boolean byCommand =
+          Stream.of(entry.scheduled(), entry.deadline())
+              .flatMap(Optional::stream)
+              .anyMatch(NewEntry.PlannedDate::byCommand);
+      lines.add(
+          indented(
+              String.join(" ", items),
+              byCommand && format.adaptIndentation() ? level + 1 : column));
     }
     List<Property> properties =
         entry.properties().stream()

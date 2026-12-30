@@ -1,0 +1,7 @@
+#+title: 2024-02-29
+* 08:00 Fed the hens
+* TODO 09:05 Water the ferns
+  SCHEDULED: <2024-02-29 Thu>
+:PROPERTIES:
+:ID:       11111111-1111-4111-8111-000000000001
+:END:

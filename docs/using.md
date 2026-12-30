@@ -187,6 +187,11 @@ day above the entries, unless `notes.daily.mode` is `"off"`.
 **Add…** above the list of a day, or above the calendar, does the same for that day. The note is made
 first if there is none.
 
+A task that you write in the note of a day without a date is on no day, as in Emacs. With
+`notes.daily.tasks = "schedule"`, the commands that make it a task also schedule it for the day of the
+note. With `"show"`, orgami lists it on that day as long as it is open and has no date, and writes
+nothing: Emacs does not list it.
+
 The week, the month and the year can have a note too: turn them on with `notes.weekly.mode`,
 `notes.monthly.mode` and `notes.yearly.mode`. **Open This Week's Note** and the two commands after it open
 them or make them, and so do the links under the note of a day. Weeks start on Monday and have their ISO

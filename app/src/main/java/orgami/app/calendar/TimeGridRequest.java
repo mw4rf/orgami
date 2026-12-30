@@ -184,6 +184,7 @@ public record TimeGridRequest(
           }
         }
         case RANGE -> addRange(rank, row, reason);
+        case NOTE -> addToLane(allDay, rank, row, reason);
         case DEADLINE, DEADLINE_OVERDUE -> addToLane(deadlines, rank, row, reason);
         case DEADLINE_WARNING, CLOCK, STATE, DIARY -> {}
       }

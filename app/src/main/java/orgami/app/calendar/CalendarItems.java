@@ -109,7 +109,7 @@ final class CalendarItems {
     return switch (reason.kind()) {
       // The preferences may list a habit on today before its date.
       case SCHEDULED -> reason.date().filter(date -> date.isAfter(reason.day().get())).isEmpty();
-      case DEADLINE, TIMESTAMP, RANGE, SEXP -> true;
+      case DEADLINE, TIMESTAMP, RANGE, SEXP, NOTE -> true;
       case SCHEDULED_REMINDER, DEADLINE_OVERDUE -> reason.due().isPresent();
       case CLOSED -> closed;
       case DEADLINE_WARNING, CLOCK, STATE, DIARY -> false;
@@ -124,6 +124,9 @@ final class CalendarItems {
     if (isClosed(reason)) {
       return Optional.of(messages.text("calendar.item.closed"));
     }
+    if (isOfNote(reason)) {
+      return Optional.of(messages.text("calendar.item.note"));
+    }
     return timeOfDay(reason).isPresent()
         ? Optional.empty()
         : Optional.of(messages.text("calendar.item.all-day"));
@@ -132,6 +135,11 @@ final class CalendarItems {
   /** Whether a line is there because the entry was closed on the day: a record, not a date. */
   static boolean isClosed(AgendaItem reason) {
     return reason.kind() == AgendaItem.Kind.CLOSED;
+  }
+
+  /** Whether a line is there because the task is in the note of the day: it has no date. */
+  static boolean isOfNote(AgendaItem reason) {
+    return reason.kind() == AgendaItem.Kind.NOTE;
   }
 
   /**

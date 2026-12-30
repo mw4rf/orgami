@@ -708,7 +708,8 @@ final class PreferencesDecoder {
             daily.text("datetree_file", day.datetreeFile(), TextRule.NOT_BLANK),
             daily.texts("also_named", day.alsoNamed(), TextRule.DAY_FILE),
             daily.text("entry", day.entry(), TextRule.NOTE_ENTRY),
-            daily.word("entry_under", day.entryUnder(), NotePreferences.EntryUnder.values())),
+            daily.word("entry_under", day.entryUnder(), NotePreferences.EntryUnder.values()),
+            daily.word("tasks", day.tasks(), NotePreferences.DayTasks.values())),
         periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE, TextRule.WEEK_LINE),
         periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE, TextRule.DAY_LINE),
         periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE, TextRule.DAY_LINE));

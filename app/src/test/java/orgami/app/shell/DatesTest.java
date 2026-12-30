@@ -1199,7 +1199,7 @@ class DatesTest {
       case SetDate(var _, When when, var repeater, var warning, var _) ->
           Stream.of(fields(when), fields(repeater.orElseThrow()), fields(warning.orElseThrow()))
               .flatMap(names -> names);
-      case PlannedDate(When when, var repeater, var delay) ->
+      case PlannedDate(When when, var repeater, var delay, _) ->
           Stream.of(fields(when), fields(repeater.orElseThrow()), fields(delay.orElseThrow()))
               .flatMap(names -> names);
       case RemoveDate(var _, var _) -> Stream.of("Remove Date");

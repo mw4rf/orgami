@@ -1293,6 +1293,11 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `capture-new-file-in-new-directory` | F21 | Emacs asks before it creates the directory of the new file. |
 | `capture-new-file-path` | F21 | An outline in a file that does not exist: refused, no file is created. |
 | `capture-new-file-datetree` | F21 | A date tree in a file that does not exist: the file starts with a blank line. |
+| `capture-then-schedule-top-level` | F11 | A captured task, then org-schedule: at the end of a file. |
+| `capture-then-schedule-adapt-indentation` | F11 | A captured task, then org-schedule: at the top level with format.adapt_indentation = true, which the command follows and the template does not. |
+| `capture-then-schedule-datetree` | F11 | A captured task, then org-schedule: under its day in a date tree. |
+| `capture-then-schedule-selected` | F11 | A captured task, then org-schedule: under the selected entry, with a text. |
+| `capture-then-schedule-selected-adapt-indentation` | F11 | A captured task, then org-schedule: under the selected entry with format.adapt_indentation = true. |
 | `edit-structure-demote` | M8-T08 | The headline alone goes down; the caret in the title. |
 | `edit-structure-demote-adapt-indentation` | M8-T08 | With adapted indentation the text moves with the headline; the caret in it. |
 | `edit-structure-demote-adapt-indentation-first-letter` | M8-T08 | The caret before the first letter of an indented line. |
@@ -1546,6 +1551,23 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `edit-structure-todo-type-again-last` | M8-T08 | In a set of types, again, from the last type. |
 | `edit-structure-todo-type-last` | M8-T08 | The last word of a set of types. |
 | `edit-structure-todo-type-two-done` | M8-T08 | In a set of types with two done states, from the first of them. |
+| `edit-structure-todo-schedule-title` | M10-T03 | A keyword, then a scheduled date: the caret in the title. |
+| `edit-structure-todo-schedule-headline-end` | M10-T03 | A keyword, then a scheduled date: the caret at the end of the headline. |
+| `edit-structure-todo-schedule-last-line` | M10-T03 | A keyword, then a scheduled date: a headline that ends the file. |
+| `edit-structure-todo-schedule-body-start` | M10-T03 | A keyword, then a scheduled date: the caret at the start of the text. |
+| `edit-structure-todo-schedule-body` | M10-T03 | A keyword, then a scheduled date: the caret in the text. |
+| `edit-structure-todo-schedule-child` | M10-T03 | A keyword, then a scheduled date: the caret in the text of a child entry. |
+| `edit-structure-todo-schedule-properties` | M10-T03 | A keyword, then a scheduled date: a property drawer, the caret at its start. |
+| `edit-structure-todo-schedule-properties-body` | M10-T03 | A keyword, then a scheduled date: a property drawer, the caret after it. |
+| `edit-structure-todo-schedule-properties-inside` | M10-T03 | A keyword, then a scheduled date: the caret in a property drawer. |
+| `edit-structure-todo-schedule-log` | M10-T03 | A keyword, then a scheduled date: a record of the change in a drawer. |
+| `edit-structure-todo-schedule-log-body-start` | M10-T03 | A keyword, then a scheduled date: a record of the change, the caret at the start of the text. |
+| `edit-structure-todo-schedule-log-body` | M10-T03 | A keyword, then a scheduled date: a record of the change without drawer, the caret in the text. |
+| `edit-structure-todo-schedule-closed` | M10-T03 | A keyword, then a scheduled date: a closing date alone, which goes. |
+| `edit-structure-todo-schedule-closed-body-start` | M10-T03 | A keyword, then a scheduled date: a closing date alone, the caret at the start of the text. |
+| `edit-structure-todo-schedule-adapt-indentation` | M10-T03 | A keyword, then a scheduled date: format.adapt_indentation = true. |
+| `edit-structure-todo-schedule-adapt-indentation-top-level` | M10-T03 | A keyword, then a scheduled date: format.adapt_indentation = true at the top level. |
+| `edit-structure-todo-schedule-parent-cookie` | M10-T03 | A keyword, then a scheduled date: the cookie of the parent. |
 | `edit-structure-toggle-blank` | M8-T08 | On a blank line nothing happens, whatever follows. |
 | `edit-structure-toggle-comment` | M8-T08 | On a comment nothing happens. |
 | `edit-structure-toggle-heading` | M8-T08 | A headline becomes text. |

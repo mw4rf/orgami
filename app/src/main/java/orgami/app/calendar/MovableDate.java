@@ -39,6 +39,8 @@ final class MovableDate {
     COMPUTED,
     /** It is there because the entry was closed, and not because of a date that one could plan. */
     LOG_RECORD,
+    /** It is there because it is in the note of the day, and has no date. */
+    OF_NOTE,
     /** Emacs removes {@code CLOSED} when it sets a date: a drag must not. */
     CLOSED,
     /** The range has no length that could be kept. */
@@ -80,6 +82,9 @@ final class MovableDate {
     }
     if (CalendarItems.isClosed(reason)) {
       return Optional.of(Obstacle.LOG_RECORD);
+    }
+    if (CalendarItems.isOfNote(reason)) {
+      return Optional.of(Obstacle.OF_NOTE);
     }
     for (String text : texts) {
       if (!(OrgTimestamp.parse(text).orElse(null) instanceof DateStamp stamp)

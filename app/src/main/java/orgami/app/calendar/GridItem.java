@@ -206,6 +206,11 @@ public final class GridItem {
     return reason != null && CalendarItems.isClosed(reason);
   }
 
+  /** Whether it is there because it is in the note of the day: it has no date. */
+  boolean isOfNote() {
+    return reason != null && CalendarItems.isOfNote(reason);
+  }
+
   /**
    * Returns the same item as it is drawn while it is moved, or beside its time, with another time.
    * Only a written date is moved, never a repeat or an event.

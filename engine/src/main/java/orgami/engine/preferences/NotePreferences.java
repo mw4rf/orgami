@@ -36,7 +36,8 @@ public record NotePreferences(
               "journal.org",
               List.of(),
               "* {HH}:{mm} {text}",
-              EntryUnder.FILE),
+              EntryUnder.FILE,
+              DayTasks.OFF),
           none("{xxxx}-W{ww}"),
           none("{yyyy}-{MM}"),
           none("{yyyy}"));
@@ -160,6 +161,27 @@ public record NotePreferences(
     }
   }
 
+  /** Whether a task without date that is in the note of a day belongs to this day. */
+  public enum DayTasks implements PreferenceWord {
+    /** No, as in Org. */
+    OFF("off"),
+    /** The commands that make it a task write {@code SCHEDULED} for the day. */
+    SCHEDULE("schedule"),
+    /** The agenda lists it on the day as long as it is open. Nothing is written. */
+    SHOW("show");
+
+    private final String word;
+
+    DayTasks(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
   /**
    * Section {@code notes.daily}.
    *
@@ -179,7 +201,8 @@ public record NotePreferences(
       String datetreeFile,
       List<String> alsoNamed,
       String entry,
-      EntryUnder entryUnder) {
+      EntryUnder entryUnder,
+      DayTasks tasks) {
     public Daily {
       template = List.copyOf(template);
       alsoNamed = List.copyOf(alsoNamed);

@@ -312,6 +312,7 @@ public final class ViewRows {
           case CLOSED -> "date.closed";
           case CLOCK -> "date.clock";
           case STATE -> "date.state";
+          case NOTE -> "date.note";
           // The planned dates are shown from the entry.
           case SCHEDULED, SCHEDULED_REMINDER, DEADLINE, DEADLINE_WARNING, DEADLINE_OVERDUE, DIARY ->
               null;
@@ -329,6 +330,15 @@ public final class ViewRows {
             time,
             DateMark.Tone.NORMAL,
             shown);
+    if (item.kind() == AgendaItem.Kind.NOTE && !shown.equals(item.day())) {
+      // Nothing else says to the eye that the entry has no date.
+      return Optional.of(
+          new DateMark(
+              mark.kind(),
+              mark.tone(),
+              messages.text("date.note.on", mark.text()),
+              mark.description()));
+    }
     boolean movable =
         !item.isComputed()
             && (item.kind() == AgendaItem.Kind.TIMESTAMP || item.kind() == AgendaItem.Kind.RANGE);

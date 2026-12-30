@@ -45,6 +45,7 @@ import orgami.engine.notes.NewNote;
 import orgami.engine.notes.Note;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
+import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.Operation;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
@@ -654,7 +655,7 @@ final class NotebookActions {
   private void addTo(Path file, String line, LocalDate day, Runnable failed) {
     submit(
         file,
-        writer(state()).entry(line, day),
+        entry(file, line, day),
         false,
         outcome -> {
           actions.tell(outcome);
@@ -675,6 +676,16 @@ final class NotebookActions {
             failed.run();
           }
         });
+  }
+
+  /** The keywords are those of the file; one that is new has those of the preferences. */
+  private CaptureEntry entry(Path file, String line, LocalDate day) {
+    NoteWriter writer = writer(state());
+    return state()
+        .content()
+        .outline(file)
+        .map(outline -> writer.entry(line, day, outline.file().settings().keywords()))
+        .orElseGet(() -> writer.entry(line, day));
   }
 
   // --- Links to notes --------------------------------------------------------

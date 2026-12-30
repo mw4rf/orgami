@@ -196,6 +196,7 @@ datetree_file = "days.txt"
 also_named = ["{MM}{dd}.org"]
 entry = "** {text}"
 entry_under = "first-heading"
+tasks = "show"
 
 [notes.weekly]
 mode = "file"

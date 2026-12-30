@@ -1,9 +1,11 @@
 package orgami.engine.operations;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import orgami.orgcore.timestamp.Delay;
+import orgami.orgcore.timestamp.OrgDate;
 import orgami.orgcore.timestamp.Repeater;
 import orgami.orgcore.tree.StructureDigest.Property;
 
@@ -52,12 +54,29 @@ public record NewEntry(
         "");
   }
 
-  /** A date of the planning line; its day name is added when it is written. */
-  public record PlannedDate(When when, Optional<Repeater> repeater, Optional<Delay> delay) {
+  /**
+   * A date of the planning line; its day name is added when it is written.
+   *
+   * @param byCommand whether the line is as {@code org-schedule} writes it once the entry is there,
+   *     and not as a template has it: with {@code format.adapt_indentation} the command indents the
+   *     line at the top level too (oracle {@code capture-then-schedule-adapt-indentation})
+   */
+  public record PlannedDate(
+      When when, Optional<Repeater> repeater, Optional<Delay> delay, boolean byCommand) {
     public PlannedDate {
       Objects.requireNonNull(when);
       Objects.requireNonNull(repeater);
       Objects.requireNonNull(delay);
+    }
+
+    /** Makes a date of a template. */
+    public PlannedDate(When when, Optional<Repeater> repeater, Optional<Delay> delay) {
+      this(when, repeater, delay, false);
+    }
+
+    /** Returns the date that the command writes for a day. */
+    public static PlannedDate byCommand(LocalDate day) {
+      return new PlannedDate(When.day(OrgDate.of(day)), Optional.empty(), Optional.empty(), true);
     }
 
     /** Returns a date without repeater and warning. */

@@ -46,8 +46,11 @@ import orgami.engine.ical.CalendarFile;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.notes.DayNoteAgenda;
+import orgami.engine.notes.DayNotes;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -61,6 +64,7 @@ import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.SyncRequest;
+import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.engine.write.EntryIdentifiers;
 import orgami.engine.write.OperationRequests;
@@ -119,6 +123,9 @@ public final class Session implements AutoCloseable {
     private Map<Path, Indexed> files = Map.of();
     private Optional<WorkspaceDiagnostics> diagnostics = Optional.empty();
     private Optional<WorkspaceAgenda> agenda = Optional.empty();
+
+    /** The same with the tasks of the notes of the days, if the preferences want them. */
+    private Optional<DayNoteAgenda> dayNotes = Optional.empty();
 
     /** What is wrong in the file of the preferences, which may have changed since. */
     private List<PreferenceProblem> preferenceProblems;
@@ -1347,13 +1354,26 @@ public final class Session implements AutoCloseable {
             .orElseGet(() -> WorkspaceDiagnostics.of(index, from.preferences));
     WorkspaceIndex listed = from.places.listed(snapshot.files(), index);
     List<FileOutline> listedFiles = from.places.inOrder(listed);
-    WorkspaceAgenda agenda =
+    WorkspaceAgenda dates =
         from.agenda
             .map(known -> known.update(listedFiles))
             .orElseGet(() -> WorkspaceAgenda.of(listedFiles, from.preferences.agenda()));
     from.files = files;
     from.diagnostics = Optional.of(diagnostics);
-    from.agenda = Optional.of(agenda);
+    from.agenda = Optional.of(dates);
+    AgendaSource agenda = dates;
+    if (from.preferences.notes().daily().tasks() == NotePreferences.DayTasks.SHOW) {
+      DayNoteAgenda withTasks =
+          from.dayNotes
+              .map(known -> known.update(dates, listedFiles))
+              .orElseGet(() ->
+                  DayNoteAgenda.of(
+                      dates,
+                      DayNotes.of(from.preferences.notes(), from.places.roots()),
+                      listedFiles));
+      from.dayNotes = Optional.of(withTasks);
+      agenda = withTasks;
+    }
     return new WorkspaceContent(
         from.places,
         WorkspaceContent.sorted(snapshot.files()),

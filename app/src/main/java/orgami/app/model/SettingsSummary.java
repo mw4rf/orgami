@@ -141,6 +141,7 @@ public final class SettingsSummary {
             count("roots", given.notes().roots()),
             flag("file_id", given.notes().fileId()),
             code("daily", given.notes().daily().mode()),
+            code("tasks", given.notes().daily().tasks()),
             code("weekly", given.notes().weekly().mode()),
             code("monthly", given.notes().monthly().mode()),
             code("yearly", given.notes().yearly().mode())),

@@ -156,6 +156,17 @@ final class Frame {
             now));
   }
 
+  /** Runs an operation on what a plan makes of the file. */
+  Outcome runAfter(EditPlan plan, Operation operation, int entry, LocalDateTime now) {
+    Document after = parse(plan.apply(document.source()).text().text());
+    return operation.plan(
+        new Situation(
+            new OrgFile(NAME, after, editor.settings()),
+            OptionalInt.of(entry),
+            editor.preferences(),
+            now));
+  }
+
   Outcome run(Operation operation, int entry) {
     return run(operation, entry, LocalDateTime.MIN);
   }
