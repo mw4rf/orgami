@@ -42,7 +42,7 @@ name of the file. orgami looks for it before each write.
 | Value | What orgami does if Emacs has unsaved changes |
 |---|---|
 | `"warn"` (default) | It writes, and tells you: "inbox.org was changed, with a remark" |
-| `"refuse"` | It does not write. The message has a button **Write anyway**, for this change only |
+| `"refuse"` | It does not write. The message has a button **Write Anyway**, for this change only |
 | `"ignore"` | It does not look |
 
 A lock left by an Emacs that is no longer running on this machine does not count. A lock from

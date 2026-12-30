@@ -52,7 +52,7 @@ it is now, and make the change again if you still want it.
 
 Close the message, or make the change again: the message goes when the entry is changed after all. At
 most three messages are shown; the others wait in **View > Show Notices**. If only your own setting
-stands in the way, such as `emacs.lock_files = "refuse"`, the message has a button **Write anyway**.
+stands in the way, such as `emacs.lock_files = "refuse"`, the message has a button **Write Anyway**.
 If you had typed a note for the change, the note is asked for again with its text.
 
 ## Several entries at once
