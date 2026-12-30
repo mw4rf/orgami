@@ -248,6 +248,21 @@ class PresenceActionsTest {
   }
 
   @Test
+  void whatIsHiddenInTheListsIsNotInTheMenu() {
+    files.write(
+        "a.org",
+        """
+        * TODO Waits
+        SCHEDULED: <2026-12-02>
+        ** TODO Goes on
+        SCHEDULED: <2026-12-02>
+        """);
+    open("[todo]\nenforce_dependencies = true\n[agenda]\ndim_blocked = \"hide\"");
+    awaitMenu("Goes on");
+    assertFalse(HeadlessFx.call(presence::texts).contains("Waits"));
+  }
+
+  @Test
   void aDayWithNothingSaysSo() {
     files.write("a.org", "* TODO Some day\n");
     open("");

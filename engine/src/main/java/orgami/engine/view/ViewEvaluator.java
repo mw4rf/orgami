@@ -33,6 +33,7 @@ import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
 import orgami.engine.report.Total;
+import orgami.engine.view.BlockedTasks.Look;
 import orgami.engine.view.ViewResult.Cell;
 import orgami.engine.view.ViewResult.Column;
 import orgami.engine.view.ViewResult.Group;
@@ -48,6 +49,7 @@ import orgami.engine.view.ViewResult.Row;
 public final class ViewEvaluator {
   private final Preferences preferences;
   private final Projects projects;
+  private final BlockedTasks blocked;
   private final AgendaPreferences agenda;
   private final List<TypedProperty> properties;
   private final AgendaSource source;
@@ -58,6 +60,7 @@ public final class ViewEvaluator {
   public ViewEvaluator(Preferences preferences, AgendaSource source) {
     this.preferences = preferences;
     this.projects = new Projects(preferences);
+    this.blocked = new BlockedTasks(preferences);
     this.agenda = preferences.agenda();
     this.properties = preferences.properties();
     this.source = source;
@@ -163,13 +166,13 @@ public final class ViewEvaluator {
         block.title(), columns, List.of(), Optional.empty(), Optional.empty(), problems);
   }
 
-  private static List<Row> entryRows(
+  private List<Row> entryRows(
       List<FileOutline> files, Predicate<EntryInfo> matcher, List<Column> columns) {
     List<Row> rows = new ArrayList<>();
     for (FileOutline file : files) {
       for (EntryInfo entry : file.entries()) {
         if (!entry.hidden() && matcher.test(entry)) {
-          rows.add(new Row(entry, Optional.empty(), cells(entry, columns)));
+          row(entry, Optional.empty(), columns).ifPresent(rows::add);
         }
       }
     }
@@ -184,8 +187,16 @@ public final class ViewEvaluator {
       List<Column> columns) {
     return source.items(files, days.first(), days.last(), today).stream()
         .filter(item -> matcher.test(item.entry()))
-        .map(item -> new Row(item.entry(), Optional.of(item), cells(item.entry(), columns)))
+        .flatMap(item -> row(item.entry(), Optional.of(item), columns).stream())
         .toList();
+  }
+
+  /** Returns nothing for a task that has to wait if the preferences leave those out. */
+  private Optional<Row> row(EntryInfo entry, Optional<AgendaItem> item, List<Column> columns) {
+    Look look = item.map(blocked::look).orElseGet(() -> blocked.look(entry));
+    return look == Look.HIDDEN
+        ? Optional.empty()
+        : Optional.of(new Row(entry, item, cells(entry, columns), look == Look.DIMMED));
   }
 
   /** Returns the days that a block with {@code agenda} is about. */

@@ -758,6 +758,19 @@ class StructureActionsTest {
     at.awaitFile(before);
   }
 
+  @Test
+  void theOrderOfTheEntriesBelowIsAddedAndRemoved() {
+    String before = text("ordered-add/input.org");
+    open(before);
+    openOutline();
+    selectInOutline("Walk");
+    at.run(CommandId.TOGGLE_ORDERED);
+    at.awaitFile(text("ordered-add/expected.org"));
+    awaitSelected("Walk");
+    at.run(CommandId.TOGGLE_ORDERED);
+    at.awaitFile(before);
+  }
+
   private EntryInfo entry(String title) {
     return at
         .session

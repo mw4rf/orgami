@@ -81,6 +81,8 @@ class QueryParserTest {
     assertEquals(new State(Status.ANY), parse("todo:any"));
     assertEquals(new Text("done"), parse("\"done\""));
     assertEquals(Query.Condition.PROJECT, parse("project"));
+    assertEquals(Query.Condition.BLOCKED, parse("blocked"));
+    assertEquals("\"blocked\"", new Text("blocked").print());
     assertEquals(new Text("stuck"), parse("\"stuck\""));
     assertEquals("\"stuck\"", new Text("stuck").print());
     assertEquals(new Text("projects"), parse("projects"));

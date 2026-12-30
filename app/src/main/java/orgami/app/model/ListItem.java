@@ -76,6 +76,7 @@ public sealed interface ListItem {
    * @param dates one of each kind at most
    * @param cells one for each column of the block
    * @param branch its place in the hierarchy, if the list shows one
+   * @param blocked whether it is pale: the task has to wait for another, or for a box
    */
   record EntryRow(
       EntryInfo entry,
@@ -87,7 +88,8 @@ public sealed interface ListItem {
       Optional<String> category,
       List<DateMark> dates,
       List<CellText> cells,
-      Optional<Branch> branch)
+      Optional<Branch> branch,
+      boolean blocked)
       implements ListItem {
     public EntryRow {
       title = List.copyOf(title);
@@ -106,7 +108,8 @@ public sealed interface ListItem {
           && category.equals(other.category)
           && dates.equals(other.dates)
           && cells.equals(other.cells)
-          && branch.equals(other.branch);
+          && branch.equals(other.branch)
+          && blocked == other.blocked;
     }
 
     /** Returns the same row at another place of the hierarchy, or folded otherwise. */
@@ -121,7 +124,8 @@ public sealed interface ListItem {
           category,
           dates,
           cells,
-          Optional.of(place));
+          Optional.of(place),
+          blocked);
     }
 
     public boolean done() {

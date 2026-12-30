@@ -61,6 +61,7 @@ import orgami.engine.operations.SetTitle;
 import orgami.engine.operations.SetWarning;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.engine.operations.ToggleCheckbox;
+import orgami.engine.operations.ToggleOrdered;
 import orgami.engine.operations.UpdateCookies;
 import orgami.engine.preferences.CapturePreferences;
 import orgami.engine.preferences.CapturePreferences.Template;
@@ -220,6 +221,7 @@ final class OperationTable {
               OperationTable::archive),
           one("archive-to-sibling", "ENTRY", (a, c) -> onEntry(a, c, new ArchiveToSibling())),
           one("toggle-archive-tag", "ENTRY", (a, c) -> onEntry(a, c, new ToggleArchiveTag())),
+          one("toggle-ordered", "ENTRY", (a, c) -> onEntry(a, c, new ToggleOrdered())),
           one("add-note", "ENTRY " + NOTE, (a, c) -> onEntry(a, c, new AddNote(a.note()))),
           one(
               "clock-in",

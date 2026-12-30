@@ -186,6 +186,8 @@ class ApplyOracleTest {
             both("archive-existing-file", "archive-remove", "@Walk"),
             both("archive-location-heading-same-file-created", "archive-in-file", "@Walk"),
             both("archive-sibling-created", "archive-to-sibling", "@Walk"),
+            both("ordered-add", "toggle-ordered", "@Walk"),
+            both("ordered-remove", "toggle-ordered", "@Walk"),
             both("archive-tag-add", "toggle-archive-tag", "@Walk"),
             both("note-before-other-drawer", "add-note", "@Walk", "--note", "Rain is forecast."),
             both("clock-in-bare", "clock-in", "@Walk"),

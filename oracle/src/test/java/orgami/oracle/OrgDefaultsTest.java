@@ -54,10 +54,7 @@ class OrgDefaultsTest {
           "org-agenda-files",
               "nil means no agenda; without areas, orgami takes every file of the workspace",
           "org-id-method", "no preference: identifiers are always UUIDs",
-          "org-agenda-custom-commands", "the built-in views come with M2-T09",
-          "org-enforce-todo-dependencies", "comes with M10-T19",
-          "org-enforce-todo-checkbox-dependencies", "comes with M10-T19",
-          "org-agenda-dim-blocked-tasks", "comes with M10-T19");
+          "org-agenda-custom-commands", "the built-in views come with M2-T09");
 
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {
@@ -149,6 +146,12 @@ class OrgDefaultsTest {
     org.put("org-agenda-start-on-weekday", (long) agenda.weekStart().getValue());
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
     org.put("calendar-date-style", new Symbol(agenda.diaryDateStyle().word()));
+
+    org.put("org-enforce-todo-dependencies", preferences.todo().enforceDependencies());
+    org.put(
+        "org-enforce-todo-checkbox-dependencies", preferences.todo().enforceCheckboxDependencies());
+    assertEquals(AgendaPreferences.DimBlocked.DIM, agenda.dimBlocked());
+    org.put("org-agenda-dim-blocked-tasks", true);
 
     ProjectPreferences projects = preferences.projects();
     // The same projects in the two query languages (cases/tasks/projects.org.stuck).

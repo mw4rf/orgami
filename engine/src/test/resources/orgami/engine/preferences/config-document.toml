@@ -18,6 +18,10 @@ name = "Notes"
 paths = ["notes/**"]
 agenda = false
 
+[todo]
+enforce_dependencies = false        # org-enforce-todo-dependencies
+enforce_checkbox_dependencies = false # org-enforce-todo-checkbox-dependencies
+
 [[todo.sequence]]                   # built-in default
 type = "sequence"
 active = ["TODO"]
@@ -96,6 +100,7 @@ skip_deadline_if_done = false       # org-agenda-skip-deadline-if-done
 skip_timestamp_if_done = false      # org-agenda-skip-timestamp-if-done
 color_by = "category"               # colour in the calendar: "category", "keyword" or "tag"
 week_start = "monday"               # org-agenda-start-on-weekday
+dim_blocked = true                  # org-agenda-dim-blocked-tasks: true, false or "hide"
 default_span = "week"               # org-agenda-span
 day_start_hour = 7
 day_end_hour = 20

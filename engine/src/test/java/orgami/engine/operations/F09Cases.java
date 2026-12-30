@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** F09: {@link SetProperty} and {@link DeleteProperty}. */
+/** F09: {@link SetProperty}, {@link DeleteProperty} and {@link ToggleOrdered}. */
 final class F09Cases implements FeatureCases {
   private static final String[] KEYS = {
     "A",
@@ -43,7 +43,9 @@ final class F09Cases implements FeatureCases {
         "org-set-property",
         (step, _, entry) -> new SetProperty(holder(entry), step.text(0), step.text(1)),
         "org-delete-property",
-        (step, _, entry) -> new DeleteProperty(holder(entry), step.text(0)));
+        (step, _, entry) -> new DeleteProperty(holder(entry), step.text(0)),
+        "org-toggle-ordered-property",
+        (_, _, _) -> new ToggleOrdered());
   }
 
   @Override
@@ -53,7 +55,8 @@ final class F09Cases implements FeatureCases {
         (random, _, _) ->
             new SetProperty(
                 PropertyHolder.FILE, F08Cases.any(random, KEYS), F08Cases.any(random, VALUES)),
-        (random, _, _) -> new DeleteProperty(PropertyHolder.ENTRY, F08Cases.any(random, KEYS)));
+        (random, _, _) -> new DeleteProperty(PropertyHolder.ENTRY, F08Cases.any(random, KEYS)),
+        (_, _, _) -> new ToggleOrdered());
   }
 
   static SetProperty anyOfAnEntry(Random random) {

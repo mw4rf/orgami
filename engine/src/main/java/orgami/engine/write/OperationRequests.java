@@ -33,6 +33,7 @@ import orgami.engine.operations.SetWarning;
 import orgami.engine.operations.Situation;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.engine.operations.ToggleCheckbox;
+import orgami.engine.operations.ToggleOrdered;
 import orgami.engine.operations.WithIdentifiers;
 import orgami.engine.preferences.IdPreferences;
 import orgami.engine.preferences.Preferences;
@@ -325,6 +326,7 @@ public final class OperationRequests {
           MoveTimestamp _,
           AddNote _,
           ToggleArchiveTag _,
+          ToggleOrdered _,
           ClockIn _,
           ClockOut _,
           ClockCancel _ ->

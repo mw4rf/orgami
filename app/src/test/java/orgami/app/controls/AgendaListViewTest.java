@@ -2,12 +2,15 @@ package orgami.app.controls;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
@@ -30,6 +33,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Paint;
 import javafx.scene.robot.Robot;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,8 +54,10 @@ import orgami.app.theme.Theme;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
+import orgami.engine.view.ViewEvaluator;
 
 @ExtendWith(HeadlessFx.class)
 class AgendaListViewTest {
@@ -470,6 +476,40 @@ class AgendaListViewTest {
     HeadlessFx.run(() -> bar().setValue(Math.floor(bar().getMax() / 2)));
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("list-middle", scene);
+  }
+
+  /** As pale as one that is done, whose keyword and mark are others. */
+  @Test
+  void aTaskThatHasToWaitIsPale() {
+    Preferences waiting =
+        new PreferencesReader().read("todo.enforce_dependencies = true").preferences();
+    String text = "* TODO Paint the fence\n** TODO Buy the paint\n** DONE Choose the colour\n";
+    show(
+        new ViewRows(waiting, messages, SampleAgenda.TODAY)
+            .of(
+                new ViewEvaluator(waiting, (files, first, last, today) -> List.of())
+                    .evaluate(
+                        SampleAgenda.view("todo:any", NamedGroup.NONE),
+                        List.of(SampleAgenda.outline(waiting, text)),
+                        SampleAgenda.TODAY)),
+        WIDTH,
+        300);
+    Map<String, Paint> colours = new HashMap<>();
+    HeadlessFx.run(() ->
+        view.lookupAll(".entry-row").stream()
+            .map(EntryRowNode.class::cast)
+            .filter(Node::isVisible)
+            .forEach(row -> {
+              boolean waits = row.getAccessibleText().contains(messages.text("row.blocked"));
+              Label title = (Label) row.lookup(".inline-title > .label");
+              colours.put(waits + " " + title.getText(), title.getTextFill());
+            }));
+    assertEquals(
+        Set.of("true Paint the fence", "false Buy the paint", "false Choose the colour"),
+        colours.keySet());
+    assertEquals(colours.get("false Choose the colour"), colours.get("true Paint the fence"));
+    assertNotEquals(colours.get("true Paint the fence"), colours.get("false Buy the paint"));
+    Snapshots.save("list-blocked", scene);
   }
 
   @Test

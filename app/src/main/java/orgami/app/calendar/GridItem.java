@@ -171,6 +171,11 @@ public final class GridItem {
     return reason != null && CalendarItems.isRepeat(reason);
   }
 
+  /** Whether it is pale: the task has to wait for another, or for a box. */
+  boolean isBlocked() {
+    return row != null && row.blocked();
+  }
+
   boolean isDeadline() {
     return reason != null && CalendarItems.isDeadline(reason);
   }
@@ -196,6 +201,7 @@ public final class GridItem {
         || title.equals(other.title)
             && (event == null) == (other.event == null)
             && keyword().equals(other.keyword())
+            && isBlocked() == other.isBlocked()
             && tint.equals(other.tint)
             && time.equals(other.time)
             && description.equals(other.description);

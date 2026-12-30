@@ -33,6 +33,7 @@ import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
 import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 import orgami.engine.query.GroupKey;
@@ -412,6 +413,26 @@ class ViewRowsTest {
 
   private AgendaList show(String view) {
     return rows.of(SampleAgenda.evaluate(SampleAgenda.view(view), SampleAgenda.demo()));
+  }
+
+  @Test
+  void aTaskThatHasToWaitIsMarked() {
+    Preferences waiting =
+        new PreferencesReader().read("todo.enforce_dependencies = true").preferences();
+    AgendaList list =
+        new ViewRows(waiting, messages, SampleAgenda.TODAY)
+            .of(
+                new ViewEvaluator(waiting, (files, first, last, today) -> List.of())
+                    .evaluate(
+                        SampleAgenda.view("todo:any", NamedGroup.NONE),
+                        List.of(SampleAgenda.outline(waiting, "* TODO a\n** TODO b\n")),
+                        SampleAgenda.TODAY));
+    assertEquals(
+        List.of(true, false),
+        list.items().stream().map(item -> ((EntryRow) item).blocked()).toList());
+    assertEquals(
+        List.of(false, false),
+        entries("* TODO a\n** TODO b\n").stream().map(EntryRow::blocked).toList());
   }
 
   private List<EntryRow> entries(String text) {

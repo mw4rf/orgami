@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.operations.Dependencies;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
@@ -36,19 +37,26 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         preferences.properties(),
         today,
         preferences.agenda().weekStart(),
-        new Projects(preferences));
+        new Projects(preferences),
+        new Dependencies(preferences.todo()));
   }
 
   /**
    * Makes a query ready where the preferences do not matter otherwise: a project is what Org calls
-   * one without them.
+   * one without them, and no entry waits for another.
    *
    * @param properties those that the preferences declare
    * @param weekStart the first day of {@code this-week}
    */
   public QueryMatcher(
       Query query, List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart) {
-    this(query, properties, today, weekStart, new Projects(Preferences.DEFAULTS));
+    this(
+        query,
+        properties,
+        today,
+        weekStart,
+        new Projects(Preferences.DEFAULTS),
+        new Dependencies(Preferences.DEFAULTS.todo()));
   }
 
   private QueryMatcher(
@@ -56,8 +64,10 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       List<TypedProperty> properties,
       LocalDate today,
       DayOfWeek weekStart,
-      Projects projects) {
-    this.condition = new Compiler(properties, today, weekStart, projects).compile(query);
+      Projects projects,
+      Dependencies dependencies) {
+    this.condition =
+        new Compiler(properties, today, weekStart, projects, dependencies).compile(query);
   }
 
   @Override
@@ -66,7 +76,11 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
   }
 
   private record Compiler(
-      List<TypedProperty> properties, LocalDate today, DayOfWeek weekStart, Projects projects) {
+      List<TypedProperty> properties,
+      LocalDate today,
+      DayOfWeek weekStart,
+      Projects projects,
+      Dependencies dependencies) {
     private Predicate<EntryInfo> compile(Query query) {
       return switch (query) {
         case Query.And(List<Query> parts) -> {
@@ -96,6 +110,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         case Query.Condition condition ->
             switch (condition) {
               case PROJECT -> project();
+              case BLOCKED -> entry -> dependencies.ofTask(entry).isPresent();
               case STUCK -> project().and(projects.withoutNextAction());
             };
         case Query.Keyword(String word) ->

@@ -72,6 +72,35 @@ class TimelineRequestTest {
   }
 
   @Test
+  void aTaskThatHasToWaitIsPaleOrLeftOut() {
+    String text =
+        "* TODO Waits\nSCHEDULED: "
+            + stamp(MONDAY, "")
+            + "\n** TODO Goes on\nSCHEDULED: "
+            + stamp(MONDAY, "")
+            + "\n";
+    assertEquals(List.of("Waits: true", "Goes on: false"), looks(text, "true"));
+    assertEquals(List.of("Waits: false", "Goes on: false"), looks(text, "false"));
+    assertEquals(List.of("Goes on: false"), looks(text, "\"hide\""));
+  }
+
+  private static List<String> looks(String text, String dimBlocked) {
+    Preferences with =
+        new PreferencesReader()
+            .read("todo.enforce_dependencies = true\nagenda.dim_blocked = " + dimBlocked)
+            .preferences();
+    return model(
+            SampleAgenda.outline(with, text), with, WEEK, MONDAY, Filter.NONE, Language.ENGLISH)
+        .days()
+        .getFirst()
+        .items()
+        .stream()
+        .peek(item -> assertEquals(item.isBlocked(), item.description().contains("has to wait")))
+        .map(item -> item.entry().orElseThrow().plainTitle() + ": " + item.isBlocked())
+        .toList();
+  }
+
+  @Test
   void aMonthHasTheSameItemsInBothViews() {
     LocalDate today = LocalDate.of(2026, 3, 11);
     FileOutline file = SampleAgenda.outline(Preferences.DEFAULTS, SampleMonth.REPEATERS);

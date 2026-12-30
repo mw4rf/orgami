@@ -28,6 +28,9 @@ import orgami.orgcore.tree.Trees;
  * the {@code CLOSED} item, the record of the change, the place of the tags, and the statistics
  * cookies above the entry (F17). A state that is done stops the clock of the entry (F16).
  *
+ * <p>If the preferences ask for it, an entry that has to wait for others or for its checkboxes is
+ * not completed ({@link Dependencies}); the refusal gives the place of the first of them.
+ *
  * <p>A task that repeats and is completed goes on instead (F02), as {@code org-auto-repeat-maybe}
  * makes it: its dates move, it gets the state that follows, {@code LAST_REPEAT} and a record.
  *
@@ -73,6 +76,11 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
     PlanBuilder plan = new PlanBuilder(document);
     if (state.isPresent() && !keywords.contains(state.get())) {
       plan.refuse(Refusal.UNKNOWN_STATE, entry.entry().span().start());
+    }
+    if (completes) {
+      new Dependencies(situation.preferences().todo())
+          .of(entry)
+          .ifPresent(first -> plan.refuse(first.cause().refusal(), first.offset()));
     }
     Stamps stamps = new Stamps(situation.preferences().format());
     Repeaters repeaters = new Repeaters(plan, target, entry);

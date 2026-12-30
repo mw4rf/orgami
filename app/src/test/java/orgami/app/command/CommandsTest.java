@@ -65,6 +65,7 @@ class CommandsTest {
           CommandId.REFILE,
           CommandId.ARCHIVE,
           CommandId.TOGGLE_ARCHIVE_TAG,
+          CommandId.TOGGLE_ORDERED,
           CommandId.MOVE_UP,
           CommandId.MOVE_DOWN,
           CommandId.PROMOTE,

@@ -17,6 +17,7 @@ import orgami.app.theme.Tint;
  */
 final class EntryChip extends Region {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+  private static final PseudoClass BLOCKED = PseudoClass.getPseudoClass("blocked");
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
   private static final PseudoClass DEADLINE = PseudoClass.getPseudoClass("deadline");
   private static final PseudoClass BEFORE = PseudoClass.getPseudoClass("continues-before");
@@ -133,6 +134,7 @@ final class EntryChip extends Region {
     after = continuesAfter;
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
     pseudoClassStateChanged(DONE, value.keyword().filter(KeywordMark::done).isPresent());
+    pseudoClassStateChanged(BLOCKED, value.isBlocked());
     pseudoClassStateChanged(SYSTEM_EVENT, value.event().isPresent());
     pseudoClassStateChanged(REPEAT, value.isRepeat());
     pseudoClassStateChanged(CLOSED, value.isClosed());

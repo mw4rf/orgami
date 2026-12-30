@@ -20,6 +20,8 @@ import orgami.orgcore.diary.DateOrder;
  * @param logMode the records listed with the dates, as {@code org-agenda-log-mode-items} when log
  *     mode is on; none when it is off, as Org starts
  * @param colorBy what gives an entry its colour in the calendar
+ * @param dimBlocked what lists and the calendar do with tasks that have to wait, if {@link
+ *     TodoPreferences} makes some wait
  * @param diaryDateStyle as {@code calendar-date-style}
  * @param holidays shown on their days; orgami knows none of its own (DEC-026)
  */
@@ -35,6 +37,7 @@ public record AgendaPreferences(
     int defaultEventMinutes,
     Set<LogRecordKind> logMode,
     ColorBy colorBy,
+    DimBlocked dimBlocked,
     DiaryDateStyle diaryDateStyle,
     List<Holiday> holidays) {
   public static final AgendaPreferences DEFAULTS =
@@ -50,6 +53,7 @@ public record AgendaPreferences(
           60,
           Set.of(),
           ColorBy.CATEGORY,
+          DimBlocked.DIM,
           DiaryDateStyle.AMERICAN,
           List.of());
 
@@ -72,6 +76,7 @@ public record AgendaPreferences(
         defaultEventMinutes,
         kinds,
         colorBy,
+        dimBlocked,
         diaryDateStyle,
         holidays);
   }
@@ -92,6 +97,19 @@ public record AgendaPreferences(
     public String word() {
       return word;
     }
+  }
+
+  /** What happens to tasks that have to wait, as {@code org-agenda-dim-blocked-tasks}. */
+  public enum DimBlocked {
+    /** They look like the others: {@code false}. */
+    NO,
+    /** They are pale: {@code true}. */
+    DIM,
+    /** Those that wait for another entry are left out, the others are pale: {@code "hide"}. */
+    HIDE;
+
+    /** The word of the preferences for {@link #HIDE}. */
+    public static final String HIDE_WORD = "hide";
   }
 
   /** The order of day, month and year in the {@code diary-} expressions. */

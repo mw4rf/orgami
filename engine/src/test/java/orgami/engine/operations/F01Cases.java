@@ -73,6 +73,10 @@ final class F01Cases implements FeatureCases {
                 :LOGBOOK:
                 - old
                 """)),
+        // Emacs writes nothing either.
+        entry("todo-blocked-by-child", Deviation.refuses(Refusal.BLOCKED_BY_CHILD)),
+        entry("todo-blocked-by-earlier", Deviation.refuses(Refusal.BLOCKED_BY_EARLIER)),
+        entry("todo-blocked-by-checkbox", Deviation.refuses(Refusal.BLOCKED_BY_CHECKBOX)),
         entry("todo-done-lower-case-planning", Deviation.refuses(Refusal.UNUSUAL_PLANNING_LINE)),
         entry("todo-hostile-planning-text-reopen", Deviation.refuses(Refusal.PLANNING_TEXT_LOST)));
   }

@@ -586,6 +586,19 @@ class SeveralActionsTest {
     await("a.org", a);
   }
 
+  @Test
+  void thoseThatHaveToWaitAreToldAndTheOthersAreDone() {
+    String a = "* TODO A1\n** TODO A2\n* TODO A3\n";
+    open("todo.enforce_dependencies = true", a);
+    select("A1", "A3");
+    HeadlessFx.run(at.window.commands().get(CommandId.MARK_DONE)::run);
+    awaitSheet("1 of 2 entries cannot be changed");
+    assertTrue(at.says("A1: " + messages.text("operation.blocked-by-child")));
+    assertEquals(a, read("a.org"));
+    at.press(at.button("Change the Other One"));
+    await("a.org", "* TODO A1\n** TODO A2\n* DONE A3\n");
+  }
+
   /** The refusal comes after the user was asked, when a note was typed for all of them. */
   @Test
   void aRefusalAtTheWriteIsToldForItsEntriesAndCanBeTriedAgain() {

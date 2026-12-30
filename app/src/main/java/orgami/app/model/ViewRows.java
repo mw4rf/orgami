@@ -124,7 +124,7 @@ public final class ViewRows {
                     added)));
   }
 
-  /** Returns the row of an entry in the hierarchy of its file. */
+  /** Returns the row of an entry in the hierarchy of its file, where Org makes none pale. */
   EntryRow outlined(EntryInfo entry, Branch branch) {
     return row(
         entry,
@@ -132,7 +132,8 @@ public final class ViewRows {
         dates(entry, Optional.empty(), Optional.empty()),
         List.of(),
         Optional.of(branch),
-        Optional.empty());
+        Optional.empty(),
+        false);
   }
 
   // --- Rows ------------------------------------------------------------------
@@ -157,7 +158,8 @@ public final class ViewRows {
             group instanceof GroupKey.Day(LocalDate day) ? Optional.of(day) : Optional.empty()),
         cells,
         Optional.empty(),
-        row.item().flatMap(AgendaItem::text));
+        row.item().flatMap(AgendaItem::text),
+        row.blocked());
   }
 
   /**
@@ -169,7 +171,8 @@ public final class ViewRows {
       List<DateMark> dates,
       List<CellText> cells,
       Optional<Branch> branch,
-      Optional<String> text) {
+      Optional<String> text,
+      boolean blocked) {
     List<TitleRun> title =
         text.map(TitleRuns::of)
             .filter(runs -> !runs.isEmpty())
@@ -188,7 +191,8 @@ public final class ViewRows {
         category,
         dates,
         cells,
-        branch);
+        branch,
+        blocked);
   }
 
   TagMark tag(String name) {

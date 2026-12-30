@@ -15,7 +15,8 @@ import orgami.engine.query.QueryError.Kind;
  * <pre>
  * query      = and { "or" and }
  * and        = part { [ "and" ] part }
- * part       = "not" part | "(" query ")" | "done" | "project" | "stuck" | filter | text
+ * part       = "not" part | "(" query ")" | "done" | "project" | "stuck" | "blocked"
+ *            | filter | text
  * filter     = "todo:" ( "any" | "none" | "active" | "done" | value )
  *            | "tag:" value | "cat:" value | "file:" value
  *            | "prio:" [ "=" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ] priority
@@ -192,7 +193,7 @@ public final class QueryParser {
       }
       Optional<Query.Condition> condition =
           Stream.of(Query.Condition.values()).filter(one -> one.word().equals(word)).findFirst();
-      if (ofProjects && condition.isPresent()) {
+      if (ofProjects && condition.filter(Projects::isAskedBy).isPresent()) {
         throw new Failure(Kind.PROJECT_IN_ITSELF, start, at);
       }
       return condition.<Query>map(one -> one).orElseGet(() -> new Query.Text(word));

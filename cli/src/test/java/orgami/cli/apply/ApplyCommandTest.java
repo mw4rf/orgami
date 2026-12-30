@@ -285,6 +285,27 @@ class ApplyCommandTest {
   }
 
   @Test
+  void aTaskThatHasToWaitIsRefused() throws IOException {
+    String text = "* TODO Plan\n** TODO One\n- [ ] box\n";
+    files.write("a.org", text);
+    Path preferences = files.data.resolveSibling("waiting.toml");
+    Files.writeString(
+        preferences,
+        "todo.enforce_dependencies = true\ntodo.enforce_checkbox_dependencies = true\n");
+    for (List<String> each :
+        List.of(
+            List.of("a.org:1", "BLOCKED_BY_CHILD"), List.of("a.org:2", "BLOCKED_BY_CHECKBOX"))) {
+      String[] change = {
+        "set-state", each.getFirst(), "--state", "DONE", "--preferences", preferences.toString()
+      };
+      files.assertDryRun(1, change);
+      assertTrue(files.out.contains("  outcome  refused " + each.getLast() + " at "), files.out);
+      assertEquals(1, files.runAndWrite(change));
+      assertEquals(text, files.read("a.org"));
+    }
+  }
+
+  @Test
   void nothingToChangeIsNoError() throws IOException {
     files.write("a.org", SMALL);
     files.assertDryRun(0, "set-title", "a.org:3", "--title", "Quorvex");

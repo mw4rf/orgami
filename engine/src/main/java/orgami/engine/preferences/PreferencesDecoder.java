@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
+import orgami.engine.preferences.AgendaPreferences.DimBlocked;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
 import orgami.engine.preferences.CapturePreferences.Position;
@@ -179,7 +180,11 @@ final class PreferencesDecoder {
       }
       warnReusedKey(table, "key", keyword.key(), word, selectionKeys);
     }
-    return new TodoPreferences(sequences, keywords);
+    return new TodoPreferences(
+        sequences,
+        keywords,
+        in.flag("enforce_dependencies", false),
+        in.flag("enforce_checkbox_dependencies", false));
   }
 
   private static Set<String> words(List<Sequence> sequences) {
@@ -405,6 +410,7 @@ final class PreferencesDecoder {
             in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440),
             Set.copyOf(in.words("log_mode", LogRecordKind.values())),
             in.word("color_by", defaults.colorBy(), AgendaPreferences.ColorBy.values()),
+            dimBlocked(in),
             in.word(
                 "diary_date_style",
                 defaults.diaryDateStyle(),
@@ -416,6 +422,18 @@ final class PreferencesDecoder {
           Phrase.of(Kind.DAY_ENDS_TOO_EARLY, read.dayEndHour(), read.dayStartHour()));
     }
     return read;
+  }
+
+  private static DimBlocked dimBlocked(TableReader in) {
+    String key = "dim_blocked";
+    if (!in.has(key) || in.isFlag(key)) {
+      return in.flag(key, true) ? DimBlocked.DIM : DimBlocked.NO;
+    }
+    TextRule rule =
+        new TextRule(
+            Phrase.of(Kind.TRUE_FALSE_OR, '"' + DimBlocked.HIDE_WORD + '"'),
+            DimBlocked.HIDE_WORD::equals);
+    return in.text(key, rule).map(_ -> DimBlocked.HIDE).orElse(DimBlocked.DIM);
   }
 
   /** The value given for a key with an error is never used: an error sets the file aside. */

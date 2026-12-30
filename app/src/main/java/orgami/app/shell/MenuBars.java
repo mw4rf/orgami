@@ -63,7 +63,8 @@ final class MenuBars {
                     CommandId.SET_STATE,
                     CommandId.SET_PRIORITY,
                     CommandId.TAGS,
-                    CommandId.SET_PROPERTY),
+                    CommandId.SET_PROPERTY,
+                    CommandId.TOGGLE_ORDERED),
                 List.of(
                     CommandId.ADD_NOTE,
                     CommandId.CAPTURE_HERE,

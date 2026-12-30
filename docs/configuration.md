@@ -56,9 +56,14 @@ folder of your account there too.
 | `todo.keyword.<WORD>.log_leave` | the same, `"none"` | What is recorded when it leaves this state, if the next one records nothing |
 | `todo.keyword.<WORD>.key` | one character, none | The letter that chooses this state while the list of states is open |
 | `todo.keyword.<WORD>.requires` | list of properties, `[]` | Properties that must have a value when a task enters this state. orgami asks for those that are missing. Properties with `read_only` are not asked for |
+| `todo.enforce_dependencies` | true or false, `false` | A task cannot be finished while an entry below it is open, nor before the entries that come first where the entry above them has the property `ORDERED` |
+| `todo.enforce_checkbox_dependencies` | true or false, `false` | A task cannot be finished while a box in its own text is not checked |
 
 Without any sequence there are `TODO` and `DONE`. A word can be in one sequence only. A file with
 its own keyword lines uses those only.
+
+An entry with the property `NOBLOCKING` never has to wait. The command **Do Entries Below in Order, or
+Not** adds and removes `ORDERED`.
 
 ## Tags and priorities: `tags`, `priorities`
 
@@ -158,6 +163,7 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
 | `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
 | `agenda.skip_timestamp_if_done` | true or false, `false` | Hide the other dates of finished tasks |
+| `agenda.dim_blocked` | true, false or `"hide"`, `true` | How lists and the calendar show the tasks that have to wait, if one of the two keys `todo.enforce_` is on: pale, like the others, or not at all. Those that wait only for a box are pale with `"hide"` too |
 | `agenda.week_start` | day in English, `"monday"` | The first day of a week, in the small calendar, in the views and in `this-week` |
 | `agenda.default_event_minutes` | 1 to 1440, `60` | The length of an event without an end, in the calendar and its export |
 | `agenda.color_by` | `"category"`, `"keyword"` or `"tag"`, `"category"` | What gives an entry its colour in the calendar |
@@ -243,6 +249,7 @@ with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value
 | `todo:WAIT`, `todo:any`, `todo:none`, `todo:active`, `todo:done` | A state |
 | `done` | Finished tasks |
 | `project`, `stuck` | A [project](#projects-projects), and a project without a next action |
+| `blocked` | An open task that has to wait, if `todo.enforce_dependencies` or `todo.enforce_checkbox_dependencies` is on |
 | `tag:garden` | A tag, inherited ones included |
 | `cat:Home` | A category |
 | `prio:A`, `prio:>=B` | A priority |
@@ -417,6 +424,7 @@ and orgami write the same change in two different ways.
 | `org-directory`, `org-agenda-files` | `workspace.roots`, `workspace.area` |
 | `org-todo-keywords` | `todo.sequence`; `key`, `log_enter` and `log_leave` of `todo.keyword` |
 | `org-todo-keyword-faces` | `color` of `todo.keyword` |
+| `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies` | `todo.enforce_dependencies`, `todo.enforce_checkbox_dependencies` |
 | `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`. The keys of tags have no equivalent in this version |
 | `org-use-tag-inheritance` | `tags.inherit` |
 | `org-tags-exclude-from-inheritance` | `tags.exclude_from_inheritance` |
@@ -438,6 +446,7 @@ and orgami write the same change in two different ways.
 | `org-deadline-warning-days` | `agenda.deadline_warning_days` |
 | `org-agenda-skip-scheduled-if-done`, `org-agenda-skip-deadline-if-done`, `org-agenda-skip-timestamp-if-done` | `agenda.skip_scheduled_if_done`, `agenda.skip_deadline_if_done`, `agenda.skip_timestamp_if_done` |
 | `calendar-date-style` | `agenda.diary_date_style` |
+| `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |
 | `org-agenda-start-on-weekday` | `agenda.week_start` |
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
 | `org-agenda-log-mode-items` | `agenda.log_mode` |
@@ -457,7 +466,7 @@ command gives another text there and here.
 | `org-log-note-headings` | The usual wording of the records |
 | `org-closed-keep-when-no-todo` | When changes of state are recorded, a task that loses its state also loses `CLOSED:` |
 | `org-todo-repeat-to-state` | A repeating task goes back to the first state, or to its property `REPEAT_TO_STATE` |
-| `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies` | A task can be done while tasks or boxes under it are open |
+| `org-track-ordered-property-with-tag` | `ORDERED` is a property only, without a tag |
 | `org-provide-todo-statistics`, `org-hierarchical-todo-statistics` | Counters such as `[1/3]` count the direct children that have a keyword |
 | `org-checkbox-hierarchical-statistics` | The same for boxes |
 | `org-priority-start-cycle-with-default` | Raising an entry without priority starts from the default one |

@@ -92,8 +92,9 @@ public record ViewResult(String name, List<Block> blocks) {
    *
    * @param item why the agenda lists it; nothing in a block without agenda
    * @param cells one for each column, in order
+   * @param blocked whether it is to look pale: the entry waits for another, or for a box
    */
-  public record Row(EntryInfo entry, Optional<AgendaItem> item, List<Cell> cells) {
+  public record Row(EntryInfo entry, Optional<AgendaItem> item, List<Cell> cells, boolean blocked) {
     public Row {
       cells = List.copyOf(cells);
     }

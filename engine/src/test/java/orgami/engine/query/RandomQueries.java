@@ -162,6 +162,7 @@ final class RandomQueries {
             "done",
             "project",
             "stuck",
+            "blocked",
             "level:",
             "todo:",
             "tag:",

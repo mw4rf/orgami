@@ -197,6 +197,7 @@ final class CalendarItems {
                 row.keyword().map(KeywordMark::word).stream(),
                 row.priority().map(PriorityLabel::text).stream(),
                 Stream.of(row.plainTitle()),
+                Stream.of(row.blocked() ? messages.text("row.blocked") : ""),
                 lead.stream(),
                 Stream.of(words.full(reason.day().orElseThrow())),
                 Stream.of(said),

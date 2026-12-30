@@ -9,6 +9,13 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `todo-adapt-indentation` | F01 | format.adapt_indentation = true indents the new planning line and the drawer. |
 | `todo-add-keyword` | F01 | Adding a keyword to an entry without one, tags realigned. |
 | `todo-add-keyword-spaces` | F01 | Several spaces after the stars are reduced to one when a keyword is added. |
+| `todo-blocked-by-checkbox` | F01 | todo.enforce_checkbox_dependencies: a box of the entry is open. |
+| `todo-blocked-by-child` | F01 | todo.enforce_dependencies: a child is open, nothing is written. |
+| `todo-blocked-by-earlier` | F01 | todo.enforce_dependencies: the parent has ORDERED and an earlier sibling is open. |
+| `todo-blocked-children-done` | F01 | todo.enforce_dependencies: every child is done, so the entry can be. |
+| `todo-blocked-noblocking` | F01 | todo.enforce_dependencies: NOBLOCKING lets the entry be done. |
+| `todo-blocked-open-state` | F01 | todo.enforce_dependencies: no keyword at all is no state that has to wait. |
+| `todo-blocked-reopen` | F01 | todo.enforce_dependencies: a done entry can be opened again although a child is open. |
 | `todo-commented` | F01 | A COMMENT entry: the keyword changes, COMMENT stays, and the tags are aligned as if COMMENT were absent. |
 | `todo-done-again` | F01 | Setting the state the entry already has: CLOSED is not renewed. |
 | `todo-done-log-none` | F01 | Without logging, entering a done state writes the keyword only. |
@@ -493,6 +500,14 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `property-replace-with-plus-lines` | F09 | Setting A when A+ lines exist: they stay. |
 | `property-value-hostile-end` | F09 | A value that reads :END:. |
 | `property-value-kept` | F09 | A value with accents; the white space around it is removed. |
+| `ordered-add` | F09 | The property ORDERED gets the value t; no tag is added. |
+| `ordered-add-beside` | F09 | ORDERED goes after the other properties. |
+| `ordered-remove` | F09 | The second time the property goes, and the drawer with it. |
+| `ordered-remove-beside` | F09 | Any value other than nil is removed, in any letter case; other properties stay. |
+| `ordered-nil` | F09 | The value nil is no order: it becomes t. |
+| `ordered-empty` | F09 | A property without value counts as set: it is removed. |
+| `ordered-plus` | F09 | ORDERED+ alone counts as set, and its line goes. |
+| `ordered-inherited` | F09 | What the parent has does not count: the entry gets its own. |
 | `id-append` | F10 | In an existing drawer, :ID: goes last. |
 | `id-create` | F10 | A new drawer under the planning line. |
 | `id-after-state` | F10 | ids.ensure = "touched" (DEC-028): a change of state, then an ID. The drawer goes above the record of the state. |

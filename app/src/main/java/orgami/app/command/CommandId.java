@@ -50,6 +50,7 @@ public enum CommandId {
   SET_STATE(""),
   SET_PRIORITY(""),
   SET_PROPERTY(""),
+  TOGGLE_ORDERED(""),
   REFILE(""),
   ARCHIVE(""),
   TOGGLE_ARCHIVE_TAG(""),

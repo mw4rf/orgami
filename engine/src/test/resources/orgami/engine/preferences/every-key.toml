@@ -13,6 +13,10 @@ name = "Garden"
 paths = ["garden/**", "plants.txt"]
 agenda = false
 
+[todo]
+enforce_dependencies = true
+enforce_checkbox_dependencies = true
+
 [[todo.sequence]]
 type = "type"
 active = ["SEED", "GROW"]
@@ -97,6 +101,7 @@ day_end_hour = 24
 default_event_minutes = 5
 log_mode = ["closed", "state"]
 color_by = "tag"
+dim_blocked = "hide"
 diary_date_style = "iso"
 
   [[agenda.holiday]]

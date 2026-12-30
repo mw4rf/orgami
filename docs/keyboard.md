@@ -55,6 +55,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Change Priority… | none | `set-priority` |
 | Edit Tags… | `Cmd-Shift-T` | `tags` |
 | Add a Property… | none | `set-property` |
+| Do Entries Below in Order, or Not | none | `toggle-ordered` |
 | Add Note… | none | `add-note` |
 | New Entry Under the Selection… | `Cmd-Shift-N` | `capture-here` |
 | Open in Editor | `Cmd-E` | `open-in-editor` |

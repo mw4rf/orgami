@@ -655,6 +655,24 @@ class NoteCommandsTest {
   }
 
   @Test
+  void theCycleOfStatesStopsWhereATaskHasToWait() {
+    open(
+        "* a\nx\n",
+        "todo.enforce_dependencies = true\ntodo.enforce_checkbox_dependencies = true\n",
+        Extent.WHOLE_FILE);
+    for (String[] each :
+        new String[][] {
+          {"* TODO a|>\n** TODO b\n", "operation.blocked-by-child"},
+          {"* TODO a|>\n- [ ] b\n", "operation.blocked-by-checkbox"}
+        }) {
+      put(each[0]);
+      HeadlessFx.run(() -> note.editor().cycleState());
+      assertEquals(note.messages.text(each[1]), told());
+      assertEquals(each[0], state());
+    }
+  }
+
+  @Test
   void inAReadOnlyTextTheKeysOnlyMove() {
     note = new NoteWindow(files, "- one two\n* h\n", "");
     assertTrue(note.file.toFile().setWritable(false));

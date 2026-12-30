@@ -9,11 +9,22 @@ import java.util.Optional;
  *
  * @param sequences at least one; no word appears twice in all of them
  * @param keywords the settings of the words that have some, in the order of the file
+ * @param enforceDependencies as {@code org-enforce-todo-dependencies}: whether an entry has to wait
+ *     for those below it, and for those before it under a parent with {@code ORDERED}
+ * @param enforceCheckboxDependencies as {@code org-enforce-todo-checkbox-dependencies}: whether it
+ *     has to wait for its checkboxes
  */
-public record TodoPreferences(List<Sequence> sequences, Map<String, Keyword> keywords) {
+public record TodoPreferences(
+    List<Sequence> sequences,
+    Map<String, Keyword> keywords,
+    boolean enforceDependencies,
+    boolean enforceCheckboxDependencies) {
   public static final TodoPreferences DEFAULTS =
       new TodoPreferences(
-          List.of(new Sequence(SequenceType.SEQUENCE, List.of("TODO"), List.of("DONE"))), Map.of());
+          List.of(new Sequence(SequenceType.SEQUENCE, List.of("TODO"), List.of("DONE"))),
+          Map.of(),
+          false,
+          false);
 
   public TodoPreferences {
     sequences = List.copyOf(sequences);

@@ -7,6 +7,12 @@ import orgami.store.EntryRef;
 public enum Refusal {
   /** The file does not declare this keyword. */
   UNKNOWN_STATE,
+  /** An entry below this one has to be done first ({@code todo.enforce_dependencies}). */
+  BLOCKED_BY_CHILD,
+  /** The entries are ordered, and one that comes before has to be done first. */
+  BLOCKED_BY_EARLIER,
+  /** A box in the entry has to be checked first ({@code todo.enforce_checkbox_dependencies}). */
+  BLOCKED_BY_CHECKBOX,
   /** The entry repeats, and archiving it would complete it: see {@link SetState} for that. */
   REPEATING_ENTRY,
   /** A note was given and nothing records it: it would be lost. */

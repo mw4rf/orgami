@@ -123,7 +123,9 @@ class PreferencesReaderTest {
                         Optional.of("#00Ff7f"),
                         LogMode.TIME,
                         LogMode.NOTE,
-                        List.of("Area", "Depth")))),
+                        List.of("Area", "Depth"))),
+                true,
+                true),
             new TagPreferences(
                 List.of("été", "@home"),
                 false,
@@ -167,6 +169,7 @@ class PreferencesReaderTest {
                 5,
                 EnumSet.of(LogRecordKind.CLOSED, LogRecordKind.STATE),
                 AgendaPreferences.ColorBy.TAG,
+                AgendaPreferences.DimBlocked.HIDE,
                 AgendaPreferences.DiaryDateStyle.ISO,
                 List.of(
                     new Holiday("Midsummer", new Holiday.OnDate(MonthDay.of(6, 24))),

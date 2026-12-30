@@ -22,6 +22,7 @@ import orgami.app.model.ListItem.TagMark;
 /** The node of an entry. It shows one row after another while the list scrolls. */
 final class EntryRowNode extends ListLine {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+  private static final PseudoClass BLOCKED = PseudoClass.getPseudoClass("blocked");
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
   private static final PseudoClass LEAD = PseudoClass.getPseudoClass("lead");
   private static final PseudoClass HIGHEST = PseudoClass.getPseudoClass("highest");
@@ -119,6 +120,7 @@ final class EntryRowNode extends ListLine {
     this.layout = layout;
     boolean done = row.done();
     pseudoClassStateChanged(DONE, done);
+    pseudoClassStateChanged(BLOCKED, row.blocked());
 
     row.branch().ifPresent(this::show);
     state.setVisible(row.keyword().isPresent());
@@ -157,7 +159,10 @@ final class EntryRowNode extends ListLine {
           .show(i < row.cells().size() ? Optional.of(row.cells().get(i)) : Optional.empty());
     }
     row.dates().forEach(mark -> dates.get(mark.kind()).show(mark));
-    setAccessibleText(row.description());
+    setAccessibleText(
+        row.blocked()
+            ? row.description() + ", " + messages.text("row.blocked")
+            : row.description());
     requestLayout();
   }
 

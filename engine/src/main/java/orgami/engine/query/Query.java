@@ -59,7 +59,9 @@ public sealed interface Query {
     /** The entry is selected by {@code projects.match}. */
     PROJECT(QueryWords.PROJECT),
     /** It is a project without a next action (oracle {@code tasks/projects.org.*.stuck}). */
-    STUCK(QueryWords.STUCK);
+    STUCK(QueryWords.STUCK),
+    /** It is an open task that waits for others or for its checkboxes, as the preferences ask. */
+    BLOCKED(QueryWords.BLOCKED);
 
     private final String word;
 

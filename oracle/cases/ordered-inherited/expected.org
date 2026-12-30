@@ -1,0 +1,9 @@
+* TODO Plan
+:PROPERTIES:
+:ORDERED:  t
+:END:
+** TODO Walk
+:PROPERTIES:
+:ORDERED:  t
+:END:
+*** TODO One

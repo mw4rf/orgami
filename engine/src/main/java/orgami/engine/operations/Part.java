@@ -26,9 +26,16 @@ final class Part {
   }
 
   static Part of(Document document, int entry) {
-    Entry node = document.allEntries().get(entry);
-    return new Part(
-        document, OptionalInt.of(entry), node.ownSpan(), node.section().map(Container.class::cast));
+    return of(document, OptionalInt.of(entry), document.allEntries().get(entry));
+  }
+
+  /** Returns the text of an entry whose place among the others does not matter. */
+  static Part of(Document document, Entry entry) {
+    return of(document, OptionalInt.empty(), entry);
+  }
+
+  private static Part of(Document document, OptionalInt index, Entry entry) {
+    return new Part(document, index, entry.ownSpan(), entry.section().map(Container.class::cast));
   }
 
   static Part beforeFirstHeadline(Document document) {

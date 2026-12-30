@@ -10,6 +10,7 @@ import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.view.AgendaItem;
+import orgami.engine.view.BlockedTasks;
 
 /**
  * What the menu bar says of today: the lines that the agenda has for it, without the entries that
@@ -43,6 +44,7 @@ public record TodayMenu(String title, List<Line> lines, Optional<String> more) {
     Background.requireBackground();
     DateWords words = new DateWords(messages, state.today());
     Set<EntryInfo> known = new HashSet<>();
+    BlockedTasks blocked = new BlockedTasks(state.preferences());
     List<AgendaItem> items =
         state
             .content()
@@ -50,6 +52,7 @@ public record TodayMenu(String title, List<Line> lines, Optional<String> more) {
             .items(state.content().listedFiles(), state.today(), state.today(), state.today())
             .stream()
             .filter(TodayMenu::isToDo)
+            .filter(item -> blocked.look(item) != BlockedTasks.Look.HIDDEN)
             .filter(item -> known.add(item.entry()))
             .toList();
     int others = Math.max(0, items.size() - MAX_LINES);

@@ -60,6 +60,7 @@ import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Promote;
 import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.operations.ToggleOrdered;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Entry;
 import orgami.store.Log;
@@ -87,7 +88,8 @@ final class StructureActions {
 
   /** Those that change what an entry is. */
   static final List<CommandId> FIELDS =
-      List.of(CommandId.SET_PRIORITY, CommandId.TAGS, CommandId.SET_PROPERTY);
+      List.of(
+          CommandId.SET_PRIORITY, CommandId.TAGS, CommandId.SET_PROPERTY, CommandId.TOGGLE_ORDERED);
 
   static final List<CommandId> DATES =
       List.of(
@@ -149,6 +151,7 @@ final class StructureActions {
     on(CommandId.REFILE, free.and(any), "no-entries", this::refile);
     on(CommandId.ARCHIVE, free.and(any), "no-entries", this::archive);
     on(CommandId.TOGGLE_ARCHIVE_TAG, free.and(any), "no-entries", this::toggleTag);
+    on(CommandId.TOGGLE_ORDERED, free.and(any), "no-entries", this::toggleOrdered);
     on(CommandId.DELETE_ENTRY, free.and(any), "no-entries", this::delete);
     on(CommandId.MOVE_UP, free.and(isRun(run -> run.step(false) != 0)), "move-up", past(false));
     on(CommandId.MOVE_DOWN, free.and(isRun(run -> run.step(true) != 0)), "move-down", past(true));
@@ -282,6 +285,10 @@ final class StructureActions {
 
   private void toggleTag(List<SelectedEntry> entries, Runnable over) {
     inPlace(entries, new ToggleArchiveTag(), Order.FROM_THE_START, 0, over);
+  }
+
+  private void toggleOrdered(List<SelectedEntry> entries, Runnable over) {
+    inPlace(entries, new ToggleOrdered(), Order.FROM_THE_START, 0, over);
   }
 
   private BiConsumer<List<SelectedEntry>, Runnable> past(boolean next) {

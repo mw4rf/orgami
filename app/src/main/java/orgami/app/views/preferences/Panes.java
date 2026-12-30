@@ -244,6 +244,12 @@ enum Panes {
             false,
             word -> Form.of(context, keywords.key(word), keywordFields())),
         new CommandSection(context.renameKeyword(), context.leaveForKeyword()),
+        Form.of(
+            context,
+            Field.flag("todo.enforce_dependencies", NONE.todo().enforceDependencies()).withHint(),
+            Field.flag(
+                    "todo.enforce_checkbox_dependencies", NONE.todo().enforceCheckboxDependencies())
+                .withHint()),
         Form.of(context, Field.words("diagnostics.not_keywords", List.of()).withHint()));
   }
 
@@ -431,6 +437,12 @@ enum Panes {
                 "color-by",
                 AgendaPreferences.ColorBy.values(),
                 defaults.colorBy()),
+            Field.choice(
+                    "agenda.dim_blocked",
+                    "dim-blocked",
+                    List.of(true, false, AgendaPreferences.DimBlocked.HIDE_WORD),
+                    true)
+                .withHint(),
             Field.of(
                 "agenda.log_mode",
                 new Field.Checks("log-mode", Field.words(LogRecordKind.values())),

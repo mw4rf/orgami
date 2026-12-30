@@ -10,6 +10,7 @@ final class QueryWords {
   static final String DONE = "done";
   static final String PROJECT = "project";
   static final String STUCK = "stuck";
+  static final String BLOCKED = "blocked";
   static final String ANY = "any";
   static final String NONE = "none";
   static final String ACTIVE = "active";
@@ -24,7 +25,7 @@ final class QueryWords {
   static final String FILE = "file";
 
   /** What a bare word cannot be when it stands for a text. */
-  static final Set<String> RESERVED = Set.of(AND, OR, NOT, DONE, PROJECT, STUCK);
+  static final Set<String> RESERVED = Set.of(AND, OR, NOT, DONE, PROJECT, STUCK, BLOCKED);
 
   /** What a bare value of {@link #KEYWORD} cannot be when it stands for a keyword. */
   static final Set<String> STATES = Set.of(ANY, NONE, ACTIVE, DONE);
