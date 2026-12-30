@@ -24,6 +24,9 @@ public final class Command {
   private final BooleanProperty checked = new SimpleBooleanProperty();
   private Runnable action = () -> {};
   private Supplier<String> reason;
+  private ObservableBooleanValue available = new SimpleBooleanProperty();
+  private ObservableBooleanValue refused = new SimpleBooleanProperty();
+  private String refusal = "";
 
   /**
    * @param reason why it is disabled as long as it has no action
@@ -75,7 +78,8 @@ public final class Command {
 
   /** Returns why the command is disabled, if it is and if that is known. */
   public Optional<String> disabledReason() {
-    return Optional.of(reason.get()).filter(text -> disabled.get() && !text.isEmpty());
+    return Optional.of(refused.get() ? refusal : reason.get())
+        .filter(text -> disabled.get() && !text.isEmpty());
   }
 
   /** Runs the command, unless it is disabled or absent. */
@@ -100,14 +104,27 @@ public final class Command {
   void on(Runnable action, ObservableBooleanValue available, String reason) {
     this.action = action;
     this.reason = () -> reason;
-    disabled.unbind();
-    disabled.bind(Bindings.not(available));
+    this.available = available;
+    followConditions();
   }
 
   void on(Runnable action, ObservableValue<Optional<String>> obstacle) {
     this.action = action;
     this.reason = () -> obstacle.getValue().orElse("");
+    this.available =
+        Bindings.createBooleanBinding(() -> obstacle.getValue().isEmpty(), obstacle);
+    followConditions();
+  }
+
+  /** Disables the command while a condition holds, whatever else it needs. */
+  void refuseWhile(ObservableBooleanValue condition, String why) {
+    refused = condition;
+    refusal = why;
+    followConditions();
+  }
+
+  private void followConditions() {
     disabled.unbind();
-    disabled.bind(Bindings.createBooleanBinding(() -> obstacle.getValue().isPresent(), obstacle));
+    disabled.bind(Bindings.or(refused, Bindings.not(available)));
   }
 }

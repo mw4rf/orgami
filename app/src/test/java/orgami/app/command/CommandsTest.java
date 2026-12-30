@@ -195,6 +195,27 @@ class CommandsTest {
   }
 
   @Test
+  void aRefusalComesBeforeAnyOtherReason() {
+    Commands commands = new Commands(MESSAGES, Map.of());
+    Command command = commands.get(CommandId.UNDO);
+    SimpleBooleanProperty available = new SimpleBooleanProperty(true);
+    SimpleBooleanProperty refused = new SimpleBooleanProperty(false);
+    // In any order: they are not of the same part of the window.
+    commands.refuseWhile(CommandId.UNDO, refused, "not here");
+    assertTrue(command.disabled().get(), "it has no action yet");
+    commands.on(CommandId.UNDO, () -> {}, available, "not now");
+    assertFalse(command.disabled().get());
+
+    refused.set(true);
+    assertTrue(command.disabled().get());
+    assertEquals(Optional.of("not here"), command.disabledReason());
+    available.set(false);
+    assertEquals(Optional.of("not here"), command.disabledReason());
+    refused.set(false);
+    assertEquals(Optional.of("not now"), command.disabledReason());
+  }
+
+  @Test
   void preferencesReplaceShortcutsAndTheirMistakesAreReported() {
     Map<String, String> chosen = new LinkedHashMap<>();
     chosen.put("capture", "Cmd-Z");

@@ -118,6 +118,15 @@ public final class Commands {
   }
 
   /**
+   * Disables a command while a condition holds, beside what {@link #on} asks for.
+   *
+   * @param reason tells the user what the condition is, before any other reason
+   */
+  public void refuseWhile(CommandId id, ObservableBooleanValue condition, String reason) {
+    commands.get(id).refuseWhile(condition, reason);
+  }
+
+  /**
    * Offers an optional command while a condition holds, and never otherwise.
    *
    * @throws IllegalArgumentException if the command is always there
