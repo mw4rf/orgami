@@ -565,6 +565,59 @@ class FileCommandsTest {
     }
   }
 
+  @Test
+  void aChangeSeenAtTheLastLookStopsTheMove() throws FileOpsException {
+    boolean[] written = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              // The record of the journal is the last thing before that look.
+              if (!written[0]
+                  && call.kind() == Kind.FORCE
+                  && call.path().startsWith(APPLICATION.resolve("journal"))) {
+                memory.putFile(FILE, bytes("* Foreign\n"));
+                written[0] = true;
+              }
+              return Action.PASS;
+            });
+    await(desk.coordinator.shutDown());
+    desk = new Desk(ops, 2);
+
+    NothingDone stopped = assertInstanceOf(NothingDone.class, submit(move(FILE, OLD, RENAMED)));
+
+    assertInstanceOf(WriteResult.ChangedOnDisk.class, stopped.why());
+    assertEquals("* Foreign\n", text(memory, FILE));
+    assertFalse(memory.list(ORG).contains(RENAMED));
+  }
+
+  @Test
+  void aDamagedCopyNeverTakesTheName() throws FileOpsException {
+    MemoryFileOps drive = Desk.drive();
+    drive.putVolume(SUB);
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            drive,
+            call -> {
+              if (call.kind() == Kind.FORCE
+                  && TempFileName.matches(call.path())
+                  && call.path().startsWith(SUB)) {
+                drive.putFile(call.path(), bytes("* Dam"));
+              }
+              return Action.PASS;
+            });
+
+    FileCommand command = FileCommand.of(move(FILE, OLD, SUB.resolve("notes.org")));
+    assertInstanceOf(NothingDone.class, await(new Desk(ops, 1).coordinator.submit(command)));
+
+    assertEquals(OLD, text(drive, FILE));
+    assertEquals(List.of(), drive.list(SUB));
+    assertTrue(
+        ops.calls().stream()
+            .noneMatch(call -> call.kind() == Kind.RENAME && TempFileName.matches(call.path())),
+        "the copy got the name");
+  }
+
   /** What is in the folder that the file goes to. */
   private static List<String> contents(MemoryFileOps drive) {
     try {
