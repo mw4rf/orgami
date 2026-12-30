@@ -325,9 +325,10 @@ while `org-get-priority` called from elsewhere, as in `priorities.org.entries`, 
 
 ## Agenda family
 
-Three dumps say what Org understands beyond syntax. `*.entries` gives the state, category, priority,
+Four dumps say what Org understands beyond syntax. `*.entries` gives the state, category, priority,
 tags and properties of each entry; `*.agenda` gives what the agenda lists for some days; `*.habits`
-gives the consistency graph of each habit. The agenda runs with `org-habit` loaded. The
+gives the consistency graph of each habit; `*.ical` gives what the export to iCalendar writes for each
+date of the diary. The agenda runs with `org-habit` loaded. The
 sources are the Org files of `fixtures/` and of `cases/agenda/`; the dumps of a fixture are in
 `cases/agenda/fixtures/`. Entries are named by line number: no title or body text is dumped.
 
@@ -337,7 +338,8 @@ To add a source:
    entries are dumped under `org-defaults` without more.
 2. For another profile, settings or an agenda, add a run to `cases/agenda/runs.el`. It is data,
    never evaluated. A run without `:now` dumps the entries, a run with `:now` the agenda, and
-   one that also has `:habits t` the habits; that one takes no `:first`, `:days`, `:zone` or `:log`.
+   one that also has `:habits t` the habits, or `:ical t` the export; those take no `:first`, `:days`,
+   `:zone` or `:log`.
 
    ```elisp
    (:source "scheduled.org"
@@ -444,6 +446,32 @@ agenda buffer, not from its text.
 
 Not dumped: titles, the text of the line, its category, tags and priority (join with the entries on
 `entry`), the time grid, and the other blocks of the agenda (TODO lists, searches).
+
+### Format of the export to iCalendar
+
+```
+source: example.org
+profile: org-defaults
+now: 2024-02-14 10:00
+include-sexps: t
+enumeration-days: 14
+
+expression: %%(diary-float t 4 2) Second Thursday
+vevent:
+ical: SUMMARY:Second Thursday
+ical: RRULE:FREQ=MONTHLY;BYDAY=2TH
+ical: DTSTART;VALUE=DATE:20230112
+
+expression: %%(diary-date 2 30 t) No such day
+error
+```
+
+`include-sexps` and `enumeration-days` are the defaults of `org-icalendar-include-sexps` and
+`diary-icalendar-export-sexp-enumeration-days`. Each expression has the lines of its events, unfolded, as
+`ox-icalendar` writes them, without `UID`, `DTSTAMP`, `DESCRIPTION`, `CATEGORIES`, `COMMENT` and `END`. An
+`EXDATE` equal to `DTSTART` means that Org has found no day. `error` means that Emacs fails: the export
+of the whole file then fails too. The orgami export follows the days of the agenda where the two differ;
+`DiaryExportTest` lists the expressions.
 
 ### Format of the habits
 

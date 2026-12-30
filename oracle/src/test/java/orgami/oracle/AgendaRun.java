@@ -33,7 +33,9 @@ public record AgendaRun(String source, String name, String profile, String setti
     /** An {@link AgendaDump}. */
     AGENDA(".agenda"),
     /** The habits with their graphs, which the tests of {@code engine} read. */
-    HABITS(".habits");
+    HABITS(".habits"),
+    /** The diary expressions in the calendar export of Org, which the tests of engine read. */
+    ICAL(".ical");
 
     private final String extension;
 
@@ -56,7 +58,9 @@ public record AgendaRun(String source, String name, String profile, String setti
               (String) property(run, ":settings").orElse(""),
               property(run, ":habits").isPresent()
                   ? Kind.HABITS
-                  : property(run, ":now").isPresent() ? Kind.AGENDA : Kind.ENTRIES));
+                  : property(run, ":ical").isPresent()
+                      ? Kind.ICAL
+                      : property(run, ":now").isPresent() ? Kind.AGENDA : Kind.ENTRIES));
     }
     Set<String> declared = new HashSet<>(runs.stream().map(AgendaRun::dumpName).toList());
     for (String source : sources()) {

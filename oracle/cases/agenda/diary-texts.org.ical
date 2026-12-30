@@ -1,0 +1,145 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-texts.org
+profile: org-defaults
+now: 2024-02-14 10:00
+include-sexps: t
+enumeration-days: 14
+
+expression: %%(diary-float t 3 2) 9:15 Morning
+vevent:
+ical: SUMMARY:Morning
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART:20230111T091500Z
+
+expression: %%(diary-float t 3 2) Visit 14:00-15:30 here
+vevent:
+ical: SUMMARY:here
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DURATION:PT1H30M
+ical: DTSTART:20230111T140000Z
+
+expression: %%(diary-float t 3 2) from 9am on
+vevent:
+ical: SUMMARY:on
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART:20230111T090000Z
+
+expression: %%(diary-float t 3 2)
+vevent:
+ical: SUMMARY:
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-date t t t)   
+vevent:
+ical: SUMMARY:
+ical: RRULE:FREQ=DAILY
+ical: DTSTART;VALUE=DATE:20230101
+
+expression: %%(diary-float t 3 2)text
+vevent:
+ical: SUMMARY:text
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-float t 3 2)\u0009  Tabs  inside\u0009kept \u0009
+vevent:
+ical: SUMMARY:Tabs  inside\u0009kept \u0009
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(org-class 2024 1 1 2024 12 31 3) One; two
+error
+
+expression: %%(org-class 2024 1 1 2024 12 31 3) 8:00 One; 7:00 two;  8:30 three; 
+error
+
+expression: %%(org-class 2024 1 1 2024 12 31 3) ; two
+error
+
+expression: %%(diary-float t 3 2) 100% sure
+vevent:
+ical: SUMMARY:100% sure
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: <%%(diary-float t 3 2) 11:00>
+vevent:
+ical: SUMMARY:A time in the timestamp\\\\\\, and one in the headline 8:00
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART:20230111T110000Z
+
+expression: <%%(diary-float t 3 2)>
+vevent:
+ical: SUMMARY:Only in the headline 8:00
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%( diary-float  t\u00093 2 ) Blanks
+vevent:
+ical: SUMMARY:Blanks
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-float t +3 02.) Numbers
+vevent:
+ical: SUMMARY:Numbers
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-float t 3 2) Text :tag:
+vevent:
+ical: SUMMARY:Text :tag:
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-float t 3 2) Before [2024-01-01 Mon 10:00] after 12:45
+vevent:
+ical: SUMMARY:Before [2024-01-01 Mon 10:00] after 12:45
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-float t 3 2) With the tag
+vevent:
+ical: SUMMARY:With the tag
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-float t 3 2) (diary-float t 3 3) kept
+vevent:
+ical: SUMMARY:(diary-float t 3 3) kept
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: <%%(diary-float t 3 2)>
+vevent:
+ical: SUMMARY:Two on their day
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: <%%(diary-date 2 14 2024)>
+vevent:
+ical: SUMMARY:Two on their day
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(diary-float t 3 2) See [[https://example.org][this]]
+vevent:
+ical: SUMMARY:See [[https://example.org][this]]
+ical: RRULE:FREQ=MONTHLY;BYDAY=2WE
+ical: DTSTART;VALUE=DATE:20230111
+
+expression: %%(diary-date 2 14 2024) First
+vevent:
+ical: SUMMARY:First
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(diary-date 2 14 2024) Second
+vevent:
+ical: SUMMARY:Second
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(diary-anniversary 2 14 2001) 10:00 Party %d%s
+vevent:
+ical: SUMMARY:Party %d%s
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART:20010214T100000Z

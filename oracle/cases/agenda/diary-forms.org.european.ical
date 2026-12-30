@@ -1,0 +1,504 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-forms.org
+profile: org-defaults
+now: 2024-02-14 10:00
+setting: calendar-date-style european
+include-sexps: t
+enumeration-days: 14
+
+expression: %%(org-anniversary 1990 5 4) Birthday, %d%s
+vevent:
+ical: SUMMARY:Birthday\\, %d%s
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 1990 5 4 "m") With a mark, %d
+vevent:
+ical: SUMMARY:With a mark\\, %d
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2024 1 31) From %d years
+vevent:
+ical: SUMMARY:From %d years
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2000 2 29) Leap day %d%s
+vevent:
+ical: SUMMARY:Leap day %d%s
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary nil 3 12) No year %d%s
+vevent:
+ical: SUMMARY:No year %d%s
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 1979 9 9 nil) Suffix first %s then %s, 100%%
+vevent:
+ical: SUMMARY:Suffix first %s then %s\\, 100%%
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2012 6 1) Text without number
+vevent:
+ical: SUMMARY:Text without number
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2002 6 2) %s only
+vevent:
+ical: SUMMARY:%s only
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2010 10 10) %d; two parts %s
+vevent:
+ical: SUMMARY:%d\\; two parts %s
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2010 13 10) No such month
+vevent:
+ical: SUMMARY:No such month
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 2010 2 30) No such day
+vevent:
+ical: SUMMARY:No such day
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary 0 8 8) Year zero %d
+vevent:
+ical: SUMMARY:Year zero %d
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-anniversary -5 8 9) Year before zero %d
+vevent:
+ical: SUMMARY:Year before zero %d
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(diary-anniversary 5 4 1990) A %d%s
+vevent:
+ical: SUMMARY:A %d%s
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART;VALUE=DATE:19900405
+
+expression: %%(diary-anniversary 10 31 1948) B %d%s
+error
+
+expression: %%(diary-anniversary 31 10 1948) C %d%s
+vevent:
+ical: SUMMARY:C %d%s
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART;VALUE=DATE:19481031
+
+expression: %%(diary-anniversary 1948 10 31) D %d%s
+error
+
+expression: %%(diary-anniversary 5 4) E %d%s
+vevent:
+ical: SUMMARY:E %d%s
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART;VALUE=DATE:20230405
+
+expression: %%(diary-anniversary 5 4 nil) F %d%s
+vevent:
+ical: SUMMARY:F %d%s
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART;VALUE=DATE:20230405
+
+expression: %%(diary-anniversary nil 5 6) G %d%s
+error
+
+expression: %%(diary-anniversary 2 29 1996 "m") H %d%s
+error
+
+expression: %%(diary-anniversary 29 2 1996) I %d%s
+vevent:
+ical: SUMMARY:I %d%s
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART;VALUE=DATE:19960229
+
+expression: %%(diary-anniversary 1996 2 29) J %d%s
+error
+
+expression: %%(diary-float t 4 2) Second Thursday
+vevent:
+ical: SUMMARY:Second Thursday
+ical: RRULE:FREQ=MONTHLY;BYDAY=2TH
+ical: DTSTART;VALUE=DATE:20230112
+
+expression: %%(diary-float t 4 2) Percent %d stays %s
+vevent:
+ical: SUMMARY:Percent %d stays %s
+ical: RRULE:FREQ=MONTHLY;BYDAY=2TH
+ical: DTSTART;VALUE=DATE:20230112
+
+expression: %%(diary-float t 1 1) First Monday; and a part
+vevent:
+ical: SUMMARY:First Monday\\; and a part
+ical: RRULE:FREQ=MONTHLY;BYDAY=1MO
+ical: DTSTART;VALUE=DATE:20230102
+
+expression: %%(diary-float t 5 -1) Last Friday
+vevent:
+ical: SUMMARY:Last Friday
+ical: RRULE:FREQ=MONTHLY;BYDAY=-1FR
+ical: DTSTART;VALUE=DATE:20230127
+
+expression: %%(diary-float t 0 -2) Last Sunday but one
+vevent:
+ical: SUMMARY:Last Sunday but one
+ical: RRULE:FREQ=MONTHLY;BYDAY=-2SU
+ical: DTSTART;VALUE=DATE:20230122
+
+expression: %%(diary-float 11 4 4) Fourth Thursday of November
+vevent:
+ical: SUMMARY:Fourth Thursday of November
+ical: RRULE:FREQ=MONTHLY;BYMONTH=11;BYDAY=4TH
+ical: DTSTART;VALUE=DATE:20231123
+
+expression: %%(diary-float '(3 6 9 12) 3 3) Quarterly
+vevent:
+ical: SUMMARY:Quarterly
+ical: RRULE:FREQ=MONTHLY;BYMONTH=3,6,9,12;BYDAY=3WE
+ical: DTSTART;VALUE=DATE:20230315
+
+expression: %%(diary-float '() 3 3) No month
+vevent:
+ical: SUMMARY:No month
+ical: RRULE:FREQ=MONTHLY;BYDAY=3WE
+ical: DTSTART;VALUE=DATE:20230118
+
+expression: %%(diary-float nil 3 3) No month
+vevent:
+ical: SUMMARY:No month
+ical: RRULE:FREQ=MONTHLY;BYDAY=3WE
+ical: DTSTART;VALUE=DATE:20230118
+
+expression: %%(diary-float 12 1 1 30) First Monday from 30 December
+vevent:
+ical: SUMMARY:First Monday from 30 December
+ical: RRULE:FREQ=MONTHLY;BYMONTH=12;BYDAY=5MO
+ical: DTSTART;VALUE=DATE:20240101
+
+expression: %%(diary-float t 1 1 30) First Monday from the 30th
+vevent:
+ical: SUMMARY:First Monday from the 30th
+ical: RRULE:FREQ=MONTHLY;BYDAY=5MO
+ical: DTSTART;VALUE=DATE:20230130
+
+expression: %%(diary-float t 1 -1 3) Last Monday up to the 3rd
+vevent:
+ical: SUMMARY:Last Monday up to the 3rd
+ical: RRULE:FREQ=MONTHLY;BYDAY=-1MO
+ical: DTSTART;VALUE=DATE:20230102
+
+expression: %%(diary-float t 2 1 15 "m") With a day and a mark
+vevent:
+ical: SUMMARY:With a day and a mark
+ical: RRULE:FREQ=MONTHLY;BYDAY=3TU
+ical: DTSTART;VALUE=DATE:20230117
+
+expression: %%(diary-float t 2 1 nil "m") With a mark
+vevent:
+ical: SUMMARY:With a mark
+ical: RRULE:FREQ=MONTHLY;BYDAY=1TU
+ical: DTSTART;VALUE=DATE:20230103
+
+expression: %%(diary-float t 6 5) Fifth Saturday
+vevent:
+ical: SUMMARY:Fifth Saturday
+ical: RRULE:FREQ=MONTHLY;BYDAY=5SA
+ical: DTSTART;VALUE=DATE:20230204
+
+expression: %%(diary-float t 6 7) Seventh Saturday
+vevent:
+ical: SUMMARY:Seventh Saturday
+ical: RRULE:FREQ=MONTHLY;BYDAY=7SA
+ical: DTSTART;VALUE=DATE:20230218
+
+expression: %%(diary-float 2 6 -7) Seventh last Saturday
+vevent:
+ical: SUMMARY:Seventh last Saturday
+ical: RRULE:FREQ=MONTHLY;BYMONTH=2;BYDAY=-7SA
+ical: DTSTART;VALUE=DATE:20230114
+
+expression: %%(diary-float t 3 0) Rank zero
+error
+
+expression: %%(diary-float 6 3 0 12) Rank zero with a day
+error
+
+expression: %%(diary-float t 7 1) No such day of the week
+error
+
+expression: %%(diary-float t 1 1 32) No such day
+vevent:
+ical: SUMMARY:No such day
+ical: RRULE:FREQ=MONTHLY;BYDAY=5MO
+ical: DTSTART;VALUE=DATE:20230206
+
+expression: %%(diary-float 5 2 60) Far
+error
+
+expression: %%(diary-float t 3 1 31) The 31st
+vevent:
+ical: SUMMARY:The 31st
+ical: RRULE:FREQ=MONTHLY;BYDAY=5WE
+ical: DTSTART;VALUE=DATE:20230201
+
+expression: %%(diary-float t 3 -1 31) Before the 31st
+error
+
+expression: %%(diary-block 2 27 2024 3 2 2024) A
+error
+
+expression: %%(diary-block 27 2 2024 2 3 2024) B
+vevent:
+ical: SUMMARY:B
+ical: RRULE:FREQ=DAILY;UNTIL=20240302
+ical: DTSTART;VALUE=DATE:20240227
+
+expression: %%(diary-block 2024 2 27 2024 3 2) C
+error
+
+expression: %%(diary-block 5 3 2024 5 4 2024 "m") D
+vevent:
+ical: SUMMARY:D
+ical: RRULE:FREQ=DAILY;UNTIL=20240405
+ical: DTSTART;VALUE=DATE:20240305
+
+expression: %%(diary-block 5 4 2024 5 3 2024) Turned round
+vevent:
+ical: SUMMARY:Turned round
+ical: RRULE:FREQ=DAILY;UNTIL=20240305
+ical: DTSTART;VALUE=DATE:20240405
+
+expression: %%(diary-block 2 31 2024 3 3 2024) Day that overflows, A
+error
+
+expression: %%(diary-block 31 2 2024 3 3 2024) Day that overflows, B
+error
+
+expression: %%(diary-block 2024 2 31 2024 3 3) Day that overflows, C
+error
+
+expression: %%(diary-block 13 5 2024 14 2 2024) Month that overflows, A
+vevent:
+ical: SUMMARY:Month that overflows\\, A
+ical: RRULE:FREQ=DAILY;UNTIL=20240214
+ical: DTSTART;VALUE=DATE:20240513
+
+expression: %%(diary-block 2024 13 5 2024 13 8) Month that overflows, C
+error
+
+expression: %%(diary-block 2024 0 5 2024 0 8) Month zero, C
+error
+
+expression: %%(diary-block 0 5 2024 0 8 2024) Month zero, A
+error
+
+expression: %%(diary-block 5 0 2024 8 0 2024) Month zero, B
+error
+
+expression: %%(diary-block 2024 6 -3 2024 6 1) Day below zero, C
+error
+
+expression: %%(diary-block 6 31 2024 7 2 2024) 31 June, A
+error
+
+expression: %%(diary-cyclic 50 3 1 2024) A %d%s
+vevent:
+ical: SUMMARY:A %d%s
+ical: RRULE:FREQ=DAILY;INTERVAL=50
+ical: DTSTART;VALUE=DATE:20240103
+
+expression: %%(diary-cyclic 50 1 3 2024) B %d%s
+vevent:
+ical: SUMMARY:B %d%s
+ical: RRULE:FREQ=DAILY;INTERVAL=50
+ical: DTSTART;VALUE=DATE:20240301
+
+expression: %%(diary-cyclic 50 2024 3 1) C %d%s
+error
+
+expression: %%(diary-cyclic 30 2023 1 1 "m") D %d%s
+error
+
+expression: %%(diary-cyclic 30 1 1 2023 "m") E %d%s
+vevent:
+ical: SUMMARY:E %d%s
+ical: RRULE:FREQ=DAILY;INTERVAL=30
+ical: DTSTART;VALUE=DATE:20230101
+
+expression: %%(diary-cyclic 100 2023 2 30) F %d%s
+error
+
+expression: %%(diary-cyclic 97 12 25 1) G %d
+error
+
+expression: %%(diary-date 3 5 2024) A
+vevent:
+ical: SUMMARY:A
+ical: DTSTART;VALUE=DATE:20240503
+
+expression: %%(diary-date 5 3 2024) B
+vevent:
+ical: SUMMARY:B
+ical: DTSTART;VALUE=DATE:20240305
+
+expression: %%(diary-date 2024 3 5) C
+error
+
+expression: %%(diary-date t 5 2024) D
+vevent:
+ical: SUMMARY:D
+ical: RDATE;VALUE=DATE:20240502,20240503,20240504,20240505,20240506,20240507,20240508,20240509,20240510,20240511,20240512,20240513,20240514,20240515,20240516,20240517,20240518,20240519,20240520,20240521,20240522,20240523,20240524,20240525,20240526,20240527,20240528,20240529,20240530,20240531
+ical: DTSTART;VALUE=DATE:20240501
+
+expression: %%(diary-date 5 t 2024) E
+vevent:
+ical: SUMMARY:E
+ical: RDATE;VALUE=DATE:20240205,20240305,20240405,20240505,20240605,20240705,20240805,20240905,20241005,20241105,20241205
+ical: DTSTART;VALUE=DATE:20240105
+
+expression: %%(diary-date 2024 t 5) F
+error
+
+expression: %%(diary-date 10 22 t) G
+error
+
+expression: %%(diary-date 22 10 t) H
+vevent:
+ical: SUMMARY:H
+ical: RRULE:FREQ=YEARLY;BYMONTH=10;BYMONTHDAY=22
+ical: DTSTART;VALUE=DATE:20231022
+
+expression: %%(diary-date t 10 22) I
+vevent:
+ical: SUMMARY:I
+ical: RDATE;VALUE=DATE:00221002,00221003,00221004,00221005,00221006,00221007,00221008,00221009,00221010,00221011,00221012,00221013,00221014,00221015,00221016,00221017,00221018,00221019,00221020,00221021,00221022,00221023,00221024,00221025,00221026,00221027,00221028,00221029,00221030,00221031
+ical: DTSTART;VALUE=DATE:00221001
+
+expression: %%(diary-date '(10 11 12) 22 t) J
+error
+
+expression: %%(diary-date 22 '(10 11 12) t) K
+vevent:
+ical: SUMMARY:K
+ical: RRULE:FREQ=YEARLY;BYMONTH=10,11,12;BYMONTHDAY=22
+ical: DTSTART;VALUE=DATE:20231022
+
+expression: %%(diary-date t '(10 11 12) 22) L
+vevent:
+ical: SUMMARY:L
+ical: RDATE;VALUE=DATE:00221002,00221003,00221004,00221005,00221006,00221007,00221008,00221009,00221010,00221011,00221012,00221013,00221014,00221015,00221016,00221017,00221018,00221019,00221020,00221021,00221022,00221023,00221024,00221025,00221026,00221027,00221028,00221029,00221030,00221031,00221101,00221102,00221103,00221104,00221105,00221106,00221107,00221108,00221109,00221110,00221111,00221112,00221113,00221114,00221115,00221116,00221117,00221118,00221119,00221120,00221121,00221122,00221123,00221124,00221125,00221126,00221127,00221128,00221129,00221130,00221201,00221202,00221203,00221204,00221205,00221206,00221207,00221208,00221209,00221210,00221211,00221212,00221213,00221214,00221215,00221216,00221217,00221218,00221219,00221220,00221221,00221222,00221223,00221224,00221225,00221226,00221227,00221228,00221229,00221230,00221231
+ical: DTSTART;VALUE=DATE:00221001
+
+expression: %%(diary-date '(2024 2025) 1 '(6 7) "m") M
+error
+
+expression: %%(diary-date 1 '(6 7) '(2024 2025)) N
+vevent:
+ical: SUMMARY:N
+ical: RDATE;VALUE=DATE:20240701,20250601,20250701
+ical: DTSTART;VALUE=DATE:20240601
+
+expression: %%(diary-date nil 10 22) O
+vevent:
+ical: SUMMARY:O
+
+expression: %%(diary-date 3 5 '(2024 2025) nil) P
+vevent:
+ical: SUMMARY:P
+ical: RDATE;VALUE=DATE:20250503
+ical: DTSTART;VALUE=DATE:20240503
+
+expression: %%(diary-date 2 30 t) Q
+error
+
+expression: %%(org-class 2024 1 15 2024 6 15 3) Class
+error
+
+expression: %%(org-class 2024 1 15 2024 6 15 1 8 9 22) Without weeks
+vevent:
+ical: SUMMARY:Without weeks
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-class 2024 12 1 2025 1 31 1 1 52) New year
+vevent:
+ical: SUMMARY:New year
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-class 2024 12 1 2025 1 31 0 1 52) New year, Sundays; second part
+vevent:
+ical: SUMMARY:New year\\, Sundays\\; second part
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-class 2023 13 1 2024 1 20 5) Month that overflows
+vevent:
+ical: SUMMARY:Month that overflows
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-class 2024 1 15 2024 6 15 7) No such day
+vevent:
+ical: SUMMARY:No such day
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: %%(org-class 2024 9 1 2024 9 30 2 -1 0 999) Weeks that are none
+vevent:
+ical: SUMMARY:Weeks that are none
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: <%%(org-anniversary 1990 5 4)>
+vevent:
+ical: SUMMARY:Timestamp 1
+ical: EXDATE;VALUE=DATE:20240214
+ical: DTSTART;VALUE=DATE:20240214
+
+expression: <%%(diary-anniversary 5 4 1990)>
+vevent:
+ical: SUMMARY:Timestamp 2
+ical: RRULE:FREQ=YEARLY
+ical: DTSTART;VALUE=DATE:19900405
+
+expression: <%%(diary-float t 4 2)>
+vevent:
+ical: SUMMARY:Timestamp 3
+ical: RRULE:FREQ=MONTHLY;BYDAY=2TH
+ical: DTSTART;VALUE=DATE:20230112
+
+expression: <%%(diary-block 5 3 2024 5 4 2024)>
+vevent:
+ical: SUMMARY:Timestamp 4
+ical: RRULE:FREQ=DAILY;UNTIL=20240405
+ical: DTSTART;VALUE=DATE:20240305
+
+expression: <%%(diary-cyclic 90 3 1 2024)>
+vevent:
+ical: SUMMARY:Timestamp 5
+ical: RRULE:FREQ=DAILY;INTERVAL=90
+ical: DTSTART;VALUE=DATE:20240103
+
+expression: <%%(diary-date 5 t 2024)>
+vevent:
+ical: SUMMARY:Timestamp 6
+ical: RDATE;VALUE=DATE:20240205,20240305,20240405,20240505,20240605,20240705,20240805,20240905,20241005,20241105,20241205
+ical: DTSTART;VALUE=DATE:20240105
+
+expression: <%%(org-class 2024 1 15 2024 3 15 3 8)>
+error

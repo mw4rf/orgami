@@ -339,12 +339,59 @@ A habit is what `org-agenda-get-scheduled' takes for one."
        (end-of-line))
      (apply #'concat (nreverse blocks)))))
 
+;;; Calendar export
+
+(defun orgami-oracle-agenda--event (calendar)
+  "Return the lines of the events of CALENDAR, the text that Org exports for one expression.
+What changes from one run to the next, and what orgami writes for any date, is left out."
+  (with-temp-buffer
+    (insert (string-replace "\r" "" (or calendar "")))
+    (goto-char (point-min))
+    ;; Long lines are folded.
+    (while (re-search-forward "\n[ \t]" nil t) (replace-match ""))
+    (let (lines)
+      (dolist (line (split-string (buffer-string) "\n" t))
+        (unless (string-match-p
+                 "\\`\\(?:END\\|UID\\|DTSTAMP\\|DESCRIPTION\\|CATEGORIES\\|COMMENT\\)[:;]" line)
+          (push (if (equal line "BEGIN:VEVENT") "vevent:\n" (orgami-oracle-syntax--line "ical" line))
+                lines)))
+      (apply #'concat (nreverse lines)))))
+
+(defun orgami-oracle-agenda-ical ()
+  "Return a block for each diary sexp that Org exports from the current buffer to iCalendar.
+It has the text of the expression as Org finds it, then what ox-icalendar writes for it, or
+`error' if Emacs fails."
+  (require 'ox-icalendar)
+  (require 'diary-icalendar)
+  ;; It is computed when the library is loaded, by the first run that needs it.
+  (setq diary-icalendar-recurring-start-year
+        (eval (car (get 'diary-icalendar-recurring-start-year 'standard-value)) t))
+  (let* (blocks
+         (record (lambda (transcode sexp uid summary)
+                   ;; A date that does not exist makes Emacs stop the whole export.
+                   (let* ((failed nil)
+                          (text (condition-case nil (funcall transcode sexp uid summary)
+                                  (error (setq failed t) ""))))
+                     (push (concat "\n" (orgami-oracle-syntax--line "expression" sexp)
+                                   (if failed "error\n" (orgami-oracle-agenda--event text)))
+                           blocks)
+                     text))))
+    (advice-add 'org-icalendar-transcode-diary-sexp :around record)
+    (unwind-protect
+        (org-export-as 'icalendar)
+      (advice-remove 'org-icalendar-transcode-diary-sexp record))
+    (concat
+     (orgami-oracle-syntax--line "include-sexps" (format "%S" org-icalendar-include-sexps))
+     (orgami-oracle-syntax--line
+      "enumeration-days" (format "%S" diary-icalendar-export-sexp-enumeration-days))
+     (apply #'concat (nreverse blocks)))))
+
 ;;; Runs
 
 (defun orgami-oracle-agenda--read-runs (sources)
   "Return the runs declared in runs.el, checked against SOURCES."
   (let ((runs (car (read-from-string (orgami-oracle--read-file "agenda/runs.el"))))
-        (known '(:source :name :profile :settings :properties :now :zone :first :days :log :habits)))
+        (known '(:source :name :profile :settings :properties :now :zone :first :days :log :habits :ical)))
     (dolist (run runs runs)
       (let ((source (plist-get run :source)))
         (unless (member source sources) (error "runs.el: no such source: %S" source))
@@ -356,11 +403,11 @@ A habit is what `org-agenda-get-scheduled' takes for one."
           (error "runs.el: %s: missing or unknown profile" source))
         (unless (string-match-p "\\`[a-z0-9-]*\\'" (or (plist-get run :name) ""))
           (error "runs.el: %s: invalid name" source))
-        (if (plist-get run :habits)
+        (if (or (plist-get run :habits) (plist-get run :ical))
             (when (or (not (plist-get run :now))
                       (seq-some (lambda (key) (plist-member run key))
                                 '(:zone :first :days :log :properties)))
-              (error "runs.el: %s: the habits need :now, and nothing else of an agenda" source))
+              (error "runs.el: %s: the habits and the export need :now, and nothing else of an agenda" source))
           (if (plist-get run :now)
               (unless (and (stringp (plist-get run :first)) (natnump (plist-get run :days))
                            (not (plist-member run :properties)))
@@ -372,7 +419,8 @@ A habit is what `org-agenda-get-scheduled' takes for one."
   "Return the name of the dump of RUN."
   (concat (plist-get run :source)
           (and (plist-get run :name) (concat "." (plist-get run :name)))
-          (cond ((plist-get run :habits) ".habits") ((plist-get run :now) ".agenda") (t ".entries"))))
+          (cond ((plist-get run :habits) ".habits") ((plist-get run :ical) ".ical")
+                ((plist-get run :now) ".agenda") (t ".entries"))))
 
 (defun orgami-oracle-agenda-runs ()
   "Return every run: those of runs.el, and one of the entries for each other source."
@@ -396,6 +444,7 @@ A habit is what `org-agenda-get-scheduled' takes for one."
          (settings (plist-get run :settings))
          (now (plist-get run :now))
          (habits (plist-get run :habits))
+         (ical (plist-get run :ical))
          (zone (or (plist-get run :zone) "UTC"))
          (file (expand-file-name (concat "agenda/" source) orgami-oracle-root))
          buffer)
@@ -416,6 +465,7 @@ A habit is what `org-agenda-get-scheduled' takes for one."
         (and now (orgami-oracle-syntax--line "now" now))
         (and now
              (not habits)
+             (not ical)
              (concat (orgami-oracle-syntax--line "zone" zone)
                      (orgami-oracle-syntax--line
                       "offsets" (orgami-oracle-agenda--offsets (plist-get run :first)
@@ -428,6 +478,7 @@ A habit is what `org-agenda-get-scheduled' takes for one."
         (orgami-oracle-agenda--setting-lines)
         (cond
          (habits (orgami-oracle-agenda-habits))
+         (ical (orgami-oracle-agenda-ical))
          (now (orgami-oracle-agenda-days file (plist-get run :first) (plist-get run :days)
                                          (plist-get run :log)))
          (t (orgami-oracle-agenda-entries

@@ -164,6 +164,18 @@
  (:source "diary-refused.org" :profile org-defaults
   :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
 
+ ;; What the calendar export of Org makes of them (M10-T20)
+ (:source "diary-forms.org" :ical t :profile org-defaults
+  :now "2024-02-14 10:00")
+ (:source "diary-forms.org" :name "european" :ical t :profile org-defaults
+  :settings "agenda.diary_date_style = \"european\""
+  :now "2024-02-14 10:00")
+ (:source "diary-forms.org" :name "iso" :ical t :profile org-defaults
+  :settings "agenda.diary_date_style = \"iso\""
+  :now "2024-02-14 10:00")
+ (:source "diary-texts.org" :ical t :profile org-defaults
+  :now "2024-02-14 10:00")
+
  ;; Habits (M10-T17)
  (:source "habits.org" :habits t :profile org-defaults
   :now "2024-02-14 10:00")
