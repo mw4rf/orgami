@@ -14,3 +14,4 @@
 *.org_archive -text
 /fixtures/** -text
 /plan/examples/** -text
+app/src/main/resources/orgami/app/i18n/messages_*.properties merge=union
