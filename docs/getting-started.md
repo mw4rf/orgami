@@ -49,7 +49,8 @@ When you trust what you see, uncheck the dry run. It takes effect at once. Then 
 - No Org file is written at the start, when a folder is opened, or when a file is read.
 - No identifier (`:ID:`) is added, unless you set `ids.ensure`.
 - Nothing is sorted, aligned or tidied outside the entry that you change.
-- No Org file is ever deleted.
+- No Org file is renamed, moved or put away. When you ask for it, a file that you put away goes to a
+  [trash](backups-undo-recovery.md#the-trash) that orgami never empties: orgami deletes no Org file.
 - No network is used by orgami itself. Sync starts git, and a web or mail link that you open goes to
   your browser or mail program.
 
@@ -68,10 +69,12 @@ Everything is in one folder:
 | `preferences.toml` | Your preferences. It is made when the first setting is saved |
 | `backups/` | Copies of your files as they were before each change |
 | `journal/` | What was changed, with the text of the changes |
+| `trash/` | The files that you moved to the trash, whole |
 | `state.toml` | The size of the window, and what was shown last |
+| `places.toml` | The files that you pinned, and those that you opened last |
 | `logs/` | What the application did, without any text of your files |
 
-`backups/` and `journal/` hold text of your files. Treat them as you treat the files.
+`backups/`, `journal/` and `trash/` hold text of your files. Treat them as you treat the files.
 
 You can edit `preferences.toml` in any text editor. orgami reads it again when it changes. The
 language and the shortcuts change at the next start, the rest at once.
@@ -88,7 +91,7 @@ Your files are ordinary Org files at every moment, so there is nothing to export
 - To get an older text back, use **View > Show Backups**:
   [Backups, undo and recovery](backups-undo-recovery.md).
 - To remove every trace, delete the application and the folder named above. That deletes the
-  backups too.
+  backups too, and what is in the trash.
 
 ## Not in this version yet
 

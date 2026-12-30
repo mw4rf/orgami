@@ -1,7 +1,7 @@
 # Backups, undo and recovery
 
 There are three ways back, from the quickest to the surest: undo, the backups of orgami, and your
-own copies.
+own copies. A file that you put away is in [the trash](#the-trash).
 
 ## Undo
 
@@ -15,11 +15,26 @@ was in. **Redo** (`Cmd-Shift-Z`) makes it again.
 - If the file has changed since, the undo is refused: "The file has changed since. Undoing would
   lose what was written after." This includes a change made by Emacs.
 - Under a dry run nothing can be undone.
-- A change that created a file cannot be undone: orgami deletes no Org file. Delete it yourself.
+- Renaming, moving and putting away a file can be undone, together with the links that followed it.
+- A change that created a file cannot be undone: orgami deletes no Org file. Move it to the trash.
 - What Emacs changed cannot be undone here.
 - A change that orgami could not confirm may have no undo. Its backup is there.
 - While you type in the note editor, Undo is that of the text and never reaches the file. Once you are
   out of the editor, it takes back the last save.
+
+## The trash
+
+**Move to Trash**, in the File menu or on a line of the sidebar, puts a file in the folder `trash` of orgami,
+whole. It is not the trash of your system.
+
+**File > Trash…** lists what is there, the last one first, with the place it came from. **Put Back** returns a
+file to that place. If another file has its name by now, it is refused: rename that one first. Undo also
+brings back a file that you have just put away.
+
+Links to the file are left as they are. They lead nowhere until the file is back, and work again then.
+
+orgami never empties the trash. To free the space, quit orgami and delete the folders with a number inside
+`trash` yourself. What they hold is then gone, but for the backups.
 
 ## Backups
 
@@ -44,6 +59,9 @@ newest backup of a file is never removed.
 **What is not there.** Changes made by Emacs or by another program have no backup of their own. But
 each backup has everything that was in the file at that moment, whoever wrote it. The calendar file
 of Export Calendar has no backup, since it can be made again.
+
+**Files with a new name.** The backups belong to the path that a file had. After a rename or a move, **Show
+Backups** lists those made since. The older ones are still there: find them by hand, with the old path.
 
 ### Restore a file in the window
 
@@ -117,6 +135,9 @@ on the page "Something needs your attention":
 | "A file changed while it was being written" | orgami stopped during a write, and another program has changed the file since. Look at the file; the backup is there if you need it |
 | "The last write is not confirmed" | The file cannot be read now, for example because its disk is not connected. It is not edited until it can |
 | "A text is in two files" | A move stopped between the two files. Nothing is lost: delete the copy that you do not want, in Emacs |
+| "A file is in two places" | orgami was moving it to another disk. The two copies were the same: delete the one you do not want |
+| "An identifier is there without its link" | Make the link again if you still want it |
+| "A command did not finish" | The message says which files were changed and which were not. Finish it yourself, or use the backups |
 | "A clock was stopped, and the next one was not started" | Start the clock again if you want it |
 | "A backup file could not be checked" | Your Org files are not affected |
 

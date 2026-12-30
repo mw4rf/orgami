@@ -28,6 +28,20 @@ Before anything is written:
 Then the temporary file takes the place of the original in one step. A crash leaves the old file or
 the new one, never a half of each. The file is read again to confirm the result.
 
+## Files that are renamed, moved or put away
+
+This is the only other thing that orgami does to an Org file, and only when you ask for it. Not one byte of
+the file changes. The same journal records it, the file is compared with what you were shown, and a name
+that is taken is refused: no file is replaced.
+
+- The links that follow the file are ordinary changes. Each goes through the gate, and the whole is one step
+  for Undo.
+- To another disk, the file is copied, read back and compared before the original goes.
+- On Windows, for folders, and on disks without hard links, the name is looked at and then taken. A file that
+  another program makes under that name in the instant between would be replaced.
+- orgami deletes no Org file. **Move to Trash** puts it in a folder of orgami, which nothing empties: see
+  [The trash](backups-undo-recovery.md#the-trash).
+
 ## When a change is refused
 
 A refusal means that the file is as it was. orgami never tries again by itself. Look at the entry as
@@ -48,6 +62,11 @@ it is now, and make the change again if you still want it.
 | "The line of the dates holds a text that would be lost." | Emacs would delete that text. Edit the line in Emacs first |
 | "Org would read this title as something else, such as a state, a priority or tags." | Choose another wording |
 | "A line of the note would be read by Org as a drawer, a block or a keyword." | Change that line of the note |
+| "There is already a file with this name." | A file was to be renamed, moved or put back. Choose another name, or move the other file first |
+| "The new place is on another disk, and orgami moves only files there, one at a time." | Move the files of the folder one by one, or the folder without orgami |
+| "It is one of the open folders, or one of them is in it." | A folder that you opened as a whole keeps its name. Rename it without orgami, then choose it again |
+| "The note editor has text that is not saved. Save it first" | Save, then rename, move or put away |
+| "An entry below this one is not done yet." and the two like it | Your preferences make [a task wait](using.md#lists-files-and-the-inspector) |
 | "A safety check refused the result, which is a defect of orgami" | The gate caught a mistake of the application. Your file is safe; please report it |
 
 Close the message, or make the change again: the message goes when the entry is changed after all. At
@@ -131,6 +150,5 @@ Keep a copy of your files that does not depend on orgami, as for any important d
 
 ## Not in this version yet
 
-- If orgami is stopped by force between two files of one command, the next start may not say that the
-  command was only partly done.
+- A command that was stopped by force between two files is told at the next start, and not finished.
 - Folders of cloud services have not been examined: see [Limitations](limitations.md#risks-that-remain).

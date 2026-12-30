@@ -14,7 +14,13 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
   preferences or in the Org file.
 - **No tidying.** There is no command to sort entries, align all tags or indent a file again. Each
   would change text that you did not touch.
-- **No Org file is ever deleted**, not even by an undo.
+- **No Org file is ever deleted**, not even by an undo. orgami renames, moves and puts away files when you
+  ask for it. What you put away is in its [trash](backups-undo-recovery.md#the-trash), which it never
+  empties.
+- **Links of three kinds do not follow a file** that is renamed or moved: `#+INCLUDE:` and
+  `#+SETUPFILE:` lines, links through an abbreviation of `#+LINK:`, and those in files that cannot be
+  written. orgami names them before it goes on.
+- **A computed date cannot be moved.** Change it in the text.
 - **Archives are read-only** and left out of the agenda. Only the command Archive adds to them.
 - **One orgami writes at a time.** A second one can read.
 
@@ -30,7 +36,14 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
   [Living with Emacs](emacs.md#where-orgami-does-something-else).
 - Undo is forgotten when orgami quits. See
   [Backups, undo and recovery](backups-undo-recovery.md).
-- Creating a file cannot be undone: orgami never deletes an Org file.
+- Creating a file cannot be undone: orgami never deletes an Org file. Move it to the trash instead.
+- A folder is moved within one disk only, and the folders that you opened as a whole cannot be renamed.
+- Backups that were made before a file was renamed are kept under its old name, and **Show Backups** does not
+  list them for the new one.
+- Nothing is renamed, moved or put away while the note editor has text that is not saved.
+- Tags are not renamed in archives, nor in the preferences. A member of a group of tags that is a
+  regular expression finds nothing.
+- The filter of an outline does not find archived and commented entries.
 - If a file mixes the line endings of Unix and of Windows, both are kept, but some changes are refused.
 - Lines of 100,000 characters or more make the note editor slow.
 - A change of several hundred entries at once can take a few seconds.
@@ -70,7 +83,9 @@ Three more:
   orgami does not see that as a conflict. orgami has not been examined with such folders yet: keep
   another copy of your files if you use one.
 - **A forced stop in the middle of a command.** If orgami is stopped between two files of one command,
-  the next start may not say that only a part was done. An entry that moves can then be in both files.
+  the next start says which command it was, which files were changed and which were not. It does not
+  finish the command. An entry that moves can then be in both files, and so can a file that moves to
+  another disk.
 - **Settings that differ from Emacs.** If `preferences.toml` and your Emacs do not say the same,
   both write valid Org text, but not the same text.
 
@@ -123,6 +138,8 @@ Three more:
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar),
   and [calendar files](using.md#calendar-files) can be shown.
 - **Dragging text in the note editor.**
+- **Emptying the trash** in the window.
+- **Images** in the format `webp`, and animated ones.
 - **Automatic updates.**
 - **A tested version for Windows and Linux.** There are [installers and an archive to
   try](installing.md), without a signature.
