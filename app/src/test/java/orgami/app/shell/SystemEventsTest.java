@@ -34,7 +34,6 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListCell;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -62,7 +61,6 @@ import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.model.SidebarItem;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.platform.NativePart;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar.State;
@@ -660,15 +658,7 @@ class SystemEventsTest {
 
   private void choose(String view) {
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.key().equals(new SidebarItem.View(view)))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, row -> row.key().equals(new SidebarItem.View(view)));
     HeadlessFx.waitUntil(view, () -> list().statusProperty().get() == AgendaListView.Status.READY);
     HeadlessFx.awaitLayout(scene);
   }

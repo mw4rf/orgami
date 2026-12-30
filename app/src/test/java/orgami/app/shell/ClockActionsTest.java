@@ -55,7 +55,6 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.ClockState;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState.Ready;
@@ -183,15 +182,7 @@ class ClockActionsTest {
   }
 
   private void showAll() {
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof javafx.scene.control.ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals("All"))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, "All");
     HeadlessFx.waitUntil(
         "list",
         () ->

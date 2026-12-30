@@ -26,7 +26,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
@@ -217,15 +216,7 @@ class ReportActionsTest {
       sidebar.scrollTo(rows.stream().map(Row::label).toList().indexOf(label));
     });
     HeadlessFx.awaitLayout(scene);
-    HeadlessFx.click(
-        HeadlessFx.call(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals(label))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, label);
     awaitList();
   }
 

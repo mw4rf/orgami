@@ -11,7 +11,6 @@ import java.util.Optional;
 import javafx.css.PseudoClass;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
@@ -113,15 +112,7 @@ class OutlineFilterTest {
       }
     });
     HeadlessFx.awaitLayout(scene);
-    HeadlessFx.click(
-        HeadlessFx.call(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals(file))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, file);
     awaitRow(entry);
   }
 

@@ -101,7 +101,7 @@ class SidebarWindowTest {
   }
 
   private void click(Section section, String label) {
-    HeadlessFx.click(cell(section, label));
+    HeadlessFx.click(window.scene, () -> cell(section, label));
     HeadlessFx.awaitLayout(window.scene);
   }
 
@@ -315,8 +315,7 @@ class SidebarWindowTest {
   @Test
   void theIconOfATitleAndTheKeyOfTheMenuOpenTheSameMenu() {
     open("");
-    Node title = cell(Section.FILES, "");
-    HeadlessFx.click(NoteWindow.fx(() -> title.lookup(".sidebar-order")));
+    HeadlessFx.click(window.scene, () -> cell(Section.FILES, "").lookup(".sidebar-order"));
     assertEquals(4, NoteWindow.fx(() -> menu().getItems().size()).intValue());
     assertFalse(lines(Section.FILES).isEmpty(), "the group is still open");
     choose("Title, Z to A");

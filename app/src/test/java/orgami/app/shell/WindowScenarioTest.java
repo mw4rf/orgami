@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +26,6 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
@@ -152,15 +150,7 @@ class WindowScenarioTest {
             .toList());
 
     // The outline of the file, where an entry is the selected one of the window.
-    HeadlessFx.click(
-        fx(() ->
-            at.scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals(files.demo().getFileName().toString()))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(at.scene, files.demo().getFileName().toString());
     HeadlessFx.waitUntil(
         "outline",
         () ->

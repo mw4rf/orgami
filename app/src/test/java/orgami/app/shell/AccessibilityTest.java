@@ -21,7 +21,6 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
@@ -361,15 +360,7 @@ class AccessibilityTest {
   }
 
   private void choose(Row wanted) {
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.equals(wanted))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, row -> row.equals(wanted));
     awaitList(workbench.list().list());
   }
 

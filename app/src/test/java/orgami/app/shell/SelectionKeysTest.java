@@ -390,7 +390,7 @@ class SelectionKeysTest {
 
     // In the palette of the commands it chooses the line, and Enter opens it.
     at.run(CommandId.SHOW_LAST_LIST);
-    HeadlessFx.click(sidebarLine("All"));
+    SidebarLines.click(at.scene, "All");
     awaitShown("All");
     at.run(CommandId.PALETTE);
     HeadlessFx.type(key);

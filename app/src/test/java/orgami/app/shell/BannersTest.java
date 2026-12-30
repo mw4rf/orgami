@@ -15,7 +15,6 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Hyperlink;
-import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
@@ -35,7 +34,6 @@ import orgami.app.model.Banner.Subject;
 import orgami.app.model.Banner.Tone;
 import orgami.app.model.Findings;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
@@ -373,15 +371,7 @@ class BannersTest {
   }
 
   private void openList() {
-    HeadlessFx.click(
-        HeadlessFx.call(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof SidebarModel.Row row
-                        && row.label().equals("All"))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, "All");
     HeadlessFx.awaitLayout(scene);
   }
 

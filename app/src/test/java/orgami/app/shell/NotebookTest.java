@@ -15,7 +15,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import javafx.scene.Node;
-import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -649,15 +648,7 @@ class NotebookTest {
 
   private void click(String label) {
     HeadlessFx.awaitLayout(note.scene);
-    HeadlessFx.click(
-        NoteWindow.fx(() ->
-            note.scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals(label))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(note.scene, label);
     HeadlessFx.awaitLayout(note.scene);
   }
 

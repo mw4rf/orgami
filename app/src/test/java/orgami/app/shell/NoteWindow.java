@@ -20,7 +20,6 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListCell;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.StageStyle;
@@ -33,7 +32,6 @@ import orgami.app.editor.Motion;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.note.OrgEditor;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
@@ -92,15 +90,7 @@ final class NoteWindow implements AutoCloseable {
     TestWorkspace.await(session, state -> state.phase() instanceof Ready);
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
     HeadlessFx.awaitLayout(scene);
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals("All"))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, "All");
     HeadlessFx.waitUntil(
         "list",
         () ->

@@ -45,7 +45,6 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -72,7 +71,6 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.InspectorModel;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.NoWorkspace;
@@ -216,15 +214,7 @@ class ChangesTest {
   }
 
   private void chooseInSidebar(String label) {
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals(label))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, label);
   }
 
   private AgendaListView list() {

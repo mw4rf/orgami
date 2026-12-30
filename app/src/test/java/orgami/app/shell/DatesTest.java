@@ -34,7 +34,6 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
@@ -60,7 +59,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
@@ -160,15 +158,7 @@ class DatesTest {
   }
 
   private void chooseInSidebar(String label) {
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals(label))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, label);
     HeadlessFx.waitUntil(
         "list",
         () ->
@@ -566,7 +556,7 @@ class DatesTest {
     HeadlessFx.run(field::requestFocus);
     HeadlessFx.type(KeyCode.SPACE);
     awaitPopover();
-    HeadlessFx.click(fx(() -> scene.lookup(".sidebar-row")));
+    HeadlessFx.click(scene, () -> scene.lookup(".sidebar-row"));
     assertTrue(popover().isEmpty());
     assertSame(field, fx(() -> scene.getFocusOwner()));
     assertEquals(SIMPLE, files.read(file));

@@ -204,7 +204,7 @@ class WorkbenchTest {
   private void choose(String label) {
     HeadlessFx.run(() -> sidebarList().scrollTo(index(label)));
     HeadlessFx.awaitLayout(scene);
-    HeadlessFx.click(HeadlessFx.call(() -> cell(label)));
+    SidebarLines.click(scene, label);
     HeadlessFx.awaitLayout(scene);
   }
 
@@ -216,16 +216,6 @@ class WorkbenchTest {
       }
     }
     throw new AssertionError("no line " + label);
-  }
-
-  private Node cell(String label) {
-    return scene.getRoot().lookupAll(".sidebar-row").stream()
-        .filter(node ->
-            node instanceof ListCell<?> cell
-                && cell.getItem() instanceof Row row
-                && row.label().equals(label))
-        .findFirst()
-        .orElseThrow();
   }
 
   private static boolean hasText(Node node, String text) {

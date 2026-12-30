@@ -46,7 +46,6 @@ import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
@@ -85,7 +84,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
@@ -1370,15 +1368,7 @@ class CalendarWindowTest {
     run(CommandId.SHOW_WEEK);
     awaitCalendar("Week 9, February 2024");
     chip("Walk");
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals("House"))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, "House");
     awaitCalendar("Week 9, February 2024 · House");
     chip("Sweep");
     assertThrows(AssertionError.class, () -> chip("Walk"));
@@ -1533,15 +1523,7 @@ class CalendarWindowTest {
     run(CommandId.SHOW_LIST);
     awaitCalendar("February 2024");
     assertEquals(List.of("Sweep", "Walk"), listed());
-    HeadlessFx.click(
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals("House"))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, "House");
     awaitCalendar("February 2024 · House");
     awaitAnswers();
     assertEquals(List.of("Sweep"), listed());
@@ -2341,16 +2323,7 @@ class CalendarWindowTest {
                         + closed
                         + "; Thursday 29 February 2024, has entries"
                         + closed));
-    Node house =
-        fx(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals("House"))
-                .findFirst()
-                .orElseThrow());
-    HeadlessFx.click(house);
+    SidebarLines.click(scene, "House");
     HeadlessFx.waitUntil("House", () -> dots().equals(sweep + " that the filter shows" + closed));
     run(CommandId.TOGGLE_CLOSED_ENTRIES);
     HeadlessFx.waitUntil("open", () -> dots().equals(sweep + " that the filter shows"));

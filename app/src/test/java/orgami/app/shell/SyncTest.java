@@ -37,7 +37,6 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
@@ -63,7 +62,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
@@ -173,15 +171,7 @@ class SyncTest {
     TestWorkspace.await(session, state -> state.phase() instanceof Ready);
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
     HeadlessFx.awaitLayout(scene);
-    HeadlessFx.click(
-        HeadlessFx.call(() ->
-            scene.getRoot().lookupAll(".sidebar-row").stream()
-                .filter(node ->
-                    node instanceof ListCell<?> cell
-                        && cell.getItem() instanceof Row row
-                        && row.label().equals("All"))
-                .findFirst()
-                .orElseThrow()));
+    SidebarLines.click(scene, "All");
     awaitRow("Second");
   }
 
