@@ -305,7 +305,7 @@ class PresenceScenarioTest {
       values.add(new SetProperty(PropertyHolder.ENTRY, key, value));
     }
     assertEquals(disk, orgFiles());
-    at.press(at.button("Change the state"));
+    at.press(at.button("Change State"));
     String done =
         after(new SetStateWithProperties(values, state(sum.state())), file, disk.get(file), index);
     awaitFile(file, done);

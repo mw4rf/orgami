@@ -494,7 +494,7 @@ class CaptureTest {
 
     Banner banner = HeadlessFx.call(() -> window.banners().banners().getFirst());
     assertEquals("New entry in a.org", banner.title());
-    HeadlessFx.run(button("Show the file")::fire);
+    HeadlessFx.run(button("Show File")::fire);
     HeadlessFx.waitUntil(
         "file", () -> workbench.outline().outline().list().listProperty().get().size() > 0);
   }
@@ -754,7 +754,7 @@ class CaptureTest {
     assertEquals(advice, awaitProblem());
     assertEquals("* A\n", text(file));
 
-    HeadlessFx.run(button("Write anyway")::fire);
+    HeadlessFx.run(button("Write Anyway")::fire);
     awaitClosed();
     assertEquals("* Newer\n* A\n", text(file));
     // It is a remark now, in place of the news that all went well.
@@ -797,7 +797,7 @@ class CaptureTest {
 
     assertSame(left, start(CommandId.CAPTURE));
     assertEquals("Half a thou", HeadlessFx.call(() -> sheet().title().getText()));
-    HeadlessFx.run(button("Start over")::fire);
+    HeadlessFx.run(button("Start Over")::fire);
     HeadlessFx.awaitLayout(scene);
     assertTrue(isOpen());
     assertEquals("", HeadlessFx.call(() -> sheet().title().getText()));
@@ -1025,7 +1025,7 @@ class CaptureTest {
         });
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("capture-small", scene);
-    Button add = button("Add the entry");
+    Button add = button("Add Entry");
     HeadlessFx.run(() -> {
       var area = add.localToScene(add.getLayoutBounds());
       assertTrue(area.getMaxY() <= scene.getHeight() && area.getMinY() >= 0);

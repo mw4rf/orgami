@@ -156,7 +156,9 @@ class RefusalFollowerTest {
     assertEquals(
         language == Language.ENGLISH
             ? List.of(done("B"), done("A"))
-            : List.of("« B » : changement d’état", "« A » : changement d’état"),
+            : List.of(
+                "«\u00a0B\u00a0»\u00a0: changement d’état",
+                "«\u00a0A\u00a0»\u00a0: changement d’état"),
         abouts());
     assertEquals(1, at.banners().stream().map(Banner::text).distinct().count());
     Snapshots.save("banners-entries-" + language.name().toLowerCase(Locale.ROOT), at.scene);
@@ -175,7 +177,7 @@ class RefusalFollowerTest {
   }
 
   private static String abouts(Language language) {
-    return language == Language.ENGLISH ? done("B") : "« B » : changement d’état";
+    return language == Language.ENGLISH ? done("B") : "«\u00a0B\u00a0»\u00a0: changement d’état";
   }
 
   @Test

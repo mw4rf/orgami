@@ -588,7 +588,7 @@ class ChangesTest {
 
     choose("State", "WAIT");
     awaitSheet();
-    HeadlessFx.run(button("Continue without a note")::fire);
+    HeadlessFx.run(button("Continue Without a Note")::fire);
     awaitFile("#+TODO: TODO WAIT(w@) | DONE\n* WAIT A\n");
   }
 
@@ -602,12 +602,10 @@ class ChangesTest {
     open(input, "");
     select("Walk");
     Runnable ask =
-        byCommand
-            ? () -> run(CommandId.ADD_NOTE)
-            : () -> HeadlessFx.run(button("Add a note…")::fire);
+        byCommand ? () -> run(CommandId.ADD_NOTE) : () -> HeadlessFx.run(button("Add Note…")::fire);
     ask.run();
     awaitSheet();
-    assertTrue(fx(() -> texts().noneMatch("Continue without a note"::equals)));
+    assertTrue(fx(() -> texts().noneMatch("Continue Without a Note"::equals)));
     Snapshots.save("changes-add-note", scene);
     HeadlessFx.type(KeyCode.ESCAPE);
     HeadlessFx.waitUntil("no sheet", () -> sheet().isEmpty());
@@ -711,7 +709,7 @@ class ChangesTest {
     choose("State", "DONE");
     awaitQuestion();
     assertTrue(fx(() -> all(question().orElseThrow()).anyMatch(node -> isText(node, "A\nC"))));
-    HeadlessFx.run(button("Leave these 2 out")::fire);
+    HeadlessFx.run(button("Leave These 2 Out")::fire);
     awaitFile("* TODO A\n" + far + "* DONE B\n* TODO C\n" + far);
     HeadlessFx.awaitLayout(scene);
     assertEquals(List.of(), fx(() -> window.banners().banners()));
@@ -930,7 +928,7 @@ class ChangesTest {
     assertEquals("* TODO A\n", files.read(file));
     Snapshots.save("changes-write-anyway", scene);
 
-    HeadlessFx.run(button("Write anyway")::fire);
+    HeadlessFx.run(button("Write Anyway")::fire);
     awaitFile("* DONE A\n");
     awaitKeyword("A", "DONE");
     HeadlessFx.waitUntil(
@@ -962,7 +960,7 @@ class ChangesTest {
         assertEquals("* TODO A\n", files.read(file));
         assertEquals("TODO", keyword("A"));
         Snapshots.save("changes-emacs-lock", scene);
-        HeadlessFx.run(button("Write anyway")::fire);
+        HeadlessFx.run(button("Write Anyway")::fire);
       }
       awaitFile("* DONE A\n");
       awaitKeyword("A", "DONE");
@@ -1198,7 +1196,7 @@ class ChangesTest {
     files.edit(file, "Text\n", "Other\n");
     choose("State", "DONE");
     awaitBefore("1 of 3 entries cannot be changed");
-    HeadlessFx.run(button("Change the other 2")::fire);
+    HeadlessFx.run(button("Change the Other 2")::fire);
     awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("* DONE A\n* TODO B\nOther\n* DONE C\n", files.read(file));
     assertEquals(

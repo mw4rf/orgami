@@ -332,7 +332,7 @@ class RequirementsTest {
     if (byKey) {
       HeadlessFx.type(KeyCode.ESCAPE);
     } else {
-      window.press(window.button("Change nothing"));
+      window.press(window.button("Change Nothing"));
     }
     awaitNoSheet();
     assertEquals(TASK, files.read(window.file));

@@ -246,6 +246,12 @@ class SeveralActionsTest {
 
   /** Commits the popover of a date with what is typed. */
   private void typeDate(String text) {
+    fillDate(text);
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.awaitLayout(at.scene);
+  }
+
+  private void fillDate(String text) {
     HeadlessFx.waitUntil("popover", () -> at.scene.lookup(".date-popover") != null);
     HeadlessFx.awaitLayout(at.scene);
     TextField field =
@@ -259,8 +265,6 @@ class SeveralActionsTest {
       field.requestFocus();
       field.setText(text);
     });
-    HeadlessFx.awaitLayout(at.scene);
-    HeadlessFx.type(KeyCode.ENTER);
     HeadlessFx.awaitLayout(at.scene);
   }
 
@@ -404,6 +408,26 @@ class SeveralActionsTest {
   }
 
   @Test
+  void aShiftIsSaidWithItsNumber() {
+    open("", "* TODO A1\nSCHEDULED: <2024-01-31 Wed>\n* TODO A2\nSCHEDULED: <2024-03-01 Fri>\n");
+    select("A1", "A2");
+    at.run(CommandId.SCHEDULE);
+    for (List<String> shift :
+        List.of(
+            List.of("++1w", "Each date moves 1 week later"),
+            List.of("++2w", "Each date moves 2 weeks later"),
+            List.of("--1d", "Each date moves 1 day earlier"))) {
+      fillDate(shift.getFirst());
+      assertTrue(
+          fx(() ->
+              EntryWindow.all(at.scene.lookup(".date-popover"))
+                  .filter(Label.class::isInstance)
+                  .anyMatch(label -> ((Label) label).getText().equals(shift.getLast()))),
+          shift.getLast());
+    }
+  }
+
+  @Test
   void datesAreSetShiftedAndRemoved() {
     String a =
         "* TODO A1\nSCHEDULED: <2024-01-31 Wed 10:00 +1w>\n"
@@ -544,7 +568,7 @@ class SeveralActionsTest {
     at.choose(
         messages.text("inspector.state"), messages.text("inspector.several.partly", "DONE", 2, 3));
     awaitSheet("1 of 3 entries cannot be changed");
-    at.press(at.button("Change the other 2"));
+    at.press(at.button("Change the Other 2"));
     await("a.org", "* DONE A1\n* DONE A2\n");
     assertEquals(b, read("b.org"));
     awaitBanner("2 of 3 entries were changed");
@@ -649,7 +673,7 @@ class SeveralActionsTest {
     select("A1", "B1", "B2");
     at.run(CommandId.MARK_DONE);
     awaitSheet("2 of 3 entries cannot be changed");
-    at.press(at.button("Change the other one"));
+    at.press(at.button("Change the Other One"));
     awaitBanner("1 of 3 entries were changed");
     at.run(CommandId.SHOW_WEEK);
     HeadlessFx.waitUntil(
@@ -700,7 +724,7 @@ class SeveralActionsTest {
     select("A1", "B1", "B2");
     HeadlessFx.run(at.window.commands().get(CommandId.MARK_DONE)::run);
     awaitSheet("2 of 3 entries cannot be changed");
-    at.press(at.button("Change the other one"));
+    at.press(at.button("Change the Other One"));
     awaitBanner("1 of 3 entries were changed");
     locked.set(false);
     at.select("B1");
@@ -721,7 +745,7 @@ class SeveralActionsTest {
     at.type("Place", "three");
     awaitSheet("1 of 2 entries cannot be changed");
     assertTrue(at.says("B1: " + messages.text("operation.invalid-property-value")));
-    at.press(at.button("Change the other one"));
+    at.press(at.button("Change the Other One"));
     await("a.org", "* A1\n:PROPERTIES:\n:Place:    three\n:END:\n");
     assertEquals(b, read("b.org"));
   }
@@ -843,7 +867,7 @@ class SeveralActionsTest {
         at.button(
             switch (answer) {
               case "yes" -> messages.text("repetition.many.yes");
-              case "leave" -> "Leave these 2 out";
+              case "leave" -> "Leave These 2 Out";
               default -> messages.text("note.cancel");
             }));
     awaitIdle();

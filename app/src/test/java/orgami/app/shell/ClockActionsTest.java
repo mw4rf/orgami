@@ -529,7 +529,7 @@ class ClockActionsTest {
     for (Runnable no :
         List.<Runnable>of(
             () -> HeadlessFx.type(KeyCode.ESCAPE),
-            () -> HeadlessFx.run(button("Change nothing")::fire))) {
+            () -> HeadlessFx.run(button("Change Nothing")::fire))) {
       run(CommandId.CLOCK_IN);
       awaitSheet(RunningClockSheet.class);
       no.run();
@@ -924,7 +924,7 @@ class ClockActionsTest {
     locked.set(true);
     HeadlessFx.run(button(messages.text("note.save"))::fire);
     awaitNoteAfter(third);
-    HeadlessFx.run(button("Write anyway")::fire);
+    HeadlessFx.run(button("Write Anyway")::fire);
     awaitClock("C");
     awaitNoSheet();
     assertTrue(files.read(file).contains("Rainy."));
@@ -984,7 +984,7 @@ class ClockActionsTest {
     assertTrue(texts().containsAll(List.of("A", "1:05")), () -> "" + texts());
     Node title = fx(() -> indicator().lookup(".hyperlink"));
     assertEquals(
-        "A: the clock runs for 1 hour 5 minutes. Go to the entry", title.getAccessibleText());
+        "A: the clock has run for 1 hour 5 minutes. Go to the entry", title.getAccessibleText());
     assertEquals("Clock out of A", indicator().stop().getAccessibleText());
     assertTrue(fx(title::isFocusTraversable) && fx(indicator().stop()::isFocusTraversable));
 

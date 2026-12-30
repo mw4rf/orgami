@@ -673,10 +673,7 @@ public final class DateTimePopover extends Region {
         limit.setText(
             longest
                 .map(value ->
-                    messages.text(
-                        "popover.date.limit",
-                        messages.whole(value.amount()),
-                        unitName(value.unit())))
+                    messages.text("popover.date.limit", length(value.amount(), value.unit())))
                 .orElse(""));
       }
     }
@@ -706,8 +703,11 @@ public final class DateTimePopover extends Region {
         };
     return messages.text(
         by.amount() < 0 ? "popover.date.shift.earlier" : "popover.date.shift.later",
-        messages.whole(Math.abs(by.amount())),
-        unitName(unit));
+        length(Math.abs(by.amount()), unit));
+  }
+
+  private String length(long amount, Interval.Unit unit) {
+    return messages.count("popover.date.length." + unit.name().toLowerCase(Locale.ROOT), amount);
   }
 
   private void showTimeChoice() {
