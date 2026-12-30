@@ -130,10 +130,14 @@ Focus                          Planner                        Strip
   drawn around it.
 - **Planner**: the calendar of today by day, with the entries to plan always beside it;
   the header offers the periods on which an entry can be dropped (day, week, month). As
-  built (M11-T02): the choice of the periods is in the header from 940 px, in proportion
-  with the text size; under that the menu, the shortcuts and the palette have it. Show
+  built (M11-T02, M11-T04): the choice of the periods is in the header when the longest
+  title of a day fits beside it; else the menu, the shortcuts and the palette have it. Show
   Entries Beside the Calendar is checked and refused there; the user's own switch is kept
   for the other layouts.
+- In every layout (M11-T04): the header gives its room by what is left of it — the search
+  field shortens first, then the choice of views goes, and the title is cut last. The
+  list beside a day's note goes under it in a page narrower than 800 px × the text size.
+  A list that has the keyboard without a current row shows the ring of the application.
 - **Strip**: a narrow window (360 px, 300 to 520) against an edge of the screen, with its
   own remembered frame, above the other windows if `ui.strip.on_top` is set. The search
   field is a second row of the header. Lists, the day, its note, the outline, the search
@@ -391,8 +395,8 @@ As built in the second wave (DEC-040, DEC-041):
 - The dots of the small month mark the days with a line in the agenda, under the filter of
   the sidebar and with the closed entries if they are shown; today also for a reminder.
   Their accessible text says so. They mark the days of the user's own entries only.
-- The choice of the view in the header goes under a width of 900 times the text scale,
-  before the title is cut.
+- The choice of the view in the header goes when the title would be cut beside it; the
+  search field shortens before that (M11-T04; a fixed width of 900 px before).
 - Events of the system calendar and of calendar files are shown beside the entries and are
   not entries: hatched in the colour of their calendar, with a neutral outline. They are in
   the hours, the strip above, the month, the continuous list, and in the lists, in every
