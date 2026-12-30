@@ -329,7 +329,7 @@ public final class Writer {
       // The listener is told of each, and so are the incidents.
       case PairOutcome.Made _ -> {}
       case PairOutcome.NotMade(Outcome cause, _) -> note(cause);
-      case PairOutcome.HalfMade(Finished first, Optional<Finished> second) -> {
+      case PairOutcome.HalfMade(_, Finished first, Optional<Finished> second) -> {
         note(first);
         second.ifPresent(this::note);
       }
@@ -999,7 +999,7 @@ public final class Writer {
                               : List.of(),
                           pair.first().overridesPolicy(),
                           completions -> {
-                            over.accept(conclude(open, pair, result, asked, completions));
+                            over.accept(conclude(pair, result, asked, completions));
                             last.complete(null);
                           });
                     }));
@@ -1050,11 +1050,7 @@ public final class Writer {
 
   /** Remembers what was written, and has the state of the session follow it. */
   private PairOutcome conclude(
-      WriteCoordinator open,
-      Pair pair,
-      PairResult result,
-      int asked,
-      List<Completion> completions) {
+      Pair pair, PairResult result, int asked, List<Completion> completions) {
     return switch (result) {
       case PairResult.Done(Written first, Written second) -> {
         if (asked == history) {
@@ -1097,12 +1093,11 @@ public final class Writer {
         yield new PairOutcome.NotMade(finished(pair.second(), second.get()), Optional.empty());
       }
       case PairResult.HalfDone half -> {
-        // The user is told at once: the next start has nothing to add.
-        open.settle(half.pair());
         record(pair.first().name(), half.first(), asked);
         host.catchUp();
         host.rescan();
         yield new PairOutcome.HalfMade(
+            half.pair(),
             finished(pair.first(), half.first()),
             half.second().map(second -> finished(pair.second(), second)));
       }
@@ -1434,13 +1429,12 @@ public final class Writer {
                       new PairOutcome.NotMade(finished(second, removed.get()), Optional.empty()));
                 }
                 case PairResult.HalfDone half -> {
-                  // The user is told at once: the next start has nothing to add.
-                  open.settle(half.pair());
                   token(half.first())
                       .ifPresent(
                           token -> parts.units.add(new Unit(token, Optional.empty(), creates)));
                   stop.accept(
                       new PairOutcome.HalfMade(
+                          half.pair(),
                           finished(first, half.first()),
                           half.second().map(ended -> finished(second, ended))));
                 }
@@ -1938,7 +1932,6 @@ public final class Writer {
                   over.run();
                 }
                 case PairResult.HalfDone half -> {
-                  open.settle(half.pair());
                   token(half.first())
                       .ifPresent(
                           token -> back.undone.add(new Unit(token, Optional.empty(), false)));
@@ -1949,6 +1942,7 @@ public final class Writer {
                           .map(whole ->
                               whole ? unit : new Unit(first, Optional.empty(), unit.creates())),
                       new PairOutcome.HalfMade(
+                          half.pair(),
                           undone(second, half.first()),
                           half.second().map(result -> undone(first, result))));
                   over.run();
@@ -2746,7 +2740,6 @@ public final class Writer {
                         tell(undone(first, other.get()));
                       }
                       case PairResult.HalfDone half -> {
-                        open.settle(half.pair());
                         if (asked == history) {
                           token(half.first())
                               .ifPresent(token -> {
@@ -2761,6 +2754,7 @@ public final class Writer {
                         host.rescan();
                         PairOutcome.HalfMade outcome =
                             new PairOutcome.HalfMade(
+                                half.pair(),
                                 undone(second, half.first()),
                                 half.second().map(result -> undone(first, result)));
                         note(outcome);

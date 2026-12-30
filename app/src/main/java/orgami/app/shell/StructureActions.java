@@ -848,7 +848,8 @@ final class StructureActions {
             Banner.Tone.UNCONFIRMED,
             partlyTitle(messages, partly),
             partlyText(messages, this::name, partly, banners.reason(partly.cause())),
-            concern);
+            concern,
+            toProblems(window, partly.stopped()));
       }
     }
   }
@@ -884,7 +885,7 @@ final class StructureActions {
     }
     String undo =
         messages.text(partly.undoable() ? "structure.partly.undo" : "structure.partly.no-undo");
-    if (partly.stopped() instanceof PairOutcome.HalfMade(var first, var second)) {
+    if (partly.stopped() instanceof PairOutcome.HalfMade(_, var first, var second)) {
       String to = name.apply(first.file());
       String from = name.apply(partly.left().getFirst());
       if (second.isEmpty()) {
@@ -913,7 +914,13 @@ final class StructureActions {
             ? messages.text("structure.half-undone.none", names(partly.left()), reason)
             : messages.text(
                 "structure.half-undone.text", names(partly.done()), names(partly.left()), reason),
-        Concern.ofFile("undo"));
+        Concern.ofFile("undo"),
+        toProblems(window, partly.stopped()));
+  }
+
+  /** Leads to the page of the problems, if what stopped a command is there. */
+  static List<Banner.Action> toProblems(MainWindow window, PairOutcome stopped) {
+    return stopped instanceof PairOutcome.HalfMade half ? window.toProblem(half.pair()) : List.of();
   }
 
   /** Says that an entry that went to another file is in both after an undo, or a redo. */
@@ -941,10 +948,15 @@ final class StructureActions {
                         ? "move.half.uncertain.title"
                         : "move.half-undone.title"),
                 text,
-                List.of()));
+                window.toProblem(half.pair())));
   }
 
   void say(Banner.Tone tone, String title, String text, Concern concern) {
+    say(tone, title, text, concern, List.of());
+  }
+
+  private void say(
+      Banner.Tone tone, String title, String text, Concern concern, List<Banner.Action> buttons) {
     WriteBanners banners = new WriteBanners(messages, this::name, (_, _) -> {});
     window
         .banners()
@@ -955,6 +967,6 @@ final class StructureActions {
                 title,
                 banners.about(concern),
                 text,
-                List.of()));
+                buttons));
   }
 }

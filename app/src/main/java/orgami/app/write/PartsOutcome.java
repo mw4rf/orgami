@@ -45,7 +45,7 @@ public sealed interface PartsOutcome {
     public Outcome cause() {
       return switch (stopped) {
         case PairOutcome.NotMade(Outcome cause, _) -> cause;
-        case PairOutcome.HalfMade(Outcome.Finished first, Optional<Outcome.Finished> second) ->
+        case PairOutcome.HalfMade(_, Outcome.Finished first, Optional<Outcome.Finished> second) ->
             second.orElse(first);
         case PairOutcome.Made _ -> throw new IllegalStateException("nothing ended it");
       };

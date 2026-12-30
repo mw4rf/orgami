@@ -141,6 +141,7 @@ on the page "Something needs your attention":
 | "A text is in two files" | A move stopped between the two files. Nothing is lost: delete the copy that you do not want, in Emacs |
 | "Something is in two places" | orgami was moving a file or a folder to another disk. Nothing is lost: look at both places, and delete what you do not want |
 | "An identifier is there without its link" | Make the link again if you still want it |
+| "Only one of two files was changed back" | An undo or a redo was made in the first file and not in the second. Compare the two |
 | "A command did not finish" | The message says which files were changed and which were not. Finish it yourself, or use the backups |
 | "A clock was stopped, and the next one was not started" | Start the clock again if you want it |
 | "A backup file could not be checked" | Your Org files are not affected |
@@ -148,9 +149,10 @@ on the page "Something needs your attention":
 orgami never repairs an Org file by itself at the start.
 
 Some of these are told at every start, because only you can say that they are dealt with: a file that
-changed while it was being written, something in two places, and the three where a command stopped between
-two files (a text in two files, an identifier without its link, a clock that was not started). When you have
-looked, choose **I Have Checked It** below the message. orgami then stops telling it, and the folders around
+changed while it was being written, something in two places, and those where a command stopped between two files (a text in two files, an
+identifier without its link, a clock that was not started, only one of two files changed back). They are on
+this page as soon as they happen, without a restart: the message that tells you leads there with **Show**.
+A case also goes from the page when you undo what was done of it. When you have looked, choose **I Have Checked It** below the message. orgami then stops telling it, and the folders around
 the file can be renamed, moved and put in the trash again. None of your files is changed; only the journal
 notes it, so this is not possible during a dry run.
 

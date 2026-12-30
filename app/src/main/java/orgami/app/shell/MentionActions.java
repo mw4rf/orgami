@@ -253,7 +253,7 @@ final class MentionActions {
         String reason = banners.reason(partly.cause());
         String text =
             switch (partly.stopped()) {
-              case PairOutcome.HalfMade(var first, var second) ->
+              case PairOutcome.HalfMade(_, var first, var second) ->
                   second.isPresent()
                       ? messages.text(
                           "mentions.half", name(first.file()), name(second.get().file()), reason)
@@ -269,7 +269,7 @@ final class MentionActions {
                         Banner.Subject.Kind.SEVERAL_ENTRIES, Optional.empty(), text, concern),
                     messages.text("mentions.half.title"),
                     text,
-                    List.of()));
+                    StructureActions.toProblems(window, partly.stopped())));
       }
     }
   }
@@ -301,7 +301,7 @@ final class MentionActions {
                 new Banner.Subject(Banner.Subject.Kind.SEVERAL_ENTRIES, Optional.empty(), text),
                 messages.text("structure.half-undone.title"),
                 text,
-                List.of()));
+                window.toProblem(half.pair())));
   }
 
   private void concerning(Mentioned.Row row, String operation, Consumer<Concern> then) {

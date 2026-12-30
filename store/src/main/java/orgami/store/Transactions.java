@@ -14,6 +14,7 @@ import orgami.store.Evaluator.Base;
 import orgami.store.Evaluator.Change;
 import orgami.store.Evaluator.Evaluation;
 import orgami.store.FileLoader.LoadResult;
+import orgami.store.JournalRecord.Begin;
 import orgami.store.JournalRecord.PairMember;
 import orgami.store.Recovery.Finding;
 import orgami.store.ReplaceOutcome.NotReplaced;
@@ -50,6 +51,11 @@ final class Transactions {
 
   /** What was found about earlier writes and that no result has told yet, by real path. */
   private final Map<Path, List<WritePolicy.Reason>> untold = new HashMap<>();
+
+  /** The last finding on each transaction; those that are left open are among them. */
+  private final Map<UUID, Finding> findings = new HashMap<>();
+
+  private boolean concluded;
 
   Transactions(
       Workspace workspace,
@@ -147,7 +153,9 @@ final class Transactions {
       // Nor can the file be read: the evaluation says why.
       return Optional.empty();
     }
-    for (Finding finding : Recovery.settle(ops, vault, journal, real)) {
+    List<Finding> found = Recovery.settle(ops, vault, journal, real);
+    keep(found);
+    for (Finding finding : found) {
       switch (finding) {
         case Finding.Undetermined(var transaction, String reason) -> {
           return Optional.of(new RecoveryPending(reason));
@@ -174,7 +182,47 @@ final class Transactions {
 
   /** Sees whether transactions left open have an end, now that this has another place. */
   void lookAgain(Path real) {
-    Recovery.lookAgain(ops, vault, journal, real);
+    keep(Recovery.lookAgain(ops, vault, journal, real));
+  }
+
+  /**
+   * Concludes on every transaction that is not left open for the user yet. No later result tells of
+   * it: the caller does.
+   */
+  void settleAll() {
+    keep(Recovery.settleAll(ops, vault, journal));
+  }
+
+  /** Notes what a recovery has found. */
+  void keep(List<Finding> found) {
+    for (Finding finding : found) {
+      UUID transaction = finding.transaction().transaction();
+      if (finding instanceof Finding.Undetermined && journal.isLeftOpen(transaction)) {
+        // What was found before is still all that is known.
+        continue;
+      }
+      findings.put(transaction, finding);
+      concluded = true;
+    }
+  }
+
+  /** Tells whether a recovery has found anything since this was asked last. */
+  boolean takeConcluded() {
+    boolean any = concluded;
+    concluded = false;
+    return any;
+  }
+
+  /** Returns what is left open for the user, in the order in which it began. */
+  List<Finding> leftOpen() {
+    if (journal.unfinished().isEmpty()) {
+      findings.clear();
+    }
+    return journal.unfinished().stream()
+        .map(Begin::transaction)
+        .filter(journal::isLeftOpen)
+        .map(findings::get)
+        .toList();
   }
 
   /** Resolves the links of a path, which may lead to a file that does not exist. */

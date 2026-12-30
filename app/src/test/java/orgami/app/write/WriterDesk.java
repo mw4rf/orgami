@@ -22,6 +22,7 @@ import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Document;
 import orgami.store.FaultyDrive;
 import orgami.store.FileSnapshot;
+import orgami.store.OpenCases;
 import orgami.store.OrgText;
 import orgami.store.StartUp;
 import orgami.store.Workspace;
@@ -51,6 +52,7 @@ final class WriterDesk {
   private final Workspace workspace;
   private WorkspaceSnapshot shown;
   private WriteCoordinator coordinator;
+  private OpenCases open = new OpenCases(List.of(), List.of());
 
   WriterDesk(FaultyDrive drive) {
     this.drive = drive;
@@ -89,9 +91,17 @@ final class WriterDesk {
     found = open();
   }
 
+  /**
+   * Says that the user has looked at the pair that is half done, if the page could be told of it.
+   */
+  void settleHalfPair() {
+    open.halfPairs().forEach(half -> coordinator.settle(half.pair()).join());
+  }
+
   private StartUp open() {
     coordinator = drive.coordinator(workspace, WritePolicy.ALWAYS);
     writer.prepare(preferences, new OperationRequests(preferences, CLOCK), Optional.empty());
+    coordinator.setOnOpenCases(cases -> open = cases);
     writer.open(coordinator);
     return coordinator.started().join();
   }

@@ -24,8 +24,11 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.store.CrashMatrix.Counts;
 import orgami.store.FaultyFileOps.Action;
 import orgami.store.FaultyFileOps.Call;
@@ -756,6 +759,66 @@ class SessionTest {
     assertEquals(Settled.NOT_OPEN, desk.coordinator.settle(UUID.randomUUID()).join());
     assertEquals(Settled.RECORDED, desk.coordinator.settle(half.pair()).join());
     assertEquals(List.of(), start(new Desk(memory, 3)).halfPairs());
+  }
+
+  /** Without a restart: it is told before the result, and ended by the user or by the undo. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aHalfDonePairIsToldAtOnceUntilItEnds(boolean undone) throws FileOpsException {
+    AtomicReference<Path> refused = new AtomicReference<>();
+    Desk desk = new Desk(new FaultyFileOps(memory, refusing(refused)), 1);
+    start(desk);
+    List<OpenCases> told = new ArrayList<>();
+    desk.coordinator.setOnOpenCases(told::add);
+    Written other = written(desk.write(addLine("x")));
+    written(await(desk.coordinator.undo(other.undo())));
+    assertEquals(List.of(), told, "nothing is open");
+    refused.set(FILE);
+    HalfDone half =
+        assertInstanceOf(HalfDone.class, await(desk.coordinator.submitPair(adding(), removing())));
+    assertEquals(1, told.size());
+    assertEquals(half.pair(), told.getFirst().halfPairs().getFirst().pair());
+
+    if (undone) {
+      UndoToken first = assertInstanceOf(Written.class, half.first()).undo();
+      written(await(desk.coordinator.undo(first)));
+    } else {
+      assertEquals(Settled.RECORDED, await(desk.coordinator.settle(half.pair())));
+    }
+    assertEquals(2, told.size());
+    assertEquals(OpenCases.NONE, told.getLast());
+    assertEquals(List.of(), start(new Desk(memory, 2)).halfPairs());
+  }
+
+  private static FaultyFileOps.Script refusing(AtomicReference<Path> file) {
+    return call ->
+        call.kind() == Kind.MOVE && file.get() != null && call.paths().contains(file.get())
+            ? Action.FAIL_WITHOUT_EFFECT
+            : Action.PASS;
+  }
+
+  /** The text is back where it was, and not removed yet from where it went. */
+  @Test
+  void aPairThatIsHalfUndoneEndsWithTheRestOfIt() throws FileOpsException {
+    AtomicReference<Path> refused = new AtomicReference<>();
+    Desk desk = new Desk(new FaultyFileOps(memory, refusing(refused)), 1);
+    start(desk);
+    List<OpenCases> told = new ArrayList<>();
+    desk.coordinator.setOnOpenCases(told::add);
+    Done done =
+        assertInstanceOf(Done.class, await(desk.coordinator.submitPair(adding(), removing())));
+    refused.set(OTHER);
+    assertInstanceOf(
+        HalfDone.class,
+        await(desk.coordinator.undoPair(done.first().undo(), done.second().undo())));
+    assertEquals(1, told.getLast().halfPairs().size());
+
+    refused.set(null);
+    written(await(desk.coordinator.undo(done.first().undo())));
+    assertEquals(OpenCases.NONE, told.getLast());
+    assertEquals(OLD, text(memory, FILE));
+    assertEquals(OTHER_OLD, text(memory, OTHER));
+    assertEquals(List.of(), start(new Desk(memory, 2)).halfPairs());
   }
 
   @Test

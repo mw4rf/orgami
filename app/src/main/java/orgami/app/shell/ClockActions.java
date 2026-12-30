@@ -502,7 +502,8 @@ final class ClockActions {
                           ? "clock.half.cancelled"
                           : "clock.half.stopped",
                       title(running),
-                      reason(half)));
+                      reason(half)),
+              window.toProblem(half.pair()));
     }
   }
 
@@ -517,14 +518,15 @@ final class ClockActions {
     }
     warn(
         messages.text("clock.half-undone.title"),
-        messages.text("clock.half-undone.text", name(half.first().file()), reason(half)));
+        messages.text("clock.half-undone.text", name(half.first().file()), reason(half)),
+        window.toProblem(half.pair()));
   }
 
   private String name(Path file) {
     return FileNames.of(session.stateProperty().get().content().roots(), file);
   }
 
-  private void warn(String title, String text) {
+  private void warn(String title, String text, List<Banner.Action> buttons) {
     window
         .banners()
         .show(
@@ -533,7 +535,7 @@ final class ClockActions {
                 new Banner.Subject(Banner.Subject.Kind.CLOCK, Optional.empty(), text),
                 title,
                 text,
-                List.of()));
+                buttons));
   }
 
   private String title(RunningClock clock) {

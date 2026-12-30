@@ -46,6 +46,8 @@ public record SessionProblem(
     HALF_CLOCKED("half-clocked"),
     /** An identifier was added for a link that was not written, or that was undone alone. */
     HALF_LINKED("half-linked"),
+    /** Only one of two changes that go together was undone, or made again. */
+    HALF_UNDONE("half-undone"),
     /** A command of several writes was cut short by the end of the application. */
     COMMAND_STOPPED("command-stopped"),
     /** Such commands may have been, and what is known of them cannot be read. */
@@ -82,6 +84,7 @@ public record SessionProblem(
             HALF_MOVED,
             HALF_CLOCKED,
             HALF_LINKED,
+            HALF_UNDONE,
             COMMAND_STOPPED,
             COMMAND_UNREADABLE,
             SAFETY_FILES ->

@@ -77,6 +77,7 @@ import orgami.store.FileContent;
 import orgami.store.FileSnapshot;
 import orgami.store.Log;
 import orgami.store.LogValue;
+import orgami.store.OpenCases;
 import orgami.store.OrgText;
 import orgami.store.PortableName;
 import orgami.store.Refusal;
@@ -1011,6 +1012,12 @@ public final class Session implements AutoCloseable {
                   writing.policy().apply(preferences),
                   writes);
           current.coordinator = Optional.of(coordinator);
+          coordinator.setOnOpenCases(cases ->
+              post(() -> {
+                if (current == opened) {
+                  follow(cases);
+                }
+              }));
           writer.open(coordinator);
           coordinator
               .started()
@@ -1048,29 +1055,8 @@ public final class Session implements AutoCloseable {
                   default ->
                       new SessionProblem(Kind.WRITES_BLOCKED, obstacle.getClass().getSimpleName());
                 }));
-    for (StartUp.Interrupted write : found.interrupted()) {
-      String file = write.file().toString();
-      switch (write.conclusion()) {
-        case WRITTEN -> {}
-        case NOT_WRITTEN -> problems.add(new SessionProblem(Kind.WRITE_LOST, file));
-        case CHANGED_ELSEWHERE ->
-            problems.add(
-                SessionProblem.open(
-                    Kind.WRITE_CHANGED_ELSEWHERE,
-                    named(write) + write.backup().map(backup -> " (" + backup + ")").orElse(""),
-                    write.transaction()));
-        case IN_BOTH_PLACES ->
-            problems.add(
-                SessionProblem.open(Kind.FILE_IN_BOTH_PLACES, named(write), write.transaction()));
-        case UNDETERMINED -> problems.add(new SessionProblem(Kind.WRITE_UNDETERMINED, file));
-      }
-    }
-    found
-        .halfPairs()
-        .forEach(pair ->
-            problems.add(
-                SessionProblem.open(
-                    half(pair.operation()), pair.first() + ", " + pair.second(), pair.pair())));
+    found.interrupted().stream().flatMap(write -> problem(write).stream()).forEach(problems::add);
+    found.halfPairs().stream().map(Session::problem).forEach(problems::add);
     for (StartUp.Stopped command : found.stopped()) {
       // Of one that this run has begun, in a folder that was closed since, the writer tells.
       if (!writer.hasBegun(command.command())) {
@@ -1095,6 +1081,50 @@ public final class Session implements AutoCloseable {
     }
   }
 
+  /**
+   * Tells what waits for the word of the user, by whatever write it was left. What is told already
+   * stays where it is, and what has ended otherwise goes.
+   */
+  private void follow(OpenCases cases) {
+    List<SessionProblem> open =
+        Stream.concat(
+                cases.interrupted().stream().flatMap(write -> problem(write).stream()),
+                cases.halfPairs().stream().map(Session::problem))
+            .toList();
+    List<SessionProblem> problems =
+        new ArrayList<>(
+            latest.problems().stream()
+                .filter(problem -> problem.open().isEmpty() || open.contains(problem))
+                .toList());
+    open.stream().filter(problem -> !problems.contains(problem)).forEach(problems::add);
+    if (!problems.equals(latest.problems())) {
+      publish(latest.with(problems));
+    }
+  }
+
+  private static Optional<SessionProblem> problem(StartUp.Interrupted write) {
+    String file = write.file().toString();
+    return switch (write.conclusion()) {
+      case WRITTEN -> Optional.empty();
+      case NOT_WRITTEN -> Optional.of(new SessionProblem(Kind.WRITE_LOST, file));
+      case CHANGED_ELSEWHERE ->
+          Optional.of(
+              SessionProblem.open(
+                  Kind.WRITE_CHANGED_ELSEWHERE,
+                  named(write) + write.backup().map(backup -> " (" + backup + ")").orElse(""),
+                  write.transaction()));
+      case IN_BOTH_PLACES ->
+          Optional.of(
+              SessionProblem.open(Kind.FILE_IN_BOTH_PLACES, named(write), write.transaction()));
+      case UNDETERMINED -> Optional.of(new SessionProblem(Kind.WRITE_UNDETERMINED, file));
+    };
+  }
+
+  private static SessionProblem problem(StartUp.HalfPair pair) {
+    return SessionProblem.open(
+        half(pair.operation()), pair.first() + ", " + pair.second(), pair.pair());
+  }
+
   private static String named(StartUp.Interrupted write) {
     return write.file() + write.to().map(to -> ", " + to).orElse("");
   }
@@ -1106,6 +1136,7 @@ public final class Session implements AutoCloseable {
     }
     return switch (operation) {
       case "ensure-id", "edit-body", "set-title" -> Kind.HALF_LINKED;
+      case "undo" -> Kind.HALF_UNDONE;
       default -> Kind.HALF_MOVED;
     };
   }

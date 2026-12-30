@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.application.ConditionalFeature;
@@ -47,6 +49,7 @@ import orgami.app.controls.MessagePane;
 import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarOrders;
@@ -55,6 +58,7 @@ import orgami.app.platform.MenuKey;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemMenu;
 import orgami.app.platform.SystemVersions;
+import orgami.app.session.SessionProblem;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
 import orgami.engine.preferences.InterfacePreferences;
@@ -82,6 +86,7 @@ public final class MainWindow {
   private final WindowHeader header;
   private final StatusBar status;
   private final BannerBar banners;
+  private Function<UUID, List<Banner.Action>> toProblem = _ -> List.of();
   private final SheetPane sheets;
   private final Commands commands;
   private final Messages messages;
@@ -540,6 +545,21 @@ public final class MainWindow {
 
   public void showInspector(Node inspector) {
     panes.setInspector(inspector);
+  }
+
+  /** Sets what {@link #toProblem} returns. */
+  void setProblemActions(Function<UUID, List<Banner.Action>> actions) {
+    toProblem = actions;
+  }
+
+  /**
+   * Returns the button for the banner that tells of a case at once: it leads to the page of the
+   * problems. None if the case is not there.
+   *
+   * @param open as in {@link SessionProblem#open}
+   */
+  List<Banner.Action> toProblem(UUID open) {
+    return toProblem.apply(open);
   }
 
   /** What the user must know, above the panes. */

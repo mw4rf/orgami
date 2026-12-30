@@ -752,7 +752,13 @@ final class EntryActions {
     if (outcome instanceof Outcome.Rehearsed(String name, Path file, Preview.Change change)) {
       showRehearsal(name, file, change);
     }
-    banners.of(outcome, concern).ifPresent(window.banners()::show);
+    banners
+        .of(outcome, concern)
+        .map(banner ->
+            outcome instanceof Outcome.Finished(_, _, WriteResult.ReplacedNotConfirmed open, _)
+                ? banner.offering(window.toProblem(open.undo().transaction()))
+                : banner)
+        .ifPresent(window.banners()::show);
   }
 
   /** Returns why something was not done, in words. */

@@ -153,7 +153,7 @@ class PartsStopTest {
     assertEquals(after, desk.drive.texts());
   }
 
-  // --- Half done, and not on record as told ----------------------------------
+  // --- Half done, until the user has looked at it ----------------------------------
 
   /** The four ways to a pair of which one half is refused. */
   private enum Half {
@@ -219,15 +219,17 @@ class PartsStopTest {
     abstract void act(WriterDesk desk);
   }
 
-  /** The user was told, but that is not on record: the next start tells it again. */
+  /** The next start tells it again, unless the word of the user is on record. */
   @ParameterizedTest
   @EnumSource
-  void aHalfDonePairThatIsNotSettledIsReportedAgain(Half half) {
+  void aHalfDonePairIsReportedAgainUntilItIsSettled(Half half) {
     WriterDesk plain = new WriterDesk(FaultyDrive.of(START));
     half.prepare(plain);
     int from = plain.drive.calls();
     plain.drive.keep(half.kept);
     half.act(plain);
+    assertEquals(1, new WriterDesk(plain.drive.afterAStop()).found.halfPairs().size());
+    plain.settleHalfPair();
     int to = plain.drive.calls();
     Map<String, String> expected = plain.drive.texts();
     assertEquals(List.of(), new WriterDesk(plain.drive.afterAStop()).found.halfPairs());
@@ -239,6 +241,7 @@ class PartsStopTest {
         half.prepare(desk);
         desk.drive.keep(half.kept, call, fault);
         half.act(desk);
+        desk.settleHalfPair();
         desk.drive.heal();
         String story = fault + " " + desk.drive.describe(call);
         List<FaultyDrive> starts = new ArrayList<>(desk.drive.afterAPowerCut());

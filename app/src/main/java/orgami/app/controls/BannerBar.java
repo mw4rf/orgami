@@ -306,6 +306,16 @@ public final class BannerBar extends VBox {
     removeIf(line -> line.banner.subject().kind() == kind);
   }
 
+  /** Removes the one that is about this, which is now said better. */
+  public void clear(Banner.Subject subject) {
+    removeIf(line -> line.banner.subject().equals(subject));
+  }
+
+  /** Removes those that offer this, which leads nowhere any more. */
+  public void clearOffering(Banner.Action action) {
+    removeIf(line -> line.banner.actions().contains(action));
+  }
+
   /** Removes the banner of the reminders. */
   public void clearReminder() {
     clear(Banner.Subject.Kind.REMINDERS);

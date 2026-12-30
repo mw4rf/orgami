@@ -109,12 +109,29 @@ final class Recovery {
         journal.unfinished().stream()
             .filter(begin -> begin.concerns(file) && !journal.isLeftOpen(begin.transaction()))
             .toList();
+    return settle(ops, vault, journal, open, Set.of(file.getParent()));
+  }
+
+  /**
+   * Does the same for every file, once a command is over: what the user has to see of it is then
+   * known at once, and not only when the file is written again.
+   */
+  static List<Finding> settleAll(FileOps ops, BackupVault vault, Journal journal) {
+    List<Begin> open =
+        journal.unfinished().stream()
+            .filter(begin -> !journal.isLeftOpen(begin.transaction()))
+            .toList();
+    return settle(ops, vault, journal, open, Set.of());
+  }
+
+  private static List<Finding> settle(
+      FileOps ops, BackupVault vault, Journal journal, List<Begin> open, Set<Path> directories) {
     if (open.isEmpty()) {
       return List.of();
     }
     Recovery recovery = new Recovery(ops, vault, journal);
     List<Finding> findings = recovery.conclude(open);
-    Set<Path> toClean = new TreeSet<>(Set.of(file.getParent()));
+    Set<Path> toClean = new TreeSet<>(directories);
     open.forEach(transaction -> toClean.addAll(places(transaction)));
     toClean.forEach(recovery::removeTempFiles);
     return findings;
@@ -124,13 +141,13 @@ final class Recovery {
    * Looks again at the transactions left open that concern a file or a folder which has just got
    * another place: this may be how the user has dealt with one of two places.
    */
-  static void lookAgain(FileOps ops, BackupVault vault, Journal journal, Path moved) {
+  static List<Finding> lookAgain(FileOps ops, BackupVault vault, Journal journal, Path moved) {
     List<Begin> open =
         journal.unfinished().stream()
             .filter(begin -> begin.relocation().isPresent())
             .filter(begin -> begin.concerns(moved) && journal.isLeftOpen(begin.transaction()))
             .toList();
-    new Recovery(ops, vault, journal).conclude(open);
+    return new Recovery(ops, vault, journal).conclude(open);
   }
 
   /** Where a transaction may have left a temp file. */

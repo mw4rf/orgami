@@ -607,8 +607,8 @@ mutant undo-of-another-file in store/src/main/java/orgami/store/WriteCoordinator
 killed by SessionTest.undoIsRefusedWhenItCannotBeExact
 
 mutant undo-of-a-pair-in-the-same-order in store/src/main/java/orgami/store/WriteCoordinator.java
-- submitPair(undoing(second), undoing(first))
-+ submitPair(undoing(first), undoing(second))
+- runPair(undoing(second), undoing(first), identifiers)
++ runPair(undoing(first), undoing(second), identifiers)
 killed by SessionTest.pairMovesATextAndCanBeUndone
 
 mutant creation-without-a-final-newline in store/src/main/java/orgami/store/WriteCoordinator.java

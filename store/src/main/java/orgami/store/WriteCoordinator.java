@@ -10,8 +10,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -19,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.orgcore.edit.EditPlan;
@@ -125,6 +129,16 @@ public final class WriteCoordinator {
   private FileCommands fileCommands;
   private Instant maintained = Instant.MIN;
 
+  /** The pairs that are half done, as they were read last; empty if they may have changed. */
+  private Optional<List<StartUp.HalfPair>> halves = Optional.empty();
+
+  /** The pairs that end once a write is undone, by that write. */
+  private final Map<UUID, UUID> endedByUndo = new HashMap<>();
+
+  private OpenCases told = OpenCases.NONE;
+
+  private volatile Consumer<OpenCases> onOpenCases;
+
   WriteCoordinator(
       Workspace workspace,
       Path application,
@@ -180,9 +194,20 @@ public final class WriteCoordinator {
     return started.copy();
   }
 
+  /**
+   * Sets what is told, from now on, when there are other cases that wait for the word of the user
+   * than before: those that the start has found and that are still open, and those that a write or
+   * its undo has left since. It is told on the thread of the writes, before the result of what has
+   * changed them. Without a listener, such a case is told by the next write of its file, and by the
+   * next start.
+   */
+  public void setOnOpenCases(Consumer<OpenCases> listener) {
+    onOpenCases = Objects.requireNonNull(listener);
+  }
+
   /** Makes a change. */
   public CompletableFuture<WriteResult> submit(WriteRequest request) {
-    return submit(() -> run(request, Optional.empty(), UUID::randomUUID), Refused::because);
+    return submitWrite(() -> run(request, Optional.empty(), UUID::randomUUID), Refused::because);
   }
 
   /** Says what a change would do. Reads the file, in its turn, and writes nothing anywhere. */
@@ -211,8 +236,8 @@ public final class WriteCoordinator {
 
   private CompletableFuture<PairResult> submitPair(
       WriteRequest first, WriteRequest second, Supplier<UUID> identifiers) {
-    return submit(
-        () -> runPair(first, second, identifiers),
+    return submitWrite(
+        () -> noted(runPair(first, second, identifiers)),
         reason -> new PairResult.NothingDone(Member.FIRST, Refused.because(reason)));
   }
 
@@ -222,7 +247,19 @@ public final class WriteCoordinator {
    * UndoRefusals}. To redo, undo the undo.
    */
   public CompletableFuture<WriteResult> undo(UndoToken write) {
-    return submit(undoing(write));
+    return undo(write, UUID::randomUUID);
+  }
+
+  private CompletableFuture<WriteResult> undo(UndoToken write, Supplier<UUID> identifiers) {
+    return submitWrite(
+        () -> {
+          WriteResult result = run(undoing(write), Optional.empty(), identifiers);
+          if (result instanceof Written) {
+            endHalfPair(write);
+          }
+          return result;
+        },
+        Refused::because);
   }
 
   /**
@@ -230,7 +267,26 @@ public final class WriteCoordinator {
    * where it had been added.
    */
   public CompletableFuture<PairResult> undoPair(UndoToken first, UndoToken second) {
-    return submitPair(undoing(second), undoing(first));
+    return undoPair(first, second, UUID::randomUUID);
+  }
+
+  private CompletableFuture<PairResult> undoPair(
+      UndoToken first, UndoToken second, Supplier<UUID> identifiers) {
+    return submitWrite(
+        () -> {
+          PairResult result = noted(runPair(undoing(second), undoing(first), identifiers));
+          switch (result) {
+            case PairResult.Done _ -> {
+              endHalfPair(second);
+              endHalfPair(first);
+            }
+            // What was not undone may be undone alone later.
+            case PairResult.HalfDone half -> endedByUndo.put(first.transaction(), half.pair());
+            case PairResult.NothingDone _ -> {}
+          }
+          return result;
+        },
+        reason -> new PairResult.NothingDone(Member.FIRST, Refused.because(reason)));
   }
 
   /**
@@ -239,7 +295,7 @@ public final class WriteCoordinator {
    * writes are made, these stay, are told, and can be undone.
    */
   public CompletableFuture<FileResult> submit(FileCommand command) {
-    return submit(
+    return submitWrite(
         () -> {
           if (obstacle.isPresent()) {
             return new FileResult.NothingDone(
@@ -269,7 +325,7 @@ public final class WriteCoordinator {
    */
   public CompletableFuture<FileResult> undo(FileUndo made) {
     Path subject = made.steps().getLast().file();
-    return submit(
+    return submitWrite(
         () -> {
           if (obstacle.isPresent()) {
             return new FileResult.NothingDone(subject, Refused.because(obstacle.get()));
@@ -332,7 +388,7 @@ public final class WriteCoordinator {
    *     pair
    */
   public CompletableFuture<Settled> settle(UUID identifier) {
-    return submit(() -> settleCase(identifier), reason -> Settled.NOT_RECORDED);
+    return submitWrite(() -> settleCase(identifier), reason -> Settled.NOT_RECORDED);
   }
 
   /**
@@ -421,8 +477,7 @@ public final class WriteCoordinator {
 
     /** See {@link WriteCoordinator#submit(WriteRequest)}. */
     public CompletableFuture<WriteResult> submit(WriteRequest request) {
-      return WriteCoordinator.this.submit(
-          () -> run(request, Optional.empty(), this::next), Refused::because);
+      return submitWrite(() -> run(request, Optional.empty(), this::next), Refused::because);
     }
 
     /** See {@link WriteCoordinator#submitPair}. */
@@ -432,12 +487,12 @@ public final class WriteCoordinator {
 
     /** See {@link WriteCoordinator#undo(UndoToken)}. */
     public CompletableFuture<WriteResult> undo(UndoToken write) {
-      return submit(undoing(write));
+      return WriteCoordinator.this.undo(write, this::next);
     }
 
     /** See {@link WriteCoordinator#undoPair}. */
     public CompletableFuture<PairResult> undoPair(UndoToken first, UndoToken second) {
-      return WriteCoordinator.this.submitPair(undoing(second), undoing(first), this::next);
+      return WriteCoordinator.this.undoPair(first, second, this::next);
     }
 
     /** Says that nothing more comes, and that the caller tells what became of it. */
@@ -461,6 +516,19 @@ public final class WriteCoordinator {
 
   /** Something to do; or its refusal, when the executor does not run it. */
   private record Job(Runnable run, Runnable refuse) {}
+
+  /** Does the same for what may leave a case open, or end one. */
+  private <T> CompletableFuture<T> submitWrite(Supplier<T> task, Function<Refusal, T> refusal) {
+    return submit(
+        () -> {
+          try {
+            return task.get();
+          } finally {
+            tellOpenCases();
+          }
+        },
+        refusal);
+  }
 
   private <T> CompletableFuture<T> submit(Supplier<T> task, Function<Refusal, T> refusal) {
     CompletableFuture<T> result = new CompletableFuture<>();
@@ -573,6 +641,7 @@ public final class WriteCoordinator {
     backups = new Backups(ops, vault, journal);
     trash = new Trash(directory, clock);
     Recovery.Report report = Recovery.run(ops, vault, journal, directoriesOfFiles());
+    transactions.keep(report.findings());
     List<String> problems = new ArrayList<>(report.failures());
     Optional<Journal.History> history = Optional.empty();
     try {
@@ -598,10 +667,12 @@ public final class WriteCoordinator {
       left = commands.take();
       problems.addAll(maintain());
     }
+    halves = history.map(WriteCoordinator::halfPairs);
+    told = openCases();
     return new StartUp(
         transactions.obstacle(),
         report.findings().stream().map(WriteCoordinator::interrupted).toList(),
-        halfPairs(history),
+        halves.orElse(List.of()),
         stopped(left.entries(), history),
         left.unreadable(),
         report.damage().size(),
@@ -621,11 +692,64 @@ public final class WriteCoordinator {
     return directories;
   }
 
-  private static List<StartUp.HalfPair> halfPairs(Optional<Journal.History> history) {
-    return history.stream()
-        .flatMap(read -> read.halfPairs().stream())
-        .map(WriteCoordinator::halfPair)
-        .toList();
+  private static List<StartUp.HalfPair> halfPairs(Journal.History history) {
+    return history.halfPairs().stream().map(WriteCoordinator::halfPair).toList();
+  }
+
+  private OpenCases openCases() {
+    return new OpenCases(
+        transactions.leftOpen().stream().map(WriteCoordinator::interrupted).toList(),
+        halves.orElse(told.halfPairs()));
+  }
+
+  /** Sees what the last job has left for the user, and tells it if it is not what was told. */
+  private void tellOpenCases() {
+    Consumer<OpenCases> listener = onOpenCases;
+    if (listener == null || transactions == null) {
+      return;
+    }
+    try {
+      transactions.settleAll();
+      if (transactions.takeConcluded()) {
+        // The second change of a pair may be among them.
+        halves = Optional.empty();
+      }
+      if (halves.isEmpty()) {
+        try {
+          halves = Optional.of(halfPairs(journal.read()));
+        } catch (FileOpsException e) {
+          LOG.warning("the journal cannot be read: half-done pairs are told later");
+        }
+      }
+      OpenCases now = openCases();
+      if (!now.equals(told)) {
+        told = now;
+        listener.accept(now);
+      }
+    } catch (RuntimeException e) {
+      LOG.error("what is left open cannot be told: {0}", LogValue.type(e));
+    }
+  }
+
+  /** Ends the pair of which only this write was made, or remained to be undone. */
+  private void endHalfPair(UndoToken undone) {
+    if (obstacle.isPresent()) {
+      return;
+    }
+    Optional<UUID> pair = Optional.ofNullable(endedByUndo.remove(undone.transaction()));
+    if (pair.isEmpty() && !halves.equals(Optional.of(List.of()))) {
+      try {
+        pair =
+            journal.read().halfPairs().stream()
+                .filter(begin -> begin.transaction().equals(undone.transaction()))
+                .map(begin -> begin.pair().orElseThrow().pair())
+                .findFirst();
+      } catch (FileOpsException e) {
+        // It is told until the user says otherwise.
+      }
+    }
+    // Without the record, it is told again: nothing depends on it.
+    pair.ifPresent(this::settleCase);
   }
 
   /** Those of which something was not written, or may not have been. */
@@ -769,6 +893,13 @@ public final class WriteCoordinator {
     return result;
   }
 
+  private PairResult noted(PairResult result) {
+    if (result instanceof PairResult.HalfDone) {
+      halves = Optional.empty();
+    }
+    return result;
+  }
+
   private PairResult runPair(WriteRequest first, WriteRequest second, Supplier<UUID> identifiers) {
     if (obstacle.isPresent()) {
       return new PairResult.NothingDone(Member.FIRST, Refused.because(obstacle.get()));
@@ -827,6 +958,7 @@ public final class WriteCoordinator {
         return Settled.NOT_RECORDED;
       }
       refused = journal.settlePair(identifier);
+      halves = Optional.empty();
     }
     return refused.isEmpty() ? Settled.RECORDED : Settled.NOT_RECORDED;
   }

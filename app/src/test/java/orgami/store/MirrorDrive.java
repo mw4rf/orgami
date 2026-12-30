@@ -78,6 +78,21 @@ public final class MirrorDrive {
                 : Action.PASS;
   }
 
+  /** Has another program write a file just after orgami has replaced it, before it looks again. */
+  public void overwriteOnceReplaced(Path file, String text) {
+    boolean[] replaced = {false};
+    script =
+        call -> {
+          if (replaced[0]) {
+            heal();
+            write(file, text);
+          } else {
+            replaced[0] = call.kind() == Kind.MOVE && call.paths().contains(file);
+          }
+          return Action.PASS;
+        };
+  }
+
   /** Has nothing be made in a folder. */
   public void refuseCreating(Path folder) {
     script =

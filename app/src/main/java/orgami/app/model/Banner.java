@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import orgami.app.write.Concern;
 
 /**
@@ -39,6 +40,18 @@ public record Banner(
 
   public Banner(Tone tone, Subject subject, String title, String text, List<Action> actions) {
     this(tone, subject, title, "", text, actions);
+  }
+
+  /** Returns the same with other buttons after its own. */
+  public Banner offering(List<Action> more) {
+    return new Banner(
+        tone,
+        subject,
+        title,
+        about,
+        text,
+        Stream.concat(actions.stream(), more.stream()).toList(),
+        parts);
   }
 
   /** How it looks, whether it goes by itself, and what gives way to what: the first to the last. */

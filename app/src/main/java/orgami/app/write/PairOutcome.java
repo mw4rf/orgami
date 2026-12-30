@@ -1,6 +1,7 @@
 package orgami.app.write;
 
 import java.util.Optional;
+import java.util.UUID;
 import orgami.engine.write.OperationRequests.Pair;
 
 /**
@@ -24,8 +25,9 @@ public sealed interface PairOutcome {
   /**
    * Only the first was written, or not even that is certain.
    *
+   * @param pair what it is called among the cases that wait for the word of the user
    * @param second empty if it was not tried, as the first is not certain to last
    */
-  record HalfMade(Outcome.Finished first, Optional<Outcome.Finished> second)
+  record HalfMade(UUID pair, Outcome.Finished first, Optional<Outcome.Finished> second)
       implements PairOutcome {}
 }

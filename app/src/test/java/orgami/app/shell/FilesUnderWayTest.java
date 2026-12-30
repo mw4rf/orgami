@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.ContextMenuEvent;
@@ -27,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.PaletteItem;
+import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.FileChangeSheet;
 import orgami.app.controls.FolderSheet;
 import orgami.app.model.Banner;
@@ -36,6 +38,8 @@ import orgami.app.note.Passage;
 import orgami.app.session.SessionProblem;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.write.Change;
+import orgami.app.write.SelectedEntry;
 import orgami.store.FileCommand;
 import orgami.store.FileOperation;
 import orgami.store.FilePreview;
@@ -421,22 +425,62 @@ class FilesUnderWayTest extends FileWindow {
 
   /** Leaves a file in two places, as the end of another session. */
   private void leaveInTwoPlaces() throws IOException {
+    openWithVolume();
+    edit(path("notes/ash.org"));
+    moveInTwoPlaces("notes/ash.org");
+    window.close();
+    drive.heal();
+  }
+
+  private void openWithVolume() throws IOException {
     openOnDrive();
     drive.putVolume(path("empty"));
     open("");
-    Path old = path("notes/ash.org");
-    edit(old);
+  }
+
+  /** Moves a file to the other volume, where neither it nor its copy can be removed. */
+  private void moveInTwoPlaces(String name) {
+    Path old = path(name);
+    Path copy = path("empty").resolve(old.getFileName());
+    int before = problems().size();
     goTo(note(old));
     window.run(CommandId.MOVE_FILE);
     FolderSheet folders = sheet(FolderSheet.class);
     HeadlessFx.run(() -> folders.field().setText("empty"));
     HeadlessFx.type(KeyCode.ENTER);
     sheet(FileChangeSheet.class);
-    drive.refuseRemoving(old, path("empty/ash.org"));
+    drive.refuseRemoving(old, copy);
     HeadlessFx.type(KeyCode.ENTER);
-    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
-    window.close();
-    drive.heal();
+    HeadlessFx.waitUntil("told", () -> problems().size() > before);
+    HeadlessFx.waitUntil(
+        "said",
+        () -> window.banners().stream().anyMatch(one -> one.tone() == Banner.Tone.UNCONFIRMED));
+  }
+
+  /** Follows the only banner, the one that has just said what happened. */
+  private void showFromTheBanner() {
+    List<Banner> banners = window.banners();
+    assertEquals(1, banners.size(), banners::toString);
+    assertEquals(Banner.Tone.UNCONFIRMED, banners.getFirst().tone());
+    HeadlessFx.run(button(window.messages.text("banner.problems.show"))::fire);
+    HeadlessFx.awaitLayout(window.scene);
+    assertEquals(List.of(), window.banners());
+  }
+
+  private Button button(String text) {
+    return NoteWindow.fx(() ->
+        window.scene.getRoot().lookupAll(".button").stream()
+            .map(Button.class::cast)
+            .filter(one -> text.equals(one.getText()))
+            .findFirst()
+            .orElseThrow());
+  }
+
+  private List<Button> checkedButtons() {
+    return NoteWindow.fx(() ->
+        window.scene.getRoot().lookupAll(".problem-checked").stream()
+            .map(Button.class::cast)
+            .toList());
   }
 
   /** Opens the window again, and the page of the problems from the banner that tells of them. */
@@ -512,6 +556,139 @@ class FilesUnderWayTest extends FileWindow {
     awaitRefused(trashNotes(), false);
     assertEquals(List.of(), problems());
     assertEquals(before, onDrive());
+  }
+
+  /** What is refused because of it leads to a page that has it, without a restart. */
+  @Test
+  void aMoveLeftInTwoPlacesIsOnThePageAtOnce() throws IOException {
+    openWithVolume();
+    moveInTwoPlaces("notes/ash.org");
+    drive.heal();
+    assertEquals(List.of(SessionProblem.Kind.FILE_IN_BOTH_PLACES), problems());
+    Map<String, String> before = onDrive();
+    awaitRefused(trashNotes(), true);
+
+    assertEquals(1, window.banners().size());
+    goTo(folder(path("notes")));
+    window.run(CommandId.TRASH_FILE);
+    window.awaitSaid("write.reason.left-open");
+    Snapshots.save("problem-of-this-session", window.scene);
+    assertEquals(before, onDrive());
+
+    HeadlessFx.run(button(window.messages.text("banner.problems.show"))::fire);
+    window.awaitSaid("session.problem.file-in-both-places.title");
+    window.press("problems.checked");
+    HeadlessFx.waitUntil("told no more", () -> problems().isEmpty());
+    HeadlessFx.waitUntil(
+        "page left",
+        () -> !window.says(window.messages.text("session.problem.file-in-both-places.title")));
+    assertEquals(before, onDrive());
+    trash(path("notes"));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("gone", () -> !onDrive().containsKey("notes"));
+
+    window.close();
+    window = new NoteWindow(files, path("a.org"), window.messages);
+    awaitRefused(new FileOperation.CreateFolder(path("later")), false);
+    assertEquals(List.of(), problems());
+    assertEquals(List.of(), window.banners());
+  }
+
+  /** Told at the start and met again, it is one case; one of the two places ends it as well. */
+  @Test
+  void aCaseIsOnThePageOnceAndGoesWhenOnePlaceDoes() throws IOException {
+    leaveInTwoPlaces();
+    openProblems();
+    moveInTwoPlaces("notes/tall-trees.org");
+    drive.heal();
+    assertEquals(
+        List.of(SessionProblem.Kind.FILE_IN_BOTH_PLACES, SessionProblem.Kind.FILE_IN_BOTH_PLACES),
+        problems());
+    HeadlessFx.waitUntil("both", () -> checkedButtons().size() == 2);
+
+    goTo(note(path("notes/ash.org")));
+    window.run(CommandId.TRASH_FILE);
+    sheet(ConfirmSheet.class);
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("one left", () -> problems().size() == 1);
+    assertTrue(
+        NoteWindow.fx(() ->
+            window
+                .session
+                .stateProperty()
+                .get()
+                .problems()
+                .getFirst()
+                .detail()
+                .contains("tall-trees.org")));
+  }
+
+  @Test
+  void aFileChangedElsewhereIsOnThePageAtOnce() throws IOException {
+    openOnDrive();
+    open("");
+    Path plan = path("work").resolve("plan.org");
+    SelectedEntry entry =
+        NoteWindow.fx(() ->
+            new SelectedEntry(
+                window
+                    .session
+                    .stateProperty()
+                    .get()
+                    .content()
+                    .outline(plan)
+                    .orElseThrow()
+                    .entries()
+                    .getFirst()));
+    drive.overwriteOnceReplaced(plan, "* Foreign\n");
+    window.session.writer().submit(Change.title(entry, "Scheme"), _ -> {});
+    awaitProblem(SessionProblem.Kind.WRITE_CHANGED_ELSEWHERE);
+    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
+    showFromTheBanner();
+    window.press("problems.checked");
+    HeadlessFx.waitUntil("told no more", () -> problems().isEmpty());
+    assertEquals("* Foreign\n", onDrive().get("work/plan.org"));
+
+    window.close();
+    window = new NoteWindow(files, path("a.org"), window.messages);
+    awaitRefused(new FileOperation.CreateFolder(path("later")), false);
+    assertEquals(List.of(), problems());
+  }
+
+  private void leaveTwoCases() throws IOException {
+    openWithVolume();
+    moveInTwoPlaces("notes/ash.org");
+    drive.heal();
+    moveInTwoPlaces("notes/tall-trees.org");
+    window.close();
+    drive.heal();
+    window = new NoteWindow(files, path("a.org"), window.messages);
+    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
+    window.press("banner.problems.show");
+    HeadlessFx.waitUntil("both", () -> checkedButtons().size() == 2);
+  }
+
+  @Test
+  void theNextCaseHasTheKeyboardOnceOneIsEnded() throws IOException {
+    leaveTwoCases();
+    HeadlessFx.run(checkedButtons().getFirst()::requestFocus);
+    HeadlessFx.type(KeyCode.SPACE);
+    HeadlessFx.waitUntil("one left", () -> problems().size() == 1);
+    HeadlessFx.waitUntil("one button", () -> checkedButtons().size() == 1);
+    HeadlessFx.waitUntil(
+        "focus", () -> NoteWindow.fx(() -> checkedButtons().getFirst().isFocused()));
+    HeadlessFx.type(KeyCode.SPACE);
+    HeadlessFx.waitUntil("none left", () -> problems().isEmpty());
+  }
+
+  @Test
+  void theBannerDoesNotComeBackWhileOthersRemain() throws IOException {
+    leaveTwoCases();
+    assertEquals(List.of(), window.banners());
+    HeadlessFx.run(checkedButtons().getFirst()::fire);
+    HeadlessFx.waitUntil("one left", () -> checkedButtons().size() == 1);
+    assertEquals(1, problems().size());
+    assertEquals(List.of(), window.banners());
   }
 
   @Test

@@ -1443,6 +1443,7 @@ class StructureActionsTest {
             List.of(from),
             false,
             new PairOutcome.HalfMade(
+                java.util.UUID.randomUUID(),
                 new Outcome.Finished("refile-add", to, uncertain, Optional.empty()),
                 Optional.empty()));
     assertEquals(

@@ -215,7 +215,7 @@ class WriterFaultsTest {
       return switch (outcome) {
         case PairOutcome.Made _ -> throw new AssertionError("told otherwise");
         case PairOutcome.NotMade(Outcome cause, _) -> of(cause);
-        case PairOutcome.HalfMade(Outcome.Finished first, Optional<Outcome.Finished> second) -> {
+        case PairOutcome.HalfMade(_, Outcome.Finished first, Optional<Outcome.Finished> second) -> {
           Told told = of(first);
           assertEquals(told.complete, second.isPresent(), "tried after one that is not certain");
           yield second.map(ended -> told.then(of(ended))).orElse(told);
@@ -438,7 +438,7 @@ class WriterFaultsTest {
                 switch (stop) {
                   case PairOutcome.Made _ -> Stream.<Outcome>empty();
                   case PairOutcome.NotMade(Outcome cause, _) -> Stream.of(cause);
-                  case PairOutcome.HalfMade(var first, var second) ->
+                  case PairOutcome.HalfMade(_, var first, var second) ->
                       Stream.of(second.orElse(first));
                 }));
   }

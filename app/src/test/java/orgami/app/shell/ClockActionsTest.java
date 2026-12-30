@@ -621,12 +621,22 @@ class ClockActionsTest {
         "* A\nCLOCK: [2024-02-29 Thu 13:00]--[2024-02-29 Thu 14:05] =>  1:05\n", files.read(file));
     assertEquals("* C\n", files.read(other));
     awaitState(ClockState.None.class);
+    // The page has it at once, and the banner leads there.
+    List<SessionProblem> problems = fx(() -> session.stateProperty().get().problems());
+    assertEquals(
+        List.of(SessionProblem.Kind.HALF_CLOCKED),
+        problems.stream().map(SessionProblem::kind).toList());
+    assertEquals(
+        List.of(messages.text("banner.problems.show")),
+        banner.actions().stream().map(Banner.Action::name).toList());
     // Only what was written is the last change.
     assertEquals(List.of("a.org: stop of a clock"), lastChange());
     run(CommandId.UNDO);
     awaitFile(file, before);
 
-    // The user knows: the next start says nothing of it.
+    // Nothing is half done any more: neither the page nor the next start says anything of it.
+    HeadlessFx.waitUntil(
+        "ended", () -> fx(() -> session.stateProperty().get().problems()).isEmpty());
     Session next = files.open();
     session = next;
     // What the coordinator has found is known before it writes.

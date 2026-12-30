@@ -4,11 +4,14 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -276,6 +279,9 @@ public final class Workbench {
   private SessionState state;
   private Place place = new Start();
 
+  /** What the banners offer that tell of a case at once, while the page has it. */
+  private final Map<UUID, Banner.Action> leading = new HashMap<>();
+
   /** The list that was shown last, to come back to it. */
   private Place lastList = new Start();
 
@@ -512,6 +518,7 @@ public final class Workbench {
           }
         });
     window.setOnSettingsNotice(() -> go(new Problems()));
+    window.setProblemActions(this::toProblem);
     sidebar.setOnChoose(this::choose);
     month.setOnDay(this::chooseDay);
     window.setOnFocusContent(this::focusContent);
@@ -1806,6 +1813,15 @@ public final class Workbench {
       sidebarActions.cancel();
       window.showSidebar(new MessagePane(messages.text("empty.sidebar.title"), ""));
     }
+    leading
+        .entrySet()
+        .removeIf(lead -> {
+          boolean ended = !isTold(after, lead.getKey());
+          if (ended) {
+            window.banners().clearOffering(lead.getValue());
+          }
+          return ended;
+        });
     // One that has ended is no news.
     if (before == null || !before.problems().containsAll(after.problems())) {
       actions.tellProblems(after, opening, () -> go(new Problems()));
@@ -2503,7 +2519,28 @@ public final class Workbench {
     }
   }
 
-  /** The user has looked at a problem of the start. What is left of the page keeps the keyboard. */
+  private static boolean isTold(SessionState state, UUID open) {
+    return state.problems().stream().anyMatch(one -> one.open().equals(Optional.of(open)));
+  }
+
+  /**
+   * Returns what leads to a case from the banner that says how it came to be. That one says more
+   * than the banner of the page, which goes.
+   */
+  private List<Banner.Action> toProblem(UUID open) {
+    if (!isTold(state, open)) {
+      return List.of();
+    }
+    window.banners().clear(Banner.Subject.of(Banner.Subject.Kind.PROBLEMS));
+    return List.of(
+        leading.computeIfAbsent(
+            open,
+            _ ->
+                new Banner.Action(
+                    messages.text("banner.problems.show"), () -> go(new Problems()))));
+  }
+
+  /** The user has looked at a problem. What is left of the page keeps the keyboard. */
   private void checked(SessionProblem problem, Runnable failed) {
     session.settle(
         problem,
@@ -2511,6 +2548,10 @@ public final class Workbench {
           if (ended) {
             if (state.problems().isEmpty()) {
               window.banners().clear(Banner.Subject.Kind.PROBLEMS);
+            }
+            if (shown != null) {
+              // The page is a new one, which scrolls: nothing is found in it before.
+              shown.applyCss();
             }
             Node next = shown == null ? null : shown.lookup(".problem-checked");
             if (next == null) {
