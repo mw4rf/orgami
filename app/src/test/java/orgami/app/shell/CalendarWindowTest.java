@@ -91,6 +91,7 @@ import orgami.app.shell.WindowState.ShownCalendar;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.app.views.CalendarPage;
 import orgami.app.views.CaptureSheet;
 import orgami.app.views.DayNotePane;
@@ -309,13 +310,20 @@ class CalendarWindowTest {
     return node == null || node.isVisible() && isInSight(node.getParent());
   }
 
+  private WindowHeader header() {
+    return (WindowHeader) scene.lookup(".window-header");
+  }
+
   // --- Reaching the views ----------------------------------------------------
 
-  @Test
-  void theHeaderShowsEachView() {
-    open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n", "");
-    // With the fonts of some systems, the choice of the view has no room at the usual width.
-    HeadlessFx.run(() -> window.stage().setWidth(1300));
+  @ParameterizedTest
+  @EnumSource
+  void theHeaderShowsEachView(Typeface font) {
+    open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n", font.in("[ui]\n"));
+    // The buttons are there where they have room, which the font decides.
+    double width = Math.max(1000, Math.ceil(fx(() -> header().widthForViews())));
+    HeadlessFx.run(() -> window.stage().setWidth(width));
+    HeadlessFx.waitUntil("width", () -> scene.getWidth() == width);
     HeadlessFx.awaitLayout(scene);
     for (var view :
         List.of(
@@ -327,7 +335,8 @@ class CalendarWindowTest {
       Node button =
           fx(() ->
               scene.getRoot().lookupAll(".toggle-button").stream()
-                  .filter(node -> ((ToggleButton) node).getText().equals(view.getKey()))
+                  .filter(node ->
+                      isInSight(node) && ((ToggleButton) node).getText().equals(view.getKey()))
                   .findFirst()
                   .orElseThrow());
       HeadlessFx.click(button);

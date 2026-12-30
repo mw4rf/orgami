@@ -434,6 +434,20 @@
     -fx-font-size: 0.846em;
 }
 
+/* The fonts of other systems are wider. No text of the interface is smaller than these names. */
+.root:narrow .menu-bar:close {
+    -fx-spacing: 0;
+    -fx-padding: 0 0 0 5px;
+}
+
+.root:narrow .menu-bar:close > .container > .menu-button {
+    -fx-padding: 0.2em 0.13em 0.2em 0.13em;
+}
+
+.root:narrow .menu-bar:small > .container > .menu-button > .label {
+    -fx-font-size: 0.769em;
+}
+
 /* Thin, without arrows, over the content */
 .scroll-bar, .scroll-bar > .track, .scroll-bar > .track-background {
     -fx-background-color: transparent;

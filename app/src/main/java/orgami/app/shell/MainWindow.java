@@ -27,12 +27,14 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
@@ -83,6 +85,7 @@ public final class MainWindow {
   private final BorderPane root = new BorderPane();
   private final BorderPane middle = new BorderPane();
   private final ThreePanes panes;
+  private final MenuBar menus;
   private final WindowHeader header;
   private final StatusBar status;
   private final BannerBar banners;
@@ -186,16 +189,24 @@ public final class MainWindow {
       size.addListener((_, _, _) -> Platform.runLater(() -> moving = false));
     }
     MenuKey.install(scene, OperatingSystem.current());
+    menus = MenuBars.of(commands, messages, systemMenu, scene);
+    scene.widthProperty().addListener((_, _, _) -> fitMenus());
     root.setTop(
         new VBox(
-            MenuBars.of(commands, messages, systemMenu, scene),
+            menus,
             style == StageStyle.EXTENDED ? header.inTitleBar() : header,
             header.searchRow()));
     VBox.setVgrow(panes, Priority.ALWAYS);
     banners = new BannerBar(messages);
-    sheets = new SheetPane(new VBox(banners, panes));
+    VBox content = new VBox(banners, panes);
+    sheets = new SheetPane(content);
     root.setCenter(sheets);
     root.setBottom(status);
+    // Each part gives way by itself. Else one that does not would make all of them wider than the
+    // window: a pane is never narrower than what is in it.
+    for (Region pane : List.of(root, sheets, content)) {
+      pane.setMinWidth(0);
+    }
     palette =
         new CommandPalette(
             messages,
@@ -346,6 +357,13 @@ public final class MainWindow {
     showWidth(width, now);
     frame(now.frame(), preferences.strip());
     arrangement.set(now);
+    fitMenus();
+  }
+
+  private void fitMenus() {
+    if (arrangement.get() != null && arrangement.get().frame() == Arrangement.Frame.STRIP) {
+      MenuBars.fit(menus, scene.getWidth());
+    }
   }
 
   /** How the window is arranged; it changes once the header and the panes have followed. */

@@ -11,14 +11,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
@@ -61,6 +64,7 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
@@ -147,19 +151,24 @@ class StripWindowTest {
 
   /** Writes the garden, and preferences with some lines more in the section of the interface. */
   private void garden(String ui) {
+    garden(ui, Typeface.SYSTEM);
+  }
+
+  private void garden(String ui, Typeface font) {
     files.write("garden.org", GARDEN);
     files.write(
         "days/2026-12-02.org",
         "#+title: 2026-12-02\n* Morning\nThe ground was frozen, and the birds were at the feeder"
             + " before the sun was up.\n* Evening\n- [ ] Close the greenhouse\n");
     files.preferences(
-        "[ui]\n"
-            + ui
-            + PREFERENCES
-            + "[workspace]\nroots = ["
-            + TestWorkspace.quoted(files.root())
-            + "]"
-            + EntryWindow.ALL);
+        font.in(
+            "[ui]\n"
+                + ui
+                + PREFERENCES
+                + "[workspace]\nroots = ["
+                + TestWorkspace.quoted(files.root())
+                + "]"
+                + EntryWindow.ALL));
   }
 
   private static WindowState showing(String view) {
@@ -495,20 +504,41 @@ class StripWindowTest {
   /** The buttons of the system are at the left or at the right, where there is a title bar. */
   @ParameterizedTest
   @CsvSource({
-    "300, FRENCH, 1.0, 0, true",
-    "300, FRENCH, 1.25, 0, true",
-    "300, FRENCH, 1.0, 78, true",
-    "300, FRENCH, 1.25, 78, true",
-    "360, FRENCH, 1.25, 78, true",
-    "300, ENGLISH, 1.25, 138, false",
-    "360, ENGLISH, 1.0, 138, true"
+    "300, FRENCH, 1.0, 0, SYSTEM",
+    "300, FRENCH, 1.25, 0, SYSTEM",
+    "300, FRENCH, 1.0, 78, SYSTEM",
+    "300, FRENCH, 1.25, 78, SYSTEM",
+    "360, FRENCH, 1.25, 78, SYSTEM",
+    "300, ENGLISH, 1.25, 138, SYSTEM",
+    "360, ENGLISH, 1.0, 138, SYSTEM",
+    "300, FRENCH, 1.0, 78, WIDE",
+    "300, FRENCH, 1.25, 78, WIDE",
+    "300, ENGLISH, 1.25, 138, WIDE",
+    "360, ENGLISH, 1.0, 138, WIDE"
   })
   void noButtonOfTheHeaderIsCut(
-      double width, Language language, double scale, double system, boolean steps) {
+      double width, Language language, double scale, double system, Typeface font) {
     messages = Messages.load(language);
-    garden("layout = \"strip\"\nfont_scale = " + scale + "\n");
-    openStrip(width);
+    garden("layout = \"strip\"\nfont_scale = " + scale + "\n", font);
+    openStrip(520);
     Region header = region(".window-header");
+    // All of them are there in the widest strip.
+    Map<String, Double> wanted = widthsOfButtons(header);
+    assertEquals(6, wanted.size());
+    String today = command(CommandId.GO_TODAY).title();
+    List<String> steps =
+        Stream.of(CommandId.GO_BACK, CommandId.GO_FORWARD).map(id -> command(id).title()).toList();
+    double room = width - system - 24;
+    double all = wanted.values().stream().mapToDouble(Math::ceil).sum();
+    double withToday = all - steps.stream().mapToDouble(step -> Math.ceil(wanted.get(step))).sum();
+    // What the menu has too gives way, and only where it must.
+    Set<String> there = new HashSet<>(wanted.keySet());
+    if (all > room) {
+      there.removeAll(steps);
+    }
+    if (withToday > room) {
+      there.remove(today);
+    }
     HeadlessFx.run(() -> header.setStyle("-fx-padding: 8px 12px 0 " + (12 + system) + "px;"));
     HeadlessFx.run(() -> window.stage().setWidth(width + 1));
     HeadlessFx.waitUntil("width", () -> scene.getWidth() == width + 1);
@@ -521,7 +551,7 @@ class StripWindowTest {
                 .filter(node -> node instanceof Button && node.isVisible())
                 .map(Button.class::cast)
                 .toList());
-    assertEquals(steps ? 6 : 4, buttons.size());
+    assertEquals(there, widthsOfButtons(header).keySet());
     double after = system + 12;
     for (Button button : buttons) {
       Bounds bounds = boundsOf(button);
@@ -530,11 +560,15 @@ class StripWindowTest {
       assertTrue(after <= width - 11.5, button.getAccessibleText());
       assertTrue(button.getWidth() >= Math.floor(fx(() -> button.prefWidth(-1))));
     }
-    assertEquals(
-        steps,
-        buttons.stream()
-            .anyMatch(
-                button -> button.getAccessibleText().equals(command(CommandId.GO_BACK).title())));
+  }
+
+  /** The buttons that are in sight, by their names, with the width that they need. */
+  private static Map<String, Double> widthsOfButtons(Region header) {
+    return fx(() ->
+        header.getChildrenUnmodifiable().stream()
+            .filter(node -> node instanceof Button && node.isVisible())
+            .map(Button.class::cast)
+            .collect(Collectors.toMap(Button::getAccessibleText, button -> button.prefWidth(-1))));
   }
 
   // --- What has no room ------------------------------------------------------------------
@@ -718,13 +752,14 @@ class StripWindowTest {
     AccessibilityBaseline.check("strip", audit);
   }
 
-  @Test
-  void theNarrowestInFrench() {
+  @ParameterizedTest
+  @EnumSource
+  void theNarrowestInFrench(Typeface font) {
     messages = Messages.load(Language.FRENCH);
-    garden("layout = \"strip\"\n");
+    garden("layout = \"strip\"\n", font);
     openStrip(300);
     select(list(), "Order");
-    save("narrow-fr");
+    save(font == Typeface.WIDE ? "narrow-fr-wide-font" : "narrow-fr");
     assertEquals(300, boundsOf(list()).getWidth());
   }
 
@@ -737,6 +772,13 @@ class StripWindowTest {
     HeadlessFx.run(() -> readWidths(page, scene.getRoot()));
   }
 
+  /** A name may take several lines where the button lets it; then all of them are there. */
+  private static boolean isCut(ButtonBase button) {
+    return button.getWidth() < button.prefWidth(-1) - 0.01
+        && (!button.isWrapText()
+            || button.getHeight() < button.prefHeight(button.getWidth()) - 0.01);
+  }
+
   private void readWidths(String page, Node node) {
     // The lists have some nodes of no size that they measure with.
     if (!node.isVisible() || node instanceof Region region && region.getWidth() == 0) {
@@ -746,7 +788,7 @@ class StripWindowTest {
     if (node instanceof ButtonBase button
         && !(node instanceof Hyperlink)
         && button.isManaged()
-        && button.getWidth() < button.prefWidth(-1) - 0.01) {
+        && isCut(button)) {
       wide.add(
           page
               + " | cut: "
@@ -793,13 +835,20 @@ class StripWindowTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"300, FRENCH", "360, ENGLISH"})
-  void nothingIsWiderThanTheWindow(double width, Language language) throws Exception {
+  @CsvSource({
+    "300, FRENCH, SYSTEM",
+    "360, ENGLISH, SYSTEM",
+    "300, FRENCH, WIDE",
+    "300, ENGLISH, WIDE"
+  })
+  void nothingIsWiderThanTheWindow(double width, Language language, Typeface font)
+      throws Exception {
     messages = Messages.load(language);
     try (EventfulSession second = new EventfulSession(files)) {
       second.withSecondSample();
       files.preferences(
-          files.read(files.preferencesFile()).replace("[ui]\n", "[ui]\nlayout = \"strip\"\n"));
+          font.in(files.read(files.preferencesFile()))
+              .replace("[ui]\n", "[ui]\nlayout = \"strip\"\n"));
       files.withoutSpan();
       open(showing("All"));
       size(width, 900);

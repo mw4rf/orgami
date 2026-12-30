@@ -437,6 +437,27 @@ public final class CommandPalette extends StackPane {
       });
     }
 
+    /**
+     * The name of an action is whole. In a narrow window its keys give way, which the menu has too;
+     * a name that has no room even then is cut.
+     */
+    @Override
+    protected void layoutChildren() {
+      if (!isEmpty() && !named.get()) {
+        // The reason between the two may be empty, and has its distance all the same.
+        double room = getWidth() - snappedLeftInset() - snappedRightInset() - line.getSpacing();
+        double whole = Math.ceil(title.prefWidth(-1));
+        show(whole + line.getSpacing() + Math.ceil(keys.prefWidth(-1)) <= room);
+        title.setMinWidth(Math.clamp(room, 0, whole));
+      }
+      super.layoutChildren();
+    }
+
+    private void show(boolean there) {
+      keys.setVisible(there);
+      keys.setManaged(there);
+    }
+
     @Override
     protected void updateItem(PaletteItem item, boolean empty) {
       super.updateItem(item, empty);
@@ -449,6 +470,7 @@ public final class CommandPalette extends StackPane {
       boolean name = shown && item.isName();
       named.set(name);
       title.setMinWidth(name ? 0 : Region.USE_PREF_SIZE);
+      show(true);
       reason.setPrefWidth(name ? 0 : Region.USE_COMPUTED_SIZE);
       keys.setText(!shown ? "" : name && item.available() ? kind(item).orElse("") : item.keys());
       setAccessibleText(shown ? spoken(item) : null);

@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import javafx.css.PseudoClass;
 import javafx.scene.Scene;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Menu;
@@ -17,6 +18,12 @@ import orgami.app.platform.SystemMenu;
 
 /** Makes the menu bar out of the registry of commands. */
 final class MenuBars {
+  /** The names of the menus are nearer to one another. */
+  private static final PseudoClass CLOSE = PseudoClass.getPseudoClass("close");
+
+  /** They are also smaller. */
+  private static final PseudoClass SMALL = PseudoClass.getPseudoClass("small");
+
   private final Commands commands;
   private final Messages messages;
 
@@ -137,6 +144,25 @@ final class MenuBars {
     // Ignored on systems without a system menu bar.
     bar.setUseSystemMenuBar(true);
     return bar;
+  }
+
+  /**
+   * Has the menu bar of a strip show the names whole: where they have no room as they are, they are
+   * nearer to one another, and then smaller. Nothing is changed where they have it.
+   *
+   * @param width what the bar may take
+   */
+  static void fit(MenuBar bar, double width) {
+    bar.pseudoClassStateChanged(CLOSE, false);
+    bar.pseudoClassStateChanged(SMALL, false);
+    for (PseudoClass next : List.of(CLOSE, SMALL)) {
+      // The width is that of the style, which is else applied later.
+      bar.applyCss();
+      if (bar.prefWidth(-1) <= width) {
+        return;
+      }
+      bar.pseudoClassStateChanged(next, true);
+    }
   }
 
   @SafeVarargs

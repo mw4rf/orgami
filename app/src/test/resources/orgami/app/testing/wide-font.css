@@ -1,0 +1,2 @@
+/* The style sheet of a user who has chosen the font; see orgami.app.testing.Typeface. */
+.root { -fx-font-family: "Verdana"; }

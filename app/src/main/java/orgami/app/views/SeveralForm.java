@@ -17,7 +17,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -27,6 +26,7 @@ import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.PropertyEditor;
 import orgami.app.controls.SpokenField;
 import orgami.app.controls.TagPill;
+import orgami.app.controls.WordFlow;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
 import orgami.app.model.InspectorModel;
@@ -295,7 +295,7 @@ final class SeveralForm extends ScrollPane {
    * is not committed when the keyboard leaves the field: the user says which of the two it is.
    */
   private final class Tags extends VBox {
-    private final FlowPane pills = new FlowPane();
+    private final WordFlow pills = new WordFlow();
     private final ChoiceButton offer = new ChoiceButton(messages.text("inspector.tags.add"));
     private final TextField typed = new SpokenField();
     private final Label wrong = label("field-problem");
@@ -308,7 +308,7 @@ final class SeveralForm extends ScrollPane {
     private final Button replace = button("inspector.several.tags.replace", () -> commit(true));
     private final Button removeAll =
         button("inspector.several.tags.remove-all", () -> replace(List.of()));
-    private final FlowPane buttons = new FlowPane(addTyped, replace, removeAll);
+    private final WordFlow buttons = new WordFlow(addTyped, replace, removeAll);
 
     Tags() {
       getStyleClass().add("inspector-lines");
@@ -449,6 +449,19 @@ final class SeveralForm extends ScrollPane {
             @Override
             public double getBaselineOffset() {
               return pill.getLayoutY() + pill.getBaselineOffset();
+            }
+
+            /** The number takes a second line before the tag is cut. */
+            @Override
+            protected void layoutChildren() {
+              double others = snappedLeftInset() + snappedRightInset();
+              for (Node child : getChildren()) {
+                if (child != pill) {
+                  others += child.minWidth(-1) + getSpacing();
+                }
+              }
+              pill.setMinWidth(Math.clamp(getWidth() - others, 0, pill.prefWidth(-1)));
+              super.layoutChildren();
             }
           };
       box.getStyleClass().add("tag-line");

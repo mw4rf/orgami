@@ -19,7 +19,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -33,6 +32,7 @@ import orgami.app.controls.PropertyEditor;
 import orgami.app.controls.SpokenArea;
 import orgami.app.controls.SpokenField;
 import orgami.app.controls.TagPill;
+import orgami.app.controls.WordFlow;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateMark;
 import orgami.app.model.EntryMatches;
@@ -886,7 +886,7 @@ public final class InspectorPane extends StackPane {
 
   /** The tags of the entry, and those that it can be given. */
   private final class Tags extends VBox {
-    private final FlowPane pills = new FlowPane();
+    private final WordFlow pills = new WordFlow();
     private final ChoiceButton offer = new ChoiceButton(messages.text("inspector.tags.add"));
     private final DraftField other =
         new DraftField(

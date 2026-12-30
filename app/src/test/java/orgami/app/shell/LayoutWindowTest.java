@@ -64,6 +64,7 @@ import orgami.app.testing.AccessibilityBaseline;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 
@@ -318,9 +319,26 @@ class LayoutWindowTest {
 
   // --- Three panes -------------------------------------------------------------
 
-  @Test
-  void withoutThePreferenceTheWindowHasThreePanes() {
+  /** The header has the choice of the view where it has room for it, which the font decides. */
+  private void widenForViews() {
+    double needed =
+        Math.ceil(fx(() -> ((WindowHeader) scene.lookup(".window-header")).widthForViews()));
+    double width = Math.max(1000, needed);
+    HeadlessFx.run(() -> window.stage().setWidth(width));
+    HeadlessFx.waitUntil("width", () -> scene.getWidth() == width);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void font(Typeface font) {
+    files.preferences(font.in(files.read(files.preferencesFile())));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void withoutThePreferenceTheWindowHasThreePanes(Typeface font) {
+    font(font);
     open();
+    widenForViews();
     assertEquals(PaneLayout.DEFAULT.sidebarWidth(), pane(".sidebar-pane").getWidth());
     assertEquals(PaneLayout.DEFAULT.inspectorWidth(), pane(".inspector-pane").getWidth());
     assertNull(drawer());
@@ -331,7 +349,9 @@ class LayoutWindowTest {
         fx(() -> button(CommandId.TOGGLE_SIDEBAR).getPseudoClassStates().contains(SELECTED)));
     assertEquals(WindowState.DEFAULT.panes(), fx(() -> window.state().panes()));
     select(1);
-    Snapshots.save("layout-panes-list", scene);
+    if (font == Typeface.SYSTEM) {
+      Snapshots.save("layout-panes-list", scene);
+    }
   }
 
   // --- The preference and the commands -------------------------------------------
@@ -549,9 +569,20 @@ class LayoutWindowTest {
   }
 
   @ParameterizedTest
-  @EnumSource
-  void theHeaderOffersWhatTheLayoutAsks(Layout layout) {
+  @CsvSource({
+    "PANES, SYSTEM",
+    "PLANNER, SYSTEM",
+    "FOCUS, SYSTEM",
+    "STRIP, SYSTEM",
+    "PANES, WIDE",
+    "PLANNER, WIDE"
+  })
+  void theHeaderOffersWhatTheLayoutAsks(Layout layout, Typeface font) {
+    font(font);
     open(layout);
+    if (layout == Layout.PANES || layout == Layout.PLANNER) {
+      widenForViews();
+    }
     assertEquals(
         switch (layout) {
           case PANES -> List.of("Day", "Week", "Month", "Year", "List", "Note");
@@ -559,7 +590,7 @@ class LayoutWindowTest {
           case FOCUS, STRIP -> List.of();
         },
         viewsOfTheHeader());
-    if (layout == Layout.PLANNER || layout == Layout.STRIP) {
+    if (font == Typeface.SYSTEM && (layout == Layout.PLANNER || layout == Layout.STRIP)) {
       run(CommandId.SHOW_DAY);
       Snapshots.save("layout-" + layout.word() + "-header", scene);
     }

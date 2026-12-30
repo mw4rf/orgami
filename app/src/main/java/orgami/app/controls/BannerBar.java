@@ -16,7 +16,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -94,7 +93,7 @@ public final class BannerBar extends VBox {
       }
       describe();
       if (!banner.actions().isEmpty()) {
-        FlowPane actions = new FlowPane();
+        WordFlow actions = new WordFlow();
         actions.getStyleClass().add("banner-actions");
         for (Banner.Action action : banner.actions()) {
           Button button = new Button(action.name());

@@ -35,7 +35,9 @@ import orgami.app.theme.Icon;
  * the search in a row of its own, {@link #searchRow}, which goes under this one.
  *
  * <p>Where there is not room for all of it, the search field is made shorter first; then the choice
- * of the view is left to the menu and to the shortcuts; the title is cut last.
+ * of the view is left to the menu and to the shortcuts; the title is cut last. Where the search has
+ * a row of its own, the previous and the next page are left to the menu, then today; no button is
+ * cut.
  */
 final class WindowHeader extends HBox {
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
@@ -74,6 +76,9 @@ final class WindowHeader extends HBox {
 
   /** What the choice of the view was last fitted to. */
   private Fitted fitted;
+
+  /** The least width of the header that has the choice of the view, as {@link #widthForViews}. */
+  private double widthForViews;
 
   /** The width of the longest title of a day in the font of the title. */
   private double longestTitle;
@@ -246,50 +251,67 @@ final class WindowHeader extends HBox {
     return measured.getLayoutBounds().getWidth();
   }
 
+  /**
+   * The width from which the choice of the view is there, beside the title as it is and the search
+   * field at its shortest. Only for a layout that has the choice, once it is laid out.
+   */
+  double widthForViews() {
+    return widthForViews;
+  }
+
   private void fit() {
     boolean ownRow = searchRow.isVisible();
-    double others = snappedLeftInset() + snappedRightInset();
+    double always = snappedLeftInset() + snappedRightInset();
     for (Node child : getChildren()) {
-      if (child instanceof Button) {
-        others += Math.ceil(child.prefWidth(-1)) + getSpacing();
+      if (child instanceof Button button && button != today && !steps.contains(button)) {
+        always += widthOf(button);
       }
     }
-    // In the narrowest windows, whose own buttons are in the same row, no button is cut: the
-    // previous and the next page are left to the menu and to the shortcuts.
+    double withToday = always + widthOf(today);
+    double others = withToday + steps.stream().mapToDouble(this::widthOf).sum();
+    // In the narrowest windows, whose own buttons are in the same row, no button is cut: what the
+    // menu and the shortcuts have too gives way.
     show(steps, !ownRow || others <= getWidth());
+    show(List.of(today), !ownRow || withToday <= getWidth());
     if (ownRow) {
       show(List.of(switcher), false);
       title.setMinWidth(0);
       return;
     }
-    double room =
-        getWidth()
-            - others
-            - getSpacing()
-            - tools.snappedLeftInset()
-            - tools.snappedRightInset()
-            - search.minWidth(-1);
-    double choice = widthOfChoice() + tools.getSpacing();
+    double besideTitle =
+        others
+            + getSpacing()
+            + tools.snappedLeftInset()
+            + tools.snappedRightInset()
+            + search.minWidth(-1);
+    double choice = styledWidth(switcher) + tools.getSpacing();
     double whole = Math.ceil(title.prefWidth(-1));
     // The same for each day: the choice does not come and go with the title.
     double wanted =
         Math.max(
             whole, Math.ceil(longestTitle) + title.snappedLeftInset() + title.snappedRightInset());
-    boolean shown = views != Arrangement.Views.NONE && room - choice >= wanted;
+    widthForViews = besideTitle + choice + wanted;
+    boolean shown = views != Arrangement.Views.NONE && widthForViews <= getWidth();
     show(List.of(switcher), shown);
     // With the choice, the room of the longest title, or the choice would move with the title.
-    title.setMinWidth(shown ? wanted : Math.clamp(room, 0, whole));
+    title.setMinWidth(shown ? wanted : Math.clamp(getWidth() - besideTitle, 0, whole));
+  }
+
+  /** The room that a button takes in the row. */
+  private double widthOf(Button button) {
+    double width = button.isVisible() ? Math.ceil(button.prefWidth(-1)) : styledWidth(button);
+    return width + getSpacing();
   }
 
   /** What is not in sight has no style yet, and another width. */
-  private double widthOfChoice() {
-    boolean visible = switcher.isVisible();
-    switcher.setVisible(true);
-    switcher.applyCss();
-    switcher.autosize();
-    switcher.layout();
-    switcher.setVisible(visible);
-    return Math.ceil(switcher.prefWidth(-1));
+  private static double styledWidth(Region node) {
+    boolean visible = node.isVisible();
+    node.setVisible(true);
+    node.applyCss();
+    node.autosize();
+    node.layout();
+    node.setVisible(visible);
+    return Math.ceil(node.prefWidth(-1));
   }
 
   private static void show(List<? extends Node> nodes, boolean shown) {

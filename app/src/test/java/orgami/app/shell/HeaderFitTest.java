@@ -7,19 +7,22 @@ import static orgami.app.shell.EntryWindow.fx;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
@@ -27,6 +30,7 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.model.DateWords;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 
@@ -41,7 +45,7 @@ class HeaderFitTest {
     HeadlessFx.run(window.stage()::hide);
   }
 
-  private void open(Layout layout, Language language, double scale) {
+  private void open(Layout layout, Language language, double scale, Typeface font) {
     Messages messages = Messages.load(language);
     InterfacePreferences usual = InterfacePreferences.DEFAULTS;
     HeadlessFx.run(() -> {
@@ -49,18 +53,19 @@ class HeaderFitTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              new InterfacePreferences(
-                  usual.theme(),
-                  usual.userStylesheet(),
-                  usual.language(),
-                  usual.density(),
-                  layout,
-                  scale,
-                  usual.menuBarItem(),
-                  usual.notifications(),
-                  usual.globalCaptureShortcut(),
-                  usual.sidebar(),
-                  usual.strip()),
+              font.in(
+                  new InterfacePreferences(
+                      usual.theme(),
+                      usual.userStylesheet(),
+                      usual.language(),
+                      usual.density(),
+                      layout,
+                      scale,
+                      usual.menuBarItem(),
+                      usual.notifications(),
+                      usual.globalCaptureShortcut(),
+                      usual.sidebar(),
+                      usual.strip())),
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
@@ -91,6 +96,11 @@ class HeaderFitTest {
       Node choice = scene.lookup(".view-switcher");
       return choice.localToScene(choice.getLayoutBounds());
     });
+  }
+
+  /** The width from which the header has the choice of the view. */
+  private double roomForViews() {
+    return fx(() -> ((WindowHeader) scene.lookup(".window-header")).widthForViews());
   }
 
   private boolean isOffered() {
@@ -126,17 +136,22 @@ class HeaderFitTest {
 
   @ParameterizedTest
   @CsvSource({
-    "PANES, ENGLISH, 1.0",
-    "PANES, ENGLISH, 1.25",
-    "PANES, FRENCH, 1.0",
-    "PANES, FRENCH, 1.25",
-    "PLANNER, ENGLISH, 1.0",
-    "PLANNER, ENGLISH, 1.25",
-    "PLANNER, FRENCH, 1.0",
-    "PLANNER, FRENCH, 1.25",
+    "PANES, ENGLISH, 1.0, SYSTEM",
+    "PANES, ENGLISH, 1.25, SYSTEM",
+    "PANES, FRENCH, 1.0, SYSTEM",
+    "PANES, FRENCH, 1.25, SYSTEM",
+    "PLANNER, ENGLISH, 1.0, SYSTEM",
+    "PLANNER, ENGLISH, 1.25, SYSTEM",
+    "PLANNER, FRENCH, 1.0, SYSTEM",
+    "PLANNER, FRENCH, 1.25, SYSTEM",
+    "PANES, ENGLISH, 1.0, WIDE",
+    "PANES, FRENCH, 1.25, WIDE",
+    "PLANNER, ENGLISH, 1.0, WIDE",
+    "PLANNER, FRENCH, 1.25, WIDE",
   })
-  void theChoiceOfTheViewGivesWayBeforeTheTitle(Layout layout, Language language, double scale) {
-    open(layout, language, scale);
+  void theChoiceOfTheViewGivesWayBeforeTheTitle(
+      Layout layout, Language language, double scale, Typeface font) {
+    open(layout, language, scale, font);
     String longest =
         fx(() ->
             DateWords.widestTitle(
@@ -147,6 +162,7 @@ class HeaderFitTest {
                   return measured.getLayoutBounds().getWidth();
                 }));
     double first = 0;
+    SortedMap<Double, Double> without = new TreeMap<>();
     for (double width = 640; width <= 1400; width += 20) {
       width(width);
       title(longest);
@@ -156,11 +172,17 @@ class HeaderFitTest {
         first = width;
         Snapshots.save(
             ("header-" + layout + "-" + language + "-" + (scale > 1 ? "large" : "usual"))
+                .concat(font == Typeface.WIDE ? "-wide-font" : "")
                 .toLowerCase(Locale.ROOT),
             scene);
       }
       assertEquals(first > 0, offered, "once there is room it stays, at " + width);
+      assertEquals(width >= roomForViews(), offered, "as the header says, at " + width);
       Region search = fx(() -> (Region) scene.lookup(".search-field"));
+      if (!offered) {
+        double spare = search.getWidth() - fx(() -> search.minWidth(-1));
+        without.put(width, title().getWidth() + spare);
+      }
       if (offered) {
         assertFalse(fx(() -> isCut(title())), longest + " at " + width);
       } else if (fx(() -> isCut(title()))) {
@@ -175,16 +197,38 @@ class HeaderFitTest {
       }
     }
     System.out.println(
-        "Header, " + layout + ", " + language + ", " + scale + ": the views from " + first);
+        "Header, "
+            + layout
+            + ", "
+            + language
+            + ", "
+            + scale
+            + ", "
+            + font
+            + ": the views from "
+            + first);
     assertTrue(first > 0);
+    // Where the choice is not there, it had no room beside the longest title.
+    title(longest);
+    double needed =
+        fx(() -> {
+          Region choice = (Region) scene.lookup(".view-switcher");
+          return Math.ceil(title().prefWidth(-1))
+              + choice.getWidth()
+              + ((HBox) choice.getParent()).getSpacing();
+        });
+    without.forEach(
+        (width, room) -> assertTrue(room < needed, room + " of " + needed + " at " + width));
   }
 
   /** A file may have a longer name than any day. */
-  @Test
-  void aLongerTitleTakesTheRoomOfTheChoiceToo() {
-    open(Layout.PANES, Language.ENGLISH, 1);
-    width(1040);
+  @ParameterizedTest
+  @EnumSource
+  void aLongerTitleTakesTheRoomOfTheChoiceToo(Typeface font) {
+    open(Layout.PANES, Language.ENGLISH, 1, font);
     title("May");
+    // Where the choice has room beside any day, and not much more.
+    width(Math.ceil(roomForViews()) + 80);
     assertTrue(isOffered());
     title("minutes-of-the-garden-club-and-of-its-reading-room-since-the-summer.org");
     assertFalse(isOffered());
@@ -194,9 +238,10 @@ class HeaderFitTest {
   }
 
   /** Where nothing else can give way, as in the strip. */
-  @Test
-  void theTitleIsShortenedLast() {
-    open(Layout.FOCUS, Language.FRENCH, 1);
+  @ParameterizedTest
+  @EnumSource
+  void theTitleIsShortenedLast(Typeface font) {
+    open(Layout.FOCUS, Language.FRENCH, 1, font);
     width(640);
     title("minutes-of-the-garden-club-and-of-its-reading-room-since-the-summer.org");
     assertInOrder(640);

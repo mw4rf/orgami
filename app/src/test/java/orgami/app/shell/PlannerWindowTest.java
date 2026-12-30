@@ -58,6 +58,7 @@ import orgami.app.testing.AccessibilityBaseline;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.app.views.CalendarPage;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
@@ -163,16 +164,22 @@ class PlannerWindowTest {
    * @param more further sections of the preferences
    */
   private void open(Layout layout, WindowState state, double width, String look, String more) {
+    open(layout, state, width, look, more, Typeface.SYSTEM);
+  }
+
+  private void open(
+      Layout layout, WindowState state, double width, String look, String more, Typeface font) {
     files.preferences(
-        "[ui]\nlayout = \""
-            + layout.word()
-            + "\"\n"
-            + look
-            + "[workspace]\nroots = ["
-            + TestWorkspace.quoted(files.root())
-            + "]\n[notes]\nfile_id = false\n"
-            + more
-            + EntryWindow.ALL);
+        font.in(
+            "[ui]\nlayout = \""
+                + layout.word()
+                + "\"\n"
+                + look
+                + "[workspace]\nroots = ["
+                + TestWorkspace.quoted(files.root())
+                + "]\n[notes]\nfile_id = false\n"
+                + more
+                + EntryWindow.ALL));
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =
@@ -665,29 +672,45 @@ class PlannerWindowTest {
             .toList());
   }
 
-  /** On the day with the longest title, where the choice of the view is just there or just not. */
+  /** On the day with the longest title, also where the choice of the view is just there or not. */
   @ParameterizedTest
   @CsvSource({
-    "ENGLISH, 1.0, 940, true",
-    "FRENCH, 1.0, 940, true",
-    "FRENCH, 1.0, 860, true",
-    "FRENCH, 1.0, 840, false",
-    "FRENCH, 1.0, 770, false",
-    "FRENCH, 1.25, 1000, true",
-    "FRENCH, 1.25, 980, false"
+    "ENGLISH, 1.0, SYSTEM",
+    "FRENCH, 1.0, SYSTEM",
+    "FRENCH, 1.25, SYSTEM",
+    "ENGLISH, 1.0, WIDE",
+    "FRENCH, 1.0, WIDE",
+    "FRENCH, 1.25, WIDE"
   })
-  void theHeaderFits(Language language, double scale, double width, boolean choice) {
+  void theHeaderFits(Language language, double scale, Typeface font) {
     messages = Messages.load(language);
     files.today = LocalDate.of(2026, 9, 30);
     open(
         Layout.PLANNER,
         with(new WindowState.ShownView("All")),
-        width,
+        1000,
         "font_scale = " + scale + "\n",
-        "");
+        "",
+        font);
+    double needed =
+        Math.ceil(fx(() -> ((WindowHeader) scene.lookup(".window-header")).widthForViews()));
+    for (double width : List.of(770.0, 840.0, 860.0, 940.0, 980.0, 1000.0, needed - 1, needed)) {
+      HeadlessFx.run(() -> window.stage().setWidth(width));
+      HeadlessFx.waitUntil("width", () -> scene.getWidth() == width);
+      settle();
+      assertHeaderFits(width, width >= needed);
+      if (width == 860 && language == Language.FRENCH && scale == 1) {
+        run(CommandId.SHOW_DAY);
+        Snapshots.save(
+            "layout-planner-header-fr" + (font == Typeface.WIDE ? "-wide-font" : ""), scene);
+      }
+    }
+  }
+
+  private void assertHeaderFits(double width, boolean choice) {
     for (CommandId view : List.of(CommandId.SHOW_DAY, CommandId.SHOW_WEEK, CommandId.SHOW_MONTH)) {
       run(view);
-      assertEquals(choice ? 3 : 0, periods().size());
+      assertEquals(choice ? 3 : 0, periods().size(), view.action() + " at " + width);
       Region header = pane(".window-header");
       double end = 0;
       for (Node node : fx(() -> List.copyOf(header.getChildrenUnmodifiable()))) {
@@ -704,7 +727,13 @@ class PlannerWindowTest {
                   .filter(node -> node.lookup(".text") != null)
                   .toList());
       assertEquals(choice ? 5 : 2, texts.size());
+      Region search = pane(".search-field");
+      boolean nothingElse = !choice && search.getWidth() <= fx(() -> search.minWidth(-1)) + 1;
       for (Labeled text : texts) {
+        if (text.getStyleClass().contains("view-title") && nothingElse) {
+          // It has all the room that is left.
+          continue;
+        }
         assertEquals(text.getText(), fx(() -> ((Text) text.lookup(".text")).getText()), "not cut");
       }
     }
