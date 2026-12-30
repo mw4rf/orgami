@@ -55,10 +55,14 @@ class FileActionsTest extends FileWindow {
     type(field(), "a?b");
     assertTrue(problem().contains("?"), problem());
     Snapshots.save("files-rename-problem", window.scene);
-    HeadlessFx.run(() -> field().selectAll());
-    type(field(), "TALL-trees.org");
-    HeadlessFx.waitUntil(
-        "taken", () -> problem().equals(window.messages.text("write.reason.file-exists")));
+    for (String taken : List.of("TALL-trees.org", "tall-trees.org")) {
+      HeadlessFx.run(() -> field().selectAll());
+      type(field(), "a?b");
+      HeadlessFx.run(() -> field().selectAll());
+      type(field(), taken);
+      HeadlessFx.waitUntil(
+          "taken", () -> problem().equals(window.messages.text("write.reason.file-exists")));
+    }
     HeadlessFx.run(() -> field().selectAll());
     type(field(), "  ");
     assertEquals(window.messages.text("files.name.empty"), problem());

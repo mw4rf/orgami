@@ -696,7 +696,7 @@ final class FileActions {
         .rehearseFiles(
             new FileCommand(plan.operation(), plan.links().writes(requests())),
             preview -> {
-              Optional<String> refusal = refusal(plan.move().from(), preview);
+              Optional<String> refusal = refusal(plan.operation(), preview);
               if (refusal.isPresent()) {
                 where.refuse(refusal.get());
                 return;
@@ -712,22 +712,22 @@ final class FileActions {
    * Returns what no wish of the user can change. What the policy refuses is asked for all the same:
    * the answer to that has a button to do it anyway.
    */
-  private Optional<String> refusal(Path subject, FilePreview preview) {
+  private Optional<String> refusal(FileOperation operation, FilePreview preview) {
     return switch (preview) {
       case FilePreview.NoChange _ -> Optional.empty();
       case FilePreview.Refused(Path path, List<Refusal> reasons) ->
           reasons.stream().allMatch(Refusal.ByPolicy.class::isInstance)
               ? Optional.empty()
-              : Optional.of(text(subject, path, words(reasons)));
+              : Optional.of(text(operation, path, words(reasons)));
       case FilePreview.Change change ->
           change.writes().stream()
               .flatMap(write ->
                   switch (write.preview()) {
                     case Preview.Refused(List<Refusal> reasons)
                         when !reasons.stream().allMatch(Refusal.ByPolicy.class::isInstance) ->
-                        Stream.of(text(subject, write.file(), words(reasons)));
+                        Stream.of(text(operation, write.file(), words(reasons)));
                     case Preview.Change made when !(made.verdict() instanceof GateVerdict.Passed) ->
-                        Stream.of(text(subject, write.file(), banners.judgement(made)));
+                        Stream.of(text(operation, write.file(), banners.judgement(made)));
                     default -> Stream.<String>empty();
                   })
               .findFirst();
@@ -738,10 +738,21 @@ final class FileActions {
     return reasons.stream().map(banners::text).distinct().collect(Collectors.joining("\n"));
   }
 
-  /** Names the file that stands in the way, if it is another one. */
-  private String text(Path subject, Path path, String reason) {
-    return path.startsWith(subject) && !path.equals(subject)
-            || state().content().files().containsKey(path) && !path.equals(subject)
+  /**
+   * Names the file that stands in the way, if it is another one. That which has the wanted name
+   * needs none: the user has just typed or chosen it. On Windows it is also the wanted path if its
+   * letters differ by their case.
+   */
+  private String text(FileOperation operation, Path path, String reason) {
+    Path subject = operation.subject();
+    boolean isWanted =
+        switch (operation) {
+          case FileOperation.MoveFile move -> path.equals(move.to());
+          case FileOperation.MoveFolder move -> path.equals(move.to());
+          default -> false;
+        };
+    boolean isKnown = path.startsWith(subject) || state().content().files().containsKey(path);
+    return isKnown && !isWanted && !path.equals(subject)
         ? messages.text("write.file-reason", name(path), reason)
         : reason;
   }
@@ -863,7 +874,7 @@ final class FileActions {
                       "write.refused.title",
                       subject,
                       text(
-                          subject,
+                          command.operation(),
                           path,
                           banners.reason(Writer.asWrite(operation, path, nothing(path, why)))),
                       operation,
@@ -882,7 +893,7 @@ final class FileActions {
                       "files.half.title",
                       subject,
                       text(
-                              subject,
+                              command.operation(),
                               half.file(),
                               banners.reason(
                                   Writer.asWrite(
