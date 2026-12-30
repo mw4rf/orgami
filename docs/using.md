@@ -6,9 +6,10 @@ Palette (`Cmd-K`), which also says why a command is not available. Their shortcu
 
 ## Lists, files and the inspector
 
-- **The sidebar** has your views, your files, your notes, the categories and the tags.
+- **The sidebar** has your views, what you pinned and opened last, your files, your notes, the
+  categories and the tags: see [The sidebar](#the-sidebar).
 - **A list** shows entries. Click an entry to see it in the inspector, on the other side.
-- **A file** is shown as an outline that you can fold.
+- **A file** is shown as an outline that you can fold and [filter](#filter-an-outline).
 - **Search** (`Cmd-F`) takes words and [filters](configuration.md#queries). A search can be saved as a
   view.
 - **The Command Palette** (`Cmd-K`) also goes to a view, a file or an entry by its name: see
@@ -29,6 +30,20 @@ refused, never guessed.
 **Moving entries.** The Entry menu has **Refile…** (under another heading), **Archive**, **Move Up**,
 **Move Down**, **Promote**, **Demote** and **Delete Entry…**. Each takes along what is under the entry.
 Refile offers the headings of `refile.targets`; without this key, the top headings of the same file.
+**Refile to File…** moves the entries to the end of a file, at its first level. Dragging them from a list
+onto a file or a note of the sidebar does the same.
+
+**A task that has to wait.** In Org, a task can wait for the entries below it, or for those before it. Turn
+this on with `todo.enforce_dependencies`, and with `todo.enforce_checkbox_dependencies` for the boxes in
+its own text. Both are off at first, as in Org. Then:
+
+- marking such a task as finished is refused, and the message says why;
+- it is pale in the lists and in the calendar, or left out: see `agenda.dim_blocked`;
+- `blocked` finds these tasks in a [query](configuration.md#queries).
+
+**Do Entries Below in Order, or Not**, in the Entry menu, sets or removes the property `ORDERED`, as
+`org-toggle-ordered-property` does: each entry below then waits for those before it. An entry with the
+property `NOBLOCKING` never waits. A state that you type yourself in the note editor is not refused.
 
 ### Going somewhere by its name
 
@@ -93,6 +108,102 @@ title is cut last.
 **Widths.** Drag the edge of the list beside the calendar, or of the list beside the note of a day. Its
 width is remembered.
 
+### Filter an outline
+
+**View > Filter Outline** (`Cmd-Shift-L`) puts a field above the outline of a file. It takes the words and
+filters of the [search](configuration.md#queries). The entries that are found stay, with those above
+them in pale. **Filter Outline by State**, **by Tag** and **by Text** start the filter for you.
+
+Enter or Down goes to the first entry found. Escape shows the whole outline again, folded as it was. The
+filter also ends when you open another file. Archived and commented entries are not found. Nothing in the
+file changes.
+
+## The sidebar
+
+It has seven groups: Views, Pinned, Recent, Files, Notes, Categories and Tags. `ui.sidebar.groups` in the
+preferences says which are shown, and in which order.
+
+- **Pinned.** **View > Pin in the Sidebar**, or the menu of a line, keeps a file or a note at hand. **Move
+  Pinned Up** and **Move Pinned Down**, or dragging, change the order.
+- **Recent** has the ten files that you opened last.
+- **Files** and **Notes** have a menu on their title for the order: by title or by last change, each in
+  both directions. Folders come first.
+- **Notes** are in their folders. With `ui.sidebar.notes = "flat"` they are in one list. The notes of days,
+  weeks, months and years are each under one line, such as Daily Notes.
+
+The pinned and recent files are kept in `places.toml`, and the order and the open folders in `state.toml`,
+in the [folder of orgami](getting-started.md#where-orgami-keeps-its-own-files). Your Org files know nothing
+of them.
+
+### Files and folders
+
+These commands are in the File menu, in the Command Palette and in the menu of a line of the sidebar. They
+are about the line that the cursor of the sidebar is on, else about the file that is shown.
+
+| Command | What it does |
+|---|---|
+| New Note Here… | Makes a note in that folder, or in the folder of that file. A [kind of note](#notes-and-the-note-of-the-day) then gives the name and the first lines, not the folder |
+| New Folder… | Makes a folder there |
+| Rename… (`F2` on the line) | Changes the name, in the line itself |
+| Move to Folder… | Offers the folders that are open. Dragging the line onto a folder does the same |
+| Move to Trash (`Cmd-Backspace` on the line) | Puts a file away, after a question |
+| Trash… | Lists what is in the trash. **Put Back** returns a file to its place |
+| Show in the File Manager | Shows it in the Finder, or in what your system has |
+
+Renaming and moving change no byte of the file itself. The **links** to it, and the relative links in it,
+follow in the same step, and so do the archive locations (`#+ARCHIVE:`, `:ARCHIVE:`). If there is
+something to know, a sheet says before anything is written:
+
+- how many links change, in which files;
+- the title of the note (`#+title:`), if the name of the file came from it: you can change both;
+- what is left as it is and will lead nowhere: links in files that cannot be written, links through an
+  abbreviation of `#+LINK:`, and the lines `#+INCLUDE:` and `#+SETUPFILE:`;
+- the keys of the preferences that name the file. Change those yourself.
+
+The whole is one step for **Undo**. A name that is taken is refused: nothing is ever replaced.
+
+**The trash** is a folder of orgami, not the trash of your system. A file goes there whole, and orgami never
+empties it. The links to the file stay as they are: the question says how many will lead nowhere. A file
+is not put back if another one has its name by then.
+
+What cannot be done: renaming a folder that you opened as a whole, moving a folder to another disk, and
+renaming, moving or putting away anything while the note editor has text that is not saved.
+
+### Tags in the sidebar
+
+A click on a tag shows only the entries that have it. A second click shows all again. You can combine tags:
+
+- **Several tags**: `Cmd`-click adds a tag or takes it off. An entry must have all of them. For an entry
+  with any of them, choose **Any of the Tags** in the menu of the title Tags.
+- **Without a tag**: a click with `Alt` leaves out the entries that have it.
+
+The menu of a tag has the same choices, and three commands of the View menu are for the tag at the cursor.
+The filter is written above the list, with **Take Off**. A saved search keeps it, and so does the next start.
+
+**Groups of tags.** A tag can stand for others, as in Org's `#+TAGS: { where : home garden }` or with
+`parent` in [the preferences](configuration.md#tags-and-priorities-tags-priorities). The sidebar shows the
+others under it, and choosing it finds them all. So does `tag:where` in a query, unless
+`tags.group_search` is `false`. A member written as a regular expression, such as `{P@.+}`, is kept and
+reported, and finds nothing.
+
+### Change a tag or a keyword everywhere
+
+| Command, in the Edit menu | What it does |
+|---|---|
+| Rename Tag… | Gives a tag another name |
+| Merge Tag… | Replaces a tag by another one that exists. An entry that had both has it once |
+| Remove Tag… | Takes a tag off every entry |
+| Rename Keyword… | Gives a state such as `WAIT` another name |
+
+They change the headings of all your files, and the lines `#+FILETAGS:` and `#+TAGS:`, or `#+TODO:`. A
+sheet first says how many entries in how many files, and one Undo takes all of it back. Archives, and files
+that cannot be written, stay as they are and are named.
+
+- The preferences that name a tag are listed and not changed.
+- For a keyword, a box also changes it in the preferences. Undo takes back the files, not the preferences.
+- Renaming a keyword is no change of state: nothing is logged, and the records of the past keep the old
+  word.
+
 ## Several entries
 
 Select them with Shift and the arrows, or with a click and `Cmd` or Shift. Most commands and the
@@ -128,6 +239,10 @@ month in the sidebar. **Show Last List** goes back to the list that you left.
 - **Change its length**: drag its end.
 - **Make one**: draw on an empty place, or double-click. The sheet of a new entry opens with that date.
   With the keyboard, `Shift-Down` draws a range among the hours. Enter opens the sheet.
+- **Give an entry a time**: **View > Show Entries Beside the Calendar** puts a list beside the day, the three
+  days, the week or the month: what is not scheduled, or the view that you choose. Drag an entry onto an
+  hour to schedule it for that time. Dropped on a day of the month, or above the hours, it gets the day and
+  keeps the time that it had. With the keyboard, select the entry and use **Schedule…**.
 - **Escape** gives up. An entry that cannot be moved says why.
 
 Only the date that is written can be moved, not its repeats. The colours follow the category, the state
@@ -135,7 +250,7 @@ or the tag, as `agenda.color_by` says. **View > Closed Entries in the Calendar**
 finished, on the day it was closed.
 
 A dot in the small month marks each day that has something in the calendar. The dots follow the filter of
-the sidebar and the closed entries.
+the sidebar and the closed entries. A turned corner marks each day that has a note.
 
 Except in the year, the line above the calendar is the note of the day you are on: its first words, and a
 button that opens it or makes it. If you have notes of periods, the line also has a link to the note of the
@@ -143,6 +258,49 @@ week, in the month to that of the month, and in the year to that of the year. Th
 there is room. Closing a note goes back to the calendar.
 
 The next start shows the last view again.
+
+### Habits
+
+A habit is a task with the property `STYLE: habit` and a scheduled date that repeats, such as
+`.+2d/4d`: every two days, and four at most. In Today and in the list of the day, a graph at the end of its
+line shows the days before and after: when it was done, when it was due, when it was late. Marking it
+done moves its date, as for any task that repeats.
+
+A habit is listed on today only, after the other entries, and only when it is due: that is what org-habit
+does. `agenda.habit.only_for_today = false` also shows it on the days to come, and
+`agenda.habit.show_all_today = true` lists it when it is not due. The other keys of
+[`agenda.habit`](configuration.md#agenda-agenda) say how many days the graph has. If orgami cannot read a
+habit, for example because its date does not repeat, it is listed as any other task, and a notice says so.
+
+### Stuck projects
+
+The view **Stuck Projects** lists the projects without a next action, as `org-agenda-list-stuck-projects`
+does. What is a project, and what a next action, is said in [`projects`](configuration.md#projects-projects).
+
+### Anniversaries, computed dates and holidays
+
+orgami reads seven of the dates that Emacs computes, wherever Org reads them:
+
+| Form | On which days |
+|---|---|
+| `%%(org-anniversary 1990 12 4) Ada is %d` | Each year. `%d` is the number of years |
+| `%%(diary-anniversary 12 4 1990)` | The same |
+| `%%(diary-date 12 24 t)` | A date; `t` stands for any day, month or year |
+| `%%(diary-block 12 20 2026 12 31 2026)` | From one date to another |
+| `%%(diary-cyclic 14 1 31 2026)` | Every so many days from a date |
+| `<%%(diary-float t 4 2)>` | A day of the week in a month: here the second Thursday of each |
+| `%%(org-class 2026 9 7 2026 12 18 1)` | A day of the week between two dates |
+
+The functions named `diary-` have the month first. If your Emacs has another `calendar-date-style`, say the
+same in `agenda.diary_date_style`. The two others always have the year first.
+
+These days are in the calendar, the year included, in the lists of days, in the queries and in
+[Export Calendar](git-and-export.md#export-calendar). An entry with such a date is announced by the
+[reminders](#reminders); a line `%%(…)` of its own is not. A computed date cannot be moved. Any other
+function is not run: it is on no day, and [Notices](#notices) counts it.
+
+**Holidays** are yours to declare, in [`agenda.holiday`](configuration.md#agenda-agenda): a fixed date, a day
+of the week in a month, or a number of days from Easter. No reminder is given for them.
 
 ### Events of the system
 
@@ -205,6 +363,18 @@ Titles, dates, links, lists, tables and code have their styles. Drawers are fold
 
 The properties that a state requires are not asked for when you change the state in this text.
 
+### Images
+
+**Format > Show Images** shows the images of the text under the lines that link to them. The same command
+hides them. `editor.inline_images` says whether they are shown at first; without it, the line
+`#+STARTUP: inlineimages` of the file does.
+
+- Shown are `png`, `jpg`, `jpeg` and `gif` files of your folders, without animation. An image from the web is
+  not fetched.
+- As in Org, only a link without a description is an image.
+- A line `#+ATTR_ORG: :width 300` above it sets the width: in pixels, in percent of the text (`50%`) or as
+  a fraction (`0.5`).
+
 ## Links
 
 **Insert Link…** (`Cmd-L`) looks for an entry or a file by its title. **Open Link** (`Cmd-Shift-O`)
@@ -213,6 +383,12 @@ follows the link at the caret.
 - A link to an entry or to a file of your folders opens it in orgami.
 - Only `http`, `https` and `mailto` links leave orgami. The address that was opened is then shown under
   the text.
+- An `attachment:` link leads to a file attached to the entry, as Org keeps them: in the folder of its
+  property `DIR`, else in that of its ID under `attach.directory`.
+- An attached file that is a document is opened by the system, and so are the extensions of
+  `attach.open_extensions`; an attached Org file is opened in orgami. The documents are
+  [a fixed list](configuration.md#moving-archiving-and-notes-refile-archive-notes), and programs are never
+  opened.
 - Nothing else is opened, and the code in a link is never run.
 - Abbreviations that `#+LINK:` lines of the same file define are followed, as in Emacs, unless they
   run a function.
@@ -223,15 +399,38 @@ With `ids.link_with_id = true`, a link uses the ID of the entry, and the entry g
 Without it, orgami uses the title, as Org does. The inspector lists the places that link to the selected
 entry, or to the file.
 
+**Mentions.** Below them, it lists the places that name the entry or the file without a link: whole words,
+whatever their letter case, of at least three letters or digits. **Link** makes a link of the words. 20
+places are shown, and the count stops at 1,000. Where no link can be made, as in the log of an entry or in a
+file that cannot be written, orgami says why.
+
+**View > Map of the Links** draws your files as points and the links between them as lines, with a list of the
+same files beside. Choose **All Files**, or the files at one, two or three links around the one that is
+selected. The arrow keys go to the nearest point, and Enter or a double click opens the file. A line does not
+say in which direction the link goes, and links between entries of one file are not shown.
+
 ## Notes and the note of the day
 
 A note is an Org file in one of the folders of `notes.roots`. **New Note…** asks for a title and makes
 the file. If you have declared kinds of notes with `notes.kind`, it also asks for the kind, which gives the
-note its folder, its name and its first lines. **Link to a Note…** puts a link to a note in the text, and can make the note. No existing file
-is ever replaced.
+note its folder, its name and its first lines. **Link to a Note…** puts a link to a note in the text, and
+can make the note. No existing file is ever replaced.
 
-**Open Today's Note** opens the note of the day, or makes it. The list of a day shows the note of that
-day above the entries, unless `notes.daily.mode` is `"off"`.
+**View > Show Note of the Day** (`Cmd-6`), or **Note** above the calendar, shows the note of one day with the
+agenda of that day beside it. Write in it at once: if the day has no note, orgami makes it as soon as you
+type, or with **Create the Note**. Looking at a day makes nothing.
+
+- **Previous**, **Next** and **Go to Today** go from day to day, and a click in the small month goes to that
+  day. What you typed is saved first. If it cannot be saved, orgami asks and stays.
+- **Control-Tab** leaves the text for the agenda. What you select there is in the inspector, and
+  the commands are then for that entry.
+- Drag the line between the two, or use the arrow keys on it, to change their widths. The agenda has no
+  room for dates and times when it is narrow. The width is forgotten when orgami quits.
+- In a dry run, typing makes no note.
+- Undo takes back what you typed. It does not take away the file that was made.
+
+**Open Today's Note** goes to that page for today. The list of a day also shows the note of that day,
+above the entries. With `notes.daily.mode = "off"` there is no page, no command and no mark.
 
 **Add to Today's Note…** asks for a line and puts it in the note of the day as a heading with the time.
 **Add…** above the list of a day, or above the calendar, does the same for that day. The note is made
@@ -239,12 +438,13 @@ first if there is none.
 
 A task that you write in the note of a day without a date is on no day, as in Emacs. With
 `notes.daily.tasks = "schedule"`, the commands that make it a task also schedule it for the day of the
-note. With `"show"`, orgami lists it on that day as long as it is open and has no date, and writes
+note: **Next State of Heading**, **Add to Today's Note…** and the sheet of a new entry. With `"show"`,
+orgami lists it on that day as long as it is open and has no date, and writes
 nothing: Emacs does not list it.
 
 The week, the month and the year can have a note too: turn them on with `notes.weekly.mode`,
 `notes.monthly.mode` and `notes.yearly.mode`. **Open This Week's Note** and the two commands after it open
-them or make them, and so do the links under the note of a day. Weeks start on Monday and have their ISO
+them or make them, and so do the links with the note of a day. Weeks start on Monday and have their ISO
 number. These notes are listed with the others.
 
 To share your notes with org-roam or org-journal, see
@@ -328,4 +528,6 @@ explanation. Enter goes to the place.
 ## Not in this version yet
 
 - Dragging a selected text in the note editor. Cut and paste.
-- Notifications of the system.
+- Ordering the notes by the date when they were made.
+- Images in the `webp` format, and animated ones.
+- Emptying the trash: see [Backups, undo and recovery](backups-undo-recovery.md#the-trash).

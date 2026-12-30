@@ -454,7 +454,7 @@ and orgami write the same change in two different ways.
 | `org-todo-keywords` | `todo.sequence`; `key`, `log_enter` and `log_leave` of `todo.keyword` |
 | `org-todo-keyword-faces` | `color` of `todo.keyword` |
 | `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies` | `todo.enforce_dependencies`, `todo.enforce_checkbox_dependencies` |
-| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`. The keys of tags have no equivalent in this version |
+| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` |
 | `org-use-tag-inheritance` | `tags.inherit` |
 | `org-tags-exclude-from-inheritance` | `tags.exclude_from_inheritance` |
 | `org-group-tags` | `tags.group_search` |
@@ -476,6 +476,7 @@ and orgami write the same change in two different ways.
 | `org-deadline-warning-days` | `agenda.deadline_warning_days` |
 | `org-agenda-skip-scheduled-if-done`, `org-agenda-skip-deadline-if-done`, `org-agenda-skip-timestamp-if-done` | `agenda.skip_scheduled_if_done`, `agenda.skip_deadline_if_done`, `agenda.skip_timestamp_if_done` |
 | `calendar-date-style` | `agenda.diary_date_style` |
+| `calendar-holidays` | `agenda.holiday`, one by one: none of the lists of Emacs is built in |
 | `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |
 | `org-agenda-start-on-weekday` | `agenda.week_start` |
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
