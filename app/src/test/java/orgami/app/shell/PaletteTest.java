@@ -93,6 +93,14 @@ class PaletteTest {
         : Stream.of(item).filter(leaf -> !(leaf instanceof SeparatorMenuItem));
   }
 
+  /** In a menu inside a menu the item leaves out what the name of its menu says. */
+  private static String title(MenuItem item, Language language) {
+    Menu parent = item.getParentMenu();
+    return parent.getParentMenu() != null
+        ? parent.getText() + (language == Language.FRENCH ? " : " : ": ") + item.getText()
+        : item.getText();
+  }
+
   @Test
   void everyActionOfTheMenuBarAndOfTheRegistryIsInThePalette() {
     for (Language language : Language.values()) {
@@ -113,7 +121,7 @@ class PaletteTest {
         Set<String> menu =
             bar.getMenus().stream()
                 .flatMap(PaletteTest::items)
-                .map(MenuItem::getText)
+                .map(item -> title(item, language))
                 .collect(Collectors.toSet());
         assertTrue(
             menu.size() > Stream.of(CommandId.values()).filter(id -> !id.isOptional()).count());

@@ -486,7 +486,9 @@ public final class Workbench {
         });
     window.setOnSettingsNotice(() -> go(new Problems()));
     sidebar.setOnChoose(this::choose);
-    month.setOnDay(this::goToDay);
+    month.setOnDay(this::chooseDay);
+    window.setOnFocusContent(this::focusContent);
+    new LayoutActions(window, session, messages);
     month.monthProperty().addListener((_, _, _) -> markMonth());
 
     Commands commands = window.commands();
@@ -1944,14 +1946,40 @@ public final class Workbench {
     preferences.show();
   }
 
+  /** Goes where a line of the sidebar leads; a sidebar that is over the page gives way to it. */
+  private void goFromSidebar(Place wanted) {
+    if (window.closeSidebarDrawer()) {
+      goAndFocus(wanted);
+    } else {
+      go(wanted);
+    }
+  }
+
+  private void openFromSidebar(Path file) {
+    window.closeSidebarDrawer();
+    openWhole(file);
+  }
+
+  /** The same for a day of the small month. */
+  private void chooseDay(LocalDate day) {
+    if (window.closeSidebarDrawer() && !place.equals(new DayNote(day))) {
+      leaveNote(() -> {
+        showDay(day);
+        focusContent();
+      });
+    } else {
+      goToDay(day);
+    }
+  }
+
   private void choose(SidebarItem.Key key) {
     switch (key) {
-      case SidebarItem.View(String name) -> go(new View(name));
-      case SidebarItem.OrgFile(Path path, _) -> go(new File(filing.now(path)));
-      case SidebarItem.Note(Path path) -> openWhole(filing.now(path));
+      case SidebarItem.View(String name) -> goFromSidebar(new View(name));
+      case SidebarItem.OrgFile(Path path, _) -> goFromSidebar(new File(filing.now(path)));
+      case SidebarItem.Note(Path path) -> openFromSidebar(filing.now(path));
       case SidebarItem.Pinned(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
-      case SidebarItem.BadFolder _ -> go(new Problems());
+      case SidebarItem.BadFolder _ -> goFromSidebar(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
       // Groups open and close by themselves, and the tags have a way of their own.
       case SidebarItem.Tag _,
@@ -1965,8 +1993,8 @@ public final class Workbench {
 
   private void open(KeptPlaces.Place kept) {
     switch (kept.opening()) {
-      case EDITOR -> openWhole(filing.now(kept.file()));
-      case OUTLINE -> go(new File(filing.now(kept.file())));
+      case EDITOR -> openFromSidebar(filing.now(kept.file()));
+      case OUTLINE -> goFromSidebar(new File(filing.now(kept.file())));
     }
   }
 
@@ -2402,6 +2430,10 @@ public final class Workbench {
    */
   private void show(String title, CommandId kind, Node node) {
     window.showTitle(title, kind);
+    window.showWidth(
+        node == calendarPage && calendar.kind() != Period.Kind.LIST
+            ? MainWindow.PageWidth.WHOLE
+            : MainWindow.PageWidth.TEXT);
     // A node that is put back would lose the focus and be styled again.
     if (node != shown) {
       shown = node;

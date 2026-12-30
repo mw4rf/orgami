@@ -128,7 +128,10 @@ final class MenuBars {
                 List.of(
                     CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
                 TagFilterActions.ALL,
-                List.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR)),
+                Stream.concat(
+                        LayoutActions.ALL.stream(),
+                        Stream.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR))
+                    .toList()),
             menus.menu("menu.window", List.of(CommandId.MINIMIZE, CommandId.FULL_SCREEN)),
             menus.menu("menu.help", List.of(CommandId.COPY_DIAGNOSTICS), List.of(CommandId.ABOUT)));
     // Ignored on systems without a system menu bar.
@@ -160,9 +163,27 @@ final class MenuBars {
       if (!items.isEmpty() && !present.isEmpty()) {
         items.add(new SeparatorMenuItem());
       }
-      present.forEach(id -> items.add(item(id)));
+      for (CommandId id : present) {
+        if (!LayoutActions.ALL.contains(id)) {
+          items.add(item(id));
+        } else if (id == LayoutActions.ALL.getFirst()) {
+          items.add(layouts());
+        }
+      }
     }
     menu.getItems().setAll(items);
+  }
+
+  /** One of them is chosen: they are together, under a name that theirs need not repeat. */
+  private Menu layouts() {
+    Menu menu = new Menu(messages.text("menu.layout"));
+    for (CommandId id : LayoutActions.ALL) {
+      MenuItem item = item(id);
+      item.textProperty().unbind();
+      item.setText(messages.text("menu.layout." + id.action()));
+      menu.getItems().add(item);
+    }
+    return menu;
   }
 
   private MenuItem item(CommandId id) {

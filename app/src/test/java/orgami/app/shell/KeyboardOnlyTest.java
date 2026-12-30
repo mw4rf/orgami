@@ -67,13 +67,28 @@ class KeyboardOnlyTest {
     files = new TestWorkspace(directory);
     files.clock = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
     files.today = LocalDate.of(2024, 2, 29);
-    window = EntryWindow.of(files, messages, TASKS, TEMPLATE);
+    window = EntryWindow.of(files, messages, TASKS, TEMPLATE + settings());
     HeadlessFx.run(() -> window.scene.getRoot().requestFocus());
   }
 
   @AfterEach
   void close() {
     files.close();
+  }
+
+  /** Further preferences. */
+  String settings() {
+    return "";
+  }
+
+  /** Goes to the list of the sidebar. */
+  void toSidebar() {
+    tabTo("sidebar-list");
+  }
+
+  /** Where the keyboard is after a file is chosen in the sidebar. */
+  String afterChoice() {
+    return "sidebar-list";
   }
 
   // --- Support ---------------------------------------------------------------
@@ -132,7 +147,7 @@ class KeyboardOnlyTest {
             .anyMatch(node -> node.getStyleClass().contains(styleClass)));
   }
 
-  private void tabTo(String styleClass) {
+  void tabTo(String styleClass) {
     for (int i = 0; i < 40 && !isIn(styleClass); i++) {
       keys(KeyCode.TAB);
     }
@@ -146,7 +161,7 @@ class KeyboardOnlyTest {
   }
 
   /** Runs a command by its name. */
-  private void palette(CommandId id) {
+  void palette(CommandId id) {
     shortcut(false, KeyCode.K);
     assertTrue(isIn("palette"));
     write(messages.text(id.messageKey()));
@@ -164,7 +179,7 @@ class KeyboardOnlyTest {
 
   @Test
   void aFileIsOpenedFromTheSidebar() {
-    tabTo("sidebar-list");
+    toSidebar();
     ListView<?> list = (ListView<?>) window.scene.lookup(".sidebar-list");
     keys(KeyCode.HOME);
     // The right key opens a group and leaves the others alone.
@@ -173,7 +188,8 @@ class KeyboardOnlyTest {
     }
     keys(KeyCode.ENTER);
     HeadlessFx.waitUntil("outline", () -> window.workbench.outline().node().getScene() != null);
-    assertTrue(isIn("sidebar-list"), "the keyboard stays in the sidebar");
+    HeadlessFx.awaitLayout(window.scene);
+    assertTrue(isIn(afterChoice()), "the keyboard is in " + afterChoice());
   }
 
   private static Object chosen(ListView<?> list) {

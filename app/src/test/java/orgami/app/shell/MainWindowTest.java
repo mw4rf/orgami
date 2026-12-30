@@ -25,6 +25,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -246,7 +247,7 @@ class MainWindowTest {
 
     for (Command command : HeadlessFx.call(() -> window.commands().all())) {
       List<MenuItem> found =
-          items.stream().filter(item -> command.title().equals(item.getText())).toList();
+          items.stream().filter(item -> command.title().equals(title(item))).toList();
       assertEquals(command.present().get() ? 1 : 0, found.size(), command.id().action());
       if (found.isEmpty()) {
         continue;
@@ -396,9 +397,24 @@ class MainWindowTest {
   private List<MenuItem> menuItems() {
     return ((MenuBar) scene.lookup(".menu-bar"))
         .getMenus().stream()
-            .flatMap(menu -> Stream.concat(Stream.of(menu), menu.getItems().stream()))
+            .flatMap(MainWindowTest::withItems)
             .filter(item -> !(item instanceof SeparatorMenuItem))
             .toList();
+  }
+
+  private static Stream<MenuItem> withItems(MenuItem item) {
+    return item instanceof Menu menu
+        ? Stream.concat(
+            Stream.of(menu), menu.getItems().stream().flatMap(MainWindowTest::withItems))
+        : Stream.of(item);
+  }
+
+  /** In a menu inside a menu the item leaves out what the name of its menu says. */
+  private static String title(MenuItem item) {
+    Menu parent = item.getParentMenu();
+    return parent != null && parent.getParentMenu() != null
+        ? parent.getText() + ": " + item.getText()
+        : item.getText();
   }
 
   /** Everything that a user reads or hears in the window. */

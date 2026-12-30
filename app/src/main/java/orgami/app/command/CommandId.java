@@ -126,6 +126,10 @@ public enum CommandId {
   ONLY_TAG(""),
   ADD_TAG(""),
   LEAVE_OUT_TAG(""),
+  LAYOUT_PANES(""),
+  LAYOUT_FOCUS(""),
+  LAYOUT_PLANNER(""),
+  LAYOUT_STRIP(""),
   TOGGLE_SIDEBAR("Cmd-Alt-S", "F9"),
   TOGGLE_INSPECTOR("Cmd-Alt-I", "Shift-F9"),
 
@@ -181,11 +185,12 @@ public enum CommandId {
     };
   }
 
-  /** Returns whether the command turns something on and off, which its menu item shows. */
+  /** Returns whether the command is for something that is on or off, which its menu item shows. */
   public boolean isSwitch() {
     return switch (this) {
       case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
           true;
+      case LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
       default -> false;
     };
   }

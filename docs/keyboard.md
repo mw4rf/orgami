@@ -143,6 +143,10 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Only the Tag at the Cursor of the Sidebar | none | `only-tag` |
 | Add the Tag at the Cursor of the Sidebar, or Remove It | none | `add-tag` |
 | Leave Out the Tag at the Cursor of the Sidebar, or Take It Back | none | `leave-out-tag` |
+| Layout: Three Panes | none | `layout-panes` |
+| Layout: Focus | none | `layout-focus` |
+| Layout: Planner | none | `layout-planner` |
+| Layout: Strip | none | `layout-strip` |
 | Show or Hide Sidebar | `Cmd-Alt-S` | `toggle-sidebar` |
 | Show or Hide Inspector | `Cmd-Alt-I` | `toggle-inspector` |
 

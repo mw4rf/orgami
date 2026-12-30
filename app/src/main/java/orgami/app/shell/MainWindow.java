@@ -18,7 +18,9 @@ import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -53,6 +55,14 @@ import orgami.engine.preferences.InterfacePreferences;
  * Application Thread.
  */
 public final class MainWindow {
+  /** How much of a wide window a page takes. */
+  enum PageWidth {
+    /** No more than what a line of text needs, if the layout says so. */
+    TEXT,
+    /** All of it: a grid. */
+    WHOLE
+  }
+
   private final Stage stage = new Stage();
   private final Scene scene;
   private final BorderPane root = new BorderPane();
@@ -68,6 +78,8 @@ public final class MainWindow {
   private final CommandPalette palette;
   private final BooleanProperty viewsReady = new SimpleBooleanProperty();
   private Supplier<List<PaletteItem>> views = List::of;
+  private Arrangement arrangement;
+  private PageWidth width = PageWidth.TEXT;
 
   /** There are no files before there is a workspace. */
   private static final CommandPalette.Names NO_NAMES =
@@ -126,6 +138,7 @@ public final class MainWindow {
             messages.text("window.sidebar-width"), messages.text("window.inspector-width"));
     panes.layoutProperty().set(state.panes());
     panes.setContent(middle);
+    panes.drawerProperty().addListener((_, _, open) -> header.showDrawer(open));
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
     captured.set(state.captured());
@@ -168,6 +181,17 @@ public final class MainWindow {
             });
     addOverlay();
     Theme.apply(scene, preferences);
+    arrange(preferences);
+    root.addEventHandler(
+        KeyEvent.KEY_PRESSED,
+        event -> {
+          // From the header or the status bar; the panes have seen to their own keys.
+          if (event.getCode() == KeyCode.ESCAPE
+              && !sheets.openProperty().get()
+              && panes.closeDrawer()) {
+            event.consume();
+          }
+        });
 
     implementCommands();
     showNoWorkspace();
@@ -251,6 +275,35 @@ public final class MainWindow {
   /** Follows a change of the preferences. The language and the shortcuts stay as they are. */
   public void follow(InterfacePreferences preferences) {
     Theme.apply(scene, preferences);
+    arrange(preferences);
+  }
+
+  /** Moves what the window has to where the layout wants it; the page is not made again. */
+  private void arrange(InterfacePreferences preferences) {
+    arrangement = Arrangement.of(preferences.layout(), preferences.fontScale());
+    header.arrange(arrangement);
+    panes.setDrawers(arrangement.sides() == Arrangement.Sides.DRAWERS);
+    showWidth(width);
+  }
+
+  /** Says how wide the page in the middle pane is. */
+  void showWidth(PageWidth value) {
+    width = value;
+    panes.setMeasure(value == PageWidth.WHOLE ? Double.POSITIVE_INFINITY : arrangement.measure());
+  }
+
+  /**
+   * Closes the sidebar if it is over the page, once a place is chosen in it.
+   *
+   * @return whether it was
+   */
+  boolean closeSidebarDrawer() {
+    return panes.drawerProperty().get() == ThreePanes.Side.SIDEBAR && panes.closeDrawer();
+  }
+
+  /** Sets what gives the keyboard to the page in the middle pane. */
+  void setOnFocusContent(Runnable action) {
+    panes.setOnFocusContent(action);
   }
 
   /** What the next window should show first; the middle pane keeps it up to date. */

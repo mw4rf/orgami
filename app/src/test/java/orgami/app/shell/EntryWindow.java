@@ -107,6 +107,11 @@ final class EntryWindow {
     TestWorkspace.await(session, state -> state.phase() instanceof Ready);
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
     HeadlessFx.awaitLayout(scene);
+    if (fx(() -> !scene.lookup(".sidebar-pane").isVisible())) {
+      // Over the page, in some of the layouts. It goes when the view is chosen.
+      HeadlessFx.run(() -> window.commands().get(CommandId.TOGGLE_SIDEBAR).run());
+      HeadlessFx.awaitLayout(scene);
+    }
     SidebarLines.click(scene, view);
     HeadlessFx.waitUntil(
         "list",
