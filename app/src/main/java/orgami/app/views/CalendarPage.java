@@ -191,6 +191,11 @@ public final class CalendarPage {
     return date;
   }
 
+  /** The first day of the period: of the month, without the days around it. */
+  public LocalDate first() {
+    return period.first();
+  }
+
   public String title(LocalDate today) {
     return period.title(messages, today);
   }

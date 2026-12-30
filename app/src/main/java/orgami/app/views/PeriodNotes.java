@@ -2,6 +2,7 @@ package orgami.app.views;
 
 import java.time.LocalDate;
 import java.time.temporal.IsoFields;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -58,9 +59,9 @@ public final class PeriodNotes {
     return of(NotePeriod.YEAR, day, state);
   }
 
-  /** Returns those of the three that the preferences want, from the week to the year. */
-  Stream<PeriodNote> all(LocalDate day, SessionState state) {
-    return Stream.of(NotePeriod.values()).flatMap(period -> of(period, day, state).stream());
+  /** Returns the notes of some periods, those that the preferences want. */
+  Stream<PeriodNote> of(List<NotePeriod> periods, LocalDate day, SessionState state) {
+    return periods.stream().flatMap(period -> of(period, day, state).stream());
   }
 
   private Optional<PeriodNote> of(NotePeriod period, LocalDate day, SessionState state) {

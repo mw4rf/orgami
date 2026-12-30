@@ -2064,6 +2064,197 @@ class CalendarWindowTest {
     HeadlessFx.waitUntil("line", () -> !noteLine().isEmpty());
   }
 
+  // --- The notes of the periods -----------------------------------------------
+
+  private static final String PERIODS =
+      "[notes.weekly]\nmode = \"file\"\n[notes.monthly]\nmode = \"file\"\n"
+          + "[notes.yearly]\nmode = \"file\"\n";
+
+  private List<String> links() {
+    return fx(() ->
+        workbench.calendarNote().links().stream()
+            .filter(link -> isInSight(link))
+            .map(Labeled::getText)
+            .toList());
+  }
+
+  private void awaitLinks(String... titles) {
+    HeadlessFx.waitUntil("links", () -> links().equals(List.of(titles)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void answer(String key) {
+    HeadlessFx.waitUntil("question", () -> window.sheets().openProperty().get());
+    String text = Messages.load(Language.ENGLISH).text(key);
+    on(() ->
+        all(scene.getRoot())
+            .filter(node -> node instanceof Button button && text.equals(button.getText()))
+            .map(Button.class::cast)
+            .findFirst()
+            .orElseThrow()
+            .fire());
+    HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
+  }
+
+  private Node view(Kind kind) {
+    return switch (kind) {
+      case DAY, THREE_DAYS, WEEK -> calendar().grid();
+      case MONTH -> calendar().month();
+      case YEAR -> calendar().year();
+      case LIST -> calendar().timeline();
+    };
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "DAY, Week 9, 2024-W09",
+    "THREE_DAYS, Week 9, 2024-W09",
+    "WEEK, Week 9, 2024-W09",
+    "LIST, Week 9, 2024-W09",
+    "MONTH, February, 2024-02",
+    "YEAR, 2024, 2024",
+  })
+  void aViewHasTheNoteOfItsPeriod(Kind kind, String title, String name) {
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", PERIODS);
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
+    HeadlessFx.waitUntil("link", () -> links().contains(title));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(kind == Kind.DAY ? title : String.join(",", links()), links().getFirst());
+    assertEquals(kind != Kind.YEAR, noteLine().startsWith("Note of Thursday 29 February 2024"));
+    Snapshots.save("window-periods-" + kind.word() + "-en", scene);
+    String shown = title();
+    Bounds before = fx(() -> calendar().node().getBoundsInParent());
+
+    Node link = fx(() -> workbench.calendarNote().links().getFirst());
+    assertEquals("Create the note: " + title, fx(link::getAccessibleText));
+    on(view(kind)::requestFocus);
+    for (int i = 0; i < 6 && !isFocused(link); i++) {
+      shift(KeyCode.TAB);
+    }
+    assertTrue(isFocused(link), "the Tab key reaches it");
+    HeadlessFx.type(KeyCode.SPACE);
+    Path note = files.root().resolve("journal/" + name + ".org");
+    HeadlessFx.waitUntil("question", () -> window.sheets().openProperty().get());
+    assertFalse(Files.exists(note.getParent()), "not before the answer");
+    answer("notes.folder.yes");
+    HeadlessFx.waitUntil(
+        "edited",
+        () -> workbench.notes().editor().passage().filter(p -> p.path().equals(note)).isPresent());
+
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("closed", () -> !isEditing());
+    awaitCalendar(shown);
+    HeadlessFx.waitUntil("keyboard", () -> isFocused(view(kind)));
+    assertEquals(kind, calendar().kind());
+    assertEquals(TODAY, calendar().date());
+    HeadlessFx.waitUntil(
+        "exists",
+        () ->
+            ("Open the note: " + title)
+                .equals(workbench.calendarNote().links().getFirst().getAccessibleText()));
+    assertEquals(before, fx(() -> calendar().node().getBoundsInParent()), "nothing moves");
+  }
+
+  /** The day has all three where there is room, and the week in any case. */
+  @Test
+  void aDayHasTheNotesThatHaveRoom() {
+    files.write(
+        "journal/2024-02-29.org", "Saw a heron over the pond, and then two more of them.\n");
+    open("* Walk\n<2024-02-29 Thu>\n", PERIODS);
+    run(CommandId.SHOW_DAY);
+    HeadlessFx.waitUntil("text", () -> noteLine().contains("heron"));
+    HeadlessFx.run(() -> window.stage().setWidth(1400));
+    awaitLinks("Week 9", "February", "2024");
+    Bounds wide = fx(() -> calendar().node().getBoundsInParent());
+    HeadlessFx.run(() -> window.stage().setWidth(900));
+    awaitLinks("Week 9");
+    assertEquals(wide.getMinY(), fx(() -> calendar().node().getBoundsInParent()).getMinY());
+    HeadlessFx.run(() -> window.stage().setWidth(1400));
+    awaitLinks("Week 9", "February", "2024");
+  }
+
+  /** The user may be on a day of the next month, which the month shows too. */
+  @Test
+  void theMonthHasItsOwnNoteWhateverTheDay() {
+    open("* Walk\n<2024-02-29 Thu>\n", PERIODS);
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar("February 2024");
+    awaitLinks("February");
+    on(() -> calendar().month().goTo(TODAY.plusDays(1)));
+    HeadlessFx.waitUntil("day", () -> calendar().date().equals(TODAY.plusDays(1)));
+    awaitNote("Note of Friday 1 March 2024 | None yet | February | Create");
+    assertEquals("February 2024", title());
+    run(CommandId.GO_FORWARD);
+    awaitLinks("March");
+  }
+
+  /** The last days of 2024 are in the first ISO week of 2025. */
+  @Test
+  void theWeekAtTheTurnOfTheYearIsThatOfTheOtherYear() {
+    files.today = LocalDate.of(2024, 12, 30);
+    files.write("journal/x.org", "x\n");
+    open("* Walk\n<2024-12-30 Mon>\n", PERIODS);
+    run(CommandId.SHOW_YEAR);
+    awaitLinks("2024");
+    run(CommandId.SHOW_MONTH);
+    awaitLinks("December");
+    run(CommandId.SHOW_WEEK);
+    awaitLinks("Week 1");
+    on(() -> workbench.calendarNote().links().getFirst().fire());
+    HeadlessFx.waitUntil("made", () -> Files.exists(files.root().resolve("journal/2025-W01.org")));
+  }
+
+  @Test
+  void aPeriodThatIsOffHasNoLinkAndADryRunMakesNoNote() {
+    openWeek(
+        "* Walk\n<2024-02-29 Thu>\n",
+        "[safety]\ndry_run = true\n[notes.monthly]\nmode = \"file\"\n");
+    HeadlessFx.waitUntil("day", () -> noteLine().endsWith("Create"));
+    assertEquals(List.of(), links());
+    run(CommandId.SHOW_YEAR);
+    awaitCalendar("2024");
+    assertEquals("", noteLine());
+    run(CommandId.SHOW_MONTH);
+    awaitLinks("February");
+    int before = banners().size();
+    on(() -> workbench.calendarNote().links().getFirst().fire());
+    HeadlessFx.waitUntil("told", () -> banners().size() > before);
+    assertFalse(hasSheet());
+    assertFalse(Files.exists(files.root().resolve("journal")));
+  }
+
+  /** With a larger text the line still has the name of the day, the week and the buttons. */
+  @ParameterizedTest
+  @EnumSource
+  void theLineHasItsRoomWithALargerText(Language language) {
+    files.write(
+        "journal/2024-02-29.org", "Saw a heron over the pond, and then two more of them.\n");
+    file = files.write("a.org", "* Walk\n<2024-02-29 Thu>\n");
+    settings("[ui]\nfont_scale = 1.3\n" + PERIODS);
+    show(language, WindowState.DEFAULT);
+    awaitReady();
+    String week = language == Language.FRENCH ? "Semaine 9" : "Week 9";
+    for (Kind kind : List.of(Kind.DAY, Kind.WEEK, Kind.YEAR)) {
+      run(command(kind));
+      awaitLinks(kind == Kind.YEAR ? "2024" : week);
+      HeadlessFx.waitUntil(
+          "text", () -> kind == Kind.YEAR || workbench.calendarNote().text().contains("heron"));
+      HeadlessFx.awaitLayout(scene);
+      Snapshots.save(
+          "window-periods-large-" + kind.word() + "-" + (language == Language.FRENCH ? "fr" : "en"),
+          scene);
+      for (Node node : fx(() -> all(workbench.calendarNote()).toList())) {
+        if (node instanceof Labeled label
+            && isInSight(label)
+            && !label.getStyleClass().contains("day-note-text")) {
+          assertTrue(fx(() -> label.getWidth() >= label.prefWidth(-1)), label.getText());
+        }
+      }
+    }
+  }
+
   // --- The dots of the month --------------------------------------------------
 
   private String dots() {

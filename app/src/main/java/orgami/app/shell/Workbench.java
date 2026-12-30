@@ -87,6 +87,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.Resolution;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -304,13 +305,9 @@ public final class Workbench {
     this.notebook =
         new NotebookActions(
             window, session, background, messages, actions, links, ready, noteOpener());
+    PeriodNotes periodNotes = new PeriodNotes(messages, notebook::openPeriod);
     this.dayNote =
-        new DayNotePane(
-            background,
-            messages,
-            notebook::openDay,
-            notebook::addToDay,
-            new PeriodNotes(messages, notebook::openPeriod));
+        new DayNotePane(background, messages, notebook::openDay, notebook::addToDay, periodNotes);
     RowIntent.Handler handler = this::handle;
     this.list = new ListPage(background, messages, handler);
     this.listPage = new VBox(dayNote, list.node());
@@ -327,7 +324,8 @@ public final class Workbench {
             new WriterChanges(session.writer(), () -> state, messages),
             handler);
     this.calendarNote =
-        DayNotePane.inOneLine(background, messages, notebook::openDay, notebook::addToDay);
+        DayNotePane.inOneLine(
+            background, messages, notebook::openDay, notebook::addToDay, periodNotes);
     this.calendarPage = new VBox(calendarNote, calendar.node());
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendar.node(), Priority.ALWAYS);
@@ -532,6 +530,21 @@ public final class Workbench {
     });
   }
 
+  /** The note of the day that the user is on, and those of the periods that the view is about. */
+  private DayNotePane.Wanted notesInCalendar() {
+    LocalDate date = calendar.date();
+    Optional<LocalDate> day = Optional.of(date);
+    return switch (calendar.kind()) {
+      case DAY -> new DayNotePane.Wanted(day, List.of(NotePeriod.values()), date);
+      case THREE_DAYS, WEEK, LIST -> new DayNotePane.Wanted(day, List.of(NotePeriod.WEEK), date);
+      // The user may be on one of the days around the month.
+      case MONTH -> new DayNotePane.Wanted(day, List.of(NotePeriod.MONTH), calendar.first());
+      // A year is for finding a day, not for being on it.
+      case YEAR ->
+          new DayNotePane.Wanted(Optional.empty(), List.of(NotePeriod.YEAR), calendar.first());
+    };
+  }
+
   private static CommandId command(Period.Kind kind) {
     return switch (kind) {
       case DAY -> CommandId.SHOW_DAY;
@@ -578,10 +591,7 @@ public final class Workbench {
   private void followCalendar() {
     month.goTo(calendar.date());
     month.setCurrent(calendar.date());
-    // A year is for finding a day, not for being on it.
-    calendarNote.show(
-        calendar.kind() == Period.Kind.YEAR ? Optional.empty() : Optional.of(calendar.date()),
-        state);
+    calendarNote.show(notesInCalendar(), state);
     window
         .shownProperty()
         .set(

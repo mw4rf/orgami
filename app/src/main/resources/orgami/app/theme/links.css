@@ -49,6 +49,7 @@
 
 .calendar-with-note > .day-note {
     -fx-padding: 2px 16px 6px 16px;
+    -fx-min-height: 2.4em;
 }
 
 .day-note-line {
@@ -68,8 +69,21 @@
     -fx-hgap: 12px;
 }
 
+.day-note > .day-note-links {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
 .day-note-links > .hyperlink {
     -fx-text-fill: -og-accent-text;
     -fx-padding: 2px 0;
     -fx-border-width: 0;
+}
+
+.day-note-links > .hyperlink:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-style: solid;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 4px;
 }

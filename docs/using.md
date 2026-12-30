@@ -73,7 +73,9 @@ A dot in the small month marks each day that has something in the calendar. The 
 the sidebar and the closed entries.
 
 Except in the year, the line above the calendar is the note of the day you are on: its first words, and a
-button that opens it or makes it.
+button that opens it or makes it. If you have notes of periods, the line also has a link to the note of the
+week, in the month to that of the month, and in the year to that of the year. The day has all three when
+there is room. Closing a note goes back to the calendar.
 
 The next start shows the last view again.
 

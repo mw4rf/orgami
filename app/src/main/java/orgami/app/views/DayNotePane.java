@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
@@ -46,6 +45,25 @@ public final class DayNotePane extends HBox {
   private static final Log LOG = Log.of(DayNotePane.class);
   private static final int LINES = 4;
 
+  /** In one line, how much of the text is worth more than a second link, in heights of the text. */
+  private static final double TEXT_ROOM = 6;
+
+  /** In one line, the least that is shown of the text of a note. */
+  private static final double LEAST_TEXT = 4;
+
+  /**
+   * What a view of the calendar has the notes of.
+   *
+   * @param day nothing for a view on which the user is on no day
+   * @param periods the most wanted first: the others go if there is no room
+   * @param within a day of these periods
+   */
+  public record Wanted(Optional<LocalDate> day, List<NotePeriod> periods, LocalDate within) {
+    public Wanted {
+      periods = List.copyOf(periods);
+    }
+  }
+
   private final Messages messages;
   private final Background.Slot slot;
   private final Label title = new Label();
@@ -53,9 +71,12 @@ public final class DayNotePane extends HBox {
   private final Button open = new Button();
   private final boolean inOneLine;
   private final Button add = new Button();
-  private final FlowPane links = new FlowPane();
-  private final Optional<PeriodNotes> periods;
+  private final Pane links;
+  private final PeriodNotes periods;
   private Optional<LocalDate> day = Optional.empty();
+
+  /** Whether the text is that of a note, and not that there is none. */
+  private boolean hasLines;
 
   /**
    * @param open opens the note of a day, and creates it first if there is none
@@ -68,17 +89,21 @@ public final class DayNotePane extends HBox {
       Consumer<LocalDate> open,
       Consumer<LocalDate> add,
       PeriodNotes periods) {
-    this(background, messages, open, add, Optional.of(periods));
+    this(background, messages, open, add, periods, false);
   }
 
   /**
    * Makes one that is always one line high, whatever is in the note, and that names its day: for a
-   * view of several days, which must stay in its place while the user goes from day to day. It has
-   * no links to other notes.
+   * view of several days, which must stay in its place while the user goes from day to day. The
+   * links come after the text; {@link #show(Wanted, SessionState)} says which.
    */
   public static DayNotePane inOneLine(
-      Background background, Messages messages, Consumer<LocalDate> open, Consumer<LocalDate> add) {
-    return new DayNotePane(background, messages, open, add, Optional.empty());
+      Background background,
+      Messages messages,
+      Consumer<LocalDate> open,
+      Consumer<LocalDate> add,
+      PeriodNotes periods) {
+    return new DayNotePane(background, messages, open, add, periods, true);
   }
 
   private DayNotePane(
@@ -86,8 +111,8 @@ public final class DayNotePane extends HBox {
       Messages messages,
       Consumer<LocalDate> open,
       Consumer<LocalDate> add,
-      Optional<PeriodNotes> periods) {
-    boolean inOneLine = periods.isEmpty();
+      PeriodNotes periods,
+      boolean inOneLine) {
     this.periods = periods;
     this.messages = messages;
     this.inOneLine = inOneLine;
@@ -96,6 +121,7 @@ public final class DayNotePane extends HBox {
     title.setText(messages.text("notes.day.title"));
     title.getStyleClass().add("inspector-section");
     text.getStyleClass().add("day-note-text");
+    links = inOneLine ? new HBox() : new FlowPane();
     links.getStyleClass().add("day-note-links");
     text.setWrapText(!inOneLine);
     Pane about = inOneLine ? new HBox(title, text) : new VBox(title, text, links);
@@ -117,45 +143,63 @@ public final class DayNotePane extends HBox {
     this.add.setMinWidth(USE_PREF_SIZE);
     this.add.setOnAction(_ -> day.ifPresent(add));
     getChildren().addAll(about, this.add, this.open);
+    if (inOneLine) {
+      links.setMinWidth(USE_PREF_SIZE);
+      getChildren().add(1, links);
+      widthProperty().subscribe(this::fit);
+    }
     showNothing();
   }
 
   /**
-   * Shows the note of a day, as it is in a state of the session.
+   * Shows the note of a day and those of its periods, as they are in a state of the session.
    *
    * @param wanted nothing if no day is in sight
    */
   public void show(Optional<LocalDate> wanted, SessionState state) {
+    if (wanted.isEmpty()) {
+      showNothing();
+    } else {
+      show(new Wanted(wanted, List.of(NotePeriod.values()), wanted.get()), state);
+    }
+  }
+
+  /** Shows the notes that a view has, as they are in a state of the session. */
+  public void show(Wanted wanted, SessionState state) {
     NotePreferences notes = state.preferences().notes();
-    boolean daily = notes.daily().mode() != NotePreferences.DailyMode.OFF;
+    boolean daily =
+        wanted.day().isPresent() && notes.daily().mode() != NotePreferences.DailyMode.OFF;
     boolean periodic =
-        periods.isPresent()
-            && Stream.of(NotePeriod.values())
-                .anyMatch(period -> notes.of(period).mode() != NotePreferences.PeriodMode.OFF);
-    if (wanted.isEmpty()
-        || !(state.phase() instanceof Ready)
+        wanted.periods().stream()
+            .anyMatch(period -> notes.of(period).mode() != NotePreferences.PeriodMode.OFF);
+    if (!(state.phase() instanceof Ready)
         || state.content().roots().isEmpty()
         || !(daily || periodic)) {
       showNothing();
       return;
     }
-    for (Node node : List.of(title, text, open, add)) {
-      node.setVisible(daily);
-      node.setManaged(daily);
+    // In one line, a link alone would not say what it is.
+    setShown(title, daily || inOneLine);
+    if (inOneLine) {
+      setHgrow(getChildren().getFirst(), daily ? Priority.ALWAYS : Priority.NEVER);
     }
-    links.setVisible(periodic);
-    links.setManaged(periodic);
-    LocalDate asked = wanted.get();
-    if (!wanted.equals(day)) {
+    List.of(text, open, add).forEach(node -> setShown(node, daily));
+    setShown(links, periodic);
+    LocalDate asked = wanted.day().orElse(wanted.within());
+    if (!Optional.of(asked).equals(day)) {
       // The text of another day is not left there.
       text.setText("");
       open.setDisable(true);
-      links.getChildren().clear();
+      if (!inOneLine) {
+        // In one line they say themselves what they open, and most often stay the same.
+        links.getChildren().clear();
+      }
     }
-    day = wanted;
+    day = Optional.of(asked);
     String name = new DateWords(messages, state.today()).full(asked);
     if (inOneLine) {
-      title.setText(messages.text("notes.day.of", name));
+      title.setText(
+          daily ? messages.text("notes.day.of", name) : messages.text("notes.period.title"));
     }
     String adds = messages.text("notes.day.add.of", name);
     if (inOneLine) {
@@ -171,10 +215,11 @@ public final class DayNotePane extends HBox {
         () ->
             new Found(
                 daily ? lines(asked, state) : Optional.empty(),
-                periods.map(all -> all.all(asked, state).toList()).orElse(List.of())),
+                periods.of(wanted.periods(), wanted.within(), state).toList()),
         all -> {
           show(all.periods());
           Optional<List<String>> found = all.day();
+          hasLines = found.filter(lines -> !lines.isEmpty()).isPresent();
           text.setText(
               found
                   .map(lines ->
@@ -187,6 +232,7 @@ public final class DayNotePane extends HBox {
           open.setAccessibleText(
               messages.text(found.isPresent() ? "notes.day.open.of" : "notes.day.create.of", name));
           open.setDisable(false);
+          fit();
         },
         failure -> LOG.error("The note of a day was not found: {0}", LogValue.type(failure)));
   }
@@ -212,8 +258,12 @@ public final class DayNotePane extends HBox {
       Hyperlink link = (Hyperlink) links.getChildren().get(i);
       link.setText(note.title());
       link.setVisited(false);
-      link.setAccessibleText(
-          messages.text(note.exists() ? "notes.period.open" : "notes.period.create", note.title()));
+      String said =
+          messages.text(note.exists() ? "notes.period.open" : "notes.period.create", note.title());
+      link.setAccessibleText(said);
+      if (inOneLine) {
+        link.setTooltip(new Tooltip(said));
+      }
       link.setOnAction(_ -> {
         link.setVisited(false);
         note.open().run();
@@ -221,11 +271,36 @@ public final class DayNotePane extends HBox {
     }
   }
 
+  /**
+   * In one line, leaves out what has no room: all links but the first, then the text. A few letters
+   * of a note say nothing, and the button says that there is none.
+   */
+  private void fit() {
+    if (!inOneLine || day.isEmpty() || getWidth() == 0) {
+      return;
+    }
+    List<Node> others = links.getChildren().stream().skip(1).toList();
+    others.forEach(link -> setShown(link, true));
+    setShown(text, open.isManaged());
+    applyCss();
+    double wanted = text.isManaged() ? text.prefWidth(-1) : 0;
+    double em = text.getFont().getSize();
+    boolean room = getWidth() >= prefWidth(-1) - wanted + Math.min(wanted, TEXT_ROOM * em);
+    others.forEach(link -> setShown(link, room));
+    double left = getWidth() - (prefWidth(-1) - wanted);
+    setShown(
+        text, text.isManaged() && left >= (hasLines ? Math.min(wanted, LEAST_TEXT * em) : wanted));
+  }
+
+  private static void setShown(Node node, boolean shown) {
+    node.setVisible(shown);
+    node.setManaged(shown);
+  }
+
   private void showNothing() {
     slot.cancel();
     day = Optional.empty();
-    setVisible(false);
-    setManaged(false);
+    setShown(this, false);
   }
 
   /** The button that opens or creates the note. */
@@ -238,9 +313,9 @@ public final class DayNotePane extends HBox {
     return add;
   }
 
-  /** The links to the notes of the week, the month and the year, those that are wanted. */
+  /** The links to the notes of the week, the month and the year, those that are shown. */
   public List<Hyperlink> links() {
-    return links.getChildren().stream().map(Hyperlink.class::cast).toList();
+    return links.getChildren().stream().filter(Node::isVisible).map(Hyperlink.class::cast).toList();
   }
 
   /** What is said of the note. */
