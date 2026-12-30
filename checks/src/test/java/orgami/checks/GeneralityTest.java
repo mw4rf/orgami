@@ -38,7 +38,11 @@ class GeneralityTest {
           // Org's vocabulary
           new Allowed("TODO", EVERYWHERE, "Org's default keyword, and #+TODO:"),
           new Allowed("DONE", EVERYWHERE, "Org's default keyword"),
-          new Allowed("NEXT", EVERYWHERE, "in Org's default of org-stuck-projects"),
+          new Allowed(
+              "NEXT",
+              EVERYWHERE,
+              "constant of JavaFX, and of the queries on dates; in Org's default of"
+                  + " org-stuck-projects"),
           new Allowed("LOGBOOK", EVERYWHERE, "Org's drawer for clocks and notes"),
           new Allowed("PROPERTIES", EVERYWHERE, "Org's property drawer"),
           new Allowed("CATEGORY", EVERYWHERE, "Org's special property"),
