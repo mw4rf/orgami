@@ -351,8 +351,12 @@ final class StructureActions {
     return busy;
   }
 
-  /** Makes a change of whole files, once every other change has ended, and says what came of it. */
-  void submitFiles(String operation, List<Part> parts) {
+  /**
+   * Makes a change of whole files, once every other change has ended, and says what came of it.
+   *
+   * @param made runs if all of it was made
+   */
+  void submitFiles(String operation, List<Part> parts, Runnable made) {
     if (busy.get()) {
       return;
     }
@@ -362,7 +366,7 @@ final class StructureActions {
             parts,
             Concern.ofFile(operation),
             false,
-            _ -> {},
+            _ -> made.run(),
             () -> {
               release.run();
               busy.set(false);
@@ -844,7 +848,7 @@ final class StructureActions {
                 List.of()));
   }
 
-  private void say(Banner.Tone tone, String title, String text, Concern concern) {
+  void say(Banner.Tone tone, String title, String text, Concern concern) {
     WriteBanners banners = new WriteBanners(messages, this::name, (_, _) -> {});
     window
         .banners()

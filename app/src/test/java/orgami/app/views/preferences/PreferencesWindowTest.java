@@ -15,10 +15,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -74,6 +76,7 @@ class PreferencesWindowTest {
   private final ReadOnlyStringWrapper notifications = new ReadOnlyStringWrapper("");
   private TestWorkspace files;
   private Session session;
+  private Commands commands;
   private PreferencesWindow window;
   private Scene scene;
   private Path folderToChoose;
@@ -99,7 +102,7 @@ class PreferencesWindowTest {
             new PreferencesWindow(
                 session,
                 messages,
-                new Commands(messages, Map.of()),
+                commands == null ? new Commands(messages, Map.of()) : commands,
                 (_, _, _, chosen) -> chosen.accept(folderToChoose),
                 systemCalendar,
                 notifications,
@@ -152,6 +155,35 @@ class PreferencesWindowTest {
         session,
         state -> state.preferences().ui().userStylesheet().equals(Optional.of("~/two.css")));
     assertEquals(other.toUri().toString(), lastStylesheet());
+  }
+
+  /** The sheet of the command is in the main window. */
+  @Test
+  void theCommandThatRenamesAKeywordRunsOnceTheWindowIsClosed() {
+    commands = new Commands(Messages.load(Language.ENGLISH), Map.of());
+    show();
+    AtomicBoolean ran = new AtomicBoolean();
+    pane(Panes.KEYWORDS);
+    HeadlessFx.awaitLayout(scene);
+    Button rename =
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".button").stream()
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .filter(button ->
+                    commands.get(CommandId.RENAME_KEYWORD).title().equals(button.getText()))
+                .findFirst()
+                .orElseThrow());
+    assertTrue(HeadlessFx.call(rename::isDisabled));
+    HeadlessFx.run(() -> {
+      commands.on(
+          CommandId.RENAME_KEYWORD,
+          () -> ran.set(!window.stage().isShowing()),
+          new SimpleBooleanProperty(true),
+          "");
+      rename.fire();
+    });
+    HeadlessFx.waitUntil("run", ran::get);
   }
 
   /** Why there are no events is said beside the preference that asks for them. */

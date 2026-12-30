@@ -38,6 +38,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Rename Tag… | none | `rename-tag` |
 | Merge Tag… | none | `merge-tag` |
 | Remove Tag… | none | `remove-tag` |
+| Rename Keyword… | none | `rename-keyword` |
 
 **Entry**
 

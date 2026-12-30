@@ -87,7 +87,9 @@ public final class PreferencesWindow {
             this::showPane,
             systemCalendar,
             notifications,
-            place);
+            place,
+            commands.get(CommandId.RENAME_KEYWORD),
+            () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
     navigation.getStyleClass().add("preference-navigation");

@@ -260,7 +260,7 @@ final class TagActions {
                                       requests.onEntriesOf(
                                           operation, path, outline.file().document()))))));
       if (!parts.isEmpty()) {
-        changes.submitFiles(operation.name(), parts);
+        changes.submitFiles(operation.name(), parts, () -> {});
       }
     });
   }

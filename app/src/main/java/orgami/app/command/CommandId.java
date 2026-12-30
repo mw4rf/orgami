@@ -31,6 +31,7 @@ public enum CommandId {
   RENAME_TAG(""),
   MERGE_TAG(""),
   REMOVE_TAG(""),
+  RENAME_KEYWORD(""),
 
   OPEN_IN_EDITOR("Cmd-E"),
   MARK_DONE("Cmd-Enter"),

@@ -4,9 +4,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -37,8 +39,9 @@ public final class UpkeepSheet extends VBox {
    * What the user wants.
    *
    * @param into empty if nothing takes the place of the word, or as long as nothing is given
+   * @param option whether the user has ticked the box, if there is one
    */
-  public record Wanted(String word, String into) {
+  public record Wanted(String word, String into, boolean option) {
     /** Describes nothing of the content (plan/TESTING.md §7). */
     @Override
     public String toString() {
@@ -64,6 +67,8 @@ public final class UpkeepSheet extends VBox {
   private final ComboBox<String> word = new ComboBox<>();
   private final ComboBox<String> other = new ComboBox<>();
   private final TextField name = new SpokenField();
+  private final CheckBox option = new CheckBox();
+  private Predicate<String> offered = _ -> false;
   private final Label remark = new Label();
   private final Button yes;
   private final Into into;
@@ -125,12 +130,34 @@ public final class UpkeepSheet extends VBox {
             name.setText(word.getValue());
           }
           offerOthers();
+          offerOption();
           explain();
         });
     name.textProperty().addListener((_, _, _) -> explain());
     other.valueProperty().addListener((_, _, _) -> explain());
     explain();
     addEventFilter(KeyEvent.KEY_PRESSED, event -> keyPressed(event, cancel));
+  }
+
+  /**
+   * Adds a box to tick, which is not ticked at first.
+   *
+   * @param offered whether it can be for a word
+   */
+  public void addOption(String text, Predicate<String> offered) {
+    this.offered = offered;
+    option.setText(text);
+    option.setWrapText(true);
+    getChildren().add(2, option);
+    option.selectedProperty().addListener((_, _, _) -> explain());
+    offerOption();
+  }
+
+  private void offerOption() {
+    option.setDisable(!offered.test(word.getValue()));
+    if (option.isDisabled()) {
+      option.setSelected(false);
+    }
   }
 
   private static Label label(String text, Node field) {
@@ -174,6 +201,11 @@ public final class UpkeepSheet extends VBox {
     return name;
   }
 
+  /** The box to tick. */
+  public CheckBox option() {
+    return option;
+  }
+
   /** What is said of the wish. */
   public String remark() {
     return remark.getText();
@@ -208,7 +240,8 @@ public final class UpkeepSheet extends VBox {
           case NAME -> name.getText().strip();
           case OTHER -> other.getValue() == null ? "" : other.getValue();
           case NOTHING -> "";
-        });
+        },
+        option.isSelected());
   }
 
   private void explain() {
@@ -216,7 +249,7 @@ public final class UpkeepSheet extends VBox {
     remark.setText(now.text());
     remark.pseudoClassStateChanged(INVALID, !now.possible());
     yes.setDisable(!now.possible());
-    for (Node field : List.of(word, other, name, yes)) {
+    for (Node field : List.of(word, other, name, option, yes)) {
       field.setAccessibleHelp(now.text());
     }
   }

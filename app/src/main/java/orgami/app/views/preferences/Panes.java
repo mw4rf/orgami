@@ -231,6 +231,7 @@ enum Panes {
             },
             false,
             word -> Form.of(context, keywords.key(word), keywordFields())),
+        new CommandSection(context.renameKeyword(), context.leaveForKeyword()),
         Form.of(context, Field.words("diagnostics.not_keywords", List.of()).withHint()));
   }
 

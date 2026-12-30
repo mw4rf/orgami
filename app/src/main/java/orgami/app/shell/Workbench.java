@@ -509,6 +509,7 @@ public final class Workbench {
     new OverdueActions(window, session, messages, actions, editing, this::listInSight);
     TagActions tags =
         new TagActions(window, session, background, messages, actions, structure, editing);
+    new KeywordActions(window, session, background, messages, actions, structure, editing);
     sidebar.setMenu(
         key -> key instanceof SidebarItem.Tag(String name) ? tags.menu(name) : List.of());
 

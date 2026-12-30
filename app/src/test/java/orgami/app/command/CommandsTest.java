@@ -41,6 +41,7 @@ class CommandsTest {
           CommandId.RENAME_TAG,
           CommandId.MERGE_TAG,
           CommandId.REMOVE_TAG,
+          CommandId.RENAME_KEYWORD,
           CommandId.ADD_NOTE,
           CommandId.CLOCK_IN,
           CommandId.CLOCK_OUT,
