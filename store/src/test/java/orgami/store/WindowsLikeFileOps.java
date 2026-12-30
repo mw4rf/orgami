@@ -246,8 +246,10 @@ final class WindowsLikeFileOps implements FileOps {
         List.of(source),
         FileOpsException.Kind.IN_USE,
         () -> delegate.rename(source, target));
-    access.put(target, access(source));
+    // Removed first: the two are one key where paths ignore the letter case.
+    MemoryAccess own = access(source);
     access.remove(source);
+    access.put(target, own);
   }
 
   @Override

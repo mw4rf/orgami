@@ -21,6 +21,7 @@ val testIgnoringCase =
             listOf(
                 "PathsIgnoringCaseTest",
                 "MemoryFileOpsTest",
+                "OrderedFileOpsTest",
                 "FaultyFileOpsTest",
                 "RealFileOpsTest",
                 "FileCommandsTest",

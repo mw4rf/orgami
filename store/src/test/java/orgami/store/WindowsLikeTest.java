@@ -21,6 +21,7 @@ import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -95,6 +96,38 @@ class WindowsLikeTest {
     assertEquals(List.of(), next.problems());
     assertEquals(List.of(), next.interrupted());
     assertNoTempFile();
+  }
+
+  /** {@code :store:testIgnoringCase} runs it with paths that are equal, as on Windows. */
+  @Test
+  void theLetterCaseOfAFileAndOfAFolderIsChangedAndUndone() throws FileOpsException {
+    Path folder = ORG.resolve("sub");
+    drive.putDirectory(folder);
+    drive.putFile(folder.resolve("deep.org"), bytes(OLD));
+    Desk desk = new Desk(ops, 1);
+    await(desk.workspace.refresh());
+    List<String> before = names();
+
+    List<FileUndo> undos = new ArrayList<>();
+    for (FileOperation operation :
+        List.of(
+            new FileOperation.MoveFile(
+                FILE, ORG.resolve("NOTES.org"), Fingerprint.of(bytes(OLD)), false),
+            FileOperation.moveFolder(desk.workspace.current(), folder, ORG.resolve("SUB")))) {
+      FileResult result = await(desk.coordinator.submit(FileCommand.of(operation)));
+      undos.add(assertInstanceOf(FileResult.Done.class, result, result::toString).undo());
+    }
+    assertEquals(List.of("NOTES.org", "SUB", "other.org"), names());
+    assertEquals(OLD, text(drive, ORG.resolve("SUB").resolve("deep.org")));
+
+    for (FileUndo undo : undos.reversed()) {
+      assertInstanceOf(FileResult.Done.class, await(desk.coordinator.undo(undo)));
+    }
+    assertEquals(before, names());
+  }
+
+  private List<String> names() throws FileOpsException {
+    return drive.list(ORG).stream().map(path -> path.getFileName().toString()).sorted().toList();
   }
 
   // Replacing (S8) and flushing (S9).
