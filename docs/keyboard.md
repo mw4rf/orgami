@@ -44,6 +44,7 @@ command, and Enter runs it. It also shows the shortcuts, and says why a command 
 | Set Deadline… | `Cmd-Shift-D` | `deadline` |
 | Remove Scheduled Date | none | `remove-scheduled` |
 | Remove Deadline | none | `remove-deadline` |
+| Move Overdue to Today… | none | `move-overdue-to-today` |
 | Change State… | none | `set-state` |
 | Change Priority… | none | `set-priority` |
 | Edit Tags… | `Cmd-Shift-T` | `tags` |

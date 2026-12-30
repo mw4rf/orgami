@@ -41,6 +41,12 @@ inspector then act on all of them.
 - Commands that move or delete entries are different: they do all or nothing.
 - The whole is one step for Undo.
 
+**Unfinished entries of past days.** **Move Overdue to Today…**, in the Entry menu, sets the
+scheduled date of every open task that was scheduled before today to today. A sheet first says how
+many entries in how many files. Deadlines are not touched; the time of day and the repetition are
+kept, and a repetition counts from today. Tasks in archives and in files that cannot be written
+stay as they are, and so does one that is scheduled over several days.
+
 ## The calendar
 
 | Command | Shows |

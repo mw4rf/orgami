@@ -35,6 +35,7 @@ public enum CommandId {
   DEADLINE("Cmd-Shift-D"),
   REMOVE_SCHEDULED(""),
   REMOVE_DEADLINE(""),
+  MOVE_OVERDUE_TO_TODAY(""),
   ADD_NOTE(""),
   CAPTURE_HERE("Cmd-Shift-N"),
   CLOCK_IN(""),

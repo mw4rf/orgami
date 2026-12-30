@@ -23,7 +23,7 @@ properties, views and templates from its own preferences. In English and French.
 - **Capture.** A sheet with your templates (`Cmd-N`) that shows the lines before they are written.
 - **Inspector and several entries.** State, priority, tags, dates, properties and logbook of an
   entry; refile, archive, move, promote and delete. Most commands also take several entries, as one
-  step for Undo.
+  step for Undo. One command moves the unfinished entries of past days to today.
 - **Note editor.** Org text with styles and folding, lists with checkboxes, and tables; key maps
   for macOS, Emacs and Vim. If the text also changed in the file, you compare and choose.
 - **Links and notes.** Insert and follow links, see what links to an entry or a file, create notes,

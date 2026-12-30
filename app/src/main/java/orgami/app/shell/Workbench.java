@@ -391,6 +391,7 @@ public final class Workbench {
         editing.not(),
         this::listInSight,
         this::follow);
+    new OverdueActions(window, session, messages, actions, editing, this::listInSight);
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,

@@ -34,6 +34,7 @@ class CommandsTest {
           CommandId.SET_PROPERTY,
           CommandId.REMOVE_SCHEDULED,
           CommandId.REMOVE_DEADLINE,
+          CommandId.MOVE_OVERDUE_TO_TODAY,
           CommandId.ADD_NOTE,
           CommandId.CLOCK_IN,
           CommandId.CLOCK_OUT,

@@ -55,7 +55,8 @@ final class MenuBars {
                     CommandId.SCHEDULE,
                     CommandId.DEADLINE,
                     CommandId.REMOVE_SCHEDULED,
-                    CommandId.REMOVE_DEADLINE),
+                    CommandId.REMOVE_DEADLINE,
+                    CommandId.MOVE_OVERDUE_TO_TODAY),
                 List.of(
                     CommandId.SET_STATE,
                     CommandId.SET_PRIORITY,
