@@ -854,3 +854,27 @@ done in plain Java.
    can show there — the look, input methods, screen readers, the tray of each desktop — is
    the owner's to try, as on macOS.
 
+## DEC-042 — orgami may remove the lock that its own stopped git left on Windows
+
+Status: Accepted (owner, 2026-12-30). An exception to `SAFETY.md` §6 ("the application never
+creates, edits or deletes … any file outside the configured directories") and to the rule
+that orgami changes a repository only through git (DEC-036).
+
+When git takes too long, orgami ends it. On Windows a process can only be killed, so git
+has no chance to remove `.git/index.lock`, and every later synchronisation says that
+another git works on the repository until the user deletes that file by hand. The lead had
+left it so, since the rule forbade a deletion there; the owner allows the removal.
+
+1. Only on Windows, where the end of a process is hard. Elsewhere git is asked to end and
+   removes its lock itself.
+2. Only after orgami itself has killed its own `git add` or `git commit` of this run, and
+   only if `index.lock` was not there when that command started. Never after a pull or a
+   push, never for a lock found at the start, never another file of `.git`.
+3. The removal goes through the store's file operations (guard A4), is refused in a dry
+   run, and is said in the log of the synchronisation. If it fails, the run says so and
+   the help text tells how to remove the file by hand, as before.
+4. Known and accepted: another git could take the lock in the short time between the kill
+   and the removal (a hook that is still running, for example). **Provisional** detail of
+   the lead: the lock is removed only if it is still the one seen right after the kill
+   (same size and time).
+

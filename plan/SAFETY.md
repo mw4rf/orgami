@@ -233,6 +233,8 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 - The application never creates, edits or deletes: Emacs backup files (`name~`), auto-save
   files (`#name#`), lock files (`.#name`), `.orgids`, archive files unless the archive operation
   is invoked, and any file outside the configured directories.
+  One exception (DEC-042): on Windows, the `.git/index.lock` that a `git add` or `git commit`
+  killed by orgami itself has left, if it was not there before that command.
 
 ## 7. Coexistence with other writers (DEC-005)
 
