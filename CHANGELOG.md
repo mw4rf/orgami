@@ -38,7 +38,9 @@ properties, views and templates from its own preferences. In English and French.
   your comments; light and dark themes; keyboard shortcuts of your own.
 - **Command line.** Run from the source folder: `./og corpus` reports on a folder without changing
   it or showing its text; `./og apply` makes one change, as a dry run unless told to write.
-- **Accessibility.** Corrections for the keyboard and the screen reader. <!-- lead: confirm -->
+- **Accessibility.** Everything can be done from the keyboard. Fields, choices and dates say what
+  they hold to a screen reader, and texts and focus rings have enough contrast in both themes.
+  It has not been tried with VoiceOver itself yet.
 
 ### Not in this version
 
@@ -52,8 +54,8 @@ properties, views and templates from its own preferences. In English and French.
 - Drawing a range in the calendar with the keyboard, and dragging text in the editor.
 - Automatic updates.
 - Linux and Windows.
-- Some preferences are read but not used in this version: the `key` of a keyword, exclusive groups
-  of tags, a relative path for `ui.user_stylesheet`, and `agenda.default_span`. <!-- lead: confirm -->
+- Some preferences are read but not used in this version, and orgami says which: the `key` of a
+  view, `tags.key`, and the values `touched` and `file` of `ids.ensure`.
 
 ### Known limits
 

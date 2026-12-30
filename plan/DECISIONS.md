@@ -756,6 +756,13 @@ single list; the documents named hold the detail.
     the first is being written is refused, not asked again. The calendar comes back at its
     last date only on the day it was seen. Provisional: the owner may want a key for the
     category colours, and a snapping other than 15 and 5 minutes.
+58. **A preference that does nothing says so, quietly** (M9): keys that this version reads
+    and does not use (`ui.menu_bar_item`, `ui.global_capture_shortcut`, `view[].key`,
+    `tags.key`, `ids.ensure` beyond `created`) are left out of the preferences window and
+    reported by a note, which is listed and not counted as a warning. `agenda.default_span`,
+    when the file sets it, starts a window that remembers no page on the calendar with that
+    span. The frames of controls stay fainter than 3:1. Provisional, all three: the owner
+    may prefer the first view at the start, and darker frames.
 
 Later decisions of the run are appended here with the next number.
 

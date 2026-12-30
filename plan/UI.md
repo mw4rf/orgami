@@ -326,6 +326,9 @@ As built (M6-T08 to M6-T10), the calendar in the window:
   repetitions, note. Giving up at any of them writes nothing. Several entries that lack the
   same values are asked for them once. Values typed for a change
   that was not made come back for the same entry and state only, until they are written.
+- Menus of states show the letter of each state, which chooses it. When a tag takes others
+  of its exclusive group off, the inspector names them until the next change of tags or an
+  undo.
 - **Several entries** (M7-T10): the inspector shows what they have in common, "Several
   values" where they differ, and on how many a tag or property is. A typed tag waits for
   its button: add, or replace all. `++2d` moves the date of each. One command is one undo
@@ -503,7 +506,9 @@ is composed these commands do nothing.
   application's own stylesheet defines spacing, typography and the calendar.
 - System font by default; font scale and density in preferences.
 - An optional user stylesheet is loaded after the theme; the style classes of entries,
-  keywords, tags and calendar elements are documented and stable.
+  keywords, tags and calendar elements are documented and stable. One that is missing is
+  reported and ignored. Notes on preferences that this version does not use are listed last
+  among the notices and are not counted.
 - Colours for keywords, tags and categories come from preferences, with accessible defaults.
 - As built (M5-T01): the theme is orgami's own stylesheet over Modena (`theme/orgami.css`);
   no base library is in the build (DEP-006). Colours are `-og-*` tokens defined for both
@@ -553,6 +558,12 @@ file.
 
 - Full keyboard operation, visible focus, sufficient contrast in both themes, accessible
   names on custom controls, respect for reduced motion.
+- As built (M9-T06): a field says its name and its content, a choice button its name and
+  its value, an overdue date that it is overdue. Text has at least 4.5:1 and a focus ring
+  3:1, in both themes; the frames of controls are fainter (the owner's choice). Control-Tab
+  leaves a text area and the editor, and they say so. An information banner stays while it
+  has the focus or the pointer. The menu key or Shift-F10 opens the menu of the lead row
+  in lists and the outline; with nothing selected, that of the list.
 - All strings in resource bundles from the first UI task (DEC-021). Dates and numbers follow
   the interface locale; text written into files follows `[format]` settings only.
 
@@ -601,8 +612,11 @@ The name of a command in `[shortcuts]` is its identifier in kebab case (`mark-do
 `insert-rule`, `copy-report`, `export-report`, `refile`, `archive`, `toggle-archive-tag`,
 `move-up`, `move-down`, `promote`, `demote`, `delete-entry`, `set-state`, `set-priority`
 and `set-property` have no default shortcut;
-neither have `sync`, `show-sync-log`, `export-calendar` and `show-reminders`, which exist
-only while their preference is on.
+neither have `show-diagnostics`, `show-last-change`, `show-backups`, `new-note`,
+`open-daily-note`, `link-to-note`, `show-three-days`, `show-last-list` and
+`toggle-closed-entries`, nor `sync`, `show-sync-log`, `export-calendar` and `show-reminders`,
+which exist only while their preference is on. `docs/keyboard.md` lists every command with
+its default (`DocumentedCommandsTest`).
 
 In the sheet of required values: Enter goes to the next value, then to the button;
 `Cmd-Enter` changes the state; Escape gives up.

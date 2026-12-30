@@ -80,6 +80,8 @@ requires = []                       # properties asked for when entering this st
   state made in the text of the note editor asks for nothing either.
 - Words that look like keywords but are declared nowhere are reported by diagnostics, never
   altered.
+- `todo.keyword.*.key`: the letter chooses the state while a menu of states is open. The
+  keys of a file's own `#+TODO:` lines replace it.
 
 ## 3. Tags and priorities
 
@@ -110,6 +112,9 @@ default = "B"
 ```
 
 Tags outside the lists are accepted when read and offered with a notice when typed.
+Adding a tag of an exclusive group (also `{ }` of `#+TAGS:`) takes the others of the group
+off the entry's own tags; replacing all the tags does not apply the rule. `tags.key` is
+accepted and not used in this version, which a note says.
 
 ## 4. Logging
 
@@ -149,9 +154,9 @@ folded = "showeverything"           # org-startup-folded; #+STARTUP: wins per fi
 | Value | Effect |
 |---|---|
 | `never` | orgami never adds an `:ID:` unless a command asks for it (Org's behaviour) |
-| `created` | every heading orgami creates gets one |
-| `touched` | also any entry orgami modifies |
-| `file` | after each write to a file, every heading of that file lacking an ID gets one, in a separate verified transaction |
+| `created` | every entry captured gets one; headings typed in the note editor do not |
+| `touched` | not used in this version: taken as `created`, with a note |
+| `file` | not used in this version: taken as `created`, with a note (the command line's `EnsureIds` does it for a file) |
 
 ## 6. Typed properties
 
@@ -204,7 +209,12 @@ log_mode = []                       # org-agenda-log-mode-items: "closed", "cloc
 A **view** is the equivalent of an entry of `org-agenda-custom-commands`: a named page made
 of one or more blocks. Each block is a query with presentation options. Views appear in the
 sidebar; the built-in ones (Today, Upcoming, Deadlines) are defined the same way and can be
-replaced.
+replaced. The `key` of a view is accepted and not used in this version, which a note says.
+
+`default_span`: if the file sets it, a window with no remembered page starts with the
+calendar on this span (**Provisional**, DEC-038). `fortnight` is shown as a month, a number
+of days as the shortest period that holds them. Without the key the window starts with the
+first view.
 
 ```toml
 [[view]]
@@ -407,17 +417,24 @@ written only by its command.
 The file is read again when it changes. `language` and `[shortcuts]` apply at the next
 start, and the status bar says so; the rest applies at once (M5-T02).
 
+A relative `user_stylesheet` starts at the folder of this file; a missing file is a warning
+and the window opens without it. `menu_bar_item` and `global_capture_shortcut` are accepted
+and not used in this version (M7-T09), which a note says; the preferences window does not
+offer them.
+
 ## 12. Org variable equivalents
 
-Every row is a commitment: the preference exists, has Org's default, and the behaviour is
-checked against the oracle where it affects written text.
+Each row names the preference that stands for an Org variable, with Org's default. A row
+does not promise that the preference is used: keys not used in this version are marked in
+their section and reported by a note. Where a preference affects written text, the
+behaviour is checked against the oracle.
 
 | Org variable | Preference |
 |---|---|
 | `org-directory`, `org-agenda-files` | `workspace.roots`, `workspace.area` |
 | `org-todo-keywords` | `todo.sequence`, `todo.keyword.*.key`, `log_enter`, `log_leave` |
 | `org-todo-keyword-faces` | `todo.keyword.*.color` |
-| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` |
+| `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` (not used in this version) |
 | `org-use-tag-inheritance`, `org-tags-exclude-from-inheritance` | `tags.inherit`, `tags.exclude_from_inheritance` |
 | `org-tags-column` | `tags.column` |
 | `org-priority-highest`, `-lowest`, `-default` | `priorities.*` |
@@ -493,7 +510,8 @@ in the TOML, not a diagnostic of a file. Diagnostics never modify files.
   compare without case); a shortcut key longer than one character; no workspace root.
 - `day_names` other than `en` need locale data that the runtime image lacks
   (`jdk.localedata`): without it, operations that write a date refuse
-  (`DAY_NAMES_MISSING`). The sample preferences use `en`. To settle at M9 (packaging).
+  (`DAY_NAMES_MISSING`), and a warning says so when the preferences are read. The sample
+  preferences use `en`. Adding the locale data to the image is not done.
 - `color` is red, orange, yellow, green, teal, blue, purple, pink, brown or gray (synonyms:
   grey, gold, amber, cyan, turquoise, violet, magenta), which follow the light and dark
   appearance, or any CSS colour, which does not. Anything else gives the default.
