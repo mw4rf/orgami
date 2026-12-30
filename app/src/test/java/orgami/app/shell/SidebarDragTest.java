@@ -1122,6 +1122,54 @@ class SidebarDragTest extends FileWindow {
     }
   }
 
+  /**
+   * The lines above the last one are higher than the list.
+   *
+   * @param height of the window; at some of them the list does not go to its end by itself
+   */
+  @ParameterizedTest
+  @ValueSource(doubles = {476, 477, 600})
+  void theLastLineHasItsMenuWhenItIsOutOfSight(double height) {
+    openWith(FEW, "");
+    HeadlessFx.run(() -> window.window.stage().setHeight(height));
+    HeadlessFx.awaitLayout(window.scene);
+    Key tag =
+        NoteWindow.fx(() -> {
+          Key last = window.workbench.sidebar().rows().getLast().key();
+          sidebar().getSelectionModel().selectLast();
+          return last;
+        });
+    HeadlessFx.awaitLayout(window.scene);
+    assertTrue(tag instanceof SidebarItem.Tag);
+    assertFalse(isInSight(tag));
+    assertTrue(menu().contains(window.messages.text("sidebar.tag.only")));
+    assertTrue(isInSight(tag));
+  }
+
+  /** The groups have the order that the user wants: a file may be the last line. */
+  @Test
+  void theLastLineIsRenamedWhenItIsOutOfSight() {
+    openWith(
+        FEW,
+        "[ui.sidebar]\ngroups = [\"views\", \"categories\", \"tags\", \"files\", \"notes\"]\n");
+    Key last = NoteWindow.fx(() -> window.workbench.sidebar().rows().getLast().key());
+    assertTrue(last instanceof SidebarItem.Note);
+    for (double height = 460; height < 500; height++) {
+      double now = height;
+      HeadlessFx.run(() -> {
+        window.window.stage().setHeight(now);
+        sidebar().scrollTo(0);
+      });
+      HeadlessFx.awaitLayout(window.scene);
+      assertFalse(isInSight(last), "at " + now);
+      HeadlessFx.run(() -> window.workbench.sidebar().rename(last, "elm", 3, (_, _) -> {}));
+      assertTrue(NoteWindow.fx(() -> field().isFocused()), "at " + now);
+      assertTrue(isInSight(last), "at " + now);
+      HeadlessFx.type(KeyCode.ESCAPE);
+      assertFalse(isRenaming());
+    }
+  }
+
   /** Opens the menu of the line with the cursor with the keyboard, and returns its texts. */
   private List<String> menu() {
     HeadlessFx.run(() ->

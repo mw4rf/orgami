@@ -28,6 +28,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
@@ -364,7 +365,7 @@ public final class SidebarView extends VBox {
     }
     select(key);
     rename = new Rename(key, name, onName);
-    list.scrollTo(list.getSelectionModel().getSelectedIndex());
+    bringInSight(list.getSelectionModel().getSelectedItem());
     list.refresh();
     list.layout();
     rename.start(stem);
@@ -626,13 +627,32 @@ public final class SidebarView extends VBox {
     if (!event.isKeyboardTrigger() || row == null) {
       return;
     }
+    bringInSight(row).ifPresent(cell -> showMenu(row, cell));
+    event.consume();
+  }
+
+  /**
+   * Scrolls to a line and returns its node. At some heights of the list, {@code scrollTo} stops one
+   * line before the last one, however often it is asked: the list then goes on by pixels.
+   */
+  private Optional<Node> bringInSight(Row row) {
     list.scrollTo(row);
     list.layout();
-    list.lookupAll(".sidebar-row").stream()
-        .filter(node -> node instanceof Cell cell && cell.getItem() == row)
-        .findFirst()
-        .ifPresent(cell -> showMenu(row, cell));
-    event.consume();
+    return node(row)
+        .or(() -> {
+          if (list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+            flow.scrollPixels(list.getHeight() / 2);
+            list.layout();
+          }
+          return node(row);
+        });
+  }
+
+  /** The node that shows a line; empty if the line is not in the part that is laid out. */
+  private Optional<Node> node(Row row) {
+    return list.lookupAll(".sidebar-row").stream()
+        .filter(node -> node.isVisible() && node instanceof Cell cell && cell.getItem() == row)
+        .findFirst();
   }
 
   private void showMenu(Row row, Node below) {
