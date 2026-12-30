@@ -253,6 +253,19 @@ class SelectionKeysTest {
 
   // --- Tags ------------------------------------------------------------------
 
+  /** Waits until the inspector shows that all have a tag: it follows the file with a delay. */
+  private void awaitTag(String tag) {
+    HeadlessFx.waitUntil(
+        "all have " + tag,
+        () ->
+            fx(() ->
+                at.find(ChoiceButton.class, messages.text("inspector.tags.add")).getItems().stream()
+                    .anyMatch(item ->
+                        tag.equals(item.getText())
+                            && item instanceof CheckMenuItem check
+                            && check.isSelected())));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "/demo/preferences.toml, ~/org, '#+TAGS: { near(n) wide(w) }\n', N, near, W, wide",
@@ -304,15 +317,12 @@ class SelectionKeysTest {
     assertTrue(menu().isEmpty());
 
     at.select("A1");
+    awaitTag(one);
     ChoiceButton list = openList("inspector.tags.add");
-    assertTrue(
-        fx(() ->
-            list.getItems().stream()
-                .filter(item -> one.equals(item.getText()))
-                .allMatch(item -> ((CheckMenuItem) item).isSelected())));
     HeadlessFx.type(keyOfTwo);
     await("a.org", ownAndTwo);
     assertFalse(fx(list::isShowing));
+    awaitTag(two);
     openList("inspector.tags.add");
     HeadlessFx.type(keyOfTwo);
     await("a.org", ownAlone);
@@ -324,16 +334,7 @@ class SelectionKeysTest {
     await("a.org", ownAndOne);
     assertEquals(b, read("b.org"));
     selectAll("A1", "B1");
-    HeadlessFx.waitUntil(
-        "all have it",
-        () ->
-            fx(() -> at.find(ChoiceButton.class, messages.text("inspector.tags.add")))
-                .getItems()
-                .stream()
-                .anyMatch(item ->
-                    one.equals(item.getText())
-                        && item instanceof CheckMenuItem check
-                        && check.isSelected()));
+    awaitTag(one);
     openList("inspector.tags.add");
     HeadlessFx.type(keyOfOne);
     await("b.org", planned.after(new SetTags(List.of()), fileB, b, 0));
