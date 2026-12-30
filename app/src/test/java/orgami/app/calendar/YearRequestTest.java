@@ -121,6 +121,50 @@ class YearRequestTest {
   }
 
   @Test
+  void datesOfTheDiaryAndHolidaysCountOnTheirDays() {
+    Preferences preferences =
+        SampleMonth.preferences(
+            """
+            [[agenda.holiday]]
+            name = "Midsummer"
+            date = "06-24"
+            [[agenda.holiday]]
+            name = "Second Thursday"
+            float = { month = 6, weekday = "thursday", rank = 2 }
+            [[agenda.holiday]]
+            name = "Again"
+            date = "06-24"
+            """);
+    FileOutline file =
+        SampleAgenda.outline(
+            preferences,
+            "* One :a:\n<%%(diary-float t 4 2)>\n* Two\n%%(diary-date 6 '(11 24) t) Text\n"
+                + "* Unread\n<%%(my-days)>\n");
+    YearModel model = model(file, preferences, YEAR, SampleAgenda.TODAY, Filter.NONE);
+
+    assertEquals(12 + 2, model.counts().stream().mapToInt(count -> count).sum());
+    LocalDate thursday = LocalDate.of(2026, 6, 11);
+    assertEquals(2, model.count(thursday));
+    assertEquals(List.of("Second Thursday"), model.holidays(thursday));
+    LocalDate midsummer = LocalDate.of(2026, 6, 24);
+    assertEquals(1, model.count(midsummer));
+    assertEquals(List.of("Midsummer", "Again"), model.holidays(midsummer));
+    assertEquals(YearModel.density(3), model.density(midsummer));
+    assertEquals(List.of(), model.holidays(LocalDate.of(2026, 7, 9)));
+    assertIsTheAgenda(model, file, preferences);
+    // As in the other calendars, a filter leaves the holidays.
+    YearModel filtered =
+        model(
+            file,
+            preferences,
+            YEAR,
+            SampleAgenda.TODAY,
+            new Filter(Optional.empty(), List.of("a")));
+    assertEquals(1, filtered.count(thursday));
+    assertEquals(model.holidays(), filtered.holidays());
+  }
+
+  @Test
   void aLeapYearHasOneDayMore() {
     LocalDate day = LocalDate.of(2028, 2, 29);
     YearModel model = model("* a\n" + stamp(day, "") + "\n", Year.of(2028), DayOfWeek.MONDAY, day);

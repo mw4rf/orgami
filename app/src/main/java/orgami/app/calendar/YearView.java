@@ -12,8 +12,9 @@ import orgami.app.i18n.Messages;
 
 /**
  * A year as twelve small months (plan/UI.md §5), each day on a colour that says how many entries it
- * has; the number itself is in its tooltip and in its name for a screen reader. It shows a {@link
- * YearModel} and remembers where the user is. A click on a day, or Enter, asks to open it.
+ * and holidays it has; the number itself, with the names of the holidays, is in its tooltip and in
+ * its name for a screen reader. It shows a {@link YearModel} and remembers where the user is. A
+ * click on a day, or Enter, asks to open it.
  *
  * <p>Keys: the arrows go by day and by week, Home and End to the ends of the week, with Command to
  * those of the year, Page Up and Down to the same day of the year before or after.

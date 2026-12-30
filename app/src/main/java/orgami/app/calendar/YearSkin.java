@@ -129,17 +129,23 @@ final class YearSkin extends SkinBase<YearView> {
       node.setVisible(exists);
       if (exists) {
         LocalDate date = month.atDay(i + 1);
-        int count = model.count(date);
-        String name =
-            messages.text(
-                "calendar.day.name",
-                words.title(date),
-                count == 0
-                    ? messages.text("calendar.day.empty")
-                    : messages.count("count.entries", count));
-        node.show(date, count, name, model.today());
+        node.show(date, model.density(date), name(date, words), model.today());
       }
     }
+  }
+
+  /** Returns what the tooltip and a screen reader say of a day. */
+  private String name(LocalDate date, DateWords words) {
+    int count = model.count(date);
+    String title = words.title(date);
+    for (String holiday : model.holidays(date)) {
+      title =
+          messages.text("calendar.day.name", title, messages.text("calendar.day.holiday", holiday));
+    }
+    return messages.text(
+        "calendar.day.name",
+        title,
+        count == 0 ? messages.text("calendar.day.empty") : messages.count("count.entries", count));
   }
 
   @Override

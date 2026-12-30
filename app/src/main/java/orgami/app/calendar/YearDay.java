@@ -46,9 +46,11 @@ final class YearDay extends Region {
     return date;
   }
 
-  void show(LocalDate value, int count, String name, LocalDate today) {
+  /**
+   * @param density a step of {@link YearModel#density}
+   */
+  void show(LocalDate value, int density, String name, LocalDate today) {
     date = value;
-    int density = YearModel.density(count);
     background.setVisible(density > 0);
     for (int i = 0; i < DENSITIES.size(); i++) {
       pseudoClassStateChanged(DENSITIES.get(i), density == i + 1);

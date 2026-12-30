@@ -2,19 +2,24 @@ package orgami.app.calendar;
 
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import orgami.app.model.Filter;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
 
 /**
  * Asks for the number of entries of each day of a year: that of the lines that a {@link
- * MonthGridRequest} puts on the day. The agenda of the engine is asked once, for the whole year.
+ * MonthGridRequest} puts on the day, and for the holidays of the preferences, which no filter
+ * leaves out. The agenda of the engine is asked once, for the whole year.
  *
  * @param files those that contribute to calendars, in the order of the workspace
  * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
@@ -72,7 +77,13 @@ public record YearRequest(
         counts[line.day().orElseThrow().getDayOfYear() - 1]++;
       }
     }
-    return new YearModel(year, List.of(counts), preferences.agenda().weekStart(), today);
+    Map<LocalDate, List<String>> holidays = new HashMap<>();
+    for (Holiday holiday : preferences.agenda().holidays()) {
+      for (LocalDate day : holiday.between(first, last)) {
+        holidays.computeIfAbsent(day, _ -> new ArrayList<>()).add(holiday.name());
+      }
+    }
+    return new YearModel(year, List.of(counts), holidays, preferences.agenda().weekStart(), today);
   }
 
   /** Describes the period only. */

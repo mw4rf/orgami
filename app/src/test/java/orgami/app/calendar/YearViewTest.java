@@ -30,11 +30,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Filter;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.PulseRecorder;
+import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
+import orgami.engine.preferences.Preferences;
 
 @ExtendWith(HeadlessFx.class)
 class YearViewTest extends ShownView<YearView> {
@@ -184,6 +188,43 @@ class YearViewTest extends ShownView<YearView> {
     on(() -> view.show(empty(YEAR)));
     assertFalse(node(date(5, 7)).getChildrenUnmodifiable().getFirst().isVisible());
     assertFalse(states(node(date(5, 7))).contains("density-4"));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aHolidayIsToldAndCounts(Language language) {
+    Preferences preferences =
+        SampleMonth.preferences(
+            "[[agenda.holiday]]\nname = \"Midsummer\"\ndate = \"06-24\"\n"
+                + "[[agenda.holiday]]\nname = \"Second Thursday\"\n"
+                + "float = { month = 6, weekday = \"thursday\", rank = 2 }\n");
+    YearModel model =
+        YearRequestTest.model(
+            SampleAgenda.outline(preferences, "* a\n<%%(diary-float t 4 2)>\n"),
+            preferences,
+            YEAR,
+            TODAY,
+            Filter.NONE);
+    show(model, language, 980, 700);
+
+    boolean french = language == Language.FRENCH;
+    assertEquals(
+        french
+            ? "Mercredi 24 juin 2026, jour férié\u00a0: Midsummer, aucune entrée"
+            : "Wednesday 24 June 2026, holiday: Midsummer, no entries",
+        node(date(6, 24)).getAccessibleText());
+    assertTrue(states(node(date(6, 24))).contains("density-1"));
+    assertEquals(
+        french
+            ? "Jeudi 11 juin 2026, jour férié\u00a0: Second Thursday, 1 entrée"
+            : "Thursday 11 June 2026, holiday: Second Thursday, 1 entry",
+        node(date(6, 11)).getAccessibleText());
+    assertTrue(states(node(date(6, 11))).contains("density-2"));
+    assertTrue(states(node(date(7, 9))).contains("density-1"));
+    // In the light and in the dark theme.
+    Snapshots.save(
+        "year-holidays-" + language.name().toLowerCase(Locale.ROOT),
+        HeadlessFx.call(view::getScene));
   }
 
   @Test

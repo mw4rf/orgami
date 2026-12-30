@@ -97,9 +97,11 @@ final class SampleMonth {
   }
 
   static Preferences weeksFrom(DayOfWeek day) {
-    return new PreferencesReader()
-        .read("[agenda]\nweek_start = \"" + day.name().toLowerCase(Locale.ROOT) + "\"\n")
-        .preferences();
+    return preferences("[agenda]\nweek_start = \"" + day.name().toLowerCase(Locale.ROOT) + "\"\n");
+  }
+
+  static Preferences preferences(String text) {
+    return new PreferencesReader().read(text).preferences();
   }
 
   static MonthGridModel model(

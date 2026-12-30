@@ -46,7 +46,8 @@ final class ModelDigest {
   }
 
   static String of(YearModel model) {
-    return digest(Stream.of(model.toString()));
+    // The preferences of the samples have no holiday.
+    return digest(Stream.of(model.toString().replace(", holidays={}", "")));
   }
 
   private static String rows(List<ListItem> items) {
