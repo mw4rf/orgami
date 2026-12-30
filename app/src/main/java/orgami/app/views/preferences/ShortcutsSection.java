@@ -26,6 +26,7 @@ import orgami.app.command.Commands.ShortcutProblem;
 import orgami.app.command.Shortcuts;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.session.EditOutcome;
 import orgami.app.theme.Icon;
 import orgami.engine.phrase.Phrase;
@@ -58,7 +59,7 @@ final class ShortcutsSection implements Section {
 
     Row(CommandId id) {
       this.id = id;
-      String title = messages.text(id.messageKey());
+      String title = messages.text(id.messageKey(system));
       keys =
           new ShortcutButton(messages, title, text -> choose(this, text), () -> noShortcut(this));
       reset.getStyleClass().add("icon-button");
@@ -86,6 +87,7 @@ final class ShortcutsSection implements Section {
     }
   }
 
+  private final OperatingSystem system = OperatingSystem.current();
   private final Context context;
   private final Messages messages;
   private final Map<CommandId, Row> rows = new EnumMap<>(CommandId.class);
@@ -109,7 +111,7 @@ final class ShortcutsSection implements Section {
     for (CommandId id : CommandId.values()) {
       Row row = new Row(id);
       rows.put(id, row);
-      Label name = new Label(messages.text(id.messageKey()));
+      Label name = new Label(messages.text(id.messageKey(system)));
       name.setLabelFor(row.keys);
       grid.addRow(line++, name, row.keys, row.reset);
       grid.add(row.note, 0, line++, 3, 1);
@@ -140,7 +142,7 @@ final class ShortcutsSection implements Section {
                         (a, _) -> a,
                         LinkedHashMap::new))
             : Map.of();
-    registry = new Commands(messages, written);
+    registry = new Commands(messages, written, system);
     Map<String, ShortcutProblem.Kind> problems =
         registry.problems().stream()
             .collect(Collectors.toMap(ShortcutProblem::action, ShortcutProblem::kind));
@@ -157,7 +159,7 @@ final class ShortcutsSection implements Section {
                           written.get(action),
                           Shortcuts.parse(written.get(action))
                               .flatMap(keys -> owner(keys, row.id))
-                              .map(owner -> messages.text(owner.messageKey()))
+                              .map(owner -> messages.text(owner.messageKey(system)))
                               .orElse(""))
                       : messages.text("preferences.shortcuts.invalid", written.get(action))));
     }
@@ -205,7 +207,7 @@ final class ShortcutsSection implements Section {
           Optional.of(
               messages.text(
                   "preferences.shortcuts.taken",
-                  messages.text(owner.get().messageKey()),
+                  messages.text(owner.get().messageKey(system)),
                   Shortcuts.parse(text).orElseThrow().getDisplayText()));
       refresh();
       return;
@@ -215,7 +217,7 @@ final class ShortcutsSection implements Section {
 
   private List<PreferencesChange> change(Row row, String text) {
     boolean set = context.store().isSet(row.path());
-    if (text.equals(row.id.defaultShortcut())) {
+    if (text.equals(row.id.defaultShortcut(system))) {
       return set ? List.of(new PreferencesChange.Remove(row.path())) : List.of();
     }
     return List.of(new PreferencesChange.Set(row.path(), text));

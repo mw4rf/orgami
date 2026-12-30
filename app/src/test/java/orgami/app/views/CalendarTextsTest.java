@@ -19,7 +19,7 @@ import orgami.engine.query.QueryError;
 import orgami.store.ExportFile;
 
 class CalendarTextsTest {
-  private static final Path FILE = Path.of("/somewhere/orgami.ics");
+  private static final Path FILE = Path.of("/somewhere/orgami.ics").toAbsolutePath();
 
   @ParameterizedTest
   @EnumSource

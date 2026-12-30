@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static orgami.app.platform.OperatingSystem.MACOS;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -18,9 +19,11 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.Commands.ShortcutProblem;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.OperatingSystem;
 
 class CommandsTest {
   private static final Messages MESSAGES = Messages.load(Messages.Language.ENGLISH);
@@ -40,6 +43,7 @@ class CommandsTest {
           CommandId.CLOCK_OUT,
           CommandId.CLOCK_CANCEL,
           CommandId.COPY_DIAGNOSTICS,
+          CommandId.ABOUT,
           CommandId.SHOW_DIAGNOSTICS,
           CommandId.SHOW_LAST_CHANGE,
           CommandId.SHOW_BACKUPS,
@@ -77,6 +81,43 @@ class CommandsTest {
       }
       assertEquals(Optional.of(command.id()), CommandId.of(command.id().action()));
     }
+  }
+
+  /** Control with Alt is AltGr, which writes characters, and desktops take it with the arrows. */
+  @ParameterizedTest
+  @EnumSource(names = "MACOS", mode = EnumSource.Mode.EXCLUDE)
+  void elsewhereNoShortcutIsControlWithAltAndNoneIsLost(OperatingSystem system) {
+    Commands commands = new Commands(MESSAGES, Map.of(), system);
+    Set<KeyCombination> shortcuts = new HashSet<>();
+    for (Command command : commands.all()) {
+      String written = command.id().defaultShortcut(system);
+      assertEquals(
+          command.id().defaultShortcut(OperatingSystem.MACOS).isEmpty(),
+          command.shortcut().isEmpty(),
+          written);
+      command
+          .shortcut()
+          .ifPresent(keys -> {
+            assertTrue(shortcuts.add(keys), written);
+            assertEquals(KeyCombination.ModifierValue.UP, keys.getAlt(), written);
+          });
+    }
+    assertEquals("Exit", commands.get(CommandId.QUIT).title());
+    assertEquals("Quit", new Commands(MESSAGES, Map.of(), MACOS).get(CommandId.QUIT).title());
+  }
+
+  /** Two names of one key would else be two shortcuts, of which one never works. */
+  @Test
+  void whereControlIsTheShortcutKeyBothNamesAreOne() {
+    Map<String, String> chosen = Map.of("capture", "Ctrl-F");
+    Commands linux = new Commands(MESSAGES, chosen, OperatingSystem.LINUX);
+    assertEquals(Shortcuts.parse("Cmd-F", MACOS), linux.get(CommandId.CAPTURE).shortcut());
+    assertEquals(Optional.empty(), linux.get(CommandId.SEARCH).shortcut());
+
+    Commands mac = new Commands(MESSAGES, chosen, MACOS);
+    assertEquals(Shortcuts.parse("Cmd-F", MACOS), mac.get(CommandId.SEARCH).shortcut());
+    assertEquals(Optional.empty(), Shortcuts.parse("Ctrl-Cmd-F", OperatingSystem.WINDOWS));
+    assertTrue(Shortcuts.parse("Ctrl-Cmd-F", MACOS).isPresent());
   }
 
   @Test

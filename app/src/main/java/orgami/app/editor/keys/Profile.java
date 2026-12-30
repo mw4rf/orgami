@@ -58,6 +58,14 @@ abstract class Profile {
     return false;
   }
 
+  /**
+   * Whether a key with Control is the profile's where Control is also the key of the shortcuts of
+   * the window. Every key of its table is its own in any case.
+   */
+  boolean takesControl(KeyStroke stroke) {
+    return false;
+  }
+
   /** Gets one character, an emoji with its modifiers included. */
   void typed(String character) {}
 

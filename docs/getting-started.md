@@ -58,7 +58,8 @@ Everything is in one folder:
 | System | Folder |
 |---|---|
 | macOS | `~/Library/Application Support/orgami` |
-| Others | `~/.local/share/orgami` |
+| Windows | `%APPDATA%\orgami` |
+| Linux | `$XDG_DATA_HOME/orgami`, or `~/.local/share/orgami` if that variable is not set |
 
 | Inside | What it is |
 |---|---|

@@ -593,7 +593,7 @@
 .inline-title > .run-italic { -fx-font-style: italic; }
 .inline-title > .run-underline { -fx-underline: true; }
 .inline-title > .run-strike-through > .text { -fx-strikethrough: true; }
-.inline-title > .run-code { -fx-font-family: "Menlo", "monospace"; -fx-font-size: 0.923em; }
+.inline-title > .run-code { -fx-font-family: "Monospaced"; -fx-font-size: 0.923em; }
 .inline-title > .run-link { -fx-text-fill: -og-accent-text; }
 .inline-title > .run-annotation { -fx-text-fill: -og-text-faint; }
 
@@ -1189,7 +1189,7 @@
 }
 
 .source-text {
-    -fx-font-family: "Menlo", "monospace";
+    -fx-font-family: "Monospaced";
     -fx-font-size: 0.846em;
 }
 

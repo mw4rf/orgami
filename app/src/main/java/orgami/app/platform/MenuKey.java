@@ -1,6 +1,5 @@
 package orgami.app.platform;
 
-import java.util.Locale;
 import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -16,8 +15,8 @@ import javafx.scene.input.KeyEvent;
 public final class MenuKey {
   private MenuKey() {}
 
-  public static void install(Scene scene) {
-    if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac")) {
+  public static void install(Scene scene, OperatingSystem system) {
+    if (system == OperatingSystem.MACOS) {
       scene.addEventHandler(KeyEvent.KEY_PRESSED, MenuKey::pressed);
     }
   }

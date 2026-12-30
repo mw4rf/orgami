@@ -55,7 +55,7 @@ The status bar says why, and the log says what to do. The usual cases:
 | "the branch follows no branch of the remote" | Push it once by hand: `git push -u origin` and the name of the branch |
 | "the folder is only a part of a repository" | Give the top folder of the repository in the preferences |
 | "the remote refused the identification" | Do `git pull` once in a terminal, or set up a credential helper or an SSH agent |
-| "git was not found" | Install git. An application started from the Finder looks in the folders of the system only, not in those of your terminal |
+| "git was not found" | Install git; on Windows, start orgami again afterwards. On a Mac, an application started from the Finder looks in the folders of the system only, not in those of your terminal |
 | "git took too long" | A step has one minute, or three if it uses the network. Do it in a terminal to see what it waits for |
 
 ## Export Calendar

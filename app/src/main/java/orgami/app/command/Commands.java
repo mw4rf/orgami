@@ -12,6 +12,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.input.KeyCombination;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.OperatingSystem;
 
 /**
  * The registry of commands: one for each {@link CommandId}, whether it is implemented or not. The
@@ -40,11 +41,16 @@ public final class Commands {
    *     of an action. A default shortcut that the preferences give to another action is lost.
    */
   public Commands(Messages messages, Map<String, String> shortcuts) {
+    this(messages, shortcuts, OperatingSystem.current());
+  }
+
+  /** Makes the registry as it is on a system. */
+  public Commands(Messages messages, Map<String, String> shortcuts, OperatingSystem system) {
     Map<CommandId, Optional<KeyCombination>> chosen = new EnumMap<>(CommandId.class);
     Map<KeyCombination, CommandId> taken = new HashMap<>();
     shortcuts.forEach((action, text) -> {
       Optional<CommandId> id = CommandId.of(action);
-      Optional<KeyCombination> keys = Shortcuts.parse(text);
+      Optional<KeyCombination> keys = Shortcuts.parse(text, system);
       if (id.isEmpty()) {
         problems.add(new ShortcutProblem(action, ShortcutProblem.Kind.UNKNOWN_ACTION));
       } else if (text.isEmpty()) {
@@ -61,11 +67,15 @@ public final class Commands {
       Optional<KeyCombination> keys =
           chosen.containsKey(id)
               ? chosen.get(id)
-              : Shortcuts.parse(id.defaultShortcut()).filter(key -> !taken.containsKey(key));
+              : Shortcuts.parse(id.defaultShortcut(system), system)
+                  .filter(key -> !taken.containsKey(key));
       commands.put(
           id,
           new Command(
-              id, messages.text(id.messageKey()), keys, messages.text("palette.reason.missing")));
+              id,
+              messages.text(id.messageKey(system)),
+              keys,
+              messages.text("palette.reason.missing")));
     }
   }
 

@@ -16,7 +16,8 @@ import orgami.orgcore.text.SourceText;
 class CopyBelowTest {
   private static FileOutline outline(String text) {
     return FileOutline.of(
-        new SettingsReader(Preferences.DEFAULTS).read(Path.of("/a.org"), SourceText.of(text)));
+        new SettingsReader(Preferences.DEFAULTS)
+            .read(Path.of("/a.org").toAbsolutePath(), SourceText.of(text)));
   }
 
   private static Passage subtree(String body) {

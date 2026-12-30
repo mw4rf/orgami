@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import orgami.engine.sync.ProcessStarter;
 
@@ -91,9 +93,13 @@ public final class TestRepositories {
 
   private void isolate(ProcessBuilder builder) {
     Map<String, String> environment = builder.environment();
-    String path = environment.getOrDefault("PATH", "/usr/bin:/bin");
+    // Asked of the machine: Windows calls it "Path", and knows it by both names only there.
+    String path = Objects.requireNonNullElse(System.getenv("PATH"), "/usr/bin:/bin");
     String empty = directory.resolve("git-config").toString();
     environment.clear();
+    // Nothing of the network starts on Windows without it.
+    Optional.ofNullable(System.getenv("SystemRoot"))
+        .ifPresent(root -> environment.put("SystemRoot", root));
     environment.putAll(
         Map.of(
             "PATH",

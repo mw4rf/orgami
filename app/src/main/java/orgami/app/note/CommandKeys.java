@@ -13,6 +13,7 @@ import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke;
 import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.keys.KeyMode;
+import orgami.app.platform.OperatingSystem;
 import orgami.engine.preferences.EditorPreferences.Keymap;
 
 /**
@@ -86,13 +87,16 @@ final class CommandKeys {
 
   /**
    * Org has these on Meta and an arrow. In the map of macOS, Option and an arrow go by words
-   * everywhere, as in every text field there, and the commands also need Control.
+   * everywhere, as in every text field there, and the commands also need Control. On the other
+   * systems words go with Control, and Alt is free.
    */
   private void sideways(KeyCode key, TextCommand command, TextCommand far) {
-    onKey(KeyStroke.of(key, ALT), command, _ -> layer.keymap() != Keymap.MACOS);
-    onKey(KeyStroke.of(key, ALT, SHIFT), far, _ -> layer.keymap() != Keymap.MACOS);
-    onKey(KeyStroke.of(key, CONTROL, ALT), command, _ -> layer.keymap() == Keymap.MACOS);
-    onKey(KeyStroke.of(key, CONTROL, ALT, SHIFT), far, _ -> layer.keymap() == Keymap.MACOS);
+    Predicate<KeyMode> words =
+        _ -> layer.keymap() == Keymap.MACOS && layer.system() == OperatingSystem.MACOS;
+    onKey(KeyStroke.of(key, ALT), command, words.negate());
+    onKey(KeyStroke.of(key, ALT, SHIFT), far, words.negate());
+    onKey(KeyStroke.of(key, CONTROL, ALT), command, words);
+    onKey(KeyStroke.of(key, CONTROL, ALT, SHIFT), far, words);
   }
 
   private void onKey(KeyStroke stroke, TextCommand command, Predicate<KeyMode> modes) {

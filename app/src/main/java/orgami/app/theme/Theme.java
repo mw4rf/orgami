@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
 import javafx.scene.Scene;
+import orgami.app.platform.OperatingSystem;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
 
@@ -37,13 +38,24 @@ public final class Theme {
           "/orgami/app/theme/properties.css",
           "/orgami/app/theme/events.css");
 
+  /** Read after them on macOS only. */
+  static final String MACOS_PATH = "/orgami/app/theme/macos.css";
+
   private Theme() {}
+
+  /** Returns the stylesheets of the application on a system, in the order of their reading. */
+  static List<String> paths(OperatingSystem system) {
+    return system == OperatingSystem.MACOS
+        ? Stream.concat(PATHS.stream(), Stream.of(MACOS_PATH)).toList()
+        : PATHS;
+  }
 
   /** Gives a scene the appearance that the preferences ask for. May be called again. */
   public static void apply(Scene scene, InterfacePreferences preferences) {
     Stream<String> own =
         preferences.userStylesheet().map(path -> Path.of(path).toUri().toString()).stream();
-    scene.getStylesheets().setAll(Stream.concat(PATHS.stream().map(Theme::url), own).toList());
+    Stream<String> all = paths(OperatingSystem.current()).stream().map(Theme::url);
+    scene.getStylesheets().setAll(Stream.concat(all, own).toList());
     scene
         .getPreferences()
         .setColorScheme(

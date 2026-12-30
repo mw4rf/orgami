@@ -46,6 +46,7 @@ import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.OperatingSystem;
 
 /**
  * A text editor for a {@link TextDocument}, without any knowledge of Org: what styles the lines,
@@ -74,7 +75,7 @@ public final class EditorControl extends Region {
   /** What is told to a screen reader; replaced by the tests. */
   Consumer<AccessibleAttribute> announcer = this::notifyAccessibleAttributeChanged;
 
-  private KeyTable keys = KeyTable.macos();
+  private KeyTable keys = KeyTable.of(OperatingSystem.current());
   private Composition composition = Composition.NONE;
 
   /** Whether an input method has committed the start of what it still composes. */

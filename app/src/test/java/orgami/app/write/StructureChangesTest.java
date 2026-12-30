@@ -27,7 +27,8 @@ class StructureChangesTest {
                 .mapToObj(i -> "*".repeat(levels.charAt(i) - '0') + " n" + i + "\n")
                 .toList());
     return FileOutline.of(
-            new SettingsReader(Preferences.DEFAULTS).read(Path.of("/x", name), SourceText.of(text)))
+            new SettingsReader(Preferences.DEFAULTS)
+                .read(Path.of("/x", name).toAbsolutePath(), SourceText.of(text)))
         .entries();
   }
 

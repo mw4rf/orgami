@@ -30,7 +30,7 @@ import orgami.store.WriteResult;
 
 /** Whatever keeps a change from being made has its words in each language. */
 class WriteBannersTest {
-  private static final Path FILE = Path.of("/x/a.org");
+  private static final Path FILE = Path.of("/x/a.org").toAbsolutePath();
 
   private static WriteBanners banners(Language language) {
     return new WriteBanners(
@@ -64,7 +64,7 @@ class WriteBannersTest {
   void eachReasonOfThePolicyHasItsLineAndTheHolderIsNamed(Language language) {
     var lock =
         new Assessment.Locked(
-            Path.of("/x/.#a.org"),
+            Path.of("/x/.#a.org").toAbsolutePath(),
             Optional.of(new Assessment.Holder("ann", "here", 7)),
             Optional.empty());
     var refusal =

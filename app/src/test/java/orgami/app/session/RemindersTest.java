@@ -77,7 +77,9 @@ class RemindersTest {
   private void follow(String preferences, String text) {
     Preferences read = new PreferencesReader().read(preferences).preferences();
     FileOutline file =
-        FileOutline.of(new SettingsReader(read).read(Path.of("/files/a.org"), SourceText.of(text)));
+        FileOutline.of(
+            new SettingsReader(read)
+                .read(Path.of("/files/a.org").toAbsolutePath(), SourceText.of(text)));
     reminders.follow(
         read,
         new WorkspaceContent(

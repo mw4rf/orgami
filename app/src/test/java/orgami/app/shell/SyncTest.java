@@ -1056,13 +1056,13 @@ class SyncTest {
   // --- Failures ----------------------------------------------------------------
 
   @Test
-  void aMissingGitIsNamedWithThePathOfTheFinder() {
+  void aMissingGitIsNamedWithTheSearchPath() {
     use(_ -> {
       throw new IOException("no such program");
     });
     open(GIT);
     assertFailed(SyncStep.STATUS, SyncFailure.GIT_NOT_FOUND, synchronise());
-    assertTrue(refusal().orElseThrow().text().contains("started from the Finder"));
+    assertTrue(refusal().orElseThrow().text().contains("started from the desktop"));
   }
 
   @Test
@@ -1108,7 +1108,7 @@ class SyncTest {
     use(builder -> {
       if (builder.command().contains("pull")) {
         builder.command(
-            "/bin/sh",
+            "sh",
             "-c",
             "echo \"fatal: unable to access 'https://me:hunter2@example.invalid/x': refused\" >&2;"
                 + " exit 128");

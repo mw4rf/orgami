@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -53,6 +54,7 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.model.DiffRows.TextRow;
 import orgami.app.note.Passage;
 import orgami.app.note.TextCommand;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.write.SelectedEntry;
@@ -399,7 +401,9 @@ class NoteCommandsTest {
 
   /** Emacs and Vim have on Meta what is on Control and Option in the map of macOS. */
   private static String in(Keymap keymap, String keys) {
-    return keymap == Keymap.MACOS ? keys : keys.replace("C-M-", "M-");
+    return keymap == Keymap.MACOS && OperatingSystem.current() == OperatingSystem.MACOS
+        ? keys
+        : keys.replace("C-M-", "M-");
   }
 
   private void check(Keymap keymap, List<Row> written, boolean ownStep) {
@@ -510,6 +514,7 @@ class NoteCommandsTest {
   /** In the map of macOS, Option and an arrow go by words, whatever the line is. */
   @Test
   void optionAndAnArrowGoByWordsOnAMac() {
+    assumeTrue(OperatingSystem.current() == OperatingSystem.MACOS, "the keys of a Mac");
     open("* a\nx\n", keymap(Keymap.MACOS), Extent.WHOLE_FILE);
     for (String line : List.of("* one two¦ three", "- one two¦ three", "| one two¦ | three |")) {
       String at = line.replace("¦", CARET);

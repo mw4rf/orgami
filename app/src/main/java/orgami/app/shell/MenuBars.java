@@ -107,7 +107,7 @@ final class MenuBars {
                     CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),
                 List.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR)),
             menus.menu("menu.window", List.of(CommandId.MINIMIZE, CommandId.FULL_SCREEN)),
-            menus.menu("menu.help", List.of(CommandId.COPY_DIAGNOSTICS)));
+            menus.menu("menu.help", List.of(CommandId.COPY_DIAGNOSTICS), List.of(CommandId.ABOUT)));
     // Ignored on systems without a system menu bar.
     bar.setUseSystemMenuBar(true);
     return bar;

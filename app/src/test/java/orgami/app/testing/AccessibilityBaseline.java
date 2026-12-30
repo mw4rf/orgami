@@ -8,9 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import orgami.app.platform.OperatingSystem;
 
 /**
  * The findings of {@link AccessibilityAudit} that are known and wait for their correction, in the
@@ -45,12 +47,24 @@ public final class AccessibilityBaseline {
     }
   }
 
+  /**
+   * The sizes and the contrasts were recorded with the fonts of macOS; those of another system draw
+   * other ones. There they are only written in the files.
+   */
+  private static boolean isRecordedHere(String kind) {
+    return OperatingSystem.current() == OperatingSystem.MACOS
+        || !Set.of("sizes", "contrast").contains(kind);
+  }
+
   private static List<String> news(String kind, String test, SortedSet<String> findings) {
     try {
       Files.createDirectories(DIRECTORY);
       Files.write(DIRECTORY.resolve(kind + "-" + test + ".txt"), findings);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+    if (!isRecordedHere(kind)) {
+      return List.of();
     }
     SortedSet<String> known = read(kind);
     return findings.stream().filter(finding -> !isKnown(finding, known)).toList();

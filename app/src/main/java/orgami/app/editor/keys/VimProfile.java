@@ -16,7 +16,6 @@ import orgami.app.editor.EditorAction;
 import orgami.app.editor.EditorAction.Command;
 import orgami.app.editor.EditorAction.Delete;
 import orgami.app.editor.KeyStroke;
-import orgami.app.editor.KeyTable;
 import orgami.app.editor.keys.Search.Match;
 import orgami.app.editor.keys.VimMotion.Target;
 import orgami.app.editor.keys.VimMotion.Use;
@@ -119,13 +118,10 @@ final class VimProfile extends Profile {
     text = new VimText(document);
     edits = new VimEdits(editor, text, layer.ring());
 
-    Map<KeyStroke, EditorAction> insert = new HashMap<>(KeyTable.macos().actions());
-    insert.putAll(MacProfile.added(layer, new Kills(editor, new KillRing(false))));
-    insertKeys = Map.copyOf(insert);
+    insertKeys = MacProfile.keys(layer, new Kills(editor, new KillRing(false)));
 
     Map<KeyStroke, EditorAction> normal = new HashMap<>();
-    KeyTable.macos()
-        .actions()
+    MacProfile.base(layer)
         .forEach((stroke, action) -> {
           boolean controlKey = stroke.modifiers().contains(CONTROL) && stroke.key() != KeyCode.TAB;
           if (action instanceof Delete || action == Command.NEW_LINE) {
@@ -250,6 +246,12 @@ final class VimProfile extends Profile {
   }
 
   // Keys
+
+  /** The few keys with Control that it has; the others stay those of the window. */
+  @Override
+  boolean takesControl(KeyStroke stroke) {
+    return ESCAPES.contains(stroke) || keys().containsKey(stroke);
+  }
 
   @Override
   boolean pressed(KeyStroke stroke) {

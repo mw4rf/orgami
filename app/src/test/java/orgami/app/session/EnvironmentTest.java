@@ -18,8 +18,9 @@ class EnvironmentTest {
 
   @Test
   void onlyATildeThatIsAWholeNameStandsForTheHome() {
-    Path home = Path.of("/home/of/test");
-    Environment environment = Environment.of(Path.of("/data"), home, Optional.empty());
+    Path home = Path.of("/home/of/test").toAbsolutePath();
+    Environment environment =
+        Environment.of(Path.of("/data").toAbsolutePath(), home, Optional.empty());
 
     assertEquals(home, environment.expanded("~"));
     assertEquals(home, environment.expanded("~/"));

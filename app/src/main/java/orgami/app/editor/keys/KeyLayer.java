@@ -2,10 +2,12 @@ package orgami.app.editor.keys;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
@@ -17,9 +19,11 @@ import javafx.scene.input.MouseEvent;
 import orgami.app.editor.EditorAction;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke;
+import orgami.app.editor.KeyStroke.Modifier;
 import orgami.app.editor.KeyTable;
 import orgami.app.editor.text.Boundaries;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.OperatingSystem;
 import orgami.engine.preferences.EditorPreferences.Keymap;
 
 /**
@@ -28,10 +32,13 @@ import orgami.engine.preferences.EditorPreferences.Keymap;
  *
  * <p>Who gets a key (plan/UI.md section 8): a key with Command does what it does in macOS text, or
  * goes to the window; no profile takes another one. A key with Control or Option is the profile's
- * if it binds it, and the window's otherwise. To be used on the JavaFX Application Thread.
+ * if it binds it, and the window's otherwise. Where Control is what Command is on macOS, a profile
+ * that has a key with Control goes before the window while the editor has the focus. To be used on
+ * the JavaFX Application Thread.
  */
 public final class KeyLayer {
   private final EditorControl editor;
+  private final OperatingSystem system;
   private final Messages messages;
   private final PromptBar prompt = new PromptBar();
   private final KillRing ring = new KillRing(true);
@@ -65,9 +72,15 @@ public final class KeyLayer {
   /** After a key of the table, which decides about its character itself. */
   private boolean bound;
 
-  /** Gives an editor the keys of macOS, until {@link #use} is called. */
+  /** Gives an editor the text keys of the running system, until {@link #use} is called. */
   public KeyLayer(EditorControl editor, Messages messages) {
+    this(editor, messages, OperatingSystem.current());
+  }
+
+  /** Gives an editor the text keys of a system, until {@link #use} is called. */
+  KeyLayer(EditorControl editor, Messages messages, OperatingSystem system) {
     this.editor = editor;
+    this.system = system;
     this.messages = messages;
     profile = profile(keymap);
     editor.addEventFilter(KeyEvent.KEY_PRESSED, this::pressed);
@@ -103,6 +116,11 @@ public final class KeyLayer {
 
   public EditorControl editor() {
     return editor;
+  }
+
+  /** Returns the system whose text keys the editor has. */
+  public OperatingSystem system() {
+    return system;
   }
 
   /** Takes the profile of the preferences, at once. The text and the undo history stay. */
@@ -259,7 +277,7 @@ public final class KeyLayer {
       Map<KeyStroke, EditorAction> all = new HashMap<>(keys);
       bindings.forEach(
           (stroke, action) -> all.merge(stroke, action, (own, added) -> new OrElse(added, own)));
-      editor.setKeys(new KeyTable(all, typing));
+      editor.setKeys(new KeyTable(system.hasCommandKey() ? all : withOneKey(all), typing));
     }
     if (mode.get() != profile.mode()) {
       mode.set(profile.mode());
@@ -270,6 +288,41 @@ public final class KeyLayer {
               : messages.text("editor.mode.description", messages.text(mode.get().message())));
     }
     pending.set(profile.pending());
+  }
+
+  /**
+   * Where Control and the shortcut key are one: the profile has the keys that both have. The events
+   * name that key {@link Modifier#SHORTCUT}.
+   */
+  private static Map<KeyStroke, EditorAction> withOneKey(Map<KeyStroke, EditorAction> keys) {
+    Map<KeyStroke, EditorAction> all = new HashMap<>();
+    keys.forEach((stroke, action) -> {
+      if (!stroke.modifiers().contains(Modifier.CONTROL)) {
+        all.putIfAbsent(stroke, action);
+      } else {
+        all.put(exchange(stroke, Modifier.CONTROL, Modifier.SHORTCUT), action);
+      }
+    });
+    return all;
+  }
+
+  private static KeyStroke exchange(KeyStroke stroke, Modifier from, Modifier to) {
+    Set<Modifier> modifiers = new HashSet<>(stroke.modifiers());
+    if (modifiers.remove(from)) {
+      modifiers.add(to);
+    }
+    return new KeyStroke(stroke.key(), modifiers);
+  }
+
+  /** A key as the profile sees it: with Control, if it has that key where Control is Command. */
+  private KeyStroke asSeen(KeyStroke stroke) {
+    if (system.hasCommandKey()) {
+      return stroke;
+    }
+    KeyStroke control = exchange(stroke, Modifier.SHORTCUT, Modifier.CONTROL);
+    // With Alt it is the key AltGr of many keyboards, which writes a character.
+    boolean own = stroke.modifiers().contains(Modifier.ALT) || profile.takesControl(control);
+    return own ? control : stroke;
   }
 
   private record OrElse(EditorAction first, EditorAction second) implements EditorAction {
@@ -301,7 +354,7 @@ public final class KeyLayer {
     }
     forgetTold();
     KeyStroke stroke = KeyStroke.of(event);
-    run(() -> swallowTyped = profile.pressed(stroke));
+    run(() -> swallowTyped = profile.pressed(asSeen(stroke)));
     bound = !swallowTyped && editor.keys().action(stroke).isPresent();
     if (swallowTyped) {
       event.consume();

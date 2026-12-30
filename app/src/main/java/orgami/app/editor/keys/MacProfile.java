@@ -13,8 +13,9 @@ import orgami.app.editor.KeyTable;
 import orgami.app.editor.Motion;
 
 /**
- * The text keys of macOS: the table of the editor, with the Control keys of the system that it does
- * not have. The text that Control-K takes is kept apart from the clipboard, as the system does.
+ * The text keys of the system: the table of the editor, and on macOS the Control keys of the system
+ * that it does not have. The text that Control-K takes is kept apart from the clipboard, as macOS
+ * does.
  */
 final class MacProfile extends Profile {
   private final Kills kills;
@@ -23,9 +24,20 @@ final class MacProfile extends Profile {
   MacProfile(KeyLayer layer) {
     super(layer);
     kills = new Kills(editor, new KillRing(false));
-    Map<KeyStroke, EditorAction> all = new HashMap<>(KeyTable.macos().actions());
-    all.putAll(added(layer, kills));
-    keys = Map.copyOf(all);
+    keys = keys(layer, kills);
+  }
+
+  /** The text keys of the system of a layer. */
+  static Map<KeyStroke, EditorAction> keys(KeyLayer layer, Kills kills) {
+    Map<KeyStroke, EditorAction> all = new HashMap<>(base(layer));
+    if (layer.system().hasCommandKey()) {
+      all.putAll(added(layer, kills));
+    }
+    return Map.copyOf(all);
+  }
+
+  static Map<KeyStroke, EditorAction> base(KeyLayer layer) {
+    return KeyTable.of(layer.system()).actions();
   }
 
   /** The keys that are not in the table of the editor. */

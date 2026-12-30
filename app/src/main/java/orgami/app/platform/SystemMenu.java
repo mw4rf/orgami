@@ -8,12 +8,12 @@ public interface SystemMenu {
 
   /** Returns the implementation for the running system. */
   static SystemMenu current() {
-    return of(System.getProperty("os.name"));
+    return of(OperatingSystem.current());
   }
 
-  /** Returns the implementation for a system, given the value of {@code os.name}. */
-  static SystemMenu of(String osName) {
+  /** Returns the implementation for a system. */
+  static SystemMenu of(OperatingSystem system) {
     // On macOS JavaFX installs the application menu, with Quit and Command-Q.
-    return osName.startsWith("Mac") ? () -> true : () -> false;
+    return () -> system == OperatingSystem.MACOS;
   }
 }

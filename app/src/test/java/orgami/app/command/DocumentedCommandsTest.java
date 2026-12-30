@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.OperatingSystem;
 
 /** The page for the user, {@code docs/keyboard.md}, has every command as it is in the code. */
 class DocumentedCommandsTest {
@@ -20,12 +21,18 @@ class DocumentedCommandsTest {
   private static final Pattern ROW =
       Pattern.compile("\\| (.+) \\| (none|`[^`]+`) \\| `([a-z-]+)` \\|");
 
+  /** {@code | Title | Windows, Linux: `F9` |}. */
+  private static final Pattern ELSEWHERE =
+      Pattern.compile("\\| (.+) \\| Windows, Linux: `([^`]+)` \\|");
+
   @Test
   void everyCommandIsThereWithItsTitleAndItsShortcut() throws IOException {
     Messages english = Messages.load(Messages.Language.ENGLISH);
     Map<String, String> expected = new TreeMap<>();
     for (CommandId id : CommandId.values()) {
-      expected.put(id.action(), describe(english.text(id.messageKey()), id.defaultShortcut()));
+      expected.put(
+          id.action(),
+          describe(english.text(id.messageKey()), id.defaultShortcut(OperatingSystem.MACOS)));
     }
 
     Map<String, String> documented = new TreeMap<>();
@@ -38,6 +45,28 @@ class DocumentedCommandsTest {
       }
     }
 
+    assertEquals(lines(expected), lines(documented));
+  }
+
+  /** The page has them once with {@code Cmd}, then those that are others on Windows and Linux. */
+  @Test
+  void theShortcutsThatAreOthersElsewhereAreThere() throws IOException {
+    Messages english = Messages.load(Messages.Language.ENGLISH);
+    Map<String, String> expected = new TreeMap<>();
+    for (CommandId id : CommandId.values()) {
+      String linux = id.defaultShortcut(OperatingSystem.LINUX);
+      assertEquals(linux, id.defaultShortcut(OperatingSystem.WINDOWS));
+      if (!linux.equals(id.defaultShortcut(OperatingSystem.MACOS))) {
+        expected.put(english.text(id.messageKey()), linux.replace("Cmd-", "Ctrl-"));
+      }
+    }
+    Map<String, String> documented = new TreeMap<>();
+    for (String line : Files.readAllLines(PAGE)) {
+      Matcher row = ELSEWHERE.matcher(line);
+      if (row.matches()) {
+        documented.put(row.group(1), row.group(2));
+      }
+    }
     assertEquals(lines(expected), lines(documented));
   }
 

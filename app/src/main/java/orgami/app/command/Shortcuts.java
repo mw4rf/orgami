@@ -10,11 +10,12 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyCombination.Modifier;
 import javafx.scene.input.KeyEvent;
+import orgami.app.platform.OperatingSystem;
 
 /**
  * Reads the shortcuts of the preferences: modifiers and one key, joined by hyphens, such as {@code
  * Cmd-Shift-S} or {@code Cmd-,}; a function key needs no modifier. {@code Cmd} is Control on
- * systems without that key.
+ * systems without that key, where both names mean the same.
  *
  * <p>The result is always made of a key code: JavaFX 27 fails on combinations made of a character
  * on the headless platform (plan/TESTING.md §8).
@@ -47,15 +48,23 @@ public final class Shortcuts {
 
   private Shortcuts() {}
 
-  /** Returns the combination that a text describes, or nothing if it describes none. */
+  /** Returns the combination that a text describes here, or nothing if it describes none. */
   public static Optional<KeyCombination> parse(String text) {
+    return parse(text, OperatingSystem.current());
+  }
+
+  /**
+   * Returns the combination that a text describes on a system, or nothing if it describes none:
+   * {@code Ctrl-Cmd-F} is none where both are one key.
+   */
+  static Optional<KeyCombination> parse(String text, OperatingSystem system) {
     // The key itself may be a hyphen: "Cmd--".
     int split = text.lastIndexOf('-', text.length() - 2);
     Optional<KeyCode> key = key(text.substring(split + 1).toLowerCase(Locale.ROOT));
     List<Modifier> modifiers = new ArrayList<>();
     if (split > 0) {
       for (String name : text.substring(0, split).split("-", -1)) {
-        Optional<Modifier> modifier = modifier(name.toLowerCase(Locale.ROOT));
+        Optional<Modifier> modifier = modifier(name.toLowerCase(Locale.ROOT), system);
         if (modifier.isEmpty() || modifiers.contains(modifier.get())) {
           return Optional.empty();
         }
@@ -111,11 +120,13 @@ public final class Shortcuts {
         .findFirst();
   }
 
-  private static Optional<Modifier> modifier(String name) {
+  private static Optional<Modifier> modifier(String name, OperatingSystem system) {
     return Optional.ofNullable(
         switch (name) {
           case "cmd" -> KeyCombination.SHORTCUT_DOWN;
-          case "ctrl" -> KeyCombination.CONTROL_DOWN;
+          case "ctrl" ->
+              // One name for one key, so that two commands with it are seen to collide.
+              system.hasCommandKey() ? KeyCombination.CONTROL_DOWN : KeyCombination.SHORTCUT_DOWN;
           case "alt", "option" -> KeyCombination.ALT_DOWN;
           case "shift" -> KeyCombination.SHIFT_DOWN;
           default -> null;

@@ -9,7 +9,7 @@ plugins {
 }
 
 // JavaFX publishes one jar per platform, told apart by the Maven classifier.
-val javafxPlatforms = listOf("mac-aarch64", "linux", "linux-aarch64")
+val javafxPlatforms = listOf("mac-aarch64", "mac", "linux", "linux-aarch64", "win")
 val javafxModules = listOf(libs.javafx.base, libs.javafx.graphics, libs.javafx.controls)
 val incubatorModules = listOf(libs.jfx.incubator.input, libs.jfx.incubator.richtext)
 
@@ -18,8 +18,11 @@ val hostArch = providers.systemProperty("os.arch").get()
 val hostPlatform =
     when {
         hostOs == "Mac OS X" && hostArch == "aarch64" -> "mac-aarch64"
+        hostOs == "Mac OS X" && hostArch == "x86_64" -> "mac"
         hostOs == "Linux" && hostArch == "amd64" -> "linux"
         hostOs == "Linux" && hostArch == "aarch64" -> "linux-aarch64"
+        // "Windows 11", "Windows Server 2025"
+        hostOs.startsWith("Windows") && hostArch == "amd64" -> "win"
         else -> throw GradleException("No JavaFX platform configured for $hostOs $hostArch")
     }
 
@@ -133,7 +136,11 @@ tasks.test {
 
     // Not that of the user: no test can reach the files of the application or a folder of Org files
     // by a default. HeadlessFx checks it.
-    systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.path)
+    val testHome = layout.buildDirectory.dir("test-home").get().asFile
+    systemProperty("user.home", testHome.path)
+    // On Windows and on Linux the place of these files comes from the environment first.
+    environment("APPDATA", testHome.resolve("AppData/Roaming").path)
+    environment("XDG_DATA_HOME", testHome.resolve(".local/share").path)
 
     // What the test of the exact text of the editor reads (orgami.app.editor.text.ExactTextTest).
     inputs.dir(rootProject.layout.projectDirectory.dir("fixtures")).withPropertyName("fixtures")

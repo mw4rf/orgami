@@ -3,6 +3,7 @@ package orgami.app.command;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
+import orgami.app.platform.OperatingSystem;
 
 /**
  * Everything the application can be asked to do. The name of an action in the preferences ({@code
@@ -25,7 +26,7 @@ public enum CommandId {
   UNDO("Cmd-Z"),
   REDO("Cmd-Shift-Z"),
   SEARCH("Cmd-F"),
-  SAVE_SEARCH("Cmd-Alt-F"),
+  SAVE_SEARCH("Cmd-Alt-F", "Cmd-Shift-F"),
   PALETTE("Cmd-K"),
 
   OPEN_IN_EDITOR("Cmd-E"),
@@ -83,26 +84,37 @@ public enum CommandId {
   TOGGLE_SYSTEM_EVENTS(""),
   SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
-  GO_BACK("Cmd-Alt-Left"),
-  GO_FORWARD("Cmd-Alt-Right"),
-  BODY_PREVIEW("Cmd-Alt-B"),
-  FOLD_ALL("Cmd-Alt-Up"),
-  UNFOLD_ALL("Cmd-Alt-Down"),
+  GO_BACK("Cmd-Alt-Left", "F7"),
+  GO_FORWARD("Cmd-Alt-Right", "F8"),
+  BODY_PREVIEW("Cmd-Alt-B", "Cmd-Shift-B"),
+  FOLD_ALL("Cmd-Alt-Up", "Shift-F7"),
+  UNFOLD_ALL("Cmd-Alt-Down", "Shift-F8"),
   SHOW_DIAGNOSTICS(""),
   SHOW_LAST_CHANGE(""),
   SHOW_BACKUPS(""),
-  TOGGLE_SIDEBAR("Cmd-Alt-S"),
-  TOGGLE_INSPECTOR("Cmd-Alt-I"),
+  TOGGLE_SIDEBAR("Cmd-Alt-S", "F9"),
+  TOGGLE_INSPECTOR("Cmd-Alt-I", "Shift-F9"),
 
   MINIMIZE("Cmd-M"),
-  FULL_SCREEN("Ctrl-Cmd-F"),
+  FULL_SCREEN("Ctrl-Cmd-F", "F11"),
 
-  COPY_DIAGNOSTICS("");
+  COPY_DIAGNOSTICS(""),
+  ABOUT("");
 
-  private final String defaultShortcut;
+  private final String onMacos;
+  private final String elsewhere;
 
   CommandId(String defaultShortcut) {
-    this.defaultShortcut = defaultShortcut;
+    this(defaultShortcut, defaultShortcut);
+  }
+
+  /**
+   * @param elsewhere where {@code Cmd} is Control: Control with Alt is the key AltGr of many
+   *     keyboards, and desktops take it with the arrows
+   */
+  CommandId(String onMacos, String elsewhere) {
+    this.onMacos = onMacos;
+    this.elsewhere = elsewhere;
   }
 
   /** Returns the name in the preferences, such as {@code mark-done}. */
@@ -115,9 +127,14 @@ public enum CommandId {
     return "command." + action();
   }
 
+  /** Returns the key of the name shown to the user of a system. */
+  public String messageKey(OperatingSystem system) {
+    return this == QUIT && system != OperatingSystem.MACOS ? "command.exit" : messageKey();
+  }
+
   /** Returns the shortcut that applies when the preferences give none. */
-  public String defaultShortcut() {
-    return defaultShortcut;
+  public String defaultShortcut(OperatingSystem system) {
+    return system.hasCommandKey() ? onMacos : elsewhere;
   }
 
   /** Returns whether the command exists only while the preferences ask for it. */

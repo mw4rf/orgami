@@ -32,6 +32,10 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
 
+On Windows, `og.cmd` has `og check`, `og test [:module]`, `og format` and `og run [options]`, which start the
+same Gradle tasks. The other commands need the shell of Git for Windows: `./og fuzz` in Git Bash. The
+oracle and the packaging are not made for Windows.
+
 ### Options of `./og run`
 
 | Option | Effect |
@@ -73,7 +77,8 @@ It never opens your files or your preferences. Its table is in the form of `plan
 
 ## Pre-push hook
 
-There is no hosted CI: `./og check` is the gate. Run `./og hooks install` once per clone. Git
+`./og check` is the gate; nothing hosted runs by itself. The workflow `.github/workflows/systems.yml`
+makes the same checks on Linux and on Windows, and starts by hand only. Run `./og hooks install` once per clone. Git
 then runs `.githooks/pre-push` before each push and blocks the push when the check fails. The
 hook checks the working tree, not the commits being pushed.
 
@@ -110,7 +115,7 @@ JavaFX has one jar per platform, selected by a classifier from the host in `app/
 Lock files record no classifier, so they are the same on every host. Checksums are per file: the
 command above also records the jars of the other platforms, through the configuration
 `javafxAllPlatforms`, whatever host it runs on. After a JavaFX change, each of the three modules
-must have a `mac-aarch64`, a `linux` and a `linux-aarch64` jar in the metadata. To support another
+must have a jar in the metadata for each of `mac-aarch64`, `mac`, `linux`, `linux-aarch64` and `win`. To support another
 platform, add its classifier to `javafxPlatforms` and its host to `hostPlatform`.
 
 ## Working on the project

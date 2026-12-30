@@ -26,7 +26,8 @@ was in. **Redo** (`Cmd-Shift-Z`) makes it again.
 Before each change, orgami stores the file as it is: the whole of it, byte for byte.
 
 **Where.** In the folder `backups` of orgami, `~/Library/Application Support/orgami/backups` on
-macOS. Each Org file has its own folder there. The name of that folder is a code computed from the
+macOS (for the other systems, see
+[where orgami keeps its own files](getting-started.md#where-orgami-keeps-its-own-files)). Each Org file has its own folder there. The name of that folder is a code computed from the
 path of the file. Inside, each backup is named like this:
 
 ```

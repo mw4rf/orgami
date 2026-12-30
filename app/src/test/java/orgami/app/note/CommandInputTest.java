@@ -31,7 +31,7 @@ class CommandInputTest {
     FileOutline outline =
         FileOutline.of(
             new SettingsReader(Preferences.DEFAULTS)
-                .read(Path.of("/a.org"), SourceText.of("* z\n" + head + text)));
+                .read(Path.of("/a.org").toAbsolutePath(), SourceText.of("* z\n" + head + text)));
     Passage passage = Passage.subtree(new SelectedEntry(outline.entries().get(1)));
     assertEquals(head, passage.surroundings().head());
     assertEquals(text, passage.text());

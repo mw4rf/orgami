@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -230,8 +231,8 @@ class DiagnosticActionsTest {
       Menu help = ((MenuBar) window.stage().getScene().lookup(".menu-bar")).getMenus().getLast();
       assertEquals("Aide", help.getText());
       assertEquals(
-          List.of("Copier le diagnostic"),
-          help.getItems().stream().map(MenuItem::getText).toList());
+          List.of("Copier le diagnostic", "À propos d’orgami"),
+          help.getItems().stream().map(MenuItem::getText).filter(Objects::nonNull).toList());
       assertEquals(Optional.empty(), window.commands().get(CommandId.COPY_DIAGNOSTICS).shortcut());
     });
     String text = copied("Diagnostic copié dans le presse-papiers");

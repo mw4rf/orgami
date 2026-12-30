@@ -11,8 +11,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -24,6 +26,7 @@ import javafx.scene.layout.StackPane;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
@@ -43,6 +46,51 @@ class ThemeTest {
     assertFalse(COLOR.matcher(css.substring(end)).find(), "a colour after the tokens");
     for (String path : Theme.PATHS.subList(1, Theme.PATHS.size())) {
       assertFalse(COLOR.matcher(stylesheet(path)).find(), path);
+    }
+  }
+
+  /** A font that a system does not have would give the text of the interface instead. */
+  @Test
+  void theFontsAreThoseThatEverySystemHas() {
+    Set<String> sheets = new HashSet<>(Theme.PATHS);
+    sheets.add("/orgami/app/editor/editor.css");
+    for (String path : sheets) {
+      List<String> fonts =
+          Pattern.compile("-fx-font-family:\\s*([^;]+);")
+              .matcher(stylesheet(path))
+              .results()
+              .map(found -> found.group(1))
+              .filter(font -> !Set.of("\"Monospaced\"", "\"System\"").contains(font))
+              .toList();
+      assertEquals(List.of(), fonts, path);
+    }
+    assertEquals(Theme.PATHS, Theme.paths(OperatingSystem.LINUX));
+    assertEquals(Theme.PATHS, Theme.paths(OperatingSystem.WINDOWS));
+    assertEquals(Theme.MACOS_PATH, Theme.paths(OperatingSystem.MACOS).getLast());
+  }
+
+  /** The font of the editor on this system, where it is one that has it. */
+  @Test
+  void aStylesheetNamesItsFontInAWayThatJavafxFinds() {
+    for (OperatingSystem system : OperatingSystem.values()) {
+      Label label =
+          HeadlessFx.call(() -> {
+            Label text = new Label("text");
+            text.getStyleClass().add("source-text");
+            Scene scene = new Scene(new StackPane(text));
+            Theme.apply(scene, InterfacePreferences.DEFAULTS);
+            if (system != OperatingSystem.MACOS) {
+              scene.getStylesheets().removeIf(sheet -> sheet.endsWith("/macos.css"));
+            }
+            scene.getRoot().applyCss();
+            return text;
+          });
+      String family = HeadlessFx.call(() -> label.getFont().getFamily());
+      if (system != OperatingSystem.MACOS) {
+        assertEquals("Monospaced", family);
+      } else if (OperatingSystem.current() == OperatingSystem.MACOS) {
+        assertEquals("Menlo", family);
+      }
     }
   }
 
@@ -103,7 +151,7 @@ class ThemeTest {
       Theme.apply(scene, InterfacePreferences.DEFAULTS);
       scene.getRoot().applyCss();
       assertEquals(ColorScheme.LIGHT, scene.getPreferences().getColorScheme());
-      assertEquals(Theme.PATHS.size(), scene.getStylesheets().size());
+      assertEquals(Theme.paths(OperatingSystem.current()).size(), scene.getStylesheets().size());
       assertFalse(scene.getRoot().getStyleClass().contains("compact"));
     });
   }

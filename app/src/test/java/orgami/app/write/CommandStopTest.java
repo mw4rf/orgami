@@ -226,7 +226,7 @@ class CommandStopTest {
     Command.TAG.act(calm);
     int runs = 0;
     for (int call = from; call < calm.drive.calls(); call++) {
-      if (!calm.drive.describe(call).contains("/app/commands")) {
+      if (!calm.drive.describe(call).replace('\\', '/').contains("/app/commands")) {
         continue;
       }
       for (FaultyDrive.Fault fault : calm.drive.faults(call)) {

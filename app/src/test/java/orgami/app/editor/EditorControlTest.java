@@ -234,6 +234,8 @@ class EditorControlTest {
 
   @Test
   void movesByCharacterWordAndLine() {
+    // Those of the other systems are in KeysElsewhereTest.
+    Assumptions.assumeTrue(EditorDriver.shortcutIsCommand());
     show("one 👩🏽‍🚀 two\n\n  tre\u0301s bien");
 
     driver.press(KeyCode.RIGHT, ALT);
@@ -352,6 +354,7 @@ class EditorControlTest {
 
   @Test
   void deletesWordsAndUpToTheEdgesOfTheLine() {
+    Assumptions.assumeTrue(EditorDriver.shortcutIsCommand());
     show("one two three four");
     driver.moveTo(0, 8);
     driver.press(KeyCode.BACK_SPACE, ALT);

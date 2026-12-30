@@ -5,7 +5,7 @@
  * text are below.
  */
 .org-editor {
-    -fx-font-family: "Menlo", "monospace";
+    -fx-font-family: "Monospaced";
     -fx-background-color: -og-surface;
 }
 

@@ -82,7 +82,7 @@
 }
 
 .sync-message {
-    -fx-font-family: "Menlo", "monospace";
+    -fx-font-family: "Monospaced";
     -fx-font-size: 0.846em;
     -fx-text-fill: -og-text-secondary;
 }

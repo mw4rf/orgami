@@ -35,7 +35,7 @@ import orgami.store.WritePolicy;
  */
 final class WriterDesk {
   static final Clock CLOCK = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
-  static final Path HOME = Path.of("/home");
+  static final Path HOME = Path.of("/home").toAbsolutePath();
 
   /** What the listeners of a writer were told; each is told on the JavaFX Application Thread. */
   final List<Outcome> told = new ArrayList<>();

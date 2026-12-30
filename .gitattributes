@@ -5,6 +5,7 @@
 /.githooks/* text eol=lf
 *.headlines text eol=lf
 *.bat text eol=crlf
+*.cmd text eol=crlf
 *.jar binary
 
 # Org files and fixtures are bytes: git must never convert their line endings, on any platform.

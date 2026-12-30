@@ -1343,8 +1343,8 @@ class StructureActionsTest {
   @EnumSource
   void aCopyThatIsNotCertainIsSaid(Language language) {
     Messages messages = Messages.load(language);
-    Path from = Path.of("/x/a.org");
-    Path to = Path.of("/x/b.org");
+    Path from = Path.of("/x/a.org").toAbsolutePath();
+    Path to = Path.of("/x/b.org").toAbsolutePath();
     WriteResult uncertain =
         new WriteResult.ReplacedNotConfirmed(
             WriteResult.Step.FLUSH,

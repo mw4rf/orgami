@@ -40,8 +40,9 @@ class StateFileTest {
           Set.of("tags", "files"),
           Optional.of(new ShownView("To \"bill\"")),
           List.of(
-              new CapturePlace(Path.of("/x/a.org"), List.of("To \"bill\"", "Été\\2")),
-              new CapturePlace(Path.of("/x/b.org"), List.of())),
+              new CapturePlace(
+                  Path.of("/x/a.org").toAbsolutePath(), List.of("To \"bill\"", "Été\\2")),
+              new CapturePlace(Path.of("/x/b.org").toAbsolutePath(), List.of())),
           true,
           false);
 
@@ -82,7 +83,7 @@ class StateFileTest {
             false,
             STATE.panes(),
             Set.of(),
-            Optional.of(new ShownFile(Path.of("/x/a.org"))),
+            Optional.of(new ShownFile(Path.of("/x/a.org").toAbsolutePath())),
             List.of(),
             false,
             true);

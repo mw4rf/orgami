@@ -60,9 +60,9 @@ class DiagnosticReportTest {
                     SyncFailure.GIT_FAILED,
                     OptionalInt.of(128),
                     List.of("said about secret.org"))),
-            List.of(Path.of("/secret/changed.org")),
+            List.of(Path.of("/secret/changed.org").toAbsolutePath()),
             0,
-            List.of(Path.of("/secret/conflict.org")),
+            List.of(Path.of("/secret/conflict.org").toAbsolutePath()),
             0);
     String text =
         DiagnosticReport.of(

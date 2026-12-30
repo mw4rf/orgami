@@ -612,8 +612,8 @@ class CorpusCommandTest {
             new PrintStream(standard, true, StandardCharsets.UTF_8),
             new PrintStream(errors, true, StandardCharsets.UTF_8),
             parser);
-    out = standard.toString(StandardCharsets.UTF_8);
-    err = errors.toString(StandardCharsets.UTF_8);
+    out = standard.toString(StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n");
+    err = errors.toString(StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n");
     return status;
   }
 

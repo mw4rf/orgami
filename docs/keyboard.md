@@ -1,6 +1,7 @@
 # Keyboard
 
-`Cmd` is the Command key and `Alt` the Option key of a Mac. On other systems, `Cmd` is Control.
+`Cmd` is the Command key and `Alt` the Option key of a Mac. On Windows and Linux read `Ctrl` for `Cmd`,
+but for the shortcuts of [this table](#on-windows-and-linux).
 
 ## Commands
 
@@ -122,13 +123,34 @@ command, and Enter runs it. It also shows the shortcuts, and says why a command 
 | Command | Shortcut | Name in `[shortcuts]` |
 |---|---|---|
 | Copy Diagnostics | none | `copy-diagnostics` |
+| About orgami | none | `about` |
 
 Some commands are there only while the preferences ask for them: Sync and Show Sync Log with
 `git.enabled = true`, Export Calendar with `ical.enabled = true`, Show System Events
 with `calendar.system_events = true`, Show Reminders with a reminder rule, the
 two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
-the menu of the application. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
+the menu of the application; elsewhere it is **File > Exit**. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
 keys.
+
+### On Windows and Linux
+
+`Cmd` is Control there, in this page, in the menus and in `preferences.toml`. These commands have another
+shortcut: Control with Alt writes characters on many keyboards (AltGr), and desktops take it with the
+arrows.
+
+| Command | Shortcut |
+|---|---|
+| Save Search… | Windows, Linux: `Ctrl-Shift-F` |
+| Previous | Windows, Linux: `F7` |
+| Next | Windows, Linux: `F8` |
+| Show or Hide Text of Entries | Windows, Linux: `Ctrl-Shift-B` |
+| Fold All | Windows, Linux: `Shift-F7` |
+| Unfold All | Windows, Linux: `Shift-F8` |
+| Show or Hide Sidebar | Windows, Linux: `F9` |
+| Show or Hide Inspector | Windows, Linux: `Shift-F9` |
+| Enter or Leave Full Screen | Windows, Linux: `F11` |
+
+`Cmd` and `Ctrl` are two names of one key there, so a shortcut cannot have both.
 
 ### Change a shortcut
 
@@ -222,7 +244,7 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 | `Ctrl-Alt-Left`, `Ctrl-Alt-Right` | Move the column | Level of the item | Level of the heading |
 | `Ctrl-Alt-Shift-Left`, `Ctrl-Alt-Shift-Right` | Delete or insert a column | Level, with what is under it | Level, with what is under it |
 
-- With the keys `"emacs"` and `"vim"`, the last two rows go without Control: `Alt-Left`, `Alt-Shift-Left`.
+- With the keys `"emacs"` and `"vim"`, and on Windows and Linux, the last two rows go without Control: `Alt-Left`, `Alt-Shift-Left`.
 - Shift-Enter is always a plain new line.
 - Tab folds a drawer or a block on its first line. Elsewhere it writes a tab.
 - With the keys `"vim"`, Enter and `Alt-Enter` do this in the insert mode only. In the normal mode, Tab
@@ -230,7 +252,7 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 
 ### `"macos"`, the default
 
-The usual keys of a text field on a Mac, and those that macOS has from Emacs:
+The usual keys of a text field. On a Mac, those that macOS has from Emacs are among them:
 
 | Keys | Effect |
 |---|---|
@@ -242,9 +264,22 @@ The usual keys of a text field on a Mac, and those that macOS has from Emacs:
 | `Ctrl-Tab`, `Ctrl-Shift-Tab` | Leave the editor, forward or back |
 | `Cmd-X`, `Cmd-C`, `Cmd-V`, `Cmd-A`, `Cmd-Z`, `Cmd-Shift-Z` | As everywhere |
 
+On Windows and Linux:
+
+| Keys | Effect |
+|---|---|
+| Arrows; with `Ctrl`, by word or by line; Home and End, with `Ctrl` for the whole text | Move. With Shift, select |
+| Backspace and Delete, with `Ctrl` for a word | Delete |
+| `Ctrl-Tab`, `Ctrl-Shift-Tab` | Leave the editor, forward or back |
+| `Ctrl-X`, `Ctrl-C`, `Ctrl-V`, `Ctrl-A`, `Ctrl-Z`, `Ctrl-Shift-Z` or `Ctrl-Y` | As everywhere |
+
+There the commands of Org that need `Ctrl-Alt` on a Mac go with `Alt` alone, as in Emacs: `Alt-Left`.
+
 ### `"emacs"`
 
-All the keys above, and the following. `C` is Control and `M` is Option. An Option key that is not
+All the keys above, and the following. `C` is Control and `M` is Option, or Alt. On Windows and Linux,
+Control is Emacs's while the text has the keyboard: `Ctrl-N` goes down a line, and is New Entry in the rest
+of the window. A shortcut that Emacs does not have works in the text too. An Option key that is not
 in this table still types its character.
 
 | Keys | Effect |

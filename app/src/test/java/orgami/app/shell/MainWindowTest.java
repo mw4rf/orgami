@@ -257,6 +257,24 @@ class MainWindowTest {
     assertTrue(HeadlessFx.call(() -> window.commands().get(CommandId.CAPTURE).disabled().get()));
   }
 
+  @Test
+  void aboutSaysTheVersionsAndGoesAway() {
+    show();
+    HeadlessFx.run(() -> window.commands().get(CommandId.ABOUT).run());
+    Set<Node> shown = HeadlessFx.call(() -> scene.getRoot().lookupAll(".sheet .label"));
+    List<String> texts =
+        HeadlessFx.call(() -> shown.stream().map(node -> ((Labeled) node).getText()).toList());
+    assertTrue(texts.contains("orgami"), "" + texts);
+    assertTrue(texts.contains("Started from its sources, without a version"), "" + texts);
+    assertTrue(
+        texts.stream().anyMatch(text -> text.startsWith("Java " + Runtime.version().feature())),
+        "" + texts);
+    assertTrue(HeadlessFx.call(() -> window.sheets().openProperty().get()));
+
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertFalse(HeadlessFx.call(() -> window.sheets().openProperty().get()));
+  }
+
   /**
    * Shows the window in a language of brackets: a text without them does not come from a bundle.
    */

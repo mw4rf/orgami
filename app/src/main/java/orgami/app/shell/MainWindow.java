@@ -26,6 +26,7 @@ import javafx.stage.StageStyle;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
+import orgami.app.controls.AboutSheet;
 import orgami.app.controls.BannerBar;
 import orgami.app.controls.CommandPalette;
 import orgami.app.controls.MessagePane;
@@ -34,7 +35,9 @@ import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.model.CapturePlace;
 import orgami.app.platform.MenuKey;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemMenu;
+import orgami.app.platform.SystemVersions;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
 import orgami.engine.preferences.InterfacePreferences;
@@ -99,7 +102,7 @@ public final class MainWindow {
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
-    MenuKey.install(scene);
+    MenuKey.install(scene, OperatingSystem.current());
     root.setTop(
         new VBox(
             MenuBars.of(commands, messages, systemMenu, scene),
@@ -282,6 +285,23 @@ public final class MainWindow {
     status.show(WindowStatus.START);
   }
 
+  private void showAbout() {
+    SystemVersions versions = SystemVersions.current();
+    AboutSheet[] sheet = new AboutSheet[1];
+    sheet[0] =
+        new AboutSheet(
+            messages.text("app.name"),
+            List.of(
+                versions.application().equals(SystemVersions.NOT_PACKAGED)
+                    ? messages.text("about.not-packaged")
+                    : messages.text("about.version", versions.application()),
+                messages.text("about.java", versions.java(), versions.javafx()),
+                messages.text("about.system", versions.system())),
+            messages.text("sheet.close"),
+            () -> sheets.close(sheet[0]));
+    sheets.open(sheet[0]);
+  }
+
   private void implementCommands() {
     commands.on(CommandId.CLOSE_WINDOW, stage::close);
     commands.on(CommandId.QUIT, Platform::exit);
@@ -305,6 +325,7 @@ public final class MainWindow {
         noSheet,
         sheetFirst);
     commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()), noSheet, sheetFirst);
+    commands.on(CommandId.ABOUT, this::showAbout, noSheet, sheetFirst);
   }
 
   // --- Search and palette ----------------------------------------------------

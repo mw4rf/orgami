@@ -25,6 +25,7 @@ import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.engine.preferences.EditorPreferences.Keymap;
@@ -78,11 +79,16 @@ final class KeysDriver {
   final List<String> leftTyped = new ArrayList<>();
 
   KeysDriver(Keymap keymap) {
+    this(keymap, OperatingSystem.current());
+  }
+
+  /** An editor with the keys of a system, on any host. */
+  KeysDriver(Keymap keymap, OperatingSystem system) {
     this.keymap = keymap;
     editor = HeadlessFx.call(() -> new EditorControl(Messages.load(Messages.Language.ENGLISH)));
     layer =
         HeadlessFx.call(() -> {
-          KeyLayer created = new KeyLayer(editor, Messages.load(Messages.Language.ENGLISH));
+          KeyLayer created = new KeyLayer(editor, Messages.load(Messages.Language.ENGLISH), system);
           created.use(keymap);
           return created;
         });
@@ -289,9 +295,10 @@ final class KeysDriver {
             "",
             code,
             modifiers.contains(Modifier.SHIFT),
-            modifiers.contains(Modifier.CONTROL),
+            modifiers.contains(Modifier.CONTROL)
+                || !isMac() && modifiers.contains(Modifier.SHORTCUT),
             modifiers.contains(Modifier.ALT),
-            modifiers.contains(Modifier.SHORTCUT)));
+            isMac() && modifiers.contains(Modifier.SHORTCUT)));
   }
 
   /** What an input method sends while it composes. */

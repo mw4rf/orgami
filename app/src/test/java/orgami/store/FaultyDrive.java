@@ -21,9 +21,9 @@ import orgami.store.FaultyFileOps.Kind;
  */
 public final class FaultyDrive {
   /** The folder of the Org files, all directly in it. */
-  public static final Path ORG = Path.of("/org");
+  public static final Path ORG = Path.of("/org").toAbsolutePath();
 
-  private static final Path APPLICATION = Path.of("/app");
+  private static final Path APPLICATION = Path.of("/app").toAbsolutePath();
   private static final Instant START = Instant.parse("2026-01-02T03:04:05.678Z");
 
   /** How one call fails. */

@@ -1,0 +1,63 @@
+# The checks on Linux and on Windows, which nobody of the project has at hand (DEC-041). Started by
+# hand only: ./og check on the machine of whoever pushes stays the gate (DEC-031).
+name: Systems
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check on ${{ matrix.system }}
+    strategy:
+      # What fails on one system says nothing of the other.
+      fail-fast: false
+      matrix:
+        system: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 90
+    env:
+      JAVA_TOOL_OPTIONS: -Dglass.platform=headless -Dprism.order=sw
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.daemon=false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The files are compared byte for byte; .gitattributes names only some of them.
+      - name: Keep the line endings of the repository
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      # JavaFX draws its text with these on Linux, also without a screen.
+      - name: Install the libraries of the text
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgtk-3-0 libpango-1.0-0 fonts-dejavu-core
+      - name: Try the commands of the project
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: og.cmd test :org-core
+      # What ./og check runs, without stopping at the first module that fails. No Emacs: the oracle
+      # is not part of it.
+      - name: Check
+        run: ./gradlew check --continue
+      # Only the results of the tests, which the build writes itself: never a directory in which
+      # they worked, nor an image of a window.
+      - name: Keep the results of the tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.system }}
+          path: "*/build/test-results/**/*.xml"
+          if-no-files-found: ignore
+          retention-days: 7

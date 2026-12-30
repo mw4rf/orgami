@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javafx.scene.input.KeyCode;
 import orgami.app.editor.EditorAction;
 import orgami.app.editor.EditorAction.Move;
@@ -22,8 +23,8 @@ import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextPoint;
 
 /**
- * Keys in the manner of Emacs, over those of macOS. Meta is Option: with a key that the profile
- * binds it is a command, with any other it writes its character.
+ * Keys in the manner of Emacs, over those of the system. Meta is Option, or Alt: with a key that
+ * the profile binds it is a command, with any other it writes its character.
  */
 final class EmacsProfile extends Profile {
   private final Kills kills;
@@ -53,8 +54,22 @@ final class EmacsProfile extends Profile {
   }
 
   private Map<KeyStroke, EditorAction> table() {
-    Map<KeyStroke, EditorAction> all = new HashMap<>(KeyTable.macos().actions());
+    Map<KeyStroke, EditorAction> all = new HashMap<>(MacProfile.base(layer));
+    // Those that macOS has from Emacs.
+    KeyTable.macos()
+        .actions()
+        .forEach((stroke, action) -> {
+          if (stroke.modifiers().contains(CONTROL)) {
+            all.put(stroke, action);
+          }
+        });
     all.putAll(MacProfile.added(layer, kills));
+    if (!layer.system().hasCommandKey()) {
+      // Emacs has no key with Shift of its own here: those stay the shortcuts of the window.
+      all.keySet()
+          .removeIf(stroke ->
+              stroke.key().isLetterKey() && stroke.modifiers().containsAll(Set.of(CONTROL, SHIFT)));
+    }
     all.replaceAll((stroke, action) ->
         action instanceof Move(Motion motion, boolean extend) && !extend ? move(motion) : action);
 
@@ -146,6 +161,11 @@ final class EmacsProfile extends Profile {
   }
 
   // Keys that depend on those before
+
+  @Override
+  boolean takesControl(KeyStroke stroke) {
+    return stroke.modifiers().contains(CONTROL);
+  }
 
   @Override
   boolean pressed(KeyStroke stroke) {

@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import orgami.store.WorkspaceSettings;
@@ -84,8 +86,12 @@ final class Repositories {
 
   private void isolate(ProcessBuilder builder) {
     Map<String, String> environment = builder.environment();
-    String path = environment.getOrDefault("PATH", "/usr/bin:/bin");
+    // Asked of the machine: Windows calls it "Path", and knows it by both names only there.
+    String path = Objects.requireNonNullElse(System.getenv("PATH"), "/usr/bin:/bin");
     environment.clear();
+    // Nothing of the network starts on Windows without it.
+    Optional.ofNullable(System.getenv("SystemRoot"))
+        .ifPresent(root -> environment.put("SystemRoot", root));
     String empty = directory.resolve("empty-config").toString();
     environment.putAll(
         Map.of(
