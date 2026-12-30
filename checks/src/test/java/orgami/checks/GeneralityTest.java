@@ -38,6 +38,7 @@ class GeneralityTest {
           // Org's vocabulary
           new Allowed("TODO", EVERYWHERE, "Org's default keyword, and #+TODO:"),
           new Allowed("DONE", EVERYWHERE, "Org's default keyword"),
+          new Allowed("NEXT", EVERYWHERE, "in Org's default of org-stuck-projects"),
           new Allowed("LOGBOOK", EVERYWHERE, "Org's drawer for clocks and notes"),
           new Allowed("PROPERTIES", EVERYWHERE, "Org's property drawer"),
           new Allowed("CATEGORY", EVERYWHERE, "Org's special property"),
@@ -62,7 +63,6 @@ class GeneralityTest {
           // iCalendar's vocabulary
           new Allowed("CANCELLED", EVERYWHERE, "STATUS of an event, RFC 5545 §3.8.1.11"),
           // Common words
-          new Allowed("NEXT", IN_SENTENCES, "constant of JavaFX, and of the queries on dates"),
           new Allowed("délai", IN_SENTENCES, "French for the delay of a timestamp"),
           new Allowed("client", IN_SENTENCES, "client of a network share"),
           new Allowed("urgent", IN_SENTENCES, "English word"),
