@@ -67,6 +67,7 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.views.CalendarPage;
+import orgami.app.views.DayNotePage;
 import orgami.app.views.DayNotePane;
 import orgami.app.views.DayView;
 import orgami.app.views.DiagnosticsPage;
@@ -89,8 +90,10 @@ import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.Resolution;
+import orgami.engine.notes.NoteWriter;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.preferences.NotePeriod;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -126,6 +129,9 @@ public final class Workbench {
 
   /** The list of a day. */
   private record Day(LocalDate day) implements Place {}
+
+  /** The page of the note of a day. */
+  private record DayNote(LocalDate day) implements Place {}
 
   /** The calendar, which keeps how much it shows and the date. */
   private record Calendar() implements Place {}
@@ -179,6 +185,8 @@ public final class Workbench {
   private final BooleanProperty listed = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
   private final BooleanProperty searching = new SimpleBooleanProperty();
+
+  /** Whether the user is in the text of a note: beside the note of a day there is a list too. */
   private final BooleanProperty editing = new SimpleBooleanProperty();
 
   /** Whether the calendar is shown. */
@@ -211,6 +219,14 @@ public final class Workbench {
 
   /** The calendar, below the note of the day that the user is on. */
   private final VBox calendarPage;
+
+  private final DayNotePage dayPage;
+
+  /** What the page of a day was opened with, while the note editor has its note; null otherwise. */
+  private Opened opened;
+
+  /** Whether the user is in the note of that page, and not in the agenda beside it. */
+  private boolean inDayNote = true;
 
   private SessionState state;
   private Place place = new Start();
@@ -249,6 +265,14 @@ public final class Workbench {
   private int failures;
 
   private boolean sidebarReady;
+
+  /**
+   * @param notes say which file the note is
+   */
+  private record Opened(LocalDate day, NotePreferences notes) {}
+
+  /** The days of the month that have entries, and those that have a note. */
+  private record DaysOfMonth(Set<LocalDate> marked, Set<LocalDate> noted) {}
 
   /**
    * What the dots of the month follow.
@@ -334,6 +358,7 @@ public final class Workbench {
     this.calendarPage = new VBox(calendarNote, calendar.node());
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendar.node(), Priority.ALWAYS);
+    this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
     this.systemEvents =
         new SystemEventActions(
             window,
@@ -346,6 +371,7 @@ public final class Workbench {
             this::showEvents);
     list.setEvents(systemEvents);
     calendar.setEvents(systemEvents);
+    dayPage.setEvents(systemEvents);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -388,13 +414,15 @@ public final class Workbench {
     commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
     implementCalendar(commands);
+    implementDayNote(commands);
     String noOutline = messages.text("palette.reason.no-outline");
     commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
     commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
     commands.on(CommandId.UNFOLD_ALL, outline.outline()::unfoldAll, outlined, noOutline);
     commands.on(CommandId.SHOW_DIAGNOSTICS, this::showDiagnostics, ready, noFolder);
     implementSearch(commands);
-    for (AgendaListView view : List.of(list.list(), outline.outline().list(), search.list())) {
+    for (AgendaListView view :
+        List.of(list.list(), outline.outline().list(), search.list(), dayPage.agenda().list())) {
       view.selectionProperty().addListener((_, _, _) -> updateSelected());
       // The same places may hold other entries.
       view.listProperty().addListener((_, _, _) -> updateSelected());
@@ -553,6 +581,72 @@ public final class Workbench {
     };
   }
 
+  private void implementDayNote(Commands commands) {
+    commands.presentWhile(CommandId.SHOW_DAY_NOTE, notebook.dailyProperty());
+    commands.on(
+        CommandId.SHOW_DAY_NOTE,
+        () -> {
+          if (place instanceof DayNote) {
+            focusContent();
+          } else {
+            leaveNote(() ->
+                goAndFocus(
+                    new DayNote(place instanceof Day(LocalDate day) ? day : calendar.date())));
+          }
+        },
+        ready,
+        messages.text("palette.reason.no-folder"));
+    notes
+        .editor()
+        .focusedProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            goInDayNote(true);
+          }
+        });
+    dayPage
+        .agenda()
+        .list()
+        .focusWithinProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            goInDayNote(false);
+          }
+        });
+  }
+
+  /** The user goes from the note of a day to the agenda beside it, or back. */
+  private void goInDayNote(boolean inNote) {
+    if (shown != dayPage.node() || inNote == inDayNote) {
+      return;
+    }
+    inDayNote = inNote;
+    if (!inNote) {
+      // The entries of the agenda may be in the note: a change of one must not meet unsaved text.
+      notes.leaveWindow();
+    }
+    followSide();
+  }
+
+  private void followSide() {
+    editing.set(isInText());
+    updateSelected();
+  }
+
+  /** Whether the commands are for the text of a note, and not for a list. */
+  private boolean isInText() {
+    return shown == notes.node() || shown == dayPage.node() && inDayNote && notes.isOpen();
+  }
+
+  /** Shows the page of the note of a day, which creates nothing by itself. */
+  private void openDayPage(LocalDate day) {
+    if (place.equals(new DayNote(day))) {
+      focusContent();
+    } else {
+      goAndFocus(new DayNote(day));
+    }
+  }
+
   private static CommandId command(Period.Kind kind) {
     return switch (kind) {
       case DAY -> CommandId.SHOW_DAY;
@@ -564,9 +658,13 @@ public final class Workbench {
     };
   }
 
-  /** Goes to a day in the calendar if it is shown, else to the list of the day. */
+  /** Goes to a day in the calendar or on the page of notes if it is shown, else to its list. */
   private void goToDay(LocalDate day) {
-    leaveNote(() -> showDay(day));
+    if (place.equals(new DayNote(day))) {
+      month.goTo(day);
+    } else {
+      leaveNote(() -> showDay(day));
+    }
   }
 
   private void showDay(LocalDate day) {
@@ -575,12 +673,14 @@ public final class Workbench {
       go(place);
     } else {
       month.goTo(day);
-      go(new Day(day));
+      go(place instanceof DayNote ? new DayNote(day) : new Day(day));
     }
   }
 
   private void step(int periods) {
     if (place instanceof Day(LocalDate day)) {
+      goToDay(day.plusDays(periods));
+    } else if (place instanceof DayNote(LocalDate day)) {
       goToDay(day.plusDays(periods));
     } else {
       calendar.step(periods);
@@ -669,7 +769,7 @@ public final class Workbench {
           event,
           shown == calendarPage
               ? calendar.selectedNode()
-              : list.list().intentSource().orElse(list.list()));
+              : shownList().intentSource().orElse(shownList()));
     } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && shown == calendarPage) {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
@@ -686,6 +786,8 @@ public final class Workbench {
       list.showEvents();
     } else if (shown == calendarPage) {
       calendar.showEvents();
+    } else if (shown == dayPage.node()) {
+      dayPage.agenda().showEvents();
     }
   }
 
@@ -721,6 +823,11 @@ public final class Workbench {
         leaveNote(() ->
             CaptureForm.follow(new SelectedEntry(entry), state.content())
                 .ifPresentOrElse(now -> edit(Passage.subtree(now)), Workbench.this::showPage));
+      }
+
+      @Override
+      public void openPage(LocalDate day) {
+        openDayPage(day);
       }
     };
   }
@@ -758,6 +865,11 @@ public final class Workbench {
   /** The note of the day that is shown. */
   DayNotePane dayNote() {
     return dayNote;
+  }
+
+  /** The page of the note of a day. */
+  DayNotePage dayPage() {
+    return dayPage;
   }
 
   /** The note of the day that the user is on in the calendar. */
@@ -921,12 +1033,30 @@ public final class Workbench {
         place = before;
         then.run();
       });
+    } else if (place instanceof DayNote && notes.isOpen()) {
+      notes.leave(() -> {
+        then.run();
+        if (place instanceof DayNote && !notes.isOpen()) {
+          // The user has not left the page after all.
+          showPage();
+        }
+      });
     } else {
       then.run();
     }
   }
 
   private void closeNote() {
+    if (place instanceof DayNote(LocalDate day)) {
+      if (notes.isOpen()) {
+        goAndFocus(lastPage instanceof Day ? new Day(day) : lastPage);
+      } else {
+        // Only the text was given up.
+        showPage();
+        focusContent();
+      }
+      return;
+    }
     leaveNote(() -> {
       showPage();
       focusContent();
@@ -1029,7 +1159,9 @@ public final class Workbench {
   private AgendaListView shownList() {
     return shown == outline.node()
         ? outline.outline().list()
-        : shown == search.node() ? search.list() : list.list();
+        : shown == search.node()
+            ? search.list()
+            : shown == dayPage.node() ? dayPage.agenda().list() : list.list();
   }
 
   /** The same, unless the entries are selected in a calendar. */
@@ -1038,7 +1170,7 @@ public final class Workbench {
   }
 
   private void updateSelected() {
-    if (shown == notes.node()) {
+    if (isInText()) {
       selected.set(notes.entry().stream().toList());
       file.set(notes.file());
       return;
@@ -1050,13 +1182,19 @@ public final class Workbench {
                 ? outline.outline().selectedRows()
                 : shown == search.node()
                     ? search.list().selectedRows()
-                    : shown == calendarPage ? calendar.selectedRows() : List.of();
+                    : shown == calendarPage
+                        ? calendar.selectedRows()
+                        : shown == dayPage.node()
+                            ? dayPage.agenda().list().selectedRows()
+                            : List.of();
     selected.set(rows.stream().map(EntryRow::entry).distinct().toList());
     List<Path> of = selected.get().stream().map(entry -> entry.file().path()).distinct().toList();
     file.set(
         shown == outline.node() && place instanceof File(Path path)
             ? Optional.of(path)
-            : of.size() == 1 ? Optional.of(of.getFirst()) : Optional.empty());
+            : of.size() == 1
+                ? Optional.of(of.getFirst())
+                : shown == dayPage.node() && of.isEmpty() ? notes.file() : Optional.empty());
   }
 
   public SidebarView sidebar() {
@@ -1068,6 +1206,8 @@ public final class Workbench {
     return state.phase() instanceof Ready
         && sidebarReady
         && (shown == listPage && list.list().statusProperty().get() == AgendaListView.Status.READY
+            || shown == dayPage.node()
+                && dayPage.agenda().list().statusProperty().get() == AgendaListView.Status.READY
             || shown == calendarPage && calendar.statusProperty().get() == CalendarPage.Status.READY
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
@@ -1077,7 +1217,7 @@ public final class Workbench {
   boolean hasFailed() {
     return failures > 0
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
-        || Stream.of(list.list(), outline.outline().list(), search.list())
+        || Stream.of(list.list(), outline.outline().list(), search.list(), dayPage.agenda().list())
             .anyMatch(view -> view.statusProperty().get() == AgendaListView.Status.FAILED);
   }
 
@@ -1149,7 +1289,7 @@ public final class Workbench {
       public Optional<Path> shownFile() {
         return switch (place) {
           case File(Path path) -> Optional.of(path);
-          case Editing _ -> notes.file();
+          case Editing _, DayNote _ -> notes.file();
           default -> Optional.empty();
         };
       }
@@ -1208,6 +1348,7 @@ public final class Workbench {
       }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
       if (opening && !keepsNote()) {
+        opened = null;
         calendar.go(calendar.kind(), after.today());
         place = after.firstLaunch() ? new Found() : remembered();
         lastList = place instanceof View ? place : new Start();
@@ -1220,6 +1361,7 @@ public final class Workbench {
       }
       if (!opening
           && !before.today().equals(after.today())
+          && !(place instanceof DayNote)
           && calendar.date().equals(before.today())) {
         // A calendar that is on today stays there, as the month does.
         calendar.go(calendar.kind(), after.today());
@@ -1248,7 +1390,7 @@ public final class Workbench {
 
   /** Whether the editor has a text that would be lost with it. */
   private boolean keepsNote() {
-    return place instanceof Editing && notes.isUnsaved();
+    return (place instanceof Editing || place instanceof DayNote) && notes.isUnsaved();
   }
 
   /** Returns what was shown last; what is not there any more gives way to the first view. */
@@ -1261,6 +1403,9 @@ public final class Workbench {
         calendar.go(around.kind(), around.dateOn(state.today()));
         yield new Calendar();
       }
+      case WindowState.ShownNote note when notebook.dailyProperty().get() ->
+          new DayNote(note.dateOn(state.today()));
+      case WindowState.ShownNote _ -> first();
       case null -> first();
     };
   }
@@ -1344,7 +1489,7 @@ public final class Workbench {
     }
   }
 
-  /** Marks the days of the month of the sidebar that have what the calendar shows. */
+  /** Marks the days of the month of the sidebar that have what the calendar shows, or a note. */
   private void markMonth() {
     SessionState marked = state;
     Marks wanted = new Marks(filter, window.closedEntriesProperty().get());
@@ -1352,9 +1497,19 @@ public final class Workbench {
     List<LocalDate> range = month.range();
     monthSlot.submit(
         () ->
-            MarkedDays.between(
-                range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed()),
-        days -> month.setMarked(days, !wanted.filter().isEmpty(), wanted.closed()),
+            new DaysOfMonth(
+                MarkedDays.between(
+                    range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed()),
+                new NoteWriter(marked.preferences(), () -> "none")
+                    .days(
+                        marked.content().index(),
+                        marked.content().roots(),
+                        range.getFirst(),
+                        range.getLast())),
+        days -> {
+          month.setMarked(days.marked(), !wanted.filter().isEmpty(), wanted.closed());
+          month.setNoted(days.noted());
+        },
         failure -> logFailure(Part.MONTH, failure));
   }
 
@@ -1428,14 +1583,18 @@ public final class Workbench {
 
   private void narrow(Filter value) {
     filter = value;
-    go(lastPage);
+    if (place instanceof DayNote) {
+      showPage();
+    } else {
+      go(lastPage);
+    }
   }
 
   private void go(Place wanted) {
     if (!(state.phase() instanceof Ready)) {
       return;
     }
-    if (place instanceof Editing) {
+    if (place instanceof Editing || place instanceof DayNote && notes.isOpen()) {
       leaveNote(() -> go(wanted));
       return;
     }
@@ -1566,6 +1725,12 @@ public final class Workbench {
       outline.outline().list().requestFocus();
     } else if (shown == notes.node()) {
       notes.editor().requestFocus();
+    } else if (shown == dayPage.node()) {
+      if (notes.isOpen()) {
+        notes.editor().requestFocus();
+      } else {
+        dayPage.agenda().list().requestFocus();
+      }
     } else if (shown == diagnostics.node()) {
       diagnostics.panel().requestFocus();
     } else if (shown == calendarPage) {
@@ -1579,6 +1744,14 @@ public final class Workbench {
 
   private void showPage() {
     pageSlot.cancel();
+    if (place instanceof DayNote(LocalDate day)
+        && state.phase() instanceof Ready
+        && !notebook.dailyProperty().get()
+        && !notes.isUnsaved()) {
+      // The preferences want no notes for days any more.
+      notes.close();
+      place = new Day(day);
+    }
     dayNote.show(place instanceof Day(LocalDate day) ? Optional.of(day) : Optional.empty(), state);
     if (keepsNote() && !(state.phase() instanceof Ready)) {
       // The files are read again; the text waits for them.
@@ -1609,8 +1782,11 @@ public final class Workbench {
         searchBox.show(place instanceof Search(String text) ? text : "");
       }
     }
-    boolean hasDays = state.phase() instanceof Ready && !state.content().files().isEmpty();
-    dated.set(hasDays && (place instanceof Calendar || place instanceof Day));
+    boolean isReady = state.phase() instanceof Ready;
+    boolean hasDays = isReady && !state.content().files().isEmpty();
+    dated.set(
+        hasDays && (place instanceof Calendar || place instanceof Day)
+            || isReady && place instanceof DayNote);
     inCalendar.set(hasDays && place instanceof Calendar);
     mark();
   }
@@ -1623,6 +1799,11 @@ public final class Workbench {
         return;
       }
       place = before;
+    }
+    // The first note may be the first file.
+    if (place instanceof DayNote(LocalDate day)) {
+      showDayNote(day);
+      return;
     }
     if (state.content().files().isEmpty()) {
       show("", null, hasNews() ? pages.problems(state, session::retry, null) : pages.noFile(state));
@@ -1672,7 +1853,68 @@ public final class Workbench {
       case Problems _ ->
           show("", null, pages.problems(state, session::retry, () -> go(afterProblems())));
       // Shown above.
-      case Editing _ -> {}
+      case Editing _, DayNote _ -> {}
+    }
+  }
+
+  /** Shows the note of a day with its agenda. Without a note the page says so, and makes none. */
+  private void showDayNote(LocalDate day) {
+    Opened wanted = new Opened(day, state.preferences().notes());
+    if (notes.isOpen() && (notes.isUnsaved() || wanted.equals(opened))) {
+      notes.follow(state);
+    }
+    // One that is not in the files any more is a missing note, unless some of its text is typed.
+    if (!notes.isOpen() || !notes.isUnsaved() && (notes.isGone() || !wanted.equals(opened))) {
+      opened = wanted;
+      openDayNote(day);
+    }
+    calendar.go(calendar.kind(), day);
+    month.goTo(day);
+    if (shown != dayPage.node()) {
+      inDayNote = true;
+    }
+    dayPage.show(day, filter, state);
+    window.shownProperty().set(Optional.of(new WindowState.ShownNote(day, state.today())));
+    show(
+        filtered(new DateWords(messages, state.today()).title(day)),
+        CommandId.SHOW_DAY_NOTE,
+        dayPage.node());
+  }
+
+  private void openDayNote(LocalDate day) {
+    notes.follow(state);
+    switch (notebook.ofDay(day, state).orElseThrow()) {
+      case NotebookActions.OfDay.There there -> {
+        notes.open(there.passage());
+        dayPage.setText(notes.node());
+        notebook.tellOthers(there);
+      }
+      case NotebookActions.OfDay.Missing(Path missing) -> {
+        notes.openMissing(
+            missing,
+            new DateWords(messages, state.today()).full(day),
+            new NoteActions.Future() {
+              @Override
+              public Optional<Passage> in(SessionState now) {
+                return notebook
+                    .ofDay(day, now)
+                    .flatMap(found ->
+                        found instanceof NotebookActions.OfDay.There there
+                            ? Optional.of(there.passage())
+                            : Optional.empty());
+              }
+
+              @Override
+              public void create(Runnable done) {
+                notebook.createDay(day, done);
+              }
+            });
+        dayPage.setText(notes.node());
+      }
+      case NotebookActions.OfDay.Refused(String reason) -> {
+        notes.close();
+        dayPage.setText(new MessagePane(reason, ""));
+      }
     }
   }
 
@@ -1742,7 +1984,7 @@ public final class Workbench {
     }
     listed.set(node == listPage);
     searching.set(node == search.node());
-    editing.set(node == notes.node());
+    editing.set(isInText());
     outlined.set(node == outline.node() && outline.outline().isVisible());
     updateSelected();
   }
@@ -1755,6 +1997,10 @@ public final class Workbench {
         case View(String name) -> keys.add(new SidebarItem.View(name));
         case Day(LocalDate chosen) -> day = chosen;
         case Calendar _ -> day = calendar.date();
+        case DayNote(LocalDate chosen) -> {
+          day = chosen;
+          notes.file().map(SidebarItem.Note::new).ifPresent(keys::add);
+        }
         case File(Path path) -> {
           keys.add(new SidebarItem.Note(path));
           for (boolean writable : new boolean[] {true, false}) {

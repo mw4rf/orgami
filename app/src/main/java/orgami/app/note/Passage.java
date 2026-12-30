@@ -61,6 +61,11 @@ public final class Passage {
     return new Passage(outline, NO_ENTRY, Extent.WHOLE_FILE);
   }
 
+  /** The empty text of a file that is not there, for what is typed before it is. */
+  public static Passage ofNothing(Path file, Preferences preferences) {
+    return wholeFile(FileOutline.of(new SettingsReader(preferences).read(file, SourceText.of(""))));
+  }
+
   public Path path() {
     return file().path();
   }

@@ -26,6 +26,7 @@ import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
 import orgami.app.shell.WindowState.ShownCalendar;
 import orgami.app.shell.WindowState.ShownFile;
+import orgami.app.shell.WindowState.ShownNote;
 import orgami.app.shell.WindowState.ShownView;
 
 class StateFileTest {
@@ -103,6 +104,16 @@ class StateFileTest {
         STATE.captured(),
         STATE.closedEntries(),
         STATE.systemEvents());
+  }
+
+  @Test
+  void theNoteOfADayIsRememberedWithItsDate() {
+    LocalDate seen = LocalDate.of(2024, 2, 29);
+    WindowState state = showing(new ShownNote(LocalDate.of(2024, 3, 8), seen));
+    save(state);
+    assertEquals(state, open(NEVER).read());
+    save(showing(new ShownCalendar(Period.Kind.WEEK, seen, seen)));
+    assertInstanceOf(ShownCalendar.class, open(NEVER).read().shown().orElseThrow());
   }
 
   @ParameterizedTest

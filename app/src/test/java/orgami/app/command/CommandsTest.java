@@ -77,7 +77,9 @@ class CommandsTest {
     assertEquals(CommandId.values().length, commands.all().size());
     for (Command command : commands.all()) {
       assertTrue(command.disabled().get(), command.id().action());
-      if (WITHOUT_SHORTCUT.contains(command.id()) || command.id().isOptional()) {
+      // The one optional command that is a view has the shortcut that follows those of the others.
+      boolean isRare = command.id().isOptional() && command.id() != CommandId.SHOW_DAY_NOTE;
+      if (WITHOUT_SHORTCUT.contains(command.id()) || isRare) {
         assertEquals(Optional.empty(), command.shortcut());
       } else {
         assertTrue(shortcuts.add(command.shortcut().orElseThrow()), command.id().action());

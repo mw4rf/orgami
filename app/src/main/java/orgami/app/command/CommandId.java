@@ -83,6 +83,7 @@ public enum CommandId {
   SHOW_MONTH("Cmd-3"),
   SHOW_YEAR("Cmd-4"),
   SHOW_LIST("Cmd-5"),
+  SHOW_DAY_NOTE("Cmd-6"),
   SHOW_LAST_LIST(""),
   GO_TO_VIEW("Cmd-Shift-G"),
   TOGGLE_CLOSED_ENTRIES(""),
@@ -147,7 +148,7 @@ public enum CommandId {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
-      case LINK_TO_NOTE, NEW_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
+      case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
       default -> false;
     };
   }

@@ -244,11 +244,12 @@ class NoteScenarioTest {
     // The note of the day, in a folder that the user agrees to, then above the list of the day.
     String day = files.today.toString();
     note.run(CommandId.OPEN_DAILY_NOTE);
+    note.press("note-editor.missing.create");
     note.awaitSaid("notes.folder.title", "journal");
     note.press("notes.folder.yes");
     Path daily = files.root().resolve("journal/" + day + ".org");
     HeadlessFx.waitUntil(
-        "note", () -> note.editor().passage().filter(one -> one.path().equals(daily)).isPresent());
+        "note", () -> note.editor().passage().isPresent() && note.text().endsWith(day + "\n"));
     append(first, "#+title: " + day, "⏎⏎Saw a heron.");
     ended(first);
     note.run(CommandId.SAVE);

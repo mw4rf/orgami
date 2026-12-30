@@ -645,6 +645,19 @@ class SystemEventsTest {
     assertEquals(2, fx(() -> list().selectedRows().size()));
   }
 
+  @Test
+  void theAgendaBesideTheNoteOfADayHasThemToo() {
+    open(ON);
+    awaitEvents(3);
+    run(CommandId.SHOW_DAY_NOTE);
+    AgendaListView beside = workbench.dayPage().agenda().list();
+    HeadlessFx.waitUntil(
+        "events",
+        () ->
+            beside.listProperty().get().items().stream().filter(EventRow.class::isInstance).count()
+                == 3);
+  }
+
   private void choose(String view) {
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
     HeadlessFx.click(

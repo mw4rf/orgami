@@ -67,10 +67,25 @@ public record WindowState(
    * @param seen the day on which it was shown
    */
   public record ShownCalendar(Period.Kind kind, LocalDate date, LocalDate seen) implements Shown {
-    /** The user goes on where they were on the same day; on another one they start with today. */
     LocalDate dateOn(LocalDate today) {
-      return seen.equals(today) ? date : today;
+      return WindowState.dateOn(today, date, seen);
     }
+  }
+
+  /**
+   * The page of the note of a day.
+   *
+   * @param seen the day on which it was shown
+   */
+  public record ShownNote(LocalDate date, LocalDate seen) implements Shown {
+    LocalDate dateOn(LocalDate today) {
+      return WindowState.dateOn(today, date, seen);
+    }
+  }
+
+  /** The user goes on where they were on the same day; on another one they start with today. */
+  private static LocalDate dateOn(LocalDate today, LocalDate date, LocalDate seen) {
+    return seen.equals(today) ? date : today;
   }
 
   /**

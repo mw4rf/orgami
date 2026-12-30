@@ -43,7 +43,8 @@ final class WindowHeader extends HBox {
           CommandId.SHOW_WEEK,
           CommandId.SHOW_MONTH,
           CommandId.SHOW_YEAR,
-          CommandId.SHOW_LIST);
+          CommandId.SHOW_LIST,
+          CommandId.SHOW_DAY_NOTE);
 
   private final Commands commands;
   private final Label title = new Label();
@@ -144,6 +145,8 @@ final class WindowHeader extends HBox {
     ToggleButton button = new ToggleButton(messages.text("header.view." + command.id().action()));
     button.setUserData(command.id());
     bind(button, command);
+    button.visibleProperty().bind(command.present());
+    button.managedProperty().bind(command.present());
     // The content decides which button is selected, not the click.
     button.setOnAction(event -> {
       button.setSelected(!button.isSelected());

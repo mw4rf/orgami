@@ -26,6 +26,7 @@ import orgami.app.shell.WindowState.Position;
 import orgami.app.shell.WindowState.Shown;
 import orgami.app.shell.WindowState.ShownCalendar;
 import orgami.app.shell.WindowState.ShownFile;
+import orgami.app.shell.WindowState.ShownNote;
 import orgami.app.shell.WindowState.ShownView;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.StateDocument;
@@ -59,6 +60,10 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
   private static final PreferencePath CALENDAR = PreferencePath.of("last", "calendar");
+
+  /** In the place of the kind of calendar: the page of the note of a day. */
+  private static final String NOTE = "note";
+
   private static final PreferencePath CLOSED = PreferencePath.of("last", "closed_entries");
   private static final PreferencePath EVENTS = PreferencePath.of("last", "system_events");
   private static final PreferencePath DATE = PreferencePath.of("last", "date");
@@ -165,9 +170,11 @@ final class StateFile implements AutoCloseable {
 
   private static Optional<Shown> calendar(StateDocument document) {
     LocalDate seen = date(document, CALENDAR_SEEN).orElse(LocalDate.MIN);
-    return text(document, CALENDAR)
-        .flatMap(Period.Kind::of)
-        .map(kind -> new ShownCalendar(kind, date(document, DATE).orElse(seen), seen));
+    LocalDate date = date(document, DATE).orElse(seen);
+    Optional<String> word = text(document, CALENDAR);
+    return word.filter(NOTE::equals).isPresent()
+        ? Optional.of(new ShownNote(date, seen))
+        : word.flatMap(Period.Kind::of).map(kind -> new ShownCalendar(kind, date, seen));
   }
 
   private static Optional<LocalDate> date(StateDocument document, PreferencePath path) {
@@ -330,10 +337,11 @@ final class StateFile implements AutoCloseable {
       Shown shown = state.shown().get();
       after = set(after, VIEW, shown instanceof ShownView(String name) ? name : "");
       after = set(after, FILE, shown instanceof ShownFile(Path path) ? path.toString() : "");
-      after = set(after, CALENDAR, shown instanceof ShownCalendar last ? last.kind().word() : "");
-      if (shown instanceof ShownCalendar last) {
-        after = set(after, DATE, last.date().toString());
-        after = set(after, CALENDAR_SEEN, last.seen().toString());
+      switch (shown) {
+        case ShownCalendar(Period.Kind kind, LocalDate date, LocalDate seen) ->
+            after = calendar(after, kind.word(), date, seen);
+        case ShownNote(LocalDate date, LocalDate seen) -> after = calendar(after, NOTE, date, seen);
+        case ShownView _, ShownFile _ -> after = set(after, CALENDAR, "");
       }
     }
     if (state.closedEntries() || after.value(CLOSED).isPresent()) {
@@ -346,6 +354,12 @@ final class StateFile implements AutoCloseable {
       after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
     }
     return after;
+  }
+
+  private static StateDocument calendar(
+      StateDocument document, String word, LocalDate date, LocalDate seen) {
+    StateDocument after = set(document, CALENDAR, word);
+    return set(set(after, DATE, date.toString()), CALENDAR_SEEN, seen.toString());
   }
 
   private static StateDocument set(StateDocument document, PreferencePath path, Object value) {

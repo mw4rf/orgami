@@ -14,10 +14,13 @@ final class NoteNotice extends VBox {
   /** A button. */
   record Action(String name, Runnable run) {}
 
+  /** Where the style class of the colour is among those of this node. */
+  private static final int TONE = 1;
+
   private final Label title = new Label();
 
   NoteNotice() {
-    getStyleClass().addAll("banner", "banner-refusal", "note-notice");
+    getStyleClass().setAll("banner", "banner-refusal", "note-notice");
     setAccessibleRole(AccessibleRole.TEXT);
     setMinHeight(USE_PREF_SIZE);
     title.getStyleClass().add("banner-title");
@@ -25,7 +28,15 @@ final class NoteNotice extends VBox {
     hide();
   }
 
+  /** Says something that is no trouble. */
+  void inform(String heading, String text, List<Action> actions) {
+    show(heading, text, actions);
+    getStyleClass().set(TONE, "banner-information");
+  }
+
+  /** Says what keeps the text from being saved. */
   void show(String heading, String text, List<Action> actions) {
+    getStyleClass().set(TONE, "banner-refusal");
     Label words = new Label(text);
     words.getStyleClass().add("banner-text");
     words.setWrapText(true);

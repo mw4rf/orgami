@@ -565,6 +565,9 @@ class AccessibilityTest {
       leave("new note", "sheet", workbench.list().list());
       showCalendar(CommandId.GO_TODAY, ".day-note");
       page("day");
+      run(CommandId.SHOW_DAY_NOTE);
+      HeadlessFx.waitUntil("day page", () -> workbench.dayPage().node().getScene() != null);
+      page("note of the day");
     }
     AccessibilityBaseline.check("notes", audit);
   }

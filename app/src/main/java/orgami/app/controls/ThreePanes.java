@@ -122,7 +122,7 @@ public final class ThreePanes extends Region {
   }
 
   /** The edge of a side pane: dragged, or moved with the arrows when it has the focus. */
-  private static final class Divider extends Region {
+  static final class Divider extends Region {
     private final int direction;
     private final double min;
     private final double max;

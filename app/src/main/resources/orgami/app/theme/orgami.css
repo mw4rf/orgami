@@ -786,15 +786,15 @@
     -fx-font-weight: bold;
 }
 
-.day-dot {
+.day-dot, .day-corner {
     -fx-fill: -og-accent-text;
 }
 
-.month-day:outside > .day-dot {
+.month-day:outside > .day-dot, .month-day:outside > .day-corner {
     -fx-fill: -og-text-faint;
 }
 
-.month-day:today > .day-dot {
+.month-day:today > .day-dot, .month-day:today > .day-corner {
     -fx-fill: -og-text-on-accent;
 }
 

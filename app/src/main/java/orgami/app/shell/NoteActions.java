@@ -63,6 +63,19 @@ final class NoteActions {
     LEAVING
   }
 
+  /** A note that is not in the files, until the user wants it. */
+  interface Future {
+    /** Returns its text once it is there. */
+    Optional<Passage> in(SessionState state);
+
+    /**
+     * Creates it. Whatever goes wrong is told to the user.
+     *
+     * @param done runs once, whether there is a note then or not
+     */
+    void create(Runnable done);
+  }
+
   /** How the file has the passage, as far as it matters to what is typed. */
   private sealed interface Disk {}
 
@@ -79,6 +92,9 @@ final class NoteActions {
 
   /** Not any more, or not with certainty. */
   private record Gone() implements Disk {}
+
+  /** Not yet. */
+  private record Missing(Future note) implements Disk {}
 
   /**
    * A save that waits for the state of the file.
@@ -118,6 +134,15 @@ final class NoteActions {
 
   /** Whether a save is on its way. */
   private boolean saving;
+
+  /** Whether the note that was missing is being created. */
+  private boolean creating;
+
+  /** Whether that was tried without a request of the user: once is enough. */
+  private boolean tried;
+
+  /** Changes with what is open: what was started for another text ends without it. */
+  private int opening;
 
   /** What wants to know whether everything is saved, once this save has ended. */
   private final Deque<Runnable> afterwards = new ArrayDeque<>();
@@ -231,10 +256,52 @@ final class NoteActions {
 
   private void edited() {
     showSteps();
+    if (disk instanceof Missing) {
+      Platform.runLater(this::createTyped);
+    }
     if (!editor.isModified()) {
       // The document is changing now.
       Platform.runLater(this::forgetReason);
     }
+  }
+
+  /** What is typed for a note that is missing creates it, unless nothing is to be written. */
+  private void createTyped() {
+    if (!(disk instanceof Missing) || creating) {
+      return;
+    }
+    // It may be there since, and have waited for the end of a composed text.
+    follow(state);
+    if (disk instanceof Missing && editor.isModified() && mayCreateByItself()) {
+      tried = true;
+      create(() -> {});
+    }
+  }
+
+  private boolean mayCreateByItself() {
+    return !tried && !state.preferences().safety().dryRun();
+  }
+
+  /**
+   * Creates the note that is missing.
+   *
+   * @param done runs when that has ended, whatever became of it
+   */
+  private void create(Runnable done) {
+    if (creating || !(disk instanceof Missing(Future note))) {
+      return;
+    }
+    creating = true;
+    int asked = opening;
+    note.create(() -> {
+      if (asked != opening) {
+        return;
+      }
+      creating = false;
+      follow(state);
+      done.run();
+      goOnWaiting();
+    });
   }
 
   /**
@@ -282,9 +349,14 @@ final class NoteActions {
     return disk instanceof Gone ? Optional.empty() : editor.passage().flatMap(Passage::entry);
   }
 
-  /** The file that the text is of. */
+  /** The file that the text is of; nothing for a note that is missing. */
   Optional<Path> file() {
-    return editor.passage().map(Passage::path);
+    return disk instanceof Missing ? Optional.empty() : editor.passage().map(Passage::path);
+  }
+
+  /** Whether the text is not in the file any more, or not with certainty. */
+  boolean isGone() {
+    return disk instanceof Gone;
   }
 
   /** Whether something is typed that the file does not have. */
@@ -294,15 +366,44 @@ final class NoteActions {
 
   /** Opens a passage in place of the one that is open, which must have been left. */
   void open(Passage passage) {
-    disk = new Known();
+    startWith(new Known());
+    editor.open(passage, state);
+  }
+
+  /**
+   * Opens a note that is not in the files, in the same way. Nothing is written as long as the user
+   * types nothing and does not ask for it.
+   *
+   * @param file where it will be
+   */
+  void openMissing(Path file, String name, Future note) {
+    startWith(new Missing(note));
+    editor.openMissing(
+        Passage.ofNothing(file, state.preferences()),
+        name,
+        () -> create(editor::requestFocus),
+        state);
+  }
+
+  /** Has nothing open any more. What was open must have been left. */
+  void close() {
+    forget();
+  }
+
+  private void startWith(Disk start) {
+    disk = start;
     submitted = Optional.empty();
     refused = Optional.empty();
     reason = "";
-    editor.open(passage, state);
+    creating = false;
+    tried = false;
+    opening++;
   }
 
   private void forget() {
     disk = new Known();
+    creating = false;
+    opening++;
     waitsForSync = false;
     submitted = Optional.empty();
     editor.forget();
@@ -315,6 +416,16 @@ final class NoteActions {
     state = now;
     editor.follow(now);
     if (saving || !isOpen() || !(now.phase() instanceof Ready)) {
+      return;
+    }
+    if (disk instanceof Missing(Future note)) {
+      if (!editor.isComposing()) {
+        note.in(now)
+            .ifPresent(there -> {
+              disk = new Known();
+              editor.created(there, now);
+            });
+      }
       return;
     }
     Passage open = editor.passage().orElseThrow();
@@ -377,6 +488,20 @@ final class NoteActions {
     if (!editor.isModified()) {
       return;
     }
+    if (disk instanceof Missing) {
+      Runnable then =
+          () -> {
+            if (disk instanceof Known) {
+              save();
+            }
+          };
+      if (isBusy()) {
+        afterwards.add(then);
+      } else {
+        create(then);
+      }
+      return;
+    }
     if (!(disk instanceof Known)) {
       editor.focusNotice();
       return;
@@ -424,9 +549,9 @@ final class NoteActions {
     }
   }
 
-  /** Whether a save is on its way, or waits for the state of the file. */
+  /** Whether a save is on its way, or waits for the state of the file, or the note for its file. */
   boolean isBusy() {
-    return saving || retry.isPresent();
+    return saving || creating || retry.isPresent();
   }
 
   private boolean maySaveByItself() {
@@ -678,6 +803,9 @@ final class NoteActions {
       then.run();
     } else if (isBusy()) {
       afterwards.add(this::goOn);
+    } else if (disk instanceof Missing && mayCreateByItself()) {
+      tried = true;
+      create(this::goOn);
     } else if (maySaveByItself()) {
       String text = editor.text();
       save(
@@ -699,10 +827,12 @@ final class NoteActions {
         switch (disk) {
           case Changed _ -> messages.text("note-editor.leave.changed");
           case Gone _ -> messages.text("note-editor.leave.gone");
-          case Known _ when state.preferences().safety().dryRun() ->
+          case Missing _ when !state.preferences().safety().dryRun() ->
+              messages.text("note-editor.leave.missing");
+          case Known _, Missing _ when state.preferences().safety().dryRun() ->
               messages.text("note-editor.leave.dry-run");
-          case Known _ when !reason.isEmpty() -> reason;
-          case Known _ -> messages.text("note-editor.leave.unsaved");
+          case Known _, Missing _ when !reason.isEmpty() -> reason;
+          case Known _, Missing _ -> messages.text("note-editor.leave.unsaved");
         };
     actions.<Boolean>open(
         discard -> {
@@ -711,7 +841,7 @@ final class NoteActions {
           if (discard) {
             forget();
             then.run();
-          } else if (disk instanceof Known) {
+          } else if (disk instanceof Known || disk instanceof Missing) {
             editor.goToRefusal();
           } else {
             editor.focusNotice();

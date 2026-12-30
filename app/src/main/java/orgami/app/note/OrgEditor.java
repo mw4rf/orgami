@@ -102,6 +102,10 @@ public final class OrgEditor {
   private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
   private final BooleanProperty writable = new SimpleBooleanProperty(this, "writable");
   private Passage passage;
+
+  /** The name of a note that is not in the files yet, or null if what is open is there. */
+  private String missing;
+
   private Preferences preferences = Preferences.DEFAULTS;
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
@@ -243,21 +247,80 @@ public final class OrgEditor {
 
   /** Shows a passage from its first line, with nothing to undo. */
   public void open(Passage opened, SessionState state) {
+    open(opened, opened.newLine(), null, state);
+  }
+
+  /**
+   * Shows the empty text of a note that is not in the files yet, and says so. It can be typed in at
+   * once; {@link #created} gives it its place in the files.
+   *
+   * @param nothing an empty passage of the file that the note goes to
+   * @param name of the note
+   * @param create what the user asks for with the button
+   */
+  public void openMissing(Passage nothing, String name, Runnable create, SessionState state) {
+    // The file may be there with the notes of other days.
+    String newLine =
+        state.content().outline(nothing.path()).map(Passage::wholeFile).orElse(nothing).newLine();
+    open(nothing, newLine, name, state);
+    notice.inform(
+        messages.text("note-editor.missing.title"),
+        messages.text("note-editor.missing.text"),
+        List.of(new NoteNotice.Action(messages.text("note-editor.missing.create"), create)));
+  }
+
+  private void open(Passage opened, String newLine, String nameOfMissing, SessionState state) {
     clearNotice();
     passage = opened;
+    missing = nameOfMissing;
     opening++;
     follow(state);
     mode.setSettings(this::settings);
-    control.load(opened.text(), opened.newLine());
+    control.load(opened.text(), newLine);
     layer.reset();
     mode.foldAtStart(opened.file().settings().folded());
     compare();
+  }
+
+  /**
+   * Takes the place that a missing note has got in the files. What was typed meanwhile goes below
+   * what the note has already. It is not saved, and there is nothing to undo: without its first
+   * lines the note would not be the one of its template.
+   */
+  public void created(Passage now, SessionState state) {
+    if (!isModified()) {
+      open(now, state);
+      moveTo(now.text().length());
+      return;
+    }
+    String typed = text();
+    Selection before = control.selection();
+    clearNotice();
+    passage = now;
+    missing = null;
+    // The answer to a question that is still open would be for another text.
+    opening++;
+    follow(state);
+    mode.setSettings(this::settings);
+    String above = now.text();
+    if (!above.isEmpty() && !above.endsWith("\n")) {
+      above += now.newLine();
+    }
+    int lines = (int) above.chars().filter(c -> c == '\n').count();
+    control.load(above + typed, now.newLine());
+    control.select(below(before.anchor(), lines), below(before.caret(), lines));
+    compare();
+  }
+
+  private static TextPoint below(TextPoint point, int lines) {
+    return new TextPoint(point.line() + lines, point.column());
   }
 
   /** Forgets the passage. */
   public void forget() {
     clearNotice();
     passage = null;
+    missing = null;
     opening++;
     control.load("");
     layer.reset();
@@ -275,7 +338,8 @@ public final class OrgEditor {
       return;
     }
     FileSnapshot file = state.content().files().get(passage.path());
-    boolean mayWrite = file != null && file.readOnlyReasons().isEmpty();
+    // The file of a missing note may be there with other ones.
+    boolean mayWrite = file == null ? missing != null : file.readOnlyReasons().isEmpty();
     writable.set(mayWrite);
     control.editableProperty().set(mayWrite);
     readOnly.setText(
@@ -293,21 +357,25 @@ public final class OrgEditor {
     String fileTitle = OutlinePage.title(state, passage.path());
     String name = passage.path().getFileName().toString();
     title.setText(
-        switch (passage.extent()) {
-          case SECTION, SUBTREE -> {
-            String own = passage.entry().orElseThrow().title();
-            yield own.isBlank() ? messages.text("note-editor.untitled") : own;
-          }
-          case BEFORE_FIRST_HEADLINE, WHOLE_FILE -> fileTitle;
-        });
+        missing != null
+            ? missing
+            : switch (passage.extent()) {
+              case SECTION, SUBTREE -> {
+                String own = passage.entry().orElseThrow().title();
+                yield own.isBlank() ? messages.text("note-editor.untitled") : own;
+              }
+              case BEFORE_FIRST_HEADLINE, WHOLE_FILE -> fileTitle;
+            });
     String extent =
         messages.text(
-            switch (passage.extent()) {
-              case SECTION -> "note-editor.extent.section";
-              case SUBTREE -> "note-editor.extent.subtree";
-              case BEFORE_FIRST_HEADLINE -> "note-editor.extent.start";
-              case WHOLE_FILE -> "note-editor.extent.file";
-            });
+            missing != null
+                ? "note-editor.extent.missing"
+                : switch (passage.extent()) {
+                  case SECTION -> "note-editor.extent.section";
+                  case SUBTREE -> "note-editor.extent.subtree";
+                  case BEFORE_FIRST_HEADLINE -> "note-editor.extent.start";
+                  case WHOLE_FILE -> "note-editor.extent.file";
+                });
     place.setText(name + " · " + extent);
     control.setAccessibleHelp(
         messages.text("note-editor.name", title.getText(), name)
@@ -739,7 +807,8 @@ public final class OrgEditor {
     return !hasChoice && isReady();
   }
 
-  private boolean isComposing() {
+  /** Whether an input method composes a text, which must not be interrupted. */
+  public boolean isComposing() {
     return control.isComposing();
   }
 

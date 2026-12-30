@@ -34,6 +34,7 @@ import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
+import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.NewIdentifiers;
 import orgami.engine.index.PlainText;
@@ -65,6 +66,25 @@ final class NotebookActions {
     void open(Path file);
 
     void open(EntryInfo entry);
+
+    /** Shows the page of a day, which creates nothing by itself. */
+    void openPage(LocalDate day);
+  }
+
+  /** What there is of the note of a day. */
+  sealed interface OfDay {
+    /**
+     * @param others files that are the note of the same day by another name
+     */
+    record There(Passage passage, List<Path> others) implements OfDay {}
+
+    /**
+     * @param file where it would be
+     */
+    record Missing(Path file) implements OfDay {}
+
+    /** It cannot be shown, nor made. */
+    record Refused(String reason) implements OfDay {}
   }
 
   private final MainWindow window;
@@ -123,7 +143,7 @@ final class NotebookActions {
     commands.presentWhile(CommandId.OPEN_DAILY_NOTE, daily);
     commands.on(
         CommandId.OPEN_DAILY_NOTE,
-        () -> openDay(state().today()),
+        () -> opener.openPage(state().today()),
         actions.available().and(ready),
         reason);
     commands.presentWhile(CommandId.ADD_TO_DAILY_NOTE, daily);
@@ -167,14 +187,13 @@ final class NotebookActions {
 
   /** Looks for something in the background; only the last question has an answer. */
   private <T> void plan(Callable<T> work, Consumer<T> then) {
-    planning.submit(
-        work,
-        then,
-        // The message of an exception may hold a text of a file.
-        failure -> {
-          LOG.error("A note could not be planned: {0}", LogValue.type(failure));
-          refuse(messages.text("notes.failed"));
-        });
+    planning.submit(work, then, this::tellNotPlanned);
+  }
+
+  /** The message of an exception may hold a text of a file. */
+  private void tellNotPlanned(Throwable failure) {
+    LOG.error("A note could not be planned: {0}", LogValue.type(failure));
+    refuse(messages.text("notes.failed"));
   }
 
   private void refuse(String text) {
@@ -436,7 +455,76 @@ final class NotebookActions {
         .map(note -> new Found(note, writer.others(content.index(), content.roots(), day)));
   }
 
-  /** The same for the note of the week, the month or the year that a day is in. */
+  /** Whether the preferences want notes for days, and there is a place for them. */
+  BooleanProperty dailyProperty() {
+    return daily;
+  }
+
+  /**
+   * Says what there is of the note of a day, in a state of the files, and changes nothing.
+   *
+   * @return nothing if the preferences want no notes for days
+   */
+  Optional<OfDay> ofDay(LocalDate day, SessionState state) {
+    WorkspaceContent content = state.content();
+    if (content.roots().isEmpty()) {
+      return Optional.empty();
+    }
+    // Nothing is made of this plan, so its identifier is never seen.
+    return daily(new NoteWriter(state.preferences(), () -> "none"), content, day)
+        .map(found ->
+            switch (found.note()) {
+              case DailyNote.InFile(Path file) ->
+                  content
+                      .outline(file)
+                      .<OfDay>map(
+                          outline -> new OfDay.There(Passage.wholeFile(outline), found.others()))
+                      .orElseGet(() -> new OfDay.Refused(messages.text("notes.not-read")));
+              case DailyNote.AtHeading(EntryInfo entry) ->
+                  new OfDay.There(Passage.subtree(new SelectedEntry(entry)), found.others());
+              case DailyNote.Missing(Path file, _, _) -> new OfDay.Missing(file);
+              case DailyNote.Refused(var reason) ->
+                  new OfDay.Refused(messages.text("notes.refused", reason(reason)));
+            });
+  }
+
+  /** Says that a day has other files than the one that is shown, if it has. */
+  void tellOthers(OfDay.There shown) {
+    tellOthers(shown.passage().path(), shown.others(), state().content());
+  }
+
+  /**
+   * Creates the note of a day and opens nothing.
+   *
+   * @param done runs once, whether there is a note then or not; the user knows why there is none
+   */
+  void createDay(LocalDate day, Runnable done) {
+    SessionState now = state();
+    // Of its own: another question must not take its answer away.
+    background
+        .slot()
+        .submit(
+            () -> daily(writer(now), now.content(), day),
+            found -> {
+              switch (found.map(Found::note).orElse(null)) {
+                case DailyNote.Missing(Path file, Operation operation, boolean newFile) ->
+                    write(file, operation, newFile, day, done, done);
+                case DailyNote.Refused(var reason) -> {
+                  refuse(messages.text("notes.refused", reason(reason)));
+                  done.run();
+                }
+                case DailyNote.InFile _, DailyNote.AtHeading _ -> done.run();
+                // The preferences have changed meanwhile.
+                case null -> done.run();
+              }
+            },
+            failure -> {
+              tellNotPlanned(failure);
+              done.run();
+            });
+  }
+
+  /** Opens the note of the week, the month or the year of a day, and creates it as for a day. */
   void openPeriod(NotePeriod period, LocalDate day) {
     openPeriod(period, day, true);
   }

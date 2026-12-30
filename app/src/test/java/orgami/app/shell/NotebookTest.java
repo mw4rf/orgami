@@ -358,11 +358,12 @@ class NotebookTest {
   void theNoteOfTodayIsMadeOnceThenOpened() {
     open("* One\n", "");
     note.run(CommandId.OPEN_DAILY_NOTE);
+    note.press("note-editor.missing.create");
     awaitQuestion("journal");
     note.press("notes.folder.yes");
     Path file = path("journal/" + today() + ".org");
-    awaitEdited(file);
     String expected = ID + "#+title: " + today() + "\n";
+    HeadlessFx.waitUntil("note", () -> note.text().equals(expected));
     assertEquals(expected, files.read(file));
 
     note.press("note-editor.close");
@@ -376,6 +377,8 @@ class NotebookTest {
     files.write("journal.org", "* 2020\n");
     open("* One\n", "[notes.daily]\nmode = \"datetree\"\n");
     note.run(CommandId.OPEN_DAILY_NOTE);
+    assertEquals("* 2020\n", files.read(path("journal.org")));
+    note.press("note-editor.missing.create");
     HeadlessFx.waitUntil(
         "day",
         () ->
@@ -712,10 +715,12 @@ class NotebookTest {
     files.write("notes/2.org", "#+title: Éclairs\n");
     open("* One\n", "", language);
     note.run(CommandId.OPEN_DAILY_NOTE);
+    note.press("note-editor.missing.create");
     awaitQuestion("journal");
     HeadlessFx.awaitLayout(note.scene);
     Snapshots.save("notes-folder-" + name, note.scene);
     note.press("notes.folder.no");
+    note.press("note-editor.close");
     note.run(CommandId.GO_TODAY);
     note.awaitSaid("notes.day.none");
     note.run(CommandId.NEW_NOTE);
@@ -731,7 +736,8 @@ class NotebookTest {
   void nothingOpensForADayThatThePreferencesRefuse() {
     open("* One\n", "[notes.daily]\ntemplate = [\"* {yyyy}\"]\n");
     note.run(CommandId.OPEN_DAILY_NOTE);
-    HeadlessFx.waitUntil("refusal", () -> !note.banners().isEmpty());
+    HeadlessFx.waitUntil("page", () -> note.isEnabled(CommandId.GO_BACK));
+    assertTrue(note.says(note.messages.text("notes.refused", "").strip()));
     assertEquals(Optional.empty(), NoteWindow.fx(() -> note.editor().passage()));
   }
 }
