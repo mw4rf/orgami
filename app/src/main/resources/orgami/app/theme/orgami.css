@@ -28,6 +28,7 @@
     -og-control-pressed: #e4e4e9;
     -og-chip: #eeeef2;
     -og-block: #1f202409; /* over the surface: the selection is behind the text */
+    -og-veil: #1f202426; /* over what is behind a drawer */
 
     /* Text and lines */
     -og-text: #1f2024;
@@ -98,6 +99,7 @@
         -og-control-pressed: #45454e;
         -og-chip: #323238;
         -og-block: #ececf00f;
+        -og-veil: #00000066;
 
         -og-text: #ececf0;
         -og-text-secondary: #b1b2bb;
@@ -173,6 +175,11 @@
 
 .inspector-pane {
     -fx-background-color: -og-inspector;
+}
+
+/* The sidebar and the inspector as drawers are the same panes, over this. */
+.drawer-veil {
+    -fx-background-color: -og-veil;
 }
 
 .pane-divider {
@@ -298,6 +305,12 @@
 
 .icon-button:hover, .quiet-button:hover {
     -fx-background-color: -og-control-pressed;
+}
+
+/* What it opens is open. */
+.icon-button:selected {
+    -fx-background-color: -og-control-pressed;
+    -og-icon: -og-text;
 }
 
 .icon-button:armed, .quiet-button:armed {
@@ -721,6 +734,11 @@
     -fx-text-fill: -og-notice;
     -fx-background-color: -og-line, -og-window;
     -fx-background-insets: 0, 0 0 1px 0;
+}
+
+/* A page in the middle of a wide pane has no edge of its own: a band would draw one. */
+.content-pane:column .file-banner {
+    -fx-background-color: -og-line, -og-surface;
 }
 
 .title-line {

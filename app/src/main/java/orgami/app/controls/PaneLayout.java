@@ -16,6 +16,9 @@ public record PaneLayout(
   /** With one side pane at its smallest, it still fits in the narrowest window. */
   static final double CONTENT_MIN = 400;
 
+  /** What a drawer leaves in sight of the content, to show that it is over it. */
+  static final double DRAWER_REST = 48;
+
   public PaneLayout {
     sidebarWidth = Math.clamp(sidebarWidth, SIDEBAR_MIN, SIDEBAR_MAX);
     inspectorWidth = Math.clamp(inspectorWidth, INSPECTOR_MIN, INSPECTOR_MAX);
@@ -49,6 +52,20 @@ public record PaneLayout(
       sidebar = 0;
     }
     return new Widths(sidebar, total - sidebar - inspector, inspector);
+  }
+
+  /** The width of the sidebar as a drawer, over the content. */
+  double sidebarDrawer(double total) {
+    return drawer(sidebarWidth, total);
+  }
+
+  /** The width of the inspector as a drawer, over the content. */
+  double inspectorDrawer(double total) {
+    return drawer(inspectorWidth, total);
+  }
+
+  private static double drawer(double width, double total) {
+    return Math.max(0, Math.min(width, total - DRAWER_REST));
   }
 
   /** Hides the sidebar if a window shows it, else shows it, instead of the inspector if need be. */
