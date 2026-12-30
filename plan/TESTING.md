@@ -81,6 +81,9 @@ Purpose: establish what Emacs writes, instead of guessing.
   `<name>.links` says where `org-open-at-point` goes from each link, and `demo.links` holds
   no text of the file. The harness opens no link of another type, starts no program,
   declines to create a heading and fails if a link changes a file.
+- Attachments family (M10-T15): `oracle/cases/attachments/` holds workspaces; the dumps
+  say which folder `org-attach-dir` gives for each entry and which links
+  `org-display-inline-images` shows, by line.
 - Tasks family (M10-T18, M10-T19): `oracle/cases/tasks/` holds synthetic sources; the
   dumps say, by line, which entries `org-agenda-list-stuck-projects` lists and which
   entries Emacs refuses to finish, dims or hides under each setting.

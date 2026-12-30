@@ -450,6 +450,36 @@ also_named = []
   that orgami still cuts it at 100 bytes and calls it `note` when nothing remains.
 - The recipes for org-roam dailies, org-journal and org-roam notes are in `docs/emacs.md`.
 
+As built (M10-T15):
+
+```toml
+[attach]
+directory = "data"                  # org-attach-id-dir, relative to the folder of the file
+open_extensions = []                # more attached files that the system may open (SAFETY §10)
+
+[editor]
+inline_images = "file"              # "file" (as #+STARTUP: says, hidden otherwise) | "always" | "never"
+```
+
+As built (M10-T03, M10-T05):
+
+```toml
+[notes.daily]
+tasks = "off"                       # "off" | "schedule" | "show": the tasks written in the note of a day
+
+[[notes.kind]]                      # none by default
+name = "Meeting"
+directory = "meetings"              # below the notes folder
+file_name = "{yyyy}{MM}{dd}-{slug}.org"   # optional: notes.file_name otherwise
+template = ["#+title: {title}", "", "* Present", "", "* Decisions"]   # optional: notes.new_note_template otherwise
+```
+
+`tasks = "schedule"` gives a task made in the note of a day (Add to Today's Note, Capture
+Here, the cycle of states in the editor) a `SCHEDULED` date of that day, written as
+`org-schedule` writes it; `"show"` writes nothing and lists the open tasks of the note
+that have no planning date on that day. A kind of note is a folder, a pattern for the
+name and a template; New Note… and Link to a Note… offer them.
+
 ## 11. Reminders, synchronisation, export, safety, interface
 
 ```toml

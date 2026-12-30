@@ -145,6 +145,10 @@ The menu of a line opens with the pointer or with the key of the menu.
   "Open" or "Create", then links to the notes of its week, month and year. Adding asks for
   one line; a refusal brings the sheet back with its text.
 
+- As built (M10-T03, M10-T05): with `notes.daily.tasks = "show"`, a task written in the
+  note of a day is on that day in the lists and the calendars with the sign of a page,
+  and a screen reader hears that it comes from the note; it cannot be moved. New Note…
+  and Link to a Note… have a choice of the kind when `[[notes.kind]]` declares one.
 - As built (M10-T04): Show Entries Beside the Calendar shows a column with a list
   beside the calendar of a day, three days, a week or a month; the year and the list
   have none. Its rows are dragged onto the calendar to schedule them, and Schedule

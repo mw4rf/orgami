@@ -459,6 +459,20 @@ Second wave:
 - Native code (`java.lang.foreign`) and AWT are named in `orgami.app.platform` only
   (TESTING.md §7, A8 and A9), and no agent runs them.
 
+**Files handed to the system (M10-T15, lead's decision).** Following an `attachment:` link
+may hand a file to another program, which orgami does not control. The rule is a list of
+what is allowed, never of what is forbidden: built in are pdf, plain text (txt, md, csv,
+tsv, log, rtf), pictures (png, jpg, jpeg, gif, bmp, tif, tiff, webp, heic), documents
+without macros (odt, ods, odp, docx, xlsx, pptx, epub), sound and film (mp3, m4a, wav,
+flac, ogg, mp4, m4v, mov, mkv, webm), ics, vcf and eml. `attach.open_extensions` adds
+extensions by the user's own choice; an extension of a program (a second, fixed list) is
+an error of the preferences there and is never opened. The file must be a regular file
+whose real path, links resolved, is inside the workspace, and the real path is what is
+opened; the last extension counts; a name that ends in a dot or a blank, has no plain
+extension or holds a bidirectional control character is refused. `LinkOpener.checked`
+applies the rule again itself, so a caller cannot skip it. A refusal says why in the
+place of the link; nothing about the file is logged. No test starts another program.
+
 ## 11. Proof obligations (tests that guard the invariants)
 
 | Invariant | Guard (see TESTING.md) |
