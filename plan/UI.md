@@ -102,8 +102,13 @@ selected. The list of a day has the note of that day above it, unless `notes.dai
   grouping, the order and the filters in use. The palette finds actions by the start of the
   title or of its words, a part, or letters in order, without regard to case or accents; an
   action that is not available is shown with its reason. As built at M5-T10 the palette lists
-  actions only; since W2 it also lists the views, with their key; files and entries by name
-  are a later task.
+  actions only; since W2 it also lists, after the actions and in this order, the views with
+  their key, the files by name and `#+title:`, and the entries by title from two letters on:
+  at most 20 files and 20 entries, with the number of the others, looked for in the index in
+  the background. Entries are left out by the rule of the search; archive files are too.
+  Enter takes the first line that matches by more than letters in order, whatever its kind
+  (provisional, lead); a file opens its outline, an entry is selected in it where it now is,
+  or the window says that it is gone.
 - As built (M7-T01), a property column shows its value by type: a web address without its
   scheme, numbers aligned. Its width follows its content, from 3 to 14 em; the tooltip and
   the accessible text have the full value. A value that does not match its type is shown
@@ -720,7 +725,7 @@ Closing the main window quits orgami. While it runs:
   rescheduling moves it, editing the body does not. Due times are local; on a day of clock
   change, a time that does not exist is taken later and one that exists twice is taken the
   first time.
-  As built (M7-T08b): until notifications exist, and beside them afterwards, a reminder
+  As built (M7-T08b): beside the notifications, a reminder
   shows in the window: one banner for all, which does not take the focus, and their number
   in the status bar until each is dismissed. The banner of the reminders never takes the
   place of another one, and is the first to go when three others need the room; it does not
@@ -764,5 +769,19 @@ otherwise). A desktop without a tray has no item and no message; the hint of the
 says that this can be. The global shortcut exists on macOS with Apple Silicon only:
 elsewhere its field is disabled with a hint, a value in the file is kept and gives a note,
 and "New Entry…" is in the menu of the tray. AWT is not loaded while the preference is off,
-in a dry run, without a screen, or in the smoke check and the training. Notifications of
-the system are not built.
+in a dry run, without a screen, or in the smoke check and the training.
+
+Notifications (W2): with `ui.notifications`, each reminder is also a notification of the
+system, once, beside the banner and the list. The title is that of the entry, the text its
+date, and for a missed one when it was due. More than three at once are one notification,
+which opens the list. A click brings the window forward and goes to the entry; it does not
+dismiss. A dismissed reminder takes its notification away where the system can; all go when
+orgami quits. What was due before they were turned on or allowed is in the window only. On
+macOS with Apple Silicon they need the packaged application and the user's permission, asked
+when the preference is turned on or from a notice, never at a start. On Windows and Linux
+they are shown at the icon in the tray, so not without it; the first click on the icon
+within a minute counts as one on the message. macOS on Intel has none. They have a trial
+record as the menu-bar item does. A refusal, a missing icon or an unpackaged start is said
+in the preferences only; not asked yet, a failure and an ended trial also give a notice.
+Nothing is called without a rule or in a dry run. No notification has been shown by an
+agent: the first one is the owner's.

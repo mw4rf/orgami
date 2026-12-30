@@ -241,6 +241,7 @@ Where orgami does not follow Emacs (`LinksDumpTest.DEVIATIONS` lists them link b
 |---|---|---|
 | A heading that does not exist (`asks: create`) | Proposes to create it | Reports the link unresolved, creates nothing |
 | `links/ids`: an identifier that two entries have | Takes the first entry of the file it read first; in a session this depends on the agenda files and on what is open | `DUPLICATE_ID` |
+| `links/ids`: identifiers that differ only by letter case | Within one file takes the first entry; between files each link opens its own entry | Within one file `DUPLICATE_ID`, every `:ID:` line of a drawer counting by itself, and the list of problems reports them by the same rule (`WorkspaceIndex.linkedBy`); between files as Emacs |
 | `links/files`: a file that does not exist | Visits an empty buffer for an `.org` file; an error for a PDF | `NOT_A_WORKSPACE_FILE` with the path, creates nothing |
 | `links/files`, `links/demo`: a directory, a file left out of the workspace, a path outside the roots | Opens it, or an empty buffer | `NOT_A_WORKSPACE_FILE` or `OUTSIDE_WORKSPACE` with the path; nothing is read |
 | `links/files`: `file+sys:` | Gives the file to the system, forgets the search | Resolves it like `file:` |

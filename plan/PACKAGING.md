@@ -162,11 +162,15 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 - Entitlements: none beyond what the JVM needs. The application is not sandboxed in v1; it
   reads and writes the directories the user configures.
 - System integration through JavaFX: system menu bar, appearance, file dialogs.
-- From M0-T08: once the FSEvents binding exists (DEC-024, M3-T12), `orgami.app` joins
-  `javafx.graphics` in `--enable-native-access`. The binding needs `java.base` only. Start
-  it after the first frame, off the UI thread: it took 64 to 85 ms in a fresh JVM. Not yet
-  checked: the binding in the packaged application, with the AOT cache, under the hardened
-  runtime, and across sleep and wake.
+- The FSEvents binding (DEC-024, built in W2) needs `java.base` only; `orgami.app` is in
+  `--enable-native-access` already. It starts once the window is there, on a thread of its
+  own. Not yet checked: the binding in the packaged application, with the AOT cache, under the
+  hardened runtime, and across sleep and wake.
+- Notifications (W2): `UNUserNotificationCenter` needs the `.app` bundle and its identifier;
+  no usage key in Info.plist, no entitlement, no JDK module. Open: whether macOS grants the
+  permission to an ad hoc signed application. Windows and Linux use
+  `java.awt.TrayIcon.displayMessage`, so no application user model identifier and no D-Bus
+  binding.
 - From M0-T12 (provisional, DEC-033): the presence binding adds no JDK module to the runtime
   image; its module joins `--enable-native-access`. Notifications exist only inside the
   `.app`. Loading the frameworks before `Platform.startup` took 69 to 86 ms in single
@@ -216,8 +220,19 @@ each system has to confirm, and its estimates are those of M9-T10.
   (`tar.gz`, `zip`). `./og package link` stops before the start. The workflow does it on
   both systems with the input `image` and keeps the archives for 7 days. JavaFX's copy of
   the Microsoft C runtime is left out, because the JDK brings its own and `jlink` refuses
-  duplicates. To do: installers (`.deb`/`.rpm`, `.msi`/`.exe`) with a menu entry, an icon
-  for each system, signature on Windows, AOT cache off macOS, images for ARM.
+  duplicates. Installers: `:app:packageInstaller` makes a `.deb` and an `.rpm` on Linux and a per-user
+  `.msi` on Windows from the linked image, with an entry in the menu and no file association.
+  Each is taken apart without being installed, checked like the image and started headless
+  before it is kept; the workflow does it with the input `image` and keeps them for 7 days
+  (green on both systems on 2026-12-30). On macOS the task refuses. The runner has the tools
+  (`dpkg-deb`, `fakeroot`, `rpmbuild`; WiX 3.14.1, where `jpackage` 25 takes 3.0 or later).
+  The `.deb` names the packages of the system it was made on. `orgami.windowsUpgradeCode` must
+  never change. For a finished image `jpackage` 25 ignores `--icon`: the icon goes by
+  `--resource-dir`. It is the drawing of the tray, as `.png` and `.ico` (`:app:iconFiles`),
+  until there is artwork. On Linux the legal notices are in `lib/legal`, because `jpackage`
+  takes only `bin` and `lib` of a finished image. To do: a real installation, upgrade and
+  removal on a desktop of each system; signatures; a maintainer address and a licence in the
+  packages (DEC-022); AOT cache off macOS; images for ARM.
 - Store: permissions, flushing, file identity, locks and paths are built behind
   `FileOps.posix()` and tested on a simulated file system (SAFETY.md §1); to confirm on
   NTFS and exFAT. Atomic replace: refusal, no retry; to confirm with Emacs, an indexer, an
@@ -246,8 +261,8 @@ Platform services (`app.platform` and the bindings):
 | `SystemMenu` | A menu bar inside the window; `Ctrl` in place of `Cmd` in the default shortcuts and in what the shortcut pane shows; the places of Preferences, About and Quit that each system expects; mnemonics on Windows. | 2 |
 | Shortcuts | A table of defaults per system. `Ctrl-Alt` combinations collide with `AltGr` on many keyboards; the Emacs key map of the editor (DEC-032) wants `Ctrl` for itself, which collides with the system's `Ctrl` shortcuts: a decision for the owner. | 2 |
 | `FolderChooser`, `SystemLocale` | The JavaFX dialogs are native on both; check the portal dialog under Flatpak-like confinement. First day of the week and 12/24 hours from the system. | 1 |
-| File watching | The FSEvents binding (DEC-024) is macOS only. Linux: inotify through `WatchService`, one watch per directory, the limit `max_user_watches`, no events on network and some FUSE volumes. Windows: `WatchService` with the file-tree modifier. Both: the periodic rescan that already exists stays the safety net; events lost on overflow must lead to a rescan. | 3 |
-| Presence (DEC-033) | Notifications: the `org.freedesktop.Notifications` D-Bus service on Linux; toast notifications on Windows, which need an application user model identifier and a Start-menu shortcut (**Verify**). Menu-bar item: a tray icon on Windows; on Linux the status-notifier protocol, absent from a default GNOME: probably dropped there with a DEC entry. Global shortcut: `RegisterHotKey` on Windows; under Wayland only through the desktop portal (**Verify**). Each needs a native binding with the Foreign Function API, as on macOS. | 6 to 8 |
+| File watching | Built (W2). Linux: inotify through `WatchService` (`JavaFolderWatch`), one watch per folder; at the limit `max_user_watches` the root is left to polling and the log says so; no events on network and some FUSE volumes. Windows: polling every 2 seconds alone, by decision (DEC-024). The scan stays the safety net everywhere, and an overflow leads to one. To try: a large tree on Linux. | 0.5 |
+| Presence (DEC-033) | Notifications: the `org.freedesktop.Notifications` D-Bus service on Linux; toast notifications on Windows, which need an application user model identifier and a Start-menu shortcut (**Verify**). Menu-bar item: a tray icon on Windows; on Linux the status-notifier protocol, absent from a default GNOME: probably dropped there with a DEC entry. Global shortcut: `RegisterHotKey` on Windows; under Wayland only through the desktop portal (**Verify**). Each needs a native binding with the Foreign Function API, as on macOS. Built (W2): notifications on Windows and Linux through `java.awt.TrayIcon.displayMessage`, at the icon of the tray, so without a D-Bus binding, an application user model identifier or a native call; no global shortcut there. | 6 to 8 |
 | Appearance | Light and dark and the accent colour from `Platform.Preferences` (**Verify** on GTK); window decorations; fractional scaling on Windows (125 %, 150 %) and its effect on hairlines, icons and the calendar grid; every snapshot so far was taken with macOS metrics. | 3 |
 | Fonts | The interface uses the system font; the editor needs a monospaced one. Fallback for emoji and CJK differs per system; text measured in tests (truncation, column widths, snapshots) depends on it: pin the test fonts or keep one snapshot set per system. | 2 |
 | Input methods | IBus and Fcitx under X11 and Wayland, the Windows IME, dead keys: the manual checklist of M8-T01b again, on each system. | 2 |
@@ -265,7 +280,7 @@ exFAT):
 | File identity and change detection | `FileStat` uses the file key, which is null on Windows; time stamps have 2 s resolution on exFAT and FAT. Names: NTFS and APFS ignore letter case by default, ext4 does not; no system but macOS folds Unicode composition. Every comparison of paths (workspace membership, the export file, links to files, the Git runner's list) must be reviewed. | 3 |
 | Links and placeholders | Symbolic links are refused or resolved by stated rules; Windows adds junctions and the placeholders of cloud clients ("files on demand"), which read as files and download when opened. The questions of M3-T06 (cloud folders) again for OneDrive and Dropbox on Windows. | 2 |
 | Locks | `InstanceLock`: file locks are mandatory on Windows and advisory elsewhere; on network volumes neither is reliable. Emacs: its lock `.#name` is a symbolic link on POSIX and a regular file on Windows (**Verify**); `EmacsPolicy` must read both. | 1.5 |
-| Paths | Drive letters, UNC paths, backslashes in preferences, the 260-character limit, reserved names (`CON`, `NUL`), names ending in a dot or a blank: the rule for the file name of a note, the export path, `file:` links (Org writes `file:c:/…`), `~`. | 2 |
+| Paths | Drive letters, UNC paths, backslashes in preferences, the 260-character limit, reserved names (`CON`, `NUL`), names ending in a dot or a blank: the rule for the file name of a note, the export path, `file:` links (Org writes `file:c:/…`), `~`. Built (W2): names of new files follow one rule on every system (`SAFETY.md` §6), and on Windows a new file whose path exceeds 259 characters is refused. Tested by value and on the simulated Windows file system; to confirm on NTFS: a note titled "Con", an archive location that names a device, and a path just below and just above the limit opened in Emacs. | 2 |
 | Git runner | Find `git.exe` (Git for Windows), the search path of a program started from the desktop on each system, the credential helpers, ending the whole process tree on a time-out, `core.autocrlf` (which rewrites files on checkout: orgami keeps line endings byte for byte and must say so). | 2 |
 
 Packaging:

@@ -235,6 +235,27 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   is invoked, and any file outside the configured directories.
   One exception (DEC-042): on Windows, the `.git/index.lock` that a `git add` or `git commit`
   killed by orgami itself has left, if it was not there before that command.
+  The removal lives in `orgami.store.GitIndexLock`, the only class that deletes a file of
+  `.git`; `orgami.engine.sync.GitProcess` calls it after ending its own `git add` or `git
+  commit` where programs can only be ended by force, only if the lock is still the file seen
+  right after the end and no process of that git lives, never in a dry run;
+  `SyncResult.lock` carries the outcome to the synchronisation log.
+- **Names of new files** (W2). A file that orgami makes has a name that Windows, macOS and
+  Linux all take, whatever the system at hand (`PortableName`): none of `< > : " / \ | ? *`,
+  no control character, no dot or blank at the end, at most 255 bytes of UTF-8, and no name
+  that Windows reserves for a device, with or without an extension, in any letter case. A name
+  made from a title gets `_` after a reserved word (`con_.org`). A name that the user wrote is
+  never changed: a `file_name` pattern, or the path of a file in the preferences, that not
+  every system takes gets a warning that names the character or the word, and the preferences
+  apply; files that are there under such a name are used as before, and a new one is refused.
+  An archive keeps the name that Emacs gives: it is told before the archive is made, and
+  refused only on Windows. Files that exist are read and written under any name; nothing is
+  renamed by this rule. On Windows a new file whose whole path has more than 259 characters is
+  refused.
+- **Paths in orgami's own files** (the journal, the record of a command, the key of a
+  backup, `state.toml`) are written as the system at hand writes them and are not translated
+  between systems: the data directory belongs to one machine. Paths that Org or git read
+  (links, archive locations, what Sync commits) are written with `/` on every system.
 - An Org file is renamed, moved or put in the trash only by the file operations of the
   store (DEC-043, M10-T11): through the coordinator and the journal, under the conditions of
   a write, with the bytes unchanged. The trash is in orgami's data directory; orgami never
@@ -254,6 +275,8 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 
 - **Fingerprint before write** (S7) is the correctness mechanism. Watching the file system
   only speeds up refresh (DEC-024).
+- A name that starts with `.#` is never a file of the workspace and is never committed by
+  Sync, on any system: on Windows the lock of Emacs is a regular file, not a link.
 - **Emacs lock files.** When `.#name` exists next to a file, Emacs holds unsaved changes to
   it. Preference `emacs.lock_files` (DEC-030): `warn` (default) writes and shows a warning
   naming the file, Emacs then reports the conflict at its next save; `refuse` refuses the

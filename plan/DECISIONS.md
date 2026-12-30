@@ -300,6 +300,18 @@ volume, measured with the programs of `spikes/file-watching/`. Open: the same me
 in a cloud-synchronised folder, which only the owner can run (`M0.md`, status of M0-T08),
 and the binding inside the packaged application.
 
+Built (W2, DEC-041). `SystemWakeUps` in `orgami.app.platform` takes FSEvents on macOS on
+Apple Silicon, behind a trial record (`file-events`); if it is unavailable, ended orgami
+before, or fails, the `WatchService` of Java; if that fails too, polling alone. Linux has
+the `WatchService`, one watch per folder; an overflow is a wake-up, and the folders are
+looked over again. Windows has polling alone: a watch on each folder would keep the user
+from renaming the folders above it, and the watch of a whole tree needs `jdk.unsupported`
+and a compilation without `--release`, for a gain of at most two seconds. Watching starts
+once the window is there and sends one wake-up when it begins. `workspace.watch = false`
+turns it off; a dry run keeps it. No link inside a root is followed. FSEvents also wakes for
+`.git`; the Java source does not. Open: the first run of the binding, in the packaged
+application.
+
 Correctness never depends on a file-system notification: the store compares fingerprints
 before every write (`SAFETY.md` S7).
 
@@ -337,8 +349,8 @@ measurable when idle.
 Rejected:
 
 - `WatchService` on macOS: it polls every 2 seconds, compares modification times only, and
-  its sensitivity modifier is deprecated and without effect. On Linux and Windows it can
-  serve later as another wake-up source, with its overflow event treated as any wake-up.
+  its sensitivity modifier is deprecated and without effect. It is only the fallback there. On Linux it is the wake-up source, with its overflow
+  event treated as any wake-up; on Windows it is not used (see the status).
 - kqueue: a descriptor per file, to reopen after each rename; on the directory alone it
   misses writes in place.
 - `io.methvin:directory-watcher` (DEP-013).
@@ -582,8 +594,9 @@ single list; the documents named hold the detail.
     write-protected file is refused although a rename could replace it. `SAFETY.md` §3, §6.
 11. **Recovery completes nothing by itself**, half-done pairs of refile and archive
     included. `SAFETY.md` §3.
-12. **The FSEvents accelerator of DEC-024 is deferred**: it needs a native binding that
-    cannot be exercised unattended; change detection is by polling and on request. `M3.md`.
+12. **The FSEvents accelerator of DEC-024 was deferred, and is built since W2**, with the
+    `WatchService` of Java on Linux and as its fallback on macOS. Windows only polls. The
+    native part has not been run by an agent.
 13. **Every commit is pushed** on the owner's order; when the owner's password manager does
     not sign, commits wait locally and one attempt is made at each milestone gate.
 
@@ -780,6 +793,22 @@ single list; the documents named hold the detail.
     general preferences only (DEC-026): nothing of the owner's configuration is in the code.
     Collisions of shortcuts off macOS (the keys of Emacs and Vim before the window's;
     Control-Shift-U under IBus; Alt and the menu bar) are left for the owner.
+
+60. **Third wave: what the plan still called later is built** (after the owner's order of
+    2026-12-30 to finish everything that was planned). Provisional choices of the lead: in the
+    palette, Enter takes the first line that matches by more than letters in order, whatever its
+    kind. Windows only polls for changes of files. `workspace.watch` and `ui.notifications` are
+    on by default; a dry run keeps the first and drops the second. The delegate of the
+    notifications is set when they are first allowed, not before the start of JavaFX, so a click
+    cannot start orgami and the notifications go when it quits (a deviation from DEC-033). A
+    name pattern that not every system takes is a warning, never an error, and only a new file
+    is refused. A write refused on Windows because another program holds the file is not tried
+    again (`SAFETY.md` §10 stays as the owner wrote it). The icon of the packages for Linux and
+    Windows is the drawing of the tray until there is artwork; their vendor is "the orgami
+    authors", and they carry no licence and no signature (DEC-022 is the owner's). The row
+    "later" of `M8.md` was out of date: there is one resolver of links since M8-T06. Another
+    session of the owner builds M10 on the same branch (DEC-043); each lead rebases on the
+    other's commits and neither rewrites history.
 
 Later decisions of the run are appended here with the next number.
 

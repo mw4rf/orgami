@@ -30,6 +30,7 @@ archives = ["**/*.org_archive"]     # loaded read-only (DEC-029)
                                     # no directory; an excluded directory is not entered;
                                     # exclude wins over include and archives
 max_file_size_kb = 4096             # larger files are read-only
+watch = true                        # let the system tell of changes (DEC-024)
 
 [[workspace.area]]                  # optional grouping in the sidebar
 name = "Agenda"
@@ -429,6 +430,7 @@ language = "system"                 # "system" | "fr" | "en"
 density = "comfortable"             # "comfortable" | "compact"
 font_scale = 1.0
 menu_bar_item = true
+notifications = true                # reminders as notifications of the system too (DEC-033)
 global_capture_shortcut = ""        # empty = none
 
 [editor]
@@ -453,7 +455,10 @@ The file is read again when it changes. `language` and `[shortcuts]` apply at th
 start, and the status bar says so; the rest applies at once (M5-T02).
 
 A relative `user_stylesheet` starts at the folder of this file; a missing file is a warning
-and the window opens without it. `menu_bar_item` and `global_capture_shortcut` apply at once
+and the window opens without it. `ui.notifications` applies at once; without a `[[reminder]]` rule, and in a dry run, it has no
+effect. `workspace.watch` only makes changes show sooner: orgami looks every 2 seconds with or
+without it; it has no effect on Windows, and turning it off and on again also retries the
+notifications of changes of macOS if they had ended orgami. `menu_bar_item` and `global_capture_shortcut` apply at once
 (M7-T09). The shortcut is written as in `[shortcuts]` and needs `Cmd` or `Ctrl` unless its
 key is a function key; another one is refused with a notice. A conflict with another
 program cannot be detected. Where the system has no such part (UI.md §13), the field is
