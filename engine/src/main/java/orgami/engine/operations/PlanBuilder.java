@@ -202,6 +202,13 @@ final class PlanBuilder {
         new Change(start, end, text.substring(head, text.length() - tail)));
   }
 
+  /** Gives a part of a text that goes over several lines another content, on one line. */
+  void onOneLine(Scope scope, Span place, String text) {
+    add(
+        new Region(place, scope, Region.Extent.LINES),
+        new Change(place.start(), place.end(), text));
+  }
+
   private static boolean splitsCharacter(String text, int at) {
     return at > 0
         && at < text.length()

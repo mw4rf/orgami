@@ -52,6 +52,21 @@ class FileChangeTest {
   }
 
   @Test
+  void theLinksFollowTheFileUnlessTheyAreLeft() throws IOException {
+    files.write("c.org", "[[file:a.org]] ~/oracle/a.org\n");
+    files.write("c.org_archive", "file:a.org\n");
+    files.assertDryRun(0, "rename-file", "a.org", "--to", "sub/b.org");
+    assertTrue(files.out.contains("links to change: 1 in c.org\n"), files.out);
+    assertTrue(files.out.contains("links left behind: 1 in c.org_archive, READ_ONLY\n"), files.out);
+    assertEquals(0, files.runAndWrite("rename-file", "a.org", "--to", "sub/b.org"), files.err);
+    assertEquals("[[file:sub/b.org]] ~/oracle/a.org\n", files.read("c.org"));
+    assertEquals(
+        0, files.runAndWrite("rename-file", "sub/b.org", "--to", "a.org", "--leave-links"));
+    assertFalse(files.out.contains("links"), files.out);
+    assertEquals("[[file:sub/b.org]] ~/oracle/a.org\n", files.read("c.org"));
+  }
+
+  @Test
   void aFileGoesToTheTrashOfTheData() throws IOException {
     assertEquals(0, files.runAndWrite("trash-file", "a.org"), files.err);
 

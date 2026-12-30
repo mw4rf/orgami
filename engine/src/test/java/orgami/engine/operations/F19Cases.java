@@ -5,13 +5,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import orgami.engine.index.FileOutline;
+import orgami.engine.links.FoundLink;
 import orgami.engine.links.LinkWriter;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.settings.OrgFile;
+import orgami.orgcore.inline.Link;
 
 /**
- * F19: {@link ReplaceBody}. No command of Emacs does it. The cases show the links that are typed
- * into the text, which {@link LinkWriter} writes.
+ * F19: {@link ReplaceBody} and {@link ChangePaths}. No command of Emacs does it. The cases show the
+ * links that are typed into the text, which {@link LinkWriter} writes.
  */
 final class F19Cases implements FeatureCases {
   /** What a user may type, structure and halves of it included. */
@@ -65,7 +68,34 @@ final class F19Cases implements FeatureCases {
 
   @Override
   public List<Sample> samples() {
-    return List.of(F19Cases::any);
+    return List.of(F19Cases::any, (random, _, _) -> anyPaths(random.nextInt()));
+  }
+
+  private static final String[] PATHS = {
+    "file:a.org", "file:my b.org", "./\u00E9.org", "id:x", "x"
+  };
+
+  /** Gives the links of a file other targets, wherever they are. */
+  private static ChangePaths anyPaths(int seed) {
+    return new ChangePaths(
+        new ChangePaths.Finder() {
+          @Override
+          public List<ChangePaths.NewText> changes(OrgFile file) {
+            Random random = new Random(seed);
+            return FoundLink.all(FileOutline.of(file)).stream()
+                .map(FoundLink::link)
+                .filter(link -> link.form() == Link.Form.BRACKET)
+                .map(link ->
+                    new ChangePaths.NewText(link.target(), PATHS[random.nextInt(PATHS.length)]))
+                .toList();
+          }
+
+          @Override
+          public boolean isRight(OrgFile before, OrgFile after) {
+            return FoundLink.all(FileOutline.of(before)).size()
+                == FoundLink.all(FileOutline.of(after)).size();
+          }
+        });
   }
 
   static ReplaceBody any(Random random, OrgFile file, int entry) {

@@ -91,6 +91,21 @@ public final class Notes {
       NotePreferences preferences,
       Predicate<Path> isArchive,
       Collection<Path> existing) {
+    Map<NoteTree.Length, Predicate<Path>> lengths = lengths(roots, preferences);
+    return NoteTree.of(
+        list(index, roots, preferences, isArchive),
+        folders(roots, preferences),
+        existing,
+        file ->
+            lengths.entrySet().stream()
+                .filter(length -> length.getValue().test(file))
+                .map(Map.Entry::getKey)
+                .findFirst());
+  }
+
+  /** Returns what tells, by their names, the notes that are each the file of a period. */
+  public static Map<NoteTree.Length, Predicate<Path>> lengths(
+      Collection<Path> roots, NotePreferences preferences) {
     Map<NoteTree.Length, Predicate<Path>> lengths = new EnumMap<>(NoteTree.Length.class);
     NotePreferences.Daily daily = preferences.daily();
     if (daily.mode() == NotePreferences.DailyMode.FILE_PER_DAY) {
@@ -110,15 +125,7 @@ public final class Notes {
         lengths.put(length, ofPeriod(roots, wanted));
       }
     }
-    return NoteTree.of(
-        list(index, roots, preferences, isArchive),
-        folders(roots, preferences),
-        existing,
-        file ->
-            lengths.entrySet().stream()
-                .filter(length -> length.getValue().test(file))
-                .map(Map.Entry::getKey)
-                .findFirst());
+    return lengths;
   }
 
   private static Predicate<Path> ofPeriod(

@@ -154,7 +154,9 @@ public final class ApplyCommand {
 
     OrgDirectory files = new OrgDirectory(root, preferences);
     if (ofFile.isPresent()) {
-      return fileChange(ofFile.get(), files, preferences, data, despiteLock, diff) ? DONE : REFUSED;
+      return fileChange(ofFile.get(), files, preferences, now, data, despiteLock, diff)
+          ? DONE
+          : REFUSED;
     }
     List<Change> changes = changes(command, files, preferences, now);
     arguments.requireNone();
@@ -197,16 +199,22 @@ public final class ApplyCommand {
       FileChange.Kind kind,
       OrgDirectory files,
       Preferences preferences,
+      LocalDateTime now,
       Optional<Path> data,
       boolean despiteLock,
       boolean diff) {
-    FileCommand asked = FileChange.read(kind, arguments, files);
+    Clock clock = Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    FileChange.Asked read =
+        FileChange.read(
+            kind, arguments, files, surroundings.home(), new OperationRequests(preferences, clock));
+    FileCommand asked = read.command();
     arguments.requireNone();
     if (diff) {
-      throw Stopped.wrong("this operation changes no text: --diff has nothing to show");
+      throw Stopped.wrong("--diff has nothing to show for an operation on a file as a whole");
     }
     FileCommand command = despiteLock ? asked.overridingPolicy() : asked;
     ApplyReport report = new ApplyReport(out, files.root(), false);
+    read.links().ifPresent(report::links);
     if (data.isEmpty()) {
       report.line("dry run: nothing is written");
       return report.files(command, new DryRun(files.workspace(), policy(preferences)).of(command));

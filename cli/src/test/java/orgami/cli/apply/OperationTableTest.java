@@ -50,6 +50,8 @@ class OperationTableTest {
         addNames(jar.getPath("/"), names);
       }
     }
+    // It is a part of rename-file, and of no use without the file that moves.
+    assertTrue(names.remove("change-paths") != null);
     assertTrue(names.size() > 30, "operations found: " + names.size());
     assertEquals(new TreeSet<>(names.keySet()), new TreeSet<>(OperationTable.BY_NAME.keySet()));
   }

@@ -1,0 +1,602 @@
+package orgami.engine.links;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.TreeMap;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import orgami.engine.index.FileIndex;
+import orgami.engine.index.FileOutline;
+import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
+import orgami.engine.links.LinkChanges.Changed;
+import orgami.engine.links.LinkChanges.Reason;
+import orgami.engine.links.Resolution.Found;
+import orgami.engine.operations.ChangePaths;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.SettingsReader;
+import orgami.engine.write.OperationRequests;
+import orgami.orgcore.text.SourceText;
+import orgami.store.FileCommand;
+import orgami.store.FileOperation;
+import orgami.store.FileResult;
+import orgami.store.OrgText;
+import orgami.store.Refusal;
+import orgami.store.Retention;
+import orgami.store.Workspace;
+import orgami.store.WorkspaceSettings;
+import orgami.store.WorkspaceSnapshot;
+import orgami.store.WriteCoordinator;
+import orgami.store.WritePolicy;
+import orgami.store.WriteResult;
+
+/** Links after a file or a folder has got another path, on real files (plan/M10.md, M10-T12). */
+class LinkChangesTest {
+  private static final OperationRequests REQUESTS =
+      new OperationRequests(Preferences.DEFAULTS, Clock.systemUTC());
+
+  @TempDir Path temporary;
+  private Path home;
+  private Path root;
+
+  @BeforeEach
+  void findHome() throws IOException {
+    home = temporary.toRealPath();
+    root = home.resolve("org");
+  }
+
+  /** An open workspace. */
+  private final class Desk implements AutoCloseable {
+    final Workspace workspace;
+    final WriteCoordinator coordinator;
+
+    Desk(Map<String, String> files) throws IOException {
+      for (Map.Entry<String, String> file : files.entrySet()) {
+        Path path = root.resolve(file.getKey());
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, file.getValue());
+      }
+      workspace =
+          Workspace.open(
+              new WorkspaceSettings(
+                  List.of(root),
+                  List.of("**/*.org"),
+                  List.of(),
+                  List.of("**/*.org_archive"),
+                  1 << 20),
+              new SettingsReader(Preferences.DEFAULTS)::syntax,
+              Runnable::run);
+      coordinator =
+          WriteCoordinator.open(
+              workspace,
+              home.resolve("application"),
+              new Retention(30, 200),
+              WritePolicy.ALWAYS,
+              Runnable::run);
+      assertEquals(Optional.empty(), coordinator.started().join().obstacle());
+      workspace.refresh().join();
+    }
+
+    LinkResolver resolver() {
+      WorkspaceSnapshot now = workspace.current();
+      List<FileIndex> files = new ArrayList<>();
+      SettingsReader reader = new SettingsReader(Preferences.DEFAULTS);
+      now.files()
+          .forEach((path, file) -> {
+            var document = ((OrgText) file.content()).document();
+            files.add(FileIndex.of(new OrgFile(path, document, reader.settings(document))));
+          });
+      return new LinkResolver(LinkIndex.of(WorkspaceIndex.of(files)), List.of(root), home);
+    }
+
+    LinkChanges changes(String from, String to) {
+      return LinkChanges.of(
+          resolver(),
+          new FileMove(root.resolve(from), root.resolve(to)),
+          file -> workspace.current().files().get(file).readOnlyReasons().isEmpty());
+    }
+
+    FileCommand command(String from, String to) {
+      Path place = root.resolve(from);
+      FileOperation operation =
+          Files.isDirectory(place)
+              ? FileOperation.moveFolder(workspace.current(), place, root.resolve(to))
+              : FileOperation.move(workspace.current().files().get(place), root.resolve(to))
+                  .orElseThrow();
+      return new FileCommand(operation, changes(from, to).writes(REQUESTS));
+    }
+
+    FileResult.Done move(String from, String to) {
+      FileResult result = coordinator.submit(command(from, to)).join();
+      return assertInstanceOf(FileResult.Done.class, result, () -> describe(result));
+    }
+
+    @Override
+    public void close() {
+      coordinator.shutDown().join();
+    }
+  }
+
+  private static String describe(FileResult result) {
+    return result instanceof FileResult.NothingDone nothing
+        ? nothing.why().toString()
+        : "" + result;
+  }
+
+  private Map<String, String> tree() throws IOException {
+    Map<String, String> found = new TreeMap<>();
+    try (Stream<Path> paths = Files.walk(root)) {
+      for (Path path : paths.toList()) {
+        found.put(
+            WrittenPath.of(root.relativize(path)),
+            Files.isDirectory(path) ? "a folder" : Files.readString(path));
+      }
+    }
+    return found;
+  }
+
+  /** Moves a file, checks the text of another one, and that Undo gives everything back. */
+  private void check(String text, String expected, String from, String to) throws IOException {
+    check("a.org", "a.org", text, expected, from, to);
+  }
+
+  private void check(
+      String file, String after, String text, String expected, String from, String to)
+      throws IOException {
+    Map<String, String> files = new TreeMap<>();
+    files.put("b.org", "* B\n");
+    files.put("sub/c.org", "* C\n");
+    files.put("other/d.org", "* D\n");
+    files.put(file, text);
+    try (Desk desk = new Desk(files)) {
+      Map<String, String> before = tree();
+      FileResult.Done done = desk.move(from, to);
+      assertEquals(expected, tree().get(after));
+      assertInstanceOf(FileResult.Done.class, desk.coordinator.undo(done.undo()).join());
+      assertEquals(before, tree());
+    }
+  }
+
+  @Test
+  void everyFormKeepsItsStyle() throws IOException {
+    String here = WrittenPath.of(root);
+    String text =
+        """
+        [[file:b.org]] [[file:b.org][b.org]] [[./b.org]] [[file:./b.org::*B][_B_]]
+        [[~/org/b.org::1]] [[file:~/org/b.org]] file:b.org, <file:b.org> file:b.org::*B
+        [[file+sys:b.org]] [[file+emacs:b.org::#x]] [[FILE:other/../b.org]]
+        [[HERE/b.org]] [[file:HERE/b.org][x]] [[file://HERE/b.org]]
+        [[b.org]] [[file:sub/c.org]] =[[file:b.org]]= [[id:x][file:b.org]] [[file:b.org::*B][file:b.org]]
+        # [[file:b.org]]
+        * TODO See [[file:b.org][b]] and file:b.org :tag:
+        - [[file:b.org]] :: x
+        | [[file:b.org]] | y |
+        """
+            .replace("HERE", here);
+    if (!here.startsWith("/")) {
+      text =
+          text.replace("file://" + here, "file:///" + here).replace("[[" + here, "[[file:" + here);
+    }
+    String moved =
+        text.replace("other/../b.org", "b.org")
+            .replaceAll(
+                "(?<!id:x\\]\\[file:|\\]\\[|\\[\\[|B\\]\\[file:|=\\[\\[file:|# \\[\\[file:)b\\.org",
+                "sub/new.org");
+    check(text, moved, "b.org", "sub/new.org");
+  }
+
+  /** A path with blanks is a link only between brackets. */
+  @Test
+  void aPlainLinkGetsBracketsIfThePathWantsThem() throws IOException {
+    check(
+        "See file:b.org::*B, or <file:b.org>.\r\n",
+        "See [[file:Un \u00E9t\u00E9 [1].org::*B]], or <file:Un \u00E9t\u00E9 [1].org>.\r\n"
+            .replace("[1].org::*B]]", "\\[1\\].org::*B]]"),
+        "b.org",
+        "Un \u00E9t\u00E9 [1].org");
+  }
+
+  /** What is inside the moved file leads where it led. */
+  @Test
+  void theLinksOfAMovedFileFollowItsFolder() throws IOException {
+    check(
+        "a.org",
+        "sub/deep.org",
+        "[[file:b.org]] [[file:sub/c.org]] [[./pictures/x.png]] [[file:a.org::*T]] [[file:::*T]]\n"
+            + "[[file:~/org/b.org]] [[https://a.example/b.org]] [[*T]]\n* T\n",
+        "[[file:../b.org]] [[file:c.org]] [[../pictures/x.png]] [[file:deep.org::*T]] [[file:::*T]]\n"
+            + "[[file:~/org/b.org]] [[https://a.example/b.org]] [[*T]]\n* T\n",
+        "a.org",
+        "sub/deep.org");
+  }
+
+  @Test
+  void aFolderTakesTheLinksIntoItAlong() throws IOException {
+    check(
+        "[[file:sub/c.org]] [[file:sub/pic.png]] [[file:sub/]] [[file:subway.org]] [[./sub]]\n",
+        "[[file:other/s/c.org]] [[file:other/s/pic.png]] [[file:other/s/]] [[file:subway.org]]"
+            + " [[./other/s]]\n",
+        "sub",
+        "other/s");
+    check(
+        "sub/e.org",
+        "other/s/e.org",
+        "[[file:c.org]] [[../b.org]] [[file:../sub/c.org]]\n",
+        "[[file:c.org]] [[../../b.org]] [[file:c.org]]\n",
+        "sub",
+        "other/s");
+  }
+
+  /** The rules are those of the archive commands; what is made of the own name is no name. */
+  @Test
+  void archiveLocationsThatNameTheFileFollowToo() throws IOException {
+    check(
+        "#+ARCHIVE: b.org::* Old\n#+ARCHIVE: %s_archive::\n* A\n"
+            + ":PROPERTIES:\n:K: b.org\n:ARCHIVE:  ~/org/b.org::\n:END:\n",
+        "#+ARCHIVE: sub/100%%.org::* Old\n#+ARCHIVE: %s_archive::\n* A\n"
+            + ":PROPERTIES:\n:K: b.org\n:ARCHIVE:  ~/org/sub/100%.org::\n:END:\n"
+                .replace("100%.", "100%%."),
+        "b.org",
+        "sub/100%.org");
+  }
+
+  @Test
+  void aLinkOnTwoLinesGoesOnOne() throws IOException {
+    check(
+        "- see [[file:my\n  note.org][my\n  note]] there\n",
+        "- see [[file:your note.org][my\n  note]] there\n",
+        "my note.org",
+        "your note.org",
+        "my note.org");
+  }
+
+  private void check(String text, String expected, String from, String to, String extra)
+      throws IOException {
+    Files.createDirectories(root);
+    Files.writeString(root.resolve(extra), "* X\n");
+    check(text, expected, from, to);
+  }
+
+  @Test
+  void whatCannotFollowIsSaidAndStays() throws IOException {
+    String left =
+        "#+LINK: doc file:~/org/%s\n#+INCLUDE: \"b.org::*B\" :lines 1\n#+SETUPFILE: b.org\n"
+            + "#+SETUPFILE: https://a.example/b.org\n[[doc:b.org]] [[doc:sub/c.org]]\n";
+    String archive = "[[file:b.org]] [[file:sub/c.org]]\n";
+    try (Desk desk =
+        new Desk(
+            Map.of(
+                "a.org",
+                left + "[[file:b.org]]\n",
+                "b.org",
+                "* B\n",
+                "sub/c.org",
+                "* C\n",
+                "a.org_archive",
+                archive))) {
+      LinkChanges changes = desk.changes("b.org", "new.org");
+      assertEquals(Map.of(root.resolve("a.org"), new Changed(1, 0)), changes.changed());
+      assertEquals(
+          Map.of(
+              root.resolve("a.org"),
+              Map.of(Reason.ABBREVIATED, 1, Reason.INCLUDED, 2),
+              root.resolve("a.org_archive"),
+              Map.of(Reason.READ_ONLY, 1)),
+          changes.left());
+      assertFalse(changes.toString().contains("a.org"));
+      desk.move("b.org", "new.org");
+      assertEquals(left + "[[file:new.org]]\n", tree().get("a.org"));
+      assertEquals(archive, tree().get("a.org_archive"));
+      assertTrue(desk.changes("sub/c.org", "sub/x.org").changed().isEmpty());
+    }
+  }
+
+  @Test
+  void identifiersNeedNothing() throws IOException {
+    String linked = "* B\n:PROPERTIES:\n:ID: one\n:END:\n";
+    try (Desk desk = new Desk(Map.of("a.org", "[[id:one]]\n", "b.org", linked))) {
+      assertTrue(desk.changes("b.org", "new.org").isEmpty());
+      desk.move("b.org", "new.org");
+      LinkResolver resolver = desk.resolver();
+      FoundLink link = links(resolver, root.resolve("a.org")).getFirst();
+      assertEquals(
+          root.resolve("new.org"), assertInstanceOf(Found.class, resolver.resolve(link)).file());
+      assertEquals(
+          Map.of(root.resolve("a.org"), 1),
+          LinkChanges.leadingTo(resolver, root.resolve("new.org")));
+    }
+  }
+
+  @Test
+  void theLinksToAFileAreCountedWhateverTheySearch() throws IOException {
+    String text = "[[file:b.org::*B]] [[file:b.org::*None]] file:b.org [[file:a.org]] [[doc:x]]\n";
+    try (Desk desk = new Desk(Map.of("a.org", text, "b.org", "* B\n[[file:b.org]]\n"))) {
+      assertEquals(
+          Map.of(root.resolve("a.org"), 3),
+          LinkChanges.leadingTo(desk.resolver(), root.resolve("b.org")));
+    }
+  }
+
+  /** The names around a link may make something else of it: then nothing is done at all. */
+  @Test
+  void aLinkThatWouldBeReadOtherwiseRefusesTheWhole() throws IOException {
+    if (!orgami.engine.Files.canBeNamed("x|y.org")) {
+      return;
+    }
+    try (Desk desk =
+        new Desk(
+            Map.of("a.org", "| [[file:b.org]] |\n", "b.org", "* B\n", "c.org", "file:b.org"))) {
+      Map<String, String> before = tree();
+      FileResult result = desk.coordinator.submit(desk.command("b.org", "x|y.org")).join();
+      assertEquals(
+          new WriteResult.Refused(
+              List.of(new Refusal.ByOperation("operation.link-read-differently"))),
+          assertInstanceOf(FileResult.NothingDone.class, result).why());
+      assertEquals(before, tree());
+    }
+  }
+
+  // --- The acceptance ---------------------------------------------------------
+
+  private static final List<String> FOLDERS =
+      List.of("", "sub", "sub/deep", "Mes id\u00E9es", "a [b]", "=x=");
+  private static final List<String> NAMES =
+      List.of(
+          "one", "deux mots", "\u00E9t\u00E9", "e\u0301te\u0301 2", "x-(1)", "50%", "a_b", "~t");
+
+  private static String at(String folder, String name) {
+    return folder.isEmpty() ? name : folder + "/" + name;
+  }
+
+  private static List<FoundLink> links(LinkResolver resolver, Path file) {
+    return FoundLink.all(resolver.index().workspace().file(file).orElseThrow().outline());
+  }
+
+  /** Where a link leads: what it names, and where in it. */
+  private static String place(LinkResolver resolver, FoundLink link, FileMove move) {
+    SourceText source =
+        resolver
+            .index()
+            .workspace()
+            .file(link.file())
+            .orElseThrow()
+            .outline()
+            .file()
+            .document()
+            .source();
+    Resolution found = resolver.resolve(link);
+    Path named =
+        found instanceof Found place
+            ? place.file()
+            : resolver.named(link.file(), source, link.link()).map(it -> it.file()).orElse(null);
+    return found.getClass().getSimpleName()
+        + " "
+        + (named == null ? "" : move.follow(named))
+        + " "
+        + (found instanceof Found place ? place.offset() : "");
+  }
+
+  private String link(Random random, String from, String to) {
+    Path file = root.resolve(from);
+    String relative = LinkWriter.relative(file, root.resolve(to));
+    String home = "~/org/" + to;
+    String whole = WrittenPath.of(root.resolve(to));
+    String search = List.of("", "", "::*T", "::2", "::#none").get(random.nextInt(5));
+    String typed =
+        List.of(
+                "file:" + relative,
+                "file:" + home,
+                "file:" + whole,
+                "file+sys:" + relative,
+                "file+emacs:" + whole,
+                "file:./" + relative)
+            .get(random.nextInt(6));
+    String bare = List.of("./" + relative, home).get(random.nextInt(2));
+    String shown = List.of("", "text", to.replace("]", ""), "d *b*").get(random.nextInt(4));
+    return switch (random.nextInt(6)) {
+      case 0 -> to.chars().noneMatch(c -> " ()[]".indexOf(c) >= 0) ? typed : "<" + typed + ">";
+      case 1 -> "<" + typed + ">";
+      case 2 -> LinkWriter.text(bare + search, shown);
+      default -> LinkWriter.text(typed + search, shown);
+    };
+  }
+
+  private Map<String, String> workspace(Random random) {
+    List<String> files = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      String file =
+          at(
+              FOLDERS.get(random.nextInt(FOLDERS.size())),
+              NAMES.get(random.nextInt(NAMES.size())) + ".org");
+      if (files.stream().noneMatch(other -> other.equalsIgnoreCase(file))) {
+        files.add(file);
+      }
+    }
+    Map<String, String> texts = new TreeMap<>();
+    for (String file : files) {
+      StringBuilder text = new StringBuilder("#+TITLE: x\n");
+      for (int i = random.nextInt(8); i >= 0; i--) {
+        String link = link(random, file, files.get(random.nextInt(files.size())));
+        String other =
+            List.of("[[https://a.example/one.org]]", "[[file:missing.org]]", "[[one]]", "word")
+                .get(random.nextInt(4));
+        text.append(
+            switch (random.nextInt(6)) {
+              case 0 -> "* T " + link + " :t:\n";
+              case 1 -> "- " + link + " :: " + other + "\n";
+              case 2 -> "| " + link + " | " + other + " |\n";
+              case 3 -> "=" + link + "= " + other + "\n";
+              default -> "See " + link + " and " + other + ".\n";
+            });
+      }
+      String made = text.toString();
+      texts.put(file, random.nextInt(4) == 0 ? made.replace("\n", "\r\n") : made);
+    }
+    return texts;
+  }
+
+  @Test
+  void everyLinkLeadsWhereItLedAndUndoGivesAllBack() throws IOException {
+    int rewritten = 0;
+    int followed = 0;
+    Path base = home;
+    for (int seed = 0; seed < 60; seed++) {
+      home = Files.createDirectory(base.resolve("w" + seed)).toRealPath();
+      root = home.resolve("org");
+      Random random = new Random(seed);
+      Map<String, String> texts = workspace(random);
+      try (Desk desk = new Desk(texts)) {
+        String from = List.copyOf(texts.keySet()).get(random.nextInt(texts.size()));
+        String to =
+            at(
+                FOLDERS.get(random.nextInt(FOLDERS.size())),
+                "new " + random.nextInt(9) + "\u00E8.org");
+        int folder = from.lastIndexOf('/');
+        if (folder > 0 && random.nextInt(3) == 0) {
+          from = from.substring(0, folder);
+          to = "moved " + random.nextInt(9);
+        }
+        Files.createDirectories(root.resolve(to).getParent());
+        Map<String, String> before = tree();
+        FileMove move = new FileMove(root.resolve(from), root.resolve(to));
+        LinkResolver old = desk.resolver();
+        LinkChanges changes = desk.changes(from, to);
+        assertEquals(Map.of(), changes.left(), "seed " + seed);
+        FileResult.Done done = desk.move(from, to);
+        LinkResolver now = desk.resolver();
+        for (String name : texts.keySet()) {
+          Path file = root.resolve(name);
+          SourceText source =
+              old.index().workspace().file(file).orElseThrow().outline().file().document().source();
+          List<FoundLink> links = links(old, file);
+          List<FoundLink> after = links(now, move.follow(file));
+          assertEquals(links.size(), after.size(), "seed " + seed);
+          SourceText changed =
+              now.index()
+                  .workspace()
+                  .file(move.follow(file))
+                  .orElseThrow()
+                  .outline()
+                  .file()
+                  .document()
+                  .source();
+          for (int i = 0; i < links.size(); i++) {
+            FoundLink one = links.get(i);
+            FoundLink other = after.get(i);
+            // The offset of a place may have moved with the links before it.
+            assertEquals(
+                place(old, one, move).replaceAll("\\d*$", ""),
+                place(now, other, new FileMove(root.resolve("-"), root)).replaceAll("\\d*$", ""),
+                "seed " + seed);
+            assertEquals(
+                one.link().description().map(source::text),
+                other.link().description().map(changed::text));
+            if (source.text(one.link().span()).equals(changed.text(other.link().span()))) {
+              followed++;
+            } else {
+              rewritten++;
+              assertTrue(
+                  move.moves(file) || place(old, one, move).contains(move.to().toString()),
+                  "a link that leads elsewhere changed, seed " + seed);
+            }
+          }
+          // Outside the links, not a byte is another one.
+          assertEquals(without(source, links), without(changed, after), "seed " + seed);
+        }
+        assertInstanceOf(FileResult.Done.class, desk.coordinator.undo(done.undo()).join());
+        assertEquals(before, tree(), "seed " + seed);
+      }
+    }
+    assertTrue(rewritten > 150 && followed > 150, rewritten + " " + followed);
+  }
+
+  private static String without(SourceText source, List<FoundLink> links) {
+    StringBuilder text = new StringBuilder();
+    int at = 0;
+    for (FoundLink link : links) {
+      text.append(source.text(), at, link.link().span().start());
+      at = link.link().span().end();
+    }
+    return text.append(source.text().substring(at)).toString();
+  }
+
+  /** One file that refuses, and none has another name or another byte. */
+  @Test
+  void ifOneFileRefusesNothingIsRenamed() throws IOException {
+    try (Desk desk =
+        new Desk(Map.of("a.org", "[[file:b.org]]\n", "b.org", "* B\n", "c.org", "file:b.org\n"))) {
+      FileCommand command = desk.command("b.org", "new.org");
+      assertEquals(2, command.writes().size());
+      Path refusing = root.resolve("c.org");
+      Files.delete(refusing);
+      Map<String, String> before = tree();
+      FileResult result = desk.coordinator.submit(command).join();
+      assertEquals(refusing, assertInstanceOf(FileResult.NothingDone.class, result).file());
+      assertEquals(before, tree());
+    }
+  }
+
+  @Test
+  void aNewTitleIsInTheSameStep() throws IOException {
+    String text = "#+title:  Old one\n[[file:a.org]] [[file:b.org]]\n";
+    try (Desk desk = new Desk(Map.of("a.org", text, "b.org", "[[file:a.org]]\n"))) {
+      Map<String, String> before = tree();
+      LinkChanges changes = desk.changes("a.org", "new.org");
+      FileOperation operation =
+          FileOperation.move(
+                  desk.workspace.current().files().get(root.resolve("a.org")),
+                  root.resolve("new.org"))
+              .orElseThrow();
+      FileResult result =
+          desk.coordinator
+              .submit(new FileCommand(operation, changes.writes(REQUESTS, "New one")))
+              .join();
+      assertEquals("#+title:  New one\n[[file:new.org]] [[file:b.org]]\n", tree().get("new.org"));
+      assertEquals("[[file:new.org]]\n", tree().get("b.org"));
+      desk.coordinator.undo(assertInstanceOf(FileResult.Done.class, result).undo()).join();
+      assertEquals(before, tree());
+    }
+  }
+
+  @Test
+  void aTitleIsOneLineWithoutLinks() {
+    assertEquals(Optional.of("Old"), title("#+TITLE: Old\n"));
+    assertEquals(Optional.empty(), title("#+TITLE: Old\n#+TITLE: one\n"));
+    assertEquals(Optional.empty(), title("#+TITLE: [[file:b.org]]\n"));
+    assertEquals(Optional.empty(), title("* Old\n"));
+  }
+
+  private static Optional<String> title(String text) {
+    return LinkChanges.title(
+        FileOutline.of(
+            new SettingsReader(Preferences.DEFAULTS)
+                .read(Path.of("a.org").toAbsolutePath(), SourceText.of(text))));
+  }
+
+  /** The change is planned on the text of the moment: a new link in the file follows too. */
+  @Test
+  void aLinkWrittenMeanwhileFollows() throws IOException {
+    try (Desk desk = new Desk(Map.of("a.org", "[[file:b.org]]\n", "b.org", "* B\n"))) {
+      FileCommand command = desk.command("b.org", "new.org");
+      Files.writeString(root.resolve("a.org"), "file:b.org\n[[file:b.org]]\n");
+      assertInstanceOf(FileResult.Done.class, desk.coordinator.submit(command).join());
+      assertEquals("file:new.org\n[[file:new.org]]\n", tree().get("a.org"));
+      assertEquals("ChangePaths[]", new ChangePaths(desk.changes("a.org", "x.org").finder()) + "");
+    }
+  }
+}

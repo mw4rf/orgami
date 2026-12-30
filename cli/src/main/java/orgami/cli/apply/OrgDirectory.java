@@ -18,6 +18,8 @@ import orgami.engine.clock.RunningClocks;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.IdHolder;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.links.LinkIndex;
+import orgami.engine.links.LinkResolver;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
@@ -90,6 +92,10 @@ final class OrgDirectory {
 
   Workspace workspace() {
     return workspace;
+  }
+
+  LinkResolver resolver(Path home) {
+    return new LinkResolver(LinkIndex.of(index), List.of(root), home);
   }
 
   /** Returns how many files or directories could not be read: a reference may lead to one. */

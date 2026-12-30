@@ -106,6 +106,47 @@ public final class LinkResolver {
         : Optional.empty();
   }
 
+  /**
+   * What a link to a file names.
+   *
+   * @param file the file that the link is taken to mean, or else the path that it gives
+   * @param literal the path that it gives
+   * @param written the text of that path, without what protects brackets
+   * @param isAbbreviated whether a line {@code #+LINK:} says a part of it
+   */
+  record Named(Path file, Path literal, String written, boolean isAbbreviated) {
+    /** Without the paths: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "Named[isAbbreviated=" + isAbbreviated + "]";
+    }
+  }
+
+  /** Returns the file that a link names, whether it exists or not; nothing for the other links. */
+  Optional<Named> named(Path from, SourceText source, Link link) {
+    if (!(written(from, source, link) instanceof Written.Plain(SourceText text, Link plain))
+        || plain.kind() != Link.Kind.FILE) {
+      return Optional.empty();
+    }
+    String path = plain.pathText(text);
+    return file(from, path)
+        .map(literal -> new Named(meant(literal), literal, path, text != source));
+  }
+
+  /** Returns the file that a path is taken to mean: itself, or the only one that is alike. */
+  Path meant(Path literal) {
+    if (index.workspace().file(literal).isPresent()) {
+      return literal;
+    }
+    List<Path> alike = index.alike(literal);
+    return alike.size() == 1 ? alike.getFirst() : literal;
+  }
+
+  /** What {@code ~} stands for. */
+  Path home() {
+    return home;
+  }
+
   /** A link with its abbreviation written out. */
   private sealed interface Written {
     /** What the parser makes of it. */
@@ -230,7 +271,7 @@ public final class LinkResolver {
   }
 
   /** Returns the file that a path means; nothing if the system has no such path. */
-  private Optional<Path> file(Path from, String written) {
+  Optional<Path> file(Path from, String written) {
     if (written.isEmpty()) {
       return Optional.of(from);
     }

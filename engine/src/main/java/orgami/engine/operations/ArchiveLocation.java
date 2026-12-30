@@ -79,7 +79,7 @@ record ArchiveLocation(Path file, Optional<String> heading, boolean dateTree) {
         : Optional.empty();
   }
 
-  private static Optional<Path> path(String written, Path source, Path home) {
+  static Optional<Path> path(String written, Path source, Path home) {
     String name = WrittenPath.read(written, source);
     if (name.isBlank()) {
       return Optional.of(source.normalize());
@@ -103,7 +103,7 @@ record ArchiveLocation(Path file, Optional<String> heading, boolean dateTree) {
   }
 
   /** Does what {@code format} does with one argument. */
-  private static Optional<String> formatted(String text, String fileName) {
+  static Optional<String> formatted(String text, String fileName) {
     StringBuilder result = new StringBuilder();
     boolean used = false;
     for (int at = 0; at < text.length(); at++) {

@@ -33,6 +33,7 @@ final class Arguments {
           "--diff",
           "--despite-lock",
           "--create",
+          "--leave-links",
           "--no-note",
           "--no-state",
           "--continue-far",

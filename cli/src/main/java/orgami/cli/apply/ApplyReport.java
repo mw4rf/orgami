@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import orgami.cli.CommandFiles;
+import orgami.engine.links.LinkChanges;
 import orgami.engine.operations.Outcome;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.edit.EditPlan;
@@ -62,6 +63,23 @@ final class ApplyReport {
   void file(Change change) {
     line(change.operation().name());
     field("file", shown(change.place().path()));
+  }
+
+  /** Prints the files whose links need the new path of another one. */
+  void links(LinkChanges links) {
+    links
+        .changed()
+        .forEach((file, changed) ->
+            line(
+                "links to change: "
+                    + (changed.links() + changed.locations())
+                    + " in "
+                    + shown(file)));
+    links
+        .left()
+        .forEach((file, reasons) ->
+            reasons.forEach((reason, count) ->
+                line("links left behind: " + count + " in " + shown(file) + ", " + reason)));
   }
 
   /** Prints what would become of a file. Returns whether it would be done. */
