@@ -314,6 +314,9 @@ class CalendarWindowTest {
   @Test
   void theHeaderShowsEachView() {
     open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n", "");
+    // With the fonts of some systems, the choice of the view has no room at the usual width.
+    HeadlessFx.run(() -> window.stage().setWidth(1300));
+    HeadlessFx.awaitLayout(scene);
     for (var view :
         List.of(
             Map.entry("Week", "Week 9, February 2024"),
@@ -2203,8 +2206,15 @@ class CalendarWindowTest {
     HeadlessFx.run(() -> window.stage().setWidth(1400));
     awaitLinks("Week 9", "February", "2024");
     Bounds wide = fx(() -> calendar().node().getBoundsInParent());
-    HeadlessFx.run(() -> window.stage().setWidth(900));
-    awaitLinks("Week 9");
+    // At which width depends on the font of the system.
+    for (int width = 1380; links().size() == 3; width -= 20) {
+      int narrower = width;
+      HeadlessFx.run(() -> window.stage().setWidth(narrower));
+      HeadlessFx.waitUntil("width", () -> scene.getWidth() == narrower);
+      HeadlessFx.awaitLayout(scene);
+    }
+    assertEquals(List.of("Week 9"), links());
+    assertTrue(noteLine().contains("heron"), noteLine());
     assertEquals(wide.getMinY(), fx(() -> calendar().node().getBoundsInParent()).getMinY());
     HeadlessFx.run(() -> window.stage().setWidth(1400));
     awaitLinks("Week 9", "February", "2024");
@@ -2270,10 +2280,14 @@ class CalendarWindowTest {
     settings("[ui]\nfont_scale = 1.3\n" + PERIODS);
     show(language, WindowState.DEFAULT);
     awaitReady();
+    // Where there is no room, which depends on the font, the week gives way to the day.
+    HeadlessFx.run(() -> window.stage().setWidth(1300));
+    HeadlessFx.awaitLayout(scene);
     String week = language == Language.FRENCH ? "Semaine 9" : "Week 9";
     for (Kind kind : List.of(Kind.DAY, Kind.WEEK, Kind.YEAR)) {
       run(command(kind));
-      awaitLinks(kind == Kind.YEAR ? "2024" : week);
+      String first = kind == Kind.YEAR ? "2024" : week;
+      HeadlessFx.waitUntil("links", () -> links().stream().findFirst().equals(Optional.of(first)));
       HeadlessFx.waitUntil(
           "text", () -> kind == Kind.YEAR || workbench.calendarNote().text().contains("heron"));
       HeadlessFx.awaitLayout(scene);
