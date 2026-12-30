@@ -71,8 +71,8 @@ public final class FileSnapshot {
 
   /** Tells whether two snapshots differ by the {@link #stat} at most. */
   boolean showsSameAs(FileSnapshot other) {
-    return path.equals(other.path)
-        && realPath.equals(other.realPath)
+    return FileNames.same(path, other.path)
+        && realPath.map(Path::toString).equals(other.realPath.map(Path::toString))
         && content.equals(other.content)
         && readOnlyReasons.equals(other.readOnlyReasons);
   }

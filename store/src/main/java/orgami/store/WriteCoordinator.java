@@ -695,7 +695,7 @@ public final class WriteCoordinator {
         conclusion,
         begin
             .relocation()
-            .filter(where -> !where.to().equals(begin.file()))
+            .filter(where -> !FileNames.same(where.to(), begin.file()))
             .map(where -> where.to()),
         backup);
   }

@@ -329,8 +329,27 @@ abstract class FileOpsContract {
 
     ops.rename(file, directory.resolve("FILE"));
 
-    assertEquals(List.of(directory.resolve("FILE")), ops.list(directory));
+    assertEquals(List.of("FILE"), names(directory));
     assertEquals("x", text(directory.resolve("FILE")));
+  }
+
+  @Test
+  void renameChangesTheLetterCaseOfAFolder() throws FileOpsException {
+    Path folder = directory.resolve("folder");
+    ops.createDirectory(folder);
+    ops.create(folder.resolve("inside"));
+
+    Path upper = directory.resolve("FOLDER");
+    ops.rename(folder, upper);
+
+    assertEquals(List.of("FOLDER"), names(directory));
+    assertEquals(upper.resolve("inside").toString(), ops.list(upper).getFirst().toString());
+    assertEquals(upper.toString(), ops.realPath(upper).toString());
+  }
+
+  /** As they are written: on Windows, paths that differ by their letter case are equal. */
+  private List<String> names(Path directory) throws FileOpsException {
+    return ops.list(directory).stream().map(path -> path.getFileName().toString()).toList();
   }
 
   @Test

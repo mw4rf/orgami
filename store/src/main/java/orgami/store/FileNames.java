@@ -25,6 +25,14 @@ final class FileNames {
     return Objects.equals(one.getParent(), other.getParent()) && folded(one).equals(folded(other));
   }
 
+  /**
+   * Tells whether two paths are written with the very same letters. {@link Path#equals} does not
+   * tell that on Windows, where it ignores the letter case; it is for "the same place" only.
+   */
+  static boolean same(Path one, Path other) {
+    return one.toString().equals(other.toString());
+  }
+
   /** The upper case first: some letters have the same one and not the same lower case. */
   private static String folded(Path path) {
     String name = path.getFileName().toString().toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT);

@@ -65,9 +65,9 @@ final class Relocations {
       }
       throw e;
     }
-    return path.equals(other)
+    return FileNames.same(path, other)
         || !FileNames.alike(path, other)
-        || ops.list(path.getParent()).contains(path);
+        || ops.list(path.getParent()).stream().anyMatch(entry -> FileNames.same(entry, path));
   }
 
   /**

@@ -14,6 +14,7 @@ import static orgami.store.Desk.await;
 import static orgami.store.WriteSequence.bytes;
 import static orgami.store.WriteSequence.text;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -93,7 +94,7 @@ class FileOperationsEveryStepTest {
     Map<String, String> tree = new TreeMap<>();
     from.forEach((path, content) ->
         tree.put(
-            path.equals(old) || path.startsWith(old + "/")
+            path.equals(old) || path.startsWith(old + File.separator)
                 ? now + path.substring(old.length())
                 : path,
             content));
@@ -108,6 +109,14 @@ class FileOperationsEveryStepTest {
 
   private static FileOperation move(Path file, String content, Path to) {
     return new FileOperation.MoveFile(file, to, Fingerprint.of(bytes(content)), false);
+  }
+
+  private static FileOperation moveFolder(Path to) {
+    return new FileOperation.MoveFolder(
+        SUB,
+        to,
+        Map.of(DEEP, Fingerprint.of(bytes(DEEP_OLD)), ARCHIVE, Fingerprint.of(bytes("* Old\n"))),
+        false);
   }
 
   private static FileOperation trash(Path file, String content) {
@@ -196,19 +205,18 @@ class FileOperationsEveryStepTest {
         return FileCommand.of(new FileOperation.CreateFolder(ORG.resolve("made")));
       }
     },
-    RENAME_FOLDER(List.of(start(), moved(start(), SUB.toString(), ORG + "/other"))) {
+    RENAME_FOLDER(
+        List.of(start(), moved(start(), SUB.toString(), ORG.resolve("other").toString()))) {
       @Override
       FileCommand command() {
-        return FileCommand.of(
-            new FileOperation.MoveFolder(
-                SUB,
-                Path.of(ORG + "/other"),
-                Map.of(
-                    DEEP,
-                    Fingerprint.of(bytes(DEEP_OLD)),
-                    ARCHIVE,
-                    Fingerprint.of(bytes("* Old\n"))),
-                false));
+        return FileCommand.of(moveFolder(ORG.resolve("other")));
+      }
+    },
+    FOLDER_LETTER_CASE(
+        List.of(start(), moved(start(), SUB.toString(), ORG.resolve("Sub").toString()))) {
+      @Override
+      FileCommand command() {
+        return FileCommand.of(moveFolder(ORG.resolve("Sub")));
       }
     },
     /** The file that moves is one of those that are written. */
@@ -403,7 +411,7 @@ class FileOperationsEveryStepTest {
                       begin.file(),
                       begin
                           .relocation()
-                          .filter(where -> !where.to().equals(begin.file()))
+                          .filter(where -> !FileNames.same(where.to(), begin.file()))
                           .map(JournalRecord.Relocation::to)))
               .toList();
     }
@@ -435,10 +443,12 @@ class FileOperationsEveryStepTest {
   @ParameterizedTest
   @EnumSource(
       names = {
+        "LETTER_CASE",
         "MOVE",
         "MOVE_WITHOUT_LINKS",
         "MOVE_TO_ANOTHER_VOLUME",
         "RENAME_FOLDER",
+        "FOLDER_LETTER_CASE",
         "CREATE_FOLDER"
       })
   void aFaultWhileAnotherIsHandledLosesNothing(Way way) throws FileOpsException {

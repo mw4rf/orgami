@@ -42,16 +42,18 @@ public final class WorkspaceSnapshot {
     if (changed.isEmpty()) {
       return this;
     }
-    SortedMap<Path, FileSnapshot> all = new TreeMap<>(files);
-    changed.forEach(file -> all.put(file.path(), file));
-    return new WorkspaceSnapshot(all, problems);
+    return with(List.of(), changed);
   }
 
   /** Returns this snapshot without some paths, then with these files. */
   WorkspaceSnapshot with(Collection<Path> gone, Collection<FileSnapshot> come) {
     SortedMap<Path, FileSnapshot> all = new TreeMap<>(files);
     all.keySet().removeAll(gone);
-    come.forEach(file -> all.put(file.path(), file));
+    for (FileSnapshot file : come) {
+      // A map keeps the key it has: on Windows, that may be the name in other letters.
+      all.remove(file.path());
+      all.put(file.path(), file);
+    }
     return new WorkspaceSnapshot(all, problems);
   }
 

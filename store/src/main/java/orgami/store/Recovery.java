@@ -290,16 +290,22 @@ final class Recovery {
   private Optional<Fingerprint> heldNext(Begin transaction, Path place, Path other)
       throws FileOpsException {
     for (Begin later : after(transaction)) {
-      if (later.file().equals(place)) {
+      if (isPlace(later.file(), place, other)) {
         return later.creation() ? Optional.empty() : Optional.of(later.before());
       }
-      if (later.relocation().filter(where -> where.to().equals(place)).isPresent()) {
+      if (later.relocation().filter(where -> isPlace(where.to(), place, other)).isPresent()) {
         return Optional.empty();
       }
     }
     return Relocations.isAt(ops, place, other)
         ? Optional.of(Fingerprint.of(ops.read(place)))
         : Optional.empty();
+  }
+
+  /** Where the two places differ by their letter case only, what is on record says which one. */
+  private static boolean isPlace(Path recorded, Path place, Path other) {
+    return recorded.equals(place)
+        && (FileNames.same(recorded, place) || !FileNames.alike(place, other));
   }
 
   private List<Begin> after(Begin transaction) throws FileOpsException {

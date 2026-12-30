@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -75,15 +77,16 @@ final class MemoryFileOps implements FileOps {
     }
   }
 
-  /** A change to the names of one directory, or of two; a null node removes the name. */
-  private record NameChange(Set<Path> directories, Map<Path, Node> names) {
+  /**
+   * A change to the names of one directory, or of two: some go, then some come. Where paths ignore
+   * the letter case, one name may do both, and the new letters are those that stay.
+   */
+  private record NameChange(Set<Path> directories, Set<Path> gone, Map<Path, Node> come) {
     void applyTo(Map<Path, Node> state) {
-      names.forEach((path, node) -> {
-        if (node == null) {
-          state.remove(path);
-        } else {
-          state.put(path, node);
-        }
+      gone.forEach(state::remove);
+      come.forEach((path, node) -> {
+        state.remove(path);
+        state.put(path, node);
       });
     }
   }
@@ -92,7 +95,7 @@ final class MemoryFileOps implements FileOps {
   static final int MAX_POWER_LOSS_STATES = 10_000;
 
   private final InstantSource clock;
-  private final Map<Path, Node> names = new TreeMap<>();
+  private final TreeMap<Path, Node> names = new TreeMap<>();
   private final Map<Path, Node> durableNames = new TreeMap<>();
   private final List<NameChange> pendingNames = new ArrayList<>();
   private final Set<Path> volumes = new TreeSet<>();
@@ -160,7 +163,7 @@ final class MemoryFileOps implements FileOps {
   }
 
   private void put(Path path, Node node) {
-    changeNames(path.getParent(), singleton(path, node));
+    changeNames(path.getParent(), Set.of(), Map.of(path, node));
     flushNames(path.getParent());
   }
 
@@ -217,7 +220,8 @@ final class MemoryFileOps implements FileOps {
       prefixes.add(
           IntStream.rangeClosed(0, changes.size()).mapToObj(n -> changes.subList(0, n)).toList());
     }
-    Set<Map<Path, Node>> result = new LinkedHashSet<>();
+    // By the text of the paths: two states may differ by the letter case of a name only.
+    Map<Map<String, Node>, Map<Path, Node>> result = new LinkedHashMap<>();
     for (List<List<NameChange>> choice : product(prefixes)) {
       // A change of two directories is kept if it is kept in both.
       Set<NameChange> lost = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -243,9 +247,11 @@ final class MemoryFileOps implements FileOps {
           kept.put(path, node);
         }
       });
-      result.add(kept);
+      Map<String, Node> spelled = new HashMap<>();
+      kept.forEach((path, node) -> spelled.put(path.toString(), node));
+      result.putIfAbsent(spelled, kept);
     }
-    return List.copyOf(result);
+    return List.copyOf(result.values());
   }
 
   /** The different states a power loss may leave this file in, as nodes with nothing pending. */
@@ -307,15 +313,14 @@ final class MemoryFileOps implements FileOps {
     copyNames(durableNames, copy.durableNames, copies);
     for (NameChange change : pendingNames) {
       Map<Path, Node> changed = new TreeMap<>();
-      copyNames(change.names(), changed, copies);
-      copy.pendingNames.add(new NameChange(change.directories(), changed));
+      copyNames(change.come(), changed, copies);
+      copy.pendingNames.add(new NameChange(change.directories(), change.gone(), changed));
     }
     return copy;
   }
 
   private static void copyNames(Map<Path, Node> from, Map<Path, Node> to, Map<Node, Node> copies) {
-    from.forEach((path, node) ->
-        to.put(path, node == null ? null : copies.computeIfAbsent(node, Node::copy)));
+    from.forEach((path, node) -> to.put(path, copies.computeIfAbsent(node, Node::copy)));
   }
 
   // FileOps.
@@ -347,7 +352,7 @@ final class MemoryFileOps implements FileOps {
   public synchronized Path realPath(Path path) throws FileOpsException {
     Path resolved = resolve("resolve", path, true);
     find("resolve", resolved, false);
-    return resolved;
+    return asWritten(resolved);
   }
 
   @Override
@@ -409,7 +414,7 @@ final class MemoryFileOps implements FileOps {
       throw new FileOpsException(
           FileOpsException.Kind.ALREADY_EXISTS, operation, path, "the name is taken");
     }
-    changeNames(directory, singleton(resolved, newNode(type, permissions)));
+    changeNames(directory, Set.of(), Map.of(resolved, newNode(type, permissions)));
   }
 
   @Override
@@ -456,10 +461,8 @@ final class MemoryFileOps implements FileOps {
     if (names.containsKey(to)) {
       findNotDirectory("move", to);
     }
-    if (!from.equals(to)) {
-      Map<Path, Node> change = singleton(from, null);
-      change.put(to, node);
-      changeNames(resolvedDirectory, change);
+    if (!FileNames.same(from, to)) {
+      changeNames(resolvedDirectory, Set.of(from), Map.of(to, node));
     }
   }
 
@@ -479,7 +482,7 @@ final class MemoryFileOps implements FileOps {
       throw new FileOpsException(
           FileOpsException.Kind.ALREADY_EXISTS, "link", name, "the name is taken");
     }
-    changeNames(directory, singleton(to, node));
+    changeNames(directory, Set.of(), Map.of(to, node));
   }
 
   @Override
@@ -495,30 +498,31 @@ final class MemoryFileOps implements FileOps {
     find("rename", from, false);
     Path fromDirectory = writableDirectoryOf("rename", from);
     Path toDirectory = writableDirectoryOf("rename", to);
-    if (names.containsKey(to)) {
+    // Where paths ignore the letter case, what has the new name may be what gets it.
+    boolean otherLetters = from.equals(to) && !FileNames.same(from, to);
+    if (names.containsKey(to) && !otherLetters) {
       throw new FileOpsException(
           FileOpsException.Kind.ALREADY_EXISTS, "rename", target, "the name is taken");
     }
-    if (to.startsWith(from)) {
+    if (to.startsWith(from) && !otherLetters) {
       throw other("rename", source, "the target is inside it");
     }
     if (!volumeOf(fromDirectory).equals(volumeOf(toDirectory)) || volumes.contains(from)) {
       throw new FileOpsException(
           FileOpsException.Kind.OTHER_VOLUME, "rename", source, "the target is on another volume");
     }
-    Map<Path, Node> change = new TreeMap<>();
+    Set<Path> gone = new TreeSet<>();
+    Map<Path, Node> come = new TreeMap<>();
     for (Path path : List.copyOf(names.keySet())) {
       if (path.startsWith(from)) {
         // What was done below is in the journal of the file system before this.
         flushNames(path);
-        change.put(path, null);
+        gone.add(path);
+        come.put(to.resolve(from.relativize(path).toString()).normalize(), names.get(path));
       }
     }
-    for (Path path : List.copyOf(change.keySet())) {
-      change.put(to.resolve(from.relativize(path).toString()).normalize(), names.get(path));
-    }
     NameChange nameChange =
-        new NameChange(new TreeSet<>(List.of(fromDirectory, toDirectory)), change);
+        new NameChange(new TreeSet<>(List.of(fromDirectory, toDirectory)), gone, come);
     nameChange.applyTo(names);
     pendingNames.add(nameChange);
     names.get(fromDirectory).modified = clock.instant();
@@ -546,14 +550,14 @@ final class MemoryFileOps implements FileOps {
     if (names.keySet().stream().anyMatch(path -> resolved.equals(path.getParent()))) {
       throw other("delete directory", directory, "it is not empty");
     }
-    changeNames(writableDirectoryOf("delete directory", resolved), singleton(resolved, null));
+    changeNames(writableDirectoryOf("delete directory", resolved), Set.of(resolved), Map.of());
   }
 
   @Override
   public synchronized void delete(Path file) throws FileOpsException {
     Path resolved = resolve("delete", file, false);
     findNotDirectory("delete", resolved);
-    changeNames(writableDirectoryOf("delete", resolved), singleton(resolved, null));
+    changeNames(writableDirectoryOf("delete", resolved), Set.of(resolved), Map.of());
   }
 
   // Names.
@@ -562,14 +566,17 @@ final class MemoryFileOps implements FileOps {
     return new Node(type, nextIdentity++, clock.instant(), permissions);
   }
 
-  private static Map<Path, Node> singleton(Path path, Node node) {
-    Map<Path, Node> change = new TreeMap<>();
-    change.put(path, node);
-    return change;
+  /** The path in the letters that its directories have, as the real path of a file is. */
+  private Path asWritten(Path path) {
+    Path written = path.getRoot();
+    for (Path name : path) {
+      written = names.floorKey(written.resolve(name));
+    }
+    return written;
   }
 
-  private void changeNames(Path directory, Map<Path, Node> change) {
-    NameChange nameChange = new NameChange(Set.of(directory), change);
+  private void changeNames(Path directory, Set<Path> gone, Map<Path, Node> come) {
+    NameChange nameChange = new NameChange(Set.of(directory), gone, come);
     nameChange.applyTo(names);
     pendingNames.add(nameChange);
     names.get(directory).modified = clock.instant();

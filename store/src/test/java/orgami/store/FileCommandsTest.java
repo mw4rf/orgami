@@ -257,8 +257,48 @@ class FileCommandsTest {
     Path upper = ORG.resolve("NOTES.org");
     Done done = done(move(FILE, OLD, upper));
     assertEquals(OLD, text(memory, upper));
+    assertEquals(Optional.of(upper.toString()), written(ORG, "notes.org"));
+    assertEquals(List.of(upper.toString()), shownAs("notes.org"));
     undo(done.undo());
     assertEquals(OLD, text(memory, FILE));
+    assertEquals(Optional.of(FILE.toString()), written(ORG, "notes.org"));
+    assertEquals(List.of(FILE.toString()), shownAs("notes.org"));
+  }
+
+  @Test
+  void theLetterCaseOfAFolderIsChanged() throws FileOpsException {
+    Path upper = ORG.resolve("SUB");
+    Done done = done(moveFolder(SUB, upper));
+    assertEquals(Optional.of(upper.toString()), written(ORG, "sub"));
+    assertEquals(List.of(upper.resolve("deep.org").toString()), shownAs("deep.org"));
+    undo(done.undo());
+    assertEquals(Optional.of(SUB.toString()), written(ORG, "sub"));
+    assertEquals(List.of(DEEP.toString()), shownAs("deep.org"));
+  }
+
+  /** A name as the directory has it: paths that differ by their letters may be equal. */
+  private Optional<String> written(Path directory, String name) throws FileOpsException {
+    return memory.list(directory).stream()
+        .filter(path -> path.getFileName().toString().equalsIgnoreCase(name))
+        .map(Path::toString)
+        .collect(java.util.stream.Collectors.reducing((_, _) -> "two of them"));
+  }
+
+  private List<String> shownAs(String name) {
+    return shown().stream()
+        .map(Path::toString)
+        .filter(path -> path.toLowerCase(java.util.Locale.ROOT).endsWith(name))
+        .toList();
+  }
+
+  /** Where paths ignore the letter case, the file that is known is found under its new name. */
+  @Test
+  void aNameWhoseLetterCaseChangedElsewhereIsShownAsItIs() throws FileOpsException {
+    await(desk.coordinator.started());
+    Path upper = ORG.resolve("NOTES.org");
+    memory.rename(FILE, upper);
+    await(desk.workspace.refresh());
+    assertEquals(List.of(upper.toString()), shownAs("notes.org"));
   }
 
   @Test

@@ -278,7 +278,9 @@ public final class Workspace {
     AtomicInteger read = new AtomicInteger();
     scan.files()
         .forEach((path, stat) -> {
-          Optional<FileSnapshot> known = before.file(path);
+          // On Windows, what is known may be of the same file before its letter case changed.
+          Optional<FileSnapshot> known =
+              before.file(path).filter(file -> FileNames.same(file.path(), path));
           boolean parse = request.parse.contains(path);
           boolean unchanged = known.flatMap(FileSnapshot::stat).equals(Optional.of(stat));
           if (parse || request.verify || !unchanged) {

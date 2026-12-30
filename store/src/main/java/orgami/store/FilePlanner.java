@@ -143,7 +143,7 @@ final class FilePlanner {
 
   Planned plan(Wanted wanted) {
     try {
-      if (wanted.to().equals(Optional.of(wanted.from()))) {
+      if (wanted.to().filter(to -> FileNames.same(to, wanted.from())).isPresent()) {
         return new Planned.Nothing();
       }
       return new Planned.Ready(
@@ -219,11 +219,11 @@ final class FilePlanner {
     Path from = wanted.from();
     Path to = wanted.to().orElseThrow();
     Path realFrom = existingFolder(from);
-    if (to.startsWith(from)) {
+    if (isInside(to, from)) {
       throw new Ended(to, Refusal.Plain.INSIDE_ITSELF);
     }
     Path realTo = target(to, Optional.of(realFrom), true);
-    if (realTo.startsWith(realFrom)) {
+    if (isInside(realTo, realFrom) || FileNames.same(realTo, realFrom)) {
       throw new Ended(to, Refusal.Plain.INSIDE_ITSELF);
     }
     if (!ops.sameVolume(realFrom, realTo.getParent())) {
@@ -263,6 +263,11 @@ final class FilePlanner {
     }
     return new Plan(
         wanted, realFrom, Optional.of(realTo), Optional.empty(), files, List.copyOf(warnings));
+  }
+
+  /** Two names of a folder that differ by their letter case start with each other on Windows. */
+  private static boolean isInside(Path path, Path folder) {
+    return path.startsWith(folder) && path.getNameCount() > folder.getNameCount();
   }
 
   private Plan emptyFolder(Wanted wanted) throws Ended, FileOpsException {
@@ -387,7 +392,8 @@ final class FilePlanner {
     // Two names that differ by their letters only are one name on some of the drives that a
     // synchronisation may bring the files to.
     for (Path taken : ops.list(parent)) {
-      if (FileNames.alike(taken, real) && !realFrom.equals(Optional.of(taken))) {
+      if (FileNames.alike(taken, real)
+          && realFrom.filter(own -> FileNames.same(own, taken)).isEmpty()) {
         throw new Ended(to, Refusal.Plain.FILE_EXISTS);
       }
     }
