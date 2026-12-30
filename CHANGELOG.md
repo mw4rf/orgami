@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.1.0
+
+orgami becomes a notebook as well: a page for each day, notes in folders, files that can be renamed and moved
+with their links, and more of Org's own agenda. Every new preference has the default of Org, or changes
+nothing until you set it, but for what is listed under "Changed".
+
+### What is new
+
+- **Note of the day.** A page with the note of one day and the agenda of that day beside it (`Cmd-6`). Writing
+  in it makes the note. The small month marks the days that have one. A task without a date in the note of a
+  day can belong to that day (`notes.daily.tasks`).
+- **Kinds of notes.** Each with its folder, its file name and its first lines (`notes.kind`).
+- **Sidebar.** Notes in their folders, files that you pin, the ten opened last, an order by title or by last
+  change, and the groups that you choose (`ui.sidebar`).
+- **Files.** New Note Here, New Folder, Rename, Move to Folder, Move to Trash, Trash and Show in the File
+  Manager. The links to a file and those in it follow it, and one Undo takes all of it back.
+- **Dragging.** Files and folders onto a folder, entries onto a file (Refile to File), pinned files among
+  themselves.
+- **Links.** The places that name an entry or a file without a link, each with a button to link it; a map of
+  the links; Go to… (`Cmd-P`) for a file, a note or an entry by its name.
+- **Images and attachments.** Images under their line in the note editor, with their `:width`; `attachment:`
+  links, and documents that the system opens (`attach.open_extensions`).
+- **Time blocks.** A list beside the calendar, whose entries are dropped on an hour.
+- **Habits**, with the graph of org-habit (`agenda.habit`).
+- **Projects and tasks that wait.** The view Stuck Projects (`projects`), and tasks that wait for others or for
+  their boxes, off by default (`todo.enforce_dependencies`, `todo.enforce_checkbox_dependencies`).
+- **Anniversaries, computed dates and holidays.** Seven functions of the Emacs diary are read without running
+  any code; holidays are declared in `agenda.holiday`.
+- **Outline.** A filter by state, tag or text for the outline of a file (`Cmd-Shift-L`).
+- **Tags and keywords.** Rename, merge or remove a tag, and rename a keyword, in all files as one step for
+  Undo. Groups of tags are shown as a tree and searched as in Org. The filter of the sidebar takes all of
+  several tags, any of them, or leaves some out.
+- **Command line.** `./og apply` has `rename-file`, `trash-file`, `rename-tag`, `remove-tag`, `rename-keyword` and
+  `toggle-ordered`; `./og fuzz` has the target `diary`.
+
+### Changed
+
+- orgami now renames, moves and puts away Org files, when you ask for it. It still deletes none: a file that
+  you put away is in a trash of its own, which it never empties.
+- Dates such as `%%(diary-float t 4 2)` were counted and shown on no day. Seven functions are now read, and
+  their days are in the agenda, the calendar, the queries and the calendar export.
+- A task with `STYLE: habit` is listed on today only, as in org-habit, and no longer on the days to come.
+  `agenda.habit.only_for_today = false` brings that back.
+- Open Today's Note goes to the page of the day. It no longer makes the note until you write.
+- Notes are in their folders in the sidebar, which also has the groups Pinned and Recent.
+  `ui.sidebar.notes = "flat"` and `ui.sidebar.groups` bring the former sidebar back.
+- Searching for a tag that is the parent of a group also finds the tags of the group, as in Org.
+  `tags.group_search = false` ends that.
+- The plain words `blocked`, `project` and `stuck` are now filters of the queries. Put them between quotes to
+  search for them in the text.
+- There is a fourth view, Stuck Projects. A view of yours with that name replaces it.
+- An `attachment:` link, which did nothing, opens its file.
+- In the calendar export, a plain date that stands after a computed one in the same entry gets a new
+  identifier once. A calendar that has read the former file may show that event as a new one.
+
+### Not in this version
+
+- Undo after a restart, `#+SETUPFILE:`, formulas of tables, running code blocks, exporting to HTML or PDF,
+  synchronising with an online calendar, dragging text in the editor, and automatic updates.
+- Any other function of the Emacs diary.
+- Emptying the trash from the window. Images in the `webp` format, and animated ones.
+
+### Known limits
+
+- Lines `#+INCLUDE:` and `#+SETUPFILE:`, links through an abbreviation, and links in files that cannot be
+  written do not follow a file. They are named first.
+- A folder is moved within one disk only. The backups made before a file was renamed stay under its old name.
+- Creating a file cannot be undone. Move it to the trash.
+- Tags and keywords are not renamed in archives.
+- The dragging, the map, the images and the page of the day were tested without a screen only.
+
 ## 1.0.0
 
 The first version of orgami: calendar, tasks and notes on top of a folder of Emacs Org files. It is
