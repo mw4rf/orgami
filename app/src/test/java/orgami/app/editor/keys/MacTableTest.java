@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import orgami.app.editor.KeyStroke;
 import orgami.app.editor.KeyTable;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
 import orgami.engine.preferences.EditorPreferences.Keymap;
 
@@ -113,8 +114,9 @@ class MacTableTest {
   /** The profile only adds to the table of the control. */
   @Test
   void addsTheseKeys() {
-    driver.start("");
-    Set<KeyStroke> added = new HashSet<>(driver.editor.keys().actions().keySet());
+    KeysDriver mac = new KeysDriver(Keymap.MACOS, OperatingSystem.MACOS);
+    mac.start("");
+    Set<KeyStroke> added = new HashSet<>(mac.editor.keys().actions().keySet());
     assertTrue(added.containsAll(KeyTable.macos().actions().keySet()));
     added.removeAll(KeyTable.macos().actions().keySet());
     assertEquals(6, added.size());

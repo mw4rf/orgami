@@ -198,7 +198,12 @@ class CommandsTest {
         Shortcuts.parse("cmd-,"));
     assertEquals(
         Optional.of(new KeyCodeCombination(KeyCode.MINUS, KeyCombination.CONTROL_DOWN)),
-        Shortcuts.parse("Ctrl--"));
+        Shortcuts.parse("Ctrl--", OperatingSystem.MACOS));
+    for (OperatingSystem system : List.of(OperatingSystem.WINDOWS, OperatingSystem.LINUX)) {
+      assertEquals(
+          Optional.of(new KeyCodeCombination(KeyCode.MINUS, KeyCombination.SHORTCUT_DOWN)),
+          Shortcuts.parse("Ctrl--", system));
+    }
     assertEquals(
         Optional.of(new KeyCodeCombination(KeyCode.DIGIT1, KeyCombination.ALT_DOWN)),
         Shortcuts.parse("Alt-1"));

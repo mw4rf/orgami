@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -74,21 +76,33 @@ class SystemPresenceTest {
 
   @ParameterizedTest
   @CsvSource({
-    "Ctrl-Alt-Cmd-N, N, 6400",
-    "Cmd-Shift-N, N, 768",
-    "Ctrl-Space, SPACE, 4096",
+    "SHORTCUT+CTRL+ALT+N, N, 6400",
+    "SHORTCUT+SHIFT+N, N, 768",
+    "CTRL+SPACE, SPACE, 4096",
     "F6, F6, 0",
-    "Shift-F6, F6, 512",
+    "SHIFT+F6, F6, 512",
   })
-  void aShortcutHasTheMaskOfItsModifiers(String text, KeyCode key, int mask) {
-    GlobalShortcut shortcut = Shortcuts.parse(text).flatMap(GlobalShortcut::of).orElseThrow();
-
+  void aShortcutHasTheMaskOfItsModifiers(String keys, KeyCode key, int mask) {
+    GlobalShortcut shortcut = GlobalShortcut.of(combination(keys)).orElseThrow();
     assertEquals(key, shortcut.key());
-    // Cmd is Control where there is no such key.
-    boolean mac = System.getProperty("os.name").startsWith("Mac");
-    if (mac || !text.contains("Cmd")) {
-      assertEquals(mask, MacKeys.modifiers(shortcut));
-    }
+    assertEquals(mask, MacKeys.modifiers(shortcut));
+  }
+
+  /** What the preferences give on a Mac, on any host: elsewhere Ctrl is the shortcut key. */
+  private static KeyCodeCombination combination(String names) {
+    List<String> all = List.of(names.split("\\+"));
+    KeyCombination.Modifier[] held =
+        all.subList(0, all.size() - 1).stream()
+            .map(name ->
+                switch (name) {
+                  case "SHORTCUT" -> KeyCombination.SHORTCUT_DOWN;
+                  case "CTRL" -> KeyCombination.CONTROL_DOWN;
+                  case "ALT" -> KeyCombination.ALT_DOWN;
+                  case "SHIFT" -> KeyCombination.SHIFT_DOWN;
+                  default -> throw new IllegalArgumentException(name);
+                })
+            .toArray(KeyCombination.Modifier[]::new);
+    return new KeyCodeCombination(KeyCode.valueOf(all.getLast()), held);
   }
 
   /** Else the letter could not be typed any more, in any application. */

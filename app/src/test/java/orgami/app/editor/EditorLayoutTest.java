@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.editor.KeyStroke.Modifier.ALT;
 import static orgami.app.editor.KeyStroke.Modifier.SHIFT;
-import static orgami.app.editor.KeyStroke.Modifier.SHORTCUT;
 
 import java.util.List;
 import javafx.event.Event;
@@ -160,10 +159,10 @@ class EditorLayoutTest {
       assertTrue(rows.getFirst().getWidth() > EditorDriver.WIDTH);
       assertTrue(viewport.horizontalBar().isVisible());
     });
-    driver.press(KeyCode.RIGHT, SHORTCUT);
+    driver.lineEnd();
     assertTrue(driver.caretBounds().getMaxX() < EditorDriver.WIDTH, "the caret is in view");
     assertTrue(driver.caretBounds().getMinX() > EditorDriver.WIDTH / 2.0);
-    driver.press(KeyCode.LEFT, SHORTCUT);
+    driver.lineStart();
     assertEquals(Viewport.PADDING, driver.caretBounds().getMinX(), 1);
 
     driver.run(() -> editor.wrappingProperty().set(true));
@@ -175,11 +174,11 @@ class EditorLayoutTest {
   void theCaretStaysOnTheEndOfAWrappedLine() {
     show("word ".repeat(200));
     double first = driver.caretBounds().getMinY();
-    driver.press(KeyCode.RIGHT, SHORTCUT);
+    driver.lineEnd();
     TextPoint end = driver.caret();
     assertTrue(end.column() > 20 && end.column() < 200);
     assertEquals(first, driver.caretBounds().getMinY());
-    driver.press(KeyCode.RIGHT, SHORTCUT);
+    driver.lineEnd();
     assertEquals(end, driver.caret());
 
     driver.press(KeyCode.DOWN);
@@ -188,7 +187,7 @@ class EditorLayoutTest {
 
     driver.moveTo(0, end.column());
     assertTrue(driver.caretBounds().getMinY() > first, "the same place, on the next line");
-    driver.press(KeyCode.LEFT, SHORTCUT);
+    driver.lineStart();
     assertEquals(end, driver.caret());
     driver.press(KeyCode.UP);
     assertEquals(TextPoint.START, driver.caret());
@@ -359,7 +358,7 @@ class EditorLayoutTest {
     driver.press(KeyCode.UP);
     driver.press(KeyCode.BACK_SPACE);
     assertEquals("first\n" + line + "\nlast", driver.text());
-    driver.press(KeyCode.DOWN, SHORTCUT);
+    driver.textEnd();
     assertEquals(new TextPoint(2, 4), driver.caret());
     driver.press(KeyCode.PAGE_UP);
     driver.run(editor::selectAll);

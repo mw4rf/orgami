@@ -56,6 +56,7 @@ import orgami.app.note.Passage;
 import orgami.app.note.TextCommand;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.HostKeys;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.editing.lists.ListCommands;
@@ -187,22 +188,15 @@ class NoteCommandsTest {
   }
 
   private void fire(EventType<KeyEvent> type, String character, KeyCode code, Set<Modifier> held) {
-    note.control()
-        .fireEvent(
-            new KeyEvent(
-                type,
-                character,
-                "",
-                code,
-                held.contains(Modifier.SHIFT),
-                held.contains(Modifier.CONTROL),
-                held.contains(Modifier.ALT),
-                held.contains(Modifier.SHORTCUT)));
+    note.control().fireEvent(HostKeys.event(type, character, code, held));
   }
 
-  /** Presses keys by their names, apart by blanks: {@code M-S-Left}, {@code C-c}, {@code *}. */
+  /**
+   * Presses keys by their names, apart by blanks: {@code M-S-Left}, {@code C-c}, {@code *}. Those
+   * of a command of Org are the ones of a Mac, for which others may stand here.
+   */
   private void keys(String names) {
-    for (String name : names.split(" ")) {
+    for (String name : HostKeys.ofOrg(names).split(" ")) {
       List<Modifier> held = new ArrayList<>();
       String rest = name;
       while (rest.length() > 2 && rest.charAt(1) == '-') {
@@ -401,9 +395,7 @@ class NoteCommandsTest {
 
   /** Emacs and Vim have on Meta what is on Control and Option in the map of macOS. */
   private static String in(Keymap keymap, String keys) {
-    return keymap == Keymap.MACOS && OperatingSystem.current() == OperatingSystem.MACOS
-        ? keys
-        : keys.replace("C-M-", "M-");
+    return keymap == Keymap.MACOS ? HostKeys.ofOrg(keys) : keys.replace("C-M-", "M-");
   }
 
   private void check(Keymap keymap, List<Row> written, boolean ownStep) {
@@ -472,7 +464,7 @@ class NoteCommandsTest {
 
   // --- Where a command does not apply ------------------------------------------
 
-  /** Keys, a text, and what the profile makes of it. */
+  /** Keys, a text, and what the profile makes of it. Those that move are the ones of a Mac. */
   @ParameterizedTest
   @CsvSource(
       delimiter = ';',
@@ -500,7 +492,7 @@ class NoteCommandsTest {
       Keymap keymap, String keys, String before, String after) {
     open("* a\nx\n", keymap(keymap), Extent.WHOLE_FILE);
     put(before.replace('¦', '|').replace("|>", CARET));
-    keys(keys);
+    keys(keymap == Keymap.EMACS ? keys : HostKeys.ofText(keys));
     String expected = after.replace('¦', '|').replace('¶', '\n');
     if (keys.equals("M-S-Left") && before.contains("<|")) {
       // The selection goes on to the word before; the item stays.
@@ -671,7 +663,7 @@ class NoteCommandsTest {
         note.session, state -> state.content().files().get(note.file).writable().isEmpty());
     openPassage(Extent.WHOLE_FILE);
     HeadlessFx.run(() -> note.control().moveTo(new TextPoint(0, 9)));
-    keys("RET M-Left");
+    keys("RET " + HostKeys.ofText("M-Left"));
     assertEquals("- one |>two\n* h\n", state());
     assertFalse(note.isEnabled(CommandId.TOGGLE_CHECKBOX));
   }

@@ -52,6 +52,7 @@ import orgami.app.editor.text.TextPoint;
 import orgami.app.note.Passage;
 import orgami.app.note.TextCommand;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.HostKeys;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.FileOutline;
@@ -169,22 +170,15 @@ class NoteRobustnessTest {
   }
 
   private void fire(EventType<KeyEvent> type, String character, KeyCode code, Set<Modifier> held) {
-    note.control()
-        .fireEvent(
-            new KeyEvent(
-                type,
-                character,
-                "",
-                code,
-                held.contains(Modifier.SHIFT),
-                held.contains(Modifier.CONTROL),
-                held.contains(Modifier.ALT),
-                held.contains(Modifier.SHORTCUT)));
+    note.control().fireEvent(HostKeys.event(type, character, code, held));
   }
 
-  /** Presses keys by their names, apart by blanks: {@code M-S-Left}, {@code C-c}, {@code *}. */
+  /**
+   * Presses keys by their names, apart by blanks: {@code M-S-Left}, {@code C-c}, {@code *}. Those
+   * of a command of Org are the ones of a Mac, for which others may stand here.
+   */
   private void keys(String names) {
-    for (String name : names.split(" ")) {
+    for (String name : HostKeys.ofOrg(names).split(" ")) {
       List<Modifier> held = new ArrayList<>();
       String rest = name;
       while (rest.length() > 2 && rest.charAt(1) == '-') {
@@ -706,6 +700,7 @@ class NoteRobustnessTest {
         });
         pressed.append(' ').append(key);
         String text = note.text();
+        boolean over = NoteWindow.fx(() -> !note.control().selection().isEmpty());
         long returns = text.chars().filter(c -> c == '\r').count();
         switch (key) {
           case "BACK" -> press(KeyCode.BACK_SPACE, "");
@@ -717,6 +712,8 @@ class NoteRobustnessTest {
           default -> keys(key);
         }
         if (Set.of("RET", "x", "M-Up", "M-Down", "TAB").contains(key)
+            // What is typed over a selection takes the place of what it has.
+            && !over
             && NoteWindow.fx(() -> note.control().selection().isEmpty())
             && !kind.equals("mixed")) {
           assertTrue(
@@ -1112,7 +1109,9 @@ class NoteRobustnessTest {
     if (keymap == Keymap.VIM) {
       keys("ESC i");
     }
-    for (String key : List.of("Right", "Left", "M-Right", "M-Left", "S-Right", "S-Left")) {
+    String wordOn = keymap == Keymap.EMACS ? "M-Right" : HostKeys.ofText("M-Right");
+    String wordBack = keymap == Keymap.EMACS ? "M-Left" : HostKeys.ofText("M-Left");
+    for (String key : List.of("Right", "Left", wordOn, wordBack, "S-Right", "S-Left")) {
       HeadlessFx.run(
           () -> note.control().moveTo(new TextPoint(1, key.endsWith("Right") ? 0 : LINE.length())));
       List<Integer> seen = new ArrayList<>();

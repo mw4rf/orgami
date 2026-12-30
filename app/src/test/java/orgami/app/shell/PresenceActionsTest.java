@@ -40,6 +40,7 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.FakePresence;
 import orgami.app.testing.FakePresence.Call;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.HostKeys;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
@@ -319,7 +320,10 @@ class PresenceActionsTest {
     waitUntil("shortcut", () -> presence.shortcut().isPresent());
     var keys = HeadlessFx.call(() -> presence.shortcut().orElseThrow());
     assertEquals(KeyCode.N, keys.key());
-    assertTrue(keys.control() && keys.option() && !keys.command() && !keys.shift());
+    // Where there is no Command key, Control is the key of the shortcuts.
+    assertEquals(HostKeys.COMMAND, keys.control());
+    assertEquals(!HostKeys.COMMAND, keys.command());
+    assertTrue(keys.option() && !keys.shift());
 
     HeadlessFx.run(presence::press);
     assertTrue(capturing());

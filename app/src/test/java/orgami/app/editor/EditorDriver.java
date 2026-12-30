@@ -125,6 +125,29 @@ final class EditorDriver {
             mac && held.contains(Modifier.SHORTCUT)));
   }
 
+  /** Goes to the start of a line of the screen, with the key of the system for it. */
+  void lineStart() {
+    if (shortcutIsCommand()) {
+      press(KeyCode.LEFT, Modifier.SHORTCUT);
+    } else {
+      press(KeyCode.HOME);
+    }
+  }
+
+  /** Goes to the end of a line of the screen. */
+  void lineEnd() {
+    if (shortcutIsCommand()) {
+      press(KeyCode.RIGHT, Modifier.SHORTCUT);
+    } else {
+      press(KeyCode.END);
+    }
+  }
+
+  /** Goes to the end of the text. */
+  void textEnd() {
+    press(shortcutIsCommand() ? KeyCode.DOWN : KeyCode.END, Modifier.SHORTCUT);
+  }
+
   /** False on Linux, where Control is the key of shortcuts. */
   static boolean shortcutIsCommand() {
     return new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.A, false, false, false, true)

@@ -52,6 +52,7 @@ import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.PreferencePath;
@@ -920,7 +921,8 @@ class PreferencesWindowTest {
       settle();
       assertEquals("", HeadlessFx.call(() -> section.message(id)), id.action());
       assertEquals(
-          (shift ? "Alt-Shift-" : "Ctrl-Alt-") + key.getName(),
+          // The file has one name for the key of the shortcuts, on all systems.
+          (shift ? "Alt-Shift-" : HostKeys.COMMAND ? "Ctrl-Alt-" : "Cmd-Alt-") + key.getName(),
           written().shortcuts().get(id.action()));
       chosen.add(written().shortcuts().get(id.action()));
     }
@@ -978,8 +980,9 @@ class PreferencesWindowTest {
     press(search, KeyCode.ESCAPE, false, false);
     assertEquals("", text());
     HeadlessFx.run(search::fire);
-    press(search, KeyCode.F7, false, false);
-    assertEquals(Map.of("search", "F7"), written().shortcuts());
+    // One that no command has on any system.
+    press(search, KeyCode.F19, false, false);
+    assertEquals(Map.of("search", "F19"), written().shortcuts());
     HeadlessFx.run(search::fire);
     press(search, KeyCode.BACK_SPACE, false, false);
     assertEquals(Map.of("search", ""), written().shortcuts());

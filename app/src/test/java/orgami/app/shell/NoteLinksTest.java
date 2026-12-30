@@ -41,6 +41,7 @@ import orgami.app.model.Banner;
 import orgami.app.note.LinkSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.EditorPreferences.Keymap;
@@ -514,9 +515,9 @@ class NoteLinksTest {
                 MouseButton.PRIMARY,
                 1,
                 false,
+                command && !HostKeys.COMMAND,
                 false,
-                false,
-                command,
+                command && HostKeys.COMMAND,
                 type == MouseEvent.MOUSE_PRESSED,
                 false,
                 false,
