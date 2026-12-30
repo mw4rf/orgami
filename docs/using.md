@@ -11,6 +11,8 @@ Palette (`Cmd-K`), which also says why a command is not available. Their shortcu
 - **A file** is shown as an outline that you can fold.
 - **Search** (`Cmd-F`) takes words and [filters](configuration.md#queries). A search can be saved as a
   view.
+- **The Command Palette** (`Cmd-K`) also goes to a view, a file or an entry by its name: see
+  [Going somewhere by its name](#going-somewhere-by-its-name).
 - **The inspector** changes the state, the priority, the tags, the dates and the properties. It also
   shows the records and clock times of the entry, and what links to it.
 
@@ -27,6 +29,20 @@ refused, never guessed.
 **Moving entries.** The Entry menu has **Refile…** (under another heading), **Archive**, **Move Up**,
 **Move Down**, **Promote**, **Demote** and **Delete Entry…**. Each takes along what is under the entry.
 Refile offers the headings of `refile.targets`; without this key, the top headings of the same file.
+
+### Going somewhere by its name
+
+Press `Cmd-K` and type a part of a name. The palette lists the commands, then your views, the files and the
+entries, each kind in this order. A file is found by its name and by its `#+title:`, an entry by its title,
+from two letters on. Letter case and accents do not matter, and the first letters of the words are enough.
+
+Enter takes the line that is chosen: the first one that matches well, whatever its kind. A file opens as
+an outline. An entry is selected in the outline of its file. If it was moved meanwhile, orgami goes where it is
+now; if it is gone, orgami says so.
+
+At most 20 files and 20 entries are listed, with the number of the others: type more letters to find those. As
+in the search, archived entries, commented ones and archive files are left out, and so are the entries of
+the areas with `agenda = false`. The files of these areas are found.
 
 ## Several entries
 

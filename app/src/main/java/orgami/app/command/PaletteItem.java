@@ -4,29 +4,39 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import javafx.scene.input.KeyCombination;
-import orgami.app.model.TypeAhead;
+import orgami.app.model.NameMatch;
 
 /**
  * A line of the command palette, as things are when the palette opens.
  *
  * @param key the characters that choose it when they are typed alone
+ * @param place where a file or an entry is
  * @param reason why it is not available, if that is known
  */
 public record PaletteItem(
+    Kind kind,
     String title,
     Optional<KeyCombination> shortcut,
     Optional<String> key,
+    Optional<String> place,
     boolean available,
     Optional<String> reason,
     Runnable action) {
-  private static final Pattern BETWEEN_WORDS = Pattern.compile("[^\\p{L}\\p{N}]+");
+  /** What a line leads to, in the order in which the palette shows them. */
+  public enum Kind {
+    ACTION,
+    VIEW,
+    FILE,
+    ENTRY
+  }
 
   public static PaletteItem of(Command command) {
     return new PaletteItem(
+        Kind.ACTION,
         command.title(),
         command.shortcut(),
+        Optional.empty(),
         Optional.empty(),
         !command.disabled().get(),
         command.disabledReason(),
@@ -35,7 +45,43 @@ public record PaletteItem(
 
   /** Makes the line of a view. */
   public static PaletteItem ofView(String title, Optional<String> key, Runnable action) {
-    return new PaletteItem(title, Optional.empty(), key, true, Optional.empty(), action);
+    return new PaletteItem(
+        Kind.VIEW, title, Optional.empty(), key, Optional.empty(), true, Optional.empty(), action);
+  }
+
+  /**
+   * Makes the line of a file or an entry.
+   *
+   * @param place empty if there is nothing to add to the name
+   */
+  public static PaletteItem ofName(Kind kind, String name, String place, Runnable action) {
+    return new PaletteItem(
+        kind,
+        name,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.of(place).filter(text -> !text.isEmpty()),
+        true,
+        Optional.empty(),
+        action);
+  }
+
+  /** Makes the line that says how many others there are: it leads nowhere. */
+  public static PaletteItem ofMore(Kind kind, String text) {
+    return new PaletteItem(
+        kind,
+        text,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty(),
+        false,
+        Optional.empty(),
+        () -> {});
+  }
+
+  /** Whether it is a file or an entry, or tells of more of them. */
+  public boolean isName() {
+    return kind == Kind.FILE || kind == Kind.ENTRY;
   }
 
   /** What is shown beside the title: the shortcut, or the key to type here. */
@@ -54,6 +100,12 @@ public record PaletteItem(
         .toList();
   }
 
+  /** Whether what is typed is the key, or is in the title as more than letters in order. */
+  public boolean isClose(String typed) {
+    int rank = new NameMatch(typed).rank(NameMatch.plain(title));
+    return isKey(typed) || rank != NameMatch.NONE && rank != NameMatch.LOOSE;
+  }
+
   /** Whether what is typed is the key of this item. */
   public boolean isKey(String typed) {
     return key.filter(typed::equals).isPresent();
@@ -61,72 +113,34 @@ public record PaletteItem(
 
   /**
    * Returns the items that match what is typed: first the one whose key it is, with its letter
-   * case; then, whatever the letter case and the accents, those whose title starts with it, then
-   * those with a word that does, those with words that start with each of its words, those that
-   * contain it, and those that have its letters in order. Among equals, what is available comes
-   * first.
+   * case; then the actions, then the views, each in the order of {@link NameMatch#rank}. Among
+   * equals, what is available comes first.
    */
   public static List<PaletteItem> matching(String typed, List<PaletteItem> items) {
-    String wanted = plain(typed);
-    if (wanted.isEmpty() && items.stream().noneMatch(item -> item.isKey(typed))) {
+    NameMatch match = new NameMatch(typed);
+    if (match.length() == 0 && items.stream().noneMatch(item -> item.isKey(typed))) {
       return List.copyOf(items);
     }
-    record Found(PaletteItem item, int rank) {}
+    record Found(PaletteItem item, int kind, int rank) {}
     List<Found> found = new ArrayList<>();
     for (PaletteItem item : items) {
-      int rank = rank(wanted, plain(item.title()));
+      int rank = match.rank(NameMatch.plain(item.title()));
       if (item.isKey(typed)) {
-        found.add(new Found(item, -1));
-      } else if (rank >= 0) {
-        found.add(new Found(item, 2 * rank + (item.available() ? 0 : 1)));
+        found.add(new Found(item, -1, 0));
+      } else if (rank != NameMatch.NONE) {
+        found.add(new Found(item, item.kind().ordinal(), 2 * rank + (item.available() ? 0 : 1)));
       }
     }
     // The sort is stable.
-    return found.stream().sorted(Comparator.comparingInt(Found::rank)).map(Found::item).toList();
+    return found.stream()
+        .sorted(Comparator.comparingInt(Found::kind).thenComparingInt(Found::rank))
+        .map(Found::item)
+        .toList();
   }
 
-  private static int rank(String wanted, String title) {
-    if (wanted.isEmpty()) {
-      return 0;
-    }
-    if (title.startsWith(wanted)) {
-      return 0;
-    }
-    if (title.contains(" " + wanted)) {
-      return 1;
-    }
-    if (hasStartsInOrder(title, wanted)) {
-      return 2;
-    }
-    if (title.contains(wanted)) {
-      return 3;
-    }
-    return hasInOrder(title, wanted.replace(" ", "")) ? 4 : -1;
-  }
-
-  private static boolean hasStartsInOrder(String title, String wanted) {
-    String[] starts = wanted.split(" ");
-    int next = 0;
-    for (String word : title.split(" ")) {
-      if (next < starts.length && word.startsWith(starts[next])) {
-        next++;
-      }
-    }
-    return next == starts.length;
-  }
-
-  private static boolean hasInOrder(String title, String letters) {
-    int next = 0;
-    for (int i = 0; i < title.length() && next < letters.length(); i++) {
-      if (title.charAt(i) == letters.charAt(next)) {
-        next++;
-      }
-    }
-    return next == letters.length();
-  }
-
-  /** Words between single spaces: nobody types the apostrophe or the ellipsis of a title. */
-  private static String plain(String text) {
-    return BETWEEN_WORDS.matcher(TypeAhead.folded(text)).replaceAll(" ").strip();
+  /** Describes the kind only: names come from the files (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "PaletteItem[kind=" + kind + "]";
   }
 }

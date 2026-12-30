@@ -22,7 +22,14 @@ class PaletteItemTest {
 
   private static PaletteItem item(String title, boolean available) {
     return new PaletteItem(
-        title, Optional.empty(), Optional.empty(), available, Optional.empty(), () -> {});
+        PaletteItem.Kind.ACTION,
+        title,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty(),
+        available,
+        Optional.empty(),
+        () -> {});
   }
 
   @Test
@@ -35,6 +42,18 @@ class PaletteItemTest {
         List.of("Show the List", "Show or Hide Split"),
         matching("sh li", "Show or Hide Split", "Show the List"));
     assertEquals(List.of(), matching("yad", "Show Day"));
+    assertEquals(List.of("Do", "Do It"), matching("do", "Do It", "Do"));
+  }
+
+  @Test
+  void theActionsComeBeforeTheViewsHoweverTheyMatch() {
+    PaletteItem view = PaletteItem.ofView("Do", Optional.of("x"), () -> {});
+    assertEquals(
+        List.of("Undo", "Do"),
+        titles(PaletteItem.matching("do", List.of(view, item("Undo", true)))));
+    assertEquals(
+        List.of("Do", "Exit"),
+        titles(PaletteItem.matching("x", List.of(item("Exit", true), view))));
   }
 
   @Test

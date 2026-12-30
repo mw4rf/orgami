@@ -1,0 +1,90 @@
+package orgami.app.shell;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import orgami.app.command.PaletteItem;
+import orgami.app.command.PaletteItem.Kind;
+import orgami.app.controls.CommandPalette;
+import orgami.app.i18n.Messages;
+import orgami.app.links.PlaceNames;
+import orgami.app.model.WorkspaceNames;
+import orgami.app.model.WorkspaceNames.Matches;
+import orgami.app.model.WorkspaceNames.Named;
+import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
+import orgami.app.work.Background;
+import orgami.store.Log;
+import orgami.store.LogValue;
+
+/** The files and the entries as lines of the command palette (plan/UI.md §4). */
+final class PaletteNames implements CommandPalette.Names {
+  private static final Log LOG = Log.of(PaletteNames.class);
+
+  private final Background.Slot slot;
+  private final Messages messages;
+  private final Supplier<SessionState> state;
+  private final Consumer<Named> goTo;
+  private final WorkspaceNames names = new WorkspaceNames();
+
+  /**
+   * @param goTo goes to what is chosen, which may have changed since
+   */
+  PaletteNames(
+      Background background,
+      Messages messages,
+      Supplier<SessionState> state,
+      Consumer<Named> goTo) {
+    this.slot = background.slot();
+    this.messages = messages;
+    this.state = state;
+    this.goTo = goTo;
+  }
+
+  @Override
+  public void find(String typed, Consumer<CommandPalette.Lines> found) {
+    WorkspaceContent content = state.get().content();
+    slot.submit(
+        () -> {
+          WorkspaceNames.Found all = names.find(typed, content);
+          List<PaletteItem> lines = new ArrayList<>();
+          add(lines, Kind.FILE, all.files(), "count.more-files", content);
+          add(lines, Kind.ENTRY, all.entries(), "count.more-entries", content);
+          int close =
+              all.files().close()
+                  ? 0
+                  : all.entries().close()
+                      ? (int) lines.stream().filter(line -> line.kind() == Kind.FILE).count()
+                      : -1;
+          return new CommandPalette.Lines(lines, close);
+        },
+        found,
+        failure -> {
+          LOG.error("Names could not be looked for: {0}", LogValue.type(failure));
+          found.accept(CommandPalette.Lines.NONE);
+        });
+  }
+
+  private void add(
+      List<PaletteItem> lines, Kind kind, Matches matches, String count, WorkspaceContent content) {
+    for (Named one : matches.best()) {
+      String place = PlaceNames.place(one.file(), one.entry(), content);
+      lines.add(
+          PaletteItem.ofName(
+              kind, one.name(), place.equals(one.name()) ? "" : place, () -> goTo.accept(one)));
+    }
+    if (matches.more() > 0) {
+      lines.add(PaletteItem.ofMore(kind, messages.count(count, matches.more())));
+    }
+  }
+
+  WorkspaceNames names() {
+    return names;
+  }
+
+  @Override
+  public void cancel() {
+    slot.cancel();
+  }
+}

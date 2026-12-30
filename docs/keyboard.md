@@ -6,7 +6,8 @@ but for the shortcuts of [this table](#on-windows-and-linux).
 ## Commands
 
 `Cmd-K` opens the **Command Palette**: type a part of the name of a
-command, and Enter runs it. It also shows the shortcuts, and says why a command is not available.
+command, and Enter runs it. It also shows the shortcuts, and says why a command is not available. It goes
+to views, files and entries too: see [Using the window](using.md#going-somewhere-by-its-name).
 
 **File**
 

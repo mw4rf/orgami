@@ -1,7 +1,15 @@
 package orgami.app.controls;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
@@ -23,8 +31,10 @@ import orgami.app.command.PaletteItem;
 import orgami.app.i18n.Messages;
 
 /**
- * Every action by its name (plan/UI.md §4): a field and the actions that match what is typed in it.
- * It lies over the window while it is open, and closes when the focus goes elsewhere.
+ * Every action by its name (plan/UI.md §4), then the views, the files and the entries: a field and
+ * what matches what is typed in it. The files and the entries are looked for elsewhere ({@link
+ * Names}) and come a moment later; those of the text before stay until then. It lies over the
+ * window while it is open, and closes when the focus goes elsewhere.
  *
  * <p>Keys: up, down, Page Up and Page Down choose; Enter runs what is chosen, unless it is not
  * available; Escape closes.
@@ -36,6 +46,24 @@ public final class CommandPalette extends StackPane {
   private static final PseudoClass UNAVAILABLE = PseudoClass.getPseudoClass("unavailable");
   private static final int ROWS = 10;
 
+  /**
+   * The files and the entries that are found.
+   *
+   * @param close the first one that has more than the letters in order, or -1
+   */
+  public record Lines(List<PaletteItem> items, int close) {
+    public static final Lines NONE = new Lines(List.of(), -1);
+  }
+
+  /** Finds the files and the entries, in the background. */
+  public interface Names {
+    /** Only the answer to the last question comes. */
+    void find(String typed, Consumer<Lines> found);
+
+    /** The answer is not wanted any more. */
+    void cancel();
+  }
+
   private final StackPane overlay;
   private final TextField field = new SpokenField();
   private final ListView<PaletteItem> list = new ListView<>();
@@ -44,6 +72,23 @@ public final class CommandPalette extends StackPane {
   private final ChangeListener<Node> focus = (_, _, owner) -> focusMoved(owner);
 
   private List<PaletteItem> items = List.of();
+
+  private final Names names;
+
+  /** The lines at the start of the list that are of actions and views. */
+  private int own;
+
+  /** The first of them that has more than the letters typed in order, or -1. */
+  private int close;
+
+  /** Whether the files and entries are not those of what is typed yet. */
+  private boolean searching;
+
+  /** Whether the user has chosen a line since the last key. */
+  private boolean moved;
+
+  /** Whether Enter was pressed before there was anything to run. */
+  private boolean takes;
 
   /** Whether keys are typed, not names. */
   private boolean byKey;
@@ -55,9 +100,11 @@ public final class CommandPalette extends StackPane {
 
   /**
    * @param overlay what lies over the content of the window
+   * @param names finds what is no action and no view
    */
-  public CommandPalette(Messages messages, StackPane overlay) {
+  public CommandPalette(Messages messages, StackPane overlay, Names names) {
     this.overlay = overlay;
+    this.names = names;
     this.messages = messages;
     getStyleClass().add("palette");
     field.getStyleClass().add("palette-field");
@@ -99,6 +146,11 @@ public final class CommandPalette extends StackPane {
     return getParent() != null;
   }
 
+  /** Whether the files and the entries are not those of what is typed yet. */
+  public boolean isSearching() {
+    return searching;
+  }
+
   /** Opens the palette on some actions, or closes it. */
   public void toggle(List<PaletteItem> actions) {
     if (isOpen()) {
@@ -125,12 +177,13 @@ public final class CommandPalette extends StackPane {
     field.setPromptText(messages.text(kind + "prompt"));
     field.setAccessibleText(messages.text(kind + "name"));
     list.setAccessibleText(messages.text(kind + "name"));
-    none.setText(messages.text(kind + "none"));
     items = List.copyOf(actions);
     Scene scene = overlay.getScene();
     before = scene.getFocusOwner();
     overlay.getChildren().add(this);
     field.clear();
+    list.getItems().clear();
+    own = 0;
     filter();
     field.requestFocus();
     scene.focusOwnerProperty().addListener(focus);
@@ -148,6 +201,9 @@ public final class CommandPalette extends StackPane {
   }
 
   private void remove() {
+    names.cancel();
+    searching = false;
+    takes = false;
     overlay.getScene().focusOwnerProperty().removeListener(focus);
     overlay.getChildren().remove(this);
   }
@@ -165,20 +221,64 @@ public final class CommandPalette extends StackPane {
 
   private void filter() {
     String typed = field.getText();
+    names.cancel();
+    searching = false;
+    takes = false;
+    moved = false;
     List<PaletteItem> found =
         byKey ? PaletteItem.withKey(typed, items) : PaletteItem.matching(typed, items);
     if (byKey && isOpen() && found.size() == 1 && found.getFirst().isKey(typed)) {
       run(found.getFirst());
       return;
     }
-    list.getItems().setAll(found);
+    boolean more = !byKey && isOpen() && !typed.isBlank();
+    List<PaletteItem> lines = new ArrayList<>(found);
+    if (more) {
+      lines.addAll(list.getItems().subList(own, list.getItems().size()));
+    }
+    own = found.size();
+    close = IntStream.range(0, own).filter(i -> found.get(i).isClose(typed)).findFirst().orElse(-1);
+    list.getItems().setAll(lines);
     top = 0;
     int first = 0;
-    // What matches best stays chosen even if it cannot run: Enter must not run something else.
-    while (field.getText().isBlank() && first < found.size() && !found.get(first).available()) {
+    // What matches best is chosen even if it cannot run: Enter must not run something else.
+    while (typed.isBlank() && first < found.size() && !found.get(first).available()) {
       first++;
     }
-    select(first < found.size() ? first : 0);
+    select(!typed.isBlank() ? Math.max(close, 0) : first < found.size() ? first : 0);
+    searching = more;
+    showNone();
+    if (more) {
+      names.find(typed, this::found);
+    }
+  }
+
+  /**
+   * Takes the files and the entries. What the user has chosen among the lines before them stays so;
+   * else the first line that matches closely is chosen, whatever its kind.
+   */
+  private void found(Lines lines) {
+    searching = false;
+    showNone();
+    int chosen = list.getSelectionModel().getSelectedIndex();
+    list.getItems().remove(own, list.getItems().size());
+    list.getItems().addAll(lines.items());
+    if (moved && chosen < own) {
+      select(chosen);
+    } else {
+      boolean ofNames = moved || close < 0 && lines.close() >= 0;
+      select(ofNames ? own + Math.max(lines.close(), 0) : Math.max(close, 0));
+      moved = false;
+    }
+    if (takes) {
+      takes = false;
+      run(list.getSelectionModel().getSelectedItem());
+    }
+  }
+
+  private void showNone() {
+    String key = byKey ? "palette.views.none" : searching ? "palette.searching" : "palette.none";
+    none.setText(messages.text(key));
   }
 
   private void select(int index) {
@@ -193,6 +293,7 @@ public final class CommandPalette extends StackPane {
   }
 
   private void move(int step) {
+    moved = true;
     select(list.getSelectionModel().getSelectedIndex() + step);
   }
 
@@ -205,7 +306,7 @@ public final class CommandPalette extends StackPane {
       case ENTER -> {
         // With a modifier it is the shortcut of a command, which is not meant here.
         if (!event.isShortcutDown() && !event.isAltDown() && !event.isControlDown()) {
-          run(list.getSelectionModel().getSelectedItem());
+          take();
         }
       }
       case ESCAPE -> close();
@@ -218,6 +319,15 @@ public final class CommandPalette extends StackPane {
     event.consume();
   }
 
+  /** Runs what is chosen, once it is known if the user has not chosen it. */
+  private void take() {
+    if (searching && !moved && close < 0) {
+      takes = true;
+    } else {
+      run(list.getSelectionModel().getSelectedItem());
+    }
+  }
+
   private void run(PaletteItem item) {
     if (item != null && item.available()) {
       // An action may need what had the focus, or give it to something else.
@@ -226,7 +336,24 @@ public final class CommandPalette extends StackPane {
     }
   }
 
+  /** What a file or an entry is; the others say it themselves. */
+  private Optional<String> kind(PaletteItem item) {
+    return switch (item.kind()) {
+      case ACTION, VIEW -> Optional.empty();
+      case FILE -> Optional.of(messages.text("palette.kind.file"));
+      case ENTRY -> Optional.of(messages.text("palette.kind.entry"));
+    };
+  }
+
   private String spoken(PaletteItem item) {
+    if (item.isName()) {
+      return Stream.of(
+              Optional.of(item.title()),
+              item.available() ? kind(item) : Optional.<String>empty(),
+              item.place())
+          .flatMap(Optional::stream)
+          .collect(Collectors.joining(", "));
+    }
     String name =
         item.key().map(key -> messages.text("palette.key", item.title(), key)).orElse(item.title());
     return item.reason().map(reason -> name + ", " + reason).orElse(name);
@@ -237,6 +364,7 @@ public final class CommandPalette extends StackPane {
     private final Label reason = new Label();
     private final Label keys = new Label();
     private final HBox line = new HBox(title, reason, keys);
+    private final BooleanProperty named = new SimpleBooleanProperty();
 
     Cell() {
       getStyleClass().add("palette-row");
@@ -244,7 +372,11 @@ public final class CommandPalette extends StackPane {
       title.getStyleClass().add("palette-title");
       reason.getStyleClass().add("palette-reason");
       keys.getStyleClass().add("palette-keys");
-      title.setMinWidth(Region.USE_PREF_SIZE);
+      // A long title leaves some room for the place.
+      title
+          .maxWidthProperty()
+          .bind(
+              Bindings.when(named).then(widthProperty().multiply(0.6)).otherwise(Double.MAX_VALUE));
       keys.setMinWidth(Region.USE_PREF_SIZE);
       reason.setMinWidth(0);
       reason.setMaxWidth(Double.MAX_VALUE);
@@ -266,8 +398,13 @@ public final class CommandPalette extends StackPane {
       line.setVisible(shown);
       pseudoClassStateChanged(UNAVAILABLE, shown && !item.available());
       title.setText(shown ? item.title() : "");
-      reason.setText(shown ? item.reason().orElse("") : "");
-      keys.setText(shown ? item.keys() : "");
+      reason.setText(shown ? item.reason().or(item::place).orElse("") : "");
+      // The name of an action has its room; that of an entry may be of any length.
+      boolean name = shown && item.isName();
+      named.set(name);
+      title.setMinWidth(name ? 0 : Region.USE_PREF_SIZE);
+      reason.setPrefWidth(name ? 0 : Region.USE_COMPUTED_SIZE);
+      keys.setText(!shown ? "" : name && item.available() ? kind(item).orElse("") : item.keys());
       setAccessibleText(shown ? spoken(item) : null);
     }
   }

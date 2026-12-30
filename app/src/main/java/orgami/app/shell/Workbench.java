@@ -39,6 +39,7 @@ import orgami.app.i18n.Phrases;
 import orgami.app.links.LinkedFrom;
 import orgami.app.model.Banner;
 import orgami.app.model.DateWords;
+import orgami.app.model.EntryMatches;
 import orgami.app.model.Filter;
 import orgami.app.model.Findings;
 import orgami.app.model.FirstLook;
@@ -47,6 +48,7 @@ import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
 import orgami.app.model.ViewNames;
+import orgami.app.model.WorkspaceNames;
 import orgami.app.note.Passage;
 import orgami.app.platform.FileCalendar;
 import orgami.app.platform.FileSaver;
@@ -63,6 +65,7 @@ import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SessionState.Starting;
+import orgami.app.session.WorkspaceContent;
 import orgami.app.views.CalendarPage;
 import orgami.app.views.DayNotePane;
 import orgami.app.views.DayView;
@@ -170,6 +173,8 @@ public final class Workbench {
   private final Background.Slot sidebarSlot;
   private final Background.Slot monthSlot;
   private final Background.Slot pageSlot;
+  private final Background.Slot looking;
+  private final PaletteNames paletteNames;
   private final BooleanProperty ready = new SimpleBooleanProperty();
   private final BooleanProperty listed = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
@@ -347,6 +352,7 @@ public final class Workbench {
     this.sidebarSlot = background.slot();
     this.monthSlot = background.slot();
     this.pageSlot = background.slot();
+    this.looking = background.slot();
 
     window.sidebarGroupsProperty().bind(sidebar.toggledProperty());
     window.setOnDiagnostics(this::showDiagnostics);
@@ -376,7 +382,9 @@ public final class Workbench {
         messages.text("palette.reason.sheet"));
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
-    window.setViews(this::viewItems, ready);
+    this.paletteNames =
+        new PaletteNames(background, messages, session.stateProperty()::get, this::goToName);
+    window.setPlaces(this::viewItems, paletteNames, ready);
     commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
     implementCalendar(commands);
@@ -606,6 +614,43 @@ public final class Workbench {
     focusContent();
   }
 
+  /**
+   * Goes to a file or an entry that the palette has found. What is typed is saved first, and the
+   * file may have changed since.
+   */
+  private void goToName(WorkspaceNames.Named wanted) {
+    leaveNote(() -> {
+      if (wanted.entry().isPresent()) {
+        EntryInfo entry = wanted.entry().get();
+        CaptureForm.follow(new SelectedEntry(entry), state.content())
+            .ifPresentOrElse(now -> goTo(now.info()), () -> look(entry));
+      } else if (state.content().files().containsKey(wanted.file())) {
+        goAndFocus(new File(wanted.file()));
+      } else {
+        showPage();
+        refuse(messages.text("palette.gone.file"));
+      }
+    });
+  }
+
+  /** An entry whose text has changed too is looked for by its place, as the lists do. */
+  private void look(EntryInfo entry) {
+    WorkspaceContent content = state.content();
+    List<FileOutline> now = content.outline(entry.file().path()).stream().toList();
+    looking.submit(
+        () -> EntryMatches.between(List.of(entry), now).now(entry),
+        found ->
+            found
+                .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()))
+                .ifPresentOrElse(
+                    one -> goTo(one.info()),
+                    () -> {
+                      showPage();
+                      refuse(messages.text("palette.gone.entry"));
+                    }),
+        failure -> LOG.error("An entry could not be looked for: {0}", LogValue.type(failure)));
+  }
+
   /** Brings entries that have moved in their file into sight, if that is the file shown. */
   private void follow(Path file, List<Integer> offsets) {
     if (shown == outline.node() && place instanceof File(Path path) && path.equals(file)) {
@@ -703,6 +748,11 @@ public final class Workbench {
   /** The notes and the notes of days. */
   NotebookActions notebook() {
     return notebook;
+  }
+
+  /** What finds the files and the entries of the palette. */
+  PaletteNames paletteNames() {
+    return paletteNames;
   }
 
   /** The note of the day that is shown. */

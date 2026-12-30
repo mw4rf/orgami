@@ -64,6 +64,19 @@ public final class MainWindow {
   private final CommandPalette palette;
   private final BooleanProperty viewsReady = new SimpleBooleanProperty();
   private Supplier<List<PaletteItem>> views = List::of;
+
+  /** There are no files before there is a workspace. */
+  private CommandPalette.Names names =
+      new CommandPalette.Names() {
+        @Override
+        public void find(String typed, Consumer<CommandPalette.Lines> found) {
+          found.accept(CommandPalette.Lines.NONE);
+        }
+
+        @Override
+        public void cancel() {}
+      };
+
   private final ObjectProperty<Set<String>> sidebarGroups =
       new SimpleObjectProperty<>(this, "sidebarGroups");
   private final ObjectProperty<Optional<WindowState.Shown>> shown =
@@ -116,7 +129,25 @@ public final class MainWindow {
     sheets = new SheetPane(new VBox(banners, panes));
     root.setCenter(sheets);
     root.setBottom(status);
-    palette = new CommandPalette(messages, overlay);
+    palette =
+        new CommandPalette(
+            messages,
+            overlay,
+            new CommandPalette.Names() {
+              @Override
+              public void find(String typed, Consumer<CommandPalette.Lines> found) {
+                if (viewsReady.get()) {
+                  names.find(typed, found);
+                } else {
+                  found.accept(CommandPalette.Lines.NONE);
+                }
+              }
+
+              @Override
+              public void cancel() {
+                names.cancel();
+              }
+            });
     addOverlay();
     Theme.apply(scene, preferences);
 
@@ -344,6 +375,10 @@ public final class MainWindow {
     return header.search();
   }
 
+  CommandPalette palette() {
+    return palette;
+  }
+
   /** What is drawn above everything else, as large as the window; the pointer goes through it. */
   StackPane overlay() {
     return overlay;
@@ -359,12 +394,14 @@ public final class MainWindow {
   }
 
   /**
-   * Sets the views that the palette offers, with their keys.
+   * Sets the views that the palette offers, with their keys, and what finds files and entries.
    *
    * @param ready whether there are any
    */
-  void setViews(Supplier<List<PaletteItem>> views, ObservableBooleanValue ready) {
+  void setPlaces(
+      Supplier<List<PaletteItem>> views, CommandPalette.Names names, ObservableBooleanValue ready) {
     this.views = views;
+    this.names = names;
     viewsReady.bind(ready);
   }
 
@@ -381,8 +418,10 @@ public final class MainWindow {
     for (TextAction action : TextAction.values()) {
       items.add(
           new PaletteItem(
+              PaletteItem.Kind.ACTION,
               messages.text(action.messageKey()),
               action.shortcut(),
+              Optional.empty(),
               Optional.empty(),
               field.isPresent(),
               field.isPresent()

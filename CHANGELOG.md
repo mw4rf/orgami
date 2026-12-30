@@ -17,7 +17,7 @@ properties, views and templates from its own preferences. In English and French.
   a backup and its restoration, and a dry-run mode that shows every change and writes nothing.
 - **Lists and agenda.** Today, upcoming entries, and your own views with filters, groups, sorting
   and columns; the outline of each file; search with a query language, and searches kept as views;
-  a palette of all commands (`Cmd-K`).
+  a palette of all commands (`Cmd-K`), which also finds views, files and entries by name.
 - **Calendar.** Day, three days, week, month, year and a continuous list. Entries are moved with
   the pointer or the keyboard, resized in the time grid, and created by drawing on an empty slot,
   also with the keyboard. The dots of the small month follow the filter.
