@@ -266,7 +266,8 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 | Reminders | Enter goes to the entry, Delete dismisses the reminder |
 | Values asked for by a state | Enter goes to the next value, `Cmd-Enter` changes the state, Escape gives up |
 | Palette | Up, Down, Page Up and Page Down move, Enter runs, Escape closes |
-| Edge of the sidebar or of the inspector | Left and Right change its width |
+| Sidebar or inspector over the page | Escape closes it, and the keyboard is back where it was. In a field or in the note editor, the first Escape is for the field or the editor. Tab stays in it |
+| Edge of the sidebar, of the inspector or of the list beside the calendar or a note | Left and Right change its width |
 
 ## The note editor
 

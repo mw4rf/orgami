@@ -49,6 +49,50 @@ At most 20 files and 20 entries are listed, with the number of the others: type 
 in the search, archived entries, commented ones and archive files are left out, and so are the entries of
 the areas with `agenda = false`. The files of these areas are found.
 
+## Layouts
+
+A layout says how the window is arranged. It moves things and takes nothing away: the lists, the
+calendar, the note editor and the sheets are the same in each.
+
+| Layout | For | What you see |
+|---|---|---|
+| **Three Panes** | Everything at hand | The sidebar, the page and the inspector side by side. The layout at first |
+| **Focus** | Reading and writing | One column in the middle of the window. A calendar with hours or weeks takes the whole width |
+| **Planner** | Planning a day | The calendar, and beside it the open tasks that have no date yet, to be dragged onto it |
+| **Strip** | orgami beside another application | A narrow window at the edge of the screen |
+
+Choose one in **View > Layout**, in the Command Palette (type `layout`), or in **Preferences… >
+Interface**. The window changes at once and stays on the page that it shows, and the next start has the
+same layout. The preference is [`ui.layout`](configuration.md).
+
+**Drawers.** In Focus, Planner and Strip, the sidebar and the inspector are not beside the page but over
+it, when you ask for them. The two buttons at the ends of the header open them, and so do
+**View > Show or Hide Sidebar** (`Cmd-Alt-S`) and **Show or Hide Inspector** (`Cmd-Alt-I`). One is open at
+a time. Escape, a click beside the drawer, or the same button closes it, and the keyboard is back where
+it was. Choosing something in the sidebar closes it too. The inspector stays open while you change an
+entry. In the strip a drawer takes the whole width of the window.
+
+**Focus** has no choice of views in the header. The View menu, the shortcuts and the palette have them.
+
+**Planner** starts with today by day, whatever was shown last. When you choose it in a window that is
+open, it goes to the calendar, on the date you are on. The tasks beside the calendar are always there, in
+the days, the week and the month. The menu above them chooses another view. Drag a task onto an hour to
+plan it. The header offers the day, the week and the month; the other views are in the View menu.
+
+**Strip** puts the window against the right edge of the screen, as high as the screen. With
+`ui.strip.side` it is the left edge, and with `ui.strip.on_top` the window stays above the others. Move it
+or change its size: it is found again there. The place and the size of the wide window are kept apart, and
+come back with the other layouts. A narrow window has no room for some things. Three days, the week, the
+month, the year, the entries beside the calendar and the full screen are refused there, and the palette
+says "Not in the Strip layout". The day and the list by day remain.
+
+**When there is little room.** In a narrow page, the list of a day goes under the note of the day instead
+of beside it. In the header, the search field becomes shorter first, then the choice of views goes. The
+title is cut last.
+
+**Widths.** Drag the edge of the list beside the calendar, or of the list beside the note of a day. Its
+width is remembered.
+
 ## Several entries
 
 Select them with Shift and the arrows, or with a click and `Cmd` or Shift. Most commands and the

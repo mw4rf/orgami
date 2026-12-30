@@ -25,6 +25,9 @@ properties, views and templates from its own preferences. In English and French.
   The events of the calendar of the system can be shown beside the entries, read-only
   (`calendar.system_events`, off by default; on macOS, in the packaged application). So can those of
   iCalendar files (`calendar.ics`), on every system.
+- **Layouts.** Four ways to arrange the window (`ui.layout`, or View > Layout): three panes, one column
+  to read and write, the calendar beside the tasks to plan, and a narrow window at the edge of the
+  screen. Outside the three panes, the sidebar and the inspector open over the page.
 - **Capture.** A sheet with your templates (`Cmd-N`) that shows the lines before they are written.
 - **Inspector and several entries.** State, priority, tags, dates, properties and logbook of an
   entry; refile, archive, move, promote and delete. Most commands also take several entries, as one
@@ -54,6 +57,19 @@ properties, views and templates from its own preferences. In English and French.
 - **Accessibility.** Everything can be done from the keyboard. Fields, choices and dates say what
   they hold to a screen reader, and texts and focus rings have enough contrast in both themes.
   It has not been tried with VoiceOver itself yet.
+
+### Corrected with the layouts
+
+These reach every layout, the three panes too.
+
+- A hidden sidebar no longer takes what is dropped near the left edge of the window.
+- The menu above the entries beside the calendar has no frame, like the other quiet buttons.
+- A list that has the keyboard shows it, also when no entry is selected or when it is empty.
+- The entries beside the calendar take a third of the page at first, and the width that you give them
+  is remembered. So is that of the list beside the note of a day, which goes under the note in a
+  narrow page.
+- The choice of views leaves the header before the title is cut.
+- The line of the present hour no longer crosses the title of an entry.
 
 ### Not in this version
 

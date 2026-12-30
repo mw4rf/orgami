@@ -427,7 +427,7 @@ Without a rule there are none.
 |---|---|---|
 | `ui.theme` | `"system"`, `"light"` or `"dark"`, `"system"` | The appearance |
 | `ui.language` | `"system"`, `"en"` or `"fr"`, `"system"` | The language of the interface, at the next start |
-| `ui.layout` | `"panes"`, `"focus"`, `"planner"` or `"strip"`, `"panes"` | How the window is arranged: three panes, one column, the day with the entries to plan beside it, or a narrow window at the edge of the screen. No command changes |
+| `ui.layout` | `"panes"`, `"focus"`, `"planner"` or `"strip"`, `"panes"` | How the window is arranged: three panes, one column, the day with the entries to plan beside it, or a narrow window at the edge of the screen. A layout moves things; every command does the same in each. See [Layouts](using.md#layouts) |
 | `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
 | `ui.user_stylesheet` | file, `""` | A style sheet of yours, read after that of orgami. A path without `/` or `~/` in front starts at the folder of `preferences.toml` |
