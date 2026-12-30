@@ -43,6 +43,51 @@ class AttachPreferencesTest {
     }
   }
 
+  /** Some of each family of the second barrier. */
+  @Test
+  void noFamilyOfProgramsCanBeAdded() {
+    for (String one :
+        List.of(
+            "xll",
+            "iqy",
+            "slk",
+            "sldm",
+            "accde",
+            "vsdm",
+            "img",
+            "vhd",
+            "vhdx",
+            "sparseimage",
+            "sparsebundle",
+            "appx",
+            "appinstaller",
+            "msixbundle",
+            "mst",
+            "xip",
+            "flatpakref",
+            "snap",
+            "hlp",
+            "mht",
+            "mhtml",
+            "pyc",
+            "pyz",
+            "tcl",
+            "phar",
+            "saver",
+            "kext",
+            "dylib",
+            "dll",
+            "shs",
+            "psd1",
+            "job",
+            "rdp",
+            "smbloc",
+            "kdelnk",
+            "war")) {
+      assertFalse(opens(List.of(one), one), one);
+    }
+  }
+
   private static boolean opens(List<String> added, String extension) {
     return new AttachPreferences("data", added).opens(extension);
   }
