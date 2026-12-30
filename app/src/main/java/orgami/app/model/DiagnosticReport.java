@@ -79,7 +79,8 @@ public final class DiagnosticReport {
           case NotStarted(SyncRecord.Reason reason) -> "not started " + LogValue.code(reason);
           case Ran(SyncResult result) ->
               LogValue.code(result.outcome())
-                  + result.failure().map(DiagnosticReport::describe).orElse("");
+                  + result.failure().map(DiagnosticReport::describe).orElse("")
+                  + result.lock().map(lock -> ", index.lock " + LogValue.code(lock)).orElse("");
         };
     return end
         + Stream.of(SyncStep.values())

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.store.GitIndexLock;
 import orgami.store.Guarantee;
 import orgami.store.LogValue;
 
@@ -63,7 +65,8 @@ class DiagnosticReportTest {
             List.of(Path.of("/secret/changed.org").toAbsolutePath()),
             0,
             List.of(Path.of("/secret/conflict.org").toAbsolutePath()),
-            0);
+            0,
+            Optional.of(GitIndexLock.Removal.REMOVED));
     String text =
         DiagnosticReport.of(
             facts(
@@ -107,7 +110,7 @@ class DiagnosticReportTest {
         2026-12-02T10:00:00Z set-title: CLOSED
 
         [synchronisations]
-        2026-12-02T10:00:00Z: FAILED at pull: GIT_FAILED, exit code 128; status 10 ms; pull 20 ms
+        2026-12-02T10:00:00Z: FAILED at pull: GIT_FAILED, exit code 128, index.lock REMOVED; status 10 ms; pull 20 ms
         2026-12-02T10:00:00Z: not started DRY_RUN
 
         [log]

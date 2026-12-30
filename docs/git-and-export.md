@@ -40,6 +40,10 @@ No change can be made in orgami while Sync runs. **File > Show Sync Log** shows 
 - It never resolves a conflict.
 - It never forces a push, and refuses to run if your git configuration forces every push.
 - It never changes the configuration of git, and never asks for a password.
+- It never deletes a file of `.git`, with one exception on Windows. If `git add` or `git commit` takes
+  too long, or you quit in the meantime, orgami can only stop git by force there, and git leaves its
+  file `index.lock`. orgami then removes that file, and the log says so. A lock that was there before,
+  or that has changed since, is left.
 
 ### When it stops
 
@@ -56,7 +60,8 @@ The status bar says why, and the log says what to do. The usual cases:
 | "the folder is only a part of a repository" | Give the top folder of the repository in the preferences |
 | "the remote refused the identification" | Do `git pull` once in a terminal, or set up a credential helper or an SSH agent |
 | "git was not found" | Install git; on Windows, start orgami again afterwards. On a Mac, an application started from the Finder looks in the folders of the system only, not in those of your terminal |
-| "git took too long" | A step has one minute, or three if it uses the network. Do it in a terminal to see what it waits for |
+| "git took too long" | A step has one minute, or three if it uses the network. Do it in a terminal to see what it waits for. On Windows, git then leaves the file `.git/index.lock`: orgami removes it, or the log says why not |
+| "another git works on the repository" | Wait until it has ended. If no git is running, one that was stopped has left a file whose name ends in `.lock` in `.git`: remove it |
 
 ## Export Calendar
 

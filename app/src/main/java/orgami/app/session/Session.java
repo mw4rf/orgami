@@ -353,7 +353,10 @@ public final class Session implements AutoCloseable {
       } else {
         synchronisation.start(
             new SyncRequest(
-                repository, opened.preferences.git().commitMessage(), opened.workspace.settings()));
+                repository,
+                opened.preferences.git().commitMessage(),
+                opened.workspace.settings(),
+                opened.preferences.safety().dryRun()));
       }
     });
   }

@@ -10,10 +10,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
+import orgami.store.GitIndexLock;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -35,6 +38,9 @@ final class GitProcess {
 
   /** How long git has to end once it is told to: it removes its lock files. */
   private static final Duration GRACE = Duration.ofSeconds(5);
+
+  /** The commands whose lock may be removed. No other one: a pull may leave more than a lock. */
+  private static final Set<String> LOCKING = Set.of("add", "commit");
 
   /** A program that git leaves behind, the master of ssh for example, may keep the pipes open. */
   private static final Duration LAST_OUTPUT = Duration.ofSeconds(2);
@@ -85,10 +91,25 @@ final class GitProcess {
 
   private final ProcessStarter starter;
   private final Path directory;
+  private Optional<GitIndexLock> lock = Optional.empty();
+  private Optional<GitIndexLock.Removal> removal = Optional.empty();
 
   GitProcess(ProcessStarter starter, Path directory) {
     this.starter = starter;
     this.directory = directory;
+  }
+
+  /**
+   * Has the lock of the index removed from now on when a {@code git add} or a {@code git commit}
+   * that is ended here leaves it, and only then (DEC-042).
+   */
+  void removes(GitIndexLock left) {
+    lock = Optional.of(left);
+  }
+
+  /** What became of a lock that an ended git left; empty if none did. */
+  Optional<GitIndexLock.Removal> removal() {
+    return removal;
   }
 
   /** Runs git and takes any exit code for an answer. */
@@ -109,6 +130,9 @@ final class GitProcess {
     REMOVED.forEach(builder.environment()::remove);
     builder.environment().putAll(ENVIRONMENT);
 
+    // A lock that is there already is another git's.
+    Optional<GitIndexLock> own =
+        lock.filter(one -> LOCKING.contains(arguments.getFirst()) && one.look().isEmpty());
     long start = System.nanoTime();
     Process process;
     try {
@@ -122,7 +146,7 @@ final class GitProcess {
     Thread.ofPlatform().daemon().name("git-input").start(() -> feed(process, input));
     try {
       if (!process.waitFor(limit.toNanos(), TimeUnit.NANOSECONDS)) {
-        stop(process);
+        stop(process, own);
         LOG.warning(
             "git {0}: ended after {1}",
             LogValue.key(arguments.getFirst()), LogValue.duration(limit));
@@ -134,7 +158,7 @@ final class GitProcess {
     } catch (InterruptedException e) {
       // The caller sets the interruption again when the run is over: it still has to look at
       // what the pull did.
-      stop(process);
+      stop(process, own);
       throw new GitFailure(SyncFailure.INTERRUPTED);
     }
     int exitCode = process.exitValue();
@@ -159,14 +183,23 @@ final class GitProcess {
     }
   }
 
-  /** Ends the process and those it started. They are asked first, so that git cleans up. */
-  private static void stop(Process process) {
+  /**
+   * Ends the process and those it started. They are asked first, so that git cleans up; where they
+   * cannot be asked, the lock is removed that git leaves.
+   */
+  private void stop(Process process, Optional<GitIndexLock> own) {
     List<ProcessHandle> all =
         Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
     all.forEach(ProcessHandle::destroy);
     awaitExit(all, GRACE);
     all.forEach(ProcessHandle::destroyForcibly);
     awaitExit(all, GRACE);
+    own.ifPresent(one ->
+        one.look()
+            .ifPresent(seen -> {
+              boolean ended = !process.isAlive() && all.stream().noneMatch(ProcessHandle::isAlive);
+              removal = ended ? one.remove(seen) : Optional.of(GitIndexLock.Removal.FAILED);
+            }));
   }
 
   private static void awaitExit(List<ProcessHandle> handles, Duration limit) {

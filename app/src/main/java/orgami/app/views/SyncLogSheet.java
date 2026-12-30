@@ -93,6 +93,9 @@ public final class SyncLogSheet extends VBox {
     }
     if (record.end() instanceof SyncRecord.Ran(SyncResult result)) {
       addFiles(box, result);
+      result
+          .lock()
+          .ifPresent(removal -> box.getChildren().add(label(texts.lock(removal), "sync-detail")));
       box.getChildren().add(steps(record, result));
       result
           .failure()

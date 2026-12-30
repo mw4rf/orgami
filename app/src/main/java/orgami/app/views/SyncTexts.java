@@ -13,6 +13,7 @@ import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.store.GitIndexLock;
 
 /** Says what became of a synchronisation, and what the user can do about it. */
 public final class SyncTexts {
@@ -96,6 +97,11 @@ public final class SyncTexts {
                   "sync.step.failed-with", reason(failed.reason()), failed.exitCode().getAsInt())
               : reason(failed.reason());
     };
+  }
+
+  /** Returns what became of the lock that a git left which orgami ended. */
+  public String lock(GitIndexLock.Removal removal) {
+    return messages.text("sync.log.lock." + kebab(removal));
   }
 
   public String duration(Duration duration) {

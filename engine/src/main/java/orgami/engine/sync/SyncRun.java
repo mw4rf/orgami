@@ -12,6 +12,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import orgami.store.GitIndexLock;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -28,6 +29,7 @@ final class SyncRun {
   private final SyncRequest request;
   private final Path repository;
   private final SyncListener listener;
+  private final boolean endsByForce;
   private final WorkspaceFiles files;
 
   private final List<StepResult> steps = new ArrayList<>();
@@ -43,12 +45,14 @@ final class SyncRun {
       GitSync.Limits limits,
       SyncRequest request,
       Path repository,
-      SyncListener listener) {
+      SyncListener listener,
+      boolean endsByForce) {
     this.git = git;
     this.limits = limits;
     this.request = request;
     this.repository = repository;
     this.listener = listener;
+    this.endsByForce = endsByForce;
     this.files = new WorkspaceFiles(request.repository(), repository, request.workspace());
   }
 
@@ -71,7 +75,8 @@ final class SyncRun {
         Thread.currentThread().interrupt();
       }
     }
-    return new SyncResult(steps, changedFiles, otherChangedFiles, conflictedFiles, leftAlone);
+    return new SyncResult(
+        steps, changedFiles, otherChangedFiles, conflictedFiles, leftAlone, git.removal());
   }
 
   private void begin(SyncStep next) {
@@ -93,6 +98,9 @@ final class SyncRun {
       throw new GitFailure(SyncFailure.UNREADABLE_ANSWER);
     }
     gitDirectory = Path.of(places.get(1));
+    if (endsByForce) {
+      git.removes(new GitIndexLock(gitDirectory, request.dryRun()));
+    }
     if (!isRepository(Path.of(places.get(0)))) {
       throw new GitFailure(SyncFailure.INSIDE_ANOTHER_REPOSITORY);
     }

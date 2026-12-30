@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -15,17 +18,25 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.index.WrittenPath;
+import orgami.store.GitIndexLock;
 import orgami.store.WorkspaceSettings;
 
 /** The synchronisation with the real git, on repositories of the test. */
 class GitSyncTest {
   private static final String MESSAGE = "update --all # 'é'";
+
+  private static final String LOCK = ".git/index.lock";
 
   private static final boolean WITH_STARS = orgami.engine.Files.canBeNamed("*");
 
@@ -251,7 +262,7 @@ class GitSyncTest {
 
     SyncResult result =
         new GitSync(repositories::start, GitSync.Limits.DEFAULT)
-            .run(new SyncRequest(here, MESSAGE, everything), SyncListener.NONE);
+            .run(new SyncRequest(here, MESSAGE, everything, false), SyncListener.NONE);
 
     assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
     assertEquals(1, result.leftAlone());
@@ -479,10 +490,185 @@ class GitSyncTest {
 
     assertFailure(result, SyncStep.COMMIT, SyncFailure.TIMEOUT);
     assertTrue(System.nanoTime() - start < Duration.ofSeconds(40).toNanos());
-    // Windows can only end a process by force: git leaves its lock, and the next run says so.
-    if (Files.exists(here.resolve(".git/index.lock"))) {
-      assertFalse(ProcessHandle.current().supportsNormalTermination());
-      assertEquals(SyncFailure.LOCKED, sync().failure().orElseThrow().reason());
+    // Windows can only end a process by force: git leaves its lock, and orgami removes it.
+    assertFalse(Files.exists(here.resolve(LOCK)));
+    assertTrue(result.lock().stream().allMatch(GitIndexLock.Removal.REMOVED::equals));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"add", "commit"})
+  void removesTheLockThatItsOwnEndedGitLeaves(String command) throws IOException {
+    SyncResult result =
+        endedByForce(command, ": > .git/index.lock", false, UnaryOperator.identity());
+
+    assertFailure(
+        result, command.equals("add") ? SyncStep.ADD : SyncStep.COMMIT, SyncFailure.TIMEOUT);
+    assertEquals(Optional.of(GitIndexLock.Removal.REMOVED), result.lock());
+    assertFalse(Files.exists(here.resolve(LOCK)));
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, sync().outcome());
+  }
+
+  @Test
+  void leavesTheLockThatWasThereBefore() throws IOException {
+    Files.createFile(here.resolve(LOCK));
+
+    SyncResult result = endedByForce("add", ":", false, UnaryOperator.identity());
+
+    assertFailure(result, SyncStep.ADD, SyncFailure.TIMEOUT);
+    assertLeft(result, Optional.empty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"pull", "push"})
+  void leavesTheLockOfAnotherCommand(String command) throws IOException {
+    SyncResult result =
+        endedByForce(command, ": > .git/index.lock", false, UnaryOperator.identity());
+
+    assertFailure(
+        result, command.equals("pull") ? SyncStep.PULL : SyncStep.PUSH, SyncFailure.TIMEOUT);
+    assertLeft(result, Optional.empty());
+  }
+
+  @Test
+  void leavesTheLockInADryRun() throws IOException {
+    SyncResult result = endedByForce("add", ": > .git/index.lock", true, UnaryOperator.identity());
+
+    assertLeft(result, Optional.of(GitIndexLock.Removal.DRY_RUN));
+  }
+
+  @Test
+  void leavesALockThatAnotherGitHasTaken() throws IOException {
+    SyncResult result =
+        endedByForce(
+            "add",
+            ": > .git/index.lock",
+            false,
+            process -> new Followed(process, () -> Files.writeString(here.resolve(LOCK), "x")));
+
+    assertLeft(result, Optional.of(GitIndexLock.Removal.CHANGED));
+  }
+
+  /** Git makes a file; a directory cannot be its own, and stands for whatever is not deleted. */
+  @Test
+  void saysThatTheLockCouldNotBeRemoved() throws IOException {
+    SyncResult result =
+        endedByForce("add", "mkdir .git/index.lock", false, UnaryOperator.identity());
+
+    assertLeft(result, Optional.of(GitIndexLock.Removal.FAILED));
+  }
+
+  @Test
+  void leavesTheLockWhereGitCanBeAskedToEnd() throws IOException {
+    SyncResult result = ended("add", ": > .git/index.lock", false, UnaryOperator.identity(), false);
+
+    assertFailure(result, SyncStep.ADD, SyncFailure.TIMEOUT);
+    assertLeft(result, Optional.empty());
+  }
+
+  private void assertLeft(SyncResult result, Optional<GitIndexLock.Removal> said) {
+    assertEquals(said, result.lock());
+    assertTrue(Files.exists(here.resolve(LOCK)));
+  }
+
+  private SyncResult endedByForce(
+      String command, String script, boolean dryRun, UnaryOperator<Process> seen)
+      throws IOException {
+    return ended(command, script, dryRun, seen, true);
+  }
+
+  /** Synchronises a change with a git that, for one command, runs a script and has no end. */
+  private SyncResult ended(
+      String command,
+      String script,
+      boolean dryRun,
+      UnaryOperator<Process> seen,
+      boolean endsByForce)
+      throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    Path endless = repositories.directory.resolve("endless.sh");
+    Files.writeString(endless, script + "\nwhile :; do sleep 1; done\n");
+    ProcessStarter starter =
+        description -> {
+          if (!description.command().contains(command)) {
+            return repositories.start(description);
+          }
+          return seen.apply(description.command("sh", endless.toString()).start());
+        };
+    GitSync sync =
+        new GitSync(
+            starter, new GitSync.Limits(Duration.ofSeconds(3), Duration.ofSeconds(3)), endsByForce);
+    return sync.run(
+        new SyncRequest(here, MESSAGE, Repositories.workspace(here), dryRun), SyncListener.NONE);
+  }
+
+  /**
+   * A process after whose end something happens as soon as it is asked for its state, which is
+   * between the look at the lock and its removal.
+   */
+  private static final class Followed extends Process {
+    private interface Event {
+      void happen() throws IOException;
+    }
+
+    private final Process process;
+    private final Event event;
+
+    Followed(Process process, Event event) {
+      this.process = process;
+      this.event = event;
+    }
+
+    @Override
+    public boolean isAlive() {
+      if (process.isAlive()) {
+        return true;
+      }
+      try {
+        event.happen();
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+      return false;
+    }
+
+    @Override
+    public boolean waitFor(long timeout, TimeUnit unit) throws InterruptedException {
+      return process.waitFor(timeout, unit);
+    }
+
+    @Override
+    public int waitFor() throws InterruptedException {
+      return process.waitFor();
+    }
+
+    @Override
+    public int exitValue() {
+      return process.exitValue();
+    }
+
+    @Override
+    public void destroy() {
+      process.destroy();
+    }
+
+    @Override
+    public ProcessHandle toHandle() {
+      return process.toHandle();
+    }
+
+    @Override
+    public OutputStream getOutputStream() {
+      return process.getOutputStream();
+    }
+
+    @Override
+    public InputStream getInputStream() {
+      return process.getInputStream();
+    }
+
+    @Override
+    public InputStream getErrorStream() {
+      return process.getErrorStream();
     }
   }
 
@@ -564,10 +750,10 @@ class GitSyncTest {
   void refusesAnUnusableRequest() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> new SyncRequest(Path.of("here"), MESSAGE, Repositories.workspace(here)));
+        () -> new SyncRequest(Path.of("here"), MESSAGE, Repositories.workspace(here), false));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new SyncRequest(here, " ", Repositories.workspace(here)));
+        () -> new SyncRequest(here, " ", Repositories.workspace(here), false));
   }
 
   private SyncResult sync() {
@@ -584,7 +770,7 @@ class GitSyncTest {
   }
 
   private static SyncRequest request(Path repository, Path root) {
-    return new SyncRequest(repository, MESSAGE, Repositories.workspace(root));
+    return new SyncRequest(repository, MESSAGE, Repositories.workspace(root), false);
   }
 
   private String head(Path repository) throws IOException {

@@ -25,6 +25,7 @@ import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.store.GitIndexLock;
 
 class SyncTextsTest {
   private static final Instant TIME = Instant.parse("2026-12-02T09:05:00Z");
@@ -34,7 +35,8 @@ class SyncTextsTest {
     return new SyncRecord(
         TIME,
         Map.of(),
-        new SyncRecord.Ran(new SyncResult(List.of(steps), List.of(), 0, List.of(), 0)));
+        new SyncRecord.Ran(
+            new SyncResult(List.of(steps), List.of(), 0, List.of(), 0, Optional.empty())));
   }
 
   private static SyncRecord failed(SyncFailure reason) {
@@ -73,6 +75,17 @@ class SyncTextsTest {
           texts
               .status(new SyncState(Optional.of(step), List.of()), DAY, ZoneOffset.UTC)
               .contains(texts.step(step)));
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void everyEndOfALeftLockHasItsWords(Language language) {
+    SyncTexts texts = new SyncTexts(Messages.load(language));
+    Set<String> words = new HashSet<>();
+    for (GitIndexLock.Removal removal : GitIndexLock.Removal.values()) {
+      assertTrue(words.add(texts.lock(removal)), removal.name());
+      assertTrue(texts.lock(removal).contains("index.lock"), removal.name());
     }
   }
 

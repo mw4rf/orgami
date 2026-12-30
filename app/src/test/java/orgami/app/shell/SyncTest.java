@@ -14,10 +14,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,6 +40,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
@@ -88,10 +93,12 @@ import orgami.engine.operations.SetTitle;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
 import orgami.engine.sync.ProcessStarter;
+import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
 import orgami.engine.write.OperationRequests.Pair;
+import orgami.store.GitIndexLock;
 import orgami.store.WritePolicy;
 
 /** Synchronisations asked for in the window, with the real git on temporary repositories. */
@@ -296,6 +303,35 @@ class SyncTest {
                 .filter(Label.class::isInstance)
                 .map(label -> ((Label) label).getText())
                 .toList()));
+  }
+
+  @Test
+  void theLogSaysWhatBecameOfALockThatGitLeft() {
+    Messages messages = Messages.load(Language.ENGLISH);
+    SyncResult result =
+        new SyncResult(
+            List.of(
+                new StepResult.Failed(
+                    SyncStep.ADD, SyncFailure.TIMEOUT, OptionalInt.empty(), List.of())),
+            List.of(),
+            0,
+            List.of(),
+            0,
+            Optional.of(GitIndexLock.Removal.REMOVED));
+    SyncRecord record = new SyncRecord(Instant.EPOCH, Map.of(), new SyncRecord.Ran(result));
+    List<String> texts =
+        HeadlessFx.call(() -> {
+          SyncLogSheet sheet = new SyncLogSheet(messages, () -> {});
+          sheet.show(
+              new SyncState(Optional.empty(), List.of(record)), LocalDate.EPOCH, ZoneOffset.UTC);
+          // The records are the content of a scroll pane, which has no skin yet.
+          return all(((ScrollPane) sheet.lookup(".scroll-pane")).getContent())
+              .filter(Label.class::isInstance)
+              .map(label -> ((Label) label).getText())
+              .toList();
+        });
+
+    assertTrue(texts.contains(messages.text("sync.log.lock.removed")));
   }
 
   private void closeLog() {

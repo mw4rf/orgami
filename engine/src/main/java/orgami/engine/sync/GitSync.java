@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,6 +25,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *       repository, archives included. Every other change of the repository stays as it is, staged
  *       or not, and is counted in {@link SyncResult#leftAlone}. What git ignores stays ignored.
  *   <li>Nothing is added or committed while a file is in conflict or a merge is not concluded.
+ *   <li>Nothing is deleted in the directory of git, with one exception (DEC-042): where a program
+ *       can only be ended by force, which is Windows, the {@code index.lock} that a {@code git add}
+ *       or a {@code git commit} of this run leaves when it is ended here. {@link SyncResult#lock}
+ *       tells.
  *   <li>One run at a time for a repository: a second one is refused, not queued. This holds for the
  *       runs of one instance, so an application has one.
  * </ul>
@@ -51,6 +56,7 @@ public final class GitSync {
 
   private final ProcessStarter starter;
   private final Limits limits;
+  private final boolean endsByForce;
 
   /** Real paths. */
   private final Set<Path> running = ConcurrentHashMap.newKeySet();
@@ -60,8 +66,16 @@ public final class GitSync {
   }
 
   public GitSync(ProcessStarter starter, Limits limits) {
+    this(starter, limits, !ProcessHandle.current().supportsNormalTermination());
+  }
+
+  /**
+   * @param endsByForce whether a program cannot be asked to end, and so leaves its files
+   */
+  GitSync(ProcessStarter starter, Limits limits, boolean endsByForce) {
     this.starter = Objects.requireNonNull(starter);
     this.limits = Objects.requireNonNull(limits);
+    this.endsByForce = endsByForce;
   }
 
   /**
@@ -85,7 +99,9 @@ public final class GitSync {
     try {
       listener.began(request.repository());
       try {
-        return new SyncRun(new GitProcess(starter, real), limits, request, real, listener).run();
+        return new SyncRun(
+                new GitProcess(starter, real), limits, request, real, listener, endsByForce)
+            .run();
       } finally {
         listener.ended(request.repository());
       }
@@ -100,6 +116,7 @@ public final class GitSync {
         List.of(),
         0,
         List.of(),
-        0);
+        0,
+        Optional.empty());
   }
 }

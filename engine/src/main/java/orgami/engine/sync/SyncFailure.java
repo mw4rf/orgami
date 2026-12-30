@@ -2,7 +2,8 @@ package orgami.engine.sync;
 
 /**
  * Why a synchronisation stopped. Each constant says what the user has to do; after that, the
- * command can be given again. orgami repairs none of this by itself.
+ * command can be given again. orgami repairs none of this by itself, save for a lock that its own
+ * git left ({@link SyncResult#lock}).
  */
 public enum SyncFailure {
   /** The program cannot be started. Install git, or its command line tools on macOS. */

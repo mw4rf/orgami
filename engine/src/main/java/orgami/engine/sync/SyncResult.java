@@ -3,6 +3,7 @@ package orgami.engine.sync;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import orgami.store.GitIndexLock;
 
 /**
  * What a synchronisation did. Whatever it says, the files on disk are what counts: the caller lets
@@ -15,13 +16,16 @@ import java.util.Optional;
  * @param conflictedFiles every file in conflict, in the workspace or not
  * @param leftAlone how many changed files of the repository were not committed because they do not
  *     belong to the workspace
+ * @param lock what became of the {@code index.lock} that git left when orgami ended it; empty if
+ *     there was none, or if it was no business of orgami (DEC-042)
  */
 public record SyncResult(
     List<StepResult> steps,
     List<Path> changedFiles,
     int otherChangedFiles,
     List<Path> conflictedFiles,
-    int leftAlone) {
+    int leftAlone,
+    Optional<GitIndexLock.Removal> lock) {
   public SyncResult {
     steps = List.copyOf(steps);
     changedFiles = List.copyOf(changedFiles);
