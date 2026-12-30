@@ -18,8 +18,8 @@ import orgami.engine.preferences.NotePeriod;
 
 /**
  * The page of the note of a day: its text, which is given to it, and beside it the agenda of the
- * day under the links to the notes of its week, its month and its year. Used on the JavaFX
- * Application Thread.
+ * day under the links to the notes of its week, its month and its year. In a page without room for
+ * both, the agenda is under the text. Used on the JavaFX Application Thread.
  */
 public final class DayNotePage {
   private final StackPane text = new StackPane();
@@ -39,16 +39,12 @@ public final class DayNotePage {
     VBox side = new VBox(periods, agenda.node());
     side.getStyleClass().add("day-agenda");
     VBox.setVgrow(agenda.node(), Priority.ALWAYS);
-    page = new SideColumn(text, side, messages.text("notes.day.agenda-width"));
+    page = new SideColumn(text, side, messages.text("notes.day.agenda-width"), 1);
+    page.getStyleClass().add("day-note-page");
   }
 
   public Node node() {
     return page;
-  }
-
-  /** Has the agenda under the note, where there is no room beside it. */
-  public void setNarrow(boolean narrow) {
-    page.setStacked(narrow);
   }
 
   /** Puts the note, or why there is none, on the page. */

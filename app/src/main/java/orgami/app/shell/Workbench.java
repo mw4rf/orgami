@@ -427,7 +427,7 @@ public final class Workbench {
             handler);
     this.column = new EntriesColumn(background, messages, handler);
     this.calendarAndColumn =
-        new SideColumn(calendar.node(), column.node(), messages.text("calendar.column.width"));
+        new SideColumn(calendar.node(), column.node(), messages.text("calendar.column.width"), 1);
     calendarAndColumn.setColumnShown(false);
     this.columnAlways =
         Bindings.createBooleanBinding(
@@ -881,11 +881,9 @@ public final class Workbench {
     goAndFocus(new Calendar());
   }
 
-  /** What two pages have side by side is one above the other in a strip. */
+  /** What the editor has side by side is one above the other in a strip. */
   private void fitPages(Arrangement arrangement) {
-    boolean narrow = arrangement.frame() == Arrangement.Frame.STRIP;
-    dayPage.setNarrow(narrow);
-    notes.editor().setNarrow(narrow);
+    notes.editor().setNarrow(arrangement.frame() == Arrangement.Frame.STRIP);
   }
 
   /** A window that is too narrow for several days has the first one that matters: the same date. */

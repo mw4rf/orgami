@@ -176,6 +176,12 @@
     -fx-padding: 0;
 }
 
+/* The note beside the list of its day: 480 px for the text and 320 px for the titles of the list,
+   at the usual size of the text. In a narrower page the list is under the note. */
+.day-note-page {
+    -og-fold-width: 61.538em;
+}
+
 .day-agenda:stacked {
     -fx-border-color: -og-line transparent transparent transparent;
     -fx-border-width: 1px 0 0 0;

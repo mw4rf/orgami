@@ -524,6 +524,8 @@ class DayNotePageTest {
   @Test
   void theColumnIsNarrowedWithTheArrows() {
     open("* One\n", PLAIN);
+    // The page has the list beside the note only with room for both.
+    HeadlessFx.run(() -> note.window.stage().setWidth(1480));
     openPage();
     SideColumn page = (SideColumn) note.workbench.dayPage().node();
     HeadlessFx.awaitLayout(note.scene);

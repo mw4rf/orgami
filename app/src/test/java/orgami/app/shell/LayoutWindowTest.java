@@ -512,6 +512,42 @@ class LayoutWindowTest {
     Snapshots.save("layout-focus-calendar-week", scene);
   }
 
+  /** The list of the day is beside the note if both have room, whatever the layout. */
+  @ParameterizedTest
+  @CsvSource({
+    "FOCUS, 1000, 1.0, false",
+    "STRIP, 360, 1.0, false",
+    "PANES, 1200, 1.0, false",
+    "PANES, 1300, 1.0, true",
+    "PANES, 1300, 1.25, false",
+    "PANES, 1500, 1.25, true",
+    "PLANNER, 1000, 1.0, true"
+  })
+  void theNoteOfADayFoldsByItsOwnWidth(Layout layout, double width, String scale, boolean beside) {
+    files.preferences(
+        files.read(files.preferencesFile()).replace("font_scale = 1.0", "font_scale = " + scale));
+    open(layout);
+    HeadlessFx.run(() -> window.stage().setWidth(width));
+    HeadlessFx.waitUntil("width", () -> scene.getWidth() == width);
+    run(CommandId.SHOW_DAY_NOTE);
+    awaitAnyList(workbench.dayPage().agenda().list());
+    Region page = (Region) workbench.dayPage().node();
+    Bounds whole = boundsOf(page);
+    Bounds note = boundsOf(workbench.notes().node());
+    Bounds agenda = boundsOf(pane(".day-agenda"));
+    assertEquals(beside, whole.getWidth() >= 800 * Double.parseDouble(scale), whole.toString());
+    if (beside) {
+      assertEquals(note.getMinY(), agenda.getMinY());
+      assertTrue(note.getMaxX() <= agenda.getMinX(), note + " beside " + agenda);
+      // The titles of the list can be read.
+      assertTrue(agenda.getWidth() >= 320, agenda.toString());
+      assertTrue(note.getWidth() >= 480, note.toString());
+    } else {
+      assertTrue(note.getMaxY() <= agenda.getMinY(), note + " above " + agenda);
+      assertEquals(whole.getWidth(), agenda.getWidth());
+    }
+  }
+
   @ParameterizedTest
   @EnumSource
   void theHeaderOffersWhatTheLayoutAsks(Layout layout) {
