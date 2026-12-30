@@ -146,8 +146,8 @@ are about the line that the cursor of the sidebar is on, else about the file tha
 | New Folder… | Makes a folder there |
 | Rename… (`F2` on the line) | Changes the name, in the line itself |
 | Move to Folder… | Offers the folders that are open. Dragging the line onto a folder does the same |
-| Move to Trash (`Cmd-Backspace` on the line) | Puts a file away, after a question |
-| Trash… | Lists what is in the trash. **Put Back** returns a file to its place |
+| Move to Trash (`Cmd-Backspace` on the line) | Puts a file or a folder away, after a question |
+| Trash… | Lists what is in the trash. **Put Back** returns a file or a folder to its place |
 | Show in the File Manager | Shows it in the Finder, or in what your system has |
 
 Renaming and moving change no byte of the file itself. The **links** to it, and the relative links in it,
@@ -162,11 +162,12 @@ something to know, a sheet says before anything is written:
 
 The whole is one step for **Undo**. A name that is taken is refused: nothing is ever replaced.
 
-**The trash** is a folder of orgami, not the trash of your system. A file goes there whole, and orgami never
-empties it. The links to the file stay as they are: the question says how many will lead nowhere. A file
-is not put back if another one has its name by then.
+**The trash** is a folder of orgami, not the trash of your system. A file goes there whole, and so does a
+folder with all that is in it: the list has one line for it. orgami never empties the trash. The links to the file stay as they are: the question says how many will lead nowhere. Nothing
+is put back if something else has its name by then.
 
-What cannot be done: renaming a folder that you opened as a whole, moving a folder to another disk, and
+What cannot be done: renaming or putting away a folder that you opened as a whole, moving a folder to
+another disk, and
 renaming, moving or putting away anything while the note editor has text that is not saved.
 
 ### Tags in the sidebar

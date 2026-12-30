@@ -37,9 +37,11 @@ that is taken is refused: no file is replaced.
 - The links that follow the file are ordinary changes. Each goes through the gate, and the whole is one step
   for Undo.
 - To another disk, the file is copied, read back and compared before the original goes.
+- A folder is not moved while a change that was cut short is still open for a file in it. Look at that file
+  first.
 - On Windows, for folders, and on disks without hard links, the name is looked at and then taken. A file that
   another program makes under that name in the instant between would be replaced.
-- orgami deletes no Org file. **Move to Trash** puts it in a folder of orgami, which nothing empties: see
+- orgami deletes no Org file. **Move to Trash** puts it, or a whole folder, in a folder of orgami, which nothing empties: see
   [The trash](backups-undo-recovery.md#the-trash).
 
 ## When a change is refused

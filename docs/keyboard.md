@@ -257,7 +257,7 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 
 | Where | Keys |
 |---|---|
-| Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows, `F2` renames the file or the folder, `Cmd-Backspace` moves the file to the trash. The menu of a line opens with Shift-F10 or the menu key |
+| Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows, `F2` renames the file or the folder, `Cmd-Backspace` moves it to the trash. The menu of a line opens with Shift-F10 or the menu key |
 | Tags of the sidebar, with the pointer | A click shows the entries with that tag alone, with `Cmd` it adds the tag or takes it off, with `Alt` it leaves out the entries that have it |
 | Note of the day | `Ctrl-Tab` goes from the text to the agenda beside it |
 | Map of the links | The arrows go to the nearest file, with Shift they move the map, Enter opens the file, `Cmd` with `+`, `-` and `0` makes it larger, smaller or whole |

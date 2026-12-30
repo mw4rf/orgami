@@ -15,7 +15,7 @@ was in. **Redo** (`Cmd-Shift-Z`) makes it again.
 - If the file has changed since, the undo is refused: "The file has changed since. Undoing would
   lose what was written after." This includes a change made by Emacs.
 - Under a dry run nothing can be undone.
-- Renaming, moving and putting away a file can be undone, together with the links that followed it.
+- Renaming, moving and putting away a file or a folder can be undone, together with the links that followed it.
 - A change that created a file cannot be undone: orgami deletes no Org file. Move it to the trash.
 - What Emacs changed cannot be undone here.
 - A change that orgami could not confirm may have no undo. Its backup is there.
@@ -25,13 +25,17 @@ was in. **Redo** (`Cmd-Shift-Z`) makes it again.
 ## The trash
 
 **Move to Trash**, in the File menu or on a line of the sidebar, puts a file in the folder `trash` of orgami,
-whole. It is not the trash of your system.
+whole. A folder goes there with all that is in it. It is not the trash of your system.
 
-**File > Trash…** lists what is there, the last one first, with the place it came from. **Put Back** returns a
-file to that place. If another file has its name by now, it is refused: rename that one first. Undo also
+**File > Trash…** lists what is there, the last one first, with the place it came from. A folder
+is one line, and comes back whole. **Put Back** returns a file or a folder to that place. If something else has
+its name by now, it is refused: rename that one first. Undo also
 brings back a file that you have just put away.
 
 Links to the file are left as they are. They lead nowhere until the file is back, and work again then.
+
+If the note that orgami keeps with a file in the trash is damaged, the list leaves that file out and says how
+many there are. The file itself is still in the folder `trash`.
 
 orgami never empties the trash. To free the space, quit orgami and delete the folders with a number inside
 `trash` yourself. What they hold is then gone, but for the backups.

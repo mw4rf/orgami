@@ -37,8 +37,8 @@ nothing until you set it, but for what is listed under "Changed".
 
 ### Changed
 
-- orgami now renames, moves and puts away Org files, when you ask for it. It still deletes none: a file that
-  you put away is in a trash of its own, which it never empties.
+- orgami now renames, moves and puts away Org files, when you ask for it. It still deletes none: a file, or a
+  whole folder, that you put away is in a trash of its own, which it never empties.
 - Dates such as `%%(diary-float t 4 2)` were counted and shown on no day. Seven functions are now read, and
   their days are in the agenda, the calendar, the queries and the calendar export.
 - A task with `STYLE: habit` is listed on today only, as in org-habit, and no longer on the days to come.
