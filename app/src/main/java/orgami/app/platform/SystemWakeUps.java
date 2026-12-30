@@ -13,9 +13,10 @@ import orgami.store.WakeUpSource;
 
 /**
  * The notifications of the system: those of macOS where they can be had, else those of Java, else
- * none, and then the regular look at the files is all there is (DEC-024). Each folder has a thread
- * of its own, which ends when the folder is closed or cannot be watched. The log says once for each
- * folder what became of it, without its name.
+ * none, and then the regular look at the files is all there is (DEC-024). So it is on Windows,
+ * where a folder that is watched keeps the user from renaming those above it. Each folder has a
+ * thread of its own, which ends when the folder is closed or cannot be watched. The log says once
+ * for each folder what became of it, without its name.
  */
 public final class SystemWakeUps implements WakeUps {
   private static final Log LOG = Log.of(SystemWakeUps.class);
@@ -30,6 +31,7 @@ public final class SystemWakeUps implements WakeUps {
   }
 
   private enum Obstacle {
+    NOT_ON_THIS_SYSTEM,
     NO_FOLDER,
     NOT_STARTED,
     BROKEN,
@@ -48,6 +50,7 @@ public final class SystemWakeUps implements WakeUps {
    */
   record NativeMaker(NativeTrials trials, Maker maker) {}
 
+  private final OperatingSystem system;
   private final Optional<NativeMaker> nativeMaker;
   private final Maker javaMaker;
   private final CompletableFuture<?> ready;
@@ -55,7 +58,12 @@ public final class SystemWakeUps implements WakeUps {
   /**
    * @param ready completes when folders may be watched; not before
    */
-  SystemWakeUps(Optional<NativeMaker> nativeMaker, Maker javaMaker, CompletionStage<?> ready) {
+  SystemWakeUps(
+      OperatingSystem system,
+      Optional<NativeMaker> nativeMaker,
+      Maker javaMaker,
+      CompletionStage<?> ready) {
+    this.system = system;
     this.nativeMaker = nativeMaker;
     this.javaMaker = javaMaker;
     this.ready = ready.toCompletableFuture();
@@ -69,6 +77,7 @@ public final class SystemWakeUps implements WakeUps {
    */
   public static SystemWakeUps current(NativeTrials trials, CompletionStage<?> shown) {
     return new SystemWakeUps(
+        OperatingSystem.current(),
         SystemPresence.isSupported(System::getProperty)
             ? Optional.of(new NativeMaker(trials, MacFileEvents::new))
             : Optional.empty(),
@@ -76,9 +85,20 @@ public final class SystemWakeUps implements WakeUps {
         shown);
   }
 
+  /** Whether folders are ever watched on a system. */
+  public static boolean areOn(OperatingSystem system) {
+    return system != OperatingSystem.WINDOWS;
+  }
+
   @Override
   public WakeUpSource source(boolean again) {
     return (root, wakeUp) -> {
+      if (!areOn(system)) {
+        LOG.info(
+            "Changes of a folder are not noticed by {0}: {1}",
+            LogValue.code(Mechanism.WATCH_SERVICE), LogValue.code(Obstacle.NOT_ON_THIS_SYSTEM));
+        return Optional.empty();
+      }
       Watching watching = new Watching(root, wakeUp, again);
       watching.thread.start();
       return Optional.of(watching::stop);

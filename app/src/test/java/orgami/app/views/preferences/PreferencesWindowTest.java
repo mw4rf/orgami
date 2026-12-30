@@ -48,6 +48,7 @@ import orgami.app.command.Commands;
 import orgami.app.command.Shortcuts;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -72,6 +73,7 @@ class PreferencesWindowTest {
   @TempDir private Path directory;
 
   private Place place = Place.MENU_BAR;
+  private OperatingSystem system = OperatingSystem.MACOS;
   private final ReadOnlyStringWrapper systemCalendar = new ReadOnlyStringWrapper("");
   private final ReadOnlyStringWrapper notifications = new ReadOnlyStringWrapper("");
   private TestWorkspace files;
@@ -106,7 +108,8 @@ class PreferencesWindowTest {
                 (_, _, _, chosen) -> chosen.accept(folderToChoose),
                 systemCalendar,
                 notifications,
-                () -> place));
+                () -> place,
+                system));
     HeadlessFx.run(window::show);
     HeadlessFx.show(window.stage(), 860, 700);
     scene = HeadlessFx.call(window.stage()::getScene);
@@ -222,6 +225,27 @@ class PreferencesWindowTest {
     HeadlessFx.run(box::fire);
     settle();
     assertFalse(written().ui().notifications());
+  }
+
+  /** Nothing is watched on Windows. */
+  @ParameterizedTest
+  @CsvSource({"MACOS, hint, false", "LINUX, hint, false", "WINDOWS, hint-none, true"})
+  void saysWhetherThisSystemTellsOfChanges(OperatingSystem on, String hint, boolean disabled) {
+    system = on;
+    show();
+    pane(Panes.WORKSPACE);
+    Messages messages = Messages.load(Language.ENGLISH);
+    String watch = "preferences.field.workspace.watch";
+
+    assertTrue(isSaid(".preference-hint", messages.text(watch + "." + hint)));
+    CheckBox box =
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".check-box").stream()
+                .map(CheckBox.class::cast)
+                .filter(check -> check.getText().equals(messages.text(watch)))
+                .findFirst()
+                .orElseThrow());
+    assertEquals(disabled, HeadlessFx.call(box::isDisabled));
   }
 
   /** Each system has its own text for the item, and the shortcut only where it can work. */

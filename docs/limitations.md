@@ -31,10 +31,10 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
 - If a file mixes the line endings of Unix and of Windows, both are kept, but some changes are refused.
 - Lines of 100,000 characters or more make the note editor slow.
 - A change of several hundred entries at once can take a few seconds.
-- On network volumes and in some synchronised folders, the system tells orgami nothing of changes. They
-  then show after about two seconds; so do those in a folder that is reached through a link. If the
-  notifications of macOS ever ended orgami, those of Java are used until its next version, or until
-  you turn `workspace.watch` off and on again.
+- On Windows, on network volumes and in some synchronised folders, changes of other programs show
+  after about two seconds, not at once. So do those in a folder that is reached through a link. If
+  the notifications of macOS ever ended orgami, those of Java are used until its next version, or
+  until you turn `workspace.watch` off and on again.
 - In a reminder, an entry without an ID is known by its place and title. If you rename it, its reminder
   goes from the list.
 

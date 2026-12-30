@@ -57,6 +57,7 @@ import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
 import orgami.app.platform.NativeTrials;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemNotifications;
@@ -1590,7 +1591,8 @@ public final class Workbench {
               chooser,
               systemEvents.words(),
               notificationWords(),
-              this::place);
+              this::place,
+              OperatingSystem.current());
       // The application ends with its main window.
       window
           .stage()

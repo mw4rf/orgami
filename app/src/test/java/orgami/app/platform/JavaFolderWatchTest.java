@@ -43,13 +43,16 @@ class JavaFolderWatchTest {
 
   @BeforeEach
   void prepare() throws IOException {
+    Systems.needPosix("no watch of folders");
     root = Files.createDirectory(directory.toRealPath().resolve("root"));
     watch = new JavaFolderWatch(root);
   }
 
   @AfterEach
   void close() {
-    watch.close();
+    if (watch != null) {
+      watch.close();
+    }
   }
 
   // --- Support ---------------------------------------------------------------
@@ -207,9 +210,6 @@ class JavaFolderWatchTest {
     ended.get(30, TimeUnit.SECONDS);
     assertFalse(watch.await());
     SystemWakeUpsTest.waitUntil("end", () -> own.stream().noneMatch(Thread::isAlive));
-    // Nothing holds the folder, which Windows would not delete.
-    Files.delete(root);
-    Files.createDirectory(root);
   }
 
   @Test

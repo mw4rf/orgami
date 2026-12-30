@@ -10,7 +10,9 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
+import orgami.app.platform.SystemWakeUps;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.CapturePreferences;
@@ -143,6 +145,14 @@ enum Panes {
     };
   }
 
+  /** Without effect where nothing is watched. */
+  private static Field watch(OperatingSystem system) {
+    Field watch = Field.flag("workspace.watch", NONE.workspace().watch());
+    return SystemWakeUps.areOn(system)
+        ? watch.withHint()
+        : watch.withHint("hint-none").asUnavailable();
+  }
+
   // --- The panes -------------------------------------------------------------
 
   private static List<Section> workspace(Context context) {
@@ -156,7 +166,7 @@ enum Panes {
             Field.lines("workspace.exclude", defaults.exclude()),
             Field.lines("workspace.archives", defaults.archives()),
             Field.whole("workspace.max_file_size_kb", defaults.maxFileSizeKb()).withHint(),
-            Field.flag("workspace.watch", defaults.watch()).withHint()),
+            watch(context.system())),
         new ItemList(
             context,
             new ItemList.Kind(

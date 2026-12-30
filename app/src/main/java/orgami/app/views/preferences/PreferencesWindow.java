@@ -20,6 +20,7 @@ import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
 import orgami.app.platform.FolderChooser;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
@@ -66,6 +67,7 @@ public final class PreferencesWindow {
    * @param systemCalendar what is to say of the calendar of the system; empty for nothing
    * @param notifications what is to say of the notifications of the system; empty for nothing
    * @param place where the item in the menu bar is on this system, asked when it is shown
+   * @param system the running one
    */
   public PreferencesWindow(
       Session session,
@@ -74,7 +76,8 @@ public final class PreferencesWindow {
       FolderChooser chooser,
       ObservableValue<String> systemCalendar,
       ObservableValue<String> notifications,
-      Supplier<Place> place) {
+      Supplier<Place> place,
+      OperatingSystem system) {
     this.session = session;
     this.messages = messages;
     this.store = new PreferenceStore(session, this::refresh);
@@ -88,6 +91,7 @@ public final class PreferencesWindow {
             systemCalendar,
             notifications,
             place,
+            system,
             commands.get(CommandId.RENAME_KEYWORD),
             () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());

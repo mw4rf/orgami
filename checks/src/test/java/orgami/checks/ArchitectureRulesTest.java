@@ -415,22 +415,6 @@ class ArchitectureRulesTest {
     assertEquals(reported ? Set.of("A9") : Set.of(), rulesBroken(module, type));
   }
 
-  // A10
-
-  @ParameterizedTest
-  @CsvSource({
-    "orgami.app.platform.JavaFolderWatch, com.sun.nio.file.ExtendedWatchEventModifier, false",
-    "orgami.app.platform.Host, com.sun.nio.file.ExtendedWatchEventModifier, true",
-    "orgami.app.platform.Host, sun.misc.Unsafe, true",
-    "orgami.app.platform.Host, sun.reflect.ReflectionFactory, true",
-  })
-  void whatTheJdkDoesNotPromiseToKeepIsAllowedInOneClassOnly(
-      String name, String owner, boolean reported) {
-    ClassReferences type = new ClassReferences(name, classCalling(owner, "toString").references());
-
-    assertEquals(reported ? Set.of("A10") : Set.of(), rulesBroken(ProductionModule.APP, type));
-  }
-
   @ParameterizedTest
   @CsvSource({
     "org.tomlj.TomlParseResult, as",

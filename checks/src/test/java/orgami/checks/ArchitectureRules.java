@@ -54,8 +54,6 @@ final class ArchitectureRules {
                   "orgami.engine",
                   // The tray of the system, DEC-041; rule A9 says where.
                   "java.desktop",
-                  // One watch for a whole folder on Windows, DEC-024; rule A10 says where.
-                  "jdk.unsupported",
                   "javafx.*",
                   "jfx.*")),
           Set.of("javafx.fxml"));
@@ -315,16 +313,6 @@ final class ArchitectureRules {
           List.of("java.awt.*", "javax.swing.*"),
           List.of());
 
-  /** A10: one class uses what the JDK does not promise to keep. */
-  static final ClassRule A10_UNSUPPORTED =
-      new ClassRule(
-          "A10",
-          "jdk.unsupported only for the watch of a whole folder, DEC-024",
-          ALL,
-          Set.of("orgami.app/orgami.app.platform.JavaFolderWatch"),
-          List.of("sun.misc.*", "sun.reflect.*", "com.sun.nio.file.*"),
-          List.of());
-
   static final List<ClassRule> CLASS_RULES =
       List.of(
           A2_JAVAFX,
@@ -334,8 +322,7 @@ final class ArchitectureRules {
           A6_OPERATING_SYSTEM,
           A7_TOMLJ,
           A8_NATIVE_CODE,
-          A9_AWT,
-          A10_UNSUPPORTED);
+          A9_AWT);
 
   private ArchitectureRules() {}
 

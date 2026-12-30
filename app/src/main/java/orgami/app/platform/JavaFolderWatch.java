@@ -1,6 +1,5 @@
 package orgami.app.platform;
 
-import com.sun.nio.file.ExtendedWatchEventModifier;
 import java.io.IOException;
 import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.FileSystemException;
@@ -16,9 +15,9 @@ import java.nio.file.WatchService;
 import java.nio.file.attribute.BasicFileAttributes;
 
 /**
- * The {@link WatchService} of Java, on every system. Windows watches a whole tree with one handle,
- * on its top: one on each folder would keep the user from renaming those above it. Elsewhere each
- * folder is watched by itself, and new ones as they appear. No link is followed.
+ * The {@link WatchService} of Java. Each folder is watched by itself, and new ones as they appear.
+ * No link is followed. Not for Windows, where a watch keeps the user from renaming the folders
+ * above.
  *
  * <p>A folder that was moved may keep its old name here, and what is made in it later is then not
  * watched. The regular look at the files finds it.
@@ -35,9 +34,6 @@ final class JavaFolderWatch implements FolderWatch {
 
   private final Path root;
   private final WatchService service;
-
-  /** Whether one watch is that of the whole tree. */
-  private boolean wholeTree;
 
   /** Whether some changes were not reported, among which new folders may be. */
   private boolean missed;
@@ -59,13 +55,8 @@ final class JavaFolderWatch implements FolderWatch {
   @Override
   public void start() throws IOException {
     try {
-      try {
-        root.register(service, KINDS, ExtendedWatchEventModifier.FILE_TREE);
-        wholeTree = true;
-      } catch (UnsupportedOperationException e) {
-        root.register(service, KINDS);
-        watchBelow(root);
-      }
+      root.register(service, KINDS);
+      watchBelow(root);
     } catch (ClosedWatchServiceException e) {
       gone = true;
     }
@@ -103,10 +94,10 @@ final class JavaFolderWatch implements FolderWatch {
     boolean news = false;
     for (WatchEvent<?> event : key.pollEvents()) {
       if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
-        missed = !wholeTree;
+        missed = true;
         news = true;
-      } else if (event.context() instanceof Path name && !isOfGit(name)) {
-        if (!wholeTree && event.kind() == StandardWatchEventKinds.ENTRY_CREATE) {
+      } else if (event.context() instanceof Path name && !isGit(name)) {
+        if (event.kind() == StandardWatchEventKinds.ENTRY_CREATE) {
           watchBelow(folder.resolve(name));
         }
         news = true;
@@ -115,13 +106,8 @@ final class JavaFolderWatch implements FolderWatch {
     return news;
   }
 
-  private static boolean isOfGit(Path path) {
-    for (Path name : path) {
-      if (name.toString().equals(GIT)) {
-        return true;
-      }
-    }
-    return false;
+  private static boolean isGit(Path name) {
+    return name.toString().equals(GIT);
   }
 
   /**
@@ -139,7 +125,7 @@ final class JavaFolderWatch implements FolderWatch {
           @Override
           public FileVisitResult preVisitDirectory(Path folder, BasicFileAttributes attributes)
               throws IOException {
-            if (isOfGit(folder.getFileName())) {
+            if (isGit(folder.getFileName())) {
               return FileVisitResult.SKIP_SUBTREE;
             }
             try {

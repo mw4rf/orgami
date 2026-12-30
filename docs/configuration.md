@@ -33,7 +33,7 @@ paths = ["garden/**"]
 | `workspace.exclude` | list of patterns, `["**/.*"]` | The files and folders left out. It wins over the other two lists |
 | `workspace.archives` | list of patterns, `["**/*.org_archive"]` | The files read as archives. They are read-only and never appear in the agenda |
 | `workspace.max_file_size_kb` | whole number, `4096` | A larger file is read-only |
-| `workspace.watch` | true or false, `true` | The system tells orgami of changes, which then show at once. With or without it, orgami looks every two seconds |
+| `workspace.watch` | true or false, `true` | The system tells orgami of changes, which then show at once. With or without it, orgami looks every two seconds. Without effect on Windows |
 | `workspace.area[].name` | text, required | The name of a group of files in the sidebar |
 | `workspace.area[].paths` | list of patterns, required | Its files. The first area that matches a file has it |
 | `workspace.area[].agenda` | true or false, `true` | Whether its files count for the views, the dates and the calendar export |

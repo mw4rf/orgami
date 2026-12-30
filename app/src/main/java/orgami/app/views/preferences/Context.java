@@ -6,6 +6,7 @@ import javafx.beans.value.ObservableValue;
 import orgami.app.command.Command;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.FolderChooser;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
 
 /**
@@ -16,6 +17,7 @@ import orgami.app.platform.SystemPresence.Place;
  * @param systemCalendar what is to say of the calendar of the system; empty for nothing
  * @param notifications what is to say of the notifications of the system; empty for nothing
  * @param place where the item in the menu bar is on this system
+ * @param system the running one
  * @param renameKeyword the command that gives a keyword another name in the files
  * @param leaveForKeyword closes the window, then runs that command, which asks in the main window
  */
@@ -28,5 +30,6 @@ record Context(
     ObservableValue<String> systemCalendar,
     ObservableValue<String> notifications,
     Supplier<Place> place,
+    OperatingSystem system,
     Command renameKeyword,
     Runnable leaveForKeyword) {}

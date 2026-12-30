@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.app.platform.NativeTrials.Verdict;
 import orgami.app.platform.SystemWakeUps.NativeMaker;
+import orgami.app.testing.Systems;
 import orgami.store.ChangeDetector;
 import orgami.store.FileSnapshot;
 import orgami.store.Log;
@@ -119,6 +120,7 @@ class SystemWakeUpsTest {
 
   private SystemWakeUps wakeUps(NativeTrials trials) {
     return new SystemWakeUps(
+        OperatingSystem.MACOS,
         Optional.of(
             new NativeMaker(
                 trials,
@@ -206,7 +208,7 @@ class SystemWakeUpsTest {
   @Test
   void javaIsTakenWithoutANativeOne() throws Exception {
     ready.complete(null);
-    watch(new SystemWakeUps(Optional.empty(), this::fakeJava, ready), false);
+    watch(new SystemWakeUps(OperatingSystem.LINUX, Optional.empty(), this::fakeJava, ready), false);
 
     FakeWatch made = next(javas);
     awaitWakeUp();
@@ -214,6 +216,22 @@ class SystemWakeUpsTest {
 
     awaitWakeUp();
     assertTrue(logged().getFirst().contains("WATCH_SERVICE"));
+  }
+
+  @Test
+  void nothingIsWatchedOnWindows() throws Exception {
+    ready.complete(null);
+    SystemWakeUps source =
+        new SystemWakeUps(OperatingSystem.WINDOWS, Optional.empty(), this::fakeJava, ready);
+
+    assertEquals(Optional.empty(), source.source(true).watch(root, () -> wakeUps.add(true)));
+
+    assertTrue(
+        Thread.getAllStackTraces().keySet().stream()
+            .noneMatch(thread -> thread.getName().equals(SystemWakeUps.THREAD)));
+    assertTrue(javas.isEmpty() && wakeUps.isEmpty());
+    assertEquals(1, logged().size());
+    assertTrue(logged().getFirst().contains("NOT_ON_THIS_SYSTEM"));
   }
 
   @Test
@@ -282,6 +300,7 @@ class SystemWakeUpsTest {
     ready.complete(null);
     SystemWakeUps source =
         new SystemWakeUps(
+            OperatingSystem.MACOS,
             Optional.of(
                 new NativeMaker(
                     trials(),
@@ -368,8 +387,9 @@ class SystemWakeUpsTest {
   }
 
   private SystemWakeUps ofJava() {
+    Systems.needPosix("no watch of folders");
     ready.complete(null);
-    return new SystemWakeUps(Optional.empty(), JavaFolderWatch::new, ready);
+    return new SystemWakeUps(OperatingSystem.LINUX, Optional.empty(), JavaFolderWatch::new, ready);
   }
 
   @Test
