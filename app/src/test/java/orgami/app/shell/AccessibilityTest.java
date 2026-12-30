@@ -514,7 +514,8 @@ class AccessibilityTest {
 
   @Test
   void nothingIsWorseInTheNotesAndTheReports() {
-    files.write("notes/oak.org", ":PROPERTIES:\n:ID: oak-1\n:END:\n#+title: Oak\n");
+    files.write(
+        "notes/oak.org", ":PROPERTIES:\n:ID: oak-1\n:END:\n#+title: Oak\n[[file:../a.org]]\n");
     String text =
         """
         * TODO Walk
@@ -559,6 +560,11 @@ class AccessibilityTest {
       run(CommandId.SHOW_DAY_NOTE);
       HeadlessFx.waitUntil("day page", () -> workbench.dayPage().node().getScene() != null);
       page("note of the day");
+      run(CommandId.SHOW_LINK_MAP);
+      HeadlessFx.waitUntil("map", () -> !workbench.linkMap().view().picture().points().isEmpty());
+      page("map of the links");
+      HeadlessFx.run(() -> workbench.linkMap().view().select(0));
+      page("a file of the map");
     }
     AccessibilityBaseline.check("notes", audit);
   }

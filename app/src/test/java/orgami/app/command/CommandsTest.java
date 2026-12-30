@@ -86,6 +86,7 @@ class CommandsTest {
           CommandId.FILTER_BY_TAG,
           CommandId.FILTER_BY_TEXT,
           CommandId.SHOW_LAST_LIST,
+          CommandId.SHOW_LINK_MAP,
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
           CommandId.TOGGLE_IMAGES);

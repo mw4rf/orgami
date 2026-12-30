@@ -22,6 +22,8 @@ frame .choice-button.menu-button in .date-row | dark 1.96:1
 frame .choice-button.menu-button in .date-row | light 1.55:1
 frame .choice-button.menu-button in .inspector-row | dark 1.87:1
 frame .choice-button.menu-button in .inspector-row | light 1.50:1
+frame .choice-button.menu-button in .map-bar | dark 1.96:1
+frame .choice-button.menu-button in .map-bar | light 1.55:1
 frame .choice-button.menu-button in .property-editor | dark 1.87:1
 frame .choice-button.menu-button in .property-editor | light 1.50:1
 frame .choice-button.menu-button.state-choice in .inspector-row | dark 1.87:1

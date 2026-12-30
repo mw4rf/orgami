@@ -307,7 +307,7 @@ class MentionsPanelTest {
             .orElseThrow()
             .entries()
             .getFirst();
-    HeadlessFx.run(() -> note.workbench.backlinks().show(List.of(entry), Optional.empty()));
+    HeadlessFx.run(() -> note.workbench.backlinks().show(List.of(entry), Optional.empty(), false));
     awaitMentions(ofEntry(), 1);
     link(0);
     Path linked = files.root().resolve("b.org");

@@ -106,6 +106,7 @@ public enum CommandId {
   FILTER_BY_KEYWORD(""),
   FILTER_BY_TAG(""),
   FILTER_BY_TEXT(""),
+  SHOW_LINK_MAP(""),
   SHOW_DIAGNOSTICS(""),
   SHOW_LAST_CHANGE(""),
   SHOW_BACKUPS(""),

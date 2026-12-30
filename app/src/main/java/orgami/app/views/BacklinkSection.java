@@ -39,6 +39,7 @@ public final class BacklinkSection extends VBox {
   private final Label mentionsTitle = new Label();
   private final VBox mentionRows = new VBox();
   private final VBox mentioned = new VBox(mentionsTitle, mentionRows);
+  private final Label nothing = new Label();
   private LinkedFrom shown = LinkedFrom.NONE;
   private Mentioned mentions = Mentioned.NONE;
 
@@ -63,15 +64,21 @@ public final class BacklinkSection extends VBox {
     mentionsTitle.setWrapText(true);
     mentionRows.getStyleClass().add("mention-rows");
     mentioned.getStyleClass().add("backlink-list");
-    getChildren().addAll(name, linked, mentioned);
-    show(Optional.empty(), LinkedFrom.NONE, Mentioned.NONE);
+    nothing.setText(messages.text("backlinks.none"));
+    nothing.getStyleClass().add("inspector-faint");
+    nothing.setWrapText(true);
+    getChildren().addAll(name, nothing, linked, mentioned);
+    show(Optional.empty(), false, LinkedFrom.NONE, Mentioned.NONE);
   }
 
   /**
    * @param of the name of what the links lead to, if nothing beside the list says it
+   * @param inFull whether to show that name, and to say so, if nothing leads there
    */
-  public void show(Optional<String> of, LinkedFrom links, Mentioned places) {
-    setInSight(this, !links.rows().isEmpty() || !places.rows().isEmpty());
+  public void show(Optional<String> of, boolean inFull, LinkedFrom links, Mentioned places) {
+    boolean none = links.rows().isEmpty() && places.rows().isEmpty();
+    setInSight(nothing, none);
+    setInSight(this, !none || inFull && of.isPresent());
     setInSight(linked, !links.rows().isEmpty());
     setInSight(mentioned, !places.rows().isEmpty());
     name.setText(of.orElse(""));

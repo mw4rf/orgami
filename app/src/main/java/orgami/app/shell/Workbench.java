@@ -81,6 +81,7 @@ import orgami.app.views.DayView;
 import orgami.app.views.DiagnosticsPage;
 import orgami.app.views.EntriesColumn;
 import orgami.app.views.InspectorPane;
+import orgami.app.views.LinkMapPage;
 import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
 import orgami.app.views.OutlinePage;
@@ -172,6 +173,9 @@ public final class Workbench {
   /** The list of everything worth knowing about the files. */
   private record Diagnostics() implements Place {}
 
+  /** The files and the links between them. */
+  private record Links() implements Place {}
+
   private final MainWindow window;
   private final Session session;
   private final Background background;
@@ -183,6 +187,7 @@ public final class Workbench {
   private final OutlinePage outline;
   private final SearchPage search;
   private final DiagnosticsPage diagnostics;
+  private final LinkMapPage linkMap;
   private final CalendarPage calendar;
   private final QueryBox searchBox;
   private final MiniMonth month;
@@ -379,6 +384,14 @@ public final class Workbench {
     this.search = new SearchPage(background, messages, handler);
     this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
     WriterChanges changes = new WriterChanges(session.writer(), () -> state, messages);
+    this.linkMap =
+        new LinkMapPage(
+            background, messages, this::updateSelected, path -> goAndFocus(new File(path)));
+    backlinks.setOnFound(() -> {
+      if (place instanceof Links) {
+        showLinks();
+      }
+    });
     this.calendar =
         new CalendarPage(
             background,
@@ -475,6 +488,17 @@ public final class Workbench {
     commands.on(CommandId.FILTER_BY_KEYWORD, () -> outline.filter("todo:"), outlined, noOutline);
     commands.on(CommandId.FILTER_BY_TAG, () -> outline.filter("tag:"), outlined, noOutline);
     commands.on(CommandId.FILTER_BY_TEXT, () -> outline.filter(""), outlined, noOutline);
+    commands.on(
+        CommandId.SHOW_LINK_MAP,
+        () -> {
+          Optional<Path> from = file.get();
+          leaveNote(() -> {
+            linkMap.open(from);
+            goAndFocus(new Links());
+          });
+        },
+        ready,
+        noFolder);
     commands.on(CommandId.SHOW_DIAGNOSTICS, this::showDiagnostics, ready, noFolder);
     implementSearch(commands);
     for (AgendaListView view :
@@ -1048,7 +1072,7 @@ public final class Workbench {
   }
 
   private void listLinks() {
-    backlinks.show(selected.get(), file.get());
+    backlinks.show(selected.get(), file.get(), shown == linkMap.node());
   }
 
   // --- The note editor -------------------------------------------------------
@@ -1289,6 +1313,10 @@ public final class Workbench {
   }
 
   /** The list of what is worth knowing about the files. */
+  LinkMapPage linkMap() {
+    return linkMap;
+  }
+
   public DiagnosticsPage diagnostics() {
     return diagnostics;
   }
@@ -1372,7 +1400,9 @@ public final class Workbench {
             ? Optional.of(path)
             : of.size() == 1
                 ? Optional.of(of.getFirst())
-                : shown == dayPage.node() && of.isEmpty() ? notes.file() : Optional.empty());
+                : shown == linkMap.node()
+                    ? linkMap.selected()
+                    : shown == dayPage.node() && of.isEmpty() ? notes.file() : Optional.empty());
   }
 
   public SidebarView sidebar() {
@@ -1883,6 +1913,11 @@ public final class Workbench {
     }
   }
 
+  /** The links of a new state are found after it: until then the former map stays. */
+  private void showLinks() {
+    backlinks.found(state.content()).ifPresent(links -> linkMap.show(state.content(), links));
+  }
+
   private void showDiagnostics() {
     go(new Diagnostics());
     focusContent();
@@ -2010,6 +2045,8 @@ public final class Workbench {
       } else {
         dayPage.agenda().list().requestFocus();
       }
+    } else if (shown == linkMap.node()) {
+      linkMap.focus();
     } else if (shown == diagnostics.node()) {
       diagnostics.panel().requestFocus();
     } else if (shown == calendarPage) {
@@ -2130,6 +2167,10 @@ public final class Workbench {
       case Diagnostics _ -> {
         diagnostics.show(state, window.banners().keptProperty().get());
         show(messages.text("diagnostics.title"), null, diagnostics.node());
+      }
+      case Links _ -> {
+        showLinks();
+        show(messages.text("map.title"), null, linkMap.node());
       }
       case Problems _ ->
           show("", null, pages.problems(state, session::retry, () -> go(afterProblems())));
@@ -2307,7 +2348,7 @@ public final class Workbench {
                   keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.NOTES));
                 });
         case Editing _ -> notes.file().ifPresent(path -> markFile(keys, path));
-        case Start _, Found _, Search _, Diagnostics _ -> {}
+        case Start _, Found _, Search _, Diagnostics _, Links _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

@@ -130,6 +130,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Filter Outline by State | none | `filter-by-keyword` |
 | Filter Outline by Tag | none | `filter-by-tag` |
 | Filter Outline by Text | none | `filter-by-text` |
+| Map of the Links | none | `show-link-map` |
 | Show Notices | none | `show-diagnostics` |
 | Show Last Change | none | `show-last-change` |
 | Show Backups | none | `show-backups` |

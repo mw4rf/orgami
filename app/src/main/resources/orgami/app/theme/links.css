@@ -74,6 +74,83 @@
     -fx-padding: 0 8px 4px 8px;
 }
 
+/* The map of the links. */
+
+.link-map {
+    -og-map-line: -og-line-strong;
+    -og-map-line-selected: -og-accent;
+    -og-map-point: -og-text-faint;
+    -og-map-point-selected: -og-accent;
+    -og-map-ring: -og-focus;
+    -og-map-label: -og-text;
+    -og-map-ground: -og-surface;
+}
+
+.link-map:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 2px;
+    -fx-border-radius: 6px;
+}
+
+.map-bar {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 8px 16px 8px 16px;
+}
+
+.map-status {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 16px 8px 16px;
+}
+
+.map-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 0 8px 0;
+    -fx-fixed-cell-size: 2.2em;
+}
+
+.map-side {
+    -fx-border-color: transparent transparent transparent -og-line;
+}
+
+.map-row {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 8px 0 8px;
+    -fx-background-radius: 6px;
+    -fx-padding: 0 16px 0 16px;
+}
+
+.map-row:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.map-row:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.map-list:focus-visible .map-row:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 8px 0 8px;
+    -fx-border-radius: 6px;
+}
+
+.map-row-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.map-row-name {
+    -fx-text-fill: -og-text;
+}
+
+.map-row-links {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
 /* The note of a day, above its list. */
 
 .day-note {

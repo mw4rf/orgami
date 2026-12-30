@@ -3,6 +3,7 @@ package orgami.app.model;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.OptionalInt;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import orgami.app.model.ListItem.EntryRow;
 
@@ -34,19 +35,33 @@ public final class TypeAhead {
    * @param nanos the time, as {@link System#nanoTime}
    */
   public OptionalInt type(String character, AgendaList list, int lead, long nanos) {
+    return type(
+        character,
+        list.size(),
+        index -> list.items().get(index) instanceof EntryRow row ? row.plainTitle() : "",
+        lead,
+        nanos);
+  }
+
+  /**
+   * Does the same for any names.
+   *
+   * @param names gives that of a row; one that is empty is never found
+   */
+  public OptionalInt type(
+      String character, int size, IntFunction<String> names, int lead, long nanos) {
     String letter = folded(character);
     boolean repeated = isActive(nanos) && !letter.isEmpty() && typed.equals(letter);
     typed = !isActive(nanos) || repeated ? letter : typed + letter;
     last = nanos;
-    if (typed.isEmpty() || list.size() == 0) {
+    if (typed.isEmpty() || size == 0) {
       return OptionalInt.empty();
     }
     // The first letter looks further than the row that is there; the next ones may keep it.
     int from = Math.max(lead, 0) + (typed.equals(letter) && lead >= 0 ? 1 : 0);
-    for (int i = 0; i < list.size(); i++) {
-      int index = (from + i) % list.size();
-      if (list.items().get(index) instanceof EntryRow row
-          && folded(start(row.plainTitle())).startsWith(typed)) {
+    for (int i = 0; i < size; i++) {
+      int index = (from + i) % size;
+      if (folded(start(names.apply(index))).startsWith(typed)) {
         return OptionalInt.of(index);
       }
     }

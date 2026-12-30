@@ -116,6 +116,7 @@ final class MenuBars {
                     CommandId.OPEN_MONTHLY_NOTE,
                     CommandId.OPEN_YEARLY_NOTE),
                 List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
+                List.of(CommandId.SHOW_LINK_MAP),
                 List.of(
                     CommandId.FILTER_OUTLINE,
                     CommandId.FILTER_BY_KEYWORD,

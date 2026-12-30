@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.links.Resolution.Found;
@@ -104,6 +105,12 @@ public final class Backlinks {
    */
   public List<Backlink> to(Path file) {
     return Collections.unmodifiableList(toFiles.getOrDefault(file, List.of()));
+  }
+
+  /** Returns all links that lead somewhere, each once, in no order. */
+  Stream<Backlink> all() {
+    return Stream.concat(toEntries.values().stream(), toFiles.values().stream())
+        .flatMap(List::stream);
   }
 
   /** Describes the sizes only: file content never reaches a log (plan/TESTING.md §7). */

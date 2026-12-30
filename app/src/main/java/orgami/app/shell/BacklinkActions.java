@@ -50,6 +50,8 @@ final class BacklinkActions {
   private final BacklinkSection ofFile;
   private Optional<Subject> subject = Optional.empty();
 
+  private boolean inFull;
+
   /** What the section in sight is about; nothing if there is none. */
   private Optional<Listed> shown = Optional.empty();
 
@@ -57,6 +59,8 @@ final class BacklinkActions {
 
   /** Grows with each search, so that one whose answer is not wanted any more ends early. */
   private volatile long searches;
+
+  private Runnable onFound = () -> {};
 
   /** The index that something is sought in or was found in. */
   private WorkspaceIndex sought;
@@ -101,6 +105,11 @@ final class BacklinkActions {
         : Optional.empty();
   }
 
+  /** Sets what runs once the links of another state are found; see {@link #found}. */
+  void setOnFound(Runnable action) {
+    onFound = action;
+  }
+
   /** Follows the files. */
   void follow(WorkspaceContent now) {
     if (now.index() == sought) {
@@ -114,6 +123,7 @@ final class BacklinkActions {
           backlinks = found;
           content = now;
           list();
+          onFound.run();
         },
         failure -> {
           // The next state is another attempt.
@@ -127,8 +137,10 @@ final class BacklinkActions {
    *
    * @param entries what is selected
    * @param file the file that is shown, if there is one
+   * @param inFull whether the name of the file is shown even if nothing leads to it
    */
-  void show(List<EntryInfo> entries, Optional<Path> file) {
+  void show(List<EntryInfo> entries, Optional<Path> file, boolean inFull) {
+    this.inFull = inFull;
     subject =
         switch (entries.size()) {
           case 0 -> file.map(OfFile::new);
@@ -194,9 +206,10 @@ final class BacklinkActions {
     boolean entry = shown.filter(listed -> listed.subject() instanceof OfEntry).isPresent();
     LinkedFrom from = shown.map(Listed::links).orElse(LinkedFrom.NONE);
     ofEntry.show(
-        Optional.empty(), entry ? from : LinkedFrom.NONE, entry ? mentions : Mentioned.NONE);
+        Optional.empty(), false, entry ? from : LinkedFrom.NONE, entry ? mentions : Mentioned.NONE);
     ofFile.show(
         shown.flatMap(Listed::name),
+        inFull,
         entry ? LinkedFrom.NONE : from,
         entry ? Mentioned.NONE : mentions);
   }
