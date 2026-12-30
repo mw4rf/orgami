@@ -204,8 +204,16 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
         continue;
       }
       Parent root = window.getScene().getRoot();
-      if (root.lookup(".sheet") != null) {
-        text.append("\n  a sheet is open");
+      // Those that ask something: a drawing of an icon has the same style class.
+      for (Node title : root.lookupAll(".sheet-title")) {
+        Node sheet = title;
+        while (!sheet.getStyleClass().contains("sheet") && sheet.getParent() != null) {
+          sheet = sheet.getParent();
+        }
+        text.append("\n  sheet: ").append(sheet.getClass().getSimpleName());
+        if (title instanceof Labeled label) {
+          text.append(", ").append(label.getText());
+        }
       }
       for (Node banner : root.lookupAll(".banner")) {
         text.append("\n  banner:");

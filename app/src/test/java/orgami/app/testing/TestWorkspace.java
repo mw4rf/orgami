@@ -266,6 +266,12 @@ public final class TestWorkspace implements AutoCloseable {
       text.append("\n  session: ").append(state.phase());
       state.preferenceProblems().forEach(one -> text.append("\n  preferences: ").append(one));
       state.problems().forEach(one -> text.append("\n  problem: ").append(one.kind()));
+      // With identifiers for a whole file, the text that is waited for may have been there briefly.
+      session
+          .writer()
+          .undoableProperty()
+          .get()
+          .ifPresent(name -> text.append("\n  written last: ").append(name));
       session
           .writer()
           .incidents()
