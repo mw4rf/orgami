@@ -239,6 +239,23 @@ class FileActionsTest extends FileWindow {
     HeadlessFx.waitUntil("editor", window::isEditing);
   }
 
+  /** The user said where: a kind gives the name and the first lines, and its directory is left. */
+  @Test
+  void aNoteOfAKindMadeInTheFolderOfTheLineStaysThere() {
+    open(
+        "[[notes.kind]]\nname = \"Walk\"\ndirectory = \"walks/long\"\n"
+            + "file_name = \"walk-{slug}.org\"\ntemplate = [\"#+title: To {title}\"]\n");
+    goTo(folder(path("work")));
+    window.run(CommandId.NEW_NOTE_HERE);
+    NewNoteSheet sheet = sheet(NewNoteSheet.class);
+    HeadlessFx.run(() -> sheet.kind().getSelectionModel().select(1));
+    type(sheet.title(), "Red oaks");
+    awaitFile("work/walk-red-oaks.org");
+    assertTrue(files.read(path("work/walk-red-oaks.org")).contains("#+title: To Red oaks\n"));
+    assertFalse(Files.exists(path("work/walks")));
+    assertFalse(Files.exists(path("notes/walks")));
+  }
+
   // --- Another folder --------------------------------------------------------
 
   @Test
