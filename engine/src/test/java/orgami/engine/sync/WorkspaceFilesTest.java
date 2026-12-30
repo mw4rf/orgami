@@ -10,6 +10,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class WorkspaceFilesTest {
+  /** A folder has such a name while it goes to another volume. */
+  @Test
+  void whatIsInATransientFolderIsNoFileOfTheWorkspace(@TempDir Path directory) throws IOException {
+    WorkspaceFiles files =
+        new WorkspaceFiles(directory, directory.toRealPath(), Repositories.workspace(directory));
+    String name = ".orgami-" + "0a".repeat(16) + ".tmp";
+    assertEquals(Optional.empty(), files.inWorkspace(name + "/a.org"));
+    assertEquals(Optional.empty(), files.inWorkspace("notes/" + name + "/deep/a.org"));
+  }
+
   /**
    * Another system may have put into the repository a name that this one cannot give: no system has
    * the character of these, and Windows has no colon either.

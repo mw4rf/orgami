@@ -9,18 +9,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.orgcore.text.Utf8;
 
 /**
- * Where the application puts an Org file that the user wants no longer (DEC-043): nothing here ever
- * removes one, and no synchronisation carries it.
+ * Where the application puts an Org file, or a folder with all that is in it, that the user wants
+ * no longer (DEC-043): nothing here ever removes one, and no synchronisation carries it.
  *
  * <p>Layout: {@code trash/<number>/trashed.toml} says the path that the file had and the time, and
- * {@code trash/<number>/<name of the file>} is the file itself, under its own name so that it can
- * be found without the application. The first is flushed before the second comes. A place without
- * its file is that of one that was restored, or never came: it is not listed, and is used again if
- * the restoration is undone.
+ * {@code trash/<number>/<name of the file>} is the file or the folder itself, under its own name so
+ * that it can be found without the application. The first is flushed before the second comes. A
+ * place without its file is that of one that was restored, or never came: it is not listed, and is
+ * used again if the restoration is undone.
  */
 final class Trash {
   private static final Pattern NUMBER = Pattern.compile("[0-9]{10}");
@@ -90,7 +91,7 @@ final class Trash {
   }
 
   /**
-   * Makes a place for a file.
+   * Makes a place for a file or a folder.
    *
    * @param file its path in the workspace
    * @return where it is to go; nothing is there
@@ -130,12 +131,17 @@ final class Trash {
     }
   }
 
-  /** Lists the files, the last one put there first. No place keeps the others from being seen. */
-  TrashList.Found list() throws FileOpsException {
+  /**
+   * Lists the files and the folders, the last one put there first. No place keeps the others from
+   * being seen.
+   *
+   * @param isOfWorkspace tells of a former path whether a file there is one of the workspace
+   */
+  TrashList.Found list(Predicate<Path> isOfWorkspace) throws FileOpsException {
     List<TrashedFile> found = new ArrayList<>();
     int unreadable = 0;
     for (Path place : places().reversed()) {
-      Optional<TrashedFile> file = about(place).filter(one -> isFile(one.place()));
+      Optional<TrashedFile> file = about(place).flatMap(one -> present(one, isOfWorkspace));
       if (file.isPresent()) {
         found.add(file.get());
       } else if (hasSomething(place)) {
@@ -156,6 +162,11 @@ final class Trash {
     }
   }
 
+  /** The directory that the application keeps its files in, the trash among them. */
+  Path application() {
+    return root.getParent();
+  }
+
   /** The directories of the files, in the order in which they were made. */
   List<Path> places() throws FileOpsException {
     try {
@@ -170,11 +181,24 @@ final class Trash {
     }
   }
 
-  private boolean isFile(Path path) {
+  private Optional<TrashedFile> present(TrashedFile one, Predicate<Path> isOfWorkspace) {
     try {
-      return ops.stat(path).type() == FileStat.Type.FILE;
+      return switch (ops.stat(one.place()).type()) {
+        case FILE -> Optional.of(one);
+        case DIRECTORY -> {
+          List<Path> files = FolderTree.of(ops, one.place()).files();
+          int known = (int) files.stream().map(one.file()::resolve).filter(isOfWorkspace).count();
+          yield Optional.of(
+              new TrashedFile(
+                  one.place(),
+                  one.file(),
+                  one.time(),
+                  Optional.of(new TrashedFile.Contents(known, files.size() - known))));
+        }
+        default -> Optional.empty();
+      };
     } catch (FileOpsException e) {
-      return false;
+      return Optional.empty();
     }
   }
 

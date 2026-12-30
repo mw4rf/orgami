@@ -91,15 +91,15 @@ final class WorkspaceFiles {
 
   private boolean takes(Path relative) {
     for (int length = 1; length <= relative.getNameCount(); length++) {
-      if (exclude.match(relative.subpath(0, length))) {
+      // The transient file or folder of a write (plan/SAFETY.md §6), whatever the patterns say.
+      String part = relative.getName(length - 1).toString();
+      if (exclude.match(relative.subpath(0, length))
+          || part.startsWith(".orgami-") && part.endsWith(".tmp")) {
         return false;
       }
     }
-    // The transient file of a write (plan/SAFETY.md §6) and the lock of Emacs, which is a regular
-    // file on Windows, whatever the patterns say.
+    // The lock of Emacs, which is a regular file on Windows, whatever the patterns say.
     String name = relative.getFileName().toString();
-    return !(name.startsWith(".orgami-") && name.endsWith(".tmp"))
-        && !name.startsWith(".#")
-        && (include.match(relative) || archives.match(relative));
+    return !name.startsWith(".#") && (include.match(relative) || archives.match(relative));
   }
 }

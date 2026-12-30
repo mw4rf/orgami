@@ -102,22 +102,25 @@ public final class LinkChanges {
     return new LinkChanges(resolver, move, paths, changed, left);
   }
 
-  /** Returns how many links of the other files lead to a file, or into it. */
-  public static SortedMap<Path, Integer> leadingTo(LinkResolver resolver, Path file) {
+  /**
+   * Returns how many links of the other files lead to a file, or into it, or to what is in a
+   * folder.
+   */
+  public static SortedMap<Path, Integer> leadingTo(LinkResolver resolver, Path gone) {
     SortedMap<Path, Integer> found = new TreeMap<>();
     for (FileIndex index : resolver.index().workspace().files()) {
       Path from = index.outline().file().path();
-      if (from.equals(file)) {
+      if (from.startsWith(gone)) {
         continue;
       }
       SourceText source = index.outline().file().document().source();
       for (FoundLink link : FoundLink.all(index.outline())) {
         boolean leads =
             resolver.resolve(link) instanceof Found place
-                ? place.file().equals(file)
+                ? place.file().startsWith(gone)
                 : resolver
                     .named(from, source, link.link())
-                    .filter(named -> named.file().equals(file))
+                    .filter(named -> named.file().startsWith(gone))
                     .isPresent();
         if (leads) {
           found.merge(from, 1, Integer::sum);

@@ -13,6 +13,7 @@ public sealed interface FilePreview {
    * @param from the file or the folder; that of the workspace for a restoration
    * @param to where it would go; empty if that is the trash
    * @param files the files of the workspace that would go with it, by their present paths
+   * @param others all else that would go with the folder, folders left out, by the same
    * @param warnings what the user should know before
    * @param writes what each request would do, in the order of the command
    */
@@ -20,6 +21,7 @@ public sealed interface FilePreview {
       Path from,
       Optional<Path> to,
       List<Path> files,
+      List<Path> others,
       List<WritePolicy.Reason> warnings,
       List<Write> writes)
       implements FilePreview {
@@ -27,6 +29,7 @@ public sealed interface FilePreview {
       Objects.requireNonNull(from);
       Objects.requireNonNull(to);
       files = List.copyOf(files);
+      others = List.copyOf(others);
       warnings = List.copyOf(warnings);
       writes = List.copyOf(writes);
     }

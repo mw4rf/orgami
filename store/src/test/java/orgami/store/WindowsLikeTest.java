@@ -206,6 +206,37 @@ class WindowsLikeTest {
     assertEquals(NEW, text(drive, FILE));
   }
 
+  /** The copy is there already when the original turns out to be in use: it goes again. */
+  @Test
+  void aFolderWithAFileInUseStaysWholeOnOneVolume() throws FileOpsException {
+    Path folder = ORG.resolve("box");
+    Path picture = folder.resolve("a.png");
+    drive.putFile(picture, WriteSequence.bytes("png"));
+    drive.putVolume(APPLICATION);
+    WindowsLikeFileOps ops = new WindowsLikeFileOps(drive);
+    Desk desk = new Desk(ops, 1);
+    ops.open.add(picture);
+    FileCommand command =
+        FileCommand.of(new FileOperation.TrashFolder(folder, java.util.Map.of(), false));
+
+    FileResult.NothingDone nothing =
+        assertInstanceOf(FileResult.NothingDone.class, await(desk.coordinator.submit(command)));
+    Refusal.WriteFailed failed =
+        assertInstanceOf(
+            Refusal.WriteFailed.class,
+            assertInstanceOf(Refused.class, nothing.why()).reasons().getFirst());
+    assertEquals(Refusal.Step.FILE_IN_USE, failed.step());
+    assertEquals("png", text(drive, picture));
+    assertNoTempFile();
+    assertEquals(
+        List.of(),
+        assertInstanceOf(TrashList.Found.class, await(desk.coordinator.trash())).files());
+
+    ops.open.clear();
+    assertInstanceOf(FileResult.Done.class, await(desk.coordinator.submit(command)));
+    assertTrue(!drive.list(ORG).contains(folder));
+  }
+
   @Test
   void aReadOnlyFileIsNotReplaced() throws FileOpsException {
     drive.setPermissions(FILE, PosixFilePermissions.fromString("r--r--r--"));

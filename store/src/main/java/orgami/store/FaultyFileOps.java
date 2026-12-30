@@ -207,6 +207,11 @@ final class FaultyFileOps implements FileOps {
   }
 
   @Override
+  public byte[] read(Path file, long position, int length) throws FileOpsException {
+    return get(Kind.READ, file, () -> delegate.read(file, position, length));
+  }
+
+  @Override
   public FileStat stat(Path path) throws FileOpsException {
     return get(Kind.STAT, path, () -> delegate.stat(path));
   }
@@ -259,6 +264,11 @@ final class FaultyFileOps implements FileOps {
   @Override
   public void createDirectory(Path directory) throws FileOpsException {
     run(Kind.CREATE_DIRECTORY, directory, () -> delegate.createDirectory(directory));
+  }
+
+  @Override
+  public void createSymbolicLink(Path link, String target) throws FileOpsException {
+    run(Kind.CREATE, link, () -> delegate.createSymbolicLink(link, target));
   }
 
   @Override

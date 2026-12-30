@@ -69,7 +69,8 @@ final class WorkspaceScanner {
   /** Tells whether a path below a root, or a directory above it, is left out. */
   private boolean isExcluded(Path relative) {
     for (int length = 1; length <= relative.getNameCount(); length++) {
-      if (exclude.match(relative.subpath(0, length))) {
+      Path part = relative.subpath(0, length);
+      if (exclude.match(part) || TempFileName.matches(part)) {
         return true;
       }
     }
@@ -113,7 +114,6 @@ final class WorkspaceScanner {
     }
     Path relative = root.relativize(file);
     return !isExcluded(relative)
-        && !TempFileName.matches(file)
         && !LockFiles.isLock(file)
         && (include.match(relative) || archives.match(relative));
   }

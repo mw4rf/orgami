@@ -51,8 +51,7 @@ public sealed interface FileOperation {
 
   /**
    * A folder below a root of the workspace gets another name or another place in it, with all that
-   * is in it. On another volume it is refused. The archives in it stay beside their files and go
-   * with them.
+   * is in it, also to another volume. The archives in it stay beside their files and go with them.
    *
    * @param seen what the files of the workspace in it held when they were shown, archives included;
    *     it is refused if there are others now
@@ -121,7 +120,39 @@ public sealed interface FileOperation {
     }
   }
 
-  /** A file of the trash goes back to the path that it had, if that is free. */
+  /**
+   * A folder below a root of the workspace goes to the trash of the application, whole, with the
+   * path that it had: the files of the workspace, all others, and links as they are, whatever they
+   * lead to. It is refused if one of the files of the workspace could not go there alone, archives
+   * included, and if there is a history of git in it.
+   *
+   * @param seen as in {@link MoveFolder}
+   */
+  record TrashFolder(Path folder, Map<Path, Fingerprint> seen, boolean overridesPolicy)
+      implements FileOperation {
+    public TrashFolder {
+      Objects.requireNonNull(folder);
+      seen = Map.copyOf(seen);
+    }
+
+    @Override
+    public String name() {
+      return "trash-folder";
+    }
+
+    @Override
+    public Path subject() {
+      return folder;
+    }
+
+    /** Without the names of the files. */
+    @Override
+    public String toString() {
+      return "TrashFolder[" + folder + ", files=" + seen.size() + "]";
+    }
+  }
+
+  /** What is in the trash goes back to the path that it had, whole, if that is free. */
   record RestoreFile(TrashedFile trashed) implements FileOperation {
     public RestoreFile {
       Objects.requireNonNull(trashed);
@@ -129,7 +160,7 @@ public sealed interface FileOperation {
 
     @Override
     public String name() {
-      return "restore-file";
+      return trashed.isFolder() ? "restore-folder" : "restore-file";
     }
 
     @Override
@@ -154,15 +185,23 @@ public sealed interface FileOperation {
 
   /** Moves a folder with the files that are shown in it. */
   static FileOperation moveFolder(WorkspaceSnapshot shown, Path folder, Path to) {
+    return new MoveFolder(folder, to, seen(shown.files(), folder), false);
+  }
+
+  /** Puts a folder in the trash with the files that are shown in it. */
+  static FileOperation trashFolder(WorkspaceSnapshot shown, Path folder) {
+    return new TrashFolder(folder, seen(shown.files(), folder), false);
+  }
+
+  /** What the files in a folder held, out of all that are shown. */
+  static Map<Path, Fingerprint> seen(Map<Path, FileSnapshot> shown, Path folder) {
     Map<Path, Fingerprint> seen = new TreeMap<>();
-    shown
-        .files()
-        .forEach((path, file) -> {
-          if (path.startsWith(folder)) {
-            file.content().fingerprint().ifPresent(content -> seen.put(path, content));
-          }
-        });
-    return new MoveFolder(folder, to, seen, false);
+    shown.forEach((path, file) -> {
+      if (path.startsWith(folder)) {
+        file.content().fingerprint().ifPresent(content -> seen.put(path, content));
+      }
+    });
+    return seen;
   }
 
   /**
@@ -174,6 +213,7 @@ public sealed interface FileOperation {
       case MoveFile(Path file, Path to, Fingerprint seen, _) -> new MoveFile(file, to, seen, true);
       case MoveFolder(Path folder, Path to, var seen, _) -> new MoveFolder(folder, to, seen, true);
       case TrashFile(Path file, Fingerprint seen, _) -> new TrashFile(file, seen, true);
+      case TrashFolder(Path folder, var seen, _) -> new TrashFolder(folder, seen, true);
       case CreateFolder same -> same;
       case RestoreFile same -> same;
     };

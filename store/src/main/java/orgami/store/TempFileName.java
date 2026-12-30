@@ -25,7 +25,12 @@ final class TempFileName {
     return target.resolveSibling(".orgami-" + random + ".tmp");
   }
 
-  /** Tells whether the last element of the path is a name given by {@link #nextTo}. */
+  /** The same with a name that can be found again: the folders of a transaction. */
+  static Path nextTo(Path target, UUID transaction) {
+    return target.resolveSibling(".orgami-" + transaction.toString().replace("-", "") + ".tmp");
+  }
+
+  /** Tells whether the last element of the path is a name given by {@code nextTo}. */
   static boolean matches(Path path) {
     Path name = path.getFileName();
     return name != null && PATTERN.matcher(name.toString()).matches();

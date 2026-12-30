@@ -174,12 +174,11 @@ final class FileCommands {
 
     /** Has the workspace show the files where they are now. */
     private void follow(Plan plan, Path to) {
-      Path from = plan.wanted().from();
       List<Path> targets = new ArrayList<>();
       if (plan.source().isPresent() && !trash.holds(to)) {
         targets.add(to);
       } else if (plan.source().isEmpty()) {
-        plan.files().forEach(file -> targets.add(to.resolve(from.relativize(file))));
+        targets.addAll(plan.coming());
       }
       List<FileSnapshot> come = new ArrayList<>();
       for (Path target : targets) {
@@ -299,6 +298,7 @@ final class FileCommands {
                   UNDO,
                   switch (what) {
                     case FILE, FOLDER -> what;
+                    case COPIED_FOLDER -> What.FOLDER;
                     case NEW_FOLDER -> What.REMOVED_FOLDER;
                     case REMOVED_FOLDER -> What.NEW_FOLDER;
                   },

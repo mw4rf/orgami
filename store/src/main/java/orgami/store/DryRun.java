@@ -48,6 +48,7 @@ public final class DryRun {
                   ? Optional.of(wanted.from())
                   : wanted.to(),
               plan.files(),
+              plan.others(),
               plan.warnings(),
               command.writes().stream()
                   .map(write -> FilePreview.Write.of(write, of(write)))

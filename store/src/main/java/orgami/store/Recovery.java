@@ -16,7 +16,8 @@ import orgami.store.JournalRecord.What;
  * machine left without completion (plan/SAFETY.md §8).
  *
  * <p>Org files are read and never modified: outside the application directory, the only change is
- * the removal of files that {@link TempFileName#matches} recognises. Running it again without
+ * the removal of files that {@link TempFileName#matches} recognises, and the end of a move that is
+ * in two places: the original goes if the whole of it is in the new place. Running it again without
  * anything new changes nothing, and a stop at any point only leaves work for the next run.
  */
 final class Recovery {
@@ -243,6 +244,14 @@ final class Recovery {
         return new Finding.ChangedElsewhere(
             transaction, now.isPresent() ? now : old, backupOf(transaction));
       }
+    } else if (where.what() == What.COPIED_FOLDER) {
+      flushNames(transaction);
+      return switch (new FolderCopy(ops, from, to, transaction.transaction()).conclude()) {
+        case NOT_MADE -> new Finding.NotWritten(transaction);
+        case MADE -> new Finding.Written(transaction);
+        case IN_BOTH_PLACES -> new Finding.InBothPlaces(transaction);
+        case GONE -> new Finding.ChangedElsewhere(transaction, Optional.empty(), Optional.empty());
+      };
     } else {
       here = Relocations.isAt(ops, from, to);
       there = where.what() == What.FOLDER ? Relocations.isAt(ops, to, from) : !here;

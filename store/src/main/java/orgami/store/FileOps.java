@@ -51,6 +51,13 @@ interface FileOps {
   /** Reads a whole file, following links. */
   byte[] read(Path file) throws FileOpsException;
 
+  /**
+   * Reads a part of a file, following links: for one that may be too large to be read whole.
+   *
+   * @return less than what is asked for at the end of the file only, and nothing beyond it
+   */
+  byte[] read(Path file, long position, int length) throws FileOpsException;
+
   /** Describes what {@code path} names. A symbolic link is described itself, never its target. */
   FileStat stat(Path path) throws FileOpsException;
 
@@ -92,6 +99,14 @@ interface FileOps {
    * volume has no access lists, see {@link #keepsAccess}, whoever can use the volume has access.
    */
   void createDirectory(Path directory) throws FileOpsException;
+
+  /**
+   * Creates a symbolic link that holds this, whatever it leads to. Fails as {@link #create} when
+   * the name is taken. Windows may refuse it to whoever is no administrator.
+   *
+   * @param target as {@link #readLink} returns it
+   */
+  void createSymbolicLink(Path link, String target) throws FileOpsException;
 
   /**
    * Creates an empty file with the owner and the access list of another file, both confirmed. For a

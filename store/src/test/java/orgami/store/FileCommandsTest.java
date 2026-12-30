@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -223,6 +224,132 @@ class FileCommandsTest {
     assertEquals(OLD, text(memory, FILE));
   }
 
+  /** Gives the folder a picture, a link and a folder with nothing in it. */
+  private void fillSub() {
+    memory.putFile(SUB.resolve("inner").resolve("a.png"), bytes("png"));
+    memory.putDirectory(SUB.resolve("nothing"));
+    memory.putLink(SUB.resolve("up"), OTHER);
+    await(desk.workspace.refresh());
+  }
+
+  private FileOperation trashSub() {
+    return FileOperation.trashFolder(desk.workspace.current(), SUB);
+  }
+
+  @Test
+  void aFolderGoesToTheTrashAndBack() throws FileOpsException {
+    fillSub();
+    for (boolean volumes : new boolean[] {false, true}) {
+      if (volumes) {
+        memory.putVolume(APPLICATION);
+      }
+      Map<Path, String> before = snapshot();
+      Set<Path> shown = shown();
+
+      Done first = done(trashSub());
+      assertEquals("trash-folder", first.undo().operation());
+      assertEquals(List.of(), first.files());
+      TrashedFile trashed = trash().getFirst();
+      assertEquals(SUB, trashed.file());
+      assertEquals(Optional.of(new TrashedFile.Contents(1, 2)), trashed.folder());
+      assertFalse(memory.list(ORG).contains(SUB));
+      assertEquals(Set.of(FILE, OTHER, ARCHIVE), shown());
+
+      Done restored = done(new RestoreFile(trashed));
+      assertEquals("restore-folder", restored.undo().operation());
+      assertEquals(before, snapshot());
+      assertEquals(shown, shown());
+      assertEquals(List.of(), trash());
+
+      undo(restored.undo());
+      assertEquals(List.of(trashed), trash());
+      undo(first.undo());
+      assertEquals(before, snapshot());
+      assertEquals(shown, shown());
+    }
+  }
+
+  /** Never a half of it, and never one in another. */
+  @Test
+  void aFolderIsNotRestoredOverAnother() throws FileOpsException {
+    fillSub();
+    done(trashSub());
+    TrashedFile trashed = trash().getFirst();
+    memory.putFile(ORG.resolve("Sub").resolve("new.org"), bytes("* New\n"));
+    assertRefused(Plain.FILE_EXISTS, new RestoreFile(trashed));
+    assertEquals(List.of(trashed), trash());
+  }
+
+  @Test
+  void aFolderThatHoldsWhatMustStayIsNotTrashed() throws FileOpsException {
+    assertRefused(Plain.ROOT_FOLDER, FileOperation.trashFolder(desk.workspace.current(), ORG));
+
+    Path archive = SUB.resolve("deep.org_archive");
+    memory.putFile(archive, bytes("* Kept\n"));
+    await(desk.workspace.refresh());
+    assertRefused(new Refusal.ReadOnlyFile(new ReadOnlyReason.Archive()), trashSub());
+    memory.delete(archive);
+    await(desk.workspace.refresh());
+
+    FileOperation shown = trashSub();
+    memory.putFile(DEEP, bytes("* Deeper\n"));
+    assertRefused(Plain.CHANGED_SINCE_READ, shown);
+    memory.putFile(DEEP, bytes("* Deep\n"));
+    memory.putFile(SUB.resolve("new.org"), bytes("* New\n"));
+    assertRefused(Plain.CHANGED_SINCE_READ, shown);
+    memory.delete(SUB.resolve("new.org"));
+
+    memory.setPermissions(DEEP, PosixFilePermissions.fromString("r--------"));
+    await(desk.workspace.refresh());
+    assertRefused(new Refusal.ReadOnlyFile(new ReadOnlyReason.WriteProtected()), trashSub());
+    memory.setPermissions(DEEP, PosixFilePermissions.fromString("rw-------"));
+    await(desk.workspace.refresh());
+
+    // A repository, and a file that names one, at any depth.
+    Path git = SUB.resolve("inner").resolve(".git");
+    memory.putFile(git, bytes("gitdir: x"));
+    assertRefused(Plain.GIT_FOLDER, trashSub());
+    memory.delete(git);
+    memory.putDirectory(SUB.resolve(".Git"));
+    assertRefused(Plain.GIT_FOLDER, trashSub());
+  }
+
+  @Test
+  void aFolderBehindALinkIsNotTrashed() throws FileOpsException {
+    Path far = Path.of("/far").toAbsolutePath();
+    memory.putFile(far.resolve("in").resolve("a.org"), bytes("* A\n"));
+    Path link = ORG.resolve("link");
+    memory.putLink(link, far);
+    await(desk.workspace.refresh());
+    for (Path folder : List.of(link, link.resolve("in"))) {
+      assertRefused(
+          Plain.SYMBOLIC_LINK, FileOperation.trashFolder(desk.workspace.current(), folder));
+    }
+  }
+
+  @Test
+  void whatOrgamiKeepsStaysWhereItIs() throws FileOpsException {
+    Path ours = SUB.resolve("ours");
+    memory.putDirectory(ours);
+    Workspace workspace =
+        new Workspace(memory, Desk.settings(), SyntaxResolver.DEFAULTS, Runnable::run);
+    FilePlanner planner =
+        new FilePlanner(
+            workspace,
+            WritePolicy.ALWAYS,
+            Optional.of(new Trash(new SafetyDirectory(memory, ours), WriteSequence.CLOCK)));
+    Map<Path, Fingerprint> seen = Map.of(DEEP, Fingerprint.of(bytes("* Deep\n")));
+    for (FileOperation operation :
+        List.of(
+            new FileOperation.TrashFolder(SUB, seen, false),
+            new FileOperation.MoveFolder(SUB, ORG.resolve("x"), seen, false),
+            new FileOperation.TrashFolder(ours, Map.of(), false))) {
+      assertEquals(
+          new FilePlanner.Planned.Refused(operation.subject(), List.of(Plain.OWN_FILES)),
+          planner.plan(FilePlanner.Wanted.of(operation)));
+    }
+  }
+
   @Test
   void aFileIsNotRestoredOverAnother() throws FileOpsException {
     done(new TrashFile(FILE, Fingerprint.of(bytes(OLD)), false));
@@ -278,6 +405,32 @@ class FileCommandsTest {
     }
     done(new RestoreFile(real));
     assertEquals(OLD, text(memory, FILE));
+  }
+
+  @Test
+  void onlyAFolderThatTheTrashListsIsRestored() throws FileOpsException {
+    done(FileOperation.trashFolder(desk.workspace.current(), SUB));
+    TrashedFile real = trash().getFirst();
+    assertTrue(real.isFolder());
+    Path moved = ORG.resolve("moved");
+    Path number = real.place().getParent();
+    for (Path place :
+        List.of(
+            real.place(),
+            number,
+            number.getParent(),
+            number.resolve("..").resolve(number.getFileName()).resolve("sub"))) {
+      assertRefused(
+          Plain.NOT_IN_WORKSPACE,
+          new RestoreFile(new TrashedFile(place, moved, real.time(), real.folder())));
+    }
+    for (Path place : List.of(real.place(), number.resolve("new"))) {
+      assertRefused(
+          Plain.NOT_IN_WORKSPACE, new FileOperation.MoveFolder(place, moved, Map.of(), false));
+      assertRefused(Plain.NOT_IN_WORKSPACE, new FileOperation.TrashFolder(place, Map.of(), false));
+    }
+    done(new RestoreFile(real));
+    assertEquals("* Deep\n", text(memory, DEEP));
   }
 
   @Test
@@ -603,10 +756,35 @@ class FileCommandsTest {
   }
 
   @Test
-  void aFolderIsNotCopiedToAnotherVolume() throws FileOpsException {
+  void aFolderGoesToAnotherVolume() throws FileOpsException {
     Path drive = ORG.resolve("drive");
     memory.putVolume(drive);
-    assertRefused(Plain.OTHER_VOLUME, moveFolder(SUB, drive.resolve("sub")));
+    fillSub();
+    Map<Path, String> before = snapshot();
+    Set<Path> shown = shown();
+
+    Done done = done(moveFolder(SUB, drive.resolve("sub")));
+    assertEquals("png", text(memory, drive.resolve("sub").resolve("inner").resolve("a.png")));
+    assertFalse(memory.list(ORG).contains(SUB));
+    assertTrue(shown().contains(drive.resolve("sub").resolve("deep.org")));
+
+    undo(done.undo());
+    assertEquals(before, snapshot());
+    assertEquals(shown, shown());
+  }
+
+  @Test
+  void whatCannotBeCopiedIsRefusedBefore() throws FileOpsException {
+    Path drive = ORG.resolve("drive");
+    memory.putVolume(drive);
+    Path inner = SUB.resolve("inner");
+    memory.putDirectory(inner);
+    memory.setPermissions(inner, PosixFilePermissions.fromString("r-x------"));
+    assertRefused(
+        new Refusal.ReadOnlyFile(new ReadOnlyReason.WriteProtected()),
+        moveFolder(SUB, drive.resolve("sub")));
+    // Its name is all that changes here.
+    done(moveFolder(SUB, ORG.resolve("elsewhere")));
   }
 
   @Test
@@ -809,6 +987,123 @@ class FileCommandsTest {
         assertTrue(before > 30, "nothing was tried");
       }
     }
+  }
+
+  /**
+   * Another program writes in the folder, or in its new place, before each call of the operation.
+   * After the next start its text is somewhere, and so is all that was in the folder.
+   */
+  @Test
+  void whatIsWrittenInAFolderThatGoesIsNeverLost() throws FileOpsException {
+    Path drives = ORG.resolve("drive");
+    Path picture = SUB.resolve("inner").resolve("a.png");
+    for (boolean toTrash : new boolean[] {false, true}) {
+      for (boolean volumes : new boolean[] {false, true}) {
+        for (Path foreign :
+            List.of(
+                DEEP, picture, SUB.resolve("new.org"), drives.resolve("sub").resolve("deep.org"))) {
+          if (toTrash && foreign.startsWith(drives)) {
+            continue;
+          }
+          int tried = 0;
+          boolean reached = true;
+          while (reached) {
+            MemoryFileOps drive = Desk.drive();
+            if (volumes) {
+              drive.putVolume(toTrash ? APPLICATION : drives);
+            }
+            drive.putDirectory(drives);
+            drive.putFile(DEEP, bytes("* Deep\n"));
+            drive.putFile(picture, bytes("png"));
+            int at = tried++;
+            boolean[] written = {false};
+            String[] replaced = {""};
+            FaultyFileOps ops =
+                new FaultyFileOps(
+                    drive,
+                    call -> {
+                      if (call.index() == at) {
+                        try {
+                          replaced[0] = text(drive, foreign);
+                        } catch (FileOpsException e) {
+                          // Nothing is there.
+                        }
+                        drive.putFile(foreign, bytes("* Foreign\n"));
+                        written[0] = true;
+                      }
+                      return Action.PASS;
+                    });
+            Map<Path, Fingerprint> seen = Map.of(DEEP, Fingerprint.of(bytes("* Deep\n")));
+            Desk first = new Desk(ops, 1);
+            FileResult result =
+                await(
+                    first.coordinator.submit(
+                        FileCommand.of(
+                            toTrash
+                                ? new FileOperation.TrashFolder(SUB, seen, false)
+                                : new FileOperation.MoveFolder(
+                                    SUB, drives.resolve("sub"), seen, false))));
+            await(first.coordinator.shutDown());
+            reached = written[0];
+            await(new Desk(drive, 2).coordinator.started());
+            List<String> found = new ArrayList<>(snapshot(drive, ORG).values());
+            if (drive.list(APPLICATION).contains(APPLICATION.resolve("trash"))) {
+              found.addAll(snapshot(drive, APPLICATION.resolve("trash")).values());
+            }
+            assertEquals(written[0], found.contains("* Foreign\n"), () -> at + ": " + result);
+            for (String text : List.of("* Deep\n", "png")) {
+              // What it writes over is its own affair.
+              assertTrue(
+                  text.equals(replaced[0]) || found.contains(text), () -> at + ": " + result);
+            }
+          }
+          assertTrue(tried > 30, "nothing was tried");
+        }
+      }
+    }
+  }
+
+  @Test
+  void aFolderInTwoPlacesIsToldAndTheNextStartGoesOn() throws FileOpsException {
+    memory.putVolume(APPLICATION);
+    fillSub();
+    Map<Path, String> before = snapshot();
+    FileOperation operation = trashSub();
+    await(desk.coordinator.shutDown());
+    // The original cannot be set aside nor the copy be taken out of the trash.
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call ->
+                call.kind() == Kind.RENAME
+                        && (call.path().equals(SUB)
+                            || call.path().startsWith(APPLICATION)
+                                && !TempFileName.matches(call.path()))
+                    ? Action.FAIL_WITHOUT_EFFECT
+                    : Action.PASS);
+    desk = new Desk(ops, 2);
+    assertInstanceOf(FileResult.NotConfirmed.class, submit(operation));
+    assertEquals(before, snapshot());
+    assertEquals(1, trash().size());
+    await(desk.coordinator.shutDown());
+
+    // Something is written in the one that the user has.
+    memory.putFile(DEEP, bytes("* Deeper\n"));
+    desk = new Desk(memory, 3);
+    StartUp.Interrupted told = await(desk.coordinator.started()).interrupted().getFirst();
+    assertEquals(StartUp.Conclusion.IN_BOTH_PLACES, told.conclusion());
+    assertEquals(SUB, told.file());
+    assertEquals("* Deeper\n", text(memory, DEEP));
+    await(desk.coordinator.shutDown());
+
+    // It is the same again: the move goes on to its end.
+    memory.putFile(DEEP, bytes("* Deep\n"));
+    desk = new Desk(memory, 4);
+    assertEquals(
+        StartUp.Conclusion.WRITTEN,
+        await(desk.coordinator.started()).interrupted().getFirst().conclusion());
+    assertFalse(memory.list(ORG).contains(SUB));
+    assertEquals(SUB, trash().getFirst().file());
   }
 
   @Test
@@ -1070,6 +1365,7 @@ class FileCommandsTest {
       NothingDone refused = assertInstanceOf(NothingDone.class, submit(moveFolder(SUB, moved)));
       assertEquals(DEEP, refused.file());
       assertRefused(Plain.LEFT_OPEN, moveFolder(SUB, moved));
+      assertRefused(Plain.LEFT_OPEN, FileOperation.trashFolder(desk.workspace.current(), SUB));
       await(desk.coordinator.shutDown());
       desk = new Desk(memory, session);
       StartUp.Interrupted told = await(desk.coordinator.started()).interrupted().getFirst();
@@ -1104,6 +1400,8 @@ class FileCommandsTest {
             .map(StartUp.Interrupted::conclusion)
             .toList());
     await(desk.workspace.refresh());
+    Done trashed = done(FileOperation.trashFolder(desk.workspace.current(), SUB));
+    undo(trashed.undo());
     done(moveFolder(SUB, ORG.resolve("moved")));
   }
 
@@ -1122,16 +1420,57 @@ class FileCommandsTest {
                 move(FILE, OLD, RENAMED),
                 new TrashFile(FILE, Fingerprint.of(bytes(OLD)), false),
                 new CreateFolder(ORG.resolve("made")),
+                trashSub(),
                 moveFolder(SUB, ORG.resolve("x"))));
     for (FileOperation operation : operations) {
       assertInstanceOf(FilePreview.Change.class, dryRun.of(FileCommand.of(operation)));
     }
     assertInstanceOf(FilePreview.NoChange.class, dryRun.of(FileCommand.of(move(FILE, OLD, FILE))));
+    memory.putFile(SUB.resolve("a.png"), bytes("png"));
+    FilePreview.Change trash =
+        assertInstanceOf(FilePreview.Change.class, dryRun.of(FileCommand.of(trashSub())));
+    assertEquals(List.of(DEEP), trash.files());
+    assertEquals(List.of(SUB.resolve("a.png")), trash.others());
 
     assertTrue(ops.calls().stream().noneMatch(call -> call.kind().mutates()));
   }
 
   // --- On the drive of this machine ------------------------------------------
+
+  /** The copy, which no test can have between two volumes here. */
+  @Test
+  void aFolderOfThisSystemIsCopiedByteForByte(@TempDir Path directory) throws Exception {
+    Path real = directory.toRealPath();
+    Path from = Files.createDirectories(real.resolve("a").resolve("box"));
+    Path to = Files.createDirectory(real.resolve("b")).resolve("box");
+    byte[] film = new byte[(2 << 20) + 7];
+    new Random(1).nextBytes(film);
+    Files.write(from.resolve("film.mp4"), film);
+    Files.write(from.resolve("none.org"), new byte[0]);
+    Files.createDirectories(from.resolve("in").resolve("empty"));
+    if (Systems.POSIX) {
+      Files.createSymbolicLink(from.resolve("up"), Path.of("..", "absent"));
+      Files.setPosixFilePermissions(
+          from.resolve("none.org"), PosixFilePermissions.fromString("r--r-----"));
+    }
+    RealFileOps ops = new RealFileOps();
+    FolderTree tree = FolderTree.of(ops, from);
+    FolderCopy copy = new FolderCopy(ops, from, to, UUID.randomUUID());
+    copy.prepare(tree);
+    copy.place();
+    copy.setAside();
+    copy.removeOriginal();
+
+    FolderTree made = FolderTree.of(ops, to);
+    assertEquals(tree.entries().keySet(), made.entries().keySet());
+    for (Path path : tree.entries().keySet()) {
+      assertEquals(tree.entries().get(path).type(), made.entries().get(path).type());
+      assertEquals(tree.entries().get(path).permissions(), made.entries().get(path).permissions());
+    }
+    assertArrayEquals(film, Files.readAllBytes(to.resolve("film.mp4")));
+    assertEquals(List.of(), ops.list(from.getParent()));
+    assertEquals(List.of(to), ops.list(to.getParent()));
+  }
 
   @Test
   void theFilesOfThisSystemAreMovedByteForByte(@TempDir Path directory) throws IOException {
@@ -1165,13 +1504,14 @@ class FileCommandsTest {
             FileCommand.of(new MoveFile(file, upper, seen, false)),
             FileCommand.of(new MoveFile(upper, moved, seen, false)),
             FileCommand.of(new FileOperation.MoveFolder(sub, folder, Map.of(moved, seen), false)),
-            FileCommand.of(new TrashFile(folder.resolve("b.org"), seen, false)));
+            FileCommand.of(new TrashFile(folder.resolve("b.org"), seen, false)),
+            FileCommand.of(new FileOperation.TrashFolder(folder, Map.of(), false)));
     List<FileUndo> undos = new ArrayList<>();
     for (FileCommand command : commands) {
       undos.add(assertInstanceOf(Done.class, await(coordinator.submit(command))).undo());
     }
     TrashedFile trashed =
-        assertInstanceOf(TrashList.Found.class, await(coordinator.trash())).files().getFirst();
+        assertInstanceOf(TrashList.Found.class, await(coordinator.trash())).files().getLast();
     assertArrayEquals(content, Files.readAllBytes(trashed.place()));
     Path foreign =
         Files.write(

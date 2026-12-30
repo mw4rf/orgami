@@ -119,6 +119,11 @@ final class WindowsLikeFileOps implements FileOps {
   }
 
   @Override
+  public byte[] read(Path file, long position, int length) throws FileOpsException {
+    return look(file, () -> delegate.read(file, position, length));
+  }
+
+  @Override
   public FileStat stat(Path path) throws FileOpsException {
     FileStat stat = look(path, () -> delegate.stat(path));
     return new FileStat(
@@ -188,6 +193,11 @@ final class WindowsLikeFileOps implements FileOps {
   public void createDirectory(Path directory) throws FileOpsException {
     delegate.createDirectory(directory);
     give(directory, RealFileOps::makePrivateDirectory);
+  }
+
+  @Override
+  public void createSymbolicLink(Path link, String target) throws FileOpsException {
+    delegate.createSymbolicLink(link, target);
   }
 
   @Override

@@ -32,6 +32,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -82,6 +83,24 @@ final class RealFileOps implements FileOps {
   @Override
   public byte[] read(Path file) throws FileOpsException {
     return call("read", file, () -> Files.readAllBytes(file));
+  }
+
+  @Override
+  public byte[] read(Path file, long position, int length) throws FileOpsException {
+    return call(
+        "read",
+        file,
+        () -> {
+          try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+            ByteBuffer buffer =
+                ByteBuffer.allocate(Math.clamp(channel.size() - position, 0, length));
+            while (buffer.hasRemaining()
+                && channel.read(buffer, position + buffer.position()) >= 0) {
+              // The next part.
+            }
+            return Arrays.copyOf(buffer.array(), buffer.position());
+          }
+        });
   }
 
   @Override
@@ -221,6 +240,14 @@ final class RealFileOps implements FileOps {
           () -> Files.createDirectory(directory),
           RealFileOps::makePrivateDirectory);
     }
+  }
+
+  @Override
+  public void createSymbolicLink(Path link, String target) throws FileOpsException {
+    call(
+        "create link",
+        link,
+        () -> Files.createSymbolicLink(link, link.getFileSystem().getPath(target)));
   }
 
   private static FileAttribute<?> permissions(Set<PosixFilePermission> permissions) {

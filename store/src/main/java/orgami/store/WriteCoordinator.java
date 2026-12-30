@@ -297,7 +297,7 @@ public final class WriteCoordinator {
       return new TrashList.Unavailable(obstacle.orElseThrow());
     }
     try {
-      return trash.list();
+      return trash.list(workspace.scanner()::takes);
     } catch (FileOpsException e) {
       return new TrashList.Unavailable(
           new Refusal.WriteFailed(Refusal.Step.LOCATE, e.getMessage(), Optional.empty()));

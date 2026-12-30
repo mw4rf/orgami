@@ -135,8 +135,12 @@ final class MemoryFileOps implements FileOps {
     volumes.add(directory);
   }
 
-  /** Puts a new file under this name, replacing what is there. The path must hold no link. */
+  /**
+   * Puts a new file under this name, with its folders, replacing what is there. The path must hold
+   * no link.
+   */
   synchronized void putFile(Path file, byte[] content) {
+    putDirectory(file.getParent());
     Node node = newNode(FileStat.Type.FILE, PosixFilePermissions.fromString("rw-r--r--"));
     node.content = content.clone();
     node.makeDurable();
@@ -342,6 +346,13 @@ final class MemoryFileOps implements FileOps {
   }
 
   @Override
+  public synchronized byte[] read(Path file, long position, int length) throws FileOpsException {
+    byte[] content = read(file);
+    int from = (int) Math.min(position, content.length);
+    return Arrays.copyOfRange(content, from, Math.min(content.length, from + length));
+  }
+
+  @Override
   public synchronized FileStat stat(Path path) throws FileOpsException {
     Node node = find("stat", path, false);
     return new FileStat(
@@ -396,6 +407,17 @@ final class MemoryFileOps implements FileOps {
   @Override
   public synchronized void create(Path file) throws FileOpsException {
     createNode("create", file, FileStat.Type.FILE, PRIVATE_FILE);
+  }
+
+  @Override
+  public synchronized void createSymbolicLink(Path link, String target) throws FileOpsException {
+    Path held = link.getFileSystem().getPath(target);
+    createNode(
+        "create link",
+        link,
+        FileStat.Type.SYMBOLIC_LINK,
+        PosixFilePermissions.fromString("rwxr-xr-x"));
+    find("create link", link, false).linkTarget = held;
   }
 
   /** Not needed here: the permissions are set apart. */
@@ -463,6 +485,7 @@ final class MemoryFileOps implements FileOps {
     Path resolved = resolve("flush directory", directory, true);
     Node node = findDirectory("flush directory", resolved);
     require("flush directory", directory, node, PosixFilePermission.OWNER_READ);
+    node.makeDurable();
     flushNames(resolved);
   }
 

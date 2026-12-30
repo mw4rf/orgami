@@ -22,7 +22,8 @@ import orgami.store.WriteResult.Refused;
  *
  * <p>Between two volumes the content of a file is copied beside its new name, flushed, read back
  * and compared, then takes that name; only then, and if the original is still what was read, is the
- * original removed. So a stop leaves the file in both places at worst, and never in none.
+ * original removed. So a stop leaves the file in both places at worst, and never in none. {@link
+ * FolderCopy} does the same with a folder.
  */
 final class Relocations {
   /** How it ended. */
@@ -106,7 +107,7 @@ final class Relocations {
     What what = plan.wanted().what();
     return switch (journal.beginRelocation(
         plan.realFrom(),
-        new Relocation(what, realTo),
+        new Relocation(plan.copies() ? What.COPIED_FOLDER : what, realTo),
         backup,
         plan.wanted().operation(),
         identifiers)) {
@@ -152,14 +153,26 @@ final class Relocations {
             yield found == Recheck.Result.UNCHANGED ? rename() : abort(whyNot(found));
           }
         }
-        case FOLDER -> rename();
+        case FOLDER -> {
+          if (plan.copies()) {
+            yield copyFolder();
+          }
+          // Nothing below it may be replaced either, from the last look to the rename.
+          try (FileOps.Turn _ = ops.alone(from)) {
+            Recheck.Result found = recheck();
+            yield found == Recheck.Result.UNCHANGED ? rename() : abort(whyNot(found));
+          }
+        }
+        case COPIED_FOLDER -> throw new IllegalArgumentException("that is for the journal");
         case NEW_FOLDER -> change(() -> ops.createDirectory(from), true, Refusal.Step.CREATE);
         case REMOVED_FOLDER -> change(() -> ops.deleteDirectory(from), false, Refusal.Step.REMOVE);
       };
     }
 
     private Recheck.Result recheck() {
-      return Recheck.of(ops, plan.source().orElseThrow(), from);
+      return plan.tree().isPresent()
+          ? Recheck.ofFolder(ops, plan.sources(), plan.tree().get(), from)
+          : Recheck.of(ops, plan.source().orElseThrow(), from);
     }
 
     private WriteResult whyNot(Recheck.Result found) {
@@ -289,6 +302,64 @@ final class Relocations {
         }
       }
       return removeOriginal();
+    }
+
+    /** Takes a folder to another volume. */
+    private Made copyFolder() {
+      FolderCopy copy = new FolderCopy(ops, from, to, transaction);
+      try {
+        copy.prepare(plan.tree().orElseThrow());
+      } catch (FileOpsException e) {
+        return discard(copy, Refused.because(failed(Refusal.Step.WRITE_TEMP, e)));
+      }
+      // Not while the copy is made, which may take long: what has changed then is seen here.
+      try (FileOps.Turn _ = ops.alone(from)) {
+        Recheck.Result found = recheck();
+        if (found != Recheck.Result.UNCHANGED) {
+          return discard(copy, whyNot(found));
+        }
+        try {
+          copy.place();
+        } catch (FileOpsException e) {
+          if (copy.isPrepared()) {
+            return discard(
+                copy,
+                Refused.because(
+                    e.kind() == FileOpsException.Kind.ALREADY_EXISTS
+                        ? Refusal.Plain.FILE_EXISTS
+                        : failed(Refusal.Step.MOVE, e)));
+          }
+        }
+        try {
+          copy.setAside();
+        } catch (FileOpsException e) {
+          if (!copy.isSetAside()) {
+            copy.takeOut();
+            return discard(
+                copy,
+                Refused.because(
+                    failed(
+                        e.kind() == FileOpsException.Kind.IN_USE
+                            ? Refusal.Step.FILE_IN_USE
+                            : Refusal.Step.REMOVE,
+                        e)));
+          }
+        }
+        copy.removeOriginal();
+      } catch (FileOpsException e) {
+        return open(e.getMessage());
+      }
+      return confirm();
+    }
+
+    /** Nothing was moved, unless what was copied cannot be removed: the recovery does it. */
+    private Made discard(FolderCopy copy, WriteResult why) {
+      try {
+        copy.discard();
+      } catch (FileOpsException e) {
+        return open(e.getMessage());
+      }
+      return abort(why);
     }
 
     /** Ends a move whose file is under its new name, as a copy or as itself, and the old one. */

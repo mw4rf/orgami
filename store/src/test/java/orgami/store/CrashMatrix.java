@@ -84,22 +84,43 @@ final class CrashMatrix<R> {
   private final Scenario<R> scenario;
   private final Invariant<R> invariant;
   private final int maxFailures;
+  private final boolean everyStop;
   private int runs;
   private int stopped;
   private int states;
 
-  private CrashMatrix(Scene scene, Scenario<R> scenario, Invariant<R> invariant, int maxFailures) {
+  private CrashMatrix(
+      Scene scene,
+      Scenario<R> scenario,
+      Invariant<R> invariant,
+      int maxFailures,
+      boolean everyStop) {
     this.scene = scene;
     this.scenario = scenario;
     this.invariant = invariant;
     this.maxFailures = maxFailures;
+    this.everyStop = everyStop;
   }
 
   /** Enumerates everything; the first state that breaks the invariant ends it with its story. */
   static <R> Counts check(
       Scene scene, Scenario<R> scenario, Invariant<R> invariant, int maxFailures)
       throws FileOpsException {
-    CrashMatrix<R> matrix = new CrashMatrix<>(scene, scenario, invariant, maxFailures);
+    return check(new CrashMatrix<>(scene, scenario, invariant, maxFailures, true));
+  }
+
+  /**
+   * The same for a long scenario, without the stops after a call that only asked: each leaves what
+   * the stop before that call has left, on the drive and in what is still to be forced, and all
+   * else is lost with the program.
+   */
+  static <R> Counts checkEachStateOnce(
+      Scene scene, Scenario<R> scenario, Invariant<R> invariant, int maxFailures)
+      throws FileOpsException {
+    return check(new CrashMatrix<>(scene, scenario, invariant, maxFailures, false));
+  }
+
+  private static Counts check(CrashMatrix<?> matrix) throws FileOpsException {
     matrix.explore(new TreeMap<>(), 0);
     return new Counts(matrix.runs, matrix.stopped, matrix.states);
   }
@@ -111,6 +132,12 @@ final class CrashMatrix<R> {
     }
     for (Call call : run.calls().subList(from, run.calls().size())) {
       for (Action action : actionsFor(call.kind())) {
+        if (action == Action.STOP_BEFORE
+            && !everyStop
+            && call.index() > from
+            && !leavesATrace(run.calls().get(call.index() - 1).kind())) {
+          continue;
+        }
         if (action.stops() || faults.size() < maxFailures) {
           Map<Integer, Action> more = new TreeMap<>(faults);
           more.put(call.index(), action);
@@ -120,9 +147,13 @@ final class CrashMatrix<R> {
     }
   }
 
+  private static boolean leavesATrace(Kind kind) {
+    return kind.mutates() || kind == Kind.FORCE || kind == Kind.FORCE_DIRECTORY;
+  }
+
   private static List<Action> actionsFor(Kind kind) {
     List<Action> actions = new ArrayList<>(List.of(Action.STOP_BEFORE, Action.FAIL_WITHOUT_EFFECT));
-    if (kind.mutates() || kind == Kind.FORCE || kind == Kind.FORCE_DIRECTORY) {
+    if (leavesATrace(kind)) {
       actions.add(Action.FAIL_AFTER_EFFECT);
     }
     if (kind == Kind.APPEND) {

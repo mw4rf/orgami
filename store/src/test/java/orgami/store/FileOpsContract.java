@@ -463,6 +463,28 @@ abstract class FileOpsContract {
   }
 
   @Test
+  void aPartOfAFileIsRead() throws Exception {
+    Path file = file("file", "0123456789");
+    assertEquals("234", new String(ops.read(file, 2, 3), StandardCharsets.UTF_8));
+    assertEquals("89", new String(ops.read(file, 8, 5), StandardCharsets.UTF_8));
+    assertArrayEquals(new byte[0], ops.read(file, 10, 5));
+    assertArrayEquals(new byte[0], ops.read(file, 11, 5));
+    assertFails(FileOpsException.Kind.NOT_FOUND, () -> ops.read(directory.resolve("absent"), 0, 1));
+  }
+
+  @Test
+  void aLinkIsMadeWithWhatItHolds() throws Exception {
+    // It may take a right on Windows that whoever runs this does not have.
+    assumeTrue(Systems.POSIX || !(ops instanceof RealFileOps));
+    Path link = directory.resolve("link");
+    String target = Path.of("..").resolve("absent").toString();
+    ops.createSymbolicLink(link, target);
+    assertEquals(FileStat.Type.SYMBOLIC_LINK, ops.stat(link).type());
+    assertEquals(target, ops.readLink(link));
+    assertFails(FileOpsException.Kind.ALREADY_EXISTS, () -> ops.createSymbolicLink(link, target));
+  }
+
+  @Test
   void linksAreFollowedToTheRealFile() throws Exception {
     ops.createDirectory(directory.resolve("real"));
     Path file = file("real/file", "x");

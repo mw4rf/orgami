@@ -91,7 +91,7 @@ class JournalFormatTest {
   @Test
   void eachKindOfRelocationKeepsItsNumber() {
     assertEquals(
-        List.of("0 FILE", "1 FOLDER", "2 NEW_FOLDER", "3 REMOVED_FOLDER"),
+        List.of("0 FILE", "1 FOLDER", "2 NEW_FOLDER", "3 REMOVED_FOLDER", "4 COPIED_FOLDER"),
         Arrays.stream(JournalRecord.What.values())
             .map(what -> {
               Path to = Path.of("/org/b.org").toAbsolutePath();
@@ -139,7 +139,7 @@ class JournalFormatTest {
     byte[] one = JournalFormat.encode(records.getFirst());
     byte[] payload = Arrays.copyOfRange(one, 36, one.length);
     String to = Path.of("/org/là/b.org").toAbsolutePath().toString();
-    payload[payload.length - to.getBytes(StandardCharsets.UTF_8).length - 5] = 4;
+    payload[payload.length - to.getBytes(StandardCharsets.UTF_8).length - 5] = 5;
     assertEquals(OptionalInt.of(0), decode(framed(payload)).damagedAt());
   }
 

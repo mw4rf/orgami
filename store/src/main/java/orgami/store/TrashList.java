@@ -5,7 +5,7 @@ import java.util.List;
 /** The answer to the question what is in the trash. */
 public sealed interface TrashList {
   /**
-   * @param files the last one put there first
+   * @param files files and folders, the last one put there first
    * @param unreadable how many places have something of which nobody can tell what it was: it stays
    *     where it is
    */

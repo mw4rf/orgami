@@ -129,7 +129,9 @@ sealed interface JournalRecord {
     /** An empty folder is made. */
     NEW_FOLDER,
     /** An empty folder is removed. */
-    REMOVED_FOLDER;
+    REMOVED_FOLDER,
+    /** A folder that goes to another volume, see {@link FolderCopy}. */
+    COPIED_FOLDER;
 
     boolean isFolder() {
       return this != FILE;

@@ -332,6 +332,26 @@ class LinkChangesTest {
     }
   }
 
+  @Test
+  void theLinksIntoAFolderAreCountedFromOutsideOnly() throws IOException {
+    String text = "[[file:sub/b.org]] [[file:sub/deep/c.png]] [[file:sub]] [[file:subject.org]]\n";
+    try (Desk desk =
+        new Desk(
+            Map.of(
+                "a.org",
+                text,
+                "sub/b.org",
+                "[[file:d.org]]\n",
+                "sub/d.org",
+                "",
+                "subject.org",
+                ""))) {
+      assertEquals(
+          Map.of(root.resolve("a.org"), 3),
+          LinkChanges.leadingTo(desk.resolver(), root.resolve("sub")));
+    }
+  }
+
   /** The names around a link may make something else of it: then nothing is done at all. */
   @Test
   void aLinkThatWouldBeReadOtherwiseRefusesTheWhole() throws IOException {

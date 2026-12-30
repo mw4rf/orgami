@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -43,8 +44,35 @@ final class Recheck {
           ? Result.UNCHANGED
           : Result.CHANGED;
     } catch (FileOpsException e) {
-      return e.kind() == FileOpsException.Kind.NOT_FOUND ? Result.GONE : Result.UNKNOWN;
+      return without(e);
     }
+  }
+
+  /**
+   * The same for a folder, with all that is in it.
+   *
+   * @param sources its files whose content was read
+   * @param tree what was in it then
+   */
+  static Result ofFolder(FileOps ops, List<FileSnapshot> sources, FolderTree tree, Path folder) {
+    try {
+      if (!FolderTree.of(ops, folder).looksLike(tree)) {
+        return Result.CHANGED;
+      }
+    } catch (FileOpsException e) {
+      return without(e);
+    }
+    for (FileSnapshot source : sources) {
+      Result found = of(ops, source, source.realPath().orElseThrow());
+      if (found != Result.UNCHANGED) {
+        return found;
+      }
+    }
+    return Result.UNCHANGED;
+  }
+
+  private static Result without(FileOpsException e) {
+    return e.kind() == FileOpsException.Kind.NOT_FOUND ? Result.GONE : Result.UNKNOWN;
   }
 
   private static boolean looksTheSame(FileOps ops, FileSnapshot base, Path replaced)

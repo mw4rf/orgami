@@ -82,6 +82,11 @@ final class OrderedFileOps implements FileOps {
   }
 
   @Override
+  public byte[] read(Path file, long position, int length) throws FileOpsException {
+    return look(Optional.of(file), () -> delegate.read(file, position, length));
+  }
+
+  @Override
   public FileStat stat(Path path) throws FileOpsException {
     return lookAnywhere(() -> delegate.stat(path));
   }
@@ -173,6 +178,11 @@ final class OrderedFileOps implements FileOps {
   @Override
   public void createDirectory(Path directory) throws FileOpsException {
     delegate.createDirectory(directory);
+  }
+
+  @Override
+  public void createSymbolicLink(Path link, String target) throws FileOpsException {
+    delegate.createSymbolicLink(link, target);
   }
 
   @Override

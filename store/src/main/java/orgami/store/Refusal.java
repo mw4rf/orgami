@@ -22,7 +22,10 @@ public sealed interface Refusal {
     FILE_EXISTS,
     /** The file does not hold what the user was shown, or the folder has other files. */
     CHANGED_SINCE_READ,
-    /** A symbolic link, or a folder that holds one which would lead elsewhere from there. */
+    /**
+     * A symbolic link, or a folder that holds one which would lead elsewhere from there. For the
+     * trash, a folder that is in the workspace through a link only.
+     */
     SYMBOLIC_LINK,
     /**
      * A change of this file, which is in the folder, was cut short and is left open for the user.
@@ -31,9 +34,13 @@ public sealed interface Refusal {
     LEFT_OPEN,
     /** The folder is one of the workspace itself, or holds one. */
     ROOT_FOLDER,
+    /** The folder holds what orgami itself keeps, or is in it. */
+    OWN_FILES,
+    /** The folder holds the history that git keeps of it, or of a part of it. */
+    GIT_FOLDER,
     /** A folder cannot go into itself. */
     INSIDE_ITSELF,
-    /** A folder cannot go to another volume. */
+    /** The system says of a folder, only once it is moved, that it goes to another volume. */
     OTHER_VOLUME,
     /** Windows has no file with the name of the file to create. */
     FILE_NAME,
