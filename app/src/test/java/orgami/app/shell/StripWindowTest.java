@@ -181,7 +181,8 @@ class StripWindowTest {
         normal.closedEntries(),
         normal.systemEvents(),
         normal.sidebarOrders(),
-        normal.entriesColumn());
+        normal.entriesColumn(),
+        normal.tags());
   }
 
   /** Opens the window as the application does: with the preferences that the file has. */
@@ -408,6 +409,7 @@ class StripWindowTest {
             wide.systemEvents(),
             wide.sidebarOrders(),
             wide.entriesColumn(),
+            wide.tags(),
             Optional.of(new StripFrame(4000, 200, 340, 600))));
     awaitFrame(660, 0, 340, 600);
   }

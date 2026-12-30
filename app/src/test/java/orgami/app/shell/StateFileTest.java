@@ -121,6 +121,7 @@ class StateFileTest {
             STATE.systemEvents(),
             STATE.sidebarOrders(),
             STATE.entriesColumn(),
+            STATE.tags(),
             Optional.of(frame));
     save(state);
     assertEquals(state, open(NEVER).read());

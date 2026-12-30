@@ -111,8 +111,7 @@ public final class Command {
   void on(Runnable action, ObservableValue<Optional<String>> obstacle) {
     this.action = action;
     this.reason = () -> obstacle.getValue().orElse("");
-    this.available =
-        Bindings.createBooleanBinding(() -> obstacle.getValue().isEmpty(), obstacle);
+    this.available = Bindings.createBooleanBinding(() -> obstacle.getValue().isEmpty(), obstacle);
     followConditions();
   }
 
