@@ -235,8 +235,9 @@ final class EditorDriver {
             .toList());
   }
 
+  /** Without the pictures, which are below the text. */
   static Stream<Text> runs(RowView row) {
-    return row.getChildren().stream().map(Text.class::cast);
+    return row.getChildren().stream().filter(Text.class::isInstance).map(Text.class::cast);
   }
 
   Rectangle2D caretBounds() {

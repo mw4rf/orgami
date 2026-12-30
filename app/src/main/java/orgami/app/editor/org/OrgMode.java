@@ -38,10 +38,10 @@ public final class OrgMode {
    * Installs it for the life of an editor without a key layer, once. The drawers of the text are
    * folded now and each time a text is loaded.
    *
-   * @param settings gives the settings in force, of which the task keywords count, from a document
-   *     that has the lines of the text that declare keywords and nothing else. For a whole file it
-   *     is {@code SettingsReader::settings}; for a part of a file it gives the settings of the
-   *     file, as the text may not have these lines.
+   * @param settings gives the settings in force, of which the task keywords and the abbreviations
+   *     of links count, from a document that has the lines of the text that declare them and
+   *     nothing else. For a whole file it is {@code SettingsReader::settings}; for a part of a file
+   *     it gives the settings of the file, as the text may not have these lines.
    */
   public static OrgMode install(EditorControl editor, Function<Document, Settings> settings) {
     OrgMode mode = new OrgMode(editor, settings);
@@ -112,6 +112,11 @@ public final class OrgMode {
   /** Returns the link that a place of the text is in, or at the end of. */
   public Optional<LinkText> linkAt(TextPoint point) {
     return text.linkAt(point);
+  }
+
+  /** Returns the links that end on a line and are shown as images, in order. */
+  public List<LineImage> images(int line) {
+    return text.images(line);
   }
 
   /** Whether a place of the text is in a row of a table. */

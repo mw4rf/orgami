@@ -2,11 +2,15 @@ package orgami.app.editor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javafx.collections.ObservableList;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.PathElement;
@@ -23,12 +27,17 @@ import orgami.app.editor.text.TextLine;
  * The node of one line of the document, which wraps on several lines of the screen. Columns are
  * those of the document: what is being composed and the sign of a fold are not counted. Shapes and
  * points are in the coordinates of this node.
+ *
+ * <p>Pictures are below the text and are no part of it: a click on one goes to the text above.
  */
 final class RowView extends TextFlow {
   /** The height of a line of text is not known before the first layout. */
   static final double NO_WRAP = -1;
 
   private static final List<String> COMPOSED = List.of("composed");
+
+  /** The space above a picture, and below the last one. */
+  private static final double PICTURE_GAP = 4;
 
   /**
    * The styled ranges that a line shows; what follows is plain. Each one is a node to lay out: a
@@ -44,6 +53,17 @@ final class RowView extends TextFlow {
 
   /** The last child of a line whose fold hides others. */
   private final FoldMark foldMark;
+
+  /** The nodes of the pictures, after all the others; not managed, so that no text flows round. */
+  private final List<Node> pictureNodes = new ArrayList<>();
+
+  private List<LinePicture> pictures = List.of();
+
+  /** The width that a text in the place of a picture may take. */
+  private double pictureRoom;
+
+  /** The height of the text alone. */
+  private double textHeight;
 
   private int line = -1;
   private TextLine text;
@@ -76,6 +96,8 @@ final class RowView extends TextFlow {
   /**
    * Shows a line; does nothing when it already shows the same one in the same way.
    *
+   * @param newPictures what is shown below the text
+   * @param room the width that the pictures may take
    * @param newComposition what is being composed in this line, before the column {@code at}
    */
   void fill(
@@ -83,10 +105,16 @@ final class RowView extends TextFlow {
       TextLine newText,
       LineStyle newStyle,
       boolean newFolded,
+      List<LinePicture> newPictures,
+      double room,
       Composition newComposition,
       int at) {
     line = newLine;
     int newAt = newComposition.isEmpty() ? 0 : at;
+    if (!newPictures.equals(pictures) || room != pictureRoom && !pictures.isEmpty()) {
+      showPictures(newPictures);
+    }
+    pictureRoom = room;
     if (newText == text
         && newStyle.equals(style)
         && newFolded == folded
@@ -172,6 +200,7 @@ final class RowView extends TextFlow {
   /** Changes the nodes that differ, so that a key typed creates none. */
   private void show(List<Run> runs) {
     ObservableList<Node> nodes = getChildren();
+    nodes.removeAll(pictureNodes);
     nodes.remove(foldMark);
     if (nodes.size() > runs.size()) {
       nodes.remove(runs.size(), nodes.size());
@@ -197,6 +226,54 @@ final class RowView extends TextFlow {
     if (folded) {
       nodes.add(foldMark);
     }
+    nodes.addAll(pictureNodes);
+  }
+
+  private void showPictures(List<LinePicture> shown) {
+    pictures = shown;
+    busy = true;
+    try {
+      getChildren().removeAll(pictureNodes);
+      pictureNodes.clear();
+      for (LinePicture picture : shown) {
+        Node node =
+            switch (picture) {
+              case LinePicture.Drawn drawn -> {
+                ImageView view = new ImageView(drawn.image());
+                view.setFitWidth(drawn.width());
+                view.setFitHeight(drawn.height());
+                view.getStyleClass().add("picture");
+                view.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+                view.setAccessibleText(drawn.name());
+                yield view;
+              }
+              case LinePicture.Told told -> {
+                Label label = new Label(told.name());
+                label.getStyleClass().add("picture-told");
+                yield label;
+              }
+            };
+        node.setManaged(false);
+        pictureNodes.add(node);
+      }
+      getChildren().addAll(pictureNodes);
+    } finally {
+      busy = false;
+    }
+    measuredFor = Double.NaN;
+  }
+
+  /** Takes this node away until it is filled again, without keeping an image for it. */
+  void hide() {
+    if (!pictures.isEmpty()) {
+      showPictures(List.of());
+    }
+    setVisible(false);
+  }
+
+  /** The nodes of what is below the text, for a screen reader. */
+  List<Node> pictureNodes() {
+    return Collections.unmodifiableList(pictureNodes);
   }
 
   @Override
@@ -219,7 +296,17 @@ final class RowView extends TextFlow {
     try {
       applyCss();
       double own = width == NO_WRAP ? Math.ceil(prefWidth(-1)) + 1 : width;
-      resize(own, Math.ceil(prefHeight(own)));
+      textHeight = Math.ceil(prefHeight(own));
+      double height = textHeight;
+      for (Node picture : pictureNodes) {
+        height += PICTURE_GAP;
+        if (picture instanceof Label told) {
+          told.resize(Math.min(pictureRoom, Math.ceil(told.prefWidth(-1))), told.prefHeight(-1));
+        }
+        picture.relocate(0, height);
+        height += Math.ceil(picture.getLayoutBounds().getHeight());
+      }
+      resize(own, pictureNodes.isEmpty() ? height : height + PICTURE_GAP);
       layout();
     } finally {
       busy = false;
@@ -243,7 +330,7 @@ final class RowView extends TextFlow {
   record Hit(int column, boolean upstream) {}
 
   Hit hit(double x, double y) {
-    double inside = Math.clamp(y, 0, Math.max(0, getHeight() - 1));
+    double inside = Math.clamp(y, 0, Math.max(0, textHeight - 1));
     HitInfo hit = getHitInfo(new Point2D(x, inside));
     int column =
         Boundaries.snap(text.content(), column(Math.min(hit.getInsertionIndex(), displayedLength)));
@@ -336,7 +423,7 @@ final class RowView extends TextFlow {
     }
     // The shape of an empty line may be a point.
     if (bars.isEmpty() || bars.getFirst().getHeight() < 1) {
-      return List.of(new Rectangle2D(from.getX(), 0, 0, getHeight()));
+      return List.of(new Rectangle2D(from.getX(), 0, 0, textHeight));
     }
     return bars;
   }

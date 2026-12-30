@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -71,6 +75,34 @@ class LinkOpenerTest {
     URI address = WebAddress.of(text.substring(0, colon), text.substring(colon + 1)).orElseThrow();
     opener.open(address);
     assertEquals(List.of(address), opened);
+  }
+
+  @Test
+  void aDocumentIsHandedOver(@TempDir Path directory) throws IOException {
+    Path file = Files.createFile(directory.resolve("\u00e9t\u00e9 100% #1.pdf"));
+    opener.openFile(file);
+    assertEquals(List.of(file.toUri()), opened);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"a.exe", "a.APP", "a.command", "a.sh", "a.tar.jar", "a", ".pdf", "a."})
+  void aProgramAndWhatMayBeOneIsRefusedWhoeverAsks(String name, @TempDir Path directory)
+      throws IOException {
+    // Windows takes the dot at the end for nothing.
+    Path file = directory.resolve(name);
+    Files.write(file, new byte[0]);
+    IllegalArgumentException refusal =
+        assertThrows(IllegalArgumentException.class, () -> opener.openFile(file));
+    assertEquals("not a file that may be opened", refusal.getMessage());
+    assertEquals(List.of(), opened);
+  }
+
+  @Test
+  void aFolderAndWhatIsNotThereAreRefused(@TempDir Path directory) throws IOException {
+    Path folder = Files.createDirectory(directory.resolve("a.pages"));
+    assertThrows(IllegalArgumentException.class, () -> opener.openFile(folder));
+    assertThrows(IllegalArgumentException.class, () -> opener.openFile(directory.resolve("b.pdf")));
+    assertEquals(List.of(), opened);
   }
 
   /** An address of Java never holds one as it is; this is what the check relies on. */

@@ -81,7 +81,7 @@ final class MenuBars {
                     CommandId.INSERT_TIMESTAMP,
                     CommandId.INSERT_DRAWER,
                     CommandId.INSERT_PROPERTIES),
-                List.of(CommandId.INSERT_LINK, CommandId.FOLLOW_LINK),
+                List.of(CommandId.INSERT_LINK, CommandId.FOLLOW_LINK, CommandId.TOGGLE_IMAGES),
                 List.of(
                     CommandId.INSERT_ROW,
                     CommandId.DELETE_ROW,

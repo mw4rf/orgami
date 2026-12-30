@@ -349,6 +349,8 @@ public final class Workbench {
             actions,
             state,
             session.clock(),
+            background,
+            session.home(),
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
     notes.editor().setLinks(links);
@@ -1150,7 +1152,7 @@ public final class Workbench {
     leaveNote(() -> {
       saved = null;
       searchBox.stop();
-      notes.open(passage);
+      notes.open(passage, state);
       place = new Editing(place);
       showPage();
       notes.editor().requestFocus();
@@ -2067,7 +2069,7 @@ public final class Workbench {
     notes.follow(state);
     switch (notebook.ofDay(day, state).orElseThrow()) {
       case NotebookActions.OfDay.There there -> {
-        notes.open(there.passage());
+        notes.open(there.passage(), state);
         dayPage.setText(notes.node());
         notebook.tellOthers(there);
       }

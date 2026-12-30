@@ -3,6 +3,7 @@ package orgami.app.editor.org;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Function;
@@ -11,6 +12,7 @@ import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextLine;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.links.ImageLinks;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.parser.OrgParser;
@@ -20,11 +22,13 @@ import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Block;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Drawer;
+import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.FileKeyword;
 import orgami.orgcore.tree.HeadlineLine;
 import orgami.orgcore.tree.KeywordLine;
 import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.Trees;
+import orgami.orgcore.tree.ZerothSection;
 
 /**
  * The text of the editor as Org reads it, kept up to date edit by edit.
@@ -36,12 +40,14 @@ import orgami.orgcore.tree.Trees;
  * it is asked for.
  */
 final class OrgText implements LineStyler {
-  private static final List<String> DECLARATIONS = List.of("todo:", "seq_todo:", "typ_todo:");
+  private static final List<String> DECLARATIONS =
+      List.of("todo:", "seq_todo:", "typ_todo:", "link:");
 
   private final TextDocument document;
   private Function<Document, Settings> settings;
   private TodoKeywords keywords;
   private SyntaxSettings syntax;
+  private Map<String, String> abbreviations = Map.of();
 
   /** In order; they tile the lines of the document. */
   private List<Part> parts = new ArrayList<>();
@@ -77,12 +83,13 @@ final class OrgText implements LineStyler {
     private int lineFeeds;
     private int carriageReturns;
 
-    /** Whether a line looks like a declaration of keywords. */
+    /** Whether a line looks like a declaration of keywords or of an abbreviation. */
     private boolean declares;
 
     private Document tree;
     private LinePainter painter;
     private LineStyle[] styles;
+    private ImageLinks images;
 
     /** By lines of the part. */
     private List<Fold> folds;
@@ -101,6 +108,7 @@ final class OrgText implements LineStyler {
       tree = null;
       painter = null;
       styles = null;
+      images = null;
       folds = null;
     }
   }
@@ -209,7 +217,7 @@ final class OrgText implements LineStyler {
         case "\r\n" -> part.carriageReturns++;
         default -> {}
       }
-      part.declares |= mayDeclareKeywords(text.content());
+      part.declares |= mayDeclare(text.content());
     }
   }
 
@@ -240,7 +248,7 @@ final class OrgText implements LineStyler {
 
   // The keywords
 
-  private static boolean mayDeclareKeywords(String line) {
+  private static boolean mayDeclare(String line) {
     int start = 0;
     while (start < line.length() && Character.isWhitespace(line.charAt(start))) {
       start++;
@@ -256,7 +264,7 @@ final class OrgText implements LineStyler {
     return false;
   }
 
-  /** Asks for the keywords again, from the lines that declare them and no other. */
+  /** Asks for the settings again, from the lines that declare something and no other. */
   private void readKeywords() {
     StringBuilder lines = new StringBuilder();
     for (Part part : parts) {
@@ -265,7 +273,7 @@ final class OrgText implements LineStyler {
         Document tree = part.tree != null ? part.tree : parse(part, SyntaxSettings.DEFAULTS);
         for (KeywordLine line : Trees.all(tree, KeywordLine.class)) {
           Optional<FileKeyword> key = line.fileKeyword(tree.source());
-          if (key.filter(OrgText::declaresKeywords).isPresent()) {
+          if (key.filter(OrgText::declares).isPresent()) {
             lines.append(tree.text(line).stripTrailing()).append('\n');
           }
         }
@@ -276,15 +284,19 @@ final class OrgText implements LineStyler {
     TodoKeywords old = keywords;
     keywords = read.keywords();
     syntax = read.syntax();
+    if (!read.linkAbbreviations().equals(abbreviations)) {
+      abbreviations = read.linkAbbreviations();
+      parts.forEach(part -> part.images = null);
+    }
     if (old != null
         && !(old.words().equals(keywords.words()) && old.done().equals(keywords.done()))) {
       parts.forEach(Part::forget);
     }
   }
 
-  private static boolean declaresKeywords(FileKeyword key) {
+  private static boolean declares(FileKeyword key) {
     return switch (key) {
-      case TODO, SEQ_TODO, TYP_TODO -> true;
+      case TODO, SEQ_TODO, TYP_TODO, LINK -> true;
       default -> false;
     };
   }
@@ -448,8 +460,42 @@ final class OrgText implements LineStyler {
             new LinkText(
                 tree.source(),
                 link,
+                properties(part),
                 point(part, link.span().start()),
                 point(part, link.span().end())));
+  }
+
+  /** Returns the links that end on a line and are shown as images. */
+  List<LineImage> images(int line) {
+    Part part = parts.get(partAt(line));
+    if (part.images == null) {
+      part.images = new ImageLinks(tree(part), abbreviations);
+    }
+    return part.images.endingOn(line - part.start).stream()
+        .map(link -> new LineImage(link, link.attached() ? properties(part) : ""))
+        .toList();
+  }
+
+  /** The drawers that a part has its properties from: see {@link LineImage#properties}. */
+  private String properties(Part part) {
+    List<Part> holders = new ArrayList<>(List.of(part));
+    int level = part.level;
+    for (int at = partAt(part.start) - 1; at >= 0 && level > 0; at--) {
+      if (parts.get(at).level < level) {
+        level = parts.get(at).level;
+        holders.add(parts.get(at));
+      }
+    }
+    StringBuilder text = new StringBuilder();
+    for (Part holder : holders.reversed()) {
+      Document tree = tree(holder);
+      Optional<PropertyDrawer> drawer =
+          holder.level > 0
+              ? tree.entries().stream().findFirst().flatMap(Entry::propertyDrawer)
+              : tree.zerothSection().flatMap(ZerothSection::propertyDrawer);
+      Properties.add(text, holder.level, drawer.map(tree::text));
+    }
+    return text.toString();
   }
 
   private TextPoint point(Part part, int offset) {

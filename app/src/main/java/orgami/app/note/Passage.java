@@ -2,13 +2,17 @@ package orgami.app.note;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
+import orgami.app.editor.org.Properties;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.links.AttachmentFolder.Holder;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.Situation;
@@ -16,9 +20,13 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.LineEndings;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.Document;
+import orgami.orgcore.tree.ZerothSection;
 import orgami.store.EntryRef;
 import orgami.store.EntryRef.Resolution.Found;
 import orgami.store.GateTarget.Reference;
@@ -85,6 +93,42 @@ public final class Passage {
 
   private SourceText source() {
     return file().document().source();
+  }
+
+  /**
+   * Returns what says where the attachments of an entry of the text are.
+   *
+   * @param properties what the text says of it: see {@code LineImage.properties}
+   */
+  public Holder holder(String properties) {
+    SourceText text = SourceText.of(above() + properties);
+    FileOutline holders =
+        FileOutline.of(
+            new OrgFile(path(), OrgParser.parse(text, SyntaxSettings.DEFAULTS), file().settings()));
+    return holders.entries().isEmpty()
+        ? Holder.of(holders)
+        : Holder.of(holders.entries().getLast());
+  }
+
+  /** The same for the entry that the text belongs to and for those that contain it. */
+  private String above() {
+    StringBuilder above = new StringBuilder();
+    if (entry != NO_ENTRY) {
+      Document document = file().document();
+      Properties.add(
+          above,
+          0,
+          document.zerothSection().flatMap(ZerothSection::propertyDrawer).map(document::text));
+      Deque<EntryInfo> entries = new ArrayDeque<>();
+      for (Optional<EntryInfo> at = entry(); at.isPresent(); at = at.get().parent()) {
+        entries.push(at.get());
+      }
+      for (EntryInfo one : entries) {
+        Properties.add(
+            above, one.entry().level(), one.entry().propertyDrawer().map(document::text));
+      }
+    }
+    return above.toString();
   }
 
   /** The text exactly as it is in the file, line endings included. */

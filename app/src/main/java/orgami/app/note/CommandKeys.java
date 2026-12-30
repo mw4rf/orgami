@@ -48,6 +48,8 @@ final class CommandKeys {
     void followLink();
 
     void insertLink();
+
+    void toggleImages();
   }
 
   private final KeyLayer layer;
@@ -120,6 +122,7 @@ final class CommandKeys {
     after("C-c C-x d", "insert-drawer", commands::insertDrawer);
     after("C-c C-o", "follow-link", commands::followLink);
     after("C-c C-l", "insert-link", commands::insertLink);
+    after("C-c C-x C-v", "toggle-images", commands::toggleImages);
   }
 
   private void bindVim() {

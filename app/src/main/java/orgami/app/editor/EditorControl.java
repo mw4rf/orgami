@@ -297,7 +297,12 @@ public final class EditorControl extends Region {
     viewport.setStyler(styler);
   }
 
-  /** To be called when the styler would answer something else for the same text. */
+  /** Sets what gives the pictures below the lines; none at first. */
+  public void setPictures(LinePictures pictures) {
+    viewport.setPictures(pictures);
+  }
+
+  /** To be called when the styler or the pictures would be others for the same text. */
   public void restyle() {
     viewport.invalidate();
   }

@@ -28,7 +28,8 @@ class OtherProgramGuardTest {
           new Allowed(
               "app/src/main/java/orgami/app/platform/LinkOpener.java",
               Way.HOST_SERVICES,
-              "opens a link, once LinkOpener.checked has seen that WebAddress has made it"),
+              "opens an address that WebAddress has made or a file that AttachedFile lets through:"
+                  + " LinkOpener.checked sees to it"),
           new Allowed(
               "engine/src/main/java/orgami/engine/sync/GitProcess.java",
               Way.PROCESS_BUILDER,

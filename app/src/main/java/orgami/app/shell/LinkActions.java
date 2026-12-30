@@ -15,6 +15,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import orgami.app.editor.org.LinkText;
 import orgami.app.i18n.Messages;
+import orgami.app.links.AttachedFile;
+import orgami.app.links.LinkedFiles;
 import orgami.app.links.PlaceNames;
 import orgami.app.links.WebAddress;
 import orgami.app.links.WorkspaceLinks;
@@ -40,6 +42,10 @@ import orgami.engine.links.LinkWriter.Written;
 import orgami.engine.links.Resolution;
 import orgami.engine.links.Resolution.Found;
 import orgami.engine.preferences.Preferences;
+import orgami.orgcore.inline.InlineParser;
+import orgami.orgcore.inline.Link;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.store.EntryRef;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -55,6 +61,9 @@ final class LinkActions implements LinkCommands {
 
   /** Org runs what these links hold. */
   private static final Set<String> CODE = Set.of("shell", "elisp");
+
+  /** The type of the links whose files are in the folder of an entry. */
+  private static final String ATTACHMENT = "attachment";
 
   private final MainWindow window;
   private final Session session;
@@ -133,17 +142,53 @@ final class LinkActions implements LinkCommands {
    *
    * @param other the file that was taken for the one that the link names
    */
-  private record Followed(Resolution resolution, Optional<Path> other) {}
+  private record Followed(
+      Resolution resolution, Optional<Path> other, Optional<LinkedFiles.Place> attached) {
+    Followed(Resolution resolution, Optional<Path> other) {
+      this(resolution, other, Optional.empty());
+    }
+  }
 
-  private static Followed followed(LinkResolver resolver, Path from, LinkText link) {
+  private static Followed followed(
+      LinkResolver resolver, LinkedFiles files, Passage passage, LinkText link) {
+    Path from = passage.path();
+    Resolution resolution = resolver.resolve(from, link.source(), link.link());
+    return resolution instanceof Resolution.External(String type, String path)
+            && type.equals(ATTACHMENT)
+        ? attached(resolver, files, passage, link, path)
+        : new Followed(resolution, resolver.otherName(from, link.source(), link.link()));
+  }
+
+  /** An Org file is opened here, at the place that follows {@code ::}, and any other elsewhere. */
+  private static Followed attached(
+      LinkResolver resolver, LinkedFiles files, Passage passage, LinkText link, String path) {
+    int option = path.indexOf("::");
+    String name = option < 0 ? path : path.substring(0, option);
+    LinkedFiles.Place place =
+        files.attachment(passage.path(), passage.holder(link.properties()), name);
+    if (place instanceof LinkedFiles.Place.Found found
+        && resolver.index().workspace().file(found.named()).isPresent()) {
+      String target = "file:" + found.named() + (option < 0 ? "" : path.substring(option));
+      SourceText text = SourceText.of(LinkWriter.text(target, ""));
+      Optional<Resolution> inside =
+          InlineParser.parse(text, new Span(0, text.length())).stream()
+              .filter(Link.class::isInstance)
+              .findFirst()
+              .map(one -> resolver.resolve(passage.path(), text, (Link) one));
+      if (inside.isPresent()) {
+        return new Followed(inside.get(), Optional.empty());
+      }
+    }
     return new Followed(
-        resolver.resolve(from, link.source(), link.link()),
-        resolver.otherName(from, link.source(), link.link()));
+        new Resolution.External(ATTACHMENT, name), Optional.empty(), Optional.of(place));
   }
 
   @Override
   public void follow(Passage passage, String typed, LinkText link, Consumer<String> tell) {
     Preferences preferences = state().preferences();
+    LinkedFiles files =
+        new LinkedFiles(
+            state().content().roots(), session.home(), preferences.attach().directory());
     links.ask(
         following,
         state().content(),
@@ -152,7 +197,8 @@ final class LinkActions implements LinkCommands {
                 passage.text().equals(typed)
                     ? resolver
                     : resolver.with(passage.with(typed, preferences)),
-                passage.path(),
+                files,
+                passage,
                 link),
         followed -> {
           switch (followed.resolution()) {
@@ -163,11 +209,30 @@ final class LinkActions implements LinkCommands {
                         .other()
                         .map(file -> messages.text("editor.link.other-name", file.getFileName()))
                         .orElse(""));
-            case Resolution.External(String type, String path) -> open(type, path, tell);
+            case Resolution.External(String type, String path) ->
+                followed
+                    .attached()
+                    .ifPresentOrElse(
+                        place -> openFile(place, path, tell), () -> open(type, path, tell));
             case Resolution.Unresolved unresolved -> tell.accept(reason(unresolved));
           }
         },
         failed(tell));
+  }
+
+  private void openFile(LinkedFiles.Place place, String path, Consumer<String> tell) {
+    tell.accept(
+        switch (place) {
+          case LinkedFiles.Place.Missing _ -> messages.text("editor.link.attached.missing", path);
+          case LinkedFiles.Place.Outside _ -> messages.text("editor.link.attached.outside", path);
+          case LinkedFiles.Place.Found(_, Path real) -> {
+            if (!AttachedFile.isDocument(real)) {
+              yield messages.text("editor.link.attached.refused", path);
+            }
+            opener.openFile(real);
+            yield messages.text("editor.link.opened", path);
+          }
+        });
   }
 
   private void open(String type, String path, Consumer<String> tell) {

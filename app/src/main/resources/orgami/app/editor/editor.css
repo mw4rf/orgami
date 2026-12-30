@@ -1,8 +1,8 @@
 /*
  * The editor control, loaded by the control itself under every other stylesheet. The colours are
  * tokens of theme/orgami.css. Style classes: .line (one line of the document), .text (its runs),
- * .selection, .caret, .composed and .composed-selected (input methods), .fold-mark. Those of Org
- * text are below.
+ * .selection, .caret, .composed and .composed-selected (input methods), .fold-mark,
+ * .picture and .picture-told (below a line). Those of Org text are below.
  */
 .org-editor {
     -fx-font-family: "Monospaced";
@@ -11,6 +11,9 @@
 
 .org-editor .text { -fx-fill: -og-text; }
 .org-editor .fold-mark { -fx-fill: -og-text-faint; }
+
+/* One line in the place of an image that is not there. */
+.org-editor .picture-told { -fx-text-fill: -og-text-secondary; -fx-font-style: italic; }
 
 .org-editor .composed { -fx-underline: true; }
 .org-editor .composed-selected { -fx-fill: -og-accent-text; }

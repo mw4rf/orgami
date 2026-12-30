@@ -84,6 +84,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Insert Property Drawer | none | `insert-properties` |
 | Insert Link… | `Cmd-L` | `insert-link` |
 | Open Link | `Cmd-Shift-O` | `follow-link` |
+| Show Images | none | `toggle-images` |
 | Insert Row Above | none | `insert-row` |
 | Delete Row | none | `delete-row` |
 | Insert Column on the Left | none | `insert-column` |
@@ -320,6 +321,7 @@ in this table still types its character.
 | `C-c C-l`, `C-c C-o` | Insert a link, open it |
 | `C-c -`, `C-c RET` | A rule in the table, or another bullet; a rule, and go below it |
 | `C-c C-x d` | Insert a drawer |
+| `C-c C-x C-v` | Show or hide the images |
 | `C-g` | Give up |
 
 ### `"vim"`

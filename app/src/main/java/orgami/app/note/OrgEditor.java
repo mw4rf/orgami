@@ -1,6 +1,7 @@
 package orgami.app.note;
 
 import java.net.URL;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.DiffView;
 import orgami.app.editor.EditorControl;
+import orgami.app.editor.LinePicture;
+import orgami.app.editor.LinePictures;
 import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.keys.ModeIndicator;
 import orgami.app.editor.org.LinkText;
@@ -44,6 +47,7 @@ import orgami.app.links.WebAddress;
 import orgami.app.session.SessionState;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.ReadOnlyTexts;
+import orgami.app.work.Background;
 import orgami.app.write.DateDraft;
 import orgami.engine.editing.lists.ListCommands;
 import orgami.engine.editing.structure.EditResult;
@@ -120,6 +124,11 @@ public final class OrgEditor {
   private Runnable onEdit = () -> {};
   private Questions questions;
   private LinkCommands links;
+
+  /** Null until {@link #setImages}. */
+  private NoteImages images;
+
+  private final BooleanProperty imagesShown = new SimpleBooleanProperty(this, "imagesShown");
 
   /** Whether the user is asked what becomes of the text: it is another one in the file. */
   private boolean hasChoice;
@@ -241,6 +250,40 @@ public final class OrgEditor {
     links = commands;
   }
 
+  /**
+   * Sets where the images of the text are read.
+   *
+   * @param home what {@code ~} stands for in the path of a link
+   */
+  public void setImages(Background background, Path home) {
+    images = new NoteImages(messages, background, home, control::restyle);
+    // An image may have been changed in another application meanwhile.
+    control.focusedProperty().addListener((_, _, _) -> images.refresh());
+    imagesShown.subscribe(shown ->
+        control.setPictures(shown ? (_, line, width) -> pictures(line, width) : LinePictures.NONE));
+  }
+
+  private List<LinePicture> pictures(int line, double width) {
+    if (passage == null) {
+      return List.of();
+    }
+    double scale =
+        control.getScene() == null || control.getScene().getWindow() == null
+            ? 1
+            : control.getScene().getWindow().getOutputScaleX();
+    return mode.images(line).stream().map(link -> images.picture(link, width, scale)).toList();
+  }
+
+  /** Shows the images that the text links to below their lines, or hides them. */
+  public void toggleImages() {
+    imagesShown.set(!imagesShown.get());
+  }
+
+  /** Whether the images that the text links to are shown. */
+  public ReadOnlyBooleanProperty imagesShownProperty() {
+    return imagesShown;
+  }
+
   /** Sets what is told of each change of the text. */
   public void setOnEdit(Runnable action) {
     onEdit = action;
@@ -282,8 +325,15 @@ public final class OrgEditor {
     passage = opened;
     missing = nameOfMissing;
     opening++;
+    images.clear();
     follow(state);
     mode.setSettings(this::settings);
+    imagesShown.set(
+        switch (preferences.editor().inlineImages()) {
+          case FILE -> opened.file().settings().imagesShown();
+          case ALWAYS -> true;
+          case NEVER -> false;
+        });
     control.load(opened.text(), newLine);
     layer.reset();
     mode.foldAtStart(opened.file().settings().folded());
@@ -330,6 +380,7 @@ public final class OrgEditor {
     passage = null;
     missing = null;
     opening++;
+    images.clear();
     control.load("");
     layer.reset();
     compare();
@@ -349,6 +400,7 @@ public final class OrgEditor {
     if (passage == null) {
       return;
     }
+    images.follow(passage, state.content().roots(), preferences);
     FileSnapshot file = state.content().files().get(passage.path());
     // The file of a missing note may be there with other ones.
     boolean mayWrite = file == null ? missing != null : file.readOnlyReasons().isEmpty();
@@ -484,6 +536,11 @@ public final class OrgEditor {
     @Override
     public void insertLink() {
       OrgEditor.this.insertLink();
+    }
+
+    @Override
+    public void toggleImages() {
+      OrgEditor.this.toggleImages();
     }
   }
 
@@ -938,6 +995,7 @@ public final class OrgEditor {
    */
   public void rebase(Passage now) {
     passage = now;
+    images.follow(passage);
     mode.setSettings(this::settings);
     // What is typed from now on is undone without what the file has.
     control.document().seal();

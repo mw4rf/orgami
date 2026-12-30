@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Stream;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -68,6 +67,7 @@ final class Viewport extends Region {
   private final TextDocument document;
   private final Model model;
   private LineStyler styler = LineStyler.PLAIN;
+  private LinePictures pictures = LinePictures.NONE;
   private boolean wrapping = true;
 
   private final Pane rows = new Pane();
@@ -150,6 +150,11 @@ final class Viewport extends Region {
 
   void setStyler(LineStyler newStyler) {
     styler = newStyler;
+    invalidate();
+  }
+
+  void setPictures(LinePictures newPictures) {
+    pictures = newPictures;
     invalidate();
   }
 
@@ -329,6 +334,8 @@ final class Viewport extends Region {
         text,
         styler.style(document, line),
         document.foldOf(line).isPresent(),
+        pictures.of(document, line, textWidth()),
+        textWidth(),
         composing ? model.composition() : Composition.NONE,
         composing ? model.selection().end().column() : 0);
     view.measure(wrapping ? textWidth() : RowView.NO_WRAP);
@@ -350,7 +357,7 @@ final class Viewport extends Region {
         .removeIf(entry -> {
           boolean unused = !shown.contains(entry.getValue());
           if (unused) {
-            entry.getValue().setVisible(false);
+            entry.getValue().hide();
             free.add(entry.getValue());
           }
           return unused;
@@ -707,12 +714,17 @@ final class Viewport extends Region {
   }
 
   /**
-   * What a screen reader finds here: the signs of the folds, but not the lines, whose text the
-   * editor gives as a whole.
+   * What a screen reader finds here: the signs of the folds and the pictures, but not the lines,
+   * whose text the editor gives as a whole.
    */
   ObservableList<Node> accessibleChildren() {
     ObservableList<Node> children = FXCollections.observableArrayList(vertical, horizontal);
-    shown.stream().map(RowView::foldMark).filter(Objects::nonNull).forEach(children::add);
+    for (RowView view : shown) {
+      if (view.foldMark() != null) {
+        children.add(view.foldMark());
+      }
+      children.addAll(view.pictureNodes());
+    }
     return children;
   }
 }

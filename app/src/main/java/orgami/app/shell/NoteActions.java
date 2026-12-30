@@ -28,6 +28,7 @@ import orgami.app.note.TextCommand;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SyncState;
+import orgami.app.work.Background;
 import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
@@ -189,6 +190,8 @@ final class NoteActions {
       EntryActions actions,
       SessionState state,
       Clock clock,
+      Background background,
+      Path home,
       Runnable close) {
     this.window = window;
     this.writer = writer;
@@ -198,6 +201,7 @@ final class NoteActions {
     this.state = state;
     this.close = close;
     this.editor = new OrgEditor(messages);
+    editor.setImages(background, home);
     editor.setOnSave(this::save);
     editor.setOnClose(close);
     editor.setOnEdit(this::edited);
@@ -251,6 +255,10 @@ final class NoteActions {
     window
         .commands()
         .on(CommandId.FOLLOW_LINK, editor::followLink, editor.focusedProperty(), reason);
+    window
+        .commands()
+        .on(CommandId.TOGGLE_IMAGES, editor::toggleImages, editor.focusedProperty(), reason);
+    window.commands().checkedWhile(CommandId.TOGGLE_IMAGES, editor.imagesShownProperty());
     commands.forEach((id, action) -> window.commands().on(id, action, available, reason));
   }
 
@@ -364,8 +372,13 @@ final class NoteActions {
     return editor.isModified();
   }
 
-  /** Opens a passage in place of the one that is open, which must have been left. */
-  void open(Passage passage) {
+  /**
+   * Opens a passage in place of the one that is open, which must have been left.
+   *
+   * @param now where the passage is from; the states are not followed while nothing is open
+   */
+  void open(Passage passage, SessionState now) {
+    state = now;
     startWith(new Known());
     editor.open(passage, state);
   }

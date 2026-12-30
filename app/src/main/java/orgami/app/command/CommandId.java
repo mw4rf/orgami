@@ -68,6 +68,7 @@ public enum CommandId {
   INSERT_DRAWER(""),
   INSERT_LINK("Cmd-L"),
   FOLLOW_LINK("Cmd-Shift-O"),
+  TOGGLE_IMAGES(""),
   LINK_TO_NOTE(""),
   NEW_NOTE(""),
   OPEN_DAILY_NOTE(""),
@@ -169,9 +170,11 @@ public enum CommandId {
 
   /** Returns whether the command turns something on and off, which its menu item shows. */
   public boolean isSwitch() {
-    return this == TOGGLE_CLOSED_ENTRIES
-        || this == TOGGLE_ENTRIES_COLUMN
-        || this == TOGGLE_SYSTEM_EVENTS;
+    return switch (this) {
+      case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
+          true;
+      default -> false;
+    };
   }
 
   /** Returns the command that a name of the preferences designates. */
