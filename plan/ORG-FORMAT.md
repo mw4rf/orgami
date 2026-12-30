@@ -198,7 +198,7 @@ Read from keyword lines, usually in the zeroth section:
 | `#+CATEGORY:` | Default category of every entry of the file; the last line wins, and a `:CATEGORY:` in the file-level drawer wins over it |
 | `#+FILETAGS:` | Tags inherited by every entry |
 | `#+TODO:`, `#+SEQ_TODO:`, `#+TYP_TODO:` | Keyword sequences for this file; they replace the preferences for the file. They apply to the whole file wherever they stand, and add up: `TYP_TODO` lines, then `TODO`, then `SEQ_TODO`. A keyword done in one sequence is done everywhere. Without `\|`, the last keyword is done. An empty line leaves the file without keywords. The suffix in parentheses is not part of the keyword (V-05, oracle `agenda/todo-*.org`) |
-| `#+TAGS:` | Tags offered for this file |
+| `#+TAGS:` | Tags offered for this file. `[ g : a b ]` and `{ g : a b }` make `g` the parent of a group (M10-T23): a search for `g` finds `a` and `b` too, at any depth, as whole words and whatever their letter case, as Org does (oracle family `groups`); groups of the preferences and of all listed files add up. A group written over two lines is read as one |
 | `#+PRIORITIES:` | Highest, lowest, default priority; the first line wins |
 | `#+PROPERTY:` | Default property values, `NAME_ALL` lists; seen by entries only for properties declared inheritable |
 | `#+ARCHIVE:` | Archive location; the first line wins |

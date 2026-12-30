@@ -106,10 +106,12 @@ persistent = []                     # tags always offered
 inherit = true                      # org-use-tag-inheritance
 exclude_from_inheritance = []
 column = -77                        # org-tags-column (Org's default); 0 = one space
+group_search = true                 # org-group-tags: "tag:where" also finds the tags of the group (M10-T23)
 
 [[tags.group]]                      # mutually exclusive set, Org's { a b }
 exclusive = true
 tags = ["@work", "@home"]
+# parent = "where"                  # optional: the tag that stands for them, Org's { where : a b } (M10-T23)
 
 [tags.key]                          # fast selection keys
 "@work" = "w"
@@ -263,7 +265,7 @@ belongs to no file and nothing can be done with it.
 
 A **view** is the equivalent of an entry of `org-agenda-custom-commands`: a named page made
 of one or more blocks. Each block is a query with presentation options. Views appear in the
-sidebar; the built-in ones (Today, Upcoming, Deadlines) are defined the same way and can be
+sidebar; the built-in ones (Today, Upcoming, Deadlines, Stuck Projects) are defined the same way and can be
 replaced. The `key` of a view is a text without space: it opens the view from Go to View… or the
 palette, its characters typed in turn.
 
@@ -587,6 +589,9 @@ behaviour is checked against the oracle.
 | `org-todo-keywords` | `todo.sequence`, `todo.keyword.*.key`, `log_enter`, `log_leave` |
 | `org-todo-keyword-faces` | `todo.keyword.*.color` |
 | `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` |
+| `org-group-tags` | `tags.group_search` |
+| `org-attach-id-dir` | `attach.directory` |
+| `org-startup-with-link-previews` (`org-startup-with-inline-images`) | `editor.inline_images`, images only |
 | `org-use-tag-inheritance`, `org-tags-exclude-from-inheritance` | `tags.inherit`, `tags.exclude_from_inheritance` |
 | `org-tags-column` | `tags.column` |
 | `org-priority-highest`, `-lowest`, `-default` | `priorities.*` |
@@ -629,6 +634,8 @@ told so by the documentation, not surprised by the files.
 | Priority not in capitals | A cookie such as `[#a]`: Emacs's agenda sorts the entry as if it had none |
 | Unknown preference key | Key not recognised by this version |
 | Habit not read | An entry with `STYLE` `habit` that org-habit refuses: no scheduled repeater, a repeater shorter than a day, a limit not longer than the repeater, a date computed by a diary expression. Emacs stops the whole agenda there; orgami lists the entry as a plain one (information only) |
+| Pattern in a group of tags | A `{regex}` member of a group in a `#+TAGS:` line: kept as it is, and a search for the group does not find the tags it matches; Emacs finds them (information only) |
+| Group that contains itself | A group of tags that contains itself, directly or through another: its tags are taken one by one |
 | Date not computed | A `%%(…)` line or a `<%%(…)>` timestamp whose expression is outside the closed list of `ORG-FORMAT.md` §2: Emacs shows it on some days, orgami on none (information only) |
 
 ```toml

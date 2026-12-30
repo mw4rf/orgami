@@ -472,6 +472,17 @@ opened; the last extension counts; a name that ends in a dot or a blank, has no 
 extension or holds a bidirectional control character is refused. `LinkOpener.checked`
 applies the rule again itself, so a caller cannot skip it. A refusal says why in the
 place of the link; nothing about the file is logged. No test starts another program.
+The second, fixed list also holds installers and packages, disk images, add-ins, queries
+and databases of Office, parts of programs, links to other places and old help formats
+(213 extensions); it only stops an extension that the user adds. Known limit, found by an
+independent read (session M0-M9): on macOS a file may carry the attribute
+`com.apple.LaunchServices.OpenWith`, set by the Finder's Open With for one file, and the
+system then opens it in that program whatever its extension, as a double click in the
+Finder does. orgami does not detect it: `UserDefinedFileAttributeView` sees only names that
+start with `user.`, and reading the attribute needs a native call, which no agent may run
+(below). `docs/limitations.md` says so; lifting it is the owner's decision. The marks of a
+downloaded file (`com.apple.quarantine`, `Zone.Identifier`) are no reason to refuse: the
+system asks its own question.
 
 ## 11. Proof obligations (tests that guard the invariants)
 

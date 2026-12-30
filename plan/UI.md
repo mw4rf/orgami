@@ -73,6 +73,18 @@ title, name, last change, first made. Pin and Unpin are in the menu of a line an
 palette, with Move Pinned Up and Move Pinned Down; Recent holds the ten last files opened.
 The menu of a line opens with the pointer or with the key of the menu.
 
+As built (M10-T10): lines of files, notes and folders are dragged onto a folder, rows
+of entries onto a file or a note, pinned lines among themselves; a target is outlined,
+a place between two pins is a bar, and a line that refuses shows the pointer of a
+refusal and says why at release. Refile to File… is the command for the keyboard.
+
+As built (M10-T23, M10-T24): Tags are a tree by their groups; the arrow opens a group,
+the rest of the line chooses it. A click takes one tag alone, Cmd/Ctrl-click adds or
+removes one, Alt-click leaves one out; the menu of a line, the View menu and the palette
+have the same three. The title Tags chooses between all of the tags and any of them. The
+filter is said in words above the list, with Take Off, and is kept in `state.toml`
+(`sidebar.tags`, `sidebar.without_tags`, `sidebar.tags_match`).
+
 ## 4. Navigation and lists
 
 - **Views** are named pages made of blocks, each a query with grouping, sorting, columns

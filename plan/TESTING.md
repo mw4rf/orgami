@@ -91,6 +91,8 @@ Purpose: establish what Emacs writes, instead of guessing.
 - `:store:testIgnoringCase`, part of `./og check`, runs the tests of the operations on
   files once more with paths that ignore the letter case, as those of Windows do
   (`PathsIgnoringCase`, the JDK's own `DefaultFileSystemProvider`; M10-T11).
+- Groups family (M10-T23): `oracle/cases/groups/` holds sources with group tags and the
+  entries that `org-tags-view` lists for each search.
 - Tasks family (M10-T18, M10-T19): `oracle/cases/tasks/` holds synthetic sources; the
   dumps say, by line, which entries `org-agenda-list-stuck-projects` lists and which
   entries Emacs refuses to finish, dims or hides under each setting.

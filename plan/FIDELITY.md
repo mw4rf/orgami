@@ -683,6 +683,11 @@ stops on an error when one falls within them; orgami exports their days for a ye
 for a repeat that no rule fits. A computed timestamp now takes a number among the
 timestamps of its entry, so a plain timestamp after it gets a new `UID` once.
 
+**Groups of tags (M10-T23).** Lead's decisions. A member written `{regex}` is kept and not
+matched (a regular expression of Emacs is not one of Java). A group that contains itself
+is plain tags, with a notice; Emacs expands it. A group written over two lines makes
+Emacs's own match fail; orgami joins the lines.
+
 ## Upkeep over a workspace (M10)
 
 These have no single Emacs command; each file changes through the gate, and the whole is
