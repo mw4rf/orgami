@@ -5,13 +5,17 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WrittenPath;
+import orgami.engine.links.LinkChanges.Reason;
 import orgami.engine.links.LinkResolver.Named;
 import orgami.engine.operations.ArchivePaths;
 import orgami.engine.operations.ChangePaths;
@@ -45,9 +49,18 @@ final class MovedPaths implements ChangePaths.Finder {
    * A path that must be another one after the move.
    *
    * @param change nothing if it cannot be written
-   * @param isAbbreviated whether that is because of a line {@code #+LINK:}
+   * @param reason why not
    */
-  record Lost(Kind kind, Optional<NewText> change, boolean isAbbreviated) {}
+  record Lost(Kind kind, Optional<NewText> change, Optional<Reason> reason) {
+    static Lost left(Kind kind, Reason reason) {
+      return new Lost(kind, Optional.empty(), Optional.of(reason));
+    }
+
+    static Lost changed(Kind kind, Optional<NewText> change) {
+      return new Lost(
+          kind, change, change.isPresent() ? Optional.empty() : Optional.of(Reason.NOT_WRITABLE));
+    }
+  }
 
   private static final Pattern INCLUDED = Pattern.compile("\"([^\"]*)\".*|(\\S+).*");
   private static final Pattern ADDRESS = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]+://.*");
@@ -108,7 +121,9 @@ final class MovedPaths implements ChangePaths.Finder {
   public boolean isRight(OrgFile before, OrgFile after) {
     SourceText old = before.document().source();
     SourceText now = after.document().source();
-    List<LinkPlace> links = LinkPlace.all(FileOutline.of(before));
+    FileOutline outline = FileOutline.of(before);
+    List<LinkPlace> links = LinkPlace.all(outline);
+    Map<Integer, Lost> lost = lost(outline, links);
     List<LinkPlace> read = LinkPlace.all(FileOutline.of(after));
     if (links.size() != read.size()) {
       return false;
@@ -126,7 +141,7 @@ final class MovedPaths implements ChangePaths.Finder {
       if (meant.isEmpty()
           ? !old.text(link.target()).equals(now.text(same.target()))
           : !resolver.file(move.follow(before.path()), same.pathText(now)).equals(meant)
-              && link(before.path(), old, links.get(i)).change().isPresent()) {
+              && lost.get(i).change().isPresent()) {
         return false;
       }
     }
@@ -138,12 +153,7 @@ final class MovedPaths implements ChangePaths.Finder {
     OrgFile file = outline.file();
     Document document = file.document();
     SourceText source = document.source();
-    List<Lost> lost = new ArrayList<>();
-    for (LinkPlace place : LinkPlace.all(outline)) {
-      if (lostPath(file.path(), source, place).isPresent()) {
-        lost.add(link(file.path(), source, place));
-      }
-    }
+    List<Lost> lost = new ArrayList<>(lost(outline, LinkPlace.all(outline)).values());
     Trees.walk(
         document,
         node -> {
@@ -159,6 +169,25 @@ final class MovedPaths implements ChangePaths.Finder {
   }
 
   // --- Links ------------------------------------------------------------------
+
+  /** Returns those of the links that lead elsewhere after the move, by their place in the list. */
+  private Map<Integer, Lost> lost(FileOutline outline, List<LinkPlace> links) {
+    SourceText source = outline.file().document().source();
+    Path from = outline.file().path();
+    Map<Integer, Lost> lost = new TreeMap<>();
+    SortedMap<Integer, NewText> changes = new TreeMap<>();
+    for (int i = 0; i < links.size(); i++) {
+      if (lostPath(from, source, links.get(i)).isPresent()) {
+        int place = i;
+        Lost link = link(from, source, links.get(i));
+        lost.put(i, link);
+        link.change().ifPresent(change -> changes.put(place, change));
+      }
+    }
+    PlacesAround.refused(outline, links, changes)
+        .forEach(place -> lost.put(place, Lost.left(Kind.LINK, Reason.IN_CODE)));
+    return lost;
+  }
 
   /** Returns the file that a link must lead to after the move, if its text leads elsewhere then. */
   private Optional<Path> lostPath(Path from, SourceText source, LinkPlace place) {
@@ -198,11 +227,12 @@ final class MovedPaths implements ChangePaths.Finder {
     Link link = place.link();
     Named named = resolver.named(from, source, place).orElseThrow();
     if (named.isAbbreviated() || place.hold() == LinkPlace.Hold.ABBREVIATION) {
-      return new Lost(Kind.LINK, Optional.empty(), true);
+      return Lost.left(Kind.LINK, Reason.ABBREVIATED);
     }
     if (place.hold() == LinkPlace.Hold.INCLUDED || place.hold() == LinkPlace.Hold.FIXED) {
-      boolean isIncluded = place.hold() == LinkPlace.Hold.INCLUDED;
-      return new Lost(isIncluded ? Kind.INCLUDED : Kind.LINK, Optional.empty(), false);
+      return place.hold() == LinkPlace.Hold.INCLUDED
+          ? Lost.left(Kind.INCLUDED, Reason.INCLUDED)
+          : Lost.left(Kind.LINK, Reason.NOT_WRITABLE);
     }
     Path wanted = lostPath(from, source, place).orElseThrow();
     String raw = source.text(link.path());
@@ -230,7 +260,7 @@ final class MovedPaths implements ChangePaths.Finder {
       // Emacs would make something else of the sign.
       change = change.filter(text -> text.text().indexOf('%') < 0);
     }
-    return new Lost(Kind.LINK, change, false);
+    return Lost.changed(Kind.LINK, change);
   }
 
   private static Optional<NewText> inPlace(SourceText source, Link link, String path) {
@@ -286,7 +316,7 @@ final class MovedPaths implements ChangePaths.Finder {
           int search = text.indexOf("::");
           String path = search < 0 ? text : text.substring(0, search);
           if (!path.isBlank() && !ADDRESS.matcher(path).matches() && lost(from, path).isPresent()) {
-            lost.add(new Lost(Kind.INCLUDED, Optional.empty(), false));
+            lost.add(Lost.left(Kind.INCLUDED, Reason.INCLUDED));
           }
         }
       }
@@ -317,12 +347,11 @@ final class MovedPaths implements ChangePaths.Finder {
           boolean leads =
               ArchivePaths.file(text, after, resolver.home()).equals(Optional.of(wanted));
           lost.add(
-              new Lost(
+              Lost.changed(
                   Kind.ARCHIVE,
                   leads && text.lines().count() == 1
                       ? Optional.of(new NewText(place, text.substring(0, text.length() - heading)))
-                      : Optional.empty(),
-                  false));
+                      : Optional.empty()));
         });
   }
 

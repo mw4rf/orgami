@@ -73,6 +73,20 @@ final class UnreadPlaces {
     return new UnreadPlaces(found);
   }
 
+  /**
+   * Returns each place by itself, also those that are inside another one, in the order of the text.
+   *
+   * @param lines the body, where whole lines may be such a place
+   * @param objects the texts that have objects
+   */
+  static List<Span> each(String text, Optional<Span> lines, List<Span> objects) {
+    List<Span> found = new ArrayList<>();
+    lines.ifPresent(body -> addLines(text, body, found));
+    objects.forEach(one -> new Objects(text, one).addTo(found));
+    found.sort(Comparator.comparingInt(Span::start).thenComparingInt(Span::end));
+    return found;
+  }
+
   /** Returns whether a text has no character of any of the places. */
   boolean leave(Span text) {
     int low = 0;

@@ -39,7 +39,12 @@ public final class LinkChanges {
     /** A line {@code #+INCLUDE:} or {@code #+SETUPFILE:}, which orgami does not read. */
     INCLUDED,
     /** No link can have the new path, or not in this place. */
-    NOT_WRITABLE
+    NOT_WRITABLE,
+    /**
+     * The new path would change code in a line, a formula, a call, a snippet or a citation, or make
+     * one.
+     */
+    IN_CODE
   }
 
   /** What changes in a file: links, and archive locations. */
@@ -87,15 +92,9 @@ public final class LinkChanges {
       Path file = index.outline().file().path();
       for (Lost lost : paths.lost(index.outline())) {
         Optional<Reason> reason =
-            lost.kind() == Kind.INCLUDED
-                ? Optional.of(Reason.INCLUDED)
-                : lost.isAbbreviated()
-                    ? Optional.of(Reason.ABBREVIATED)
-                    : !isWritable.test(file)
-                        ? Optional.of(Reason.READ_ONLY)
-                        : lost.change().isEmpty()
-                            ? Optional.of(Reason.NOT_WRITABLE)
-                            : Optional.empty();
+            isWritable.test(file) || lost.reason().filter(LinkChanges::isAnywhere).isPresent()
+                ? lost.reason()
+                : Optional.of(Reason.READ_ONLY);
         if (reason.isPresent()) {
           left.computeIfAbsent(file, _ -> new EnumMap<>(Reason.class))
               .merge(reason.get(), 1, Integer::sum);
@@ -106,6 +105,11 @@ public final class LinkChanges {
     }
     left.replaceAll((_, reasons) -> Collections.unmodifiableMap(reasons));
     return new LinkChanges(resolver, names, move, paths, changed, left);
+  }
+
+  /** Returns whether a reason is to be said also of a file that cannot be written. */
+  private static boolean isAnywhere(Reason reason) {
+    return reason == Reason.INCLUDED || reason == Reason.ABBREVIATED;
   }
 
   /**

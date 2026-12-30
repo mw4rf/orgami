@@ -69,6 +69,14 @@ class FileChangeTest {
   }
 
   @Test
+  void aLinkInCodeThatWouldChangeItIsSaid() throws IOException {
+    files.write("c.org", "src_sh{cat file:a.org}\n");
+    assertEquals(0, files.runAndWrite("rename-file", "a.org", "--to", "new name.org"), files.err);
+    assertTrue(files.out.contains("links left behind: 1 in c.org, IN_CODE\n"), files.out);
+    assertEquals("src_sh{cat file:a.org}\n", files.read("c.org"));
+  }
+
+  @Test
   void aLinkByTheOtherNameOfAFolderFollows() throws IOException {
     Files.move(file, files.org.resolve("sub/a.org"));
     try {

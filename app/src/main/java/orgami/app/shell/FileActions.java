@@ -799,6 +799,7 @@ final class FileActions {
                       case ABBREVIATED -> "abbreviated";
                       case INCLUDED -> "included";
                       case NOT_WRITABLE -> "not-writable";
+                      case IN_CODE -> "in-code";
                     },
                 names(files)));
       }

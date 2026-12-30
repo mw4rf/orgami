@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
@@ -34,6 +35,7 @@ import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.store.FileCommand;
 import orgami.store.FileLook;
 import orgami.store.FileOperation;
@@ -499,6 +501,201 @@ class LinkChangesTest {
       desk.move("b.org", "50%.org");
       assertEquals(text, tree().get("a.org"));
     }
+  }
+
+  // --- In code and in formulas ------------------------------------------------
+
+  /** Moves b.org, and checks a text and how many of its links stay for the sake of the code. */
+  private void checkCode(String text, String expected, String to, int left) throws IOException {
+    try (Desk desk = new Desk(Map.of("a.org", text, "b.org", "* B\n"))) {
+      LinkChanges changes = desk.changes("b.org", to);
+      Path file = root.resolve("a.org");
+      assertEquals(
+          left == 0 ? Map.of() : Map.of(file, Map.of(Reason.IN_CODE, left)), changes.left(), text);
+      FileResult.Done done = desk.move("b.org", to);
+      assertEquals(expected, tree().get("a.org"));
+      assertInstanceOf(FileResult.Done.class, desk.coordinator.undo(done.undo()).join());
+      assertEquals(text, tree().get("a.org"));
+    }
+  }
+
+  private static final String IN_CODE =
+      """
+      * T src_sh{cat file:b.org}
+      A src_sh[:x y]{cat file:b.org} call_f("file:b.org") @@html:file:b.org@@ $f(file:b.org)$.
+      [cite:see file:b.org @k] \\(file:b.org\\) $$ file:b.org $$ src_sh{<file:b.org> [[file:b.org]]}
+
+      %%(f "file:b.org")
+      \\begin{x}
+      file:b.org
+      \\end{x}
+      #+DESCRIPTION: src_sh{cat file:b.org}
+      """;
+
+  @Test
+  void aLinkInCodeFollowsIfOnlyItsPathChanges() throws IOException {
+    checkCode(IN_CODE, IN_CODE.replace("b.org", "c.org"), "c.org", 0);
+  }
+
+  /** Brackets around the link would be a part of the code. */
+  @Test
+  void aLinkInCodeGetsNoBrackets() throws IOException {
+    String to = "new name.org";
+    checkCode(
+        IN_CODE + "See file:b.org.\n",
+        IN_CODE.replace("<file:b.org> [[file:b.org]]", "<file:" + to + "> [[file:" + to + "]]")
+            + "See [[file:"
+            + to
+            + "]].\n",
+        to,
+        11);
+  }
+
+  @Test
+  void noNameEndsOrOpensWhatIsAroundALink() throws IOException {
+    checkCode(
+        "src_sh{cat file:b.org} [[file:b.org]]\n",
+        "src_sh{cat file:b.org} [[file:a}b.org]]\n",
+        "a}b.org",
+        1);
+    checkCode("src_sh{cat file:b.org}\n", "src_sh{cat file:a{b}.org}\n", "a{b}.org", 0);
+    checkCode("$f(file:b.org)$ file:b.org\n", "$f(file:b.org)$ file:a$b.org\n", "a$b.org", 1);
+    checkCode(
+        "@@html:file:b.org@@ file:b.org\n", "@@html:file:b.org@@ file:a@@b.org\n", "a@@b.org", 1);
+    // It is text before, and would be a formula with the dollar of the name.
+    checkCode("For $5 file:b.org\n", "For $5 file:b.org\n", "a$.org", 1);
+    checkCode("For 5 file:b.org\n", "For 5 file:a$.org\n", "a$.org", 0);
+    // One link of two would do harm; the formula within a link is none.
+    checkCode(
+        "[[file:b.org][$x$]] and $5 file:b.org\n",
+        "[[file:a$.org][$x$]] and $5 file:b.org\n",
+        "a$.org",
+        1);
+  }
+
+  /** The places outside the links, by their texts, with one letter for each link. */
+  private static List<String> places(FileOutline outline) {
+    SourceText source = outline.file().document().source();
+    List<Span> links = FoundLink.all(outline).stream().map(one -> one.link().span()).toList();
+    List<String> found = new ArrayList<>();
+    List<EntryInfo> entries = outline.entries();
+    for (int i = 0; i < entries.size(); i++) {
+      List<Span> objects =
+          new ArrayList<>(entries.get(i).entry().headline().title().stream().toList());
+      var section = entries.get(i).entry().section();
+      section.ifPresent(body -> objects.addAll(ObjectTexts.of(body)));
+      for (Span place :
+          UnreadPlaces.each(source.text(), section.map(body -> body.span()), objects)) {
+        if (links.stream()
+            .noneMatch(link -> link.start() <= place.start() && place.end() <= link.end())) {
+          found.add(
+              i
+                  + " "
+                  + masked(source, new Span(0, place.start()), links).length()
+                  + " "
+                  + masked(source, place, links));
+        }
+      }
+    }
+    return found;
+  }
+
+  private static String masked(SourceText source, Span part, List<Span> links) {
+    StringBuilder text = new StringBuilder();
+    int at = part.start();
+    for (Span link : links) {
+      if (link.start() >= at && link.end() <= part.end()) {
+        text.append(source.text(), at, link.start()).append('L');
+        at = link.end();
+      }
+    }
+    return text.append(source.text(), at, part.end()).toString();
+  }
+
+  @Test
+  void aRenameNeverChangesWhatIsCode() throws IOException {
+    List<String> around =
+        List.of(
+            "src_sh{",
+            "}",
+            "{",
+            "call_f(",
+            ")",
+            "$",
+            "$$",
+            "\\(",
+            "\\)",
+            "@@html:",
+            "@@",
+            "[cite:",
+            "@k",
+            "]",
+            "\n%%(f ",
+            "\n\\begin{x}\n",
+            "\n\\end{x}\n",
+            "\n\n* ",
+            "\\alpha{",
+            "=",
+            "~",
+            "5",
+            ".",
+            " ",
+            " ",
+            " ",
+            " ",
+            "x",
+            "\n- ",
+            "\n\n");
+    List<String> links =
+        List.of("file:b.org", "<file:b.org>", "[[file:b.org]]", "[[./b.org][$x$ y]]");
+    List<String> names =
+        List.of(
+            "c",
+            "new name",
+            "a}b",
+            "a{b",
+            "a$b",
+            "a$",
+            "$a",
+            "a$$b",
+            "a@@b",
+            "@@x-a",
+            "a)b",
+            "a]b");
+    int followed = 0;
+    int left = 0;
+    int refused = 0;
+    for (int seed = 0; seed < 150; seed++) {
+      Random random = new Random(seed);
+      StringBuilder text = new StringBuilder("* T\n");
+      for (int i = 0; i < 40; i++) {
+        List<String> from = random.nextInt(4) == 0 ? links : around;
+        text.append(from.get(random.nextInt(from.size())));
+      }
+      root = home.resolve("w" + seed);
+      String name = names.get(random.nextInt(names.size())) + ".org";
+      try (Desk desk = new Desk(Map.of("a.org", text + "\n", "b.org", "* B\n"))) {
+        LinkChanges changes = desk.changes("b.org", name);
+        FileOutline before = outline(desk, "a.org");
+        if (desk.coordinator.submit(desk.command("b.org", name)).join()
+            instanceof FileResult.Done) {
+          assertEquals(places(before), places(outline(desk, "a.org")), "seed " + seed);
+          followed += changes.changed().values().stream().mapToInt(Changed::links).sum();
+          left +=
+              changes.left().values().stream()
+                  .mapToInt(reasons -> reasons.getOrDefault(Reason.IN_CODE, 0))
+                  .sum();
+        } else {
+          refused++;
+        }
+      }
+    }
+    assertTrue(followed > 150 && left > 50, followed + " " + left + " " + refused);
+    assertTrue(refused < 15, "refused " + refused);
+  }
+
+  private FileOutline outline(Desk desk, String name) {
+    return desk.resolver().index().workspace().file(root.resolve(name)).orElseThrow().outline();
   }
 
   // --- Folders with two names -------------------------------------------------

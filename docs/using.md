@@ -160,7 +160,8 @@ something to know, a sheet says before anything is written:
 - how many links change, in which files;
 - the title of the note (`#+title:`), if the name of the file came from it: you can change both;
 - what is left as it is and will lead nowhere: links in files that cannot be written, links through an
-  abbreviation of `#+LINK:`, and the lines `#+INCLUDE:` and `#+SETUPFILE:`;
+  abbreviation of `#+LINK:`, the lines `#+INCLUDE:` and `#+SETUPFILE:`, and links in code or a formula that
+  the new name would change;
 - the keys of the preferences that name the file. Change those yourself.
 
 The whole is one step for **Undo**. A name that is taken is refused: nothing is ever replaced.

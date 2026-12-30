@@ -90,16 +90,19 @@ class FileActionsTest extends FileWindow {
   void theLinksOfAPropertyAndByTheOtherNameOfAFolderFollowToo() throws IOException {
     Path link = Systems.link(files.root().resolve("ln"), Path.of("notes"));
     String text = "* E\n:PROPERTIES:\n:SEE: [[file:notes/ash.org]] [[file:ln/ash.org]]\n:END:\n";
-    files.write("e.org", text);
+    String code = "src_sh{cat file:notes/ash.org}\n";
+    files.write("e.org", text + code);
     open("");
     goTo(note(path("notes/ash.org")));
     HeadlessFx.type(KeyCode.F2);
-    type(field(), "elm");
+    type(field(), "elm tree");
     sheet(FileChangeSheet.class);
     assertTrue(window.says("3 links will change in 2 files."));
+    // Brackets would be a part of the code.
+    assertTrue(window.says(window.messages.text("files.left.in-code", "e.org")));
     HeadlessFx.type(KeyCode.ENTER);
-    awaitFile("notes/elm.org");
-    assertEquals(text.replace("ash", "elm"), files.read(path("e.org")));
+    awaitFile("notes/elm tree.org");
+    assertEquals(text.replace("ash", "elm tree") + code, files.read(path("e.org")));
     assertTrue(Files.isSymbolicLink(link));
   }
 

@@ -20,7 +20,9 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
 - **Some links do not follow a file** that is renamed or moved: `#+INCLUDE:` and `#+SETUPFILE:` lines,
   links through an abbreviation of `#+LINK:` and those in such a line, the few that cannot have the new
   path where they are written, such as in a property `CUSTOM_ID`, and those in files that cannot be
-  written. orgami names the files before it goes on. All others follow wherever Emacs opens them, in
+  written. In a line of text, a path in code (`src_sh{…}`, `call_…(…)`), in a formula, an export snippet, a
+  citation or an expression of the diary follows only if nothing else there changes: not to a name with a
+  blank if it has no brackets, nor to one with a `}`, a `$` or an `@@` that would end the place. orgami names the files before it goes on. All others follow wherever Emacs opens them, in
   properties, keyword lines and comments too. In code, in examples and in the lines `#+ATTR_…:` and
   `#+NAME:` of an element, Emacs opens no link: there, nothing changes and nothing is said.
 - **A computed date cannot be moved.** Change it in the text.
