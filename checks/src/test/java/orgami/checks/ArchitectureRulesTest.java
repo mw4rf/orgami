@@ -133,6 +133,17 @@ class ArchitectureRulesTest {
           UsesLookup                    | java.lang.invoke.MethodHandles$Lookup.findVirtual(Class,String,MethodType)MethodHandle
           BindsMethod                   | java.lang.invoke.MethodHandles$Lookup.bind(Object,String,MethodType)MethodHandle
           BindAsMethodReference         | java.lang.invoke.MethodHandles$Lookup.bind(Object,String,MethodType)MethodHandle
+          UnreflectsMethod              | java.lang.invoke.MethodHandles$Lookup.unreflect(Method)MethodHandle
+          DefinesClassWithLookup        | java.lang.invoke.MethodHandles$Lookup.defineClass(byte[])Class
+          DefinesHiddenClass            | java.lang.invoke.MethodHandles$Lookup.defineHiddenClass(byte[],boolean,MethodHandles$Lookup$ClassOption[])MethodHandles$Lookup
+          LoadsTypesOfDescriptor        | java.lang.invoke.MethodType.fromMethodDescriptorString(String,ClassLoader)MethodType
+          ResolvesClassDescription      | java.lang.constant.ClassDesc.resolveConstantDesc(MethodHandles$Lookup)Class
+          ResolvesAnyDescription        | java.lang.constant.ConstantDesc.resolveConstantDesc(MethodHandles$Lookup)Object
+          ResolvesCallSite              | java.lang.constant.DynamicCallSiteDesc.resolveCallSiteDesc(MethodHandles$Lookup)CallSite
+          GetsStaticFinal               | java.lang.invoke.ConstantBootstraps.getStaticFinal(MethodHandles$Lookup,String,Class)Object
+          GetsEnumConstant              | java.lang.invoke.ConstantBootstraps.enumConstant(MethodHandles$Lookup,String,Class)Enum
+          FindsField                    | java.lang.invoke.ConstantBootstraps.fieldVarHandle(MethodHandles$Lookup,String,Class,Class,Class)VarHandle
+          FindsStaticField              | java.lang.invoke.ConstantBootstraps.staticFieldVarHandle(MethodHandles$Lookup,String,Class,Class,Class)VarHandle
           ReflectsHandle                | java.lang.reflect.Member
           ImplementsInterfaceWithHandle | java.lang.invoke.MethodHandleProxies.asInterfaceInstance(Class,MethodHandle)Object
           HiddenInLambda                | java.lang.Class.getDeclaredMethods()Method[]
@@ -243,6 +254,12 @@ class ArchitectureRulesTest {
           DefaultTimeZone            | java.util.TimeZone.getDefault()TimeZone
           DefaultLocale              | java.util.Locale.getDefault()Locale
           DefaultLocaleOfCategory    | java.util.Locale.getDefault(Locale$Category)Locale
+          SetsLocale                 | java.util.Locale.setDefault(Locale)void
+          SetsTimeZone               | java.util.TimeZone.setDefault(TimeZone)void
+          DateOfLocale               | java.text.DateFormat.getDateInstance(int,Locale)DateFormat
+          TimeOfLocale               | java.text.DateFormat.getTimeInstance(int,Locale)DateFormat
+          DateTimeOfLocale           | java.text.DateFormat.getDateTimeInstance(int,int,Locale)DateFormat
+          DatePatternOfLocale        | java.text.SimpleDateFormat.<init>(String,Locale)void
           DefaultCharset             | java.nio.charset.Charset.defaultCharset()Charset
           """)
   void reportsImpurityInOrgCoreOnly(String sample, String offence) {
@@ -451,6 +468,11 @@ class ArchitectureRulesTest {
           ExplicitLocaleSample | java.time.format.DateTimeFormatter.ofPattern(String,Locale)DateTimeFormatter
           MethodHandleSample   | java.lang.invoke.MethodHandle.bindTo(Object)MethodHandle
           MethodHandleSample   | java.lang.invoke.MethodHandles$Lookup.accessClass(Class)Class
+          MethodHandleSample   | java.lang.constant.ClassDesc.of(String)ClassDesc
+          MethodHandleSample   | java.lang.invoke.MethodType.toMethodDescriptorString()String
+          InnocentSample       | java.lang.invoke.ConstantBootstraps.invoke(MethodHandles$Lookup,String,Class,MethodHandle,Object[])Object
+          InnocentSample       | java.lang.Enum$EnumDesc.of(ClassDesc,String)Enum$EnumDesc
+          InnocentSample       | java.lang.constant.ClassDesc.of(String)ClassDesc
           """)
   void neighbourSampleHoldsTheMember(String sample, String member) {
     assertTrue(

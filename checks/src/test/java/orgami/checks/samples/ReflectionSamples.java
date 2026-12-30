@@ -1,9 +1,15 @@
 package orgami.checks.samples;
 
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDesc;
+import java.lang.constant.DynamicCallSiteDesc;
+import java.lang.invoke.CallSite;
+import java.lang.invoke.ConstantBootstraps;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
@@ -89,6 +95,74 @@ final class ReflectionSamples {
     }
 
     static final Finder FINDER = MethodHandles.lookup()::bind;
+  }
+
+  static final class UnreflectsMethod {
+    static MethodHandle find(Method method) throws IllegalAccessException {
+      return MethodHandles.lookup().unreflect(method);
+    }
+  }
+
+  static final class DefinesClassWithLookup {
+    static Class<?> define(byte[] bytes) throws IllegalAccessException {
+      return MethodHandles.lookup().defineClass(bytes);
+    }
+  }
+
+  static final class DefinesHiddenClass {
+    static Object define(byte[] bytes) throws IllegalAccessException {
+      return MethodHandles.lookup().defineHiddenClass(bytes, true);
+    }
+  }
+
+  static final class LoadsTypesOfDescriptor {
+    static MethodType load(String descriptor) {
+      return MethodType.fromMethodDescriptorString(descriptor, null);
+    }
+  }
+
+  static final class ResolvesClassDescription {
+    static Class<?> load(String name) throws ReflectiveOperationException {
+      return ClassDesc.of(name).resolveConstantDesc(MethodHandles.lookup());
+    }
+  }
+
+  static final class ResolvesAnyDescription {
+    static Object load(ConstantDesc description) throws ReflectiveOperationException {
+      return description.resolveConstantDesc(MethodHandles.lookup());
+    }
+  }
+
+  static final class ResolvesCallSite {
+    static CallSite load(DynamicCallSiteDesc description) throws Throwable {
+      return description.resolveCallSiteDesc(MethodHandles.lookup());
+    }
+  }
+
+  static final class GetsStaticFinal {
+    static Object get(String name) {
+      return ConstantBootstraps.getStaticFinal(MethodHandles.lookup(), name, String.class);
+    }
+  }
+
+  static final class GetsEnumConstant {
+    static Object get(String name) {
+      return ConstantBootstraps.enumConstant(MethodHandles.lookup(), name, Thread.State.class);
+    }
+  }
+
+  static final class FindsField {
+    static VarHandle find(String name, Class<?> type) {
+      return ConstantBootstraps.fieldVarHandle(
+          MethodHandles.lookup(), name, VarHandle.class, type, int.class);
+    }
+  }
+
+  static final class FindsStaticField {
+    static VarHandle find(String name, Class<?> type) {
+      return ConstantBootstraps.staticFieldVarHandle(
+          MethodHandles.lookup(), name, VarHandle.class, type, int.class);
+    }
   }
 
   /** No pattern names the method: its descriptor names a type of {@code java.lang.reflect}. */

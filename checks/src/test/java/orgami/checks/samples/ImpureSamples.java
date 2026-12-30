@@ -2,6 +2,8 @@ package orgami.checks.samples;
 
 import java.nio.charset.Charset;
 import java.nio.file.Path;
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -101,6 +103,42 @@ final class ImpureSamples {
   static final class DefaultLocaleOfCategory {
     static Locale get() {
       return Locale.getDefault(Locale.Category.FORMAT);
+    }
+  }
+
+  static final class SetsLocale {
+    static void set() {
+      Locale.setDefault(Locale.ROOT);
+    }
+  }
+
+  static final class SetsTimeZone {
+    static void set(TimeZone zone) {
+      TimeZone.setDefault(zone);
+    }
+  }
+
+  static final class DateOfLocale {
+    static DateFormat get() {
+      return DateFormat.getDateInstance(DateFormat.SHORT, Locale.ROOT);
+    }
+  }
+
+  static final class TimeOfLocale {
+    static DateFormat get() {
+      return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.ROOT);
+    }
+  }
+
+  static final class DateTimeOfLocale {
+    static DateFormat get() {
+      return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.ROOT);
+    }
+  }
+
+  static final class DatePatternOfLocale {
+    static DateFormat get() {
+      return new SimpleDateFormat("EEE", Locale.ROOT);
     }
   }
 

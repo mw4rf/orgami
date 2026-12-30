@@ -111,6 +111,17 @@ final class ArchitectureRules {
               "java.lang.invoke.MethodHandles$Lookup#unreflect*",
               "java.lang.invoke.MethodHandles$Lookup#defineClass",
               "java.lang.invoke.MethodHandles$Lookup#defineHiddenClass*",
+              // What else finds a class or a member by its name. Members only: a pattern switch
+              // with an enum constant names ConstantBootstraps.invoke, EnumDesc.of and
+              // ClassDesc.of.
+              "java.lang.invoke.MethodType#fromMethodDescriptorString",
+              "java.lang.invoke.ConstantBootstraps#getStaticFinal",
+              "java.lang.invoke.ConstantBootstraps#enumConstant",
+              "java.lang.invoke.ConstantBootstraps#fieldVarHandle",
+              "java.lang.invoke.ConstantBootstraps#staticFieldVarHandle",
+              // A star for the owner: each kind of description has its own.
+              "*#resolveConstantDesc",
+              "*#resolveCallSiteDesc",
               // Implements an interface with a class generated at run time.
               "java.lang.invoke.MethodHandleProxies",
               // Object binding of tomlj, by reflection (DEP-012). Tables inherit as, from and
@@ -180,6 +191,13 @@ final class ArchitectureRules {
               "java.time.ZoneId#systemDefault",
               "java.util.TimeZone#getDefault",
               "java.util.Locale#getDefault",
+              "java.util.Locale#setDefault",
+              "java.util.TimeZone#setDefault",
+              // They read the default time zone, even with a locale.
+              "java.text.*#getDateInstance",
+              "java.text.*#getTimeInstance",
+              "java.text.*#getDateTimeInstance",
+              "java.text.SimpleDateFormat#<init>",
               "java.nio.charset.Charset#defaultCharset",
               // Default locale, used without being named.
               "java.lang.String#toLowerCase()",
@@ -199,12 +217,6 @@ final class ArchitectureRules {
               "java.text.*#getCurrencyInstance()",
               "java.text.*#getPercentInstance()",
               "java.text.*#getCompactNumberInstance()",
-              "java.text.*#getDateInstance()",
-              "java.text.*#getDateInstance(I)",
-              "java.text.*#getTimeInstance()",
-              "java.text.*#getTimeInstance(I)",
-              "java.text.*#getDateTimeInstance()",
-              "java.text.*#getDateTimeInstance(II)",
               "java.text.*#getCharacterInstance()",
               "java.text.*#getWordInstance()",
               "java.text.*#getLineInstance()",
@@ -212,10 +224,6 @@ final class ArchitectureRules {
               "java.text.DecimalFormat#<init>()",
               "java.text.DecimalFormat#<init>(Ljava/lang/String;)",
               "java.text.DecimalFormatSymbols#<init>()",
-              "java.text.SimpleDateFormat#<init>()",
-              "java.text.SimpleDateFormat#<init>(Ljava/lang/String;)",
-              // The symbols are given, but the calendar and the digits are those of the default.
-              "java.text.SimpleDateFormat#<init>(Ljava/lang/String;Ljava/text/DateFormatSymbols;)",
               "java.text.DateFormatSymbols#<init>()",
               "java.text.MessageFormat#<init>(Ljava/lang/String;)",
               "java.text.MessageFormat#format(Ljava/lang/String;",

@@ -2,13 +2,11 @@ package orgami.checks.samples;
 
 import java.text.BreakIterator;
 import java.text.Collator;
-import java.text.DateFormat;
 import java.text.DateFormatSymbols;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
-import java.text.SimpleDateFormat;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DecimalStyle;
@@ -21,8 +19,7 @@ import java.util.function.BiFunction;
 
 /**
  * The neighbours of {@link DefaultLocaleSamples}, allowed everywhere: a locale is given, or none is
- * used. The {@code DateFormat} factories still read the default time zone, which A5 does not see.
- * Never executed: the tests read the class file.
+ * used. Never executed: the tests read the class file.
  */
 final class ExplicitLocaleSample {
   static final BiFunction<String, Locale, String> FOLD = String::toLowerCase;
@@ -45,9 +42,6 @@ final class ExplicitLocaleSample {
         NumberFormat.getCurrencyInstance(Locale.ROOT),
         NumberFormat.getPercentInstance(Locale.ROOT),
         NumberFormat.getCompactNumberInstance(Locale.ROOT, NumberFormat.Style.SHORT),
-        DateFormat.getDateInstance(DateFormat.SHORT, Locale.ROOT),
-        DateFormat.getTimeInstance(DateFormat.SHORT, Locale.ROOT),
-        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.ROOT),
         Collator.getInstance(Locale.ROOT),
         BreakIterator.getCharacterInstance(Locale.ROOT),
         BreakIterator.getWordInstance(Locale.ROOT),
@@ -55,7 +49,6 @@ final class ExplicitLocaleSample {
         BreakIterator.getSentenceInstance(Locale.ROOT),
         new DecimalFormat("0.0", DecimalFormatSymbols.getInstance(Locale.ROOT)),
         new DecimalFormatSymbols(Locale.ROOT),
-        new SimpleDateFormat("EEE", Locale.ROOT),
         new DateFormatSymbols(Locale.ROOT),
         new MessageFormat("{0}", Locale.ROOT).format(new Object[] {text}),
         Locale.ROOT.getDisplayName(Locale.ROOT),

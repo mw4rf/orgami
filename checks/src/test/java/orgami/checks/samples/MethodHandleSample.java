@@ -1,7 +1,10 @@
 package orgami.checks.samples;
 
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 
 /**
@@ -22,5 +25,11 @@ final class MethodHandleSample {
   static Class<?> initialize(Class<?> type) throws IllegalAccessException {
     MethodHandles.Lookup lookup = MethodHandles.lookup();
     return lookup.ensureInitialized(lookup.accessClass(type));
+  }
+
+  /** A name that is only described, and never looked up. */
+  static String describe(String name) {
+    return MethodTypeDesc.of(ClassDesc.of(name)).displayDescriptor()
+        + MethodType.methodType(int.class).toMethodDescriptorString();
   }
 }
