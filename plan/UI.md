@@ -564,6 +564,9 @@ file.
   leaves a text area and the editor, and they say so. An information banner stays while it
   has the focus or the pointer. The menu key or Shift-F10 opens the menu of the lead row
   in lists and the outline; with nothing selected, that of the list.
+- As built (M9-T07): French texts have their non-breaking spaces and counted forms for 0, 1
+  and more; English buttons are in title case. The interface language is the preference
+  `ui.language`, or that of the system.
 - All strings in resource bundles from the first UI task (DEC-021). Dates and numbers follow
   the interface locale; text written into files follows `[format]` settings only.
 
