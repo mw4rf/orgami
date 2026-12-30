@@ -85,13 +85,13 @@ public final class WorkspaceAgenda implements AgendaSource {
         Optional.of(occurrence.day()),
         kind(occurrence.kind()),
         occurrence.span(),
+        occurrence.text(),
         occurrence.date(),
         occurrence.isRepeat(),
         occurrence.time(),
         occurrence.distance(),
         occurrence.part(),
-        occurrence.due(),
-        occurrence.text());
+        occurrence.due());
   }
 
   private static AgendaItem item(UnevaluatedDate date) {
@@ -101,10 +101,10 @@ public final class WorkspaceAgenda implements AgendaSource {
         AgendaItem.Kind.DIARY,
         date.span(),
         Optional.empty(),
+        Optional.empty(),
         false,
         Optional.empty(),
         0,
-        Optional.empty(),
         Optional.empty(),
         Optional.empty());
   }

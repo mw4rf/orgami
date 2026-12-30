@@ -15,6 +15,7 @@ import orgami.orgcore.text.Span;
  * @param day the day on which it is listed; nothing for {@link Kind#DIARY} only
  * @param span the text that is the reason: a timestamp with its brackets, both dates of a range, a
  *     log record or an expression of the diary, with the rest of the line for {@link Kind#SEXP}
+ * @param text for {@link Kind#SEXP} only, what Emacs shows instead of the title, possibly empty
  * @param date the date written in the timestamp, which is not {@code day} for a reminder or a
  *     repeat; nothing for a range, a log record and a line of the diary
  * @param repeat whether {@code day} is a repeat of {@code date}
@@ -25,20 +26,19 @@ import orgami.orgcore.text.Span;
  * @param part which day of a range of several days it is, shown as {@code (2/3)}
  * @param due for a reminder of a late date with a repeater, if today is one of its days: the repeat
  *     of today; else nothing
- * @param text for {@link Kind#SEXP} only, what Emacs shows instead of the title, possibly empty
  */
 public record AgendaItem(
     EntryInfo entry,
     Optional<LocalDate> day,
     Kind kind,
     Span span,
+    Optional<String> text,
     Optional<LocalDate> date,
     boolean repeat,
     Optional<TimeOfDay> time,
     int distance,
     Optional<RangePart> part,
-    Optional<DueRepeat> due,
-    Optional<String> text) {
+    Optional<DueRepeat> due) {
   /** Why it is listed. */
   public enum Kind {
     SCHEDULED,

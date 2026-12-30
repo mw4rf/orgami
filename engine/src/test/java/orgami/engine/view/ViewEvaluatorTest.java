@@ -216,11 +216,11 @@ class ViewEvaluatorTest {
         Optional.of(day),
         kind,
         new Span(0, 0),
+        Optional.empty(),
         Optional.of(day),
         false,
         Optional.empty(),
         0,
-        Optional.empty(),
         Optional.empty(),
         Optional.empty());
   }
