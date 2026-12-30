@@ -206,7 +206,25 @@ day_start_hour = 7
 day_end_hour = 20
 default_event_minutes = 60          # displayed length of a time without range
 log_mode = []                       # org-agenda-log-mode-items: "closed", "clock", "state"; [] = off
+diary_date_style = "american"       # calendar-date-style: "american", "european" or "iso" (M10-T20)
+
+  [[agenda.holiday]]                # none built in (DEC-026); exactly one of date, float, easter
+  name = "Christmas Day"
+  date = "12-25"
+
+  [[agenda.holiday]]
+  name = "Thanksgiving"
+  float = { month = 11, weekday = "thursday", rank = 4 }   # rank -1 is the last
+
+  [[agenda.holiday]]
+  name = "Easter Monday"
+  easter = 1                        # days after Easter Sunday, before it if negative
 ```
+
+`diary_date_style` is the order of day, month and year in the arguments of the `diary-`
+forms that orgami reads (`ORG-FORMAT.md` §2); `org-anniversary` and `org-class` always have
+the year first. A holiday is a line of its day in the calendars and the lists of days; it
+belongs to no file and nothing can be done with it.
 
 A **view** is the equivalent of an entry of `org-agenda-custom-commands`: a named page made
 of one or more blocks. Each block is a query with presentation options. Views appear in the
@@ -465,6 +483,17 @@ program cannot be detected. Where the system has no such part (UI.md §13), the 
 disabled with a hint and a value in the file gives a note.
 
 ```toml
+[ui.sidebar]
+groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
+notes = "tree"                      # "tree" | "flat"
+```
+
+`groups` gives the groups of the sidebar and their order; one that is left out is not
+shown, and each is named at most once (M10-T08). `notes` shows the notes in their folders
+or all in one list (M10-T06). The order inside Notes and Files, what is pinned and what
+was opened last are state, not preferences (`ARCHITECTURE.md` §9).
+
+```toml
 [calendar]
 system_events = false               # show the events of other calendars, read-only
 system_calendars = []               # only the calendars with these names; empty means all
@@ -502,6 +531,8 @@ behaviour is checked against the oracle.
 | `org-startup-folded` | `startup.folded` |
 | `org-global-properties`, `org-use-property-inheritance` | `property` entries |
 | `org-deadline-warning-days`, `org-agenda-skip-*-if-done`, `org-agenda-start-on-weekday`, `org-agenda-span` | `agenda.*` |
+| `calendar-date-style` | `agenda.diary_date_style` |
+| `calendar-holidays` | `agenda.holiday`, one by one; none of Emacs's lists is built in |
 | `org-agenda-custom-commands` | `view` |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
@@ -526,6 +557,7 @@ told so by the documentation, not surprised by the files.
 | Planning word not in capitals | A date of a planning line whose word, or the first word of the line, is not in capitals: Emacs's agenda does not show it, its commands read it |
 | Priority not in capitals | A cookie such as `[#a]`: Emacs's agenda sorts the entry as if it had none |
 | Unknown preference key | Key not recognised by this version |
+| Date not computed | A `%%(…)` line or a `<%%(…)>` timestamp whose expression is outside the closed list of `ORG-FORMAT.md` §2: Emacs shows it on some days, orgami on none (information only) |
 
 ```toml
 [diagnostics]

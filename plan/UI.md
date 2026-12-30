@@ -65,6 +65,14 @@ a notes folder. The inspector lists what links to the entry, or to the file when
 selected. The list of a day has the note of that day above it, unless `notes.daily.mode` is
 `off`.
 
+As built (M10-T06 to M10-T08): the groups of the sidebar and their order are
+`ui.sidebar.groups`: Views, Pinned, Recent, Files, Notes, Categories, Tags. Notes are in
+their folders unless `ui.sidebar.notes` is `"flat"`; a folder opens and closes with the
+arrow keys and is remembered. The title of Notes and of Files has a menu for the order:
+title, name, last change, first made. Pin and Unpin are in the menu of a line and in the
+palette, with Move Pinned Up and Move Pinned Down; Recent holds the ten last files opened.
+The menu of a line opens with the pointer or with the key of the menu.
+
 ## 4. Navigation and lists
 
 - **Views** are named pages made of blocks, each a query with grouping, sorting, columns

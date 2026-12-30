@@ -260,6 +260,8 @@ The owner runs it on the real directory at M1, M3, M4 and before release
   run inside `./og check`; their files are drawn from the oracle cases, so a lot that adds
   cases can expose an older defect.
 - Before a milestone closes: one hour.
+- `--target diary` (M10-T20): random expressions in random text; the reader never throws,
+  stays in its time budget and never reads past the limit it is given.
 - Before release (DEC-039, see `RELEASE-SAFETY.md`): `--target all --minutes 30`, then
   `--target operations --minutes 30`, on the released commit, with a new seed that is
   noted: one hour in all, as before a milestone closes. No test run lasts a day.

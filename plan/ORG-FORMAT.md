@@ -115,8 +115,18 @@ carry-forward, whatever the skip settings of scheduled and deadline items (V-02,
 <2026-12-16 Wed +1m -3d>              both
 <2026-12-01 Tue>--<2026-12-03 Thu>    date range
 [2026-12-05 Sat 21:44]                inactive (CLOSED, logbook, notes)
-<%%(diary-float 12 5 2)>              diary sexp: preserved, displayed as text, not evaluated
+<%%(diary-float 12 5 2)>              diary sexp: preserved; its days are computed for a closed list of forms
 ```
+
+**Computed dates** (DEC-043, M10-T20). A diary expression, in a timestamp or on a `%%(…)`
+line, is never evaluated. Seven forms are read as data: `org-anniversary`,
+`diary-anniversary`, `diary-float`, `diary-block`, `diary-cyclic`, `diary-date` and
+`org-class`, with whole numbers, `t`, `nil` and lists of numbers as arguments, on one
+line. Their days are those of the oracle (`oracle/cases/agenda/diary-*.org`, in the three orders), leap years
+and the three orders of `calendar-date-style` included. Any other form, a symbol or a
+nested call as argument, or a `format` directive other than `%d` in the text, is listed
+as not evaluated and gets a notice. No operation writes or changes an expression; an
+entry whose date is computed cannot be moved in a calendar.
 
 - The day name is any run of characters that are not whitespace, digits, `+`, `-`, `]` or
   `>`. It is not validated on reading. The demo file contains French abbreviations (`Lun`,
@@ -274,8 +284,8 @@ Identifiers come from the workspace index, never from `org-id-locations`.
   a scheduled or deadline repeater shows its base date, today's reminder and future
   repeats, not past repeats; a plain timestamp shows every repeat.
 - **Agenda rules** are the oracle's (`oracle/cases/agenda/*.agenda`; the engine reproduces
-  1,624 of their 1,637 item lines, the 13 others being diary expressions, which orgami
-  lists as not evaluated): reminders appear on today only; done entries are never reminded
+  every item line but those of diary expressions outside the closed list above, which
+  orgami lists as not evaluated): reminders appear on today only; done entries are never reminded
   but stay on their own date unless the skip setting is on; a delay cookie on `SCHEDULED`
   hides the item until the delay has passed; date ranges are listed on each of their days;
   the `ARCHIVE` tag and `COMMENT` hide the subtree. A timestamp inside a source, example or
