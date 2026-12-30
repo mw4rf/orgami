@@ -11,7 +11,6 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,11 +23,6 @@ class NativeTrialsTest {
   private static final NativePart PART = NativePart.MENU_BAR_ITEM;
 
   @TempDir private Path directory;
-
-  @AfterEach
-  void open() {
-    assertTrue(directory.toFile().setWritable(true));
-  }
 
   private void permit(String permissions) throws IOException {
     Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString(permissions));
@@ -160,8 +154,12 @@ class NativeTrialsTest {
   void withoutARecordThereIsNoTrial() throws IOException {
     Systems.needPosix("no effect of the attribute \"read-only\" on what a directory takes");
     permit("r-x------");
-    assertEquals(Verdict.NOT_RECORDED, begin());
-    assertTrue(Files.notExists(file()));
+    try {
+      assertEquals(Verdict.NOT_RECORDED, begin());
+      assertTrue(Files.notExists(file()));
+    } finally {
+      permit("rwx------");
+    }
   }
 
   @Test
@@ -170,9 +168,12 @@ class NativeTrialsTest {
     NativeTrials trials = trials("1.0.0");
     begin(trials, PART, false);
     permit("r-x------");
-    trials.end(PART);
-    trials.close();
-    permit("rwx------");
+    try {
+      trials.end(PART);
+      trials.close();
+    } finally {
+      permit("rwx------");
+    }
     assertEquals(Verdict.ENDED_THE_APPLICATION, begin());
   }
 }
