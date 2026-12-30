@@ -64,11 +64,14 @@ final class NoteWindow implements AutoCloseable {
   }
 
   NoteWindow(TestWorkspace files, byte[] text, String settings, Messages.Language language) {
+    this(files, written(files, text, settings), Messages.load(language));
+  }
+
+  /** Opens the window on the files as they are, with preferences that have the view. */
+  NoteWindow(TestWorkspace files, Path file, Messages messages) {
     this.files = files;
-    file = files.write(files.root().resolve("a.org"), text);
-    String folder = "\n[workspace]\nroots = [\"" + files.root() + "\"]";
-    files.preferences(settings + (settings.contains("[workspace]") ? "" : folder) + ALL);
-    messages = Messages.load(language);
+    this.file = file;
+    this.messages = messages;
     session = files.session(Optional.empty());
     HeadlessFx.run(() -> {
       window =
@@ -103,6 +106,12 @@ final class NoteWindow implements AutoCloseable {
             list().listProperty().get().size() > 0
                 && list().statusProperty().get() == AgendaListView.Status.READY);
     HeadlessFx.awaitLayout(scene);
+  }
+
+  private static Path written(TestWorkspace files, byte[] text, String settings) {
+    String folder = "\n[workspace]\nroots = [\"" + files.root() + "\"]";
+    files.preferences(settings + (settings.contains("[workspace]") ? "" : folder) + ALL);
+    return files.write(files.root().resolve("a.org"), text);
   }
 
   @Override
