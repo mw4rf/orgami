@@ -335,4 +335,29 @@ class SidebarWindowTest {
     // A line that has no order has no target for it.
     assertFalse(NoteWindow.fx(() -> cell(Section.TAGS, "").lookup(".sidebar-order").isVisible()));
   }
+
+  // --- The groups ------------------------------------------------------------
+
+  private void setGroups(String groups) {
+    files.preferences(
+        "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n[ui.sidebar]\ngroups = ["
+            + groups
+            + "]\n");
+    HeadlessFx.run(window.session::refresh);
+  }
+
+  /** A filter that nothing shows could not be taken off. */
+  @Test
+  void theFilterOfAGroupThatIsHiddenIsTakenOff() {
+    open("");
+    click(Section.TAGS, "garden");
+    HeadlessFx.waitUntil("filtered", () -> window.says(" · garden"));
+    setGroups("\"notes\", \"views\"");
+    HeadlessFx.waitUntil("hidden", () -> lines(Section.TAGS).isEmpty());
+    HeadlessFx.waitUntil("not filtered", () -> !window.says(" · garden"));
+    assertEquals(
+        Section.NOTES, NoteWindow.fx(() -> window.workbench.sidebar().rows().getFirst().key()));
+  }
 }

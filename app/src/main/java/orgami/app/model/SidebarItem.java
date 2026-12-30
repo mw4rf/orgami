@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import orgami.engine.notes.NoteTree;
+import orgami.engine.preferences.SidebarPreferences.Group;
 
 /**
  * A line of the sidebar with those under it. Immutable.
@@ -67,7 +68,19 @@ public record SidebarItem(
     FILES,
     NOTES,
     CATEGORIES,
-    TAGS
+    TAGS;
+
+    static Section of(Group group) {
+      return switch (group) {
+        case VIEWS -> VIEWS;
+        case PINNED -> PINNED;
+        case RECENT -> RECENT;
+        case FILES -> FILES;
+        case NOTES -> NOTES;
+        case CATEGORIES -> CATEGORIES;
+        case TAGS -> TAGS;
+      };
+    }
   }
 
   public record View(String name) implements Key {}

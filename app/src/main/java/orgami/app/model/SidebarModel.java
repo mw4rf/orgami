@@ -40,6 +40,7 @@ import orgami.engine.notes.NoteTree;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SidebarPreferences.Group;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.view.ViewEvaluator;
@@ -112,11 +113,18 @@ public record SidebarModel(List<SidebarItem> sections) {
     Background.requireBackground();
     Maker maker = new Maker(state, disk, orders, messages);
     List<SidebarItem> sections = new ArrayList<>();
-    maker.add(sections, Section.VIEWS, maker.views());
-    maker.add(sections, Section.FILES, maker.files());
-    maker.add(sections, Section.NOTES, maker.notes());
-    maker.add(sections, Section.CATEGORIES, maker.counted(Facet.CATEGORY, Category::new));
-    maker.add(sections, Section.TAGS, maker.counted(Facet.TAG, Tag::new));
+    for (Group group : state.preferences().ui().sidebar().groups()) {
+      List<SidebarItem> items =
+          switch (group) {
+            case VIEWS -> maker.views();
+            case FILES -> maker.files();
+            case NOTES -> maker.notes();
+            case CATEGORIES -> maker.counted(Facet.CATEGORY, Category::new);
+            case TAGS -> maker.counted(Facet.TAG, Tag::new);
+            case PINNED, RECENT -> List.of();
+          };
+      add(sections, Section.of(group), items, messages);
+    }
     return new SidebarModel(sections);
   }
 
@@ -128,8 +136,9 @@ public record SidebarModel(List<SidebarItem> sections) {
    */
   public SidebarModel with(KeptPlaces places, SessionState state, Messages messages) {
     List<SidebarItem> all = new ArrayList<>();
-    for (Section section : Section.values()) {
-      switch (section) {
+    for (Group group : state.preferences().ui().sidebar().groups()) {
+      Section section = Section.of(group);
+      switch (group) {
         case PINNED ->
             add(all, section, items(places.pinned(), SidebarItem.Pinned::new, state), messages);
         case RECENT ->
@@ -193,10 +202,6 @@ public record SidebarModel(List<SidebarItem> sections) {
 
   private record Maker(
       SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
-    private void add(List<SidebarItem> sections, Section section, List<SidebarItem> items) {
-      SidebarModel.add(sections, section, items, messages);
-    }
-
     private List<SidebarItem> views() {
       Preferences preferences = state.preferences();
       return Views.of(preferences).stream()

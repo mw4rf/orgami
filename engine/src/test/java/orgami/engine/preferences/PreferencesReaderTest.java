@@ -268,7 +268,12 @@ class PreferencesReaderTest {
                 false,
                 false,
                 Optional.of("Cmd-Shift-N"),
-                new SidebarPreferences(SidebarPreferences.NotesLayout.FLAT)),
+                new SidebarPreferences(
+                    List.of(
+                        SidebarPreferences.Group.NOTES,
+                        SidebarPreferences.Group.VIEWS,
+                        SidebarPreferences.Group.RECENT),
+                    SidebarPreferences.NotesLayout.FLAT)),
             new EditorPreferences(EditorPreferences.Keymap.VIM),
             new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));

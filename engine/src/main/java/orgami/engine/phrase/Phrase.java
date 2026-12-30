@@ -129,6 +129,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     NO_SEQUENCE_HAS_KEYWORD("no sequence has this keyword"),
     KEYWORD_TWICE("the keyword {0} is declared twice"),
     PROPERTY_TWICE("the property {0} is declared twice"),
+    GROUP_TWICE("the group {0} is named twice"),
     SELECTION_KEY_TAKEN("already the selection key of {0}"),
     PRIORITIES_MIXED("highest, lowest and default must be all letters or all numbers"),
     PRIORITY_NOT_BEFORE("{0} does not come before the lowest, {1}"),

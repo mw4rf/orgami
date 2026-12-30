@@ -16,6 +16,7 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 import orgami.app.work.Background;
 import orgami.engine.notes.Notes;
+import orgami.engine.preferences.SidebarPreferences;
 import orgami.store.PathPatterns;
 
 /**
@@ -40,7 +41,14 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
    */
   public static FilesOnDisk look(SessionState state, boolean times) {
     Background.requireBackground();
-    return new FilesOnDisk(noteFolders(state), times ? changed(state) : Map.of());
+    return new FilesOnDisk(
+        showsTree(state.preferences().ui().sidebar()) ? noteFolders(state) : Set.of(),
+        times ? changed(state) : Map.of());
+  }
+
+  private static boolean showsTree(SidebarPreferences sidebar) {
+    return sidebar.notes() == SidebarPreferences.NotesLayout.TREE
+        && sidebar.groups().contains(SidebarPreferences.Group.NOTES);
   }
 
   private static Map<Path, Instant> changed(SessionState state) {

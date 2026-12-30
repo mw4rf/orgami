@@ -77,6 +77,9 @@ notes.weekly.file_name = "{ww}.org" | 1:26: notes.weekly.file_name: expected a t
 notes.daily.entry = "{text}"        | 1:21: notes.daily.entry: expected a text whose only words in braces are {text}, {yyyy}, {MM}, {dd}, {HH}, {mm}, {now} ({{ and }} are braces), with a star at its start and {text} in it, found the text "{text}"
 refile.targets = [{ scope = "x", max_level = 1 }] | 1:29: refile.targets[0].scope: expected "workspace", found the text "x"
 emacs.lock_files = "x"              | 1:20: emacs.lock_files: expected "warn", "refuse" or "ignore", found the text "x"
+ui.sidebar.notes = "x"              | 1:20: ui.sidebar.notes: expected "tree" or "flat", found the text "x"
+ui.sidebar.groups = ["tags", "Tags"] | 1:30: ui.sidebar.groups[1]: expected "views", "pinned", "recent", "files", "notes", "categories" or "tags", found the text "Tags"
+ui.sidebar.groups = ["tags", "views", "tags"] | 1:39: ui.sidebar.groups[2]: the group "tags" is named twice
 ui.language = "x"                   | 1:15: ui.language: expected "system", "fr" or "en", found the text "x"
 ui.density = "x"                    | 1:14: ui.density: expected "comfortable" or "compact", found the text "x"
 editor.keymap = "x"                 | 1:17: editor.keymap: expected "macos", "emacs" or "vim", found the text "x"

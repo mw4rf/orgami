@@ -230,6 +230,7 @@ notifications = false
 global_capture_shortcut = "Cmd-Shift-N"
 
 [ui.sidebar]
+groups = ["notes", "views", "recent"]
 notes = "flat"
 
 [editor]

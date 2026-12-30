@@ -126,7 +126,7 @@ final class SidebarActions {
     SessionState seen = state;
     SidebarOrders wanted = orders.get();
     looking.submit(
-        () -> FilesOnDisk.look(seen, wanted.needTimes()),
+        () -> FilesOnDisk.look(seen, wanted.needTimes(seen.preferences().ui().sidebar().groups())),
         found -> {
           if (made != null && !found.equals(made.disk())) {
             count();
@@ -140,7 +140,9 @@ final class SidebarActions {
     SidebarOrders wanted = orders.get();
     counting.submit(
         () -> {
-          FilesOnDisk found = FilesOnDisk.look(counted, wanted.needTimes());
+          FilesOnDisk found =
+              FilesOnDisk.look(
+                  counted, wanted.needTimes(counted.preferences().ui().sidebar().groups()));
           return new Made(counted, found, SidebarModel.of(counted, found, wanted, messages));
         },
         value -> {

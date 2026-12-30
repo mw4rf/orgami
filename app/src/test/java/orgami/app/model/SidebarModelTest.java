@@ -36,6 +36,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
+import orgami.engine.preferences.SidebarPreferences.Group;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.view.ViewEvaluator;
@@ -306,5 +307,53 @@ class SidebarModelTest {
     } finally {
       Files.setPosixFilePermissions(locked, before);
     }
+  }
+
+  // --- The groups ------------------------------------------------------------
+
+  private List<SidebarItem.Key> groups(String settings) {
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+    SessionState state = state();
+    KeptPlaces.Place place =
+        new KeptPlaces.Place(files.root().resolve("notes/a.org"), KeptPlaces.Opening.EDITOR);
+    return of(state, messages)
+        .with(KeptPlaces.NONE.pin(place).opened(place), state, messages)
+        .sections()
+        .stream()
+        .map(SidebarItem::key)
+        .toList();
+  }
+
+  @Test
+  void theGroupsAreThoseOfThePreferencesInTheirOrder() {
+    files.write("notes/a.org", "* One :garden:\n");
+    assertEquals(
+        List.of(
+            Section.VIEWS,
+            Section.PINNED,
+            Section.RECENT,
+            Section.FILES,
+            Section.NOTES,
+            Section.CATEGORIES,
+            Section.TAGS),
+        groups(""));
+    assertEquals(
+        List.of(Section.TAGS, Section.RECENT, Section.NOTES),
+        groups("[ui.sidebar]\ngroups = [\"tags\", \"recent\", \"notes\"]\n"));
+    assertEquals(List.of(), groups("[ui.sidebar]\ngroups = []\n"));
+  }
+
+  /** Nothing is looked for on the disk for a group that is not shown. */
+  @Test
+  void aGroupThatIsLeftOutCostsNothing() {
+    files.write("notes/a.org", "One.\n");
+    groups("");
+    assertFalse(FilesOnDisk.look(state(), false).noteFolders().isEmpty());
+    groups("[ui.sidebar]\ngroups = [\"files\"]\n");
+    assertTrue(FilesOnDisk.look(state(), false).noteFolders().isEmpty());
+    SidebarOrders byTime = SidebarOrders.DEFAULT.withNotes(SidebarOrder.CHANGED);
+    assertTrue(byTime.needTimes(List.of(Group.NOTES)));
+    assertFalse(byTime.needTimes(List.of(Group.FILES)));
   }
 }

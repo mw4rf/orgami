@@ -61,6 +61,9 @@ record Field(
   /** A list of some of a few words. */
   record Checks(String set, List<String> words) implements Kind {}
 
+  /** The same, in an order that counts. */
+  record Order(String set, List<String> words) implements Kind {}
+
   /**
    * One of a few values.
    *

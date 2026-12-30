@@ -725,7 +725,17 @@ final class PreferencesDecoder {
   }
 
   private static SidebarPreferences sidebar(TableReader in) {
+    Set<String> seen = new HashSet<>();
+    in.errorItems(
+        "groups",
+        word ->
+            seen.add(word)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.GROUP_TWICE, Phrase.quoted(word))));
     return new SidebarPreferences(
+        in.has("groups")
+            ? in.words("groups", SidebarPreferences.Group.values())
+            : SidebarPreferences.DEFAULTS.groups(),
         in.word(
             "notes", SidebarPreferences.DEFAULTS.notes(), SidebarPreferences.NotesLayout.values()));
   }

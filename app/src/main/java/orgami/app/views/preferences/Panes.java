@@ -702,6 +702,12 @@ enum Panes {
             place.hasShortcut()
                 ? shortcut.withHint()
                 : shortcut.withHint("hint-none").asUnavailable(),
+            Field.of(
+                    "ui.sidebar.groups",
+                    new Field.Order(
+                        "sidebar-groups", Field.words(SidebarPreferences.Group.values())),
+                    Field.words(SidebarPreferences.Group.values()))
+                .withHint(),
             Field.choice(
                 "ui.sidebar.notes",
                 "notes-layout",

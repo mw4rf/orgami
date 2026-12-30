@@ -137,13 +137,16 @@ final class Form implements Section {
         switch (field.kind()) {
           case Field.Flag _ -> ChecksEditor.flag(label(field));
           case Field.Checks checks -> ChecksEditor.list(checks, messages);
+          case Field.Order order -> new OrderEditor(order, messages);
           case Field.Choice choice -> new ChoiceEditor(choice, messages);
           case Field.Lines(boolean folders) when folders ->
               new FoldersEditor(messages, context.chooser());
           case Field.Target _ -> new TargetEditor(messages);
           default -> TextEditor.of(field.kind(), messages);
         };
-    if (!(field.kind() instanceof Field.Flag || field.kind() instanceof Field.Checks)) {
+    if (!(field.kind() instanceof Field.Flag
+        || field.kind() instanceof Field.Checks
+        || field.kind() instanceof Field.Order)) {
       editor.control().setAccessibleText(label(field));
     }
     return editor;

@@ -369,6 +369,22 @@ class PreferencesWindowTest {
           settle();
         }
       }
+      case OrderEditor order -> {
+        List<String> wanted = ((List<?>) value).stream().map(Object::toString).toList();
+        for (String word : HeadlessFx.call(order::words)) {
+          if (HeadlessFx.call(() -> order.box(word).isSelected()) != wanted.contains(word)) {
+            HeadlessFx.run(order.box(word)::fire);
+            settle();
+          }
+        }
+        for (int at = 0; at < wanted.size(); at++) {
+          String word = wanted.get(at);
+          while (HeadlessFx.call(() -> order.words().indexOf(word)) > at) {
+            HeadlessFx.run(order.upButton(word)::fire);
+            settle();
+          }
+        }
+      }
       case TargetEditor target -> {
         Map<?, ?> table = (Map<?, ?>) value;
         Object kind =
@@ -872,6 +888,33 @@ class PreferencesWindowTest {
     assertEquals(
         Optional.of("time"),
         HeadlessFx.call(() -> ((ChoiceEditor) editorNow("log.done")).chosen()));
+  }
+
+  /** The words that are not in the list can be put in their place before they are checked. */
+  @Test
+  void theGroupsOfTheSidebarAreMovedWithTheKeys() {
+    files.preferences("[ui.sidebar]\ngroups = [\"tags\", \"views\"]\n");
+    show();
+    pane(Panes.INTERFACE);
+    OrderEditor order = HeadlessFx.call(() -> (OrderEditor) editorNow("ui.sidebar.groups"));
+    assertEquals(
+        List.of("tags", "views", "pinned", "recent", "files", "notes", "categories"),
+        HeadlessFx.call(order::words));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(() -> order.upButton("pinned").requestFocus());
+    HeadlessFx.type(KeyCode.SPACE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(1, HeadlessFx.call(() -> order.words().indexOf("pinned")));
+    assertTrue(HeadlessFx.call(() -> order.upButton("pinned").isFocused()));
+    HeadlessFx.type(KeyCode.SPACE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals("pinned", HeadlessFx.call(() -> order.words().getFirst()));
+    assertTrue(HeadlessFx.call(() -> order.downButton("pinned").isFocused()));
+    assertTrue(text().contains("[\"tags\", \"views\"]"), "nothing to write yet");
+    HeadlessFx.run(order.box("pinned")::fire);
+    settle();
+    assertTrue(text().contains("[\"pinned\", \"tags\", \"views\"]"));
+    Snapshots.save("preferences-sidebar-groups", scene);
   }
 
   private FieldEditor editorNow(String path) {
