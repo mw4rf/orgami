@@ -213,12 +213,14 @@ class PaletteNamesTest {
 
   @Test
   void whatIsArchivedIsLeftOutAsFromTheSearch() {
-    files.write("old.org_archive", "* Plum archived in a file\n");
+    Path archive = files.write("plum.org_archive", "* Plum archived in a file\n");
     files.write("plum-old.org", "#+FILETAGS: :ARCHIVE:\n* Plum in an archived file\n");
     files.write("aside/plum-note.org", "* Plum aside\n");
     open(
         "* Plum\n* Plum stored :ARCHIVE:\n** Plum below\n* COMMENT Plum commented\n",
         "[[workspace.area]]\nname = \"Aside\"\npaths = [\"aside/**\"]\nagenda = false\n");
+    // The workspace knows the archive file: it is left out, not missing.
+    assertTrue(at.session.stateProperty().get().content().isArchive(archive));
     look("plum");
     assertEquals(List.of("Plum"), names(Kind.ENTRY));
     // A file that is in no list can be gone to all the same.
