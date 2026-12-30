@@ -2,9 +2,11 @@ package orgami.app.model;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import orgami.app.session.WorkspaceContent;
@@ -81,10 +83,7 @@ public final class WorkspaceNames {
     if (match.length() == 0) {
       return new Found(Matches.NONE, Matches.NONE);
     }
-    if (now != content) {
-      files = files(now);
-      content = now;
-    }
+    follow(now);
     Best<Named> bestFiles = new Best<>();
     for (KnownFile file : files) {
       int rank = NameMatch.NONE;
@@ -97,6 +96,37 @@ public final class WorkspaceNames {
     return new Found(
         new Matches(bestFiles.first(), bestFiles.more(), bestFiles.isClose()),
         match.length() < LETTERS ? Matches.NONE : entries(match));
+  }
+
+  /**
+   * Returns the names of some places, in their order, without those that are not in the workspace
+   * or are archived. Not on the JavaFX Application Thread.
+   */
+  public synchronized Found of(List<Path> paths, List<EntryInfo> places, WorkspaceContent now) {
+    Background.requireBackground();
+    follow(now);
+    Map<Path, Named> named = new HashMap<>();
+    files.forEach(file -> named.put(file.file().file(), file.file()));
+    return new Found(
+        new Matches(paths.stream().map(named::get).filter(Objects::nonNull).toList(), 0, false),
+        new Matches(
+            places.stream()
+                .filter(entry -> !entry.hidden() && named.containsKey(entry.file().path()))
+                .map(WorkspaceNames::named)
+                .toList(),
+            0,
+            false));
+  }
+
+  private void follow(WorkspaceContent now) {
+    if (now != content) {
+      files = files(now);
+      content = now;
+    }
+  }
+
+  private static Named named(EntryInfo entry) {
+    return new Named(LinkWriter.description(entry), entry.file().path(), Optional.of(entry));
   }
 
   private Matches entries(NameMatch match) {
@@ -116,12 +146,7 @@ public final class WorkspaceNames {
     // Those of files that have changed or are gone are not kept.
     entries = kept;
     return new Matches(
-        best.first().stream()
-            .map(entry ->
-                new Named(LinkWriter.description(entry), entry.file().path(), Optional.of(entry)))
-            .toList(),
-        best.more(),
-        best.isClose());
+        best.first().stream().map(WorkspaceNames::named).toList(), best.more(), best.isClose());
   }
 
   private List<Known> known(FileOutline file) {

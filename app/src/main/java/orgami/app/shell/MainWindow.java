@@ -68,7 +68,7 @@ public final class MainWindow {
   private Supplier<List<PaletteItem>> views = List::of;
 
   /** There are no files before there is a workspace. */
-  private CommandPalette.Names names =
+  private static final CommandPalette.Names NO_NAMES =
       new CommandPalette.Names() {
         @Override
         public void find(String typed, Consumer<CommandPalette.Lines> found) {
@@ -78,6 +78,9 @@ public final class MainWindow {
         @Override
         public void cancel() {}
       };
+
+  private CommandPalette.Names names = NO_NAMES;
+  private CommandPalette.Names onlyNames = NO_NAMES;
 
   private final ObjectProperty<Set<String>> sidebarGroups =
       new SimpleObjectProperty<>(this, "sidebarGroups");
@@ -394,6 +397,11 @@ public final class MainWindow {
         () -> palette.openByKey(views.get()),
         noSheet.and(viewsReady),
         messages.text("palette.reason.no-folder"));
+    commands.on(
+        CommandId.GO_TO_NAME,
+        () -> palette.toggleNames(onlyNames),
+        noSheet.and(viewsReady),
+        messages.text("palette.reason.no-folder"));
     commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()), noSheet, sheetFirst);
     commands.on(CommandId.ABOUT, this::showAbout, noSheet, sheetFirst);
   }
@@ -426,12 +434,17 @@ public final class MainWindow {
   /**
    * Sets the views that the palette offers, with their keys, and what finds files and entries.
    *
+   * @param onlyNames finds them for the palette that has nothing else
    * @param ready whether there are any
    */
   void setPlaces(
-      Supplier<List<PaletteItem>> views, CommandPalette.Names names, ObservableBooleanValue ready) {
+      Supplier<List<PaletteItem>> views,
+      CommandPalette.Names names,
+      CommandPalette.Names onlyNames,
+      ObservableBooleanValue ready) {
     this.views = views;
     this.names = names;
+    this.onlyNames = onlyNames;
     viewsReady.bind(ready);
   }
 

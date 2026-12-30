@@ -91,6 +91,7 @@ public enum CommandId {
   SHOW_LIST("Cmd-5"),
   SHOW_DAY_NOTE("Cmd-6"),
   SHOW_LAST_LIST(""),
+  GO_TO_NAME("Cmd-P"),
   GO_TO_VIEW("Cmd-Shift-G"),
   TOGGLE_CLOSED_ENTRIES(""),
   TOGGLE_ENTRIES_COLUMN(""),

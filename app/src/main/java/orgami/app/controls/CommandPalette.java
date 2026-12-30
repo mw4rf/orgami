@@ -40,7 +40,8 @@ import orgami.app.i18n.Messages;
  * available; Escape closes.
  *
  * <p>It also serves to go to a view by its key ({@link #openByKey}), as the agenda dispatcher of
- * Org does: what is typed is a key then, and runs what it chooses.
+ * Org does: what is typed is a key then, and runs what it chooses. And it goes to a file or an
+ * entry by its name ({@link #toggleNames}), without the actions and the views.
  */
 public final class CommandPalette extends StackPane {
   private static final PseudoClass UNAVAILABLE = PseudoClass.getPseudoClass("unavailable");
@@ -57,11 +58,29 @@ public final class CommandPalette extends StackPane {
 
   /** Finds the files and the entries, in the background. */
   public interface Names {
-    /** Only the answer to the last question comes. */
+    /**
+     * Only the answer to the last question comes.
+     *
+     * @param typed if it is blank, the places opened last are found
+     */
     void find(String typed, Consumer<Lines> found);
 
     /** The answer is not wanted any more. */
     void cancel();
+  }
+
+  private enum Mode {
+    ALL(""),
+    /** Keys of views are typed, not names. */
+    KEYS("views."),
+    /** Files and entries only. */
+    NAMES("names.");
+
+    private final String key;
+
+    Mode(String key) {
+      this.key = key;
+    }
   }
 
   private final StackPane overlay;
@@ -73,7 +92,10 @@ public final class CommandPalette extends StackPane {
 
   private List<PaletteItem> items = List.of();
 
-  private final Names names;
+  /** Where the files and entries come from when it opens on everything. */
+  private final Names ofAll;
+
+  private Names names;
 
   /** The lines at the start of the list that are of actions and views. */
   private int own;
@@ -90,8 +112,7 @@ public final class CommandPalette extends StackPane {
   /** Whether Enter was pressed before there was anything to run. */
   private boolean takes;
 
-  /** Whether keys are typed, not names. */
-  private boolean byKey;
+  private Mode mode = Mode.ALL;
 
   private Node before;
 
@@ -104,6 +125,7 @@ public final class CommandPalette extends StackPane {
    */
   public CommandPalette(Messages messages, StackPane overlay, Names names) {
     this.overlay = overlay;
+    this.ofAll = names;
     this.names = names;
     this.messages = messages;
     getStyleClass().add("palette");
@@ -156,7 +178,22 @@ public final class CommandPalette extends StackPane {
     if (isOpen()) {
       close();
     } else {
-      open(actions, false);
+      open(actions, Mode.ALL, ofAll);
+    }
+  }
+
+  /**
+   * Opens the palette on the files and the entries alone, or closes it.
+   *
+   * @param source finds them
+   */
+  public void toggleNames(Names source) {
+    boolean shown = isOpen() && mode == Mode.NAMES;
+    if (isOpen()) {
+      close();
+    }
+    if (!shown) {
+      open(List.of(), Mode.NAMES, source);
     }
   }
 
@@ -168,12 +205,13 @@ public final class CommandPalette extends StackPane {
     if (isOpen()) {
       close();
     }
-    open(actions, true);
+    open(actions, Mode.KEYS, ofAll);
   }
 
-  private void open(List<PaletteItem> actions, boolean keys) {
-    byKey = keys;
-    String kind = keys ? "palette.views." : "palette.";
+  private void open(List<PaletteItem> actions, Mode wanted, Names source) {
+    mode = wanted;
+    names = source;
+    String kind = "palette." + mode.key;
     field.setPromptText(messages.text(kind + "prompt"));
     field.setAccessibleText(messages.text(kind + "name"));
     list.setAccessibleText(messages.text(kind + "name"));
@@ -226,14 +264,15 @@ public final class CommandPalette extends StackPane {
     takes = false;
     moved = false;
     List<PaletteItem> found =
-        byKey ? PaletteItem.withKey(typed, items) : PaletteItem.matching(typed, items);
-    if (byKey && isOpen() && found.size() == 1 && found.getFirst().isKey(typed)) {
+        mode == Mode.KEYS ? PaletteItem.withKey(typed, items) : PaletteItem.matching(typed, items);
+    if (mode == Mode.KEYS && isOpen() && found.size() == 1 && found.getFirst().isKey(typed)) {
       run(found.getFirst());
       return;
     }
-    boolean more = !byKey && isOpen() && !typed.isBlank();
+    boolean more = mode != Mode.KEYS && isOpen();
     List<PaletteItem> lines = new ArrayList<>(found);
-    if (more) {
+    // The places opened last are no answer to a name.
+    if (more && !typed.isBlank()) {
       lines.addAll(list.getItems().subList(own, list.getItems().size()));
     }
     own = found.size();
@@ -261,12 +300,13 @@ public final class CommandPalette extends StackPane {
     searching = false;
     showNone();
     int chosen = list.getSelectionModel().getSelectedIndex();
+    boolean latest = field.getText().isBlank();
     list.getItems().remove(own, list.getItems().size());
     list.getItems().addAll(lines.items());
-    if (moved && chosen < own) {
+    if ((moved || latest) && chosen < own) {
       select(chosen);
     } else {
-      boolean ofNames = moved || close < 0 && lines.close() >= 0;
+      boolean ofNames = moved || latest || close < 0 && lines.close() >= 0;
       select(ofNames ? own + Math.max(lines.close(), 0) : Math.max(close, 0));
       moved = false;
     }
@@ -277,7 +317,12 @@ public final class CommandPalette extends StackPane {
   }
 
   private void showNone() {
-    String key = byKey ? "palette.views.none" : searching ? "palette.searching" : "palette.none";
+    String key =
+        mode == Mode.KEYS
+            ? "palette.views.none"
+            : searching
+                ? "palette.searching"
+                : field.getText().isBlank() ? "palette.names.none" : "palette.none";
     none.setText(messages.text(key));
   }
 
@@ -321,7 +366,8 @@ public final class CommandPalette extends StackPane {
 
   /** Runs what is chosen, once it is known if the user has not chosen it. */
   private void take() {
-    if (searching && !moved && close < 0) {
+    boolean chosen = field.getText().isBlank() && own > 0;
+    if (searching && !moved && !chosen && close < 0) {
       takes = true;
     } else {
       run(list.getSelectionModel().getSelectedItem());

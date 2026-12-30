@@ -40,6 +40,11 @@ Enter takes the line that is chosen: the first one that matches well, whatever i
 an outline. An entry is selected in the outline of its file. If it was moved meanwhile, orgami goes where it is
 now; if it is gone, orgami says so.
 
+**View > Go to…**, or `Cmd-P`, finds the files, the notes and the entries alone. Enter opens a file in the
+[note editor](#the-note-editor), and selects an entry in the outline of its file. While nothing is typed,
+both palettes offer what you opened last: first the files, then the entries opened since orgami was
+started. `Cmd-K` has them after the commands and the views.
+
 At most 20 files and 20 entries are listed, with the number of the others: type more letters to find those. As
 in the search, archived entries, commented ones and archive files are left out, and so are the entries of
 the areas with `agenda = false`. The files of these areas are found.

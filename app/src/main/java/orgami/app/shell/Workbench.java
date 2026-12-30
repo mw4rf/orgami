@@ -49,6 +49,7 @@ import orgami.app.model.Findings;
 import orgami.app.model.FirstLook;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.RecentEntries;
 import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
@@ -197,6 +198,7 @@ public final class Workbench {
   private final Background.Slot pageSlot;
   private final Background.Slot looking;
   private final PaletteNames paletteNames;
+  private final RecentEntries recentEntries = new RecentEntries();
   private final BooleanProperty ready = new SimpleBooleanProperty();
   private final BooleanProperty listed = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
@@ -474,8 +476,12 @@ public final class Workbench {
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
     this.paletteNames =
-        new PaletteNames(background, messages, session.stateProperty()::get, this::goToName);
-    window.setPlaces(this::viewItems, paletteNames, ready);
+        paletteNames(background, session, new WorkspaceNames(), file -> goAndFocus(new File(file)));
+    window.setPlaces(
+        this::viewItems,
+        paletteNames,
+        paletteNames(background, session, paletteNames.names(), this::openWhole),
+        ready);
     commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
     implementCalendar(commands);
@@ -900,6 +906,7 @@ public final class Workbench {
 
   /** Shows the file of an entry, with the entry selected. */
   void goTo(EntryInfo entry) {
+    recentEntries.opened(entry);
     go(new File(entry.file().path()));
     outline.goTo(entry.entry().span().start());
     focusContent();
@@ -908,20 +915,39 @@ public final class Workbench {
   /**
    * Goes to a file or an entry that the palette has found. What is typed is saved first, and the
    * file may have changed since.
+   *
+   * @param openFile what is done with a file
    */
-  private void goToName(WorkspaceNames.Named wanted) {
+  private void goToName(WorkspaceNames.Named wanted, Consumer<Path> openFile) {
     leaveNote(() -> {
       if (wanted.entry().isPresent()) {
         EntryInfo entry = wanted.entry().get();
         CaptureForm.follow(new SelectedEntry(entry), state.content())
             .ifPresentOrElse(now -> goTo(now.info()), () -> look(entry));
       } else if (state.content().files().containsKey(wanted.file())) {
-        goAndFocus(new File(wanted.file()));
+        openFile.accept(wanted.file());
       } else {
         showPage();
         refuse(messages.text("palette.gone.file"));
       }
     });
+  }
+
+  /**
+   * Makes what finds the files and the entries for the palette.
+   *
+   * @param openFile what Enter does with a file
+   */
+  private PaletteNames paletteNames(
+      Background background, Session session, WorkspaceNames names, Consumer<Path> openFile) {
+    return new PaletteNames(
+        background,
+        messages,
+        session.stateProperty()::get,
+        () -> window.placesProperty().get().recent().stream().map(KeptPlaces.Place::file).toList(),
+        recentEntries,
+        names,
+        wanted -> goToName(wanted, openFile));
   }
 
   /** An entry whose text has changed too is looked for by its place, as the lists do. */
@@ -1154,7 +1180,11 @@ public final class Workbench {
     actions.whenSettled(
         wanted,
         entry ->
-            CaptureForm.follow(entry, state.content()).map(Passage::subtree).ifPresent(this::edit));
+            CaptureForm.follow(entry, state.content())
+                .ifPresent(now -> {
+                  recentEntries.opened(now.info());
+                  edit(Passage.subtree(now));
+                }));
   }
 
   /**
