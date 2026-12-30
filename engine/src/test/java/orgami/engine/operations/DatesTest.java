@@ -258,6 +258,7 @@ class DatesTest {
             known.capture(),
             known.refile(),
             known.archive(),
+            known.attach(),
             known.notes(),
             known.reminders(),
             known.git(),

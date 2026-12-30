@@ -815,6 +815,13 @@ enum Panes {
                 "editor.keymap",
                 "keymap",
                 EditorPreferences.Keymap.values(),
-                NONE.editor().keymap())));
+                NONE.editor().keymap()),
+            Field.choice(
+                    "editor.inline_images",
+                    "images",
+                    EditorPreferences.InlineImages.values(),
+                    NONE.editor().inlineImages())
+                .withHint(),
+            Field.text("attach.directory", NONE.attach().directory()).withHint()));
   }
 }

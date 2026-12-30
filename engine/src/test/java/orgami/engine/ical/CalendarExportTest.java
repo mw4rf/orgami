@@ -104,6 +104,7 @@ class CalendarExportTest {
         p.capture(),
         p.refile(),
         p.archive(),
+        p.attach(),
         p.notes(),
         p.reminders(),
         p.git(),

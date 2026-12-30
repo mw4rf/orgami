@@ -135,6 +135,11 @@ public final class SettingsSummary {
             STANDARD.archive(),
             given("location", given.archive().location(), STANDARD.archive().location())),
         section(
+            "attach",
+            given.attach(),
+            STANDARD.attach(),
+            given("directory", given.attach().directory(), STANDARD.attach().directory())),
+        section(
             "notes",
             given.notes(),
             STANDARD.notes(),
@@ -195,7 +200,11 @@ public final class SettingsSummary {
                 given.ui().globalCaptureShortcut(),
                 STANDARD.ui().globalCaptureShortcut())),
         section(
-            "editor", given.editor(), STANDARD.editor(), code("keymap", given.editor().keymap())),
+            "editor",
+            given.editor(),
+            STANDARD.editor(),
+            code("keymap", given.editor().keymap()),
+            code("inline_images", given.editor().inlineImages())),
         section(
             "diagnostics",
             given.diagnostics(),

@@ -27,6 +27,9 @@ final class StartupOptions {
   private boolean persistentTags = true;
   private boolean oddLevels;
 
+  /** Org has two names for it; its default is to show none. */
+  private boolean imagesShown;
+
   StartupOptions(Preferences preferences) {
     LogPreferences log = preferences.log();
     folded = preferences.startup().folded();
@@ -61,6 +64,8 @@ final class StartupOptions {
         case "nologrepeat" -> repeat = LogMode.NONE;
         case "logstatesreversed" -> statesOrderReversed = true;
         case "nologstatesreversed" -> statesOrderReversed = false;
+        case "inlineimages", "linkpreviews" -> imagesShown = true;
+        case "noinlineimages", "nolinkpreviews" -> imagesShown = false;
         case "noptag" -> persistentTags = false;
         case "odd" -> oddLevels = true;
         case "oddeven" -> oddLevels = false;
@@ -77,6 +82,11 @@ final class StartupOptions {
 
   Folding folded() {
     return folded;
+  }
+
+  /** Returns whether the images that the text links to are shown when it is opened. */
+  boolean imagesShown() {
+    return imagesShown;
   }
 
   LogPreferences log() {

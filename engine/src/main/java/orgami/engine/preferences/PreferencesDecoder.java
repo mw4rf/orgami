@@ -78,6 +78,7 @@ final class PreferencesDecoder {
             capture(section(root, "capture"), todo),
             refile(section(root, "refile")),
             archive(section(root, "archive")),
+            attach(section(root, "attach")),
             notes(section(root, "notes")),
             root.tables("reminder", List.of(), this::reminder),
             git(section(root, "git")),
@@ -791,6 +792,11 @@ final class PreferencesDecoder {
     return new LeadTime(Integer.parseInt(text.substring(0, digits)), unit);
   }
 
+  private static AttachPreferences attach(TableReader in) {
+    return new AttachPreferences(
+        in.text("directory", AttachPreferences.DEFAULTS.directory(), TextRule.NOT_BLANK));
+  }
+
   private static GitPreferences git(TableReader in) {
     GitPreferences defaults = GitPreferences.DEFAULTS;
     return new GitPreferences(
@@ -864,7 +870,9 @@ final class PreferencesDecoder {
   }
 
   private static EditorPreferences editor(TableReader in) {
+    EditorPreferences defaults = EditorPreferences.DEFAULTS;
     return new EditorPreferences(
-        in.word("keymap", EditorPreferences.DEFAULTS.keymap(), EditorPreferences.Keymap.values()));
+        in.word("keymap", defaults.keymap(), EditorPreferences.Keymap.values()),
+        in.word("inline_images", defaults.inlineImages(), EditorPreferences.InlineImages.values()));
   }
 }

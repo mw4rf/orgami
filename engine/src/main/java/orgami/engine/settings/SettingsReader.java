@@ -85,6 +85,7 @@ public final class SettingsReader {
         propertyDefaults(PropertyLine.all(document.source(), lines)),
         preferences.properties(),
         startup.folded(),
+        startup.imagesShown(),
         startup.log(),
         lines.values("ARCHIVE").stream().findFirst().orElse(preferences.archive().location()),
         linkAbbreviations(lines),

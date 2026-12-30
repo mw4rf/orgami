@@ -179,6 +179,9 @@ targets = [{ scope = "workspace", max_level = 3 }]    # org-refile-targets
 [archive]
 location = "%s_archive::"           # org-archive-location; #+ARCHIVE: wins per file
 
+[attach]
+directory = "data"                  # org-attach-id-dir; relative to the folder of the file
+
 [notes]
 roots = ["notes"]                   # relative to a workspace root
 new_note_template = ["#+title: {title}"]
@@ -235,6 +238,7 @@ notes = "tree"                      # "tree" | "flat"
 
 [editor]
 keymap = "macos"                    # "macos" | "emacs" | "vim"   (DEC-032)
+inline_images = "file"              # "file" (#+STARTUP: inlineimages) | "always" | "never"
 
 [diagnostics]
 not_keywords = []                   # words in capitals that are not task keywords, e.g. acronyms

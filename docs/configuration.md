@@ -315,6 +315,7 @@ come first.
 | `refile.targets[].scope` | `"workspace"`, required | Refile offers the headings of all the files |
 | `refile.targets[].max_level` | whole number, required | How deep these headings go. Without any target, Refile offers the top headings of the same file |
 | `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
+| `attach.directory` | folder, `"data"` | Where the files are that `attachment:` links name, for an entry with an ID and no `DIR` property. Relative to the folder of the file of the entry |
 | `notes.roots` | list of folders, `["notes"]` | The folders of notes, relative to a folder that is open. Empty: no notes |
 | `notes.new_note_template` | list of lines, `["#+title: {title}"]` | The first lines of a new note. `{title}`, `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`, `{now}` and `{id}` are replaced |
 | `notes.file_id` | true or false, `true` | A new note has an ID, unless its template gives one |
@@ -421,6 +422,7 @@ Without a rule there are none.
 | `ui.sidebar.groups` | list among `"views"`, `"pinned"`, `"recent"`, `"files"`, `"notes"`, `"categories"` and `"tags"`, each at most once; `["views", "pinned", "recent", "files", "notes", "categories", "tags"]` | The groups of the sidebar, in this order. One that is left out is not shown |
 | `ui.sidebar.notes` | `"tree"` or `"flat"`, `"tree"` | The notes of the sidebar in their folders, or all in one list |
 | `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
+| `editor.inline_images` | `"file"`, `"always"` or `"never"`, `"file"` | Whether the note editor shows the images that a text links to when it opens. `"file"`: as the line `#+STARTUP:` of the file says, with `inlineimages` or `noinlineimages`; hidden without one |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
 
@@ -467,6 +469,8 @@ and orgami write the same change in two different ways.
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
 | `org-archive-location` | `archive.location` |
+| `org-attach-id-dir` | `attach.directory` |
+| `org-startup-with-link-previews` (`org-startup-with-inline-images`) | `editor.inline_images`, for images only |
 
 ## The Org variables left at their default
 

@@ -89,6 +89,7 @@ class PreferencesReaderTest {
     assertEquals(defaults.agenda(), shown.agenda());
     assertEquals(defaults.capture().position(), shown.capture().position());
     assertEquals(defaults.archive(), shown.archive());
+    assertEquals(defaults.attach(), shown.attach());
     assertEquals(defaults.notes(), shown.notes());
     assertEquals(defaults.git(), shown.git());
     assertEquals(defaults.ical(), shown.ical());
@@ -219,6 +220,7 @@ class PreferencesReaderTest {
             new RefilePreferences(
                 List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2))),
             new ArchivePreferences("::* Old"),
+            new AttachPreferences("files"),
             new NotePreferences(
                 List.of("n"),
                 List.of(),
@@ -289,7 +291,8 @@ class PreferencesReaderTest {
                         SidebarPreferences.Group.VIEWS,
                         SidebarPreferences.Group.RECENT),
                     SidebarPreferences.NotesLayout.FLAT)),
-            new EditorPreferences(EditorPreferences.Keymap.VIM),
+            new EditorPreferences(
+                EditorPreferences.Keymap.VIM, EditorPreferences.InlineImages.ALWAYS),
             new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));
 

@@ -128,7 +128,8 @@ class DiagnosticActionsTest {
         "capture: changed position=FIRST_CHILD templates=1",
         "git: changed enabled=true repository=SET commit_message=SET",
         "emacs: default lock_files=WARN",
-        "editor: default keymap=MACOS");
+        "attach: default directory=DEFAULT",
+        "editor: default keymap=MACOS inline_images=FILE");
     long findings =
         text.lines()
             .filter(line -> line.startsWith("findings."))

@@ -23,6 +23,7 @@ import orgami.orgcore.text.Span;
  * @param propertyDefaults the values of {@code #+PROPERTY:} lines by name in upper case, {@code
  *     KEY+} lines appended. An entry sees one only if the property is inherited.
  * @param properties the properties that the preferences declare
+ * @param imagesShown whether the images that the text links to are shown when it is opened
  * @param log what is recorded, {@code #+STARTUP:} options included
  * @param archiveLocation as {@code org-archive-location}
  * @param linkAbbreviations what the abbreviations of {@code #+LINK:} lines stand for
@@ -40,6 +41,7 @@ public record Settings(
     Map<String, String> propertyDefaults,
     List<TypedProperty> properties,
     Folding folded,
+    boolean imagesShown,
     LogPreferences log,
     String archiveLocation,
     Map<String, String> linkAbbreviations,
@@ -96,6 +98,7 @@ public record Settings(
         && propertyDefaults.equals(other.propertyDefaults)
         && properties.equals(other.properties)
         && folded == other.folded
+        && imagesShown == other.imagesShown
         && log.equals(other.log)
         && archiveLocation.equals(other.archiveLocation)
         && linkAbbreviations.equals(other.linkAbbreviations);

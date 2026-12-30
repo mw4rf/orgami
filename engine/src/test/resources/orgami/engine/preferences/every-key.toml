@@ -180,6 +180,9 @@ targets = [{ scope = "workspace", max_level = 2 }]
 [archive]
 location = "::* Old"
 
+[attach]
+directory = "files"
+
 [notes]
 roots = ["n"]
 new_note_template = []
@@ -272,6 +275,7 @@ notes = "flat"
 
 [editor]
 keymap = "vim"
+inline_images = "always"
 
 [diagnostics]
 not_keywords = ["GARDEN", "ÉTÉ"]

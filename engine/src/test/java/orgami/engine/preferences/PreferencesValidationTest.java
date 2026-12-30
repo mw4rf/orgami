@@ -83,6 +83,7 @@ ui.sidebar.groups = ["tags", "views", "tags"] | 1:39: ui.sidebar.groups[2]: the 
 ui.language = "x"                   | 1:15: ui.language: expected "system", "fr" or "en", found the text "x"
 ui.density = "x"                    | 1:14: ui.density: expected "comfortable" or "compact", found the text "x"
 editor.keymap = "x"                 | 1:17: editor.keymap: expected "macos", "emacs" or "vim", found the text "x"
+editor.inline_images = "x"          | 1:24: editor.inline_images: expected "file", "always" or "never", found the text "x"
 """)
   void unknownWord(String text, String expected) {
     assertErrors(text, expected);
