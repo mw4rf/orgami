@@ -3,6 +3,7 @@ package orgami.store;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.store.Desk.APPLICATION;
 import static orgami.store.Desk.FILE;
@@ -15,8 +16,12 @@ import static orgami.store.Desk.await;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +31,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.store.ExportFile.Outcome;
 import orgami.store.ExportFile.Reason;
@@ -65,9 +71,13 @@ class WindowsLikeTest {
   }
 
   @Test
-  void everythingIsMissingOnWindowsAndNothingElsewhere() {
-    assertEquals(EnumSet.allOf(Guarantee.class), Guarantee.missing(ops));
-    assertEquals(Set.of(), Guarantee.missing(drive));
+  void whatIsMissingDependsOnTheSystemAndOnTheVolume() {
+    assertEquals(Set.of(), Guarantee.missing(drive, List.of(ORG)));
+    assertEquals(
+        Set.of(Guarantee.WRITE_SURVIVES_POWER_CUT, Guarantee.FILE_IDENTITY),
+        Guarantee.missing(ops, List.of(ORG)));
+    ops.hasAccessLists = false;
+    assertEquals(EnumSet.allOf(Guarantee.class), Guarantee.missing(ops, List.of(ORG)));
   }
 
   @Test
@@ -171,6 +181,102 @@ class WindowsLikeTest {
 
     assertEquals(new Refusal.ReadOnlyFile(new ReadOnlyReason.WriteProtected()), refusal);
     assertEquals(OLD, text(drive, FILE));
+  }
+
+  // Who may read and write a file.
+
+  private static final List<AclEntry> OWN =
+      List.of(
+          MemoryAccess.allow(MemoryAccess.USER, AclEntryPermission.values()),
+          MemoryAccess.allow(MemoryAccess.TEAM, AclEntryPermission.READ_DATA));
+
+  /** The temp file has the list before it has a byte. */
+  @Test
+  void theOwnAccessListAndTheOwnerOfAFileSurviveAWriteAndItsUndo() throws Exception {
+    WindowsLikeFileOps[] ops = {null};
+    int[] appended = {0};
+    ops[0] =
+        new WindowsLikeFileOps(
+            new FaultyFileOps(
+                drive,
+                call -> {
+                  if (call.kind() == Kind.APPEND && isTempFileOfOrg(call.path())) {
+                    assertEquals(OWN, ops[0].access(call.path()).getAcl());
+                    appended[0]++;
+                  }
+                  return FaultyFileOps.Action.PASS;
+                }));
+    ops[0].access(FILE).setAcl(OWN);
+    ops[0].access(FILE).setOwner(MemoryAccess.TEAM);
+    Desk desk = new Desk(ops[0], 1);
+
+    Written written = assertInstanceOf(Written.class, desk.write(addLine("added")));
+    assertEquals(NEW, text(drive, FILE));
+    assertEquals(OWN, ops[0].access(FILE).getAcl());
+    assertEquals(MemoryAccess.TEAM, ops[0].access(FILE).getOwner());
+
+    assertInstanceOf(Written.class, await(desk.coordinator.undo(written.undo())));
+    assertEquals(OLD, text(drive, FILE));
+    assertEquals(OWN, ops[0].access(FILE).getAcl());
+    assertEquals(MemoryAccess.TEAM, ops[0].access(FILE).getOwner());
+    assertEquals(2, appended[0]);
+  }
+
+  @Test
+  void aFileWithTheListOfItsFolderGoesOnFollowingIt() {
+    assertInstanceOf(Written.class, new Desk(ops, 1).write(addLine("added")));
+    assertEquals(WindowsLikeFileOps.HANDED_ON, ops.access(FILE).getAcl());
+    assertEquals(0, ops.access(FILE).changes);
+  }
+
+  @ParameterizedTest
+  @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "OBEYS")
+  void aFileWhoseAccessCannotBeKeptIsNotWritten(MemoryAccess.Habit habit) throws Exception {
+    MemoryAccess before = ops.access(FILE);
+    before.setAcl(OWN);
+    if (habit == MemoryAccess.Habit.REFUSES_OWNERS) {
+      before.setOwner(MemoryAccess.TEAM);
+    }
+    ops.habitOf = path -> isTempFileOfOrg(path) ? habit : MemoryAccess.Habit.OBEYS;
+
+    Refusal.WriteFailed failed =
+        assertInstanceOf(Refusal.WriteFailed.class, only(new Desk(ops, 1).write(addLine("added"))));
+
+    assertEquals(Refusal.Step.WRITE_TEMP, failed.step());
+    assertEquals(Optional.empty(), failed.leftover());
+    assertEquals(OLD, text(drive, FILE));
+    assertSame(before, ops.access(FILE));
+    assertEquals(OWN, before.getAcl());
+    assertNoTempFile();
+  }
+
+  @Test
+  void whatOrgamiKeepsIsForItsOwnerOnly() throws FileOpsException {
+    assertInstanceOf(Written.class, new Desk(ops, 1).write(addLine("added")));
+
+    Deque<Path> open = new ArrayDeque<>(drive.list(APPLICATION));
+    int files = 0;
+    while (!open.isEmpty()) {
+      Path path = open.pop();
+      List<AclEntry> list = ops.access(path).getAcl();
+      assertEquals(1, list.size(), path::toString);
+      assertEquals(MemoryAccess.USER, list.getFirst().principal());
+      boolean directory = drive.stat(path).type() == FileStat.Type.DIRECTORY;
+      assertEquals(directory, !list.getFirst().flags().isEmpty());
+      if (directory) {
+        open.addAll(drive.list(path));
+      } else {
+        files++;
+      }
+    }
+    assertTrue(files >= 3, "no lock, journal and backup");
+  }
+
+  @Test
+  void aVolumeWithoutAccessListsIsWrittenAllTheSame() throws FileOpsException {
+    ops.hasAccessLists = false;
+    assertInstanceOf(Written.class, new Desk(ops, 1).write(addLine("added")));
+    assertEquals(NEW, text(drive, FILE));
   }
 
   // The identity of a file.

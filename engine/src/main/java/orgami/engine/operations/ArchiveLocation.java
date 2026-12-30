@@ -6,6 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.settings.OrgFile;
 
 /**
@@ -77,7 +78,8 @@ record ArchiveLocation(Path file, Optional<String> heading, boolean dateTree) {
         : Optional.empty();
   }
 
-  private static Optional<Path> path(String name, Path source, Path home) {
+  private static Optional<Path> path(String written, Path source, Path home) {
+    String name = WrittenPath.read(written, source);
     if (name.isBlank()) {
       return Optional.of(source.normalize());
     }

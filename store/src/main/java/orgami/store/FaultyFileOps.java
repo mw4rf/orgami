@@ -213,6 +213,17 @@ final class FaultyFileOps implements FileOps {
   }
 
   @Override
+  public void createLike(Path file, Path model) throws FileOpsException {
+    run(Kind.CREATE, file, () -> delegate.createLike(file, model));
+  }
+
+  /** Not recorded: no step of a write asks for it. */
+  @Override
+  public boolean keepsAccess(Path directory) throws FileOpsException {
+    return delegate.keepsAccess(directory);
+  }
+
+  @Override
   public void createDirectory(Path directory) throws FileOpsException {
     run(Kind.CREATE_DIRECTORY, directory, () -> delegate.createDirectory(directory));
   }

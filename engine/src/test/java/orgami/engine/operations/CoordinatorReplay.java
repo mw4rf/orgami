@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.FeatureCases.FilesTranslation;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.preferences.Preferences;
@@ -81,7 +82,7 @@ final class CoordinatorReplay {
   /** The files, with the home directory that the oracle writes for its own. */
   private static Map<String, String> asEmacsSaw(Session session) {
     Map<String, String> texts = new TreeMap<>(OperationCase.texts(session.org));
-    texts.replaceAll((_, text) -> text.replace(session.home.toString(), Replay.HOME.toString()));
+    texts.replaceAll((_, text) -> text.replace(WrittenPath.of(session.home), Replay.ORACLE_HOME));
     return texts;
   }
 

@@ -15,14 +15,21 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryFlag;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.DosFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -31,9 +38,9 @@ import java.util.Set;
  * use a file-writing API (plan/SAFETY.md §10).
  *
  * <p>Where files have no POSIX permissions, which is Windows, {@link Guarantee} says what is
- * missing: a new file has the access list that its directory gives, a file has no identity, and the
- * names of a directory cannot be flushed. Everything else is the same, and nothing of this applies
- * where there are POSIX permissions: there, what fails is a failure.
+ * missing: a file has no identity, the names of a directory cannot be flushed, and a volume may
+ * have no access lists. Where it has them, they do what the permissions do elsewhere. Nothing of
+ * this applies where there are POSIX permissions: there, what fails is a failure.
  *
  * <p>Flushing goes through {@link FileChannel#force} and nothing else: on macOS it asks the drive
  * itself to flush ({@code F_FULLFSYNC}), which {@link java.io.FileDescriptor#sync} does not. Where
@@ -162,21 +169,137 @@ final class RealFileOps implements FileOps {
 
   @Override
   public void create(Path file) throws FileOpsException {
-    call("create", file, () -> Files.createFile(file, permissions(PRIVATE_FILE)));
+    if (posix) {
+      call("create", file, () -> Files.createFile(file, permissions(PRIVATE_FILE)));
+    } else {
+      createWithAccess("create", file, () -> Files.createFile(file), RealFileOps::makePrivate);
+    }
   }
 
   @Override
   public void createDirectory(Path directory) throws FileOpsException {
-    call(
-        "create directory",
-        directory,
-        () -> Files.createDirectory(directory, permissions(PRIVATE_DIRECTORY)));
+    if (posix) {
+      call(
+          "create directory",
+          directory,
+          () -> Files.createDirectory(directory, permissions(PRIVATE_DIRECTORY)));
+    } else {
+      createWithAccess(
+          "create directory",
+          directory,
+          () -> Files.createDirectory(directory),
+          RealFileOps::makePrivateDirectory);
+    }
   }
 
-  private FileAttribute<?>[] permissions(Set<PosixFilePermission> permissions) {
-    return posix
-        ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(permissions)}
-        : new FileAttribute<?>[0];
+  private static FileAttribute<?> permissions(Set<PosixFilePermission> permissions) {
+    return PosixFilePermissions.asFileAttribute(permissions);
+  }
+
+  @Override
+  public void createLike(Path file, Path model) throws FileOpsException {
+    if (posix) {
+      create(file);
+      return;
+    }
+    createWithAccess(
+        "create", file, () -> Files.createFile(file), made -> copyAccess(accessOf(model), made));
+  }
+
+  @Override
+  public boolean keepsAccess(Path directory) throws FileOpsException {
+    return posix || call("look at the volume of", directory, () -> hasAccessLists(directory));
+  }
+
+  private static boolean hasAccessLists(Path path) throws IOException {
+    return Files.getFileStore(path).supportsFileAttributeView(AclFileAttributeView.class);
+  }
+
+  // Access lists, where there are no POSIX permissions.
+
+  private interface AccessRule {
+    void apply(AclFileAttributeView made) throws IOException;
+  }
+
+  /** What was created without the access that it should have is removed: it is still empty. */
+  private static void createWithAccess(
+      String operation, Path path, Call<Path> creation, AccessRule rule) throws FileOpsException {
+    call(
+        operation,
+        path,
+        () -> {
+          boolean lists = hasAccessLists(path.toAbsolutePath().getParent());
+          creation.run();
+          if (lists) {
+            try {
+              rule.apply(accessOf(path));
+            } catch (IOException | RuntimeException e) {
+              try {
+                Files.deleteIfExists(path);
+              } catch (IOException again) {
+                e.addSuppressed(again);
+              }
+              throw e;
+            }
+          }
+          return path;
+        });
+  }
+
+  private static AclFileAttributeView accessOf(Path path) throws IOException {
+    AclFileAttributeView view = Files.getFileAttributeView(path, AclFileAttributeView.class);
+    if (view == null) {
+      throw new IOException("the access list cannot be read");
+    }
+    return view;
+  }
+
+  static void makePrivate(AclFileAttributeView file) throws IOException {
+    setAccess(file, List.of(everythingFor(file.getOwner()).build()));
+  }
+
+  /** What other programs create in it is as private. */
+  static void makePrivateDirectory(AclFileAttributeView directory) throws IOException {
+    setAccess(
+        directory,
+        List.of(
+            everythingFor(directory.getOwner())
+                .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT)
+                .build()));
+  }
+
+  private static AclEntry.Builder everythingFor(UserPrincipal owner) {
+    return AclEntry.newBuilder()
+        .setType(AclEntryType.ALLOW)
+        .setPrincipal(owner)
+        .setPermissions(EnumSet.allOf(AclEntryPermission.class));
+  }
+
+  /**
+   * Gives a file the access list and the owner of another one. If its directory has given it the
+   * same, nothing is set, and it goes on following its directory. The owner comes last: who gives a
+   * file away may no longer be allowed to change its list.
+   */
+  static void copyAccess(AclFileAttributeView model, AclFileAttributeView made) throws IOException {
+    List<AclEntry> list = model.getAcl();
+    if (!made.getAcl().equals(list)) {
+      setAccess(made, list);
+    }
+    UserPrincipal owner = model.getOwner();
+    if (!made.getOwner().equals(owner)) {
+      made.setOwner(owner);
+      if (!made.getOwner().equals(owner) || !made.getAcl().equals(list)) {
+        throw new IOException("the owner of the file could not be kept");
+      }
+    }
+  }
+
+  /** A system may add to a list what the directory hands on: it is read again. */
+  private static void setAccess(AclFileAttributeView view, List<AclEntry> list) throws IOException {
+    view.setAcl(list);
+    if (!view.getAcl().equals(list)) {
+      throw new IOException("the access list was not set as asked");
+    }
   }
 
   @Override

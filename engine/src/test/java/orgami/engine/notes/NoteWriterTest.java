@@ -24,8 +24,8 @@ import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences.SlugSeparator;
 
 class NoteWriterTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
-  private static final Path OTHER = Path.of("/home/anna/other");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
+  private static final Path OTHER = Path.of("/home/anna/other").toAbsolutePath();
   private static final Path FOLDER = ROOT.resolve("notes");
   private static final LocalDate DAY = LocalDate.of(2024, 2, 9);
   private static final String ID = "11111111-1111-4111-8111-000000000001";

@@ -14,19 +14,23 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.NotePreferences;
 
 class NotesTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
 
   private static List<Path> folders(String roots) {
     NotePreferences preferences = Files.preferences("notes.roots = " + roots).notes();
-    return Notes.folders(List.of(ROOT, Path.of("/b/../c")), preferences);
+    return Notes.folders(List.of(ROOT, Path.of("/b/../c").toAbsolutePath()), preferences);
   }
 
   @Test
   void theFoldersAreInTheWorkspace() {
     assertEquals(
-        List.of(ROOT.resolve("notes"), ROOT.resolve("a/b"), Path.of("/c/notes"), Path.of("/c/a/b")),
+        List.of(
+            ROOT.resolve("notes"),
+            ROOT.resolve("a/b"),
+            Path.of("/c/notes").toAbsolutePath(),
+            Path.of("/c/a/b").toAbsolutePath()),
         folders("[\"notes\", \"./a/x/../b/\", \"notes\"]"));
-    assertEquals(List.of(ROOT, Path.of("/c")), folders("[\".\"]"));
+    assertEquals(List.of(ROOT, Path.of("/c").toAbsolutePath()), folders("[\".\"]"));
     assertEquals(List.of(), folders("[\"../x\", \"/etc\", \"a/../..\", \"\\u0000\"]"));
   }
 

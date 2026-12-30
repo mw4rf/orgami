@@ -25,7 +25,7 @@ import orgami.engine.preferences.PreferencesResult;
 
 /** The recipes of docs/emacs.md, with files as org-roam and org-journal make them. */
 class EmacsDailyNotesTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
   private static final LocalDate DAY = LocalDate.of(2024, 2, 9);
   private static final LocalDateTime NOW = LocalDateTime.of(2024, 2, 9, 6, 50, 7);
   private static final String ID = "11111111-1111-4111-8111-000000000001";

@@ -14,7 +14,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.links.LinkCompletion.Candidate;
 
 class LinkCompletionTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
   private static final LinkCompletion ALL =
       LinkCompletion.of(
           WorkspaceIndex.of(

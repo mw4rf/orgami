@@ -22,7 +22,7 @@ import orgami.engine.links.Backlinks.Backlink;
 import orgami.engine.links.Resolution.Found;
 
 class BacklinksTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
   private static final String ONE =
       """
       :PROPERTIES:
@@ -386,7 +386,7 @@ class BacklinksTest {
   }
 
   private static LinkResolver resolver(LinkIndex index) {
-    return new LinkResolver(index, List.of(ROOT), Path.of("/home/anna"));
+    return new LinkResolver(index, List.of(ROOT), Path.of("/home/anna").toAbsolutePath());
   }
 
   private static WorkspaceIndex index(Map<String, String> texts) {

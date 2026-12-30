@@ -31,7 +31,7 @@ import orgami.store.WriteResult;
 /** What the cases do not show of archiving: the refusals, and what the disk decides. */
 class ArchivingTest {
   private static final LocalDateTime NOW = LocalDateTime.of(2024, 2, 29, 14, 5);
-  private static final Path HOME = Path.of("/home/oracle");
+  private static final Path HOME = Path.of("/home/oracle").toAbsolutePath();
   private static final Path SOURCE = HOME.resolve("oracle/input.org");
   private static final Path ARCHIVE = HOME.resolve("oracle/archive.org");
 

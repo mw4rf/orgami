@@ -34,7 +34,7 @@ import orgami.store.EntryRef;
 /** Several entries in one change give the bytes that each of them gives alone, in turn. */
 class InTurnTest {
   private static final LocalDateTime NOW = LocalDateTime.of(2024, 2, 29, 14, 5);
-  private static final Path HOME = Path.of("/home/someone");
+  private static final Path HOME = Path.of("/home/someone").toAbsolutePath();
 
   /** What is done with each entry. */
   private enum Kind {

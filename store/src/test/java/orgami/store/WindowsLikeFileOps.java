@@ -1,16 +1,23 @@
 package orgami.store;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Takes from another {@link FileOps} what Windows does not have: permissions other than
- * "read-only", the identity of a file, the flush of a directory. A file that another program holds
- * open cannot be replaced or deleted. Paths stay those of the system that runs the tests.
+ * "read-only", the identity of a file, the flush of a directory. It gives each file an owner and an
+ * access list, set by the code for the real ones. A file that another program holds open cannot be
+ * replaced or deleted. Paths stay those of the system that runs the tests.
  */
 final class WindowsLikeFileOps implements FileOps {
   private static final Set<PosixFilePermission> READ_ONLY =
@@ -22,6 +29,20 @@ final class WindowsLikeFileOps implements FileOps {
 
   /** The files that another program holds open; a test changes them. */
   final Set<Path> open = new HashSet<>();
+
+  /** What every directory hands on to a new file: the user and others may read and write. */
+  static final List<AclEntry> HANDED_ON =
+      List.of(
+          MemoryAccess.allow(MemoryAccess.USER, AclEntryPermission.values()),
+          MemoryAccess.allow(
+              MemoryAccess.TEAM, AclEntryPermission.READ_DATA, AclEntryPermission.WRITE_DATA));
+
+  private final Map<Path, MemoryAccess> access = new HashMap<>();
+
+  /** False for a volume like FAT. */
+  boolean hasAccessLists = true;
+
+  Function<Path, MemoryAccess.Habit> habitOf = _ -> MemoryAccess.Habit.OBEYS;
 
   WindowsLikeFileOps(FileOps delegate) {
     this.delegate = delegate;
@@ -68,14 +89,47 @@ final class WindowsLikeFileOps implements FileOps {
     return delegate.list(directory);
   }
 
+  /** The access to a file that is there. */
+  MemoryAccess access(Path file) {
+    return access.computeIfAbsent(file, path -> new MemoryAccess(HANDED_ON, habitOf.apply(path)));
+  }
+
+  private interface Rule {
+    void apply(MemoryAccess made) throws IOException;
+  }
+
+  private void give(Path made, Rule rule) throws FileOpsException {
+    access.remove(made);
+    if (hasAccessLists) {
+      try {
+        rule.apply(access(made));
+      } catch (IOException e) {
+        throw new FileOpsException(FileOpsException.Kind.OTHER, "create", made, e.getMessage(), e);
+      }
+    }
+  }
+
   @Override
   public void create(Path file) throws FileOpsException {
     delegate.create(file);
+    give(file, RealFileOps::makePrivate);
   }
 
   @Override
   public void createDirectory(Path directory) throws FileOpsException {
     delegate.createDirectory(directory);
+    give(directory, RealFileOps::makePrivateDirectory);
+  }
+
+  @Override
+  public void createLike(Path file, Path model) throws FileOpsException {
+    delegate.create(file);
+    give(file, made -> RealFileOps.copyAccess(access(model), made));
+  }
+
+  @Override
+  public boolean keepsAccess(Path directory) {
+    return hasAccessLists;
   }
 
   @Override
@@ -107,6 +161,8 @@ final class WindowsLikeFileOps implements FileOps {
           FileOpsException.Kind.IN_USE, "move", source, "a file is open in another program");
     }
     delegate.move(source, target);
+    access.put(target, access(source));
+    access.remove(source);
   }
 
   @Override
@@ -116,5 +172,6 @@ final class WindowsLikeFileOps implements FileOps {
           FileOpsException.Kind.OTHER, "delete", file, "the file is open in another program");
     }
     delegate.delete(file);
+    access.remove(file);
   }
 }

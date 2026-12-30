@@ -62,9 +62,20 @@ interface FileOps {
   /**
    * Creates a directory that only its owner can use. Its parent must exist.
    *
-   * <p>Without POSIX, this and {@link #create} give the access that the parent directory hands on.
+   * <p>Without POSIX, this and {@link #create} set an access list of the owner alone; where the
+   * volume has no access lists, see {@link #keepsAccess}, whoever can use the volume has access.
    */
   void createDirectory(Path directory) throws FileOpsException;
+
+  /**
+   * Creates an empty file with the owner and the access list of another file, both confirmed. For a
+   * system without POSIX, where {@link #setPermissions} does nothing; where the volume has no
+   * access lists, the same as {@link #create}. A failure to give them is a failure of the call.
+   */
+  void createLike(Path file, Path model) throws FileOpsException;
+
+  /** Tells whether the files of a directory have permissions or an access list of their own. */
+  boolean keepsAccess(Path directory) throws FileOpsException;
 
   /** Adds bytes at the end of an existing file. Refuses a symbolic link. */
   void append(Path file, byte[] bytes) throws FileOpsException;

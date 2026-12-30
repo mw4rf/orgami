@@ -31,7 +31,7 @@ import orgami.orgcore.text.Span;
 
 /** One rule per test; the cases named are in {@code oracle/cases/links}. */
 class LinkResolverTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
   private static final Path A = ROOT.resolve("a.org");
   private static final Path B = ROOT.resolve("sub/b.org");
 
@@ -450,7 +450,7 @@ class LinkResolverTest {
   }
 
   private static LinkResolver resolver(LinkIndex index) {
-    return new LinkResolver(index, List.of(ROOT), Path.of("/home/anna"));
+    return new LinkResolver(index, List.of(ROOT), Path.of("/home/anna").toAbsolutePath());
   }
 
   private static WorkspaceIndex index(Map<Path, String> texts) {

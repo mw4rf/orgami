@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
@@ -11,9 +13,12 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,6 +90,25 @@ class RealFileOpsTest extends FileOpsContract {
 
       assertEquals(FileOpsException.Kind.ACCESS_DENIED, failure.kind());
     }
+  }
+
+  /** The code is tested in memory everywhere; this is the only test of the lists of a volume. */
+  @Test
+  void aFileOfWindowsKeepsItsOwnAccessList() throws Exception {
+    assumeFalse(Systems.POSIX, "only Windows gives access lists to Java");
+    assumeTrue(new RealFileOps().keepsAccess(directory()), "this volume has no access lists");
+    Path file = Files.write(directory().resolve("file"), new byte[] {1});
+    AclFileAttributeView access = Files.getFileAttributeView(file, AclFileAttributeView.class);
+    RealFileOps.makePrivate(access);
+    List<AclEntry> own = access.getAcl();
+    assertEquals(1, own.size());
+
+    assertEquals(
+        new ReplaceOutcome.Replaced(),
+        ((AtomicReplace.Prepared) new AtomicReplace(ops()).prepare(file, new byte[] {2})).commit());
+
+    assertEquals(2, Files.readAllBytes(file)[0]);
+    assertEquals(own, access.getAcl());
   }
 
   /** The numbers of Windows do not reach Java: these are the forms in which they do. */

@@ -109,7 +109,7 @@ public record DiagnosticFacts(
             "preferences.",
             state.preferenceProblems().stream().map(PreferenceProblem::severity),
             Enum::name));
-    facts.addAll(notGuaranteed(Guarantee.missing()));
+    facts.addAll(notGuaranteed(Guarantee.missing(content.roots())));
     facts.addAll(by("problems.", state.problems().stream().map(SessionProblem::kind), Enum::name));
     return facts;
   }

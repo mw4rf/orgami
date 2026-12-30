@@ -14,6 +14,7 @@ import java.util.Optional;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.index.WrittenPath;
 
 /**
  * What names an entry from one export to the next.
@@ -96,7 +97,7 @@ public final class EntryIdentities {
             .findFirst()
             .map(root -> root.relativize(file))
             .orElse(file);
-    return shown.toString();
+    return WrittenPath.of(shown);
   }
 
   private static String digest(String text) {

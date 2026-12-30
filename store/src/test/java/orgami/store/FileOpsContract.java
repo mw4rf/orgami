@@ -360,6 +360,18 @@ abstract class FileOpsContract {
     assertFails(FileOpsException.Kind.OTHER, () -> ops.forceDirectory(file));
   }
 
+  /** Flushing needs no right to write: a file may have been protected since it was written. */
+  @Test
+  void aFileThatCannotBeWrittenIsFlushed() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, only a file open for writing is flushed");
+    Path file = file("file", "x");
+    ops.setPermissions(file, permissions("r--------"));
+
+    ops.force(file);
+
+    assertEquals("x", text(file));
+  }
+
   /** Where a directory can be flushed, one that was not is a failure and never passed over. */
   @Test
   void aDirectoryThatCannotBeFlushedIsAFailure() throws FileOpsException {

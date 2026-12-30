@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.ArchivedEntry.Written;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.orgcore.edit.BodyOutline;
@@ -107,7 +108,8 @@ final class ArchivePlace {
       lines.addAll(List.of(MODE_LINE, ""));
     }
     if (isNew && from) {
-      lines.addAll(List.of("", "Archived entries from file " + entry.sourceFile(), ""));
+      lines.addAll(
+          List.of("", "Archived entries from file " + WrittenPath.of(entry.sourceFile()), ""));
     }
     return lines;
   }

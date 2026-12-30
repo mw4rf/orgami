@@ -130,7 +130,7 @@ class ReportExportTest {
     assertEquals("2026-12-02", name(new GroupKey.Day(LocalDate.of(2026, 12, 2))));
     assertEquals("2026-12", name(new GroupKey.Month(YearMonth.of(2026, 12))));
     assertEquals("1:30", name(new GroupKey.Value(new TypedValue.Duration(5400))));
-    assertEquals("a.org", name(new GroupKey.InFile(Path.of("/work/a.org"))));
+    assertEquals("a.org", name(new GroupKey.InFile(Path.of("/work/a.org").toAbsolutePath())));
     assertEquals("No value", name(new GroupKey.Missing()));
     assertEquals("'+plan", name(new GroupKey.Under(ENTRY)));
   }
@@ -144,7 +144,7 @@ class ReportExportTest {
     assertEquals(expected, name(new GroupKey.Named(text)));
     assertEquals(expected, name(new GroupKey.Value(new TypedValue.Text(text))));
     assertEquals(expected, name(new GroupKey.Value(new TypedValue.Choice(text))));
-    assertEquals(expected, name(new GroupKey.InFile(Path.of("/work", text))));
+    assertEquals(expected, name(new GroupKey.InFile(Path.of("/work", text).toAbsolutePath())));
   }
 
   @Test

@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.ArchiveRules.Context;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
@@ -147,8 +148,8 @@ record ArchivedEntry(
   /** Returns a path as {@code abbreviate-file-name} does. */
   private static String abbreviated(Path file, Path home) {
     return file.startsWith(home) && !file.equals(home)
-        ? "~/" + home.relativize(file)
-        : file.toString();
+        ? "~/" + WrittenPath.of(home.relativize(file))
+        : WrittenPath.of(file);
   }
 
   /** Oracle {@code archive-olpath-*}. */

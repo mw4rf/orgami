@@ -20,6 +20,7 @@ import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.links.LinkWriter.Written;
 import orgami.engine.links.LinkWriter.Written.AfterIdentifier;
 import orgami.engine.links.LinkWriter.Written.Impossible;
@@ -36,7 +37,7 @@ import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 
 class LinkWriterTest {
-  private static final Path ROOT = Path.of("/home/anna/org");
+  private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
   private static final String ID = "11111111-1111-4111-8111-000000000001";
   private static final Preferences BY_PLACE = Files.preferences("ids.link_with_id = false");
   private static final Preferences BY_ID = Files.preferences("ids.link_with_id = true");
@@ -268,6 +269,14 @@ class LinkWriterTest {
     assertTrue(impossible > 100 && impossible < ready, "impossible: " + impossible);
   }
 
+  /** A path without root stands for one on another drive, which only Windows has. */
+  @Test
+  void aFileUnderAnotherRootIsWrittenWhole() {
+    Path file = ROOT.resolve("b.org");
+    assertEquals(WrittenPath.of(file), LinkWriter.relative(Path.of("a.org"), file));
+    assertEquals("../b.org", LinkWriter.relative(ROOT.resolve("sub/a.org"), file));
+  }
+
   private static boolean isHidden(FileIndex file, EntryInfo entry) {
     String key = key(entry);
     return key.isEmpty()
@@ -375,7 +384,8 @@ class LinkWriterTest {
   }
 
   private static LinkResolver resolver(WorkspaceIndex index) {
-    return new LinkResolver(LinkIndex.of(index), List.of(ROOT), Path.of("/home/anna"));
+    return new LinkResolver(
+        LinkIndex.of(index), List.of(ROOT), Path.of("/home/anna").toAbsolutePath());
   }
 
   private static WorkspaceIndex index(Map<String, String> texts) {

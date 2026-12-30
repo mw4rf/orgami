@@ -136,7 +136,7 @@ class DiagnosticActionsTest {
             .sum();
     assertTrue(findings > 0, text);
     assertEquals(
-        Guarantee.missing().size(),
+        Guarantee.missing(List.of(directory)).size(),
         text.lines().filter(line -> line.startsWith("not-guaranteed.")).count());
     assertEquals(state.content().diagnostics().size(), findings);
 

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.FeatureCases.FilesTranslation;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.preferences.Preferences;
@@ -20,8 +21,11 @@ import orgami.orgcore.tree.HeadlineLine;
 final class Replay {
   private Replay() {}
 
+  /** The home directory of the oracle, as its files name it. */
+  static final String ORACLE_HOME = "/home/oracle";
+
   /** Where Emacs saw the files; it writes these paths in some texts (oracle/README.md). */
-  static final Path HOME = Path.of("/home/oracle");
+  static final Path HOME = Path.of(ORACLE_HOME).toAbsolutePath();
 
   /**
    * What remains at the end.
@@ -88,6 +92,8 @@ final class Replay {
         texts.putAll(changed);
       }
     }
+    // On Windows, the home directory of the replay has a drive.
+    texts.replaceAll((_, text) -> text.replace(WrittenPath.of(HOME), ORACLE_HOME));
     return new End(texts, last);
   }
 

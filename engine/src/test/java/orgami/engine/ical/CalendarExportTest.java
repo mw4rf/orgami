@@ -28,7 +28,7 @@ import orgami.engine.view.AgendaItem;
 import orgami.engine.view.WorkspaceAgenda;
 
 class CalendarExportTest {
-  private static final Path ROOT = Path.of("/work");
+  private static final Path ROOT = Path.of("/work").toAbsolutePath();
   private static final String ALL = "[ical]\nenabled = true\ninclude = \"date:any\"\n";
 
   /** Still the second of December in UTC, but not in Paris. */

@@ -12,9 +12,9 @@ import java.util.TreeMap;
  */
 public final class MemoryDrive {
   /** The folder of the Org files, all directly in it. */
-  public static final Path ORG = Path.of("/org");
+  public static final Path ORG = Path.of("/org").toAbsolutePath();
 
-  private static final Path APPLICATION = Path.of("/app");
+  private static final Path APPLICATION = Path.of("/app").toAbsolutePath();
 
   private final MemoryFileOps memory = new MemoryFileOps(() -> Instant.EPOCH);
   private final WriteCoordinator coordinator;

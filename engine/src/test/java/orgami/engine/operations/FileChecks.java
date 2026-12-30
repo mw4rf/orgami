@@ -64,7 +64,7 @@ final class FileChecks {
   record Named(String name, List<FileCheck> samples) {}
 
   private static final LocalDateTime NOW = LocalDateTime.of(2024, 2, 29, 14, 5);
-  private static final Path HOME = Path.of("/home/someone");
+  private static final Path HOME = Path.of("/home/someone").toAbsolutePath();
   private static final int GONE = -1;
   private static final Pattern LONE_NEWLINE = Pattern.compile("(?<!\r)\n");
 

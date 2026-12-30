@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.IdHolder;
+import orgami.engine.index.WrittenPath;
 import orgami.engine.links.Resolution.Found;
 import orgami.engine.links.Resolution.ToEntry;
 import orgami.engine.links.Resolution.ToFile;
@@ -235,7 +236,11 @@ public final class LinkWriter {
         .findFirst();
   }
 
-  private static String relative(Path from, Path file) {
+  /** Between two drives of Windows no path is relative: the whole one is written, as by Org. */
+  static String relative(Path from, Path file) {
+    if (!Objects.equals(from.getRoot(), file.getRoot())) {
+      return WrittenPath.of(file);
+    }
     Path path = from.resolveSibling("").relativize(file);
     List<String> names = new ArrayList<>();
     path.forEach(name -> names.add(name.toString()));

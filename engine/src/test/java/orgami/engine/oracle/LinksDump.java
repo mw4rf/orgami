@@ -27,7 +27,7 @@ import orgami.orgcore.text.SourceText;
  */
 public record LinksDump(String name, List<String> files, List<Followed> links) {
   /** The home directory of Emacs, for the paths of the engine. Nothing is read there. */
-  public static final Path HOME = Path.of("/home/oracle");
+  public static final Path HOME = Path.of("/home/oracle").toAbsolutePath();
 
   private static final Path DIRECTORY =
       Path.of(Objects.requireNonNull(System.getProperty("orgami.oracle.directory")))

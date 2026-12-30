@@ -206,7 +206,7 @@ final class F14Cases implements FeatureCases {
         (_, _, _) -> new ToggleArchiveTag());
   }
 
-  static final Path HOME = Path.of("/home/oracle");
+  static final Path HOME = Path.of("/home/oracle").toAbsolutePath();
 
   /** Headings that the generated files have, and some that they do not. */
   static final List<String> LOCATIONS =

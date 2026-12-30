@@ -342,6 +342,17 @@ final class MemoryFileOps implements FileOps {
     createNode("create", file, FileStat.Type.FILE, PRIVATE_FILE);
   }
 
+  /** Not needed here: the permissions are set apart. */
+  @Override
+  public void createLike(Path file, Path model) throws FileOpsException {
+    create(file);
+  }
+
+  @Override
+  public boolean keepsAccess(Path directory) {
+    return true;
+  }
+
   @Override
   public synchronized void createDirectory(Path directory) throws FileOpsException {
     createNode("create directory", directory, FileStat.Type.DIRECTORY, PRIVATE_DIRECTORY);
