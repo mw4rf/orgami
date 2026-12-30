@@ -1,6 +1,7 @@
 # ROADMAP
 
-Ten milestones, executed in order (DEC-027). Each has its own file with tasks, acceptance
+Eleven milestones, executed in order (DEC-027); the last was added after version 1.0.0
+(DEC-043). Each has its own file with tasks, acceptance
 criteria, a demo scenario and exit criteria. The first four produce no window: they build
 the engine that makes the interface safe to write.
 
@@ -16,13 +17,14 @@ the engine that makes the interface safe to write.
 | M7 | Properties, reports, sync, presence | Typed properties, reports, clocking, manual Git, iCalendar, reminders, menu-bar item | 11 |
 | M8 | Notes and linked notes | Org editor with lists, tables, code blocks, three key maps; links, backlinks, daily notes | 13 |
 | M9 | Packaging and release | App image with AOT cache, safety release criteria, documentation | 12 |
+| M10 | A notebook with a calendar | Day page, notes in folders, file operations, mentions, images, map, habits, projects, dependencies, diary dates, sparse tree, upkeep of tags and keywords | 26 |
 
-Total: 124 tasks.
+Total: 150 tasks.
 
 ## Dependencies between milestones
 
 ```
-M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9
+M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
         \-> M3 -/
 ```
 
@@ -39,6 +41,8 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9
 - End of M5: a daily-usable task manager.
 - End of M6: the calendar; the product as first envisioned.
 - End of M8: the complete Org system with notes.
+- End of M10: the notebook: a page for each day, notes in folders, and the agenda views
+  of Org that were missing.
 
 ## Gates between milestones
 

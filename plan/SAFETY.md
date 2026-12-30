@@ -235,6 +235,11 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   is invoked, and any file outside the configured directories.
   One exception (DEC-042): on Windows, the `.git/index.lock` that a `git add` or `git commit`
   killed by orgami itself has left, if it was not there before that command.
+- An Org file is renamed, moved or put in the trash only by the file operations of the
+  store (DEC-043, M10-T11): through the coordinator and the journal, under the conditions of
+  a write, with the bytes unchanged. The trash is in orgami's data directory; orgami never
+  empties it and never deletes an Org file otherwise. Between two volumes the original is
+  removed only after the copy was read back and its hash compared.
 
 ## 7. Coexistence with other writers (DEC-005)
 

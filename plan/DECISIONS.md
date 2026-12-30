@@ -878,3 +878,43 @@ left it so, since the rule forbade a deletion there; the owner allows the remova
    the lead: the lock is removed only if it is still the one seen right after the kill
    (same size and time).
 
+
+## DEC-043 — A notebook with a calendar: milestone M10
+
+Status: Accepted (owner, 2026-12-30). Details provisional (lead), marked below.
+
+After version 1.0.0 the owner asked what orgami still lacked to be a manager of Org notes
+with its calendar inside, as Org mode and NotePlan are together: one note for each day,
+thematic notes, links between notes, the agenda views of Org, the upkeep of tags and
+keywords, folders and subfolders, and the order of the list on the left. The lead compared
+the code with both and listed what was missing; the owner accepted the whole list. It is
+milestone M10 (`M10.md`, 26 tasks), part of version 1.1.0.
+
+Two points of the list change earlier rules, and the owner accepted them with it:
+
+1. **orgami may rename, move and put away Org files.** Until now it created files and
+   never removed or renamed one (`SAFETY.md` §6; "No Org file is ever deleted" in
+   `docs/limitations.md`). From M10 the store renames a file, moves it inside the
+   workspace, and moves it to a trash. Provisional: the trash is a folder of orgami's own
+   data directory, so that no synchronisation carries it and no Org file is ever deleted
+   by orgami: it is moved, kept with its path, and restored on demand; orgami never
+   empties the trash. A move between two volumes removes the original only after the copy
+   was read back and its hash compared. Each operation goes through the coordinator and
+   the journal, is refused under the conditions of a write (changed on disk, read-only,
+   archive, unsaved text), and is undone by Undo. The links that led to a renamed file are
+   rewritten through the gate in the same step (M10-T12).
+2. **A closed list of diary expressions is read.** `PLAN.md` §4 excluded the evaluation of
+   diary sexps. No Lisp is evaluated still: the forms that are plain data
+   (`org-anniversary`, `diary-anniversary`, `diary-float`, `diary-block`, `diary-cyclic`,
+   `diary-date`, `org-class`) are recognised and shown on their days, read-only; any other
+   expression is kept and not shown, as before. Holidays are declared in the preferences,
+   none is built in.
+
+Provisional choices of the lead, each in its task: tasks of a daily note are dated only
+when a preference asks for it, by writing `SCHEDULED` or by showing them, Org's behaviour
+being the default (M10-T03); pins, recent notes and the order of the sidebar live in
+orgami's data directory, never in an Org file (M10-T07); the map of the links is in-house
+(M10-T16); whatever changes what an agenda lists is off by default (DEC-026).
+
+Roles are those of DEC-015; the owner named the implementers for this milestone: Opus
+agents of the latest generation.

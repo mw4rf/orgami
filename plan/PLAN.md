@@ -54,6 +54,7 @@ real, heavily customised setup that orgami must handle through configuration alo
 | Presence | Reminders as system notifications and a menu-bar item, while orgami is running |
 | Notes | Org text editor: highlighting, folding, lists and checkboxes, tables without formulas, code-block highlighting, links; three key maps |
 | Linked notes | ID links, backlinks, notes directory, configurable daily notes |
+| Notebook (DEC-043, version 1.1) | A page for each day; notes in folders with order, pins and recent notes; rename, move and trash of files with links that follow; mentions, images, a map of the links; habits, stuck projects, dependencies, a closed list of diary dates, sparse tree; rename and merge of tags, tag hierarchy, rename of a keyword |
 | Delivery | macOS application for Apple Silicon: bundled runtime, AOT cache, signed app image |
 
 The workspace covers the whole Org directory of a user: agenda files of any kind, notes and
@@ -62,7 +63,8 @@ journal.
 ## 4. Non-goals of version 1
 
 - Babel execution, export back-ends (HTML, LaTeX, PDF), table formulas, column view.
-- Evaluating diary sexps or any Emacs Lisp; scripting or plug-ins.
+- Evaluating any Emacs Lisp, diary sexps included; scripting or plug-ins. A closed list of
+  diary forms that are plain data is read without evaluation (DEC-043, M10-T20).
 - Reading the Emacs configuration.
 - Mobile, web, multi-user editing, a server; a background agent after the window closes.
 - CalDAV, Exchange or Google calendar synchronisation; integration with third-party
@@ -104,7 +106,7 @@ Unsupported constructs are still preserved and shown as text.
 | `TESTING.md` | Test strategy, oracle, fuzzing, UI tests | yes |
 | `GLOSSARY.md` | Vocabulary | informative |
 | `ROADMAP.md` | Milestones and their order | yes |
-| `M0.md` … `M9.md` | Tasks with acceptance criteria | yes |
+| `M0.md` … `M10.md` | Tasks with acceptance criteria | yes |
 | `examples/demo.org` | Anonymised demonstration file | fixture |
 | `examples/DEMO-NOTES.md` | Inventory of constructs in the demo file | informative |
 | `examples/preferences.toml` | Sample user configuration matching the demo file | fixture |
