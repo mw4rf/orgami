@@ -36,3 +36,7 @@ Empty: [[id:]]
 :PROPERTIES:
 :ID: twice-in-a-b
 :END:
+* Split
+:PROPERTIES:
+:ID: split
+:END:

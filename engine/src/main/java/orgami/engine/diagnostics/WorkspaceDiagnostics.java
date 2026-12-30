@@ -52,11 +52,9 @@ public final class WorkspaceDiagnostics {
         UndeclaredKeywords.repeated(files.values().stream().map(Examined::candidates).toList())
             .values();
     words.forEach(found::addAll);
-    for (List<IdHolder> holders : index.duplicateIds().values()) {
-      for (IdHolder holder : holders) {
-        OrgFile file = files.get(holder.file()).file().outline().file();
-        found.add(Diagnostic.at(Kind.DUPLICATE_ID, file, holder.span()));
-      }
+    for (IdHolder holder : index.duplicateIds()) {
+      OrgFile file = files.get(holder.file()).file().outline().file();
+      found.add(Diagnostic.at(Kind.DUPLICATE_ID, file, holder.span()));
     }
     found.sort(
         Comparator.comparing((Diagnostic diagnostic) -> diagnostic.file().toString())

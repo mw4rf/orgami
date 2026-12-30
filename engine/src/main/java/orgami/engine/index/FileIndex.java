@@ -9,6 +9,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.Settings;
+import orgami.orgcore.text.OrgCharacters;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.PropertyDrawer;
+import orgami.orgcore.tree.ZerothSection;
 
 /**
  * What one file contributes to a {@link WorkspaceIndex}. Immutable, and a pure function of the
@@ -19,6 +25,10 @@ public final class FileIndex {
 
   private final FileOutline outline;
   private final Map<String, List<IdHolder>> ids;
+
+  /** What an {@code id:} link can lead to, by the identifier without its letter case. */
+  private final Map<String, List<IdHolder>> linkIds;
+
   private final Map<Facet, Map<String, List<EntryInfo>>> facets = new EnumMap<>(Facet.class);
 
   private FileIndex(FileOutline outline) {
@@ -29,6 +39,7 @@ public final class FileIndex {
       entry.ownProperty(ID).ifPresent(id -> addId(ids, Optional.of(entry), id.text()));
     }
     this.ids = frozen(ids);
+    this.linkIds = frozen(linkIds(outline));
     for (Facet facet : Facet.values()) {
       Map<String, List<EntryInfo>> entries = new HashMap<>();
       for (EntryInfo entry : outline.entries()) {
@@ -50,6 +61,56 @@ public final class FileIndex {
   /** Returns the identifiers of the file with what has them, more than one for a duplicate. */
   public Map<String, List<IdHolder>> ids() {
     return ids;
+  }
+
+  /**
+   * Returns what an {@code id:} link can lead to here, in the order of the text, by the identifier
+   * after {@link OrgCharacters#foldCase(String)}. Something with two lines may be there twice.
+   */
+  Map<String, List<IdHolder>> linkIds() {
+    return linkIds;
+  }
+
+  /**
+   * Every line {@code :ID:} counts, and by itself: the search of Org does not join the values that
+   * {@code :ID+:} adds, nor prefer the last line, as the value of the property does (oracle {@code
+   * links/ids}).
+   */
+  private static Map<String, List<IdHolder>> linkIds(FileOutline outline) {
+    Map<String, List<IdHolder>> found = new HashMap<>();
+    outline
+        .file()
+        .document()
+        .zerothSection()
+        .flatMap(ZerothSection::propertyDrawer)
+        .ifPresent(drawer -> addLines(found, outline, Optional.empty(), drawer));
+    for (EntryInfo entry : outline.entries()) {
+      entry
+          .entry()
+          .propertyDrawer()
+          .ifPresent(drawer -> addLines(found, outline, Optional.of(entry), drawer));
+    }
+    return found;
+  }
+
+  private static void addLines(
+      Map<String, List<IdHolder>> found,
+      FileOutline outline,
+      Optional<EntryInfo> entry,
+      PropertyDrawer drawer) {
+    SourceText source = outline.file().document().source();
+    drawer.properties().stream()
+        .filter(property -> !property.extendsValue(source) && property.value().isPresent())
+        .filter(property ->
+            Settings.propertyKey(source.text(property.name(source).orElseThrow())).equals(ID))
+        .forEach(property -> {
+          Span span = property.value().orElseThrow();
+          String id = source.text(span);
+          add(
+              found,
+              OrgCharacters.foldCase(id),
+              new IdHolder(outline.file().path(), entry, id, span));
+        });
   }
 
   Map<String, List<EntryInfo>> entries(Facet facet) {

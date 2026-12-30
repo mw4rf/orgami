@@ -92,7 +92,7 @@ class WorkspaceIndexTest {
     WorkspaceIndex index =
         index(Map.of("a.org", same, "b.org", same + "* B\n", "c.org", "* X\n", "d.org", blank));
 
-    assertEquals(Set.of("same"), index.duplicateIds().keySet());
+    assertEquals(List.of("a", "b"), duplicates(index));
     assertEquals(
         List.of("a", "b"),
         diagnostics(index, Kind.DUPLICATE_ID).stream()
@@ -100,8 +100,12 @@ class WorkspaceIndexTest {
             .toList());
 
     WorkspaceIndex repaired = index.without(Path.of("b.org"));
-    assertEquals(Set.of(), repaired.duplicateIds().keySet());
-    assertEquals(Set.of("same"), index.duplicateIds().keySet(), "the former index is unchanged");
+    assertEquals(List.of(), duplicates(repaired));
+    assertEquals(List.of("a", "b"), duplicates(index), "the former index is unchanged");
+  }
+
+  private static List<String> duplicates(WorkspaceIndex index) {
+    return index.duplicateIds().stream().map(holder -> name(holder.file())).toList();
   }
 
   @Test
@@ -127,7 +131,7 @@ class WorkspaceIndexTest {
     WorkspaceIndex index = WorkspaceIndex.EMPTY.with(FileIndex.of(Files.demo()));
 
     assertEquals(269, index.counts(Facet.PROPERTY).get("ID"));
-    assertEquals(Map.of(), index.duplicateIds());
+    assertEquals(List.of(), index.duplicateIds());
     assertEquals(List.of(), diagnostics(index, Kind.UNKNOWN_TAG));
     // plan/examples/DEMO-NOTES.md §2.
     assertEquals(27, index.counts(Facet.OWN_TAG).get("procédure"));
@@ -268,7 +272,7 @@ class WorkspaceIndexTest {
                   .map(holder -> place(holder.file(), holder.entry()))
                   .toList());
     }
-    content.add(index.duplicateIds().keySet().toString());
+    content.add(index.duplicateIds().toString());
     return content;
   }
 

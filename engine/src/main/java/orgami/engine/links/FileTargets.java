@@ -38,9 +38,8 @@ final class FileTargets {
    * Something that a link can lead to.
    *
    * @param entry the entry, or the one that holds the place
-   * @param text as written, for an identifier; otherwise what the table is made by
    */
-  record Spot(Optional<EntryInfo> entry, Span span, String text) {
+  record Spot(Optional<EntryInfo> entry, Span span) {
     /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
     @Override
     public String toString() {
@@ -50,7 +49,6 @@ final class FileTargets {
 
   private static final Pattern BLANKS = Pattern.compile("[ \\f\\t\\n\\r\\x0B]+");
   private static final Pattern COOKIE = Pattern.compile("\\[[0-9]*(?:%|/[0-9]*)\\]");
-  private static final String ID = "ID";
   private static final String CUSTOM_ID = "CUSTOM_ID";
   private static final String NAME = "name";
   private static final String CAPTION = "caption";
@@ -66,7 +64,6 @@ final class FileTargets {
       List.of("data", "label", NAME, "resname", "source", "srcname", "tblname");
 
   private final SourceText source;
-  private final Map<String, List<Spot>> ids = new HashMap<>();
   private final Map<String, List<Spot>> customIds = new HashMap<>();
   private final Map<String, List<Spot>> titles = new HashMap<>();
   private final Map<String, List<Spot>> targets = new HashMap<>();
@@ -82,12 +79,12 @@ final class FileTargets {
     for (EntryInfo entry : outline.entries()) {
       Optional<EntryInfo> holder = Optional.of(entry);
       Span span = entry.entry().span();
-      add(titles, wordsKey(title(entry)), new Spot(holder, span, ""));
+      add(titles, wordsKey(title(entry)), new Spot(holder, span));
       entry.entry().headline().title().ifPresent(title -> readObjects(title, holder));
       entry.entry().propertyDrawer().ifPresent(drawer -> readProperties(drawer, holder, span));
       entry.entry().section().ifPresent(section -> readBody(section, holder));
     }
-    for (var table : List.of(ids, customIds, titles, targets, names)) {
+    for (var table : List.of(customIds, titles, targets, names)) {
       table.replaceAll((_, spots) ->
           spots.stream().sorted(Comparator.comparingInt(spot -> spot.span().start())).toList());
     }
@@ -95,16 +92,6 @@ final class FileTargets {
 
   static FileTargets of(FileOutline outline) {
     return new FileTargets(outline);
-  }
-
-  /**
-   * Returns what has an identifier, whatever its letter case; more than one for a duplicate.
-   *
-   * @param key the identifier after {@link OrgCharacters#foldCase(String)}, which whoever looks in
-   *     every file does once
-   */
-  List<Spot> ids(String key) {
-    return ids.getOrDefault(key, List.of());
   }
 
   /** Returns the first entry, or the file, with a custom identifier; blanks in it matter. */
@@ -142,8 +129,8 @@ final class FileTargets {
   }
 
   /**
-   * Every line {@code :ID:} counts, and by itself: the search of Org does not join the values that
-   * {@code :ID+:} adds, nor prefer the last line (oracle {@code links/ids}, {@code
+   * Every line {@code :CUSTOM_ID:} counts, and by itself: the search of Org does not join the
+   * values that {@code :CUSTOM_ID+:} adds, nor prefer the last line (oracle {@code
    * links/custom-ids}).
    */
   private void readProperties(PropertyDrawer drawer, Optional<EntryInfo> entry, Span span) {
@@ -152,11 +139,8 @@ final class FileTargets {
         .forEach(property -> {
           String name = Settings.propertyKey(source.text(property.name(source).orElseThrow()));
           String value = source.text(property.value().orElseThrow());
-          Spot spot = new Spot(entry, span, value);
-          if (name.equals(ID)) {
-            add(ids, OrgCharacters.foldCase(value), spot);
-          } else if (name.equals(CUSTOM_ID)) {
-            add(customIds, OrgCharacters.foldCase(value), spot);
+          if (name.equals(CUSTOM_ID)) {
+            add(customIds, OrgCharacters.foldCase(value), new Spot(entry, span));
           }
         });
   }
@@ -188,10 +172,7 @@ final class FileTargets {
           .map(Target.class::cast)
           .filter(target -> !target.radio())
           .forEach(target ->
-              add(
-                  targets,
-                  wordsKey(source.text(target.name())),
-                  new Spot(holder, target.span(), "")));
+              add(targets, wordsKey(source.text(target.name())), new Spot(holder, target.span())));
     }
   }
 
@@ -214,7 +195,7 @@ final class FileTargets {
                 add(
                     names,
                     wordsKey(line.value().map(source::text).orElseThrow()),
-                    new Spot(holder, line.span(), "")));
+                    new Spot(holder, line.span())));
         run.stream()
             .filter(line -> key(line).equals(CAPTION))
             .forEach(line -> line.value().ifPresent(value -> readObjects(value, holder)));

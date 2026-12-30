@@ -7,3 +7,7 @@ Back: [[id:here]] [[id:Deep]]
 :PROPERTIES:
 :ID: twice-in-b-c
 :END:
+* Letter case in other files
+Twice in one: [[id:cased]] [[id:CASED]]
+Once in each of two: [[id:split]] [[id:SPLIT]]
+In neither as written: [[id:Split]]

@@ -1,18 +1,21 @@
 package orgami.engine.index;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.stream.Stream;
 import orgami.engine.settings.OrgFile;
+import orgami.orgcore.text.OrgCharacters;
 
 /**
  * The indices of a set of files. Immutable.
@@ -74,21 +77,79 @@ public final class WorkspaceIndex {
     return Optional.ofNullable(files.get(path));
   }
 
-  /** Returns what has an identifier, which is compared as written; more than one if duplicated. */
+  /**
+   * Returns what has an identifier for its property, which is compared as written; more than one if
+   * duplicated. Where a link leads, {@link #linkedBy} says.
+   */
   public List<IdHolder> withId(String id) {
     return files.values().stream()
         .flatMap(file -> file.ids().getOrDefault(id, List.of()).stream())
         .toList();
   }
 
-  /** Returns the identifiers that several entries or files have, sorted. */
-  public SortedMap<String, List<IdHolder>> duplicateIds() {
-    SortedMap<String, List<IdHolder>> all = new TreeMap<>();
-    for (FileIndex file : files.values()) {
-      file.ids().forEach((id, holders) -> all.merge(id, holders, WorkspaceIndex::joined));
+  /**
+   * Returns what an {@code id:} link leads to: nothing, one, or several among which it cannot
+   * choose. This alone says what a duplicate is, for the links and for {@link #duplicateIds}.
+   *
+   * <p>As in Org, letter case tells files apart, but not what is in one file; an identifier that no
+   * file has as written is looked for in the file of the link only (oracle {@code links/ids}).
+   * Where Org takes the first of several, which one that is depends on the session.
+   *
+   * @param from the file that has the link
+   */
+  public List<IdHolder> linkedBy(Path from, String id) {
+    String key = OrgCharacters.foldCase(id);
+    List<IdHolder> exact =
+        each(
+            files.values().stream()
+                .flatMap(file -> file.linkIds().getOrDefault(key, List.of()).stream())
+                .filter(holder -> holder.id().equals(id)));
+    if (exact.size() > 1) {
+      return exact;
     }
-    all.values().removeIf(holders -> holders.size() < 2);
-    return Collections.unmodifiableSortedMap(all);
+    Path one = exact.isEmpty() ? from : exact.getFirst().file();
+    return file(one)
+        .map(file -> each(file.linkIds().getOrDefault(key, List.of()).stream()))
+        .orElse(List.of());
+  }
+
+  /** Leaves one line of those that an entry or a file has. */
+  private static List<IdHolder> each(Stream<IdHolder> lines) {
+    record Place(Path file, Optional<EntryInfo> entry) {}
+
+    Set<Place> known = new HashSet<>();
+    return lines.filter(line -> known.add(new Place(line.file(), line.entry()))).toList();
+  }
+
+  /** Returns what a link cannot tell from something else, by {@link #linkedBy}. */
+  public List<IdHolder> duplicateIds() {
+    // Only what is alike but for the letter case can be a duplicate, and that is seldom.
+    Set<String> seen = new HashSet<>();
+    Set<String> alike = new HashSet<>();
+    for (FileIndex file : files.values()) {
+      file.linkIds()
+          .forEach((key, holders) -> {
+            if (!seen.add(key) || holders.size() > 1) {
+              alike.add(key);
+            }
+          });
+    }
+    Set<IdHolder> all = new HashSet<>();
+    for (FileIndex file : files.values()) {
+      for (String key : alike) {
+        for (IdHolder holder : file.linkIds().getOrDefault(key, List.of())) {
+          List<IdHolder> found = linkedBy(holder.file(), holder.id());
+          if (found.size() > 1) {
+            all.addAll(found);
+          }
+        }
+      }
+    }
+    return all.stream()
+        .sorted(
+            Comparator.comparing((IdHolder holder) -> holder.file().toString())
+                .thenComparing(holder -> holder.span().start()))
+        .toList();
   }
 
   /** Returns the entries that have a key; the name of a property is in upper case. */
@@ -106,12 +167,6 @@ public final class WorkspaceIndex {
           .forEach((key, entries) -> counts.merge(key, entries.size(), Integer::sum));
     }
     return Collections.unmodifiableSortedMap(counts);
-  }
-
-  private static <T> List<T> joined(List<T> first, List<T> second) {
-    List<T> all = new ArrayList<>(first);
-    all.addAll(second);
-    return Collections.unmodifiableList(all);
   }
 
   /** The order of the paths themselves depends on the system. */

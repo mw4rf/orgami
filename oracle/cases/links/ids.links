@@ -122,3 +122,18 @@ opens: a.org 23:1 headline Here
 
 link: sub/c.org 5:19 bracket id Deep
 opens: sub/c.org 1:1 headline Deep
+
+link: sub/c.org 11:15 bracket id cased
+opens: a.org 27:1 headline Capitals
+
+link: sub/c.org 11:28 bracket id CASED
+opens: a.org 27:1 headline Capitals
+
+link: sub/c.org 12:22 bracket id split
+opens: a.org 39:1 headline Split
+
+link: sub/c.org 12:35 bracket id SPLIT
+opens: b.org 53:1 headline Split in capitals
+
+link: sub/c.org 13:24 bracket id Split
+fails: Cannot find entry with ID "Split"

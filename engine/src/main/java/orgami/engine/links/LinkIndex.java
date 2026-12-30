@@ -7,14 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.orgcore.text.OrgCharacters;
 
 /**
- * What links can lead to in a workspace: for each file, tables of its identifiers, titles, targets
- * and names. Immutable, and a pure function of the {@link WorkspaceIndex} it is made of.
+ * What links can lead to in a workspace: for each file, tables of its custom identifiers, titles,
+ * targets and names. Immutable, and a pure function of the {@link WorkspaceIndex} it is made of.
  *
  * <p>Whoever holds a {@link WorkspaceIndex} holds this beside it, and calls {@link #update} with
  * each new one: only the files whose {@link FileIndex} is another object are read again. Making it
@@ -75,33 +74,6 @@ public final class LinkIndex {
 
   Optional<FileTargets> targets(Path file) {
     return workspace.file(file).map(targets::get);
-  }
-
-  /** What has an identifier: an entry, or a whole file. */
-  record Holder(Path file, Optional<EntryInfo> entry) {}
-
-  /**
-   * Returns what has an identifier as written, in the order of the paths. One access to a table per
-   * file, as for {@link WorkspaceIndex#withId}.
-   */
-  List<Holder> withId(String id) {
-    String key = OrgCharacters.foldCase(id);
-    return workspace.files().stream()
-        .flatMap(file ->
-            targets.get(file).ids(key).stream()
-                .filter(spot -> spot.text().equals(id))
-                .map(spot -> new Holder(file.outline().file().path(), spot.entry())))
-        .distinct()
-        .toList();
-  }
-
-  /** Returns what has an identifier in one file, whatever its letter case. */
-  List<Holder> withIdInAnyCase(Path file, String id) {
-    return targets(file).stream()
-        .flatMap(found -> found.ids(OrgCharacters.foldCase(id)).stream())
-        .map(spot -> new Holder(file, spot.entry()))
-        .distinct()
-        .toList();
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */

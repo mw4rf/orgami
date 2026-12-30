@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javafx.geometry.Point2D;
@@ -38,6 +39,7 @@ import orgami.app.editor.EditorControl;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
+import orgami.app.model.Findings;
 import orgami.app.note.LinkSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
@@ -352,6 +354,34 @@ class NoteLinksTest {
     awaitTold(key, "//host/path".equals(type) ? Path.of(type) : type);
     assertTrue(opened.isEmpty());
     assertEquals(note.file, passage().orElseThrow().path());
+  }
+
+  /** The sentence sends the user to the list of problems, which has them. */
+  @Test
+  void whatMakesALinkAmbiguousIsInTheListOfProblems() {
+    String text =
+        "* One\n:PROPERTIES:\n:ID: ash-1\n:END:\nSee [[id:ash-1]] now.\n"
+            + "* Two\n:PROPERTIES:\n:ID: ASH-1\n:END:\n";
+    open(text, "");
+    caretAt("[[id:ash-1]]", 3);
+
+    note.run(CommandId.FOLLOW_LINK);
+
+    awaitTold("editor.link.duplicate-id");
+    note.run(CommandId.SHOW_DIAGNOSTICS);
+    List<Findings.Target> places =
+        List.of(
+            new Findings.InFile(note.file, OptionalInt.of(text.indexOf("ash-1"))),
+            new Findings.InFile(note.file, OptionalInt.of(text.indexOf("ASH-1"))));
+    HeadlessFx.waitUntil(
+        "both in the list",
+        () ->
+            note.workbench.diagnostics().panel().findings().groups().stream()
+                .filter(group -> group.kind() == Findings.Kind.DUPLICATE_ID)
+                .flatMap(group -> group.findings().stream())
+                .map(Findings.Finding::target)
+                .toList()
+                .equals(places));
   }
 
   /** What the text of a link says is not where it goes: the sentence has the address itself. */

@@ -50,3 +50,7 @@ Text.
 :PROPERTIES:
 :id: lower
 :END:
+* Split in capitals
+:PROPERTIES:
+:ID: SPLIT
+:END:

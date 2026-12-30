@@ -41,6 +41,8 @@ class LinksDumpTest {
     all.put("ids a.org 9:91 id twice-in-b-c", "unresolved: DUPLICATE_ID");
     all.put("ids a.org 10:33 id cased", "unresolved: DUPLICATE_ID");
     all.put("ids a.org 10:46 id CASED", "unresolved: DUPLICATE_ID");
+    all.put("ids sub/c.org 11:15 id cased", "unresolved: DUPLICATE_ID");
+    all.put("ids sub/c.org 11:28 id CASED", "unresolved: DUPLICATE_ID");
     // Emacs does nothing at all for this type in capitals.
     all.put("ids a.org 21:11 ID there", "opens: b.org 4:1 headline There");
     // Emacs shows a sparse tree, or finds the line of code.

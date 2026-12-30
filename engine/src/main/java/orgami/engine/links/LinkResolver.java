@@ -8,9 +8,9 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
+import orgami.engine.index.IdHolder;
 import orgami.engine.links.Abbreviations.Expansion;
 import orgami.engine.links.FileTargets.Spot;
-import orgami.engine.links.LinkIndex.Holder;
 import orgami.engine.links.Resolution.External;
 import orgami.engine.links.Resolution.ToEntry;
 import orgami.engine.links.Resolution.ToFile;
@@ -188,32 +188,19 @@ public final class LinkResolver {
   private Resolution byIdentifier(Path from, String target) {
     int option = target.indexOf(OPTION);
     String id = option < 0 ? target : target.substring(0, option);
-    List<Holder> holders = holders(from, id);
+    List<IdHolder> holders = index.workspace().linkedBy(from, id);
     if (holders.isEmpty() && option >= 0) {
       option = -1;
-      holders = holders(from, target);
+      holders = index.workspace().linkedBy(from, target);
     }
     if (holders.size() != 1) {
       return Unresolved.of(holders.isEmpty() ? Reason.NO_SUCH_ID : Reason.DUPLICATE_ID);
     }
-    Holder holder = holders.getFirst();
+    IdHolder holder = holders.getFirst();
     if (option >= 0) {
       return search(holder.file(), holder.entry(), target.substring(option + OPTION.length()));
     }
     return holder.entry().<Resolution>map(ToEntry::new).orElseGet(() -> new ToFile(holder.file()));
-  }
-
-  /**
-   * Letter case tells files apart, but not entries of one file. An identifier that no file has as
-   * written is looked for in the file of the link only.
-   */
-  private List<Holder> holders(Path from, String id) {
-    List<Holder> exact = index.withId(id);
-    return switch (exact.size()) {
-      case 0 -> index.withIdInAnyCase(from, id);
-      case 1 -> index.withIdInAnyCase(exact.getFirst().file(), id);
-      default -> exact;
-    };
   }
 
   private Resolution byPath(Path from, String written, Optional<String> option) {
