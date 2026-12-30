@@ -412,14 +412,18 @@ final class LinkActions implements LinkCommands {
       Path file,
       Optional<EntryInfo> entry,
       String shown) {
-    LinkWriter writer =
-        new LinkWriter(
-            resolver,
-            preferences,
-            new NewIdentifiers(identifiers, preferences.ids(), resolver.index().workspace()));
+    LinkWriter writer = writer(resolver, preferences);
     return entry.isPresent()
         ? writer.toEntry(from, entry.get(), shown)
         : writer.toFile(from, file, shown);
+  }
+
+  /** Returns what writes links, with new identifiers if they need any. */
+  LinkWriter writer(LinkResolver resolver, Preferences preferences) {
+    return new LinkWriter(
+        resolver,
+        preferences,
+        new NewIdentifiers(identifiers, preferences.ids(), resolver.index().workspace()));
   }
 
   private static void insert(String link, Place place) {

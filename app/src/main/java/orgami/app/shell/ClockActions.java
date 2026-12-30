@@ -507,6 +507,10 @@ final class ClockActions {
   }
 
   private void tellHalfUndone(String operation, PairOutcome.HalfMade half) {
+    if (MentionActions.isOne(operation)) {
+      MentionActions.tellHalfUndone(window, messages, this::name, half);
+      return;
+    }
     if (!operation.startsWith("clock-")) {
       StructureActions.tellHalfUndone(window, messages, this::name, half);
       return;

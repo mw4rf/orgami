@@ -1028,9 +1028,7 @@ public final class Session implements AutoCloseable {
         .halfPairs()
         .forEach(pair ->
             problems.add(
-                new SessionProblem(
-                    pair.operation().startsWith("clock-") ? Kind.HALF_CLOCKED : Kind.HALF_MOVED,
-                    pair.first() + ", " + pair.second())));
+                new SessionProblem(half(pair.operation()), pair.first() + ", " + pair.second())));
     for (StartUp.Stopped command : found.stopped()) {
       // Of one that this run has begun, in a folder that was closed since, the writer tells.
       if (!writer.hasBegun(command.command())) {
@@ -1051,6 +1049,17 @@ public final class Session implements AutoCloseable {
     if (!problems.equals(latest.problems())) {
       publish(latest.with(problems));
     }
+  }
+
+  /** Tells the pairs apart by the name of one of their two changes. */
+  private static Kind half(String operation) {
+    if (operation.startsWith("clock-")) {
+      return Kind.HALF_CLOCKED;
+    }
+    return switch (operation) {
+      case "ensure-id", "edit-body", "set-title" -> Kind.HALF_LINKED;
+      default -> Kind.HALF_MOVED;
+    };
   }
 
   // --- The calendar -----------------------------------------------------------

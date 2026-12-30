@@ -36,6 +36,44 @@
     -fx-text-fill: -og-text-secondary;
 }
 
+.backlink-list {
+    -fx-spacing: 8px;
+}
+
+.mention-rows {
+    -fx-spacing: 4px;
+}
+
+.mention {
+    -fx-alignment: top-left;
+    -fx-spacing: 4px;
+}
+
+.mention-link {
+    -fx-text-fill: -og-accent-text;
+}
+
+.mention-text {
+    -fx-fill: -og-text-secondary;
+}
+
+.mention-title > .mention-text {
+    -fx-fill: -og-text;
+}
+
+.mention-line > .text {
+    -fx-font-size: 0.923em;
+}
+
+.mention-words {
+    -fx-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
+.mention-reason {
+    -fx-padding: 0 8px 4px 8px;
+}
+
 /* The note of a day, above its list. */
 
 .day-note {

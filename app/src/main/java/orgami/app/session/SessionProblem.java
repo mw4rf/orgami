@@ -37,6 +37,8 @@ public record SessionProblem(Kind kind, String detail, Optional<StartUp.Stopped>
     HALF_MOVED("half-moved"),
     /** A clock was stopped, and the other one of the same change was not started. */
     HALF_CLOCKED("half-clocked"),
+    /** An identifier was added for a link that was not written, or that was undone alone. */
+    HALF_LINKED("half-linked"),
     /** A command of several writes was cut short by the end of the application. */
     COMMAND_STOPPED("command-stopped"),
     /** Such commands may have been, and what is known of them cannot be read. */
@@ -72,6 +74,7 @@ public record SessionProblem(Kind kind, String detail, Optional<StartUp.Stopped>
             FILE_IN_BOTH_PLACES,
             HALF_MOVED,
             HALF_CLOCKED,
+            HALF_LINKED,
             COMMAND_STOPPED,
             COMMAND_UNREADABLE,
             SAFETY_FILES ->

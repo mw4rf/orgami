@@ -40,7 +40,6 @@ import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
-import orgami.app.links.LinkedFrom;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
@@ -358,7 +357,13 @@ public final class Workbench {
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
     notes.editor().setLinks(links);
-    this.backlinks = new BacklinkActions(background, messages, links.workspace(), this::goTo);
+    this.backlinks =
+        new BacklinkActions(
+            background,
+            messages,
+            links.workspace(),
+            this::goTo,
+            new MentionActions(window, session, background, messages, actions, links, notes)::link);
     actions.inspector().setBacklinks(backlinks.ofEntry(), backlinks.ofFile());
     this.notebook =
         new NotebookActions(
@@ -957,14 +962,14 @@ public final class Workbench {
   }
 
   /** Shows the entry or the file that has a link. What is typed is saved first. */
-  private void goTo(LinkedFrom.Row row) {
+  private void goTo(Path file, Optional<EntryInfo> holder) {
     leaveNote(() ->
-        row.entry()
+        holder
             .flatMap(entry -> CaptureForm.follow(new SelectedEntry(entry), state.content()))
             .ifPresentOrElse(
                 entry -> goTo(entry.info()),
                 () -> {
-                  openFile(row.file());
+                  openFile(file);
                   focusContent();
                 }));
   }

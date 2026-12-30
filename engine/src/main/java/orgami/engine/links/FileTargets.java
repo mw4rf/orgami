@@ -125,6 +125,10 @@ final class FileTargets {
   static String title(EntryInfo entry) {
     SourceText source = entry.file().document().source();
     String title = entry.entry().headline().title().map(source::text).orElse("");
+    return withoutCookies(title);
+  }
+
+  static String withoutCookies(String title) {
     return COOKIE.matcher(title).replaceAll(" ");
   }
 
