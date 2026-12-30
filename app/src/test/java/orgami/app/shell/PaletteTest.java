@@ -97,7 +97,7 @@ class PaletteTest {
   private static String title(MenuItem item, Language language) {
     Menu parent = item.getParentMenu();
     return parent.getParentMenu() != null
-        ? parent.getText() + (language == Language.FRENCH ? " : " : ": ") + item.getText()
+        ? parent.getText() + (language == Language.FRENCH ? "\u00a0: " : ": ") + item.getText()
         : item.getText();
   }
 
