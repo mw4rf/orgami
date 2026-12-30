@@ -4,10 +4,13 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -43,6 +46,7 @@ import orgami.app.model.RowIntent;
 import orgami.app.note.DrawerSheet;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Questions;
+import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
 import orgami.app.views.BackupSheet;
 import orgami.app.views.InspectorPane;
@@ -94,6 +98,10 @@ final class EntryActions {
   private final SeveralActions several;
   private DateEditor dates;
   private SessionState state;
+
+  /** The commands cut short that the user was told of. */
+  private final Set<UUID> stopped = new HashSet<>();
+
   private BiConsumer<Outcome.Finished, Concern> overriding;
   private Consumer<Concern> onWritten = _ -> {};
 
@@ -255,6 +263,9 @@ final class EntryActions {
 
   /** What the page of the problems has to say is announced when the user is elsewhere. */
   void tellProblems(SessionState state, boolean opening, Runnable show) {
+    if (state.phase() instanceof SessionState.Ready && tellStopped(state, show)) {
+      return;
+    }
     if (!opening && state.phase() instanceof SessionState.Ready && !state.problems().isEmpty()) {
       window
           .banners()
@@ -267,6 +278,37 @@ final class EntryActions {
                       "session.problem." + state.problems().getLast().kind().key() + ".title"),
                   List.of(new Banner.Action(messages.text("banner.problems.show"), show))));
     }
+  }
+
+  /**
+   * Tells of the commands that were cut short, each once and until the user closes it. The page has
+   * them too, with what else there is.
+   *
+   * @return whether there was one to tell
+   */
+  private boolean tellStopped(SessionState state, Runnable show) {
+    boolean any = false;
+    for (SessionProblem problem : state.problems()) {
+      if (problem.stopped().isEmpty() || !stopped.add(problem.stopped().get().command())) {
+        continue;
+      }
+      any = true;
+      String text =
+          WriteTexts.stopped(
+              problem.stopped().get(),
+              file -> FileNames.of(state.content().roots(), file),
+              messages);
+      window
+          .banners()
+          .show(
+              new Banner(
+                  Banner.Tone.UNCONFIRMED,
+                  new Banner.Subject(Banner.Subject.Kind.PROBLEMS, Optional.empty(), text),
+                  messages.text("session.problem.command-stopped.title"),
+                  text,
+                  List.of(new Banner.Action(messages.text("banner.problems.show"), show, true))));
+    }
+    return any;
   }
 
   // --- Intents ---------------------------------------------------------------

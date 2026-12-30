@@ -13,6 +13,8 @@ import java.util.UUID;
  * @param obstacle why nothing can be written until the application starts again, if so
  * @param interrupted the writes that were under way when the application last stopped
  * @param halfPairs the pairs of changes of which only the first was made
+ * @param stopped the commands of several writes that were under way, unless all was written
+ * @param lostRecord where the record of such commands was, if it could not be read
  * @param damagedParts how many parts of the journal could not be read; after a crash, one is normal
  * @param removedTempFiles how many leftover temp files were removed
  * @param problems what else could not be looked at or removed; paths and reasons, never content
@@ -21,17 +23,21 @@ public record StartUp(
     Optional<Refusal> obstacle,
     List<Interrupted> interrupted,
     List<HalfPair> halfPairs,
+    List<Stopped> stopped,
+    Optional<Path> lostRecord,
     int damagedParts,
     int removedTempFiles,
     List<String> problems) {
   public StartUp {
     interrupted = List.copyOf(interrupted);
     halfPairs = List.copyOf(halfPairs);
+    stopped = List.copyOf(stopped);
     problems = List.copyOf(problems);
   }
 
   static StartUp blocked(Refusal obstacle) {
-    return new StartUp(Optional.of(obstacle), List.of(), List.of(), 0, 0, List.of());
+    return new StartUp(
+        Optional.of(obstacle), List.of(), List.of(), List.of(), Optional.empty(), 0, 0, List.of());
   }
 
   /**
@@ -72,4 +78,39 @@ public record StartUp(
    * @param second the file it was to be removed from, with symbolic links resolved
    */
   public record HalfPair(UUID pair, String operation, Path first, Path second, Instant time) {}
+
+  /**
+   * A command of several writes whose end is not on record. It is reported once.
+   *
+   * @param command that of {@link WriteCoordinator.Command#id}
+   * @param operation name of the operation that the user asked for, undone or made again
+   * @param time when it began
+   * @param files in the order in which they were to be written, each once
+   * @param halfPairs those of {@link StartUp#halfPairs} that it has left
+   */
+  public record Stopped(
+      UUID command,
+      String operation,
+      WriteCoordinator.Course course,
+      Instant time,
+      List<FileState> files,
+      List<HalfPair> halfPairs) {
+    public Stopped {
+      files = List.copyOf(files);
+      halfPairs = List.copyOf(halfPairs);
+    }
+  }
+
+  /** What a command has left of a file, with symbolic links resolved. */
+  public record FileState(Path file, State state) {}
+
+  /** How much of what a command was to write in a file was written, as the journal has it. */
+  public enum State {
+    WRITTEN,
+    /** Some of its writes, and not all. */
+    PARTLY_WRITTEN,
+    NOT_WRITTEN,
+    /** The journal does not say it, or another program has written the file since. */
+    UNKNOWN
+  }
 }

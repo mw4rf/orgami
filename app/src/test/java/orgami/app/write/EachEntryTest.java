@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -259,6 +260,7 @@ class EachEntryTest {
     assertEquals(2, done.previews().size());
     before.forEach((name, text) -> assertEquals(text, read(name)));
     assertFalse(HeadlessFx.call(() -> writer.undoableProperty().get().isPresent()));
+    assertFalse(Files.exists(files.data().resolve("commands")), "nothing is on record");
   }
 
   /** Each of many entries is found in the file once, and the file is written once. */

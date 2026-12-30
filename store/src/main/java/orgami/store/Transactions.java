@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import orgami.orgcore.text.Utf8;
 import orgami.store.AtomicReplace.Prepared;
 import orgami.store.Evaluator.Base;
@@ -75,13 +76,16 @@ final class Transactions {
     return new Refusal.WorkspaceReadOnly(part, reason.reason());
   }
 
-  /** Executes a request; the pair is that of the journal, if it belongs to one. */
-  WriteResult run(WriteRequest request, Optional<PairMember> pair) {
+  /**
+   * Executes a request; the pair is that of the journal, if it belongs to one. See {@link
+   * Journal#begin}.
+   */
+  WriteResult run(WriteRequest request, Optional<PairMember> pair, Supplier<UUID> identifiers) {
     WriteResult result;
     try {
       result =
           switch (attempt(request)) {
-            case Attempt.Possible(Change change) -> write(request, change, pair);
+            case Attempt.Possible(Change change) -> write(request, change, pair, identifiers);
             case Attempt.Impossible(WriteResult reason) -> reason;
           };
     } catch (RuntimeException e) {
@@ -164,7 +168,8 @@ final class Transactions {
   }
 
   /** Steps 9 to 14. */
-  private WriteResult write(WriteRequest request, Change change, Optional<PairMember> pair) {
+  private WriteResult write(
+      WriteRequest request, Change change, Optional<PairMember> pair, Supplier<UUID> identifiers) {
     Base base = change.base();
     byte[] before = Utf8.encode(base.text().source().text());
     UUID transaction;
@@ -180,7 +185,8 @@ final class Transactions {
             change.content(),
             change.inverse(),
             base.isNew(),
-            pair)) {
+            pair,
+            identifiers)) {
           case ReadOnly refused -> {
             return Refused.because(refusal(refused));
           }

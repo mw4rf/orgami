@@ -28,6 +28,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -920,8 +921,7 @@ public final class Session implements AutoCloseable {
     List<SessionProblem> problems =
         new ArrayList<>(
             latest.problems().stream()
-                .filter(
-                    problem -> !problem.kind().isOfWrites() || problem.kind() == Kind.WRITE_LOST)
+                .filter(problem -> !problem.kind().isOfWrites() || problem.kind().isToldOnce())
                 .toList());
     found
         .obstacle()
@@ -957,6 +957,20 @@ public final class Session implements AutoCloseable {
                 new SessionProblem(
                     pair.operation().startsWith("clock-") ? Kind.HALF_CLOCKED : Kind.HALF_MOVED,
                     pair.first() + ", " + pair.second())));
+    for (StartUp.Stopped command : found.stopped()) {
+      // Of one that this run has begun, in a folder that was closed since, the writer tells.
+      if (!writer.hasBegun(command.command())) {
+        String files =
+            command.files().stream()
+                .map(file -> file.file().toString())
+                .collect(Collectors.joining(", "));
+        problems.add(new SessionProblem(Kind.COMMAND_STOPPED, files, Optional.of(command)));
+      }
+    }
+    found
+        .lostRecord()
+        .ifPresent(
+            file -> problems.add(new SessionProblem(Kind.COMMAND_UNREADABLE, file.toString())));
     found
         .problems()
         .forEach(problem -> problems.add(new SessionProblem(Kind.SAFETY_FILES, problem)));

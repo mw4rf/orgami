@@ -8,12 +8,14 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
@@ -64,6 +66,8 @@ import orgami.store.Refusal;
 import orgami.store.StoredBackup;
 import orgami.store.UndoToken;
 import orgami.store.WriteCoordinator;
+import orgami.store.WriteCoordinator.Command;
+import orgami.store.WriteCoordinator.Course;
 import orgami.store.WriteDetails;
 import orgami.store.WritePolicy;
 import orgami.store.WriteRequest;
@@ -229,6 +233,9 @@ public final class Writer {
 
   /** Whether another program works on the files: every write is refused. */
   private boolean held;
+
+  /** The commands of this run of the application: it says itself what becomes of them. */
+  private final Set<UUID> begun = new HashSet<>();
 
   /** Completes when no write is under way. */
   private CompletableFuture<?> underWay = CompletableFuture.completedFuture(null);
@@ -727,12 +734,35 @@ public final class Writer {
       }
       int asked = history;
       toWrite(
-          open ->
-              open.submitPair(pair.first(), pair.second())
-                  .thenAccept(
-                      result -> host.post(() -> over.accept(conclude(open, pair, result, asked)))),
+          open -> {
+            Command command =
+                begin(
+                    open,
+                    pair.second().name(),
+                    Course.CHANGE,
+                    Stream.of(pair.first(), pair.second()).map(WriteRequest::file).toList());
+            return command
+                .submitPair(pair.first(), pair.second())
+                .thenAccept(result ->
+                    host.post(() -> {
+                      PairOutcome outcome = conclude(open, pair, result, asked);
+                      command.end();
+                      over.accept(outcome);
+                    }));
+          },
           refused);
     });
+  }
+
+  /**
+   * Announces a command to the store.
+   *
+   * @param files one for each write, in their order
+   */
+  private Command begin(WriteCoordinator open, String operation, Course course, List<Path> files) {
+    Command command = open.command(operation, course, files);
+    begun.add(command.id());
+    return command;
   }
 
   private void answer(Consumer<PairOutcome> done, PairOutcome outcome) {
@@ -884,7 +914,11 @@ public final class Writer {
       List<WriteRequest> requests = new ArrayList<>();
       for (Part part : parts) {
         try {
-          requests.addAll(all.requests(part));
+          List<WriteRequest> ofPart = all.requests(part);
+          if (requests.isEmpty()) {
+            all.operation = ofPart.getLast().name();
+          }
+          requests.addAll(ofPart);
         } catch (RuntimeException e) {
           over.accept(notMade(defect(part.file(), e)));
           return;
@@ -907,7 +941,9 @@ public final class Writer {
                   over.accept(outcome);
                   last.complete(null);
                 };
+            List<Path> files = requests.stream().map(WriteRequest::file).toList();
             if (parts.size() == 1) {
+              all.command = begin(open, all.operation, Course.CHANGE, files);
               writeNext(open, all, end);
             } else {
               rehearse(open, requests)
@@ -915,6 +951,7 @@ public final class Writer {
                       host.post(() -> {
                         List<Finished> refusals = refusals(requests, previews);
                         if (refusals.isEmpty()) {
+                          all.command = begin(open, all.operation, Course.CHANGE, files);
                           writeNext(open, all, end);
                         } else {
                           host.rescan();
@@ -931,6 +968,7 @@ public final class Writer {
   /** The parts of one command on their way. */
   private static final class Parts {
     private final Deque<Part> left;
+    private Command command;
     private final boolean overriding;
     private final Target target;
     private final int history;
@@ -1051,9 +1089,6 @@ public final class Writer {
       return;
     }
     WriteRequest first = requests.getFirst();
-    if (parts.operation.isEmpty()) {
-      parts.operation = requests.getLast().name();
-    }
     boolean creates = first.target() instanceof WriteTarget.NewFile;
     Runnable next =
         () -> {
@@ -1062,7 +1097,9 @@ public final class Writer {
           writeNext(open, parts, over);
         };
     if (requests.size() == 1) {
-      open.submit(first)
+      parts
+          .command
+          .submit(first)
           .thenAccept(result ->
               host.post(() -> {
                 token(result)
@@ -1087,7 +1124,9 @@ public final class Writer {
       return;
     }
     WriteRequest second = requests.getLast();
-    open.submitPair(first, second)
+    parts
+        .command
+        .submitPair(first, second)
         .thenAccept(result ->
             host.post(() -> {
               switch (result) {
@@ -1349,6 +1388,12 @@ public final class Writer {
           open -> {
             // A synchronisation waits for the last part, not for the one under way.
             CompletableFuture<Void> last = new CompletableFuture<>();
+            all.command =
+                begin(
+                    open,
+                    all.operation,
+                    Course.CHANGE,
+                    parts.keySet().stream().map(Part::file).toList());
             writeNext(
                 open,
                 all,
@@ -1426,6 +1471,7 @@ public final class Writer {
 
   /** Remembers what was written as one step, and has the state of the session follow it. */
   private PartsOutcome conclude(Parts parts, Optional<PairOutcome> stopped) {
+    parts.command.end();
     boolean undoable = !parts.units.isEmpty() && parts.history == history;
     parts.isUndoable = undoable;
     if (undoable) {
@@ -1486,10 +1532,20 @@ public final class Writer {
     toWrite(
         open -> {
           CompletableFuture<Void> last = new CompletableFuture<>();
+          back.command =
+              begin(
+                  open,
+                  step.operation(),
+                  course(to),
+                  left.stream()
+                      .flatMap(unit -> tokens(List.of(unit)).reversed().stream())
+                      .map(UndoToken::file)
+                      .toList());
           backNext(
               open,
               back,
               () -> {
+                back.command.end();
                 showSteps();
                 ended();
                 last.complete(null);
@@ -1508,6 +1564,7 @@ public final class Writer {
   private static final class Back {
     private final Step step;
     private final Deque<Unit> left;
+    private Command command;
     private final Deque<Step> from;
     private final Deque<Step> to;
     private final int history;
@@ -1540,7 +1597,8 @@ public final class Writer {
           backNext(open, back, over);
         };
     if (unit.second().isEmpty()) {
-      open.undo(unit.token())
+      back.command
+          .undo(unit.token())
           .thenAccept(result ->
               host.post(() -> {
                 token(result)
@@ -1562,7 +1620,8 @@ public final class Writer {
     Second last = unit.second().get();
     UndoToken first = unit.token();
     UndoToken second = last.token();
-    open.undoPair(first, second)
+    back.command
+        .undoPair(first, second)
         .thenAccept(ended ->
             host.post(() -> {
               switch (ended) {
@@ -1690,6 +1749,14 @@ public final class Writer {
     close();
     target = Optional.of(new Target(preferences, requests));
     this.obstacle = obstacle;
+  }
+
+  /**
+   * Whether a command was one of this run of the application, which says what became of it even if
+   * the folder was closed meanwhile.
+   */
+  public boolean hasBegun(UUID command) {
+    return begun.contains(command);
   }
 
   /** Says that nothing may be written from now on, or that this is over. */
@@ -2155,81 +2222,87 @@ public final class Writer {
     from.pop();
     showSteps();
     toWrite(
-        open ->
-            open.undoPair(first, second)
-                .thenAccept(ended ->
-                    host.post(() -> {
-                      switch (ended) {
-                        case PairResult.Done(Written undone, Written other) -> {
-                          if (asked == history) {
-                            this.last = List.of(undone.undo(), other.undo());
-                            push(
-                                to,
-                                new Step(
-                                    step.operation(),
-                                    undone.undo(),
-                                    Optional.of(
-                                        new Second(
-                                            last.operation(), last.before(), other.undo()))));
-                          }
-                          tell(undone(second, undone));
-                          tell(undone(first, other));
+        open -> {
+          Command command =
+              begin(open, step.operation(), course(to), List.of(second.file(), first.file()));
+          return command
+              .undoPair(first, second)
+              .thenAccept(ended ->
+                  host.post(() -> {
+                    switch (ended) {
+                      case PairResult.Done(Written undone, Written other) -> {
+                        if (asked == history) {
+                          this.last = List.of(undone.undo(), other.undo());
+                          push(
+                              to,
+                              new Step(
+                                  step.operation(),
+                                  undone.undo(),
+                                  Optional.of(
+                                      new Second(last.operation(), last.before(), other.undo()))));
                         }
-                        case PairResult.NothingDone(
-                                PairResult.Member cause,
-                                WriteResult result) -> {
-                          if (asked == history && mayPass(result)) {
-                            push(from, step);
-                          }
-                          tell(undone(cause == PairResult.Member.FIRST ? second : first, result));
-                        }
-                        case PairResult.HalfDone(_, Written undone, Optional<WriteResult> other)
-                            when other.flatMap(Writer::perhaps).isPresent() -> {
-                          if (asked == history) {
-                            UndoToken token = perhaps(other.get()).get();
-                            this.last = List.of(undone.undo(), token);
-                            push(
-                                to,
-                                new Step(
-                                    step.operation(),
-                                    undone.undo(),
-                                    Optional.of(
-                                        new Second(last.operation(), last.before(), token))));
-                          }
-                          tell(undone(second, undone));
-                          tell(undone(first, other.get()));
-                        }
-                        case PairResult.HalfDone half -> {
-                          open.settle(half.pair());
-                          if (asked == history) {
-                            token(half.first())
-                                .ifPresent(token -> {
-                                  this.last = List.of(token);
-                                  push(to, new Step(last.operation(), token));
-                                });
-                            rest(half)
-                                .ifPresent(whole ->
-                                    push(from, whole ? step : new Step(last.before(), first)));
-                          }
-                          host.catchUp();
-                          host.rescan();
-                          PairOutcome.HalfMade outcome =
-                              new PairOutcome.HalfMade(
-                                  undone(second, half.first()),
-                                  half.second().map(result -> undone(first, result)));
-                          note(outcome);
-                          Platform.runLater(() -> onHalfUndone.accept(step.operation(), outcome));
-                        }
+                        tell(undone(second, undone));
+                        tell(undone(first, other));
                       }
-                      showSteps();
-                      ended();
-                    })),
+                      case PairResult.NothingDone(PairResult.Member cause, WriteResult result) -> {
+                        if (asked == history && mayPass(result)) {
+                          push(from, step);
+                        }
+                        tell(undone(cause == PairResult.Member.FIRST ? second : first, result));
+                      }
+                      case PairResult.HalfDone(_, Written undone, Optional<WriteResult> other)
+                          when other.flatMap(Writer::perhaps).isPresent() -> {
+                        if (asked == history) {
+                          UndoToken token = perhaps(other.get()).get();
+                          this.last = List.of(undone.undo(), token);
+                          push(
+                              to,
+                              new Step(
+                                  step.operation(),
+                                  undone.undo(),
+                                  Optional.of(new Second(last.operation(), last.before(), token))));
+                        }
+                        tell(undone(second, undone));
+                        tell(undone(first, other.get()));
+                      }
+                      case PairResult.HalfDone half -> {
+                        open.settle(half.pair());
+                        if (asked == history) {
+                          token(half.first())
+                              .ifPresent(token -> {
+                                this.last = List.of(token);
+                                push(to, new Step(last.operation(), token));
+                              });
+                          rest(half)
+                              .ifPresent(whole ->
+                                  push(from, whole ? step : new Step(last.before(), first)));
+                        }
+                        host.catchUp();
+                        host.rescan();
+                        PairOutcome.HalfMade outcome =
+                            new PairOutcome.HalfMade(
+                                undone(second, half.first()),
+                                half.second().map(result -> undone(first, result)));
+                        note(outcome);
+                        Platform.runLater(() -> onHalfUndone.accept(step.operation(), outcome));
+                      }
+                    }
+                    command.end();
+                    showSteps();
+                    ended();
+                  }));
+        },
         why -> {
           push(from, step);
           showSteps();
           tell(new Blocked(first.file(), why), UNDO);
           ended();
         });
+  }
+
+  /** Says what is being done when a step goes on this pile. */
+  private Course course(Deque<Step> to) {
+    return to == redo ? Course.UNDO : Course.REDO;
   }
 
   private static Finished undone(UndoToken token, WriteResult result) {

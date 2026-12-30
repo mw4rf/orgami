@@ -16,6 +16,7 @@ import orgami.app.command.Commands;
 import orgami.app.controls.MessagePane;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
+import orgami.app.model.FileNames;
 import orgami.app.model.FirstLook;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -85,7 +86,15 @@ public final class Pages {
     }
     for (SessionProblem problem : state.problems()) {
       String key = "session.problem." + problem.kind().key();
-      section(page, messages.text(key + ".title"), messages.text(key + ".text", problem.detail()));
+      section(
+          page,
+          messages.text(key + ".title"),
+          problem
+              .stopped()
+              .map(command ->
+                  WriteTexts.stopped(
+                      command, file -> FileNames.of(state.content().roots(), file), messages))
+              .orElseGet(() -> messages.text(key + ".text", problem.detail())));
     }
     for (ScanProblem problem : state.content().problems()) {
       String key =

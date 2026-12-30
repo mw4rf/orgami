@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import orgami.store.JournalRecord.Abort;
 import orgami.store.JournalRecord.Begin;
@@ -127,6 +128,7 @@ final class Journal {
   private final SequencedMap<UUID, Begin> unfinished = new LinkedHashMap<>();
   private final Set<UUID> leftOpen = new HashSet<>();
   private final List<Damage> damage = new ArrayList<>();
+  private boolean cutShort;
   private long lastNumber;
   private Path segment;
   private int segmentSize;
@@ -149,11 +151,13 @@ final class Journal {
 
   static Journal open(SafetyDirectory directory, InstantSource clock, int segmentLimit) {
     Journal journal = new Journal(directory, clock, segmentLimit);
+    Path newest = null;
     try {
       directory.ensure(journal.root);
       List<Path> segments = journal.segments();
       if (!segments.isEmpty()) {
         Path last = segments.getLast();
+        newest = last;
         journal.lastNumber = Long.parseLong(last.getFileName().toString().substring(0, 10));
         // What was read must not vanish later: the program may have stopped before it flushed.
         journal.ops.force(last);
@@ -166,6 +170,9 @@ final class Journal {
     try {
       History history = journal.read();
       journal.damage.addAll(history.damage());
+      // Damages are in the order of the segments.
+      journal.cutShort =
+          !history.damage().isEmpty() && history.damage().getLast().segment().equals(newest);
       for (Transaction transaction : history.transactions()) {
         if (transaction.completion().isEmpty()) {
           journal.unfinished.put(transaction.begin().transaction(), transaction.begin());
@@ -185,6 +192,14 @@ final class Journal {
   /** What could not be read when the journal was opened. */
   List<Damage> damage() {
     return List.copyOf(damage);
+  }
+
+  /**
+   * Whether the last thing that the session before has written could not be read: a transaction
+   * that the journal does not have may then have been there.
+   */
+  boolean isCutShort() {
+    return cutShort;
   }
 
   /** Reads the whole journal again. */
@@ -247,11 +262,14 @@ final class Journal {
    * @param inverse the edits that lead from {@code after} back to the backup; checked here
    */
   Begun begin(Path file, Backup backup, String operation, byte[] after, List<ByteEdit> inverse) {
-    return begin(file, backup, operation, after, inverse, false, Optional.empty());
+    return begin(
+        file, backup, operation, after, inverse, false, Optional.empty(), UUID::randomUUID);
   }
 
   /**
    * Does the same for a creation, whose backup is that of an empty file, or for a member of a pair.
+   *
+   * @param identifiers gives that of the transaction, a new one each time it is asked
    */
   Begun begin(
       Path file,
@@ -260,10 +278,11 @@ final class Journal {
       byte[] after,
       List<ByteEdit> inverse,
       boolean creation,
-      Optional<PairMember> pair) {
+      Optional<PairMember> pair,
+      Supplier<UUID> identifiers) {
     Begin begin =
         new Begin(
-            UUID.randomUUID(),
+            identifiers.get(),
             clock.instant(),
             operation,
             file,

@@ -73,6 +73,22 @@ public final class ApplicationFile {
     }
   }
 
+  /**
+   * Removes the file, if there is one.
+   *
+   * @throws IOException if it may still be there, now or after a power cut
+   */
+  public void remove() throws IOException {
+    try {
+      ops.delete(path);
+      ops.forceDirectory(path.getParent());
+    } catch (FileOpsException e) {
+      if (e.kind() != FileOpsException.Kind.NOT_FOUND) {
+        throw failure(e);
+      }
+    }
+  }
+
   private void replace(byte[] content, byte[] expected) throws IOException {
     switch (new AtomicReplace(ops).prepare(path, content)) {
       case NotReplaced(_, String reason, _) -> throw failure(reason);

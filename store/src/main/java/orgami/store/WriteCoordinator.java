@@ -8,7 +8,9 @@ import java.time.InstantSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -116,6 +118,7 @@ public final class WriteCoordinator {
   private BackupVault vault;
   private Journal journal;
   private Transactions transactions;
+  private CommandRecords commands;
   private Backups backups;
   private Instant maintained = Instant.MIN;
 
@@ -170,7 +173,7 @@ public final class WriteCoordinator {
 
   /** Makes a change. */
   public CompletableFuture<WriteResult> submit(WriteRequest request) {
-    return submit(() -> run(request, Optional.empty()), Refused::because);
+    return submit(() -> run(request, Optional.empty(), UUID::randomUUID), Refused::because);
   }
 
   /** Says what a change would do. Reads the file, in its turn, and writes nothing anywhere. */
@@ -194,8 +197,13 @@ public final class WriteCoordinator {
    * already, neither is made.
    */
   public CompletableFuture<PairResult> submitPair(WriteRequest first, WriteRequest second) {
+    return submitPair(first, second, UUID::randomUUID);
+  }
+
+  private CompletableFuture<PairResult> submitPair(
+      WriteRequest first, WriteRequest second, Supplier<UUID> identifiers) {
     return submit(
-        () -> runPair(first, second),
+        () -> runPair(first, second, identifiers),
         reason -> new PairResult.NothingDone(Member.FIRST, Refused.because(reason)));
   }
 
@@ -255,6 +263,9 @@ public final class WriteCoordinator {
     CompletableFuture<Void> done =
         submit(
             () -> {
+              if (commands != null) {
+                commands.close();
+              }
               instance.ifPresent(InstanceLock::release);
               instance = Optional.empty();
               obstacle = Optional.of(Refusal.Plain.CLOSED);
@@ -269,6 +280,101 @@ public final class WriteCoordinator {
       closed = true;
     }
     return done;
+  }
+
+  /** What a command does to what the user has asked for. */
+  public enum Course {
+    CHANGE,
+    UNDO,
+    REDO
+  }
+
+  /**
+   * Announces a command. If it is to make several writes, it is on record from before the first one
+   * to its end, so that the next start can tell what a stop has left of it (plan/SAFETY.md §8). If
+   * the record cannot be written, the command is made all the same: no safety depends on it.
+   *
+   * @param operation what the user asked for, by the name of an operation
+   * @param files one for each write that is meant to be made, in their order
+   */
+  public Command command(String operation, Course course, List<Path> files) {
+    Command command = new Command();
+    if (files.size() > 1) {
+      submit(
+          () -> {
+            if (obstacle.isEmpty() && transactions.obstacle().isEmpty()) {
+              commands.begin(
+                  new CommandRecords.Entry(
+                      command.id,
+                      clock.instant(),
+                      operation,
+                      course,
+                      files.stream().map(this::resolved).toList()));
+            }
+            return null;
+          },
+          reason -> null);
+    }
+    return command;
+  }
+
+  /** Returns a path as the journal has it. */
+  private Path resolved(Path file) {
+    try {
+      return transactions.realPath(file);
+    } catch (FileOpsException e) {
+      return file;
+    }
+  }
+
+  /** The writes that belong to a command. Each is made as if it were alone. */
+  public final class Command {
+    private final UUID id = UUID.randomUUID();
+    // For the jobs, one at a time.
+    private int count;
+
+    private Command() {}
+
+    public UUID id() {
+      return id;
+    }
+
+    /** See {@link WriteCoordinator#submit(WriteRequest)}. */
+    public CompletableFuture<WriteResult> submit(WriteRequest request) {
+      return WriteCoordinator.this.submit(
+          () -> run(request, Optional.empty(), this::next), Refused::because);
+    }
+
+    /** See {@link WriteCoordinator#submitPair}. */
+    public CompletableFuture<PairResult> submitPair(WriteRequest first, WriteRequest second) {
+      return WriteCoordinator.this.submitPair(first, second, this::next);
+    }
+
+    /** See {@link WriteCoordinator#undo(UndoToken)}. */
+    public CompletableFuture<WriteResult> undo(UndoToken write) {
+      return submit(undoing(write));
+    }
+
+    /** See {@link WriteCoordinator#undoPair}. */
+    public CompletableFuture<PairResult> undoPair(UndoToken first, UndoToken second) {
+      return WriteCoordinator.this.submitPair(undoing(second), undoing(first), this::next);
+    }
+
+    /** Says that nothing more comes, and that the caller tells what became of it. */
+    public CompletableFuture<Void> end() {
+      return WriteCoordinator.this.submit(
+          () -> {
+            if (commands != null) {
+              commands.end(id);
+            }
+            return null;
+          },
+          reason -> null);
+    }
+
+    private UUID next() {
+      return CommandRecords.transaction(id, ++count);
+    }
   }
 
   // The queue.
@@ -387,19 +493,25 @@ public final class WriteCoordinator {
     backups = new Backups(ops, vault, journal);
     Recovery.Report report = Recovery.run(ops, vault, journal, directoriesOfFiles());
     List<String> problems = new ArrayList<>(report.failures());
-    List<StartUp.HalfPair> halfPairs = List.of();
+    Optional<Journal.History> history = Optional.empty();
     try {
-      halfPairs = journal.read().halfPairs().stream().map(WriteCoordinator::halfPair).toList();
+      history = Optional.of(journal.read());
     } catch (FileOpsException e) {
       problems.add(e.getMessage());
     }
+    commands = new CommandRecords(ops, application);
+    CommandRecords.Found left = new CommandRecords.Found(List.of(), Optional.empty());
     if (transactions.obstacle().isEmpty()) {
+      // Otherwise it stays, for a start that can remove it.
+      left = commands.take();
       problems.addAll(maintain());
     }
     return new StartUp(
         transactions.obstacle(),
         report.findings().stream().map(WriteCoordinator::interrupted).toList(),
-        halfPairs,
+        halfPairs(history),
+        stopped(left.entries(), history),
+        left.unreadable(),
         report.damage().size(),
         report.removedTempFiles().size(),
         problems);
@@ -410,6 +522,56 @@ public final class WriteCoordinator {
     Set<Path> directories = new TreeSet<>();
     workspace.scanner().scan().files().keySet().forEach(file -> directories.add(file.getParent()));
     return directories;
+  }
+
+  private static List<StartUp.HalfPair> halfPairs(Optional<Journal.History> history) {
+    return history.stream()
+        .flatMap(read -> read.halfPairs().stream())
+        .map(WriteCoordinator::halfPair)
+        .toList();
+  }
+
+  /** Those of which something was not written, or may not have been. */
+  private List<StartUp.Stopped> stopped(
+      List<CommandRecords.Entry> entries, Optional<Journal.History> history) {
+    return entries.stream()
+        .map(entry -> stopped(entry, history))
+        .filter(one -> one.files().stream().anyMatch(file -> file.state() != StartUp.State.WRITTEN))
+        .toList();
+  }
+
+  /** The recovery has concluded on every transaction that it could, from the files themselves. */
+  private StartUp.Stopped stopped(CommandRecords.Entry entry, Optional<Journal.History> history) {
+    List<Journal.Transaction> made =
+        history.stream()
+            .flatMap(read -> read.transactions().stream())
+            .filter(one -> entry.has(one.begin().transaction()))
+            .toList();
+    List<StartUp.FileState> files = new ArrayList<>();
+    for (Path file : new LinkedHashSet<>(entry.files())) {
+      List<Journal.Transaction> here =
+          made.stream().filter(one -> one.begin().file().equals(file)).toList();
+      long written = here.stream().filter(Journal.Transaction::committed).count();
+      StartUp.State state;
+      if (here.stream().anyMatch(one -> one.completion().isEmpty())) {
+        state = StartUp.State.UNKNOWN;
+      } else if (written >= Collections.frequency(entry.files(), file)) {
+        state = StartUp.State.WRITTEN;
+      } else if (history.isEmpty() || journal.isCutShort()) {
+        state = StartUp.State.UNKNOWN;
+      } else {
+        state = written == 0 ? StartUp.State.NOT_WRITTEN : StartUp.State.PARTLY_WRITTEN;
+      }
+      files.add(new StartUp.FileState(file, state));
+    }
+    List<StartUp.HalfPair> halves =
+        history.stream()
+            .flatMap(read -> read.halfPairs().stream())
+            .filter(first -> entry.has(first.transaction()))
+            .map(WriteCoordinator::halfPair)
+            .toList();
+    return new StartUp.Stopped(
+        entry.command(), entry.operation(), entry.course(), entry.time(), files, halves);
   }
 
   private static StartUp.HalfPair halfPair(Begin first) {
@@ -488,18 +650,19 @@ public final class WriteCoordinator {
     }
   }
 
-  private WriteResult run(WriteRequest request, Optional<PairMember> pair) {
+  private WriteResult run(
+      WriteRequest request, Optional<PairMember> pair, Supplier<UUID> identifiers) {
     if (obstacle.isPresent()) {
       return Refused.because(obstacle.get());
     }
-    WriteResult result = transactions.run(request, pair);
+    WriteResult result = transactions.run(request, pair, identifiers);
     if (result instanceof Written) {
       maintainLater();
     }
     return result;
   }
 
-  private PairResult runPair(WriteRequest first, WriteRequest second) {
+  private PairResult runPair(WriteRequest first, WriteRequest second, Supplier<UUID> identifiers) {
     if (obstacle.isPresent()) {
       return new PairResult.NothingDone(Member.FIRST, Refused.because(obstacle.get()));
     }
@@ -523,7 +686,8 @@ public final class WriteCoordinator {
     }
 
     UUID pair = UUID.randomUUID();
-    WriteResult added = run(first, Optional.of(new PairMember(pair, true, secondFile)));
+    WriteResult added =
+        run(first, Optional.of(new PairMember(pair, true, secondFile)), identifiers);
     if (added instanceof ReplacedNotConfirmed) {
       return new PairResult.HalfDone(pair, added, Optional.empty());
     }
@@ -531,7 +695,8 @@ public final class WriteCoordinator {
       // Also when there was nothing to add: the text would then be removed and be nowhere.
       return new PairResult.NothingDone(Member.FIRST, added);
     }
-    WriteResult removed = run(second, Optional.of(new PairMember(pair, false, firstFile)));
+    WriteResult removed =
+        run(second, Optional.of(new PairMember(pair, false, firstFile)), identifiers);
     return removed instanceof Written secondWritten
         ? new PairResult.Done(firstWritten, secondWritten)
         : new PairResult.HalfDone(pair, added, Optional.of(removed));

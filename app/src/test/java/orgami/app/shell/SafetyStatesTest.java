@@ -52,12 +52,14 @@ import orgami.app.controls.DiffView;
 import orgami.app.controls.NoteSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Banner;
 import orgami.app.model.DiffRows.TextRow;
 import orgami.app.model.Findings;
 import orgami.app.model.Findings.Finding;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.SidebarModel;
 import orgami.app.session.Session;
+import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
@@ -174,6 +176,78 @@ class SafetyStatesTest {
 
   private static String suffix(Language language) {
     return "-" + language.name().toLowerCase(Locale.ROOT);
+  }
+
+  // --- A command cut short ---------------------------------------------------
+
+  /**
+   * Leaves the record of a command, as a stop does, and says what the journal has of it: nothing.
+   */
+  private void leaveRecord(String record) throws IOException {
+    Path commands = Files.createDirectories(files.data().resolve("commands"));
+    Files.writeString(commands.resolve("commands.toml"), record);
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aCommandCutShortIsToldOnceInABannerAndInTheNotices(Language language) throws Exception {
+    messages = Messages.load(language);
+    Path other = files.write("b.org", "* B\n").toRealPath();
+    Path first = files.write("a.org", "* A\n").toRealPath();
+    leaveRecord(
+        """
+        version = 1
+
+        [[command]]
+        id = "00000000-0000-4000-8000-000000000001"
+        time = "2024-02-29T14:00:00Z"
+        operation = "set-tags"
+        course = "undo"
+        files = [
+        "%s",
+        "%s",
+        ]
+        """
+            .formatted(first, other));
+    open("* A\n", "");
+    HeadlessFx.waitUntil("banner", () -> !window.banners().banners().isEmpty());
+
+    Banner banner = fx(() -> window.banners().banners().getFirst());
+    assertEquals(Banner.Tone.UNCONFIRMED, banner.tone());
+    assertEquals(messages.text("session.problem.command-stopped.title"), banner.title());
+    List<String> lines = banner.text().lines().toList();
+    assertEquals(3, lines.size());
+    assertTrue(
+        lines
+            .getFirst()
+            .contains(messages.text("stopped.undo", messages.text("operation.name.set-tags"))));
+    assertTrue(lines.get(1).startsWith(messages.text("stopped.not-written", "").substring(0, 8)));
+    assertTrue(lines.get(1).contains("a.org") && lines.get(1).contains("b.org"));
+    run(CommandId.SHOW_DIAGNOSTICS);
+    assertTrue(
+        awaitFindings().groups().stream()
+            .filter(group -> group.kind() == Findings.Kind.NOT_MADE)
+            .flatMap(group -> group.findings().stream())
+            .anyMatch(finding -> finding.banner().filter(banner::equals).isPresent()));
+    HeadlessFx.run(banner.actions().getFirst().run());
+    awaitText(banner.text());
+    Snapshots.save("command-stopped" + suffix(language), scene);
+
+    session.close();
+    session.closed().toCompletableFuture().join();
+    try (Stream<Path> left = Files.list(files.data().resolve("commands"))) {
+      assertEquals(List.of(), left.toList());
+    }
+  }
+
+  @Test
+  void aRecordThatCannotBeReadIsTold() throws Exception {
+    leaveRecord("?");
+    open("* A\n", "");
+    TestWorkspace.await(session, state -> !state.problems().isEmpty());
+    assertEquals(
+        List.of(SessionProblem.Kind.COMMAND_UNREADABLE),
+        state().problems().stream().map(SessionProblem::kind).toList());
   }
 
   // --- Diagnostics -----------------------------------------------------------

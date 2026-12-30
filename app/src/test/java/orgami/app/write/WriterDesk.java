@@ -103,6 +103,14 @@ final class WriterDesk {
     return open();
   }
 
+  /** Does something before all that is already waiting on the thread of the session. */
+  void next(Runnable task) {
+    List<Runnable> waiting = new ArrayList<>(work);
+    work.clear();
+    work.add(task);
+    work.addAll(waiting);
+  }
+
   /** Asks for something and returns the answer, once nothing is left to do. */
   <T> T ask(Consumer<Consumer<T>> question) {
     List<T> answers = new ArrayList<>();

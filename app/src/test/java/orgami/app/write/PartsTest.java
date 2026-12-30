@@ -364,6 +364,7 @@ class PartsTest {
             .toList());
     assertEquals(three(), texts());
     assertFalse(canUndo());
+    assertFalse(Files.exists(files.data().resolve("commands")), "nothing is on record");
   }
 
   // --- The same bytes as one by one ------------------------------------------

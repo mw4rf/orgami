@@ -1,12 +1,20 @@
 package orgami.app.session;
 
+import java.util.Optional;
+import orgami.store.StartUp;
+
 /**
  * Something that kept the session from doing what was asked. What is wrong inside the workspace is
  * in {@link WorkspaceContent}.
  *
  * @param detail a path or a reason, for the user; never content of an Org file
+ * @param stopped the command of which the end is not known, for {@link Kind#COMMAND_STOPPED}
  */
-public record SessionProblem(Kind kind, String detail) {
+public record SessionProblem(Kind kind, String detail, Optional<StartUp.Stopped> stopped) {
+  public SessionProblem(Kind kind, String detail) {
+    this(kind, detail, Optional.empty());
+  }
+
   /** What happened. The key of its text is {@code session.problem.} and {@link #key}. */
   public enum Kind {
     /** {@code preferences.toml} exists and could not be read. */
@@ -27,6 +35,10 @@ public record SessionProblem(Kind kind, String detail) {
     HALF_MOVED("half-moved"),
     /** A clock was stopped, and the other one of the same change was not started. */
     HALF_CLOCKED("half-clocked"),
+    /** A command of several writes was cut short by the end of the application. */
+    COMMAND_STOPPED("command-stopped"),
+    /** Such commands may have been, and what is known of them cannot be read. */
+    COMMAND_UNREADABLE("command-unreadable"),
     /** A backup or a record of the application could not be looked at or removed. */
     SAFETY_FILES("safety-files"),
     /** The files were read and could not be shown: a defect of the application. */
@@ -42,6 +54,11 @@ public record SessionProblem(Kind kind, String detail) {
       return key;
     }
 
+    /** Whether the store reports it once: it stays until the application ends. */
+    boolean isToldOnce() {
+      return this == WRITE_LOST || this == COMMAND_STOPPED || this == COMMAND_UNREADABLE;
+    }
+
     /** Whether it is about what was written, or is not. */
     boolean isOfWrites() {
       return switch (this) {
@@ -52,6 +69,8 @@ public record SessionProblem(Kind kind, String detail) {
             WRITE_UNDETERMINED,
             HALF_MOVED,
             HALF_CLOCKED,
+            COMMAND_STOPPED,
+            COMMAND_UNREADABLE,
             SAFETY_FILES ->
             true;
         case PREFERENCES_UNREADABLE, NOT_SAVED, DEFECT -> false;
