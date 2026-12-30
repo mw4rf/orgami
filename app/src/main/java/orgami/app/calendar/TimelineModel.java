@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import orgami.app.model.AgendaList;
-import orgami.engine.index.EntryInfo;
 
 /**
  * What a timeline shows. Immutable, and made in the background by a {@link TimelineRequest}.
@@ -61,31 +60,33 @@ public record TimelineModel(
   }
 
   /** Finds on a day the item that is there for the same reason as one of another model. */
-  Optional<GridItem> sameOn(LocalDate day, GridItem before, Optional<EntryInfo> entry) {
+  Optional<GridItem> sameOn(LocalDate day, GridItem before, Predicate<GridItem> same) {
     int index = indexOf(day);
-    if (index < 0 || entry.isEmpty()) {
+    if (index < 0) {
       return Optional.empty();
     }
     return days.get(index).items().stream()
-        .filter(item -> item.row().entry() == entry.get())
+        .filter(same)
         .min(Comparator.comparingInt(difference(before)));
   }
 
   private static ToIntFunction<GridItem> difference(GridItem before) {
     return item ->
-        (item.reason().kind() == before.reason().kind() ? 0 : 2)
-            + (CalendarItems.timeOfDay(item.reason())
-                    .equals(CalendarItems.timeOfDay(before.reason()))
-                ? 0
-                : 1);
+        item.event().isPresent() || before.event().isPresent()
+            ? 0
+            : (item.hasKindOf(before) ? 0 : 2)
+                + (CalendarItems.timeOfDay(item.reason())
+                        .equals(CalendarItems.timeOfDay(before.reason()))
+                    ? 0
+                    : 1);
   }
 
-  /** Finds the item of an entry on the day that is the nearest to another one. */
-  Optional<GridCursor> find(EntryInfo entry, LocalDate day) {
+  /** Finds the item that a condition accepts on the day that is the nearest to another one. */
+  Optional<GridCursor> find(Predicate<GridItem> same, LocalDate day) {
     return days.stream()
         .sorted(
             Comparator.comparingLong(shown -> Math.abs(ChronoUnit.DAYS.between(day, shown.date()))))
-        .flatMap(shown -> on(shown, item -> item.row().entry() == entry).stream())
+        .flatMap(shown -> on(shown, same).stream())
         .findFirst();
   }
 

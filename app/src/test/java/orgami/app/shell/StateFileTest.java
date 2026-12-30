@@ -42,7 +42,8 @@ class StateFileTest {
           List.of(
               new CapturePlace(Path.of("/x/a.org"), List.of("To \"bill\"", "Été\\2")),
               new CapturePlace(Path.of("/x/b.org"), List.of())),
-          true);
+          true,
+          false);
 
   @TempDir private Path directory;
 
@@ -83,7 +84,8 @@ class StateFileTest {
             Set.of(),
             Optional.of(new ShownFile(Path.of("/x/a.org"))),
             List.of(),
-            false);
+            false,
+            true);
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
   }
@@ -98,7 +100,8 @@ class StateFileTest {
         STATE.sidebarGroups(),
         Optional.of(shown),
         STATE.captured(),
-        STATE.closedEntries());
+        STATE.closedEntries(),
+        STATE.systemEvents());
   }
 
   @ParameterizedTest

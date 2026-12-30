@@ -432,7 +432,7 @@ public final class AccessibilityAudit {
   }
 
   /** The ratio of WCAG, from 1 to 21. */
-  static double ratio(int one, int other) {
+  public static double ratio(int one, int other) {
     double a = luminance(one);
     double b = luminance(other);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

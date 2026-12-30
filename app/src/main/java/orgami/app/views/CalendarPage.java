@@ -17,10 +17,12 @@ import javafx.scene.layout.StackPane;
 import orgami.app.calendar.CalendarChanges;
 import orgami.app.calendar.EntryColors;
 import orgami.app.calendar.GridCursor;
+import orgami.app.calendar.MonthGridModel;
 import orgami.app.calendar.MonthGridRequest;
 import orgami.app.calendar.MonthGridView;
 import orgami.app.calendar.Period;
 import orgami.app.calendar.Period.Kind;
+import orgami.app.calendar.SystemEventItems;
 import orgami.app.calendar.TimeGridRequest;
 import orgami.app.calendar.TimeGridView;
 import orgami.app.calendar.TimelinePeriod;
@@ -32,6 +34,7 @@ import orgami.app.controls.MessagePane;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
 import orgami.app.model.EntryMatches;
+import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
@@ -83,6 +86,7 @@ public final class CalendarPage {
 
   private SessionState state;
   private boolean closed;
+  private EventSource events = EventSource.NONE;
 
   /** Whether the user has asked for the date, to which the view is still to go. */
   private boolean going = true;
@@ -251,10 +255,14 @@ public final class CalendarPage {
                 : Optional.empty();
   }
 
-  /** Returns what is in sight of the selected entry, else the calendar: a popover goes there. */
+  /**
+   * Returns what is in sight of the selected entry or event, else the calendar: a popover goes
+   * there.
+   */
   public Node selectedNode() {
     Node view = inSight(month) ? month : inSight(timeline) ? timeline : grid;
-    return selectedRows().isEmpty()
+    boolean selected = cursor().filter(at -> !at.more() && at.item().isPresent()).isPresent();
+    return !selected
             || !(view.queryAccessibleAttribute(AccessibleAttribute.FOCUS_ITEM) instanceof Node chip)
         ? view
         : chip;
@@ -300,10 +308,12 @@ public final class CalendarPage {
         int days = (int) (wanted.last().toEpochDay() - wanted.first().toEpochDay()) + 1;
         TimeGridRequest request =
             TimeGridRequest.of(wanted.first(), days, filter, state).withClosed(closed);
+        SystemEventItems shownEvents = events(wanted.first(), wanted.last());
         submit(
             () ->
                 new Answer<>(
-                    request.evaluate(messages, colors), EntryMatches.between(before, files)),
+                    shownEvents.in(request.evaluate(messages, colors)),
+                    EntryMatches.between(before, files)),
             answer -> {
               grid.show(answer.model(), answer.matches());
               settle(grid, () -> grid.selectionProperty().get().day(), () -> grid.goTo(date));
@@ -313,10 +323,14 @@ public final class CalendarPage {
         AgendaList before = month.modelProperty().get().rows();
         MonthGridRequest request =
             MonthGridRequest.of(YearMonth.from(wanted.first()), filter, state).withClosed(closed);
+        // Its six weeks have days of other months too.
+        SystemEventItems shownEvents =
+            events(wanted.first().minusWeeks(1), wanted.first().plusWeeks(MonthGridModel.WEEKS));
         submit(
             () ->
                 new Answer<>(
-                    request.evaluate(messages, colors), EntryMatches.between(before, files)),
+                    shownEvents.in(request.evaluate(messages, colors)),
+                    EntryMatches.between(before, files)),
             answer -> {
               month.show(answer.model(), answer.matches());
               settle(month, () -> month.selectionProperty().get().day(), () -> month.goTo(date));
@@ -345,6 +359,22 @@ public final class CalendarPage {
     }
   }
 
+  /** Sets where the events of the calendar of the system come from. */
+  public void setEvents(EventSource value) {
+    events = value;
+  }
+
+  /** The events have changed. The year, which counts entries only, stays as it is. */
+  public void showEvents() {
+    if (state != null && period.kind() != Kind.YEAR) {
+      show(filter, state, closed);
+    }
+  }
+
+  private SystemEventItems events(LocalDate first, LocalDate last) {
+    return new SystemEventItems(events.between(first, last), messages);
+  }
+
   /** Shows the days that the list wants: the first ones, or more while the user goes on. */
   private void showList(TimelinePeriod days) {
     if (period.kind() != Kind.LIST) {
@@ -355,9 +385,13 @@ public final class CalendarPage {
     List<FileOutline> files = state.content().listedFiles();
     EntryColors colors = EntryColors.of(state.preferences());
     TimelineRequest request = TimelineRequest.of(days, filter, state).withClosed(closed);
+    SystemEventItems shownEvents = events(days.first(), days.last());
     status.set(Status.LOADING);
     submit(
-        () -> new Answer<>(request.evaluate(messages, colors), EntryMatches.between(before, files)),
+        () ->
+            new Answer<>(
+                shownEvents.in(request.evaluate(messages, colors)),
+                EntryMatches.between(before, files)),
         answer -> {
           Optional<LocalDate> day = timeline.selectionProperty().get().day();
           timeline.show(answer.model(), answer.matches());

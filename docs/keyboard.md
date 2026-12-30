@@ -95,6 +95,7 @@ command, and Enter runs it. It also shows the shortcuts, and says why a command 
 | Show List | `Cmd-5` | `show-list` |
 | Show Last List | none | `show-last-list` |
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
+| Show System Events | none | `toggle-system-events` |
 | Show Reminders | none | `show-reminders` |
 | Go to Today | `Cmd-T` | `go-today` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
@@ -123,7 +124,8 @@ command, and Enter runs it. It also shows the shortcuts, and says why a command 
 | Copy Diagnostics | none | `copy-diagnostics` |
 
 Some commands are there only while the preferences ask for them: Sync and Show Sync Log with
-`git.enabled = true`, Export Calendar with `ical.enabled = true`, Show Reminders with a reminder rule, the
+`git.enabled = true`, Export Calendar with `ical.enabled = true`, Show System Events
+with `calendar.system_events = true`, Show Reminders with a reminder rule, the
 two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
 the menu of the application. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
 keys.

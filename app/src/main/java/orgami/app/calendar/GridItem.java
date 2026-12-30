@@ -1,14 +1,25 @@
 package orgami.app.calendar;
 
+import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Predicate;
+import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.model.RowIntent;
+import orgami.app.platform.SystemEvent;
 import orgami.app.theme.Tint;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.view.AgendaItem;
 
 /**
  * An entry in the calendar because of one of its dates, with the texts that show it. The same entry
  * may be there several times. An entry that goes over midnight is one item on two days. Immutable;
  * two items are equal when they are the same object.
+ *
+ * <p>An event of the calendar of the system is an item too, to be placed like the others, but only
+ * to be looked at: it has no {@link #row} and no {@link #reason}.
  */
 public final class GridItem {
   private final int rank;
@@ -17,6 +28,14 @@ public final class GridItem {
   private final Tint tint;
   private final String time;
   private final String description;
+
+  /** Null for an entry. */
+  private final SystemEvent event;
+
+  /** Of an event, the day that the item is about; null for an entry. */
+  private final LocalDate day;
+
+  private final String title;
 
   /**
    * @param rank its place in the agenda of the days shown, which decides between items that have
@@ -34,18 +53,105 @@ public final class GridItem {
     this.tint = Objects.requireNonNull(tint);
     this.time = Objects.requireNonNull(time);
     this.description = Objects.requireNonNull(description);
+    this.event = null;
+    this.day = null;
+    this.title = row.plainTitle();
+  }
+
+  /** Makes the item of an event on a day. */
+  GridItem(
+      int rank,
+      SystemEvent event,
+      LocalDate day,
+      String title,
+      Tint tint,
+      String time,
+      String description) {
+    this.rank = rank;
+    this.row = null;
+    this.reason = null;
+    this.tint = Objects.requireNonNull(tint);
+    this.time = Objects.requireNonNull(time);
+    this.description = Objects.requireNonNull(description);
+    this.event = Objects.requireNonNull(event);
+    this.day = Objects.requireNonNull(day);
+    this.title = Objects.requireNonNull(title);
+  }
+
+  /** The event of the calendar of the system that this is, and no entry. */
+  public Optional<SystemEvent> event() {
+    return Optional.ofNullable(event);
+  }
+
+  /** The entry; nothing for an event. */
+  public Optional<EntryRow> entry() {
+    return Optional.ofNullable(row);
+  }
+
+  public String title() {
+    return title;
+  }
+
+  Optional<KeywordMark> keyword() {
+    return entry().flatMap(EntryRow::keyword);
+  }
+
+  /** The day that the item is about, which for one that goes over midnight is the first one. */
+  LocalDate day() {
+    return event != null ? day : reason.day().orElseThrow();
+  }
+
+  /** What Enter or the pointer asks for: an entry is opened, an event is only shown. */
+  RowIntent open() {
+    return event != null ? new RowIntent.ShowEvent(event) : new RowIntent.Open(row);
+  }
+
+  /** What the secondary button asks for: nothing can be done with an event but look at it. */
+  RowIntent menu() {
+    return event != null ? new RowIntent.ShowEvent(event) : new RowIntent.ShowMenu(row);
+  }
+
+  /** How many clicks open it. */
+  int clicks() {
+    return event != null ? 1 : 2;
+  }
+
+  /** Returns what the same item is in a model made later; nothing if the entry is gone. */
+  Optional<Predicate<GridItem>> later(EntryMatches matches) {
+    return event != null
+        ? Optional.of(item -> event.equals(item.event))
+        : matches.now(row.entry()).map(GridItem::of);
+  }
+
+  /** Accepts the items of an entry. */
+  static Predicate<GridItem> of(EntryInfo entry) {
+    return item -> item.row != null && item.row.entry() == entry;
+  }
+
+  /** Accepts the items whose entry a condition accepts. */
+  static Predicate<GridItem> of(Predicate<EntryRow> condition) {
+    return item -> item.row != null && condition.test(item.row);
+  }
+
+  /** Whether another item is there for a date of the same kind. */
+  boolean hasKindOf(GridItem other) {
+    return reason == null || other.reason == null
+        ? reason == other.reason
+        : reason.kind() == other.reason.kind();
   }
 
   public int rank() {
     return rank;
   }
 
+  /** The entry, for whoever knows that this is no event. */
   public EntryRow row() {
-    return row;
+    return Objects.requireNonNull(row);
   }
 
+  /** Why an entry is there, for whoever knows that this is no event. */
   public AgendaItem reason() {
-    return reason;
+    return Objects.requireNonNull(reason);
   }
 
   public Tint tint() {
@@ -62,31 +168,34 @@ public final class GridItem {
 
   /** Whether the day is a repeat of the date, which is written for another day. */
   boolean isRepeat() {
-    return CalendarItems.isRepeat(reason);
+    return reason != null && CalendarItems.isRepeat(reason);
   }
 
   boolean isDeadline() {
-    return CalendarItems.isDeadline(reason);
+    return reason != null && CalendarItems.isDeadline(reason);
   }
 
   /** Whether it is there because the entry was closed on the day: a record, not a date. */
   boolean isClosed() {
-    return CalendarItems.isClosed(reason);
+    return reason != null && CalendarItems.isClosed(reason);
   }
 
   /**
-   * Returns the same item as it is drawn while it is moved, with another time. Only a written date
-   * is moved, never a repeat.
+   * Returns the same item as it is drawn while it is moved, or beside its time, with another time.
+   * Only a written date is moved, never a repeat or an event.
    */
   GridItem at(String anotherTime) {
-    return new GridItem(rank, row, reason, tint, anotherTime, description);
+    return event != null
+        ? new GridItem(rank, event, day, title, tint, anotherTime, description)
+        : new GridItem(rank, row, reason, tint, anotherTime, description);
   }
 
   /** Whether a chip shows the same for both, although the entry may be another one. */
   boolean looksLike(GridItem other) {
     return other == this
-        || row.plainTitle().equals(other.row.plainTitle())
-            && row.keyword().equals(other.row.keyword())
+        || title.equals(other.title)
+            && (event == null) == (other.event == null)
+            && keyword().equals(other.keyword())
             && tint.equals(other.tint)
             && time.equals(other.time)
             && description.equals(other.description);
@@ -95,6 +204,6 @@ public final class GridItem {
   /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
   @Override
   public String toString() {
-    return "GridItem[" + rank + ", " + reason + "]";
+    return "GridItem[" + rank + ", " + (event != null ? event : reason) + "]";
   }
 }

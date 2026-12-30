@@ -70,6 +70,8 @@ Three more:
 ## Not in this version yet
 
 - **Notifications of the system.** Reminders are shown in the window of orgami only.
+- **Reading the calendar of the system.** The preference `calendar.system_events` and the display are
+  there, but this version has no access to the calendar of any system yet, and says so when it is on.
 - **Undo after a restart.** The backups remain.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
 - **Dragging text in the note editor.**

@@ -27,9 +27,12 @@ public record GridCursor(Optional<LocalDate> day, Optional<GridItem> item, boole
     return new GridCursor(Optional.of(day), Optional.of(stop.first()), stop.more());
   }
 
-  /** Returns the selected entry, which has no chip of its own if it is behind a "+N". */
+  /**
+   * Returns the selected entry; an event of the system is none. It has no chip of its own if it is
+   * behind a "+N".
+   */
   public Optional<EntryRow> row() {
-    return more ? Optional.empty() : item.map(GridItem::row);
+    return more ? Optional.empty() : item.flatMap(GridItem::entry);
   }
 
   /**

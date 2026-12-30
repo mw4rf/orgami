@@ -95,7 +95,7 @@ final class MenuBars {
                     CommandId.SHOW_YEAR,
                     CommandId.SHOW_LIST,
                     CommandId.SHOW_LAST_LIST),
-                List.of(CommandId.TOGGLE_CLOSED_ENTRIES),
+                List.of(CommandId.TOGGLE_CLOSED_ENTRIES, CommandId.TOGGLE_SYSTEM_EVENTS),
                 List.of(CommandId.SHOW_REMINDERS),
                 List.of(
                     CommandId.GO_TODAY,

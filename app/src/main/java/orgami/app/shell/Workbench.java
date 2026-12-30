@@ -50,6 +50,8 @@ import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
 import orgami.app.platform.NativeTrials;
+import orgami.app.platform.SystemCalendar;
+import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.Session;
@@ -190,6 +192,7 @@ public final class Workbench {
   private final BacklinkActions backlinks;
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
+  private final SystemEventActions systemEvents;
 
   /** The list, below the note of the day when it is that of a day. */
   private final VBox listPage;
@@ -248,6 +251,21 @@ public final class Workbench {
       Background background,
       Messages messages,
       FolderChooser chooser) {
+    this(window, session, background, messages, chooser, SystemCalendar.NONE);
+  }
+
+  /**
+   * Puts the session in the window, with the calendar of the system.
+   *
+   * @param systemCalendar read only if the preferences ask for its events
+   */
+  public Workbench(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      FolderChooser chooser,
+      SystemCalendar systemCalendar) {
     this.window = window;
     this.session = session;
     this.background = background;
@@ -297,6 +315,10 @@ public final class Workbench {
     this.calendarPage = new VBox(calendarNote, calendar.node());
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendar.node(), Priority.ALWAYS);
+    this.systemEvents =
+        new SystemEventActions(window, messages, systemCalendar, ready, this::showEvents);
+    list.setEvents(systemEvents);
+    calendar.setEvents(systemEvents);
     this.searchBox = new SearchBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -562,10 +584,28 @@ public final class Workbench {
       if (ready.get() && actions.available().get()) {
         editEntry(row.entry());
       }
+    } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
+      systemEvents.show(
+          event,
+          shown == calendarPage
+              ? calendar.selectedNode()
+              : list.list().intentSource().orElse(list.list()));
     } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && shown == calendarPage) {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
+    }
+  }
+
+  /** The events of the calendar of the system have changed: they are drawn where they are seen. */
+  private void showEvents() {
+    if (!(state.phase() instanceof Ready)) {
+      return;
+    }
+    if (shown == listPage) {
+      list.showEvents();
+    } else if (shown == calendarPage) {
+      calendar.showEvents();
     }
   }
 
@@ -1053,6 +1093,7 @@ public final class Workbench {
   private void follow(SessionState before, SessionState after) {
     state = after;
     actions.follow(after);
+    systemEvents.follow(after);
     ready.set(after.phase() instanceof Ready);
     boolean opening = before == null || !(before.phase() instanceof Ready);
     boolean same =
@@ -1262,7 +1303,9 @@ public final class Workbench {
 
   private void showPreferences() {
     if (preferences == null) {
-      preferences = new PreferencesWindow(session, messages, window.commands(), chooser);
+      preferences =
+          new PreferencesWindow(
+              session, messages, window.commands(), chooser, systemEvents.words());
       // The application ends with its main window.
       window
           .stage()

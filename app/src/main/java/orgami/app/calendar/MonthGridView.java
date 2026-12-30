@@ -110,21 +110,20 @@ public final class MonthGridView extends Control {
         before
             .item()
             .flatMap(item ->
-                matches
-                    .now(item.row().entry())
-                    .flatMap(entry ->
+                item.later(matches)
+                    .flatMap(same ->
                         Stream.concat(sameDay.stream(), after.days().stream())
-                            .flatMap(day -> find(day, row -> row.entry() == entry, item).stream())
+                            .flatMap(day -> find(day, same, item).stream())
                             .findFirst()));
     return found.or(() -> sameDay.map(day -> GridCursor.on(day.date()))).orElse(GridCursor.NONE);
   }
 
   /** Finds an item on a day, one that is there for the same reason if there are several. */
   private static Optional<GridCursor> find(
-      MonthDay day, Predicate<EntryRow> condition, GridItem like) {
-    List<GridItem> found = day.items().stream().filter(item -> condition.test(item.row())).toList();
+      MonthDay day, Predicate<GridItem> condition, GridItem like) {
+    List<GridItem> found = day.items().stream().filter(condition).toList();
     return found.stream()
-        .filter(item -> like != null && item.reason().kind() == like.reason().kind())
+        .filter(item -> like != null && item.hasKindOf(like))
         .findFirst()
         .or(() -> found.stream().findFirst())
         .map(item -> GridCursor.on(day.date(), item));
@@ -176,7 +175,9 @@ public final class MonthGridView extends Control {
   /** Selects the first entry that a condition accepts. */
   public boolean select(Predicate<EntryRow> condition) {
     Optional<GridCursor> found =
-        model.get().days().stream().flatMap(day -> find(day, condition, null).stream()).findFirst();
+        model.get().days().stream()
+            .flatMap(day -> find(day, GridItem.of(condition), null).stream())
+            .findFirst();
     found.ifPresent(this::moveTo);
     return found.isPresent();
   }

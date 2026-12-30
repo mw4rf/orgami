@@ -123,13 +123,12 @@ public final class TimelineView extends Control {
     return before
         .item()
         .flatMap(item ->
-            matches
-                .now(item.row().entry())
-                .flatMap(entry ->
+            item.later(matches)
+                .flatMap(same ->
                     after
-                        .sameOn(day, item, Optional.of(entry))
-                        .map(same -> GridCursor.on(day, same))
-                        .or(() -> after.find(entry, day))))
+                        .sameOn(day, item, same)
+                        .map(found -> GridCursor.on(day, found))
+                        .or(() -> after.find(same, day))))
         .orElseGet(() -> on(after, day));
   }
 
@@ -166,7 +165,7 @@ public final class TimelineView extends Control {
    * looks in the days that are there only.
    */
   public boolean select(Predicate<EntryRow> condition) {
-    Optional<GridCursor> found = model.get().find(item -> condition.test(item.row()));
+    Optional<GridCursor> found = model.get().find(GridItem.of(condition));
     found.ifPresent(this::moveTo);
     return found.isPresent();
   }

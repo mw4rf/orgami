@@ -60,6 +60,7 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
   private static final PreferencePath CALENDAR = PreferencePath.of("last", "calendar");
   private static final PreferencePath CLOSED = PreferencePath.of("last", "closed_entries");
+  private static final PreferencePath EVENTS = PreferencePath.of("last", "system_events");
   private static final PreferencePath DATE = PreferencePath.of("last", "date");
   private static final PreferencePath CALENDAR_SEEN = PreferencePath.of("last", "seen");
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
@@ -122,7 +123,8 @@ final class StateFile implements AutoCloseable {
         Set.copyOf(texts(document, GROUPS)),
         calendar(document).or(() -> shownFile).or(() -> text(document, VIEW).map(ShownView::new)),
         texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList(),
-        flag(document, CLOSED).orElse(defaults.closedEntries()));
+        flag(document, CLOSED).orElse(defaults.closedEntries()),
+        flag(document, EVENTS).orElse(defaults.systemEvents()));
   }
 
   /**
@@ -336,6 +338,9 @@ final class StateFile implements AutoCloseable {
     }
     if (state.closedEntries() || after.value(CLOSED).isPresent()) {
       after = set(after, CLOSED, state.closedEntries());
+    }
+    if (!state.systemEvents() || after.value(EVENTS).isPresent()) {
+      after = set(after, EVENTS, state.systemEvents());
     }
     if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
       after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());

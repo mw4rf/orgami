@@ -18,12 +18,14 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextInputControl;
@@ -62,6 +64,8 @@ class PreferencesWindowTest {
   private static final PreferencePath VIEWS = PreferencePath.of("view");
 
   @TempDir private Path directory;
+
+  private final ReadOnlyStringWrapper systemCalendar = new ReadOnlyStringWrapper("");
   private TestWorkspace files;
   private Session session;
   private PreferencesWindow window;
@@ -90,7 +94,8 @@ class PreferencesWindowTest {
                 session,
                 messages,
                 new Commands(messages, Map.of()),
-                (_, _, _, chosen) -> chosen.accept(folderToChoose)));
+                (_, _, _, chosen) -> chosen.accept(folderToChoose),
+                systemCalendar));
     HeadlessFx.run(window::show);
     HeadlessFx.show(window.stage(), 860, 700);
     scene = HeadlessFx.call(window.stage()::getScene);
@@ -139,6 +144,23 @@ class PreferencesWindowTest {
         session,
         state -> state.preferences().ui().userStylesheet().equals(Optional.of("~/two.css")));
     assertEquals(other.toUri().toString(), lastStylesheet());
+  }
+
+  /** Why there are no events is said beside the preference that asks for them. */
+  @Test
+  void saysWhatTheCalendarOfTheSystemAnswers() {
+    show();
+    pane(Panes.VIEWS);
+    assertFalse(isSaid("Refused"));
+    HeadlessFx.run(() -> systemCalendar.set("Refused"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(isSaid("Refused"));
+  }
+
+  private boolean isSaid(String text) {
+    return HeadlessFx.call(() ->
+        scene.getRoot().lookupAll(".preference-text").stream()
+            .anyMatch(node -> node.isVisible() && text.equals(((Label) node).getText())));
   }
 
   private String lastStylesheet() {

@@ -20,6 +20,7 @@ import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
 import orgami.app.platform.NativeTrials;
+import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
 import orgami.app.platform.SystemPresence;
@@ -210,7 +211,13 @@ public final class Main {
       Background background = Background.standard();
       Optional<Workbench> workbench =
           opening.map(opened ->
-              new Workbench(window, opened.session(), background, messages, FolderChooser.SYSTEM));
+              new Workbench(
+                  window,
+                  opened.session(),
+                  background,
+                  messages,
+                  FolderChooser.SYSTEM,
+                  SystemCalendar.current()));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
         made.setLinkOpener(LinkOpener.SYSTEM);

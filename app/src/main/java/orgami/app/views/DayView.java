@@ -35,6 +35,7 @@ public final class DayView {
         state.content().listedFiles(),
         // The view asks for the lines of today: another day of the same agenda answers.
         (files, _, _, now) -> state.content().agenda().items(files, day, day, now),
-        state.today());
+        state.today(),
+        day);
   }
 }

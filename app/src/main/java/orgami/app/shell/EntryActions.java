@@ -333,7 +333,8 @@ final class EntryActions {
       case RowIntent.Open _,
           RowIntent.Sort _,
           RowIntent.ChangePeriod _,
-          RowIntent.ChooseDays _ -> {}
+          RowIntent.ChooseDays _,
+          RowIntent.ShowEvent _ -> {}
     }
   }
 

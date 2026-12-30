@@ -30,7 +30,6 @@ import javafx.scene.shape.Rectangle;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
-import orgami.app.model.RowIntent;
 
 /**
  * Draws a {@link TimelineView} with one node for each line in sight, as {@link
@@ -146,8 +145,9 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     EntryMatches matches = getSkinnable().matches();
     return line.item()
         .map(item ->
-            next.sameOn(day, item, matches.now(item.row().entry()))
-                .map(same -> GridCursor.on(day, same)))
+            item.later(matches)
+                .flatMap(same -> next.sameOn(day, item, same))
+                .map(found -> GridCursor.on(day, found)))
         .orElseGet(
             () -> next.indexOf(day) >= 0 ? Optional.of(GridCursor.on(day)) : Optional.empty())
         .map(found -> new Anchor(found, offset));
@@ -415,7 +415,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
         if (ends || item.isEmpty()) {
           return;
         }
-        getSkinnable().emit(new RowIntent.Open(item.get().row()));
+        getSkinnable().emit(item.get().open());
       }
       default -> {
         return;
@@ -506,8 +506,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
                   .moveTo(
                       switch (line) {
                         case TimelineHeading heading -> GridCursor.on(heading.date());
-                        case TimelineEntry entry ->
-                            GridCursor.on(entry.item().reason().day().orElseThrow(), entry.item());
+                        case TimelineEntry entry -> GridCursor.on(entry.item().day(), entry.item());
                       }));
     }
   }
@@ -520,11 +519,11 @@ final class TimelineSkin extends SkinBase<TimelineView> {
       if (!(target(event).orElse(null) instanceof TimelineEntry entry)) {
         return;
       }
-      getSkinnable().moveTo(GridCursor.on(entry.item().reason().day().orElseThrow(), entry.item()));
+      getSkinnable().moveTo(GridCursor.on(entry.item().day(), entry.item()));
     }
     Optional<GridItem> item = getSkinnable().selectionProperty().get().item();
     if (item.isPresent()) {
-      getSkinnable().emit(new RowIntent.ShowMenu(item.get().row()));
+      getSkinnable().emit(item.get().menu());
       event.consume();
     }
   }
@@ -532,9 +531,9 @@ final class TimelineSkin extends SkinBase<TimelineView> {
   private void clicked(MouseEvent event) {
     if (event.getButton() == MouseButton.PRIMARY
         && event.isStillSincePress()
-        && event.getClickCount() == 2
-        && target(event).orElse(null) instanceof TimelineEntry entry) {
-      getSkinnable().emit(new RowIntent.Open(entry.item().row()));
+        && target(event).orElse(null) instanceof TimelineEntry entry
+        && event.getClickCount() == entry.item().clicks()) {
+      getSkinnable().emit(entry.item().open());
     }
   }
 

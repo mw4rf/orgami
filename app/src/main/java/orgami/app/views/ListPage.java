@@ -15,11 +15,14 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
 import orgami.app.model.BlockReport;
 import orgami.app.model.EntryMatches;
+import orgami.app.model.EventRows;
+import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.PeriodMark;
 import orgami.app.model.RowIntent;
 import orgami.app.model.ViewRows;
+import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
@@ -47,6 +50,7 @@ public final class ListPage {
    * @param filter narrows every block of the view
    * @param files those that contribute to lists, in the order of the workspace
    * @param today the day to which dates are relative
+   * @param day the one that the blocks of one day are about, for the events of the system
    */
   public record Request(
       ViewPreferences view,
@@ -54,7 +58,19 @@ public final class ListPage {
       Preferences preferences,
       List<FileOutline> files,
       AgendaSource agenda,
-      LocalDate today) {
+      LocalDate today,
+      LocalDate day) {
+    /** A request whose blocks of one day are about today. */
+    public Request(
+        ViewPreferences view,
+        Filter filter,
+        Preferences preferences,
+        List<FileOutline> files,
+        AgendaSource agenda,
+        LocalDate today) {
+      this(view, filter, preferences, files, agenda, today, today);
+    }
+
     /** Asks for a view of what a session has open. */
     public static Request of(ViewPreferences view, Filter filter, SessionState state) {
       return new Request(
@@ -76,6 +92,7 @@ public final class ListPage {
   private final ReadOnlyObjectWrapper<List<BlockReport>> reports =
       new ReadOnlyObjectWrapper<>(this, "reports", List.of());
   private BiConsumer<Integer, PeriodMark> onChooseDays = (_, _) -> {};
+  private EventSource events = EventSource.NONE;
   private Request request;
 
   /** For each view, the dates chosen for its blocks in place of its own, until orgami ends. */
@@ -131,6 +148,18 @@ public final class ListPage {
   /** Sets what asks for the days of a block, given its number and its present period. */
   public void setOnChooseDays(BiConsumer<Integer, PeriodMark> value) {
     onChooseDays = value;
+  }
+
+  /** Sets where the events of the calendar of the system come from. */
+  public void setEvents(EventSource value) {
+    events = value;
+  }
+
+  /** The events have changed: shows them if the view has the agenda of one day. */
+  public void showEvents() {
+    if (request != null && EventRows.concerns(request.view())) {
+      load();
+    }
   }
 
   private Optional<BlockTitle> title(int block) {
@@ -221,6 +250,8 @@ public final class ListPage {
     Request wanted = request;
     ViewPreferences view = ordered(inPeriods(wanted.view()), order);
     AgendaList before = list.listProperty().get();
+    List<SystemEvent> shownEvents =
+        EventRows.concerns(view) ? events.between(wanted.day(), wanted.day()) : List.of();
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
@@ -230,8 +261,10 @@ public final class ListPage {
                       wanted.filter().in(view, wanted.preferences()),
                       wanted.files(),
                       wanted.today());
+          AgendaList entries =
+              new ViewRows(wanted.preferences(), messages, wanted.today()).of(result);
           return new Shown(
-              new ViewRows(wanted.preferences(), messages, wanted.today()).of(result),
+              EventRows.in(entries, view, wanted.day(), shownEvents, messages, wanted.today()),
               EntryMatches.between(before, wanted.files()),
               BlockReport.of(result, messages));
         },

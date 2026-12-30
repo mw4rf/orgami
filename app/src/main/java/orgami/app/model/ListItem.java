@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.app.platform.SystemEvent;
 import orgami.app.theme.Tint;
 import orgami.engine.index.EntryInfo;
 
@@ -191,6 +192,22 @@ public sealed interface ListItem {
     @Override
     public String toString() {
       return "TotalRow[" + block + "]";
+    }
+  }
+
+  /**
+   * An event of the calendar of the system (DEC-040). It is read: it cannot be selected, and no
+   * command applies to it.
+   *
+   * @param time what it has of the day
+   * @param description the whole of it, for a screen reader
+   */
+  record EventRow(
+      SystemEvent event, String time, String title, String calendar, Tint tint, String description)
+      implements ListItem {
+    @Override
+    public String toString() {
+      return "EventRow[" + event + "]";
     }
   }
 

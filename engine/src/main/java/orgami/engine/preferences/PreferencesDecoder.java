@@ -73,6 +73,7 @@ final class PreferencesDecoder {
             root.tables("reminder", List.of(), this::reminder),
             git(section(root, "git")),
             ical(section(root, "ical")),
+            calendar(section(root, "calendar")),
             safety(section(root, "safety")),
             emacs(section(root, "emacs")),
             userInterface(section(root, "ui")),
@@ -662,6 +663,13 @@ final class PreferencesDecoder {
         in.flag("enabled", defaults.enabled()),
         in.text("output", defaults.output(), TextRule.EXPORT_FILE),
         in.text("include", defaults.include(), TextRule.NOT_BLANK));
+  }
+
+  private static CalendarPreferences calendar(TableReader in) {
+    CalendarPreferences defaults = CalendarPreferences.DEFAULTS;
+    return new CalendarPreferences(
+        in.flag("system_events", defaults.systemEvents()),
+        in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK));
   }
 
   private static SafetyPreferences safety(TableReader in) {

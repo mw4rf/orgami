@@ -1,0 +1,71 @@
+/*
+ * Events of the calendar of the system, over calendar.css and timeline.css, whose chips they use.
+ * No colour is written here.
+ *
+ * They are not entries, and look like none: hatched in the colour of their calendar and with a
+ * neutral outline, where an entry has a full surface, a deadline a frame and a closed entry none.
+ */
+
+.entry-chip:event {
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.entry-chip:event > .chip-background, .event-surface {
+    -fx-background-color: linear-gradient(from 0px 0px to 5px 5px, repeat, -og-tint 0%, -og-tint 24%, transparent 25%, transparent 100%);
+    -fx-opacity: 0.26;
+}
+
+.entry-chip:event:hover > .chip-background, .event-line:hover > .event-surface {
+    -fx-opacity: 0.32;
+}
+
+.entry-chip:event:selected > .chip-background, .month-grid .entry-chip:event:selected > .chip-background {
+    -fx-opacity: 0.36;
+}
+
+/* The stripes cannot be much stronger under a text: the outline tells the selected one. */
+.entry-chip:event:selected {
+    -fx-background-color: -og-accent, -og-surface;
+    -fx-background-insets: 0, 2px;
+}
+
+.entry-chip:event > .chip-time {
+    -fx-text-fill: -og-text;
+}
+
+/* As a line of a list. The insets are those of the class EventLine. */
+.event-line {
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 2px 12px 2px 12px, 3px 13px 3px 13px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.event-surface {
+    -fx-background-radius: 6px;
+}
+
+/* No secondary colour: over the stripes it could not be read. */
+.event-title, .event-time, .event-calendar {
+    -fx-text-fill: -og-text;
+}
+
+.event-time, .event-calendar {
+    -fx-font-size: 0.923em;
+}
+
+.event-detail {
+    -fx-text-fill: -og-text;
+}
+
+.event-popover .button {
+    -fx-background-color: -og-text-faint, -og-control;
+}
+
+.event-popover .button:hover {
+    -fx-background-color: -og-text-faint, -og-hover;
+}
+
+.event-popover .button:armed {
+    -fx-background-color: -og-text-faint, -og-control-pressed;
+}

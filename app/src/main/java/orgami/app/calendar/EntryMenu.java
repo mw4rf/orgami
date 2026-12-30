@@ -28,6 +28,9 @@ final class EntryMenu {
 
   /** There is room for the end of a time here. */
   private static String time(GridItem item, Messages messages) {
+    if (item.event().isPresent()) {
+      return item.time();
+    }
     Optional<TimeOfDay> range =
         CalendarItems.timeOfDay(item.reason())
             .filter(time -> time.end().isPresent() && item.reason().part().isEmpty());
@@ -37,7 +40,7 @@ final class EntryMenu {
   }
 
   private static MenuItem line(GridItem item, Messages messages, Consumer<GridItem> chosen) {
-    String title = item.row().plainTitle();
+    String title = item.title();
     if (title.codePointCount(0, title.length()) > LONGEST_TITLE) {
       title = title.substring(0, title.offsetByCodePoints(0, LONGEST_TITLE)).strip() + "…";
     }
@@ -45,13 +48,15 @@ final class EntryMenu {
     String why =
         item.isClosed()
             ? messages.text("timeline.closed")
-            : item.isDeadline() ? messages.text("months.menu.deadline") : "";
+            : item.isDeadline()
+                ? messages.text("months.menu.deadline")
+                : item.event().isPresent() ? messages.text("calendar.item.event") : "";
     MenuItem line =
         new MenuItem(
             Stream.of(
                     time(item, messages),
                     why,
-                    item.row().keyword().map(KeywordMark::word).orElse(""),
+                    item.keyword().map(KeywordMark::word).orElse(""),
                     title)
                 .filter(text -> !text.isEmpty())
                 .collect(Collectors.joining("  ")));

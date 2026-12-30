@@ -83,6 +83,8 @@ public final class AgendaList {
           title = -1;
           widen(lengths, total.column(), total.value());
         }
+        // Under the title of the block, if it has one.
+        case ListItem.EventRow _ -> {}
         case ListItem.Notice _, ListItem.FileText _, ListItem.BodyLine _ -> title = -1;
       }
       titles[i] = title;

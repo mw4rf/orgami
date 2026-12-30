@@ -421,6 +421,11 @@ enum Panes {
                 "agenda.log_mode",
                 new Field.Checks("log-mode", Field.words(LogRecordKind.values())),
                 List.of())),
+        Form.of(
+            context,
+            Field.flag("calendar.system_events", NONE.calendar().systemEvents()).withHint(),
+            Field.lines("calendar.system_calendars", NONE.calendar().systemCalendars()).withHint()),
+        new StateLine(context.systemCalendar()),
         new ItemList(
             context,
             new ItemList.Kind(

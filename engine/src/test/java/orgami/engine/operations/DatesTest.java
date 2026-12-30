@@ -261,6 +261,7 @@ class DatesTest {
             known.reminders(),
             known.git(),
             known.ical(),
+            known.calendar(),
             known.safety(),
             known.emacs(),
             known.ui(),

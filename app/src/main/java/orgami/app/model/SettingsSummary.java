@@ -153,6 +153,13 @@ public final class SettingsSummary {
             given("output", given.ical().output(), STANDARD.ical().output()),
             given("include", given.ical().include(), STANDARD.ical().include())),
         section(
+            "calendar",
+            given.calendar(),
+            STANDARD.calendar(),
+            flag("system_events", given.calendar().systemEvents()),
+            // Only how many: the names are those of the user's calendars.
+            count("system_calendars", given.calendar().systemCalendars())),
+        section(
             "safety", given.safety(), STANDARD.safety(), flag("dry_run", given.safety().dryRun())),
         section(
             "emacs",

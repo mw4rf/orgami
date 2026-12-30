@@ -19,7 +19,6 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.i18n.Messages;
-import orgami.app.model.RowIntent;
 
 /**
  * Draws a {@link MonthGridView}: 42 cells that stay, each with as many chips as it has lines. The
@@ -565,7 +564,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     }
     GridCursor cursor = getSkinnable().selectionProperty().get();
     if (!cursor.more() && cursor.item().isPresent()) {
-      getSkinnable().emit(new RowIntent.ShowMenu(cursor.item().get().row()));
+      getSkinnable().emit(cursor.item().get().menu());
       event.consume();
     }
   }
@@ -575,8 +574,8 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       return;
     }
     EntryChip chip = ancestor(event, EntryChip.class);
-    if (chip != null && event.getClickCount() == 2) {
-      getSkinnable().emit(new RowIntent.Open(chip.item().row()));
+    if (chip != null && event.getClickCount() == chip.item().clicks()) {
+      getSkinnable().emit(chip.item().open());
     } else if (ancestor(event, MoreMark.class) != null) {
       showAll(ancestor(event, MonthCell.class));
     } else if (chip == null
@@ -612,7 +611,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     if (cell.isMore(line)) {
       showAll(cell);
     } else {
-      getSkinnable().emit(new RowIntent.Open(cursor().item().orElseThrow().row()));
+      getSkinnable().emit(cursor().item().orElseThrow().open());
     }
   }
 
@@ -626,7 +625,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
                 messages,
                 item -> {
                   getSkinnable().moveTo(GridCursor.on(day, item));
-                  getSkinnable().emit(new RowIntent.Open(item.row()));
+                  getSkinnable().emit(item.open());
                 }));
     menu.show(cell.nodeAt(cell.stops() - 1), Side.BOTTOM, 0, 0);
   }

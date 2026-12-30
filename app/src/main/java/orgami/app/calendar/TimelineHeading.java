@@ -37,10 +37,7 @@ final class TimelineHeading extends TimelineLine {
   void show(TimelineDay day, LocalDate today) {
     date = day.date();
     name.setText(new DateWords(messages, today).title(date));
-    count.setText(
-        day.items().isEmpty()
-            ? messages.text("calendar.day.empty")
-            : messages.count("count.entries", day.items().size()));
+    count.setText(SystemEventItems.count(day.items().stream(), messages));
     pseudoClassStateChanged(TODAY, date.equals(today));
     setAccessibleText(messages.text("calendar.day.name", name.getText(), count.getText()));
     requestLayout();

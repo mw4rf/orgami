@@ -68,6 +68,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private final Deque<EntryRowNode> freeRows = new ArrayDeque<>();
   private final Deque<TitleLine> freeTitles = new ArrayDeque<>();
   private final Deque<BodyLineNode> freeBodies = new ArrayDeque<>();
+  private final Deque<EventLine> freeEvents = new ArrayDeque<>();
   private final TypeAhead typeAhead = new TypeAhead();
   private final ContextMenu menu = new ContextMenu();
   private final Messages messages;
@@ -224,6 +225,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
             case EntryRowNode node -> item instanceof EntryRow row && row.looksLike(node.row());
             case TitleLine node -> item.equals(node.item());
             case BodyLineNode node -> item.equals(node.item());
+            case EventLine node -> item.equals(node.item());
           };
       if (same) {
         lines.remove();
@@ -231,6 +233,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
           case EntryRowNode node -> node.place(index, (EntryRow) item, layout);
           case TitleLine node -> node.place(layout);
           case BodyLineNode node -> node.place(layout);
+          case EventLine node -> node.place(layout);
         }
         return line;
       }
@@ -249,6 +252,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     } else if (item instanceof ListItem.BodyLine text) {
       BodyLineNode node = take(freeBodies, BodyLineNode::new);
       node.show(text, layout);
+      line = node;
+    } else if (item instanceof ListItem.EventRow event) {
+      EventLine node = take(freeEvents, () -> new EventLine(messages));
+      node.show(event, layout);
       line = node;
     } else {
       TitleLine node = take(freeTitles, TitleLine::new);
@@ -281,6 +288,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       case EntryRowNode row -> freeRows.push(row);
       case TitleLine title -> freeTitles.push(title);
       case BodyLineNode body -> freeBodies.push(body);
+      case EventLine event -> freeEvents.push(event);
     }
   }
 
@@ -478,6 +486,13 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
               PeriodMenu.items(
                   messages, Optional.of(period.title()), intent -> getSkinnable().emit(intent)));
       menu.show(period, Side.BOTTOM, 0, 0);
+      return;
+    }
+    EventLine shownEvent = ancestor(event, EventLine.class);
+    if (shownEvent != null) {
+      if (event.getClickCount() == 1) {
+        getSkinnable().emit(new RowIntent.ShowEvent(shownEvent.item().event()), shownEvent);
+      }
       return;
     }
     EntryRowNode node = ancestor(event, EntryRowNode.class);

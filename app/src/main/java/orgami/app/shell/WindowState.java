@@ -18,6 +18,8 @@ import orgami.app.model.CapturePlace;
  * @param shown what the middle pane showed last
  * @param captured where the last new entries went, the latest first
  * @param closedEntries whether the calendar shows the entries closed on its days
+ * @param systemEvents whether the events of the calendar of the system are in sight, if the
+ *     preferences ask for them
  */
 public record WindowState(
     double width,
@@ -28,7 +30,8 @@ public record WindowState(
     Set<String> sidebarGroups,
     Optional<Shown> shown,
     List<CapturePlace> captured,
-    boolean closedEntries) {
+    boolean closedEntries,
+    boolean systemEvents) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -43,7 +46,8 @@ public record WindowState(
           Set.of(),
           Optional.empty(),
           List.of(),
-          false);
+          false,
+          true);
 
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
@@ -85,7 +89,8 @@ public record WindowState(
         sidebarGroups,
         shown,
         captured,
-        closedEntries);
+        closedEntries,
+        systemEvents);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

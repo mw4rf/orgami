@@ -77,6 +77,20 @@ button that opens it or makes it.
 
 The next start shows the last view again.
 
+### Events of the system
+
+With `calendar.system_events = true`, in **Preferences… > Agenda and views**, the calendar also shows the
+events of the calendar application of your system, and so do Today and the list of a day, above the
+entries. The month and the hours have them too; the year does not, as it counts your entries.
+
+They are hatched and have an outline: they are not entries. A click shows the title, the time, the
+place and the calendar. They cannot be selected in a list, moved, changed or opened in the editor, and no
+command applies to them. **View > Show System Events** hides them for a while, and is remembered.
+
+The system asks for your permission when you turn the preference on, not when orgami starts. If you
+refuse, orgami says how to allow it later. The events are never written: not into your files, the
+calendar export, the log or the diagnostics.
+
 ## The note editor
 
 It edits the Org text itself: an entry with what is under it, the text of one entry, or a whole file.

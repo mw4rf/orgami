@@ -52,11 +52,7 @@ final class DayHeading extends Region {
     pseudoClassStateChanged(TODAY, date.equals(today));
     setAccessibleText(
         messages.text(
-            "calendar.day.name",
-            words.title(date),
-            day.count() == 0
-                ? messages.text("calendar.day.empty")
-                : messages.count("count.entries", day.count())));
+            "calendar.day.name", words.title(date), SystemEventItems.count(day.items(), messages)));
   }
 
   /** Shows the date in a form and returns whether it fits. */

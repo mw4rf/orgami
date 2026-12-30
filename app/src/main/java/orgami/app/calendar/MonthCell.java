@@ -92,9 +92,7 @@ final class MonthCell extends Region {
           messages.text(
               "calendar.day.name",
               new DateWords(messages, model.today()).title(day.date()),
-              day.items().isEmpty()
-                  ? messages.text("calendar.day.empty")
-                  : messages.count("count.entries", day.items().size())));
+              SystemEventItems.count(day.items().stream(), messages)));
     }
   }
 

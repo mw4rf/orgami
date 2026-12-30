@@ -1,0 +1,75 @@
+package orgami.app.testing;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import orgami.app.platform.SystemCalendar;
+import orgami.app.platform.SystemEvent;
+import orgami.app.work.Background;
+
+/**
+ * A calendar of the system for tests, with the events that a test gives it. No test ever meets the
+ * real one. It writes down how it was used, and refuses the JavaFX Application Thread.
+ */
+public final class FakeSystemCalendar implements SystemCalendar {
+  /** What {@link #open} answers; {@code NOT_ASKED} becomes {@link #afterAsking} when it may ask. */
+  public volatile State state = State.ALLOWED;
+
+  /** What the user answers to the question of the system. */
+  public volatile State afterAsking = State.ALLOWED;
+
+  /** Whether reading fails, with a message that has a text it should not have. */
+  public volatile boolean broken;
+
+  /** Names of the methods called, in order; {@code ask} when the user would have been asked. */
+  public final List<String> calls = new CopyOnWriteArrayList<>();
+
+  private volatile List<SystemEvent> events = List.of();
+  private volatile Runnable onChange = () -> {};
+
+  /** Changes the events without telling. */
+  public FakeSystemCalendar with(SystemEvent... all) {
+    events = List.of(all);
+    return this;
+  }
+
+  /** Tells that something has changed, on a thread of its own as the system does. */
+  public void change() {
+    Thread.ofPlatform().start(onChange);
+  }
+
+  @Override
+  public State open(boolean mayAsk) {
+    Background.requireBackground();
+    calls.add("open");
+    if (state == State.NOT_ASKED && mayAsk) {
+      calls.add("ask");
+      state = afterAsking;
+    }
+    return state;
+  }
+
+  @Override
+  public List<SystemEvent> events(LocalDate first, LocalDate last) throws IOException {
+    Background.requireBackground();
+    calls.add("events");
+    if (broken) {
+      throw new IOException("cannot read " + events.getFirst().title());
+    }
+    return events.stream()
+        .filter(event -> !event.lastDay().isBefore(first) && !event.firstDay().isAfter(last))
+        .toList();
+  }
+
+  @Override
+  public void setOnChange(Runnable action) {
+    onChange = action;
+  }
+
+  @Override
+  public void close() {
+    Background.requireBackground();
+    calls.add("close");
+  }
+}

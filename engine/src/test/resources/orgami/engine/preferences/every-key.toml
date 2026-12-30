@@ -176,6 +176,10 @@ enabled = true
 output = "~/garden.ics"
 include = "tag:shade"
 
+[calendar]
+system_events = true
+system_calendars = ["Garden club", "Été"]
+
 [safety]
 backup_keep_days = 1
 backup_keep_count = 2

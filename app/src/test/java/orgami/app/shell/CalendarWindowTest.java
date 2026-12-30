@@ -2371,7 +2371,8 @@ class CalendarWindowTest {
         first.sidebarGroups(),
         Optional.of(shown),
         first.captured(),
-        first.closedEntries());
+        first.closedEntries(),
+        first.systemEvents());
   }
 
   // --- For the eye -----------------------------------------------------------

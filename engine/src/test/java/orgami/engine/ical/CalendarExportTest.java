@@ -107,6 +107,7 @@ class CalendarExportTest {
         p.reminders(),
         p.git(),
         Files.preferences(ALL).ical(),
+        p.calendar(),
         p.safety(),
         p.emacs(),
         p.ui(),

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.Scene;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,7 +53,11 @@ class PreferencesAccessibilityTest {
       PreferencesWindow window =
           HeadlessFx.call(() ->
               new PreferencesWindow(
-                  session, messages, new Commands(messages, Map.of()), (_, _, _, _) -> {}));
+                  session,
+                  messages,
+                  new Commands(messages, Map.of()),
+                  (_, _, _, _) -> {},
+                  new ReadOnlyStringWrapper("The state")));
       HeadlessFx.run(window::show);
       HeadlessFx.show(window.stage(), 860, 900);
       Scene scene = HeadlessFx.call(window.stage()::getScene);

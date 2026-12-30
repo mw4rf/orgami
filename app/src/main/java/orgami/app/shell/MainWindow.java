@@ -64,6 +64,7 @@ public final class MainWindow {
   private final ObjectProperty<List<CapturePlace>> captured =
       new SimpleObjectProperty<>(this, "captured", List.of());
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
+  private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
 
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
@@ -94,6 +95,7 @@ public final class MainWindow {
     shown.set(state.shown());
     captured.set(state.captured());
     closedEntries.set(state.closedEntries());
+    systemEvents.set(state.systemEvents());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -156,7 +158,8 @@ public final class MainWindow {
             sidebarGroups.get(),
             shown.get(),
             captured.get(),
-            closedEntries.get());
+            closedEntries.get(),
+            systemEvents.get());
     return normal;
   }
 
@@ -173,7 +176,8 @@ public final class MainWindow {
             sidebarGroups,
             shown,
             captured,
-            closedEntries)) {
+            closedEntries,
+            systemEvents)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -205,6 +209,11 @@ public final class MainWindow {
   /** Whether the calendar shows the entries closed on its days. */
   BooleanProperty closedEntriesProperty() {
     return closedEntries;
+  }
+
+  /** Whether the user has the events of the calendar of the system in sight. */
+  BooleanProperty systemEventsProperty() {
+    return systemEvents;
   }
 
   /** What a click on the notice about the preferences does. */

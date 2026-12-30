@@ -3,6 +3,7 @@ package orgami.app.views.preferences;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -60,13 +61,18 @@ public final class PreferencesWindow {
    * Builds the window without showing it.
    *
    * @param commands those of the main window, from which the key that closes a window is taken
+   * @param systemCalendar what is to say of the calendar of the system; empty for nothing
    */
   public PreferencesWindow(
-      Session session, Messages messages, Commands commands, FolderChooser chooser) {
+      Session session,
+      Messages messages,
+      Commands commands,
+      FolderChooser chooser,
+      ObservableValue<String> systemCalendar) {
     this.session = session;
     this.messages = messages;
     this.store = new PreferenceStore(session, this::refresh);
-    this.context = new Context(store, messages, chooser, this::say, this::showPane);
+    this.context = new Context(store, messages, chooser, this::say, this::showPane, systemCalendar);
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
     navigation.getStyleClass().add("preference-navigation");

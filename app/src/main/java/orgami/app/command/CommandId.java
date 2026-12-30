@@ -80,6 +80,7 @@ public enum CommandId {
   SHOW_LIST("Cmd-5"),
   SHOW_LAST_LIST(""),
   TOGGLE_CLOSED_ENTRIES(""),
+  TOGGLE_SYSTEM_EVENTS(""),
   SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
   GO_BACK("Cmd-Alt-Left"),
@@ -123,6 +124,7 @@ public enum CommandId {
   public boolean isOptional() {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
+      case TOGGLE_SYSTEM_EVENTS -> true;
       case LINK_TO_NOTE, NEW_NOTE, OPEN_DAILY_NOTE -> true;
       default -> false;
     };
@@ -130,7 +132,7 @@ public enum CommandId {
 
   /** Returns whether the command turns something on and off, which its menu item shows. */
   public boolean isSwitch() {
-    return this == TOGGLE_CLOSED_ENTRIES;
+    return this == TOGGLE_CLOSED_ENTRIES || this == TOGGLE_SYSTEM_EVENTS;
   }
 
   /** Returns the command that a name of the preferences designates. */

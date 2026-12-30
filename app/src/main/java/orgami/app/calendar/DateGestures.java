@@ -169,6 +169,9 @@ final class DateGestures {
 
   /** Returns why an item stays where it is, in words for the user; nothing if it can be moved. */
   Optional<String> obstacle(GridItem item) {
+    if (item.event().isPresent()) {
+      return Optional.of(messages.text("calendar.move.event"));
+    }
     return changes.flatMap(outside -> obstacle(new MovableDate(item), item, outside));
   }
 
@@ -243,6 +246,10 @@ final class DateGestures {
     hold = null;
     clearNotice();
     if (!isEnabled() || model.days().stream().noneMatch(shown -> shown.contains(item))) {
+      return false;
+    }
+    if (item.event().isPresent()) {
+      refuse(messages.text("calendar.move.event"));
       return false;
     }
     MovableDate date = new MovableDate(item);
@@ -465,7 +472,7 @@ final class DateGestures {
   private boolean find(Move move, Optional<EntryInfo> entry) {
     for (GridDay day : model.days()) {
       for (GridItem item : day.items().toList()) {
-        if (entry.filter(now -> now == item.row().entry()).isPresent()) {
+        if (entry.filter(now -> GridItem.of(now).test(item)).isPresent()) {
           MovableDate date = new MovableDate(item);
           if (date.obstacle().isEmpty() && date.isSameDateAs(move.date)) {
             move.item = item;
@@ -486,8 +493,8 @@ final class DateGestures {
             shown
                 .items()
                 .filter(item ->
-                    item.row().entry() == entry
-                        && item.reason().kind() == move.item.reason().kind()
+                    GridItem.of(entry).test(item)
+                        && item.hasKindOf(move.item)
                         && (!move.timed || gridSlot(item).equals(Optional.of(move.to))))
                 .map(item -> GridCursor.on(day, item)))
         .findFirst();

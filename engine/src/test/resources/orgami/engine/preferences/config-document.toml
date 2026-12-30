@@ -187,6 +187,10 @@ enabled = false
 output = "~/org/orgami.ics"
 include = "sched:any or dead:any"
 
+[calendar]                          # events of the calendar of the system, only shown
+system_events = false
+system_calendars = []               # names of the calendars; empty = all
+
 [safety]
 backup_keep_days = 30
 backup_keep_count = 200

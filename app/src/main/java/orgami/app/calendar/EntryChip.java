@@ -11,8 +11,9 @@ import orgami.app.theme.Tint;
 
 /**
  * An entry in a calendar: its keyword, time and title on the colour of its category. It shows one
- * item after another while the grid scrolls. Where there is one line, the title follows the
- * keyword; where there are more, it is under the keyword and the time and takes the lines left.
+ * item after another while the grid scrolls. An event of the calendar of the system has it too,
+ * with a surface of its own. Where there is one line, the title follows the keyword; where there
+ * are more, it is under the keyword and the time and takes the lines left.
  */
 final class EntryChip extends Region {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
@@ -22,6 +23,7 @@ final class EntryChip extends Region {
   private static final PseudoClass AFTER = PseudoClass.getPseudoClass("continues-after");
   private static final PseudoClass REPEAT = PseudoClass.getPseudoClass("repeat");
   private static final PseudoClass CLOSED = PseudoClass.getPseudoClass("closed");
+  private static final PseudoClass SYSTEM_EVENT = PseudoClass.getPseudoClass("event");
   private static final PseudoClass AWAY = PseudoClass.getPseudoClass("away");
   private static final PseudoClass WRITING = PseudoClass.getPseudoClass("waiting");
   private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
@@ -130,16 +132,17 @@ final class EntryChip extends Region {
     before = continuesBefore;
     after = continuesAfter;
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
-    pseudoClassStateChanged(DONE, value.row().done());
+    pseudoClassStateChanged(DONE, value.keyword().filter(KeywordMark::done).isPresent());
+    pseudoClassStateChanged(SYSTEM_EVENT, value.event().isPresent());
     pseudoClassStateChanged(REPEAT, value.isRepeat());
     pseudoClassStateChanged(CLOSED, value.isClosed());
     pseudoClassStateChanged(BEFORE, before);
     pseudoClassStateChanged(AFTER, after);
     value.tint().apply(this);
-    keyword.setText(value.row().keyword().map(KeywordMark::word).orElse(""));
-    value.row().keyword().ifPresent(mark -> mark.tint().apply(keyword));
+    keyword.setText(value.keyword().map(KeywordMark::word).orElse(""));
+    value.keyword().ifPresent(mark -> mark.tint().apply(keyword));
     time.setText(value.time());
-    title.setText(value.row().plainTitle());
+    title.setText(value.title());
     if (before && arrowBefore == null) {
       arrowBefore = arrow("chip-arrow-before");
     }
@@ -156,11 +159,13 @@ final class EntryChip extends Region {
     }
     setAccessibleRoleDescription(
         messages.text(
-            value.isClosed()
-                ? "calendar.item.closed"
-                : where == DayArrangement.Place.DEADLINES
-                    ? "calendar.item.deadline"
-                    : "calendar.item.entry"));
+            value.event().isPresent()
+                ? "calendar.item.event"
+                : value.isClosed()
+                    ? "calendar.item.closed"
+                    : where == DayArrangement.Place.DEADLINES
+                        ? "calendar.item.deadline"
+                        : "calendar.item.entry"));
     setAccessibleText(
         value.description()
             + (before ? ", " + messages.text("calendar.item.continues-before") : "")

@@ -400,8 +400,9 @@ class ClosedEntriesTest extends ShownView<Control> {
                 closed,
                 after.days().getFirst().items().stream()
                     .filter(GridItem::isClosed)
-                    .map(item -> item.row().entry())
-                    .findFirst())
+                    .map(item -> GridItem.of(item.row().entry()))
+                    .findFirst()
+                    .orElseThrow())
             .orElseThrow();
 
     assertTrue(same.isClosed());

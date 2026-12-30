@@ -41,9 +41,14 @@ final class MoreMark extends Region {
     String text = messages.text("calendar.more", hidden.size());
     if (!label.getText().equals(text)) {
       label.setText(text);
-      setAccessibleText(messages.count("calendar.more.name", hidden.size()));
       requestLayout();
     }
+    boolean onlyEntries = hidden.stream().allMatch(item -> item.event().isEmpty());
+    setAccessibleText(
+        onlyEntries
+            ? messages.count("calendar.more.name", hidden.size())
+            : messages.text(
+                "calendar.more.name.mixed", SystemEventItems.count(hidden.stream(), messages)));
   }
 
   void mark(boolean value, int position) {

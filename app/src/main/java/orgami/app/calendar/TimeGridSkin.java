@@ -54,7 +54,6 @@ import orgami.app.calendar.layout.TimedOccurrence;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.KeywordMark;
-import orgami.app.model.RowIntent;
 import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
@@ -1449,8 +1448,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     EntryChip chip = ancestor(event, EntryChip.class);
     MoreMark mark = ancestor(event, MoreMark.class);
-    if (chip != null && event.getClickCount() == 2) {
-      getSkinnable().emit(new RowIntent.Open(chip.item().row()));
+    if (chip != null && event.getClickCount() == chip.item().clicks()) {
+      getSkinnable().emit(chip.item().open());
     } else if (mark != null) {
       showHidden(mark);
     } else if (chip == null
@@ -1483,7 +1482,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     GridCursor cursor = getSkinnable().selectionProperty().get();
     if (!cursor.more() && cursor.item().isPresent()) {
-      getSkinnable().emit(new RowIntent.ShowMenu(cursor.item().get().row()));
+      getSkinnable().emit(cursor.item().get().menu());
       event.consume();
     }
   }
@@ -1647,7 +1646,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void open(Stop stop) {
     if (!stop.more()) {
-      getSkinnable().emit(new RowIntent.Open(stop.first().row()));
+      getSkinnable().emit(stop.first().open());
     } else if (node().orElse(null) instanceof MoreMark mark) {
       showHidden(mark);
     }
@@ -1661,20 +1660,20 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private MenuItem menuItem(LocalDate day, GridItem item) {
-    String title = item.row().plainTitle();
+    String title = item.title();
     if (title.codePointCount(0, title.length()) > MENU_TITLE) {
       title = title.substring(0, title.offsetByCodePoints(0, MENU_TITLE)).strip() + "…";
     }
     MenuItem line =
         new MenuItem(
-            Stream.of(item.time(), item.row().keyword().map(KeywordMark::word).orElse(""), title)
+            Stream.of(item.time(), item.keyword().map(KeywordMark::word).orElse(""), title)
                 .filter(text -> !text.isEmpty())
                 .collect(Collectors.joining("  ")));
     // A title may contain an underscore, which is not a mnemonic.
     line.setMnemonicParsing(false);
     line.setOnAction(_ -> {
       getSkinnable().moveTo(GridCursor.on(day, item));
-      getSkinnable().emit(new RowIntent.Open(item.row()));
+      getSkinnable().emit(item.open());
     });
     return line;
   }

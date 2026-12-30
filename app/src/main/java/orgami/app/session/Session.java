@@ -845,6 +845,7 @@ public final class Session implements AutoCloseable {
         preferences.reminders(),
         preferences.git(),
         preferences.ical(),
+        none.calendar(),
         preferences.safety(),
         preferences.emacs(),
         none.ui(),

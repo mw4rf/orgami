@@ -21,6 +21,8 @@ properties, views and templates from its own preferences. In English and French.
   the pointer or the keyboard, resized in the time grid, and created by drawing on an empty slot,
   also with the keyboard. The dots of the small month follow the filter.
   Deadlines have their warning period; repeats and closed entries can be seen.
+  The events of the calendar of the system can be shown beside the entries, read-only
+  (`calendar.system_events`, off by default).
 - **Capture.** A sheet with your templates (`Cmd-N`) that shows the lines before they are written.
 - **Inspector and several entries.** State, priority, tags, dates, properties and logbook of an
   entry; refile, archive, move, promote and delete. Most commands also take several entries, as one
@@ -49,6 +51,7 @@ properties, views and templates from its own preferences. In English and French.
 ### Not in this version
 
 - Notifications of the system.
+- Access to the calendar of the system: the preference `calendar.system_events` says so.
 - Undo after a restart. The backups remain.
 - `#+SETUPFILE:` and diary expressions. They are kept as they are.
 - Formulas of tables: they are neither computed nor changed.

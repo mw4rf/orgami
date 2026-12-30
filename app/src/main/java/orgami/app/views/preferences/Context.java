@@ -1,6 +1,7 @@
 package orgami.app.views.preferences;
 
 import java.util.function.Consumer;
+import javafx.beans.value.ObservableValue;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.FolderChooser;
 
@@ -9,10 +10,12 @@ import orgami.app.platform.FolderChooser;
  *
  * @param notice shows a sentence at the top of the window, for what has no field to stand at
  * @param reload builds the pane again from the file
+ * @param systemCalendar what is to say of the calendar of the system; empty for nothing
  */
 record Context(
     PreferenceStore store,
     Messages messages,
     FolderChooser chooser,
     Consumer<String> notice,
-    Runnable reload) {}
+    Runnable reload,
+    ObservableValue<String> systemCalendar) {}
