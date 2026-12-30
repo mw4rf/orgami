@@ -220,7 +220,7 @@ final class LinkActions implements LinkCommands {
     AtomicReference<LinkCompletion> completion = new AtomicReference<>();
     Background.Slot searching = background.slot();
     LinkSheet.Search search =
-        (typed, found) ->
+        (typed, _, found) ->
             searching.submit(
                 () -> {
                   if (completion.get() == null) {

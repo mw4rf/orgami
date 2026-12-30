@@ -241,14 +241,28 @@ final class NotebookActions {
 
   // --- New notes -------------------------------------------------------------
 
+  /** The kinds of a new note: first the one without a name, then those of the user. */
+  private static List<NotePreferences.Kind> kinds(SessionState state) {
+    NotePreferences preferences = state.preferences().notes();
+    return Stream.concat(Stream.of(preferences.plain()), preferences.kinds().stream()).toList();
+  }
+
+  private List<String> names(List<NotePreferences.Kind> kinds) {
+    return kinds.stream()
+        .map(kind -> kind.name().isEmpty() ? messages.text("notes.kind.plain") : kind.name())
+        .toList();
+  }
+
   private void startNote() {
     SessionState now = state();
+    List<NotePreferences.Kind> kinds = kinds(now);
     List<Path> folders = folders(now);
     actions.<Optional<NewNoteSheet.Wanted>>open(
         wanted ->
             wanted.ifPresent(note ->
                 create(
                     note.title(),
+                    kinds.get(note.kind()),
                     folders.get(note.folder()),
                     opener::open,
                     text -> {
@@ -259,6 +273,7 @@ final class NotebookActions {
         answer ->
             new NewNoteSheet(
                 messages,
+                names(kinds),
                 folders.stream().map(folder -> name(folder, now.content())).toList(),
                 answer));
   }
@@ -266,13 +281,19 @@ final class NotebookActions {
   /**
    * Creates a note.
    *
+   * @param folder the folder of notes; the kind may have a directory below it
    * @param then gets its file
    * @param refused gets the reason if there is none; empty if it was told or if the user gave up
    */
-  private void create(String title, Path folder, Consumer<Path> then, Consumer<String> refused) {
+  private void create(
+      String title,
+      NotePreferences.Kind kind,
+      Path folder,
+      Consumer<Path> then,
+      Consumer<String> refused) {
     SessionState now = state();
     plan(
-        () -> writer(now).note(title, folder, now.content().files().keySet(), now.today()),
+        () -> writer(now).note(title, kind, folder, now.content().files().keySet(), now.today()),
         planned -> {
           switch (planned) {
             case NewNote.Planned(Path file, var operation) ->
@@ -695,11 +716,12 @@ final class NotebookActions {
     SessionState now = state();
     WorkspaceContent content = now.content();
     List<Path> folders = folders(now);
+    List<NotePreferences.Kind> kinds = kinds(now);
     Background.Slot searching = background.slot();
     LinkSheet.Search search =
-        (typed, found) ->
+        (typed, kind, found) ->
             searching.submit(
-                () -> rows(typed, now, folders),
+                () -> rows(typed, now, folders.getFirst(), kinds.get(Math.max(0, kind))),
                 found,
                 failure -> {
                   LOG.error("The notes could not be found: {0}", LogValue.type(failure));
@@ -719,7 +741,14 @@ final class NotebookActions {
               .candidate()
               .map(Candidate::file)
               .ifPresentOrElse(
-                  write, () -> create(choice.typed(), folders.getFirst(), write, place::leave));
+                  write,
+                  () ->
+                      create(
+                          choice.typed(),
+                          kinds.get(Math.max(0, choice.kind())),
+                          folders.getFirst(),
+                          write,
+                          place::leave));
         },
         answer ->
             new LinkSheet(
@@ -727,12 +756,14 @@ final class NotebookActions {
                 messages.text("notes.link.title"),
                 messages.text("notes.link.prompt"),
                 selected,
+                names(kinds),
                 search,
                 answer));
   }
 
   /** The notes whose title or path has each word that is typed, then a new note of this title. */
-  private List<LinkSheet.Row> rows(String typed, SessionState state, List<Path> folders) {
+  private List<LinkSheet.Row> rows(
+      String typed, SessionState state, Path folder, NotePreferences.Kind kind) {
     WorkspaceContent content = state.content();
     Stream<LinkSheet.Row> known =
         matching(
@@ -752,7 +783,7 @@ final class NotebookActions {
             : Stream.of(
                 new LinkSheet.Row(
                     messages.text("notes.link.new", typed.strip()),
-                    name(folders.getFirst(), content),
+                    name(Notes.folder(folder, kind), content),
                     Optional.empty()));
     return Stream.concat(known, fresh).toList();
   }

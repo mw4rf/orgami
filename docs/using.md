@@ -177,7 +177,8 @@ entry, or to the file.
 ## Notes and the note of the day
 
 A note is an Org file in one of the folders of `notes.roots`. **New Note…** asks for a title and makes
-the file. **Link to a Note…** puts a link to a note in the text, and can make the note. No existing file
+the file. If you have declared kinds of notes with `notes.kind`, it also asks for the kind, which gives the
+note its folder, its name and its first lines. **Link to a Note…** puts a link to a note in the text, and can make the note. No existing file
 is ever replaced.
 
 **Open Today's Note** opens the note of the day, or makes it. The list of a day shows the note of that

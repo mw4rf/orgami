@@ -10,6 +10,7 @@ import java.util.List;
  * @param fileId whether a new note has an identifier for the whole file
  * @param fileName the name of the file of a new note, with {@link Placeholders#OF_NOTE_FILES}
  * @param slugSeparator what is between the words of {@code {slug}}, the title made a name
+ * @param kinds the kinds of notes that the user has declared, beside {@link #plain}
  */
 public record NotePreferences(
     List<String> roots,
@@ -17,6 +18,7 @@ public record NotePreferences(
     boolean fileId,
     String fileName,
     SlugSeparator slugSeparator,
+    List<Kind> kinds,
     Daily daily,
     Periodic weekly,
     Periodic monthly,
@@ -28,6 +30,7 @@ public record NotePreferences(
           true,
           "{slug}.org",
           SlugSeparator.HYPHEN,
+          List.of(),
           new Daily(
               DailyMode.FILE_PER_DAY,
               "journal",
@@ -56,6 +59,26 @@ public record NotePreferences(
   public NotePreferences {
     roots = List.copyOf(roots);
     newNoteTemplate = List.copyOf(newNoteTemplate);
+    kinds = List.copyOf(kinds);
+  }
+
+  /** Returns what a new note of no kind is. It has no name. */
+  public Kind plain() {
+    return new Kind("", "", fileName, newNoteTemplate);
+  }
+
+  /**
+   * An item of {@code notes.kind}.
+   *
+   * @param directory where its notes are, relative to a folder of notes and never outside it; empty
+   *     for that folder itself
+   * @param fileName the name of the file, as {@link NotePreferences#fileName}
+   * @param template the first lines, as {@link NotePreferences#newNoteTemplate}
+   */
+  public record Kind(String name, String directory, String fileName, List<String> template) {
+    public Kind {
+      template = List.copyOf(template);
+    }
   }
 
   /** Returns the preferences for the notes of a period. */

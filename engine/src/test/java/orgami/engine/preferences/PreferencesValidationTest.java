@@ -185,6 +185,7 @@ todo.sequence = []                  | 1:17: todo.sequence: expected at least one
 [[view]]/name = "V"/[[view.block]]  | 3:1: view[0].block[0].query: missing, expected a text that is not empty
 [[capture.template]]/target = { ask = true } | 1:1: capture.template[0].name: missing, expected a text that is not empty
 [[capture.template]]/name = "T"     | 1:1: capture.template[0].target: missing, expected a table with one of file, datetree, selected and ask
+[[notes.kind]]                      | 1:1: notes.kind[0].name: missing, expected a text that is not empty
 [[reminder]]                        | 1:1: reminder[0].query: missing, expected a text that is not empty
 refile.targets = [{ max_level = 1 }] | 1:19: refile.targets[0].scope: missing, expected "workspace"
 refile.targets = [{ scope = "workspace" }] | 1:19: refile.targets[0].max_level: missing, expected a whole number, at least 1
@@ -207,6 +208,9 @@ priorities.highest = "1"            | 1:1: priorities: highest, lowest and defau
 priorities.highest = "C"            | 1:22: priorities.highest: C does not come before the lowest, C
 priorities.default = "D"            | 1:22: priorities.default: D is not between A and C
 [[property]]/key = "K"/[[property]]/key = "k" | 4:7: property[1].key: the property "k" is declared twice
+[[notes.kind]]/name = "A"/[[notes.kind]]/name = " A " | 4:8: notes.kind[1].name: the kind of notes "A" is declared twice
+[[notes.kind]]/name = "A"/template = ["* {title}"] | 3:12: notes.kind[0].template: with notes.file_id = true, the template needs a line above its first heading
+[[notes.kind]]/name = "A"/template = [] | 3:12: notes.kind[0].template: with notes.file_id = true, the template needs a line above its first heading
 [[property]]/key = "K"/values = ["a"] | 3:10: property[0].values: only a property of type "enum" has a list of values
 [agenda]/day_start_hour = 20/day_end_hour = 8 | 3:16: agenda.day_end_hour: the day ends at 8, not after its start at 20
 [agenda]/day_start_hour = 20        | 2:18: agenda.day_start_hour: the day ends at 20, not after its start at 20
@@ -238,6 +242,7 @@ todo.keyword.DONE.face = "x"        | 1:1: todo.keyword.DONE.face: unknown key, 
 notes.daily.x = 1                   | 1:1: notes.daily.x: unknown key, ignored
 [[view]]/name = "V"/x = 1/[[view.block]]/query = "q"/y = 1 | 3:1: view[0].x: unknown key, ignored; 6:1: view[0].block[0].y: unknown key, ignored
 [[capture.template]]/name = "T"/target = { ask = true, x = 1 } | 3:24: capture.template[0].target.x: unknown key, ignored
+[[notes.kind]]/name = "V"/x = 1     | 3:1: notes.kind[0].x: unknown key, ignored
 refile.targets = [{ scope = "workspace", max_level = 1, x = 1 }] | 1:57: refile.targets[0].x: unknown key, ignored
 todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has this keyword
 [todo.keyword]/TODO.key = "t"/DONE.key = "t" | 3:12: todo.keyword.DONE.key: already the selection key of "TODO"
@@ -248,6 +253,37 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
 """)
   void doubtfulValue(String text, String expected) {
     assertProblems(Severity.WARNING, text, expected);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"..", "a/../..", "../n", "/a", "\\a", "C:\\a", "c:a", "a\\..\\..\\b", "./.."})
+  void aKindOfNotesStaysInTheFoldersOfNotes(String directory) {
+    List<PreferenceProblem> problems =
+        reader.read("[[notes.kind]]\nname = \"A\"\ndirectory = '" + directory + "'").errors();
+    assertEquals(1, problems.size());
+    assertEquals("notes.kind[0].directory", problems.getFirst().path());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "a", "a/b", "a/../b", "./a", "a..b", "..a"})
+  void aFolderBelowThemIsRight(String directory) {
+    assertEquals(
+        List.of(),
+        reader.read("[[notes.kind]]\nname = \"A\"\ndirectory = '" + directory + "'").problems());
+  }
+
+  /** What a kind does not say is as for the other notes, whose template is not refused here. */
+  @Test
+  void aKindOfNotesInheritsTheNameAndTheTemplate() {
+    var read =
+        reader.read(
+            "[notes]\nnew_note_template = [\"* {title}\"]\nfile_name = \"n{slug}.org\"\n"
+                + "[[notes.kind]]\nname = \"A\"\n");
+    assertEquals(List.of(), read.problems());
+    assertEquals(
+        List.of(new NotePreferences.Kind("A", "", "n{slug}.org", List.of("* {title}"))),
+        read.preferences().notes().kinds());
   }
 
   @Test

@@ -113,6 +113,61 @@ class NoteWriterTest {
         text("notes.new_note_template = [\"" + drawer + "\"]", "T"));
   }
 
+  private static NewNote ofKind(String kind, String title, Path... taken) {
+    String preferences = "[[notes.kind]]\nname = \"Walk\"\n" + kind;
+    return writer(preferences)
+        .note(
+            title,
+            Files.preferences(preferences).notes().kinds().getFirst(),
+            FOLDER,
+            List.of(taken),
+            DAY);
+  }
+
+  @Test
+  void aNoteOfAKindIsItsTemplateInItsDirectory() {
+    String kind =
+        "directory = \"walks/long\"\nfile_name = \"{yyyy}-{slug}.org\"\n"
+            + "template = [\"#+title: Walk to {title}\", \"#+date: {yyyy}-{MM}-{dd}\", \"* Birds\"]";
+    Path folder = FOLDER.resolve("walks").resolve("long");
+    NewNote.Planned made = assertInstanceOf(NewNote.Planned.class, ofKind(kind, "The Dam"));
+    assertEquals(folder.resolve("2024-the-dam.org"), made.file());
+    assertEquals(
+        DRAWER + "#+title: Walk to The Dam\n#+date: 2024-02-09\n* Birds\n",
+        made.operation().text());
+    assertEquals(
+        folder.resolve("2024-the-dam-2.org"),
+        assertInstanceOf(NewNote.Planned.class, ofKind(kind, "The Dam", made.file())).file());
+    assertEquals(
+        folder.resolve("con_.org"),
+        assertInstanceOf(NewNote.Planned.class, ofKind("directory = \"walks/long\"", "Con"))
+            .file());
+  }
+
+  /** The preferences refuse the templates that would be refused here for their first line. */
+  @Test
+  void whatThePreferencesSayOfTheTemplateOfAKindIsWhatHappens() {
+    for (String template :
+        List.of(
+            "[]",
+            "[\"\"]",
+            "[\"* {title}\"]",
+            "[\"*{title}\"]",
+            "[\"\", \"* {title}\"]",
+            "[\"# x\", \"* {title}\"]",
+            "[\"* {title}\\nx\"]",
+            "[\"* {title}\", \":PROPERTIES:\", \":ID: {id}\", \":END:\"]")) {
+      boolean refused =
+          new orgami.engine.preferences.PreferencesReader()
+              .read("[[notes.kind]]\nname = \"A\"\ntemplate = " + template).errors().stream()
+                  .anyMatch(problem -> problem.path().equals("notes.kind[0].template"));
+      assertEquals(
+          refused,
+          note("notes.new_note_template = " + template, "T") instanceof NewNote.Refused,
+          template);
+    }
+  }
+
   /** No oracle case shows the drawer of a file above a headline, or in a file without text. */
   @Test
   void aTemplateWithoutTextBeforeItsHeadlineHasNoPlaceForAnIdentifier() {

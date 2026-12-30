@@ -694,12 +694,18 @@ final class PreferencesDecoder {
     in.warnText("file_name", TextRule.NOTE_FILE, WrittenNames::ofPattern);
     daily.warnText("file_name", TextRule.DAY_FILE, WrittenNames::ofPattern);
     daily.warnText("datetree_file", TextRule.NOT_BLANK, WrittenNames::ofFile);
+    List<String> template =
+        in.texts("new_note_template", defaults.newNoteTemplate(), TextRule.NOTE_LINE);
+    boolean fileId = in.flag("file_id", defaults.fileId());
+    String fileName = in.text("file_name", defaults.fileName(), TextRule.NOTE_FILE);
+    Set<String> names = new HashSet<>();
     return new NotePreferences(
         in.texts("roots", defaults.roots(), TextRule.NOT_BLANK),
-        in.texts("new_note_template", defaults.newNoteTemplate(), TextRule.NOTE_LINE),
-        in.flag("file_id", defaults.fileId()),
-        in.text("file_name", defaults.fileName(), TextRule.NOTE_FILE),
+        template,
+        fileId,
+        fileName,
         in.word("slug_separator", defaults.slugSeparator(), NotePreferences.SlugSeparator.values()),
+        in.tables("kind", List.of(), kind -> noteKind(kind, fileName, template, fileId, names)),
         new NotePreferences.Daily(
             daily.word("mode", day.mode(), NotePreferences.DailyMode.values()),
             daily.text("directory", day.directory(), TextRule.ANY),
@@ -713,6 +719,35 @@ final class PreferencesDecoder {
         periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE, TextRule.WEEK_LINE),
         periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE, TextRule.DAY_LINE),
         periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE, TextRule.DAY_LINE));
+  }
+
+  /**
+   * @param names those of the kinds read so far, completed here
+   */
+  private static NotePreferences.Kind noteKind(
+      TableReader in, String fileName, List<String> template, boolean fileId, Set<String> names) {
+    String name = in.required("name", TextRule.NOT_BLANK).strip();
+    if (!name.isEmpty() && !names.add(name)) {
+      in.error("name", Phrase.of(Kind.NOTE_KIND_TWICE, Phrase.quoted(name)));
+    }
+    in.warnText("file_name", TextRule.NOTE_FILE, WrittenNames::ofPattern);
+    List<String> lines = in.texts("template", template, TextRule.NOTE_LINE);
+    // The other template is not refused here either, but when a note is made.
+    if (fileId && in.has("template") && !hasPlaceForId(lines)) {
+      in.error("template", Phrase.of(Kind.NO_PLACE_FOR_FILE_ID));
+    }
+    return new NotePreferences.Kind(
+        name,
+        in.text("directory", "", TextRule.FOLDER_BELOW),
+        in.text("file_name", fileName, TextRule.NOTE_FILE),
+        lines);
+  }
+
+  /** Whether there is text before the first heading, or an identifier that the user wrote. */
+  private static boolean hasPlaceForId(List<String> template) {
+    List<String> lines = template.stream().flatMap(text -> (text + "\n").lines()).toList();
+    return !lines.isEmpty() && !lines.getFirst().matches("\\*+ .*")
+        || lines.stream().anyMatch(line -> line.matches("(?i)\\s*:ID:\\s+\\S.*"));
   }
 
   private NotePreferences.Periodic periodic(

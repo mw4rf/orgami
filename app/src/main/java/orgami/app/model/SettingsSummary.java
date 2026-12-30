@@ -140,6 +140,7 @@ public final class SettingsSummary {
             STANDARD.notes(),
             count("roots", given.notes().roots()),
             flag("file_id", given.notes().fileId()),
+            count("kind", given.notes().kinds()),
             code("daily", given.notes().daily().mode()),
             code("tasks", given.notes().daily().tasks()),
             code("weekly", given.notes().weekly().mode()),

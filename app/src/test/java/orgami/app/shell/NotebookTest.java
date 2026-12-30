@@ -235,6 +235,54 @@ class NotebookTest {
     awaitEdited(path("log/walk.org"));
   }
 
+  private static final String KINDS =
+      "[[notes.kind]]\nname = \"Walk\"\ndirectory = \"walks/long\"\n"
+          + "file_name = \"{yyyy}-{slug}.org\"\ntemplate = [\"#+title: To {title}\", \"* Birds\"]\n"
+          + "[[notes.kind]]\nname = \"Book\"\n";
+
+  @Test
+  void withoutKindsTheSheetAsksForTheTitleOnly() {
+    open("* One\n", "");
+    note.run(CommandId.NEW_NOTE);
+    NewNoteSheet sheet = sheet(".note-sheet", NewNoteSheet.class);
+    assertEquals(3, NoteWindow.fx(() -> sheet.getChildren().size()).intValue());
+    assertEquals(null, NoteWindow.fx(() -> sheet.kind().getScene()));
+  }
+
+  @ParameterizedTest
+  @EnumSource(Messages.Language.class)
+  void aNoteOfAKindIsMadeInItsDirectoryAfterTheQuestion(Messages.Language language) {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\n", KINDS, language);
+    note.run(CommandId.NEW_NOTE);
+    NewNoteSheet sheet = sheet(".note-sheet", NewNoteSheet.class);
+    assertEquals(
+        List.of("Note", "Walk", "Book"), NoteWindow.fx(() -> List.copyOf(sheet.kind().getItems())));
+    HeadlessFx.run(() -> {
+      sheet.title().setText("Dam");
+      sheet.kind().getSelectionModel().select(1);
+    });
+    HeadlessFx.awaitLayout(note.scene);
+    Snapshots.save("notes-kind-" + language.name().toLowerCase(Locale.ROOT), note.scene);
+    note.press("notes.new.create");
+    awaitQuestion("notes/walks/long");
+    assertFalse(Files.exists(path("notes/walks")));
+    note.press("notes.folder.yes");
+    Path file = path("notes/walks/long/" + today().substring(0, 4) + "-dam.org");
+    awaitEdited(file);
+    assertEquals(ID + "#+title: To Dam\n* Birds\n", files.read(file));
+  }
+
+  /** The first kind is what there is without kinds, also when others are declared. */
+  @Test
+  void aNoteOfNoKindIsAsBefore() {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\n", KINDS);
+    create("Dam");
+    awaitEdited(path("notes/dam.org"));
+    assertEquals(ID + "#+title: Dam\n", files.read(path("notes/dam.org")));
+  }
+
   @Test
   void withoutAFolderForNotesThereIsNothingOfThem() {
     files.write("notes/known.org", "#+title: Known\n");
@@ -707,6 +755,43 @@ class NotebookTest {
     assertEquals(
         ID + "#+title: Storks of the river\n", files.read(path("notes/storks-of-the-river.org")));
     note.assertFile("* One\nSaw storks there.\n");
+  }
+
+  @Test
+  void aNewNoteThatIsLinkedHasTheKindThatIsChosen() {
+    files.write("notes/walks/long/x.org", "#+title: Herons\n");
+    open("* One\nWords.\n", "[ids]\nlink_with_id = true\n" + KINDS);
+    note.edit("One");
+    note.run(CommandId.LINK_TO_NOTE);
+    LinkSheet sheet = sheet(".link-sheet", LinkSheet.class);
+    HeadlessFx.run(() -> sheet.field().setText("her"));
+    HeadlessFx.waitUntil("notes", () -> !sheet.isSearching());
+    // A note that is there has the kind it has.
+    assertTrue(NoteWindow.fx(() -> sheet.kind().isDisabled()));
+    HeadlessFx.run(() -> sheet.field().setText("Dam"));
+    HeadlessFx.waitUntil("new", () -> !sheet.isSearching() && !sheet.kind().isDisabled());
+    HeadlessFx.run(() -> sheet.kind().getSelectionModel().select(1));
+    HeadlessFx.waitUntil(
+        "folder",
+        () ->
+            !sheet.isSearching()
+                && sheet.rows().getFirst().note().equals(TestWorkspace.shown("notes/walks/long")));
+    HeadlessFx.awaitLayout(note.scene);
+    Snapshots.save("notes-link-kind", note.scene);
+    note.press("link.sheet.insert");
+    HeadlessFx.waitUntil("text", () -> note.text().contains("[[id:" + NEW + "][To Dam]]"));
+    assertEquals(
+        ID + "#+title: To Dam\n* Birds\n",
+        files.read(path("notes/walks/long/" + today().substring(0, 4) + "-dam.org")));
+  }
+
+  @Test
+  void withoutKindsTheSheetOfALinkHasNoneToChoose() {
+    open("* One\nWords.\n", "");
+    note.edit("One");
+    note.run(CommandId.LINK_TO_NOTE);
+    LinkSheet sheet = sheet(".link-sheet", LinkSheet.class);
+    assertEquals(null, NoteWindow.fx(() -> sheet.kind().getScene()));
   }
 
   /**

@@ -117,6 +117,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     WORDS_IN_BRACES("a text whose only words in braces are {0} ({1} and {2} are braces)"),
     WITH_WORD_WHEREVER("{0}, with {1} wherever {2} is"),
     WITHOUT_FOLDER("{0}, without a folder"),
+    FOLDER_BELOW("a folder that is below a folder of notes, or empty"),
     HEADING_WITH_WORD("{0}, with a star at its start and {1} in it"),
     ABSOLUTE_PATH("an absolute path, or one that starts with ~/"),
     TARGET("one of file, datetree, selected and ask"),
@@ -133,6 +134,9 @@ public record Phrase(Kind kind, List<Object> arguments) {
     KEYWORD_TWICE("the keyword {0} is declared twice"),
     PROPERTY_TWICE("the property {0} is declared twice"),
     GROUP_TWICE("the group {0} is named twice"),
+    NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),
+    NO_PLACE_FOR_FILE_ID(
+        "with notes.file_id = true, the template needs a line above its first heading"),
     SELECTION_KEY_TAKEN("already the selection key of {0}"),
     PRIORITIES_MIXED("highest, lowest and default must be all letters or all numbers"),
     PRIORITY_NOT_BEFORE("{0} does not come before the lowest, {1}"),

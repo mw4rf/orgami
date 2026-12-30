@@ -37,6 +37,15 @@ public final class Notes {
         .toList();
   }
 
+  /**
+   * Returns where the notes of a kind are in a folder of notes.
+   *
+   * @throws java.nio.file.InvalidPathException if the system has no such name
+   */
+  public static Path folder(Path folder, NotePreferences.Kind kind) {
+    return folder.resolve(kind.directory()).normalize();
+  }
+
   private static Optional<Path> inside(Path root, String name) {
     try {
       return Optional.of(root.resolve(name).normalize()).filter(path -> path.startsWith(root));

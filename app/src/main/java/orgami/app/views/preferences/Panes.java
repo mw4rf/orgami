@@ -674,9 +674,38 @@ enum Panes {
                     NotePreferences.DayTasks.values(),
                     daily.tasks())
                 .withHint()),
+        noteKinds(context),
         periodic(context, NotePeriod.WEEK),
         periodic(context, NotePeriod.MONTH),
         periodic(context, NotePeriod.YEAR));
+  }
+
+  private static Section noteKinds(Context context) {
+    PreferencePath kinds = PreferencePath.of("notes", "kind");
+    return new ItemList(
+        context,
+        new ItemList.Kind(
+            "note-kind",
+            kinds,
+            item -> text(item, "name"),
+            () ->
+                table(
+                    "name",
+                    free(
+                        context.messages().text("preferences.new.note-kind"),
+                        context.store().items(kinds).stream()
+                            .map(item -> text(item, "name"))
+                            .collect(Collectors.toSet()))),
+            path ->
+                List.of(
+                    Form.of(
+                        context,
+                        path,
+                        Field.text("notes.kind.name", "").asRequired(),
+                        Field.text("notes.kind.directory", "").withHint(),
+                        // Without them they are those of all new notes, whatever these are now.
+                        Field.text("notes.kind.file_name", "").withHint(),
+                        Field.lines("notes.kind.template", List.of()).withHint()))));
   }
 
   private static Section periodic(Context context, NotePeriod period) {

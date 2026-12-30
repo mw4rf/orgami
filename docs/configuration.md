@@ -320,6 +320,10 @@ come first.
 | `notes.file_id` | true or false, `true` | A new note has an ID, unless its template gives one |
 | `notes.file_name` | text, `"{slug}.org"` | The name of the file of a new note. `{slug}` is its title made a name; `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}` and `{ss}` are its time. A name that is taken gets a number |
 | `notes.slug_separator` | `"-"` or `"_"`, `"-"` | What is between the words of `{slug}`. With `"_"` the slug is made as org-roam makes it |
+| `notes.kind[].name` | text, required | A kind of notes of your own: **New Note…** asks which kind, and Note is what you have without them |
+| `notes.kind[].directory` | folder, `""` | Where its notes are, below the folder of notes. Never outside it. Empty: that folder itself |
+| `notes.kind[].file_name` | text, that of `notes.file_name` | The names of these files, with the same words in braces |
+| `notes.kind[].template` | list of lines, that of `notes.new_note_template` | Their first lines, with the same words in braces |
 | `notes.daily.mode` | `"file-per-day"`, `"datetree"` or `"off"`, `"file-per-day"` | The note of a day: a file, a heading in a date tree, or none |
 | `notes.daily.directory` | folder, `"journal"` | The folder of these files |
 | `notes.daily.file_name` | text, `"{yyyy}-{MM}-{dd}.org"` | The names of these files |
@@ -361,7 +365,8 @@ or without an extension: `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to
 
 A line `#+ARCHIVE:` in a file wins over `archive.location`. A template that is empty, or starts with a
 heading, has no place for the ID of the file: with `notes.file_id = true` such a note is refused, unless
-the template has an `:ID:` of its own.
+the template has an `:ID:` of its own. In `notes.kind[].template` this is an error of the
+preferences at once.
 
 The templates of notes for a day, a week, a month or a year know `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`,
 `{now}` (the time, as Org writes it) and `{id}` (a new identifier); their file names know the first three.

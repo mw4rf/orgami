@@ -19,14 +19,23 @@ final class NoteFolders {
   private NoteFolders() {}
 
   /**
-   * Returns those folders and no other: neither what is above nor what is below them. Those that
-   * would be outside are left out by the store.
+   * Returns those folders and no other, with those of the kinds of notes: neither what is above nor
+   * what is below them. Those that would be outside are left out by the store.
    *
    * @param day the day of a daily note, or a day of the period of another, as the name of its file
    *     may have folders with a date
    */
   static Set<Path> named(List<Path> roots, NotePreferences preferences, LocalDate day) {
     Set<Path> named = new HashSet<>(Notes.folders(roots, preferences));
+    for (Path folder : Notes.folders(roots, preferences)) {
+      for (NotePreferences.Kind kind : preferences.kinds()) {
+        try {
+          named.add(Notes.folder(folder, kind));
+        } catch (InvalidPathException e) {
+          // It names no folder.
+        }
+      }
+    }
     NotePreferences.Daily daily = preferences.daily();
     for (Path root : roots) {
       try {

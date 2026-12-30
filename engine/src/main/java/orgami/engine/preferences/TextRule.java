@@ -97,6 +97,24 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
               text -> !text.isBlank() && text.indexOf('/') < 0 && text.indexOf('\\') < 0)
           .saying(Kind.WITHOUT_FOLDER);
 
+  /** A path that leads to the folder it starts from, or below it, on every system. */
+  static final TextRule FOLDER_BELOW =
+      new TextRule(Phrase.of(Kind.FOLDER_BELOW), TextRule::isBelow);
+
+  private static boolean isBelow(String path) {
+    if (path.matches("[/\\\\].*|[A-Za-z]:.*")) {
+      return false;
+    }
+    int depth = 0;
+    for (String name : path.split("[/\\\\]")) {
+      depth += name.equals("..") ? -1 : name.isEmpty() || name.equals(".") ? 0 : 1;
+      if (depth < 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** A heading of one line; its level is that of its place. */
   static final TextRule NOTE_ENTRY =
       placeholders(

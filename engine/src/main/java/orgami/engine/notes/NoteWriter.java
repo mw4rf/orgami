@@ -78,8 +78,8 @@ public final class NoteWriter {
   }
 
   /**
-   * Plans a new note. If Windows keeps the name that its title makes for a device, the name gets
-   * {@code _} after that word ({@link PortableName#withoutDevice}).
+   * Plans a new note of no kind. If Windows keeps the name that its title makes for a device, the
+   * name gets {@code _} after that word ({@link PortableName#withoutDevice}).
    *
    * @param title one line that is not blank; the blanks around it are left out
    * @param folder one of {@link Notes#folders}, or one below
@@ -88,27 +88,40 @@ public final class NoteWriter {
    * @param today for the placeholders of the template
    */
   public NewNote note(String title, Path folder, Collection<Path> taken, LocalDate today) {
+    return note(title, preferences.notes().plain(), folder, taken, today);
+  }
+
+  /**
+   * Does the same for a kind of notes.
+   *
+   * @param folder as above; the file is in the directory of the kind below it
+   */
+  public NewNote note(
+      String title,
+      NotePreferences.Kind kind,
+      Path folder,
+      Collection<Path> taken,
+      LocalDate today) {
     String stripped = title.strip();
     Optional<Refusal> obstacle = obstacle(stripped);
     if (obstacle.isPresent()) {
       return new NewNote.Refused(obstacle.get());
     }
-    NotePreferences notes = preferences.notes();
-    String slug = name(stripped, notes.slugSeparator());
-    String made = named(notes.fileName(), slug, today);
+    String slug = name(stripped, preferences.notes().slugSeparator());
+    String made = named(kind.fileName(), slug, today);
     // A reserved word that the user wrote is not changed, and refused below.
     boolean ofUser =
-        PortableName.problem(named(notes.fileName(), UNNAMED, today))
+        PortableName.problem(named(kind.fileName(), UNNAMED, today))
             .filter(problem -> problem.reason() == PortableName.Reason.RESERVED)
             .isPresent();
     String name = ofUser ? made : PortableName.withoutDevice(made);
     Path file;
     try {
-      file = file(folder, name, taken);
+      file = file(Notes.folder(folder, kind), name, taken);
     } catch (InvalidPathException e) {
       return new NewNote.Refused(Refusal.NAME_NOT_PORTABLE);
     }
-    return switch (create(file, notes.newNoteTemplate(), today, stripped)) {
+    return switch (create(file, kind.template(), today, stripped)) {
       case Text.Made(CreateFile operation) -> new NewNote.Planned(file, operation);
       case Text.Refused(Refusal reason) -> new NewNote.Refused(reason);
     };

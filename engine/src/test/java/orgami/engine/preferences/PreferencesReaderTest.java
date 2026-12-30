@@ -225,6 +225,9 @@ class PreferencesReaderTest {
                 false,
                 "{yyyy}{slug}.org",
                 NotePreferences.SlugSeparator.UNDERSCORE,
+                List.of(
+                    new NotePreferences.Kind(
+                        "Walk", "walks/long", "{slug}-{dd}.org", List.of("* {title}"))),
                 new NotePreferences.Daily(
                     NotePreferences.DailyMode.DATETREE,
                     "d",

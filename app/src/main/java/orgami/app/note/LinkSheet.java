@@ -5,7 +5,9 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -54,9 +56,10 @@ public final class LinkSheet extends VBox {
    *
    * @param candidate nothing for a new place
    * @param typed what was looked for: the name of a new place
+   * @param kind the place of the kind of a new note in the list; -1 without such a list
    * @param shown the text of the link; blank for the name of the place
    */
-  public record Choice(Optional<Candidate> candidate, String typed, String shown) {
+  public record Choice(Optional<Candidate> candidate, String typed, int kind, String shown) {
     /** Describes nothing of the content (plan/TESTING.md §7). */
     @Override
     public String toString() {
@@ -66,19 +69,25 @@ public final class LinkSheet extends VBox {
 
   /** Looks for places in the background. Only the answer to the last question comes. */
   public interface Search {
-    void find(String typed, Consumer<List<Row>> found);
+    /**
+     * @param kind the kind of a new note, as {@link Choice#kind} says
+     */
+    void find(String typed, int kind, Consumer<List<Row>> found);
   }
 
   private final Messages messages;
   private final Search search;
   private final TextField field = new SpokenField();
   private final TextField shown = new SpokenField();
+  private final ComboBox<String> kind = new ComboBox<>();
   private final ListView<Row> list = new ListView<>();
   private final Label none = new Label();
   private Consumer<Optional<Choice>> answer;
 
   /** Whether the list is not the one of what is typed yet. */
   private boolean searching;
+
+  private boolean filling;
 
   /** Whether Enter was pressed before the list was there. */
   private boolean takes;
@@ -94,6 +103,7 @@ public final class LinkSheet extends VBox {
         messages.text("link.sheet.title"),
         messages.text("link.sheet.prompt"),
         selected,
+        List.of(),
         search,
         answer);
   }
@@ -101,12 +111,15 @@ public final class LinkSheet extends VBox {
   /**
    * @param title the question
    * @param prompt what to type
+   * @param kinds the names of the kinds of notes; the first one is chosen, and asked for if it is
+   *     not the only one. It counts for a new place only.
    */
   public LinkSheet(
       Messages messages,
       String title,
       String prompt,
       String selected,
+      List<String> kinds,
       Search search,
       Consumer<Optional<Choice>> answer) {
     this.messages = messages;
@@ -141,13 +154,8 @@ public final class LinkSheet extends VBox {
 
     shown.setText(selected.replaceAll("\\s*\\R\\s*", " ").strip());
     shown.setPromptText(messages.text("link.sheet.shown.prompt"));
-    Label name = new Label(messages.text("link.sheet.shown"));
-    name.getStyleClass().add("field-name");
-    name.setMinWidth(USE_PREF_SIZE);
-    name.setLabelFor(shown);
     HBox.setHgrow(shown, Priority.ALWAYS);
-    HBox line = new HBox(name, shown);
-    line.getStyleClass().add("link-shown");
+    HBox line = line(messages.text("link.sheet.shown"), shown);
 
     Button insert = new Button(messages.text("link.sheet.insert"));
     insert.getStyleClass().add("primary-button");
@@ -157,9 +165,28 @@ public final class LinkSheet extends VBox {
     cancel.setOnAction(_ -> answer(Optional.empty()));
     FlowPane actions = new FlowPane(insert, cancel);
     actions.getStyleClass().add("sheet-actions");
-    getChildren().addAll(heading, field, list, line, actions);
+    getChildren().addAll(heading, field, list);
+    if (kinds.size() > 1) {
+      kind.getItems().setAll(kinds);
+      kind.getSelectionModel().select(0);
+      kind.getSelectionModel().selectedIndexProperty().addListener((_, _, _) -> findAgain());
+      kind.setDisable(true);
+      list.getSelectionModel().selectedItemProperty().addListener((_, _, _) -> allowKind());
+      getChildren().add(line(messages.text("notes.link.kind"), kind));
+    }
+    getChildren().addAll(line, actions);
     addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
     find();
+  }
+
+  private static HBox line(String label, Control field) {
+    Label name = new Label(label);
+    name.getStyleClass().add("field-name");
+    name.setMinWidth(USE_PREF_SIZE);
+    name.setLabelFor(field);
+    HBox line = new HBox(name, field);
+    line.getStyleClass().add("link-shown");
+    return line;
   }
 
   /** Where the name of a place is typed. */
@@ -170,6 +197,11 @@ public final class LinkSheet extends VBox {
   /** Where the text of the link is typed. */
   public TextField shown() {
     return shown;
+  }
+
+  /** The choice of the kind of a new note, which is shown only if there are several. */
+  public ComboBox<String> kind() {
+    return kind;
   }
 
   /** What can be chosen, as it is shown. */
@@ -187,17 +219,42 @@ public final class LinkSheet extends VBox {
     field.requestFocus();
   }
 
+  /** Shows where a note of the other kind would be; the line that is chosen stays so. */
+  private void findAgain() {
+    find(searching ? 0 : list.getSelectionModel().getSelectedIndex());
+  }
+
+  /** A place that is there has the kind it has. */
+  private void allowKind() {
+    // Between two lists nothing is chosen: the keyboard would leave the choice of the kind.
+    if (!filling) {
+      Row row = list.getSelectionModel().getSelectedItem();
+      kind.setDisable(row == null || row.candidate().isPresent());
+    }
+  }
+
   private void find() {
+    find(0);
+  }
+
+  /**
+   * @param row the line that is chosen then
+   */
+  private void find(int row) {
     searching = true;
     takes = false;
     none.setText(messages.text("link.sheet.searching"));
     search.find(
         field.getText(),
+        kind.getSelectionModel().getSelectedIndex(),
         found -> {
           searching = false;
           none.setText(messages.text("link.sheet.none"));
+          filling = true;
           list.getItems().setAll(found);
-          select(0);
+          select(row);
+          filling = false;
+          allowKind();
           if (takes) {
             take();
           }
@@ -207,6 +264,10 @@ public final class LinkSheet extends VBox {
   private void keyPressed(KeyEvent event) {
     int row = list.getSelectionModel().getSelectedIndex();
     boolean typing = field.isFocused() || shown.isFocused();
+    if (kind.isShowing()) {
+      // The keys are those of the open list.
+      return;
+    }
     if (event.getCode() == KeyCode.ESCAPE) {
       answer(Optional.empty());
     } else if (typing && event.getCode() == KeyCode.UP) {
@@ -241,7 +302,13 @@ public final class LinkSheet extends VBox {
     }
     Row row = list.getSelectionModel().getSelectedItem();
     if (row != null) {
-      answer(Optional.of(new Choice(row.candidate(), field.getText().strip(), shown.getText())));
+      answer(
+          Optional.of(
+              new Choice(
+                  row.candidate(),
+                  field.getText().strip(),
+                  kind.getSelectionModel().getSelectedIndex(),
+                  shown.getText())));
     }
   }
 
