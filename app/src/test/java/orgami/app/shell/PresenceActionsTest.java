@@ -13,7 +13,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -443,21 +442,24 @@ class PresenceActionsTest {
   }
 
   @Test
-  void aDryRunWritesNothingAndInstallsNothing() {
-    String dry = "\n[safety]\ndry_run = true";
-    open("global_capture_shortcut = \"F6\"" + dry);
-    waitUntil("notice", () -> window.banners().banners().size() == 2);
-    assertEquals(
-        Set.of(
-            "The menu-bar item is off during a dry run",
-            "The shortcut for a new entry is off during a dry run"),
-        Set.copyOf(banners()));
+  void aDryRunWritesNothingAndInstallsNothingWithoutANotice() {
+    String shortcut = "global_capture_shortcut = \"F6\"";
+    String dry = shortcut + "\n[safety]\ndry_run = true";
+    open(dry);
+    files.edit(file, "Paint", "Repair");
+    files.refresh(session, file);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(List.of(), banners());
     assertEquals(0, presence.count(Call.PREPARE));
     assertFalse(Files.exists(record("menu-bar-item")) || Files.exists(record("capture-shortcut")));
 
-    change("global_capture_shortcut = \"F6\"");
-    awaitMenu("Paint the fence");
+    change(shortcut);
+    awaitMenu("Repair the fence");
     waitUntil("shortcut", () -> presence.shortcut().isPresent());
+
+    change(dry);
+    waitUntil("off", () -> presence.menu().isEmpty() && presence.shortcut().isEmpty());
+    assertEquals(List.of(), banners());
   }
 
   // --- What goes wrong -------------------------------------------------------

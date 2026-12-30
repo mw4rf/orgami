@@ -65,7 +65,7 @@ Three more:
   at the next start, that one stays off, and a message says so with a button **Try Again**. Your
   preference is not changed, and a new version of orgami tries again by itself. After a forced stop in
   the first seconds the message may come without a fault. In a dry run, which writes nothing, both are
-  off.
+  off, and no message says so.
 
 ## Not in this version yet
 

@@ -241,7 +241,7 @@ class MessagesTest {
       assertExist("property.example.", type.word());
     }
     for (String part : List.of("menu", "shortcut")) {
-      assertExist("presence." + part + "-", "failed", "ended", "held");
+      assertExist("presence." + part + "-", "failed", "ended");
     }
     assertExist("capture.missing.", names(CaptureForm.Missing.values()));
     assertExist("editor.table.", names(TableRefusal.values()));

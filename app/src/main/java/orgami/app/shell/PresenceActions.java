@@ -132,8 +132,10 @@ final class PresenceActions {
       return;
     }
     InterfacePreferences preferences = state.preferences().ui();
-    followMenu(preferences.menuBarItem(), state);
-    followShortcut(preferences.globalCaptureShortcut(), state);
+    // A dry run writes nothing, and without the record of a trial neither part is called.
+    boolean recorded = !state.preferences().safety().dryRun();
+    followMenu(recorded && preferences.menuBarItem(), state);
+    followShortcut(preferences.globalCaptureShortcut().filter(_ -> recorded));
   }
 
   // --- The menu --------------------------------------------------------------
@@ -145,7 +147,7 @@ final class PresenceActions {
       menu.remove(presence::hideMenu);
       return;
     }
-    if (menu.isMissing(state)) {
+    if (menu.isMissing()) {
       menu.install(false);
     }
     Source now = Source.of(state);
@@ -249,11 +251,8 @@ final class PresenceActions {
 
   // --- The shortcut ----------------------------------------------------------
 
-  private void followShortcut(Optional<String> wanted, SessionState state) {
+  private void followShortcut(Optional<String> wanted) {
     if (wanted.equals(shortcut)) {
-      if (keys.isPresent() && captureKeys.isMissing(state)) {
-        captureKeys.install(false);
-      }
       return;
     }
     shortcut = wanted;
@@ -265,11 +264,7 @@ final class PresenceActions {
     }
     keys = Shortcuts.parse(wanted.get()).flatMap(GlobalShortcut::of);
     if (keys.isEmpty()) {
-      tell(
-          Banner.Tone.WARNING,
-          "presence.shortcut-invalid",
-          "presence.shortcut-invalid.text",
-          List.of());
+      tell("presence.shortcut-invalid", "presence.shortcut-invalid.text", List.of());
       return;
     }
     captureKeys.install(false);
@@ -302,8 +297,6 @@ final class PresenceActions {
   /** Where a part is on its way to the system. */
   private enum Step {
     OFF,
-    /** Not installed as nothing may be recorded in a dry run. */
-    HELD,
     /** Waits for the record of its trial. */
     ASKED,
     INSTALLED,
@@ -332,8 +325,8 @@ final class PresenceActions {
     }
 
     /** Whether it is to be installed, now that it is wanted. */
-    boolean isMissing(SessionState state) {
-      return step == Step.OFF || step == Step.HELD && !state.preferences().safety().dryRun();
+    boolean isMissing() {
+      return step == Step.OFF;
     }
 
     boolean isInstalled() {
@@ -346,12 +339,6 @@ final class PresenceActions {
      * @param again whether the user wants it although it has ended the application
      */
     void install(boolean again) {
-      if (session.stateProperty().get().preferences().safety().dryRun()) {
-        step = Step.HELD;
-        tell(
-            Banner.Tone.INFORMATION, "presence." + name + "-held", "presence.held.text", List.of());
-        return;
-      }
       step = Step.ASKED;
       int asked = ++request;
       trials.begin(
@@ -374,7 +361,6 @@ final class PresenceActions {
         case ENDED_THE_APPLICATION -> {
           step = Step.FAILED;
           tell(
-              Banner.Tone.WARNING,
               "presence." + name + "-ended",
               "presence.ended.text",
               List.of(new Banner.Action(messages.text("presence.try-again"), this::tryAgain)));
@@ -431,7 +417,7 @@ final class PresenceActions {
     }
 
     private void tellFailure() {
-      tell(Banner.Tone.WARNING, "presence." + name + "-failed", "presence.failed.text", List.of());
+      tell("presence." + name + "-failed", "presence.failed.text", List.of());
     }
   }
 
@@ -468,12 +454,12 @@ final class PresenceActions {
     LOG.warning("The system refused {0}: {1}", LogValue.code(what), LogValue.trace(failure));
   }
 
-  private void tell(Banner.Tone tone, String title, String text, List<Banner.Action> actions) {
+  private void tell(String title, String text, List<Banner.Action> actions) {
     window
         .banners()
         .show(
             new Banner(
-                tone,
+                Banner.Tone.WARNING,
                 new Banner.Subject(Banner.Subject.Kind.PRESENCE, Optional.empty(), title),
                 messages.text(title),
                 messages.text(text),
