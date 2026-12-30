@@ -3,7 +3,9 @@ package orgami.app.shell;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
+import orgami.app.shell.Arrangement.EntriesColumn;
 import orgami.app.shell.Arrangement.Frame;
+import orgami.app.shell.Arrangement.Opening;
 import orgami.app.shell.Arrangement.SearchPlace;
 import orgami.app.shell.Arrangement.Sides;
 import orgami.app.shell.Arrangement.Views;
@@ -15,16 +17,44 @@ class ArrangementTest {
   @Test
   void eachLayoutAsksForItsOwn() {
     assertEquals(
-        new Arrangement(Sides.DOCKED, Views.ALL, SearchPlace.IN_ROW, NO_LIMIT, Frame.WIDE),
+        new Arrangement(
+            Sides.DOCKED,
+            Views.ALL,
+            SearchPlace.IN_ROW,
+            NO_LIMIT,
+            Frame.WIDE,
+            Opening.REMEMBERED,
+            EntriesColumn.AS_CHOSEN),
         Arrangement.of(Layout.PANES, 1));
     assertEquals(
-        new Arrangement(Sides.DRAWERS, Views.NONE, SearchPlace.IN_ROW, 760, Frame.WIDE),
+        new Arrangement(
+            Sides.DRAWERS,
+            Views.NONE,
+            SearchPlace.IN_ROW,
+            760,
+            Frame.WIDE,
+            Opening.REMEMBERED,
+            EntriesColumn.AS_CHOSEN),
         Arrangement.of(Layout.FOCUS, 1));
     assertEquals(
-        new Arrangement(Sides.DRAWERS, Views.PERIODS, SearchPlace.IN_ROW, NO_LIMIT, Frame.WIDE),
+        new Arrangement(
+            Sides.DRAWERS,
+            Views.PERIODS,
+            SearchPlace.IN_ROW,
+            NO_LIMIT,
+            Frame.WIDE,
+            Opening.TODAY_BY_DAY,
+            EntriesColumn.ALWAYS),
         Arrangement.of(Layout.PLANNER, 1));
     assertEquals(
-        new Arrangement(Sides.DRAWERS, Views.NONE, SearchPlace.OWN_ROW, NO_LIMIT, Frame.STRIP),
+        new Arrangement(
+            Sides.DRAWERS,
+            Views.NONE,
+            SearchPlace.OWN_ROW,
+            NO_LIMIT,
+            Frame.STRIP,
+            Opening.REMEMBERED,
+            EntriesColumn.AS_CHOSEN),
         Arrangement.of(Layout.STRIP, 1));
   }
 

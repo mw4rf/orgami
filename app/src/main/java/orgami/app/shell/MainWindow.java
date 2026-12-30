@@ -12,6 +12,8 @@ import javafx.beans.Observable;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
@@ -78,7 +80,8 @@ public final class MainWindow {
   private final CommandPalette palette;
   private final BooleanProperty viewsReady = new SimpleBooleanProperty();
   private Supplier<List<PaletteItem>> views = List::of;
-  private Arrangement arrangement;
+  private final ReadOnlyObjectWrapper<Arrangement> arrangement =
+      new ReadOnlyObjectWrapper<>(this, "arrangement");
   private PageWidth width = PageWidth.TEXT;
 
   /** There are no files before there is a workspace. */
@@ -280,16 +283,26 @@ public final class MainWindow {
 
   /** Moves what the window has to where the layout wants it; the page is not made again. */
   private void arrange(InterfacePreferences preferences) {
-    arrangement = Arrangement.of(preferences.layout(), preferences.fontScale());
-    header.arrange(arrangement);
-    panes.setDrawers(arrangement.sides() == Arrangement.Sides.DRAWERS);
-    showWidth(width);
+    Arrangement wanted = Arrangement.of(preferences.layout(), preferences.fontScale());
+    header.arrange(wanted);
+    panes.setDrawers(wanted.sides() == Arrangement.Sides.DRAWERS);
+    panes.setMeasure(measure(wanted));
+    arrangement.set(wanted);
+  }
+
+  /** What the layout asks of the window; it changes once the header and the panes have followed. */
+  ReadOnlyObjectProperty<Arrangement> arrangementProperty() {
+    return arrangement.getReadOnlyProperty();
   }
 
   /** Says how wide the page in the middle pane is. */
   void showWidth(PageWidth value) {
     width = value;
-    panes.setMeasure(value == PageWidth.WHOLE ? Double.POSITIVE_INFINITY : arrangement.measure());
+    panes.setMeasure(measure(arrangement.get()));
+  }
+
+  private double measure(Arrangement asked) {
+    return width == PageWidth.WHOLE ? Double.POSITIVE_INFINITY : asked.measure();
   }
 
   /**

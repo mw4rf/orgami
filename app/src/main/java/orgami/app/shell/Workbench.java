@@ -251,6 +251,12 @@ public final class Workbench {
   /** Whether the view of the calendar can have the column beside it. */
   private final BooleanProperty besideColumn = new SimpleBooleanProperty();
 
+  /** Whether the layout has the column there whatever the user has chosen. */
+  private final BooleanBinding columnAlways;
+
+  /** Whether the column is in sight and cannot be taken away. */
+  private final BooleanBinding columnStays;
+
   /** The calendar, below the note of the day that the user is on. */
   private final VBox calendarPage;
 
@@ -294,6 +300,14 @@ public final class Workbench {
 
   /** Made when it is first asked for. */
   private PreferencesWindow preferences;
+
+  /**
+   * Whether the files are being read, or were when the state came: no place is chosen for them yet.
+   */
+  private boolean reading = true;
+
+  /** Whether the window has chosen what to show first. */
+  private boolean begun;
 
   private boolean quitting;
 
@@ -415,6 +429,11 @@ public final class Workbench {
     this.calendarAndColumn =
         new SideColumn(calendar.node(), column.node(), messages.text("calendar.column.width"));
     calendarAndColumn.setColumnShown(false);
+    this.columnAlways =
+        Bindings.createBooleanBinding(
+            () -> window.arrangementProperty().get().column() == Arrangement.EntriesColumn.ALWAYS,
+            window.arrangementProperty());
+    this.columnStays = columnAlways.and(besideColumn);
     this.calendarNote =
         DayNotePane.inOneLine(
             background, messages, notebook::openDay, notebook::addToDay, periodNotes);
@@ -489,6 +508,7 @@ public final class Workbench {
     month.setOnDay(this::chooseDay);
     window.setOnFocusContent(this::focusContent);
     new LayoutActions(window, session, messages);
+    window.arrangementProperty().addListener((_, before, now) -> arranged(before, now));
     month.monthProperty().addListener((_, _, _) -> markMonth());
 
     Commands commands = window.commands();
@@ -710,10 +730,8 @@ public final class Workbench {
       commands.on(
           command(kind),
           () ->
-              leaveNote(() -> {
-                calendar.go(kind, place instanceof Day(LocalDate day) ? day : calendar.date());
-                goAndFocus(new Calendar());
-              }),
+              leaveNote(() ->
+                  showCalendar(kind, place instanceof Day(LocalDate day) ? day : calendar.date())),
           ready,
           noFolder);
     }
@@ -752,8 +770,7 @@ public final class Workbench {
 
   private void implementColumn(Commands commands) {
     BooleanProperty wanted = window.entriesColumnProperty();
-    commands.on(
-        CommandId.TOGGLE_ENTRIES_COLUMN,
+    Runnable toggle =
         () -> {
           wanted.set(!wanted.get());
           if (!wanted.get() && inColumn) {
@@ -764,10 +781,15 @@ public final class Workbench {
           if (wanted.get()) {
             column.page().list().requestFocus();
           }
-        },
-        besideColumn,
-        messages.text("palette.reason.no-column"));
-    commands.checkedWhile(CommandId.TOGGLE_ENTRIES_COLUMN, wanted);
+        };
+    BooleanBinding available = besideColumn.and(columnAlways.not());
+    columnStays.subscribe(stays ->
+        commands.on(
+            CommandId.TOGGLE_ENTRIES_COLUMN,
+            toggle,
+            available,
+            messages.text(stays ? "palette.reason.column-always" : "palette.reason.no-column")));
+    commands.checkedWhile(CommandId.TOGGLE_ENTRIES_COLUMN, wanted.or(columnAlways));
     column
         .node()
         .focusWithinProperty()
@@ -794,15 +816,58 @@ public final class Workbench {
     }
   }
 
+  /** Whether the column is wanted, by the user or by the layout. */
+  private boolean wantsColumn() {
+    return columnAlways.get() || window.entriesColumnProperty().get();
+  }
+
   /** Shows the column, or hides it, where the calendar has it; the year and the list do not. */
   private void showColumn() {
-    boolean visible = window.entriesColumnProperty().get() && hasPlacesForEntries();
+    boolean visible = wantsColumn() && hasPlacesForEntries();
     calendarAndColumn.setColumnShown(visible);
     if (visible) {
       column.show(filter, state);
     } else {
       goInColumn(false);
     }
+  }
+
+  /** Follows a change of what the layout asks of the window; the page is shown again after it. */
+  private void arranged(Arrangement before, Arrangement now) {
+    if (!wantsColumn() && column.node().isFocusWithin()) {
+      // Before it is hidden, as when the user hides it.
+      calendar.requestFocus();
+    }
+    if (now.opening() == Arrangement.Opening.TODAY_BY_DAY && before.opening() != now.opening()) {
+      startPlanning();
+    }
+  }
+
+  /** Goes to the calendar, on the date that is shown, unless entries can be dropped already. */
+  private void startPlanning() {
+    if (reading) {
+      begun = false;
+      return;
+    }
+    Place page = place instanceof Editing(Place under) ? under : place;
+    boolean kept = page instanceof Calendar && hasPlacesForEntries();
+    if (kept && page == place) {
+      return;
+    }
+    Period.Kind kind = kept ? calendar.kind() : Period.Kind.DAY;
+    LocalDate date =
+        switch (page) {
+          case Calendar _ -> calendar.date();
+          case Day(LocalDate day) -> day;
+          case DayNote(LocalDate day) -> day;
+          default -> state.today();
+        };
+    leaveNote(() -> showCalendar(kind, date));
+  }
+
+  private void showCalendar(Period.Kind kind, LocalDate date) {
+    calendar.go(kind, date);
+    goAndFocus(new Calendar());
   }
 
   /** Whether entries can be dropped on what the calendar shows. */
@@ -1653,6 +1718,7 @@ public final class Workbench {
             && before.today().equals(after.today())
             && before.preferenceProblems().equals(after.preferenceProblems())
             && before.problems().equals(after.problems());
+    reading = opening || !(after.phase() instanceof Ready);
     if (built == null && !(after.phase() instanceof Starting)) {
       built = after.preferences();
     }
@@ -1672,7 +1738,8 @@ public final class Workbench {
       if (opening && !keepsNote()) {
         opened = null;
         calendar.go(calendar.kind(), after.today());
-        place = after.firstLaunch() ? new Found() : remembered();
+        place = after.firstLaunch() ? new Found() : begun ? remembered() : begin();
+        begun = true;
         lastList = place instanceof View ? place : new Start();
         lastPage = place instanceof Calendar ? place : lastList;
         filter = Filter.NONE.with(window.tagsProperty().get());
@@ -1770,6 +1837,17 @@ public final class Workbench {
   /** Whether the editor has a text that would be lost with it. */
   private boolean keepsNote() {
     return (place instanceof Editing || place instanceof DayNote) && notes.isUnsaved();
+  }
+
+  /** Returns what a window that starts shows. */
+  private Place begin() {
+    return switch (window.arrangementProperty().get().opening()) {
+      case REMEMBERED -> remembered();
+      case TODAY_BY_DAY -> {
+        calendar.go(Period.Kind.DAY, state.today());
+        yield new Calendar();
+      }
+    };
   }
 
   /** Returns what was shown last; what is not there any more gives way to the first view. */

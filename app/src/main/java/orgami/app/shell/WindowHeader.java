@@ -35,8 +35,11 @@ final class WindowHeader extends HBox {
    */
   private static final double SWITCHER_MIN_WIDTH = 900;
 
-  /** The same when only the periods are offered. */
-  private static final double PERIODS_MIN_WIDTH = 740;
+  /**
+   * The same when only the periods are offered: room for the longest title of a day in each
+   * language. With all the views there would be none for it in most windows.
+   */
+  private static final double PERIODS_MIN_WIDTH = 940;
 
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
 

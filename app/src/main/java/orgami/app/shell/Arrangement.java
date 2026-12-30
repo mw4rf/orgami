@@ -12,8 +12,17 @@ import orgami.engine.preferences.InterfacePreferences.Layout;
  * @param measure the width in pixels of a page of text, in the middle of a larger window; infinite
  *     for no limit
  * @param frame which size and place the window has and remembers
+ * @param opening what a window shows when it starts, and when this is asked of it later
+ * @param column when the entries are beside the calendar
  */
-record Arrangement(Sides sides, Views views, SearchPlace search, double measure, Frame frame) {
+record Arrangement(
+    Sides sides,
+    Views views,
+    SearchPlace search,
+    double measure,
+    Frame frame,
+    Opening opening,
+    EntriesColumn column) {
   /** The width of a column of text of the usual size. */
   static final double COLUMN = 760;
 
@@ -45,6 +54,20 @@ record Arrangement(Sides sides, Views views, SearchPlace search, double measure,
     STRIP
   }
 
+  enum Opening {
+    /** What was shown last. */
+    REMEMBERED,
+    /** The calendar of today, by day. */
+    TODAY_BY_DAY
+  }
+
+  enum EntriesColumn {
+    /** When the user has chosen so. */
+    AS_CHOSEN,
+    /** Wherever an entry can be dropped. */
+    ALWAYS
+  }
+
   /**
    * Returns what a layout asks for.
    *
@@ -53,14 +76,42 @@ record Arrangement(Sides sides, Views views, SearchPlace search, double measure,
   static Arrangement of(Layout layout, double fontScale) {
     double none = Double.POSITIVE_INFINITY;
     return switch (layout) {
-      case PANES -> new Arrangement(Sides.DOCKED, Views.ALL, SearchPlace.IN_ROW, none, Frame.WIDE);
+      case PANES ->
+          new Arrangement(
+              Sides.DOCKED,
+              Views.ALL,
+              SearchPlace.IN_ROW,
+              none,
+              Frame.WIDE,
+              Opening.REMEMBERED,
+              EntriesColumn.AS_CHOSEN);
       case FOCUS ->
           new Arrangement(
-              Sides.DRAWERS, Views.NONE, SearchPlace.IN_ROW, COLUMN * fontScale, Frame.WIDE);
+              Sides.DRAWERS,
+              Views.NONE,
+              SearchPlace.IN_ROW,
+              COLUMN * fontScale,
+              Frame.WIDE,
+              Opening.REMEMBERED,
+              EntriesColumn.AS_CHOSEN);
       case PLANNER ->
-          new Arrangement(Sides.DRAWERS, Views.PERIODS, SearchPlace.IN_ROW, none, Frame.WIDE);
+          new Arrangement(
+              Sides.DRAWERS,
+              Views.PERIODS,
+              SearchPlace.IN_ROW,
+              none,
+              Frame.WIDE,
+              Opening.TODAY_BY_DAY,
+              EntriesColumn.ALWAYS);
       case STRIP ->
-          new Arrangement(Sides.DRAWERS, Views.NONE, SearchPlace.OWN_ROW, none, Frame.STRIP);
+          new Arrangement(
+              Sides.DRAWERS,
+              Views.NONE,
+              SearchPlace.OWN_ROW,
+              none,
+              Frame.STRIP,
+              Opening.REMEMBERED,
+              EntriesColumn.AS_CHOSEN);
     };
   }
 }

@@ -144,6 +144,16 @@ class LayoutWindowTest {
     show(state, 1000);
     TestWorkspace.await(session, one -> one.phase() instanceof Ready);
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    if (session.stateProperty().get().preferences().ui().layout() == Layout.PLANNER) {
+      // It starts with the calendar whatever was shown last.
+      HeadlessFx.run(() ->
+          window.paletteItems().stream()
+              .filter(item -> item.title().equals(messages.text("palette.view", "All")))
+              .findFirst()
+              .orElseThrow()
+              .action()
+              .run());
+    }
     awaitList(list());
   }
 
@@ -711,6 +721,11 @@ class LayoutWindowTest {
     }
     run(CommandId.SHOW_WEEK);
     HeadlessFx.waitUntil("week", () -> scene.lookup(".time-grid") != null);
+    if (layout == Layout.PLANNER) {
+      AgendaListView column = workbench.column().page().list();
+      awaitList(column);
+      HeadlessFx.run(() -> assertTrue(column.select(row -> true)));
+    }
     page(audit, "week");
     openOutline();
     HeadlessFx.run(() -> assertTrue(workbench.outline().outline().list().select(row -> true)));

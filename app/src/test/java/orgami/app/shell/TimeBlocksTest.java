@@ -61,8 +61,8 @@ class TimeBlocksTest {
   }
 
   @TempDir private Path directory;
-  private TestWorkspace files;
-  private EntryWindow at;
+  TestWorkspace files;
+  EntryWindow at;
 
   @BeforeEach
   void prepare() {
@@ -83,40 +83,60 @@ class TimeBlocksTest {
   }
 
   private void open(String text, CommandId view, String settings, Language language) {
-    at = EntryWindow.of(files, Messages.load(language), text, settings);
+    at = EntryWindow.of(files, Messages.load(language), text, layout() + settings);
     at.run(view);
     awaitCalendar();
-    at.run(CommandId.TOGGLE_ENTRIES_COLUMN);
+    goToColumn();
     awaitColumn();
   }
 
-  private CalendarPage calendar() {
+  /** Further preferences. */
+  String layout() {
+    return "";
+  }
+
+  /** Has the column in sight, with the keyboard in it. */
+  void goToColumn() {
+    at.run(CommandId.TOGGLE_ENTRIES_COLUMN);
+  }
+
+  /** Gives the calendar more room for its image, if it can have some. */
+  void makeRoom() {
+    at.run(CommandId.TOGGLE_INSPECTOR);
+  }
+
+  /** What the names of the images start with. */
+  String images() {
+    return "time-blocks-";
+  }
+
+  CalendarPage calendar() {
     return at.workbench.calendar();
   }
 
-  private AgendaListView column() {
+  AgendaListView column() {
     return at.workbench.column().page().list();
   }
 
-  private void awaitCalendar() {
+  void awaitCalendar() {
     HeadlessFx.waitUntil(
         "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
     HeadlessFx.awaitLayout(at.scene);
   }
 
-  private void awaitColumn() {
+  void awaitColumn() {
     HeadlessFx.waitUntil(
         "column", () -> column().statusProperty().get() == AgendaListView.Status.READY);
     HeadlessFx.awaitLayout(at.scene);
   }
 
   /** Shows every entry in the column, those that have a date too. */
-  private void showAll() {
+  void showAll() {
     at.choose("Entries beside the calendar", "All");
     awaitColumn();
   }
 
-  private List<String> titles() {
+  List<String> titles() {
     return fx(() ->
         column().listProperty().get().items().stream()
             .filter(EntryRow.class::isInstance)
@@ -558,7 +578,7 @@ class TimeBlocksTest {
     assertFalse(fx(() -> at.window.state().entriesColumn()));
   }
 
-  private Command toggle() {
+  Command toggle() {
     return at.window.commands().get(CommandId.TOGGLE_ENTRIES_COLUMN);
   }
 
@@ -619,9 +639,9 @@ class TimeBlocksTest {
         CommandId.SHOW_THREE_DAYS,
         "",
         language);
-    at.run(CommandId.TOGGLE_INSPECTOR);
+    makeRoom();
     hold("Paint the fence", place(Target.HOURS));
-    Snapshots.save("time-blocks-" + language.name().toLowerCase(Locale.ROOT), at.scene);
+    Snapshots.save(images() + language.name().toLowerCase(Locale.ROOT), at.scene);
     HeadlessFx.type(KeyCode.ESCAPE);
   }
 }
