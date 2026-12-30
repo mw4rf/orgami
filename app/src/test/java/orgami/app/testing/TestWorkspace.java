@@ -41,6 +41,7 @@ import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
+import orgami.store.Workspace;
 import orgami.store.WritePolicy;
 
 /**
@@ -77,6 +78,9 @@ public final class TestWorkspace implements AutoCloseable {
   public Clock clock = Clock.fixed(Instant.parse("2026-12-02T09:30:00Z"), ZoneOffset.UTC);
 
   public Function<Preferences, WritePolicy> policy = Environment.Writing.DEFAULT.policy();
+
+  /** Opens the folder of the sessions, on the drive itself unless a test wants another. */
+  public Environment.Writing.Opening opening = Workspace::open;
 
   /** Nothing is kept unless a test wants it. */
   public Environment.LastSeen lastSeen = Environment.LastSeen.NOT_KEPT;
@@ -250,7 +254,7 @@ public final class TestWorkspace implements AutoCloseable {
                 () -> today,
                 loader,
                 timing,
-                new Environment.Writing(clock, policy),
+                new Environment.Writing(clock, policy, opening),
                 git,
                 lastSeen,
                 globalShortcut,

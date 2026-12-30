@@ -12,21 +12,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import java.util.stream.Stream;
-import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.TextField;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Window;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import orgami.app.command.CommandId;
 import orgami.app.controls.FileChangeSheet;
 import orgami.app.controls.FolderSheet;
@@ -34,147 +27,16 @@ import orgami.app.controls.NameSheet;
 import orgami.app.model.Banner;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarItem;
-import orgami.app.model.SidebarModel.Row;
 import orgami.app.note.NewNoteSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
-import orgami.app.testing.TestWorkspace;
 import orgami.app.views.TrashSheet;
 import orgami.store.WritePolicy;
 
 /** The commands that create, rename, move, trash and restore files and folders. */
 @ExtendWith(HeadlessFx.class)
-class FileActionsTest {
-  private static final String TITLED = "#+title: Tall trees\n[[file:../a.org][the list]]\n";
-
-  @TempDir private Path directory;
-  private TestWorkspace files;
-  private NoteWindow window;
-
-  @BeforeEach
-  void prepare() throws IOException {
-    files = new TestWorkspace(directory);
-    files.write("notes/tall-trees.org", TITLED);
-    files.write("notes/ash.org", "#+title: Ash and its wood\nSee [[file:tall-trees.org]].\n");
-    files.write("work/plan.org", "* Plan\n[[file:../notes/tall-trees.org::*Leaves][leaves]]\n");
-    files.write("old.org_archive", "* Old\n[[file:notes/tall-trees.org]]\n");
-    Files.createDirectories(path("empty"));
-  }
-
-  @AfterEach
-  void close() {
-    if (window != null) {
-      window.close();
-    }
-    files.close();
-  }
-
-  private void open(String settings) {
-    window = new NoteWindow(files, "* One\n[[file:notes/ash.org]]\n", settings);
-  }
-
-  private Path path(String name) {
-    return files.root().resolve(name);
-  }
-
-  /** Every file of the workspace with its text, by its path with slashes. */
-  private Map<String, String> tree() {
-    Map<String, String> tree = new TreeMap<>();
-    try (Stream<Path> all = Files.walk(files.root())) {
-      for (Path file : all.toList()) {
-        String name = files.root().relativize(file).toString().replace('\\', '/');
-        tree.put(name, Files.isDirectory(file) ? "" : Files.readString(file));
-      }
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-    return tree;
-  }
-
-  /** An undo gives the file its name back first, then the links. */
-  private void awaitTree(Map<String, String> wanted) {
-    HeadlessFx.waitUntil("files as before", () -> tree().equals(wanted));
-  }
-
-  private ListView<?> lines() {
-    return (ListView<?>) NoteWindow.fx(() -> window.scene.lookup(".sidebar-list"));
-  }
-
-  private boolean has(SidebarItem.Key key) {
-    return NoteWindow.fx(
-        () -> window.workbench.sidebar().rows().stream().map(Row::key).anyMatch(key::equals));
-  }
-
-  /** Puts the cursor and the keyboard on a line of the sidebar, which shows nothing. */
-  private void goTo(SidebarItem.Key key) {
-    HeadlessFx.waitUntil("line", () -> has(key));
-    HeadlessFx.run(() -> {
-      ListView<?> list = lines();
-      list.requestFocus();
-      int index = window.workbench.sidebar().rows().stream().map(Row::key).toList().indexOf(key);
-      list.getSelectionModel().select(index);
-      list.scrollTo(index);
-    });
-    HeadlessFx.awaitLayout(window.scene);
-  }
-
-  private Optional<SidebarItem.Key> current() {
-    return NoteWindow.fx(() -> window.workbench.sidebar().currentProperty().get());
-  }
-
-  private static SidebarItem.Key folder(Path path) {
-    return new SidebarItem.Directory(path);
-  }
-
-  private static SidebarItem.Key note(Path path) {
-    return new SidebarItem.Note(path);
-  }
-
-  private TextField field() {
-    return NoteWindow.fx(() -> window.workbench.sidebar().renaming().orElseThrow());
-  }
-
-  private String problem() {
-    return NoteWindow.fx(() -> window.workbench.sidebar().renamingProblem());
-  }
-
-  private boolean isRenaming() {
-    return NoteWindow.fx(() -> window.workbench.sidebar().renaming().isPresent());
-  }
-
-  private void type(TextField field, String text) {
-    HeadlessFx.run(() -> field.replaceText(field.getSelection(), text));
-    HeadlessFx.type(KeyCode.ENTER);
-  }
-
-  private <T extends Node> T sheet(Class<T> kind) {
-    HeadlessFx.waitUntil(kind.getSimpleName(), () -> find(kind).isPresent());
-    HeadlessFx.awaitLayout(window.scene);
-    return find(kind).orElseThrow();
-  }
-
-  private <T extends Node> Optional<T> find(Class<T> kind) {
-    return NoteWindow.fx(() ->
-        NoteWindow.all(window.scene.getRoot())
-            .filter(kind::isInstance)
-            .map(kind::cast)
-            .findFirst());
-  }
-
-  private void awaitFile(String name) {
-    HeadlessFx.waitUntil(
-        name,
-        () ->
-            NoteWindow.fx(() ->
-                window.session.stateProperty().get().content().files().containsKey(path(name))));
-    HeadlessFx.awaitLayout(window.scene);
-  }
-
-  private String reason(CommandId id) {
-    return NoteWindow.fx(() -> window.window.commands().get(id).disabledReason().orElse(""));
-  }
-
+class FileActionsTest extends FileWindow {
   // --- Another name ----------------------------------------------------------
 
   @Test

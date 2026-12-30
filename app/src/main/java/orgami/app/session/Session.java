@@ -155,15 +155,18 @@ public final class Session implements AutoCloseable {
       this.reader = new SettingsReader(preferences);
       this.places = Places.of(roots, wanted.areas());
       this.workspace =
-          Workspace.open(
-              new WorkspaceSettings(
-                  roots,
-                  wanted.include(),
-                  wanted.exclude(),
-                  wanted.archives(),
-                  wanted.maxFileSizeKb() * 1024L),
-              reader::syntax,
-              environment.loader());
+          environment
+              .writing()
+              .opening()
+              .open(
+                  new WorkspaceSettings(
+                      roots,
+                      wanted.include(),
+                      wanted.exclude(),
+                      wanted.archives(),
+                      wanted.maxFileSizeKb() * 1024L),
+                  reader::syntax,
+                  environment.loader());
       this.detector =
           new ChangeDetector(
               workspace, environment.timing(), Scheduler.on(thread), wakeUps(wanted.watch()));

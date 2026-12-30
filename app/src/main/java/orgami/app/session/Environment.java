@@ -17,7 +17,10 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.EmacsPolicy;
+import orgami.store.SyntaxResolver;
 import orgami.store.WhenLocked;
+import orgami.store.Workspace;
+import orgami.store.WorkspaceSettings;
 import orgami.store.WritePolicy;
 
 /**
@@ -55,8 +58,15 @@ public record Environment(
    * @param clock gives the time that changes record, in the time zone of the user
    * @param policy makes, from the preferences, what may object to a write, such as an Emacs that
    *     has the file open; asked again each time that a folder is opened
+   * @param opening opens the folder, on whose drive the store then writes too
    */
-  public record Writing(Clock clock, Function<Preferences, WritePolicy> policy) {
+  public record Writing(Clock clock, Function<Preferences, WritePolicy> policy, Opening opening) {
+    /** Opens a folder, as {@link Workspace#open} does. A test has another drive in its place. */
+    @FunctionalInterface
+    public interface Opening {
+      Workspace open(WorkspaceSettings settings, SyntaxResolver resolver, Executor executor);
+    }
+
     /** That of the application. */
     public static final Writing DEFAULT =
         new Writing(
@@ -67,11 +77,13 @@ public record Environment(
                       case WARN -> WhenLocked.WARN;
                       case REFUSE -> WhenLocked.REFUSE;
                       case IGNORE -> WhenLocked.IGNORE;
-                    }));
+                    }),
+            Workspace::open);
 
     public Writing {
       Objects.requireNonNull(clock);
       Objects.requireNonNull(policy);
+      Objects.requireNonNull(opening);
     }
   }
 
