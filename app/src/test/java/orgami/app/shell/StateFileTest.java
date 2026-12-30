@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import javafx.geometry.Rectangle2D;
 import org.junit.jupiter.api.Test;
@@ -122,7 +123,8 @@ class StateFileTest {
             STATE.sidebarOrders(),
             STATE.entriesColumn(),
             STATE.tags(),
-            Optional.of(frame));
+            Optional.of(frame),
+            ColumnWidths.NONE);
     save(state);
     assertEquals(state, open(NEVER).read());
 
@@ -130,6 +132,46 @@ class StateFileTest {
     assertEquals(Optional.empty(), open(NEVER).read().strip(), "half a frame is none");
     write("[strip]\nx = 10\ny = 20\nwidth = 9000\nheight = 3\n");
     assertEquals(Optional.of(new StripFrame(10, 20, 520, 400)), open(NEVER).read().strip());
+  }
+
+  private static WindowState with(ColumnWidths columns) {
+    return new WindowState(
+        STATE.width(),
+        STATE.height(),
+        STATE.position(),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        STATE.shown(),
+        STATE.captured(),
+        STATE.closedEntries(),
+        STATE.systemEvents(),
+        STATE.sidebarOrders(),
+        STATE.entriesColumn(),
+        STATE.tags(),
+        STATE.strip(),
+        columns);
+  }
+
+  @Test
+  void theWidthsOfTheColumnsAreWrittenOnceTheUserHasGivenThem() throws IOException {
+    save(STATE);
+    String before = Files.readString(file());
+    assertFalse(before.contains("entries_column]") || before.contains("[day_list]"), before);
+    assertEquals(ColumnWidths.NONE, open(NEVER).read().columns());
+
+    WindowState entries = with(new ColumnWidths(OptionalDouble.of(312), OptionalDouble.empty()));
+    save(entries);
+    assertEquals(entries, open(NEVER).read());
+    assertTrue(Files.readString(file()).contains("[entries_column]\nwidth = 312"));
+    assertFalse(Files.readString(file()).contains("[day_list]"));
+
+    WindowState both = with(new ColumnWidths(OptionalDouble.of(312), OptionalDouble.of(350)));
+    save(both);
+    assertEquals(both, open(NEVER).read());
+
+    write("[entries_column]\nwidth = \"wide\"\n[day_list]\nwidth = -3\n");
+    assertEquals(ColumnWidths.NONE, open(NEVER).read().columns(), "no widths");
   }
 
   private static WindowState showing(Shown shown) {

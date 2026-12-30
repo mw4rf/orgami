@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -127,6 +128,11 @@ public final class MainWindow {
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
 
+  private final ObjectProperty<OptionalDouble> entriesWidth =
+      new SimpleObjectProperty<>(this, "entriesWidth", OptionalDouble.empty());
+  private final ObjectProperty<OptionalDouble> dayListWidth =
+      new SimpleObjectProperty<>(this, "dayListWidth", OptionalDouble.empty());
+
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
 
@@ -165,6 +171,8 @@ public final class MainWindow {
     sidebarOrders.set(state.sidebarOrders());
     entriesColumn.set(state.entriesColumn());
     tags.set(state.tags());
+    entriesWidth.set(state.columns().entries());
+    dayListWidth.set(state.columns().dayList());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -281,7 +289,8 @@ public final class MainWindow {
             placed && strip
                 ? Optional.of(
                     new StripFrame(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()))
-                : normal.strip());
+                : normal.strip(),
+            new ColumnWidths(entriesWidth.get(), dayListWidth.get()));
     return normal;
   }
 
@@ -303,7 +312,9 @@ public final class MainWindow {
             systemEvents,
             sidebarOrders,
             entriesColumn,
-            tags)) {
+            tags,
+            entriesWidth,
+            dayListWidth)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -480,6 +491,16 @@ public final class MainWindow {
   /** Whether the user has a list of entries beside the calendar. */
   BooleanProperty entriesColumnProperty() {
     return entriesColumn;
+  }
+
+  /** The width that the user has given to that list, if any. */
+  ObjectProperty<OptionalDouble> entriesWidthProperty() {
+    return entriesWidth;
+  }
+
+  /** The width that the user has given to the list beside the note of a day, if any. */
+  ObjectProperty<OptionalDouble> dayListWidthProperty() {
+    return dayListWidth;
   }
 
   /** What a click on the notice about the preferences does. */

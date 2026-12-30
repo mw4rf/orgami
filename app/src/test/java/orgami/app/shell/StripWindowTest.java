@@ -409,7 +409,8 @@ class StripWindowTest {
             wide.sidebarOrders(),
             wide.entriesColumn(),
             wide.tags(),
-            Optional.of(new StripFrame(4000, 200, 340, 600))));
+            Optional.of(new StripFrame(4000, 200, 340, 600)),
+            ColumnWidths.NONE));
     awaitFrame(660, 0, 340, 600);
   }
 

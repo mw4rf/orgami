@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -73,6 +74,8 @@ final class StateFile implements AutoCloseable {
 
   private static final PreferencePath INSPECTOR = PreferencePath.of("inspector", "shown");
   private static final PreferencePath INSPECTOR_WIDTH = PreferencePath.of("inspector", "width");
+  private static final PreferencePath COLUMN_WIDTH = PreferencePath.of("entries_column", "width");
+  private static final PreferencePath DAY_LIST_WIDTH = PreferencePath.of("day_list", "width");
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
   private static final PreferencePath CALENDAR = PreferencePath.of("last", "calendar");
@@ -156,7 +159,16 @@ final class StateFile implements AutoCloseable {
             text(document, TAGS_MATCH).filter(ANY::equals).isPresent(),
             texts(document, TAGS),
             texts(document, WITHOUT_TAGS)),
-        strip(document));
+        strip(document),
+        new ColumnWidths(width(document, COLUMN_WIDTH), width(document, DAY_LIST_WIDTH)));
+  }
+
+  /** The width that the user has given to a column; the column keeps to its limits by itself. */
+  private static OptionalDouble width(StateDocument document, PreferencePath path) {
+    return number(document, path)
+        .filter(width -> width > 0)
+        .map(OptionalDouble::of)
+        .orElse(OptionalDouble.empty());
   }
 
   /** A strip without a place has none of the rest either: it goes where a first one goes. */
@@ -382,6 +394,12 @@ final class StateFile implements AutoCloseable {
     after = set(after, GROUPS, state.sidebarGroups().stream().sorted().toList());
     after = set(after, INSPECTOR, panes.inspectorShown());
     after = set(after, INSPECTOR_WIDTH, panes.inspectorWidth());
+    if (state.columns().entries().isPresent()) {
+      after = set(after, COLUMN_WIDTH, state.columns().entries().getAsDouble());
+    }
+    if (state.columns().dayList().isPresent()) {
+      after = set(after, DAY_LIST_WIDTH, state.columns().dayList().getAsDouble());
+    }
     if (state.shown().isPresent()) {
       Shown shown = state.shown().get();
       after = set(after, VIEW, shown instanceof ShownView(String name) ? name : "");

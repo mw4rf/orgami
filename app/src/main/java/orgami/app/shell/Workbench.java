@@ -127,6 +127,10 @@ import orgami.store.LogValue;
  */
 public final class Workbench {
   private static final Log LOG = Log.of(Workbench.class);
+
+  /** The part of the page that the entries beside the calendar take by themselves. */
+  private static final double LARGEST_COLUMN = 1.0 / 3;
+
   private static final PreferencePath SPAN = PreferencePath.of("agenda", "default_span");
 
   /** What is made in the background, for the log. */
@@ -427,7 +431,9 @@ public final class Workbench {
             handler);
     this.column = new EntriesColumn(background, messages, handler);
     this.calendarAndColumn =
-        new SideColumn(calendar.node(), column.node(), messages.text("calendar.column.width"), 1);
+        new SideColumn(
+            calendar.node(), column.node(), messages.text("calendar.column.width"), LARGEST_COLUMN);
+    calendarAndColumn.chosenWidthProperty().bindBidirectional(window.entriesWidthProperty());
     calendarAndColumn.setColumnShown(false);
     this.columnAlways =
         Bindings.createBooleanBinding(
@@ -441,6 +447,7 @@ public final class Workbench {
     calendarPage.getStyleClass().add("calendar-with-note");
     VBox.setVgrow(calendarAndColumn, Priority.ALWAYS);
     this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
+    dayPage.agendaWidthProperty().bindBidirectional(window.dayListWidthProperty());
     this.systemEvents =
         new SystemEventActions(
             window,

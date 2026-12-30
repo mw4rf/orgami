@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +47,7 @@ import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.SideColumn;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.note.OrgEditor;
@@ -493,6 +495,80 @@ class PlannerWindowTest {
   // --- The column -------------------------------------------------------------------
 
   /** In both positions, the switch of the user outlives a visit to the planner. */
+  private double columnWidth() {
+    return fx(() -> workbench.column().node().getLayoutBounds().getWidth());
+  }
+
+  private double dayListWidth() {
+    return pane(".day-agenda").getWidth();
+  }
+
+  private void widen(int steps) {
+    Node divider =
+        fx(() ->
+            scene.getRoot().lookupAll(".side-column").stream()
+                .filter(EntryWindow::isInSight)
+                .map(node -> ((SideColumn) node).divider())
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.run(divider::requestFocus);
+    for (int i = 0; i < steps; i++) {
+      HeadlessFx.type(KeyCode.LEFT);
+    }
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The day is what is planned: the entries beside it are the smaller part. */
+  @ParameterizedTest
+  @CsvSource({"1000, 333", "1500, 440", "700, 240"})
+  void theEntriesStartWithAThirdOfThePageAtMost(double width, double column) {
+    openPlanner();
+    HeadlessFx.run(() -> window.stage().setWidth(width));
+    HeadlessFx.waitUntil("width", () -> scene.getWidth() == width);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(column, columnWidth(), 1);
+    assertEquals(ColumnWidths.NONE, fx(() -> window.state().columns()), "nobody has moved it");
+  }
+
+  @Test
+  void theWidthsThatTheUserGivesAreFoundAgain() {
+    openPlanner();
+    double first = columnWidth();
+    widen(3);
+    double entries = columnWidth();
+    assertTrue(entries > first, entries + " after " + first);
+    run(CommandId.SHOW_DAY_NOTE);
+    double untouched = dayListWidth();
+    widen(2);
+    double dayList = dayListWidth();
+    assertTrue(dayList > untouched, dayList + " after " + untouched);
+
+    // A layout that shows neither beside its page.
+    change(Layout.FOCUS);
+    change(Layout.PLANNER);
+    run(CommandId.SHOW_DAY);
+    assertEquals(entries, columnWidth());
+    run(CommandId.SHOW_DAY_NOTE);
+    assertEquals(dayList, dayListWidth());
+
+    WindowState state = fx(window::state);
+    HeadlessFx.run(window.stage()::hide);
+    open(Layout.PLANNER, state);
+    assertEquals(entries, columnWidth());
+    run(CommandId.SHOW_DAY_NOTE);
+    assertEquals(dayList, dayListWidth());
+  }
+
+  /** The file of the state is told at once, as of the other widths. */
+  @Test
+  void aWidthIsAChangeOfTheState() {
+    openPlanner();
+    List<WindowState> told = new ArrayList<>();
+    HeadlessFx.run(() -> window.onStateChange(told::add));
+    widen(1);
+    assertEquals(columnWidth(), told.getLast().columns().entries().orElseThrow());
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void theSwitchOfTheUserIsLeftAlone(boolean wanted) {

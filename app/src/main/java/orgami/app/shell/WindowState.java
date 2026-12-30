@@ -27,6 +27,7 @@ import orgami.app.model.TagFilter;
  * @param tags the tags that the lists are filtered by
  * @param strip the size and place of the window as a strip, if it ever was one; the others are
  *     those of the wide window
+ * @param columns the widths of the columns inside the pages, if the user has given them any
  */
 public record WindowState(
     double width,
@@ -42,7 +43,8 @@ public record WindowState(
     SidebarOrders sidebarOrders,
     boolean entriesColumn,
     TagFilter tags,
-    Optional<StripFrame> strip) {
+    Optional<StripFrame> strip,
+    ColumnWidths columns) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -63,7 +65,7 @@ public record WindowState(
           false,
           TagFilter.NONE);
 
-  /** Makes the state of a window that never was a strip. */
+  /** Makes the state of a window that never was a strip and whose columns were never moved. */
   public WindowState(
       double width,
       double height,
@@ -92,7 +94,8 @@ public record WindowState(
         sidebarOrders,
         entriesColumn,
         tags,
-        Optional.empty());
+        Optional.empty(),
+        ColumnWidths.NONE);
   }
 
   /** The top left corner of the window, on the whole of the screens. */
@@ -155,7 +158,8 @@ public record WindowState(
         sidebarOrders,
         entriesColumn,
         tags,
-        strip);
+        strip,
+        columns);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

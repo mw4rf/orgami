@@ -3,6 +3,8 @@ package orgami.app.views;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import javafx.beans.property.ObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -45,6 +47,11 @@ public final class DayNotePage {
 
   public Node node() {
     return page;
+  }
+
+  /** The width that the user has given to the agenda beside the note; empty until then. */
+  public ObjectProperty<OptionalDouble> agendaWidthProperty() {
+    return page.chosenWidthProperty();
   }
 
   /** Puts the note, or why there is none, on the page. */
