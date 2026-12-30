@@ -22,7 +22,7 @@ import orgami.store.FaultyFileOps.Kind;
 
 /** The contents of locks are those of the oracle's test orgami-oracle-beside-lock-of-another. */
 class LockFilesTest {
-  private static final Path DIRECTORY = Path.of("/org");
+  private static final Path DIRECTORY = Path.of("/org").toAbsolutePath();
   private static final Path FILE = DIRECTORY.resolve("notes.org");
   private static final Path LOCK = DIRECTORY.resolve(".#notes.org");
   private static final Instant SINCE = Instant.parse("2026-01-02T03:04:05Z");
@@ -259,14 +259,14 @@ class LockFilesTest {
     Path lock = directory.resolve(".#notes.org");
     LockFiles locks = new LockFiles(new RealFileOps(), HERE);
 
-    Files.createSymbolicLink(lock, Path.of("ann@elsewhere.7:1"));
+    Systems.link(lock, Path.of("ann@elsewhere.7:1"));
     Locked found = locks.find(file).orElseThrow();
     assertEquals(lock, found.lock());
     assertEquals(Optional.of(new Holder("ann", "elsewhere", 7)), found.holder());
     assertTrue(found.since().isPresent());
 
     Files.delete(lock);
-    Files.createSymbolicLink(lock, Path.of("ann@here.lan.7:1"));
+    Systems.link(lock, Path.of("ann@here.lan.7:1"));
     assertEquals(Optional.empty(), locks.find(file));
     assertTrue(Files.isSymbolicLink(lock));
   }

@@ -37,7 +37,7 @@ class WorkspaceSettingsTest {
 
   @Test
   void unusableValuesAreRefused() {
-    Path root = Path.of("/org");
+    Path root = Path.of("/org").toAbsolutePath();
     List<String> none = List.of();
 
     refused(List.of(Path.of("org")), none, none, none, 0);

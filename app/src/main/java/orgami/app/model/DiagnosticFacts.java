@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ import orgami.app.write.Incident;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferenceProblem;
+import orgami.store.Guarantee;
 import orgami.store.LogValue;
 import orgami.store.OrgText;
 import orgami.store.ReadOnlyReason;
@@ -107,8 +109,14 @@ public record DiagnosticFacts(
             "preferences.",
             state.preferenceProblems().stream().map(PreferenceProblem::severity),
             Enum::name));
+    facts.addAll(notGuaranteed(Guarantee.missing()));
     facts.addAll(by("problems.", state.problems().stream().map(SessionProblem::kind), Enum::name));
     return facts;
+  }
+
+  /** What a write does not promise on this system: a report from Windows says it once. */
+  static List<Fact> notGuaranteed(Set<Guarantee> missing) {
+    return by("not-guaranteed.", missing.stream(), Enum::name);
   }
 
   private static String name(ReadOnlyReason reason) {

@@ -44,6 +44,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleWords;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.store.Guarantee;
 
 /** The diagnostics on the clipboard, which is that of the headless platform. */
 @ExtendWith(HeadlessFx.class)
@@ -133,6 +134,9 @@ class DiagnosticActionsTest {
             .mapToLong(line -> Long.parseLong(line.substring(line.indexOf(": ") + 2)))
             .sum();
     assertTrue(findings > 0, text);
+    assertEquals(
+        Guarantee.missing().size(),
+        text.lines().filter(line -> line.startsWith("not-guaranteed.")).count());
     assertEquals(state.content().diagnostics().size(), findings);
 
     String refusals = text.substring(text.indexOf("[refusals"), text.indexOf("[synchronisations]"));

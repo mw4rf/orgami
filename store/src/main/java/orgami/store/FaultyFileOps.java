@@ -167,6 +167,12 @@ final class FaultyFileOps implements FileOps {
         FileOpsException.Kind.OTHER, call.kind().name(), call.path(), "injected failure");
   }
 
+  /** Not a call of the file system: not recorded. */
+  @Override
+  public boolean posix() {
+    return delegate.posix();
+  }
+
   @Override
   public byte[] read(Path file) throws FileOpsException {
     return get(Kind.READ, file, () -> delegate.read(file));

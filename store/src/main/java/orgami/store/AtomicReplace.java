@@ -18,9 +18,10 @@ import orgami.store.ReplaceOutcome.Unconfirmed;
  * protect a change made by another program.
  *
  * <p>A symbolic link is resolved: the link stays and the file it leads to is replaced. The new file
- * takes the permissions of the old one. It is another file under the same name, so a hard link to
- * the old one keeps the old content, and ownership, access control lists, extended attributes and
- * the creation time are not carried over.
+ * takes the permissions of the old one; on Windows, which has none, it takes the access list that
+ * the directory hands on. It is another file under the same name, so a hard link to the old one
+ * keeps the old content, and ownership, access control lists, extended attributes and the creation
+ * time are not carried over.
  *
  * <p>If the program stops, a temp file recognised by {@link TempFileName#matches} may stay beside
  * the target.
@@ -164,7 +165,8 @@ final class AtomicReplace {
             ? Optional.empty()
             : Optional.of(new Unconfirmed(Step.MOVE, failure.getMessage()));
       }
-      return Optional.of(new NotReplaced(Step.MOVE, failure.getMessage(), deleteTemp(temp)));
+      Step step = failure.kind() == FileOpsException.Kind.IN_USE ? Step.MOVE_IN_USE : Step.MOVE;
+      return Optional.of(new NotReplaced(step, failure.getMessage(), deleteTemp(temp)));
     }
 
     /** Gives up. Returns the temp file if it could not be deleted. */

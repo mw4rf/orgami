@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -66,7 +67,9 @@ abstract class FileOpsContract {
 
     assertEquals(List.of(), ops.list(created));
     assertEquals(FileStat.Type.DIRECTORY, ops.stat(created).type());
-    assertEquals(permissions("rwx------"), ops.stat(created).permissions());
+    if (ops.posix()) {
+      assertEquals(permissions("rwx------"), ops.stat(created).permissions());
+    }
   }
 
   @Test
@@ -140,6 +143,7 @@ abstract class FileOpsContract {
 
   @Test
   void permissionsAreSetExactly() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, a file has no permissions");
     Path file = file("file", "x");
 
     // The usual umask would strip some of these.
@@ -151,6 +155,7 @@ abstract class FileOpsContract {
 
   @Test
   void permissionsAreEnforced() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, a file has no permissions");
     Path file = file("file", "x");
     assertTrue(ops.isWritable(file));
 
@@ -164,6 +169,7 @@ abstract class FileOpsContract {
 
   @Test
   void namesOfReadOnlyDirectoryCannotChange() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, a file has no permissions");
     Path file = file("file", "x");
     ops.setPermissions(directory, permissions("r-x------"));
 
@@ -186,7 +192,11 @@ abstract class FileOpsContract {
 
     assertEquals("new", text(target));
     assertEquals(moved, ops.stat(target));
-    assertNotEquals(replaced, moved.identity());
+    if (ops.posix()) {
+      assertNotEquals(replaced, moved.identity());
+    } else {
+      assertFalse(moved.hasIdentity());
+    }
     assertEquals(List.of(target), ops.list(directory));
   }
 
@@ -308,6 +318,7 @@ abstract class FileOpsContract {
 
   @Test
   void identityBelongsToTheFileNotToItsName() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, a file has no identity");
     Path file = file("file", "x");
     String identity = ops.stat(file).identity();
 
@@ -349,6 +360,15 @@ abstract class FileOpsContract {
     assertFails(FileOpsException.Kind.OTHER, () -> ops.forceDirectory(file));
   }
 
+  /** Where a directory can be flushed, one that was not is a failure and never passed over. */
+  @Test
+  void aDirectoryThatCannotBeFlushedIsAFailure() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, no directory is flushed");
+    ops.setPermissions(directory, permissions("-wx------"));
+
+    assertFails(FileOpsException.Kind.ACCESS_DENIED, () -> ops.forceDirectory(directory));
+  }
+
   @Test
   void fileInTheMiddleOfPathIsFailure() throws FileOpsException {
     Path below = file("file", "x").resolve("below");
@@ -361,6 +381,7 @@ abstract class FileOpsContract {
 
   @Test
   void failureNamesOperationAndPathNotContent() throws FileOpsException {
+    assumeTrue(ops.posix(), "without POSIX, a file has no permissions");
     Path file = file("file", "secret");
     ops.setPermissions(file, permissions("r--------"));
 

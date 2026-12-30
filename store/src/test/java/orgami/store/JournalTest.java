@@ -31,9 +31,9 @@ import orgami.store.WriteSequence.Result;
 
 /** The journal, and the vault with it, in the order of the write transaction. */
 class JournalTest {
-  private static final Path APPLICATION = Path.of("/app");
+  private static final Path APPLICATION = Path.of("/app").toAbsolutePath();
   private static final Path SEGMENTS = APPLICATION.resolve("journal");
-  private static final Path FILE = Path.of("/org/notes.org");
+  private static final Path FILE = Path.of("/org/notes.org").toAbsolutePath();
   private static final String OLD = "* Old heading\nold body\n";
   private static final String NEW = "* New heading\nnew and longer body\n";
 
@@ -193,7 +193,11 @@ class JournalTest {
                 IllegalArgumentException.class,
                 () ->
                     sequence.journal.begin(
-                        Path.of("/org/x.org"), backup, "test", bytes(NEW), inverse)))) {
+                        Path.of("/org/x.org").toAbsolutePath(),
+                        backup,
+                        "test",
+                        bytes(NEW),
+                        inverse)))) {
       assertFalse(error.getMessage().contains("heading"), error::getMessage);
     }
     assertEquals(List.of(), sequence.journal.unfinished());
@@ -267,12 +271,17 @@ class JournalTest {
     }
     assertEquals(
         ReadOnly.Part.BACKUPS,
-        new WriteSequence(memory, Path.of("/absent")).directory.readOnly().orElseThrow().part());
+        new WriteSequence(memory, Path.of("/absent").toAbsolutePath())
+            .directory
+            .readOnly()
+            .orElseThrow()
+            .part());
   }
 
   @Test
   void writeProtectedRealDirectoryMakesTheWorkspaceReadOnly(@TempDir Path temporary)
       throws IOException, FileOpsException {
+    Systems.needPosix();
     Path file = Files.writeString(temporary.toRealPath().resolve("notes.org"), OLD);
     Path application = Files.createDirectory(temporary.resolve("app"));
     Files.setPosixFilePermissions(application, PosixFilePermissions.fromString("r-x------"));

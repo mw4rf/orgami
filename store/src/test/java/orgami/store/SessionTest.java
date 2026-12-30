@@ -492,7 +492,7 @@ class SessionTest {
   void creationIsRefusedWhereAFileIsOrCannotBe() throws FileOpsException {
     memory.putDirectory(ORG.resolve("closed"));
     memory.setPermissions(ORG.resolve("closed"), PosixFilePermissions.fromString("r-x------"));
-    memory.putLink(ORG.resolve("dangling.org"), Path.of("/nowhere"));
+    memory.putLink(ORG.resolve("dangling.org"), Path.of("/nowhere").toAbsolutePath());
     Desk desk = new Desk(memory, 1);
     Map<Path, Refusal> cases =
         Map.of(

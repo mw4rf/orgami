@@ -7,12 +7,17 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributes;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -23,7 +28,12 @@ import java.util.Set;
 
 /**
  * {@link FileOps} on the file system of the machine. The only class of the application allowed to
- * use a file-writing API (plan/SAFETY.md §10). Needs a file system with POSIX permissions.
+ * use a file-writing API (plan/SAFETY.md §10).
+ *
+ * <p>Where files have no POSIX permissions, which is Windows, {@link Guarantee} says what is
+ * missing: a new file has the access list that its directory gives, a file has no identity, and the
+ * names of a directory cannot be flushed. Everything else is the same, and nothing of this applies
+ * where there are POSIX permissions: there, what fails is a failure.
  *
  * <p>Flushing goes through {@link FileChannel#force} and nothing else: on macOS it asks the drive
  * itself to flush ({@code F_FULLFSYNC}), which {@link java.io.FileDescriptor#sync} does not. Where
@@ -33,8 +43,29 @@ import java.util.Set;
 final class RealFileOps implements FileOps {
   private static final Set<PosixFilePermission> PRIVATE_FILE =
       PosixFilePermissions.fromString("rw-------");
+  private static final Set<PosixFilePermission> READ_ONLY =
+      PosixFilePermissions.fromString("r--------");
   private static final Set<PosixFilePermission> PRIVATE_DIRECTORY =
       PosixFilePermissions.fromString("rwx------");
+
+  private final boolean posix;
+
+  /** For the system this program runs on. */
+  RealFileOps() {
+    this(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+  }
+
+  /**
+   * @param posix false to do without what Windows does not have, on any system
+   */
+  RealFileOps(boolean posix) {
+    this.posix = posix;
+  }
+
+  @Override
+  public boolean posix() {
+    return posix;
+  }
 
   @Override
   public byte[] read(Path file) throws FileOpsException {
@@ -47,6 +78,9 @@ final class RealFileOps implements FileOps {
         "stat",
         path,
         () -> {
+          if (!posix) {
+            return describe(path);
+          }
           PosixFileAttributes attributes =
               Files.readAttributes(path, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
           return new FileStat(
@@ -58,7 +92,33 @@ final class RealFileOps implements FileOps {
         });
   }
 
-  private static FileStat.Type typeOf(PosixFileAttributes attributes) {
+  /** Without identity. The attribute "read-only" of Windows is all there is of permissions. */
+  private static FileStat describe(Path path) throws IOException {
+    Class<? extends BasicFileAttributes> view =
+        path.getFileSystem().supportedFileAttributeViews().contains("dos")
+            ? DosFileAttributes.class
+            : BasicFileAttributes.class;
+    BasicFileAttributes attributes = Files.readAttributes(path, view, LinkOption.NOFOLLOW_LINKS);
+    boolean readOnly = attributes instanceof DosFileAttributes its && its.isReadOnly();
+    return new FileStat(
+        typeWithoutPosix(attributes),
+        attributes.size(),
+        attributes.lastModifiedTime().toInstant(),
+        FileStat.NO_IDENTITY,
+        readOnly ? READ_ONLY : PRIVATE_FILE);
+  }
+
+  /**
+   * A junction of Windows is a directory that leads elsewhere, maybe to one above it: it is
+   * followed like a link, or a scan would not end.
+   */
+  static FileStat.Type typeWithoutPosix(BasicFileAttributes attributes) {
+    return attributes.isDirectory() && attributes.isOther()
+        ? FileStat.Type.SYMBOLIC_LINK
+        : typeOf(attributes);
+  }
+
+  private static FileStat.Type typeOf(BasicFileAttributes attributes) {
     if (attributes.isRegularFile()) {
       return FileStat.Type.FILE;
     }
@@ -102,10 +162,7 @@ final class RealFileOps implements FileOps {
 
   @Override
   public void create(Path file) throws FileOpsException {
-    call(
-        "create",
-        file,
-        () -> Files.createFile(file, PosixFilePermissions.asFileAttribute(PRIVATE_FILE)));
+    call("create", file, () -> Files.createFile(file, permissions(PRIVATE_FILE)));
   }
 
   @Override
@@ -113,9 +170,13 @@ final class RealFileOps implements FileOps {
     call(
         "create directory",
         directory,
-        () ->
-            Files.createDirectory(
-                directory, PosixFilePermissions.asFileAttribute(PRIVATE_DIRECTORY)));
+        () -> Files.createDirectory(directory, permissions(PRIVATE_DIRECTORY)));
+  }
+
+  private FileAttribute<?>[] permissions(Set<PosixFilePermission> permissions) {
+    return posix
+        ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(permissions)}
+        : new FileAttribute<?>[0];
   }
 
   @Override
@@ -138,12 +199,16 @@ final class RealFileOps implements FileOps {
   @Override
   public void setPermissions(Path file, Set<PosixFilePermission> permissions)
       throws FileOpsException {
+    if (!posix) {
+      return;
+    }
     call("set permissions of", file, () -> Files.setPosixFilePermissions(file, permissions));
   }
 
   @Override
   public void force(Path file) throws FileOpsException {
-    forceChannel("flush", file);
+    // Windows flushes only what is open for writing, and the JDK does not say that it did not.
+    forceChannel("flush", file, posix ? StandardOpenOption.READ : StandardOpenOption.WRITE);
   }
 
   @Override
@@ -152,16 +217,19 @@ final class RealFileOps implements FileOps {
       throw new FileOpsException(
           FileOpsException.Kind.OTHER, "flush directory", directory, "not a directory");
     }
-    forceChannel("flush directory", directory);
+    if (posix) {
+      forceChannel("flush directory", directory, StandardOpenOption.READ);
+    }
   }
 
   /** Flushing needs a descriptor, not the right to write: a directory opens for reading only. */
-  private static void forceChannel(String operation, Path path) throws FileOpsException {
+  private static void forceChannel(String operation, Path path, StandardOpenOption access)
+      throws FileOpsException {
     call(
         operation,
         path,
         () -> {
-          try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ)) {
+          try (FileChannel channel = FileChannel.open(path, access)) {
             channel.force(true);
           }
           return path;
@@ -176,15 +244,44 @@ final class RealFileOps implements FileOps {
           FileOpsException.Kind.OTHER, "move", source, "the target is in another directory");
     }
     refuseDirectory("move", source);
+    if (!posix && exists(target)) {
+      refuseDirectory("move", target);
+    }
     call(
         "move",
         source,
-        () ->
-            Files.move(
+        () -> {
+          try {
+            return Files.move(
                 source,
                 target,
                 StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING));
+                StandardCopyOption.REPLACE_EXISTING);
+          } catch (IOException e) {
+            if (!posix && mayBeInUse(e)) {
+              throw new FileInUseException(target, e);
+            }
+            throw e;
+          }
+        });
+  }
+
+  /**
+   * Tells whether a move of Windows failed as it does when another program holds one of the files
+   * open. The JDK gives no number for it, and the words are those of the system in its language. A
+   * folder that may not be written, which gives the same failure, was looked for before.
+   */
+  static boolean mayBeInUse(IOException failure) {
+    return failure instanceof AccessDeniedException
+        || failure.getClass() == FileSystemException.class;
+  }
+
+  private static final class FileInUseException extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    FileInUseException(Path file, IOException cause) {
+      super(file + " may be open in another program", cause);
+    }
   }
 
   @Override
@@ -197,6 +294,18 @@ final class RealFileOps implements FileOps {
           Files.delete(file);
           return file;
         });
+  }
+
+  private boolean exists(Path path) throws FileOpsException {
+    try {
+      stat(path);
+      return true;
+    } catch (FileOpsException e) {
+      if (e.kind() == FileOpsException.Kind.NOT_FOUND) {
+        return false;
+      }
+      throw e;
+    }
   }
 
   private void refuseDirectory(String operation, Path path) throws FileOpsException {
@@ -222,6 +331,9 @@ final class RealFileOps implements FileOps {
     } catch (AccessDeniedException e) {
       throw new FileOpsException(
           FileOpsException.Kind.ACCESS_DENIED, operation, path, "access denied", e);
+    } catch (FileInUseException e) {
+      throw new FileOpsException(
+          FileOpsException.Kind.IN_USE, operation, path, e.getMessage(), e.getCause());
     } catch (IOException | UnsupportedOperationException e) {
       throw new FileOpsException(FileOpsException.Kind.OTHER, operation, path, e.toString(), e);
     }

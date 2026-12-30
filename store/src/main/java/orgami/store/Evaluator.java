@@ -192,6 +192,9 @@ final class Evaluator {
 
   private Base baseOfNewFile(WriteRequest request) throws Ended {
     Path file = request.file();
+    if (!FileNames.fit(ops, file)) {
+      throw new Ended(Refusal.Plain.FILE_NAME);
+    }
     Path real;
     try {
       real = ops.realPath(file.getParent()).resolve(file.getFileName());

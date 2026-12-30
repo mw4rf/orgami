@@ -20,6 +20,8 @@ public sealed interface Refusal {
     DIRECTORY_NOT_FOUND,
     /** The file to create exists already. */
     FILE_EXISTS,
+    /** Windows has no file with the name of the file to create. */
+    FILE_NAME,
     /** Another program was writing the file during each attempt to read it. */
     FILE_KEEPS_CHANGING,
     /** Both changes of a pair are for the same file: they should be one change. */
@@ -110,6 +112,8 @@ public sealed interface Refusal {
     WRITE_TEMP,
     /** Comparing the file with what was read (S7). */
     RECHECK,
-    REPLACE
+    REPLACE,
+    /** Replacing the file, while another program probably holds it open. */
+    FILE_IN_USE
   }
 }

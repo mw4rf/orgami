@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.DiagnosticFacts.Fact;
@@ -24,6 +25,7 @@ import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.store.Guarantee;
 import orgami.store.LogValue;
 
 /** The text of a report, from facts alone. */
@@ -113,6 +115,14 @@ class DiagnosticReportTest {
         another
         """,
         text);
+  }
+
+  @Test
+  void whatTheSystemDoesNotGuaranteeIsSaidOnce() {
+    assertEquals(List.of(), DiagnosticFacts.notGuaranteed(Set.of()));
+    assertEquals(
+        List.of(new Fact("not-guaranteed.WRITE_SURVIVES_POWER_CUT", LogValue.number(1))),
+        DiagnosticFacts.notGuaranteed(Set.of(Guarantee.WRITE_SURVIVES_POWER_CUT)));
   }
 
   @Test

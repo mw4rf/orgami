@@ -139,7 +139,7 @@ class ExternalChangeTest {
 
     @Override
     public Path root() {
-      return Path.of("/org");
+      return Path.of("/org").toAbsolutePath();
     }
 
     @Override
@@ -190,7 +190,9 @@ class ExternalChangeTest {
     public void putNewFile(Path file, String content) {
       call(() -> {
         Path created = Files.writeString(root.resolve("new"), content);
-        Files.setPosixFilePermissions(created, MODE);
+        if (Systems.POSIX) {
+          Files.setPosixFilePermissions(created, MODE);
+        }
         Files.move(
             created, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
       });
@@ -200,7 +202,7 @@ class ExternalChangeTest {
     public void putLink(Path link, Path target) {
       call(() -> {
         Files.deleteIfExists(link);
-        Files.createSymbolicLink(link, target);
+        Systems.link(link, target);
       });
     }
 
@@ -262,6 +264,9 @@ class ExternalChangeTest {
     CHANGE_PERMISSIONS {
       @Override
       void play(World world) throws FileOpsException {
+        if (!world.ops().posix()) {
+          Systems.needPosix();
+        }
         world.ops().setPermissions(world.file(), PosixFilePermissions.fromString("rw-------"));
       }
     },

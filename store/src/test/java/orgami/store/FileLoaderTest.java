@@ -38,7 +38,7 @@ import orgami.store.ReadOnlyReason.TooLarge;
 import orgami.store.ReadOnlyReason.WriteProtected;
 
 class FileLoaderTest {
-  private static final Path ROOT = Path.of("/org");
+  private static final Path ROOT = Path.of("/org").toAbsolutePath();
   private static final Path FILE = ROOT.resolve("notes.org");
   private static final String TEXT = "* TODO Water the plants\nBody\n";
   private static final long LIMIT = 1000;
@@ -190,7 +190,7 @@ class FileLoaderTest {
 
   @Test
   void fileOutsideTheRootsIsReadOnly() {
-    Path outside = Path.of("/elsewhere/notes.org");
+    Path outside = Path.of("/elsewhere/notes.org").toAbsolutePath();
     ops.putDirectory(outside.getParent());
     ops.putFile(outside, bytes(TEXT));
     ops.putLink(FILE, outside);
@@ -203,15 +203,16 @@ class FileLoaderTest {
 
   @Test
   void rootThatIsLinkHoldsItsFiles() {
-    Path real = Path.of("/volume/org");
+    Path real = Path.of("/volume/org").toAbsolutePath();
     ops.putDirectory(real);
     ops.putFile(real.resolve("notes.org"), bytes(TEXT));
-    ops.putLink(Path.of("/link"), real);
+    ops.putLink(Path.of("/link").toAbsolutePath(), real);
 
     FileSnapshot snapshot =
         load(
-            new FileLoader(ops, settings(Path.of("/link")), SyntaxResolver.DEFAULTS),
-            Path.of("/link/notes.org"));
+            new FileLoader(
+                ops, settings(Path.of("/link").toAbsolutePath()), SyntaxResolver.DEFAULTS),
+            Path.of("/link/notes.org").toAbsolutePath());
 
     assertTrue(snapshot.writable().isPresent());
     assertEquals(Optional.of(real.resolve("notes.org")), snapshot.realPath());
@@ -428,6 +429,7 @@ class FileLoaderTest {
 
   @Test
   void realFileIsLoaded(@TempDir Path directory) throws IOException {
+    Systems.needPosix();
     Path file = directory.resolve("notes.org");
     Files.writeString(file, TEXT);
     FileLoader loader =

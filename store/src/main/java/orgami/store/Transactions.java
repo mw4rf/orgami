@@ -306,7 +306,7 @@ final class Transactions {
               switch (step) {
                 case FORCE_DIRECTORY -> WriteResult.Step.FLUSH;
                 case READ_BACK -> WriteResult.Step.READ_BACK;
-                case CHECK_TARGET, WRITE_TEMP, MOVE -> WriteResult.Step.REPLACE;
+                case CHECK_TARGET, WRITE_TEMP, MOVE, MOVE_IN_USE -> WriteResult.Step.REPLACE;
               },
               reason,
               reload());
@@ -319,6 +319,7 @@ final class Transactions {
           switch (refused.step()) {
             case CHECK_TARGET -> Refusal.Step.CHECK_TARGET;
             case WRITE_TEMP -> Refusal.Step.WRITE_TEMP;
+            case MOVE_IN_USE -> Refusal.Step.FILE_IN_USE;
             case MOVE, FORCE_DIRECTORY, READ_BACK -> Refusal.Step.REPLACE;
           };
       return abort(new Refusal.WriteFailed(step, refused.reason(), refused.leftover()));

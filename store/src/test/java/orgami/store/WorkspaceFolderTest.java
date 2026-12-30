@@ -64,9 +64,11 @@ class WorkspaceFolderTest {
     Files.createDirectory(root.resolve("a"));
     assertEquals(new Outcome.Present(2), create(root.resolve("a/b/c")));
     assertEquals(Set.of("root", "outside", "root/a", "root/a/b", "root/a/b/c"), all());
-    assertEquals(
-        "rwx------",
-        PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("a/b/c"))));
+    if (Systems.POSIX) {
+      assertEquals(
+          "rwx------",
+          PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("a/b/c"))));
+    }
   }
 
   @Test
@@ -93,7 +95,7 @@ class WorkspaceFolderTest {
 
   @Test
   void aRootThatIsALinkIsFollowed() throws IOException {
-    Path link = Files.createSymbolicLink(root.resolveSibling("link"), root);
+    Path link = Systems.link(root.resolveSibling("link"), root);
     assertEquals(
         new Outcome.Present(1), new WorkspaceFolder(List.of(link)).create(link.resolve("notes")));
     assertTrue(Files.isDirectory(root.resolve("notes"), LinkOption.NOFOLLOW_LINKS));
@@ -108,13 +110,13 @@ class WorkspaceFolderTest {
   @ParameterizedTest
   @ValueSource(strings = {"link", "link/notes", "link/a/notes"})
   void aLinkThatLeadsOutsideIsNotFollowed(String name) throws IOException {
-    Files.createSymbolicLink(root.resolve("link"), outside);
+    Systems.link(root.resolve("link"), outside);
     assertRefused(Reason.SYMBOLIC_LINK, root.resolve(name));
   }
 
   @Test
   void aLinkThatLeadsNowhereIsNotFollowed() throws IOException {
-    Files.createSymbolicLink(root.resolve("link"), outside.resolve("nothing"));
+    Systems.link(root.resolve("link"), outside.resolve("nothing"));
     assertRefused(Reason.SYMBOLIC_LINK, root.resolve("link"));
     assertRefused(Reason.SYMBOLIC_LINK, root.resolve("link/notes"));
   }
@@ -122,7 +124,7 @@ class WorkspaceFolderTest {
   @Test
   void aLinkThatStaysInsideIsFollowed() throws IOException {
     Files.createDirectory(root.resolve("a"));
-    Files.createSymbolicLink(root.resolve("link"), root.resolve("a"));
+    Systems.link(root.resolve("link"), root.resolve("a"));
     assertEquals(new Outcome.Present(1), create(root.resolve("link/notes")));
     assertTrue(Files.isDirectory(root.resolve("a/notes")));
   }
@@ -146,6 +148,7 @@ class WorkspaceFolderTest {
 
   @Test
   void aParentThatCannotBeWrittenIsAFailure() throws IOException {
+    Systems.needPosix();
     Path parent = Files.createDirectory(root.resolve("a"));
     Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("r-xr-xr-x"));
     try {
@@ -202,7 +205,7 @@ class WorkspaceFolderTest {
     Path notes = root.resolve("notes");
     assertEquals(
         new Outcome.Refused(Reason.SYMBOLIC_LINK),
-        createWhile(() -> Files.createSymbolicLink(notes, outside), notes.resolve("deeper")));
+        createWhile(() -> Systems.link(notes, outside), notes.resolve("deeper")));
     assertFalse(Files.exists(outside.resolve("deeper")));
   }
 
@@ -213,7 +216,7 @@ class WorkspaceFolderTest {
     Meddler other =
         () -> {
           Files.delete(notes);
-          Files.createSymbolicLink(notes, outside);
+          Systems.link(notes, outside);
         };
     FileOps ops =
         new FaultyFileOps(
@@ -284,7 +287,7 @@ class WorkspaceFolderTest {
 
   // --- Loss of power -----------------------------------------------------------
 
-  private static final Path DESK = Path.of("/desk");
+  private static final Path DESK = Path.of("/desk").toAbsolutePath();
 
   /** How the second attempt goes about the folder. */
   private enum Second {

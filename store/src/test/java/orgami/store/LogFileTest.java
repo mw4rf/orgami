@@ -68,8 +68,11 @@ class LogFileTest {
     assertEquals(
         START + "WARNING orgami.x.Y: one\n" + START + "ERROR orgami.x.Y: two\n",
         Files.readString(file));
-    assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
-    assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(logs())));
+    if (Systems.POSIX) {
+      assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+      assertEquals(
+          "rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(logs())));
+    }
   }
 
   /** Ten lines to a file: the names, the sizes, the order, and what is gone. */
@@ -192,6 +195,7 @@ class LogFileTest {
   /** A disk that is full, or a directory that takes no file: one word on the console, no more. */
   @Test
   void aLogThatCannotBeWrittenIsSaidOnceAndStopsNothing() throws IOException {
+    Systems.needPosix();
     List<String> said = new ArrayList<>();
     Handler handler =
         new Handler() {
@@ -252,7 +256,7 @@ class LogFileTest {
 
   @Test
   void aValueNeverShowsAMessageAPathOrASentence() {
-    Path secret = Path.of("/org/secret.org");
+    Path secret = Path.of("/org/secret.org").toAbsolutePath();
     Exception failure =
         new IllegalStateException(
             "secret", new FileOpsException(FileOpsException.Kind.NOT_FOUND, "read", secret, "no"));

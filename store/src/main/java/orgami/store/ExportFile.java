@@ -21,6 +21,7 @@ import orgami.store.ReplaceOutcome.Unconfirmed;
  *   <li>a file without the mark, a symbolic link wherever it leads, a directory, a pipe, a device;
  *   <li>the name of an Org file, of an archive, or of what Emacs keeps beside them, in any letter
  *       case, whether the file exists or not;
+ *   <li>a name that Windows does not have, there;
  *   <li>a file of the loaded workspace, under any of its names;
  *   <li>a place without directory: none is made.
  * </ul>
@@ -61,6 +62,8 @@ public final class ExportFile {
   public enum Reason {
     /** The name is that of an Org file, or of a file that goes with one. */
     ORG_NAME,
+    /** Windows has no file with this name. */
+    FILE_NAME,
     WORKSPACE_FILE,
     /** The file does not start with the mark. */
     FOREIGN_FILE,
@@ -176,6 +179,9 @@ public final class ExportFile {
   }
 
   private Outcome attempt(byte[] content, WorkspaceSnapshot workspace) throws FileOpsException {
+    if (!FileNames.fit(ops, path)) {
+      return refused(Reason.FILE_NAME);
+    }
     if (ORG_NAME.matcher(path.getFileName().toString()).matches()) {
       return refused(Reason.ORG_NAME);
     }
@@ -286,8 +292,24 @@ public final class ExportFile {
     }
   }
 
-  /** The identity tells a file by any name: another letter case, a hard link. */
-  private boolean isLoaded(WorkspaceSnapshot workspace, Path file, Optional<FileStat> stat) {
+  /**
+   * The identity tells a file by any name: another letter case, a hard link. Without one, its real
+   * path has the letters of the file system; a hard link is not recognised then, and the export
+   * takes its name, not the content of the workspace.
+   */
+  private boolean isLoaded(WorkspaceSnapshot workspace, Path file, Optional<FileStat> stat)
+      throws FileOpsException {
+    if (stat.isPresent() && !stat.get().hasIdentity()) {
+      Optional<Path> real =
+          stat.get().type() == FileStat.Type.FILE
+              ? Optional.of(ops.realPath(file))
+              : Optional.empty();
+      return workspace.files().values().stream()
+          .anyMatch(loaded ->
+              loaded.path().equals(path)
+                  || real.isPresent() && loaded.realPath().equals(real)
+                  || loaded.realPath().equals(Optional.of(file)));
+    }
     Optional<String> identity = stat.map(FileStat::identity);
     return workspace.files().values().stream()
         .anyMatch(loaded ->

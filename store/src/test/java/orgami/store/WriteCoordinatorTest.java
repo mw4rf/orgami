@@ -430,7 +430,7 @@ class WriteCoordinatorTest {
             .reason());
     for (Path outside :
         List.of(
-            Path.of("/elsewhere/a.org"),
+            Path.of("/elsewhere/a.org").toAbsolutePath(),
             Path.of("a.org"),
             ORG,
             ORG.resolve("a.txt"),

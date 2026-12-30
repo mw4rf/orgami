@@ -2,6 +2,7 @@ package orgami.app.views;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -97,12 +98,22 @@ class WriteBannersTest {
             new Refusal.WorkspaceReadOnly(Refusal.Part.JOURNAL, "/x"),
             new Refusal.OtherInstance(OptionalLong.empty()),
             new Refusal.WriteFailed(Refusal.Step.WRITE_TEMP, "/x", Optional.of(FILE)),
+            new Refusal.WriteFailed(Refusal.Step.FILE_IN_USE, "/x", Optional.empty()),
             new Refusal.Defect("X"),
             new Refusal.ByPolicy(new WritePolicy.Reason("emacs.locked", "/x")),
             new Refusal.ByPolicy(new WritePolicy.Reason("emacs.auto-saved", "/x")),
             new Refusal.ByPolicy(new WritePolicy.Reason("new.kind", "/x")))) {
       assertFalse(banners.text(refusal).isBlank());
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aFileThatAnotherProgramHasOpenHasItsOwnWords(Language language) {
+    WriteBanners banners = banners(language);
+    assertNotEquals(
+        banners.text(new Refusal.WriteFailed(Refusal.Step.REPLACE, "/x", Optional.empty())),
+        banners.text(new Refusal.WriteFailed(Refusal.Step.FILE_IN_USE, "/x", Optional.empty())));
   }
 
   @ParameterizedTest

@@ -168,7 +168,7 @@ class EmacsPolicyTest {
       throws Exception {
     Path file = java.nio.file.Files.writeString(directory.toRealPath().resolve("a.org"), "* A\n");
     Path lock = file.resolveSibling(".#a.org");
-    java.nio.file.Files.createSymbolicLink(lock, Path.of("ann@elsewhere.invalid.7:1"));
+    Systems.link(lock, Path.of("ann@elsewhere.invalid.7:1"));
     assertInstanceOf(Answer.Refuse.class, EmacsPolicy.of(WhenLocked.REFUSE).mayWrite(file, file));
     assertInstanceOf(Answer.Warn.class, EmacsPolicy.of(WhenLocked.WARN).mayWrite(file, file));
     assertEquals(new Answer.Allow(), EmacsPolicy.of(WhenLocked.IGNORE).mayWrite(file, file));

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 class MemoryFileOpsTest extends FileOpsContract {
   private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
-  private static final Path DIRECTORY = Path.of("/org/files");
+  private static final Path DIRECTORY = Path.of("/org/files").toAbsolutePath();
   private static final Path FILE = DIRECTORY.resolve("file");
 
   private Instant now = START;
@@ -156,7 +156,7 @@ class MemoryFileOpsTest extends FileOpsContract {
 
   @Test
   void unforcedDirectoriesSurviveIndependentlyEachInOrder() throws FileOpsException {
-    Path elsewhere = Path.of("/elsewhere");
+    Path elsewhere = Path.of("/elsewhere").toAbsolutePath();
     memory.putDirectory(elsewhere);
     memory.create(DIRECTORY.resolve("1"));
     memory.create(elsewhere.resolve("x"));

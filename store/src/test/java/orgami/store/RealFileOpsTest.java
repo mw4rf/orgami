@@ -1,8 +1,21 @@
 package orgami.store;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class RealFileOpsTest extends FileOpsContract {
@@ -20,6 +33,124 @@ class RealFileOpsTest extends FileOpsContract {
 
   @Override
   void putLink(Path link, Path target) throws IOException {
-    Files.createSymbolicLink(link, target);
+    Systems.link(link, target);
+  }
+
+  /** What is done on Windows, on the file system of this machine, whatever it is. */
+  @Nested
+  class WithoutPosix extends FileOpsContract {
+    @Override
+    FileOps ops() {
+      return new RealFileOps(false);
+    }
+
+    @Override
+    Path directory() throws IOException {
+      return temporary.toRealPath();
+    }
+
+    @Override
+    void putLink(Path link, Path target) throws IOException {
+      Systems.link(link, target);
+    }
+
+    @Test
+    void aFileIsReplacedAsAWhole() throws IOException {
+      Path file = Files.write(directory().resolve("file"), new byte[] {1, 2, 3});
+
+      assertEquals(
+          new ReplaceOutcome.Replaced(),
+          ((AtomicReplace.Prepared) new AtomicReplace(ops()).prepare(file, new byte[] {4}))
+              .commit());
+
+      assertEquals(4, Files.readAllBytes(file)[0]);
+      assertEquals(1, Files.size(file));
+      try (var names = Files.list(directory())) {
+        assertEquals(1, names.count());
+      }
+    }
+
+    /**
+     * A flush of a file open for reading does nothing on Windows, and nobody is told. The file must
+     * be opened for writing, which a protected one here shows.
+     */
+    @Test
+    void aFlushOpensTheFileForWriting() throws IOException {
+      Systems.needPosix();
+      Path file = Files.write(directory().resolve("file"), new byte[] {1});
+      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--------"));
+
+      FileOpsException failure =
+          assertThrows(FileOpsException.class, () -> new RealFileOps(false).force(file));
+
+      assertEquals(FileOpsException.Kind.ACCESS_DENIED, failure.kind());
+    }
+  }
+
+  /** The numbers of Windows do not reach Java: these are the forms in which they do. */
+  @Test
+  void aMoveIsRefusedBecauseOfAnotherProgramOnlyInTheFormsOfThat() {
+    assertTrue(RealFileOps.mayBeInUse(new AccessDeniedException("a", "b", null)));
+    assertTrue(RealFileOps.mayBeInUse(new FileSystemException("a", "b", "used by another")));
+    assertFalse(RealFileOps.mayBeInUse(new AtomicMoveNotSupportedException("a", "b", "device")));
+    assertFalse(RealFileOps.mayBeInUse(new IOException("anything")));
+  }
+
+  @Test
+  void aJunctionIsALinkAndNotADirectory() {
+    assertEquals(FileStat.Type.SYMBOLIC_LINK, type(false, true, true));
+    assertEquals(FileStat.Type.DIRECTORY, type(false, true, false));
+    assertEquals(FileStat.Type.FILE, type(true, false, false));
+    assertEquals(FileStat.Type.OTHER, type(false, false, true));
+  }
+
+  private static FileStat.Type type(boolean file, boolean directory, boolean other) {
+    return RealFileOps.typeWithoutPosix(
+        new BasicFileAttributes() {
+          @Override
+          public FileTime lastModifiedTime() {
+            return FileTime.fromMillis(0);
+          }
+
+          @Override
+          public FileTime lastAccessTime() {
+            return lastModifiedTime();
+          }
+
+          @Override
+          public FileTime creationTime() {
+            return lastModifiedTime();
+          }
+
+          @Override
+          public boolean isRegularFile() {
+            return file;
+          }
+
+          @Override
+          public boolean isDirectory() {
+            return directory;
+          }
+
+          @Override
+          public boolean isSymbolicLink() {
+            return false;
+          }
+
+          @Override
+          public boolean isOther() {
+            return other;
+          }
+
+          @Override
+          public long size() {
+            return 0;
+          }
+
+          @Override
+          public Object fileKey() {
+            return null;
+          }
+        });
   }
 }

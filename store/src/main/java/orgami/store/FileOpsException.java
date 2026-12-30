@@ -14,6 +14,8 @@ final class FileOpsException extends Exception {
     NOT_FOUND,
     ALREADY_EXISTS,
     ACCESS_DENIED,
+    /** Another program probably holds the file open, which on Windows forbids to replace it. */
+    IN_USE,
     OTHER
   }
 

@@ -20,9 +20,9 @@ import orgami.store.FaultyFileOps.Action;
 import orgami.store.FaultyFileOps.Kind;
 
 class BackupVaultTest {
-  private static final Path APPLICATION = Path.of("/app");
-  private static final Path FILE = Path.of("/org/notes.org");
-  private static final Path OTHER = Path.of("/org/other.org");
+  private static final Path APPLICATION = Path.of("/app").toAbsolutePath();
+  private static final Path FILE = Path.of("/org/notes.org").toAbsolutePath();
+  private static final Path OTHER = Path.of("/org/other.org").toAbsolutePath();
 
   private Instant now = Instant.parse("2026-01-02T03:04:05.678901Z");
   private final MemoryFileOps memory = new MemoryFileOps(() -> now);

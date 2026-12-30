@@ -32,7 +32,7 @@ class ExportFileTest {
   private static final String OLD = MARK + "old\r\n";
   private static final String NEW = MARK + "new and longer\r\n";
 
-  private static final Path DIRECTORY = Path.of("/data");
+  private static final Path DIRECTORY = Path.of("/data").toAbsolutePath();
   private static final Path TARGET = DIRECTORY.resolve("export.ics");
   private static final Path NEIGHBOUR = DIRECTORY.resolve("neighbour");
 
@@ -196,8 +196,8 @@ class ExportFileTest {
   @EnumSource
   void aFileOfTheWorkspaceStays(Alias alias) throws FileOpsException {
     MemoryFileOps memory = scene(Optional.of(OLD));
-    memory.putLink(Path.of("/linked"), DIRECTORY);
-    Path elsewhere = Path.of("/elsewhere/a.txt");
+    memory.putLink(Path.of("/linked").toAbsolutePath(), DIRECTORY);
+    Path elsewhere = Path.of("/elsewhere/a.txt").toAbsolutePath();
     FileSnapshot loaded =
         new FileSnapshot(
             alias == Alias.PATH ? TARGET : elsewhere,
@@ -207,7 +207,7 @@ class ExportFileTest {
             List.of());
     TreeMap<Path, FileSnapshot> files = new TreeMap<>();
     files.put(loaded.path(), loaded);
-    Path path = alias == Alias.REAL_PATH ? Path.of("/linked/export.ics") : TARGET;
+    Path path = alias == Alias.REAL_PATH ? Path.of("/linked/export.ics").toAbsolutePath() : TARGET;
 
     assertEquals(
         new Outcome.Refused(Reason.WORKSPACE_FILE),
@@ -247,6 +247,7 @@ class ExportFileTest {
 
   @Test
   void aPipeStays() throws IOException, InterruptedException {
+    Systems.needPosix();
     Path pipe = disk.resolve("pipe");
     assertEquals(0, new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor());
 
@@ -275,7 +276,7 @@ class ExportFileTest {
       assertThrows(
           IllegalArgumentException.class, () -> new ExportFile(disk.resolve("a.ics"), mark));
     }
-    for (Path path : List.of(Path.of("a.ics"), Path.of("/"))) {
+    for (Path path : List.of(Path.of("a.ics"), Path.of("/").toAbsolutePath())) {
       assertThrows(IllegalArgumentException.class, () -> new ExportFile(path, bytes(MARK)));
     }
   }
@@ -346,8 +347,8 @@ class ExportFileTest {
     assertEquals(Optional.of("neighbour"), text(memory, NEIGHBOUR));
   }
 
-  private static final Path LINKED = Path.of("/linked");
-  private static final Path ELSEWHERE = Path.of("/elsewhere");
+  private static final Path LINKED = Path.of("/linked").toAbsolutePath();
+  private static final Path ELSEWHERE = Path.of("/elsewhere").toAbsolutePath();
 
   /**
    * A file that does not exist yet has no identity: only its names tell that a workspace would load
@@ -390,7 +391,8 @@ class ExportFileTest {
     MemoryFileOps memory = linkedScene();
 
     Outcome outcome =
-        ExportFile.chosen(memory, chosen, false, taking(Path.of("/missing"), LINKED))
+        ExportFile.chosen(
+                memory, chosen, false, taking(Path.of("/missing").toAbsolutePath(), LINKED))
             .write(bytes("a"), WorkspaceSnapshot.EMPTY);
 
     assertEquals(new Outcome.Written(), outcome);
@@ -401,7 +403,7 @@ class ExportFileTest {
     MemoryFileOps memory = scene(Optional.empty());
     memory.putDirectory(ELSEWHERE);
     memory.putLink(LINKED, DIRECTORY);
-    memory.putLink(Path.of("/other"), DIRECTORY);
+    memory.putLink(Path.of("/other").toAbsolutePath(), DIRECTORY);
     memory.putLink(DIRECTORY.resolve("side"), ELSEWHERE);
     return memory;
   }
@@ -433,6 +435,7 @@ class ExportFileTest {
    */
   @Test
   void anOrgFileIsNotWrittenThroughAHardLink() throws IOException {
+    Systems.needPosix();
     Path org = Files.writeString(disk.resolve("a.org"), "* a\n");
     Path link = Files.createLink(disk.resolve("report.csv"), org);
     WorkspaceSettings settings =
@@ -473,7 +476,7 @@ class ExportFileTest {
   @Test
   void aFileIsMadeThenReplacedOnTheDisk() throws IOException {
     Path folder = Files.createDirectory(disk.resolve("example.org"));
-    Path path = Files.createSymbolicLink(disk.resolve("linked"), folder).resolve("export.ics");
+    Path path = Systems.link(disk.resolve("linked"), folder).resolve("export.ics");
     ExportFile file = new ExportFile(path, bytes(MARK));
 
     for (String content : List.of(OLD, NEW)) {

@@ -64,7 +64,7 @@ class CommandRecordsTest {
                 Course.UNDO,
                 List.of(
                     Path.of("/org/a \"b\" \\ c.org"),
-                    Path.of("/org/\u00e9 ] = \u007f\n[[command]].org"))),
+                    Path.of("/org/\u00e9 ] = \u007f\n[[command]].org").toAbsolutePath())),
             new Entry(UUID.randomUUID(), TIME, "clock-in", Course.REDO, List.of(FILE, FILE)));
 
     assertEquals(Optional.of(entries), CommandRecords.parse(bytes(CommandRecords.text(entries))));

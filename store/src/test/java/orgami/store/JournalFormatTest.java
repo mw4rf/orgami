@@ -31,7 +31,7 @@ class JournalFormatTest {
           new UUID(1, 2),
           TIME,
           "set-title",
-          Path.of("/org/été.org"),
+          Path.of("/org/été.org").toAbsolutePath(),
           Fingerprint.of(WriteSequence.bytes("before")),
           Fingerprint.of(WriteSequence.bytes("after")),
           List.of(
@@ -56,8 +56,8 @@ class JournalFormatTest {
       for (Optional<PairMember> member :
           List.of(
               Optional.<PairMember>empty(),
-              Optional.of(new PairMember(pair, true, Path.of("/org/à.org"))),
-              Optional.of(new PairMember(pair, false, Path.of("/org/b.org"))))) {
+              Optional.of(new PairMember(pair, true, Path.of("/org/à.org").toAbsolutePath())),
+              Optional.of(new PairMember(pair, false, Path.of("/org/b.org").toAbsolutePath())))) {
         records.add(
             new Begin(
                 BEGIN.transaction(),

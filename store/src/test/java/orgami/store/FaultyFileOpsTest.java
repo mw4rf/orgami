@@ -15,7 +15,7 @@ import orgami.store.FaultyFileOps.Kind;
 
 /** Without a fault, the wrapper is a {@link FileOps} like the others. */
 class FaultyFileOpsTest extends FileOpsContract {
-  private static final Path DIRECTORY = Path.of("/files");
+  private static final Path DIRECTORY = Path.of("/files").toAbsolutePath();
   private static final Path FILE = DIRECTORY.resolve("file");
 
   private final MemoryFileOps memory = new MemoryFileOps(() -> Instant.EPOCH);

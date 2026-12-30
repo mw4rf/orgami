@@ -94,7 +94,7 @@ final class MemoryFileOps implements FileOps {
   /** Creates a file system that holds only its root directory. */
   MemoryFileOps(InstantSource clock) {
     this.clock = clock;
-    Path root = Path.of("/");
+    Path root = Path.of("/").toAbsolutePath();
     Node node = newNode(FileStat.Type.DIRECTORY, PosixFilePermissions.fromString("rwxr-xr-x"));
     names.put(root, node);
     durableNames.put(root, node);
@@ -277,6 +277,11 @@ final class MemoryFileOps implements FileOps {
   }
 
   // FileOps.
+
+  @Override
+  public boolean posix() {
+    return true;
+  }
 
   @Override
   public synchronized byte[] read(Path file) throws FileOpsException {

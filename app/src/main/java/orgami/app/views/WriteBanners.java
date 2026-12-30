@@ -370,9 +370,14 @@ public final class WriteBanners {
           messages.text(
               "write.reason.other-instance",
               process.isPresent() ? Long.toString(process.getAsLong()) : "?");
-      case Refusal.WriteFailed(_, String detail, Optional<Path> leftover) -> {
+      case Refusal.WriteFailed(var step, String detail, Optional<Path> leftover) -> {
         List<String> texts = new ArrayList<>();
-        texts.add(messages.text("write.reason.write-failed", detail));
+        texts.add(
+            messages.text(
+                step == Refusal.Step.FILE_IN_USE
+                    ? "write.reason.file-in-use"
+                    : "write.reason.write-failed",
+                detail));
         leftover.ifPresent(path -> texts.add(messages.text("write.reason.leftover", path)));
         yield String.join(" ", texts);
       }

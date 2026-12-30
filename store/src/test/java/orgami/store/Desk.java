@@ -26,8 +26,8 @@ import orgami.store.Operation.Outcome;
 
 /** A session of the application on a drive, with a few operations to submit. */
 final class Desk {
-  static final Path APPLICATION = Path.of("/app");
-  static final Path ORG = Path.of("/org");
+  static final Path APPLICATION = Path.of("/app").toAbsolutePath();
+  static final Path ORG = Path.of("/org").toAbsolutePath();
   static final Path FILE = ORG.resolve("notes.org");
   static final Path OTHER = ORG.resolve("other.org");
   static final String OLD = "* One\nbody\n* Two\nmore\n";

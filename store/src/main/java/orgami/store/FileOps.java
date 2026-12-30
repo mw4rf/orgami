@@ -22,6 +22,13 @@ import java.util.Set;
  * and permissions of a file, {@link #forceDirectory} for the names in a directory.
  */
 interface FileOps {
+  /**
+   * Tells whether files have POSIX permissions and an identity, and directories can be flushed.
+   * Otherwise the system is taken for Windows, with its rules for names, and {@link Guarantee} says
+   * what the calls below do not do. Asks nothing of the file system.
+   */
+  boolean posix();
+
   /** Reads a whole file, following links. */
   byte[] read(Path file) throws FileOpsException;
 
@@ -52,13 +59,20 @@ interface FileOps {
    */
   void create(Path file) throws FileOpsException;
 
-  /** Creates a directory that only its owner can use. Its parent must exist. */
+  /**
+   * Creates a directory that only its owner can use. Its parent must exist.
+   *
+   * <p>Without POSIX, this and {@link #create} give the access that the parent directory hands on.
+   */
   void createDirectory(Path directory) throws FileOpsException;
 
   /** Adds bytes at the end of an existing file. Refuses a symbolic link. */
   void append(Path file, byte[] bytes) throws FileOpsException;
 
-  /** Gives a file exactly these permissions; the process's umask does not apply. */
+  /**
+   * Gives a file exactly these permissions; the process's umask does not apply. Does nothing
+   * without POSIX.
+   */
   void setPermissions(Path file, Set<PosixFilePermission> permissions) throws FileOpsException;
 
   /**
@@ -68,14 +82,16 @@ interface FileOps {
 
   /**
    * Flushes the names of a directory: creations, moves and deletions done directly in it. Same
-   * strength as {@link #force}.
+   * strength as {@link #force}. Without POSIX there is no such call, and only the directory is
+   * looked up: a rename then reaches the drive when the system decides.
    */
   void forceDirectory(Path directory) throws FileOpsException;
 
   /**
    * Renames a file inside its directory, atomically replacing the target if it exists. A target
    * that is a symbolic link is replaced itself; resolve it first with {@link #realPath} to keep it.
-   * Refuses two different directories and refuses to move a directory.
+   * Refuses two different directories and refuses to move a directory. Without POSIX, fails with
+   * {@link FileOpsException.Kind#IN_USE} if another program holds the target open.
    */
   void move(Path source, Path target) throws FileOpsException;
 

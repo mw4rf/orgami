@@ -37,9 +37,9 @@ class AtomicReplaceTest {
   private static final Set<PosixFilePermission> MODE = PosixFilePermissions.fromString("rw-rw-r--");
 
   /** The target is reached through a link that lives in another directory. */
-  private static final Path LINK = Path.of("/org/notes");
+  private static final Path LINK = Path.of("/org/notes").toAbsolutePath();
 
-  private static final Path DIRECTORY = Path.of("/data");
+  private static final Path DIRECTORY = Path.of("/data").toAbsolutePath();
   private static final Path TARGET = DIRECTORY.resolve("target");
   private static final Path NEIGHBOUR = DIRECTORY.resolve("neighbour");
 
@@ -277,10 +277,11 @@ class AtomicReplaceTest {
 
   @Test
   void replacesRealFileThroughLink(@TempDir Path temporary) throws Exception {
+    Systems.needPosix();
     Path directory = Files.createDirectory(temporary.toRealPath().resolve("data"));
     Path target = Files.writeString(directory.resolve("target"), OLD);
     Files.setPosixFilePermissions(target, MODE);
-    Path link = Files.createSymbolicLink(temporary.resolve("link"), Path.of("data/target"));
+    Path link = Systems.link(temporary.resolve("link"), Path.of("data/target"));
 
     assertEquals(new Replaced(), replace(new RealFileOps(), link));
 
@@ -313,6 +314,7 @@ class AtomicReplaceTest {
 
   @Test
   void readOnlyRealDirectoryIsTypedFailure(@TempDir Path temporary) throws IOException {
+    Systems.needPosix();
     Path directory = Files.createDirectory(temporary.resolve("data"));
     Path target = Files.writeString(directory.resolve("target"), OLD);
     Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("r-x------"));
@@ -346,7 +348,7 @@ class AtomicReplaceTest {
             ".orgami-0123456789abcdef0123456789abcdef.tmp~")) {
       assertFalse(TempFileName.matches(DIRECTORY.resolve(other)), other);
     }
-    assertFalse(TempFileName.matches(Path.of("/")));
+    assertFalse(TempFileName.matches(Path.of("/").toAbsolutePath()));
   }
 
   private static ReplaceOutcome replace(FileOps ops, Path target) {

@@ -18,12 +18,12 @@ import orgami.store.FaultyFileOps.Action;
 import orgami.store.FaultyFileOps.Kind;
 
 class ExternalWritersTest {
-  private static final Path DIRECTORY = Path.of("/org");
+  private static final Path DIRECTORY = Path.of("/org").toAbsolutePath();
   private static final Path FILE = DIRECTORY.resolve("notes.org");
   private static final Path LOCK = DIRECTORY.resolve(".#notes.org");
   private static final Path AUTO_SAVE = DIRECTORY.resolve("#notes.org#");
-  private static final Path LINK = Path.of("/links/alias.org");
-  private static final Path LINK_AUTO_SAVE = Path.of("/links/#alias.org#");
+  private static final Path LINK = Path.of("/links/alias.org").toAbsolutePath();
+  private static final Path LINK_AUTO_SAVE = Path.of("/links/#alias.org#").toAbsolutePath();
 
   private static final Instant WRITTEN = Instant.parse("2026-01-02T03:04:05Z");
   private static final Instant LATER = WRITTEN.plusSeconds(60);

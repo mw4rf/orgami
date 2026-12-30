@@ -39,7 +39,7 @@ import orgami.store.ReadOnlyReason.OutsideRoots;
 // On another thread, because a pass that never ends would leave join() waiting for ever.
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class WorkspaceTest {
-  private static final Path ROOT = Path.of("/org");
+  private static final Path ROOT = Path.of("/org").toAbsolutePath();
   private static final Executor DIRECT = Runnable::run;
 
   private Instant now = Instant.parse("2026-01-02T03:04:05Z");
@@ -165,22 +165,23 @@ class WorkspaceTest {
   @Test
   void linksAreFollowedWithoutLoopOrDuplicate() {
     put("sub/a.org", "a");
-    ops.putDirectory(Path.of("/elsewhere/deep"));
-    ops.putFile(Path.of("/elsewhere/deep/b.org"), new byte[0]);
-    ops.putFile(Path.of("/elsewhere/c.org"), new byte[0]);
-    ops.putLink(Path.of("/elsewhere/deep/up"), Path.of("/elsewhere"));
+    ops.putDirectory(Path.of("/elsewhere/deep").toAbsolutePath());
+    ops.putFile(Path.of("/elsewhere/deep/b.org").toAbsolutePath(), new byte[0]);
+    ops.putFile(Path.of("/elsewhere/c.org").toAbsolutePath(), new byte[0]);
+    ops.putLink(
+        Path.of("/elsewhere/deep/up").toAbsolutePath(), Path.of("/elsewhere").toAbsolutePath());
     // The links come before the real names in path order.
     ops.putLink(ROOT.resolve("alias"), Path.of("sub"));
     ops.putLink(ROOT.resolve("alias.org"), Path.of("sub/a.org"));
     ops.putLink(ROOT.resolve("sub/up"), ROOT);
     ops.putLink(ROOT.resolve("self"), Path.of("self"));
-    ops.putLink(ROOT.resolve("ext"), Path.of("/elsewhere/deep"));
+    ops.putLink(ROOT.resolve("ext"), Path.of("/elsewhere/deep").toAbsolutePath());
 
     WorkspaceSnapshot snapshot = workspace().refresh().join();
 
     assertEquals(List.of("/org/ext/b.org", "/org/ext/up/c.org", "/org/sub/a.org"), names(snapshot));
     assertEquals(
-        List.of(new OutsideRoots(Path.of("/elsewhere/deep/b.org"))),
+        List.of(new OutsideRoots(Path.of("/elsewhere/deep/b.org").toAbsolutePath())),
         snapshot.file(ROOT.resolve("ext/b.org")).orElseThrow().readOnlyReasons());
     assertEquals(
         List.of(ROOT.resolve("self")),
@@ -190,8 +191,8 @@ class WorkspaceTest {
   @Test
   void linkToParentOfRootIsNotFollowed() {
     put("a.org", "");
-    ops.putFile(Path.of("/private.org"), new byte[0]);
-    ops.putLink(ROOT.resolve("up"), Path.of("/"));
+    ops.putFile(Path.of("/private.org").toAbsolutePath(), new byte[0]);
+    ops.putLink(ROOT.resolve("up"), Path.of("/").toAbsolutePath());
 
     WorkspaceSnapshot snapshot = workspace().refresh().join();
 
@@ -202,12 +203,15 @@ class WorkspaceTest {
   @Test
   void rootsMayOverlapAndMayBeMissing() {
     put("sub/a.org", "");
-    ops.putDirectory(Path.of("/other"));
-    ops.putFile(Path.of("/other/b.org"), new byte[0]);
-    Path absent = Path.of("/absent");
+    ops.putDirectory(Path.of("/other").toAbsolutePath());
+    ops.putFile(Path.of("/other/b.org").toAbsolutePath(), new byte[0]);
+    Path absent = Path.of("/absent").toAbsolutePath();
 
     WorkspaceSnapshot snapshot =
-        workspace(ops, sample(ROOT.resolve("sub"), absent, ROOT, Path.of("/other")), DIRECT)
+        workspace(
+                ops,
+                sample(ROOT.resolve("sub"), absent, ROOT, Path.of("/other").toAbsolutePath()),
+                DIRECT)
             .refresh()
             .join();
 
@@ -619,8 +623,8 @@ class WorkspaceTest {
     Files.writeString(directory.resolve("a.org"), "* A\n");
     Files.writeString(directory.resolve("sub/b.org"), "* B\n");
     Files.writeString(directory.resolve("sub/.git/c.org"), "* C\n");
-    Files.createSymbolicLink(directory.resolve("sub/up"), directory);
-    Files.createSymbolicLink(directory.resolve("sub/.#b.org"), Path.of("user@host.1:2"));
+    Systems.link(directory.resolve("sub/up"), directory);
+    Systems.link(directory.resolve("sub/.#b.org"), Path.of("user@host.1:2"));
     try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
       Workspace workspace = Workspace.open(sample(directory), SyntaxResolver.DEFAULTS, executor);
       WorkspaceSnapshot snapshot = workspace.refresh().join();

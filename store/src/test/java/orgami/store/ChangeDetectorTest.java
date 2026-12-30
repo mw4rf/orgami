@@ -34,7 +34,7 @@ import orgami.store.FaultyFileOps.Kind;
 
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class ChangeDetectorTest {
-  private static final Path ROOT = Path.of("/org");
+  private static final Path ROOT = Path.of("/org").toAbsolutePath();
   private static final Path A = ROOT.resolve("a.org");
   private static final Path B = ROOT.resolve("b.org");
   private static final Duration MOMENT = Duration.ofMillis(1);

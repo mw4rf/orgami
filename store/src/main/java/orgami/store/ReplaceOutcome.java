@@ -13,6 +13,8 @@ sealed interface ReplaceOutcome {
     WRITE_TEMP,
     /** Moving the temp file over the target. */
     MOVE,
+    /** Moving it, while another program probably holds the target open. */
+    MOVE_IN_USE,
     /** Flushing the directory, after the move. */
     FORCE_DIRECTORY,
     /** Reading the target again, after the move. */

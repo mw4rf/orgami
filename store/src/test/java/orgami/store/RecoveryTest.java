@@ -35,8 +35,8 @@ import orgami.store.Recovery.Finding.Written;
 import orgami.store.WriteSequence.Result;
 
 class RecoveryTest {
-  private static final Path APPLICATION = Path.of("/app");
-  private static final Path ORG = Path.of("/org");
+  private static final Path APPLICATION = Path.of("/app").toAbsolutePath();
+  private static final Path ORG = Path.of("/org").toAbsolutePath();
   private static final Path FILE = ORG.resolve("notes.org");
   private static final Path NEIGHBOUR = ORG.resolve("neighbour.org");
   private static final String OLD = "* Old heading\nold body\n";
@@ -236,7 +236,8 @@ class RecoveryTest {
             ORG.resolve(".orgami-notes.tmp"),
             ORG.resolve("other.tmp"));
     theirs.forEach(path -> memory.putFile(path, bytes("theirs")));
-    Path elsewhere = Path.of("/elsewhere/.orgami-0123456789abcdef0123456789abcdef.tmp");
+    Path elsewhere =
+        Path.of("/elsewhere/.orgami-0123456789abcdef0123456789abcdef.tmp").toAbsolutePath();
     memory.putDirectory(elsewhere.getParent());
     memory.putFile(elsewhere, bytes("outside the workspace"));
 
@@ -471,7 +472,7 @@ class RecoveryTest {
   /** Every name, with the identity, time, permissions and content of what it designates. */
   private static Map<Path, String> snapshot(FileOps ops) throws FileOpsException {
     Map<Path, String> result = new TreeMap<>();
-    List<Path> directories = new ArrayList<>(List.of(Path.of("/")));
+    List<Path> directories = new ArrayList<>(List.of(Path.of("/").toAbsolutePath()));
     while (!directories.isEmpty()) {
       for (Path path : ops.list(directories.removeLast())) {
         FileStat stat = ops.stat(path);

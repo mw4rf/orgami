@@ -55,14 +55,14 @@ class ApplicationFileTest {
   @ValueSource(booleans = {false, true})
   void whateverHappensTheFileIsOldOrNewAndASecondAttemptLasts(boolean exists)
       throws FileOpsException {
-    Path path = Path.of("/home/new/deep/preferences.toml");
+    Path path = Path.of("/home/new/deep/preferences.toml").toAbsolutePath();
     byte[] old = bytes("a = 1\n");
     byte[] content = bytes("a = 2\n");
     CrashMatrix.Counts counts =
         CrashMatrix.check(
             () -> {
               MemoryFileOps drive = new MemoryFileOps(WriteSequence.CLOCK);
-              drive.putDirectory(exists ? path.getParent() : Path.of("/home"));
+              drive.putDirectory(exists ? path.getParent() : Path.of("/home").toAbsolutePath());
               if (exists) {
                 drive.putFile(path, old);
               }
