@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import javafx.application.Platform;
 import orgami.app.platform.GlobalShortcut;
 import orgami.app.platform.SystemPresence;
@@ -24,6 +25,9 @@ public final class FakePresence implements SystemPresence {
 
   /** The calls that fail, as if a function of the system was missing. */
   public final Set<Call> failing = new HashSet<>();
+
+  /** Told of each call before it is made: what is on disk then is what a death there leaves. */
+  public volatile Consumer<Call> before = _ -> {};
 
   private final List<Call> calls = new ArrayList<>();
   private Optional<List<Line>> menu = Optional.empty();
@@ -74,6 +78,7 @@ public final class FakePresence implements SystemPresence {
       }
       calls.add(call);
     }
+    before.accept(call);
     if (failing.contains(call)) {
       // What a missing symbol of a library leaves behind, which is no exception.
       throw new NoClassDefFoundError("made by the test");

@@ -60,6 +60,13 @@ Three more:
   tried on many systems. orgami does not know whether another application uses the same shortcut, and
   looks for its key once: after a change of keyboard layout, start orgami again.
 
+  Both call macOS directly, and a fault there can end orgami at once. orgami notes in its own folder
+  that it is about to try one of them, and takes the note back when it worked. If the note is still there
+  at the next start, that one stays off, and a message says so with a button **Try Again**. Your
+  preference is not changed, and a new version of orgami tries again by itself. After a forced stop in
+  the first seconds the message may come without a fault. In a dry run, which writes nothing, both are
+  off.
+
 ## Not in this version yet
 
 - **Notifications of the system.** Reminders are shown in the window of orgami only.

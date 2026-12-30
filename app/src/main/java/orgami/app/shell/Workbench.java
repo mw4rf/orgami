@@ -48,6 +48,7 @@ import orgami.app.note.Passage;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
+import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.Session;
@@ -936,8 +937,8 @@ public final class Workbench {
   }
 
   /** Puts the application in the menu bar and in the keys of the system, as the preferences say. */
-  public void setPresence(SystemPresence presence) {
-    new PresenceActions(window, session, background, messages, presence, this::goToLine);
+  public void setPresence(SystemPresence presence, NativeTrials trials) {
+    new PresenceActions(window, session, background, messages, presence, trials, this::goToLine);
   }
 
   /** Sets what opens the links that lead to the web or to a mail address. */

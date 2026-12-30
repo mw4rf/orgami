@@ -5,11 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -27,6 +33,7 @@ import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
+import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemPresence.Line;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
@@ -60,7 +67,9 @@ class PresenceActionsTest {
   @TempDir private Path directory;
   private TestWorkspace files;
   private final Messages messages = Messages.load(Language.ENGLISH);
-  private final FakePresence presence = new FakePresence();
+  private FakePresence presence = new FakePresence();
+  private String version = "1.0.0";
+  private NativeTrials trials;
   private Session session;
   private MainWindow window;
   private Workbench workbench;
@@ -76,6 +85,7 @@ class PresenceActionsTest {
 
   @AfterEach
   void close() {
+    trials.close();
     files.close();
   }
 
@@ -88,6 +98,7 @@ class PresenceActionsTest {
   private void open(String ui) {
     preferences(ui);
     session = files.session(Optional.empty());
+    trials = new NativeTrials(files.data(), version);
     HeadlessFx.run(() -> {
       window =
           new MainWindow(
@@ -99,7 +110,7 @@ class PresenceActionsTest {
               WindowState.DEFAULT);
       workbench =
           new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
-      workbench.setPresence(presence);
+      workbench.setPresence(presence, trials);
     });
     HeadlessFx.show(window.stage(), 1000, 700);
     scene = HeadlessFx.call(() -> window.stage().getScene());
@@ -114,6 +125,47 @@ class PresenceActionsTest {
     preferences(ui);
     session.refresh();
     TestWorkspace.await(session, state -> !state.preferences().equals(before));
+  }
+
+  /** The next start: the window and the process of the last one are gone. */
+  private void openAgain(String ui) {
+    HeadlessFx.run(() -> window.stage().close());
+    trials.close();
+    presence = new FakePresence();
+    open(ui);
+  }
+
+  private Path record(String part) {
+    return files.data().resolve("trial-" + part + ".toml");
+  }
+
+  /** Whether the next start of this version finds that a part has not survived. */
+  private boolean isOnTrial(String part) {
+    return Files.exists(record(part)) && files.read(record(part)).contains("version = \"1.0.0\"");
+  }
+
+  /**
+   * Opens the window until a call, and leaves on disk what was there then, as a process does that
+   * the call ends.
+   */
+  private void dieIn(Call call, String part, String ui) {
+    AtomicReference<String> left = new AtomicReference<>();
+    presence.before =
+        now -> {
+          if (now == call) {
+            left.compareAndSet(null, files.read(record(part)));
+          }
+        };
+    open(ui);
+    HeadlessFx.waitUntil("call", () -> left.get() != null);
+    HeadlessFx.run(() -> window.stage().close());
+    trials.close();
+    files.write(record(part), left.get().getBytes(StandardCharsets.UTF_8));
+    presence = new FakePresence();
+  }
+
+  private void tryAgain() {
+    HeadlessFx.run(() -> window.banners().banners().getFirst().actions().getFirst().run().run());
   }
 
   private void waitUntil(String what, BooleanSupplier condition) {
@@ -290,6 +342,122 @@ class PresenceActionsTest {
     assertEquals(
         List.of("The shortcut for a new entry cannot be used in every application"), banners());
     assertEquals(0, presence.count(Call.SET_SHORTCUT));
+  }
+
+  // --- What ends the process -------------------------------------------------
+
+  @ParameterizedTest
+  @EnumSource(names = {"PREPARE", "SHOW_MENU"})
+  void aMenuThatEndedTheApplicationIsNotInstalledUntilTheUserAsks(Call call) {
+    dieIn(call, "menu-bar-item", "");
+
+    open("");
+    waitUntil("notice", () -> !window.banners().banners().isEmpty());
+    assertEquals(List.of("The menu-bar item ended orgami last time, and stays off"), banners());
+    files.edit(file, "Paint", "Repair");
+    files.refresh(session, file);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(0, presence.count(Call.PREPARE) + presence.count(Call.SHOW_MENU));
+    assertFalse(files.read(files.preferencesFile()).contains("menu_bar_item"));
+
+    // Nor at the start after that, nor by the preference turned off and on.
+    openAgain("");
+    waitUntil("notice", () -> !window.banners().banners().isEmpty());
+    change("menu_bar_item = false");
+    change("menu_bar_item = true");
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(0, presence.count(Call.PREPARE) + presence.count(Call.SHOW_MENU));
+
+    waitUntil("notice", () -> !window.banners().banners().isEmpty());
+    tryAgain();
+    awaitMenu("Repair the fence");
+    HeadlessFx.waitUntil("survived", () -> !isOnTrial("menu-bar-item"));
+  }
+
+  @Test
+  void aShortcutThatEndedTheApplicationLeavesTheMenuAlone() {
+    String ui = "global_capture_shortcut = \"Ctrl-Alt-N\"";
+    dieIn(Call.SET_SHORTCUT, "capture-shortcut", ui);
+
+    open(ui);
+    awaitMenu("Paint the fence");
+    waitUntil("notice", () -> !window.banners().banners().isEmpty());
+    assertEquals(
+        List.of("The shortcut for a new entry ended orgami last time, and stays off"), banners());
+    assertEquals(0, presence.count(Call.SET_SHORTCUT));
+
+    tryAgain();
+    waitUntil("shortcut", () -> presence.shortcut().isPresent());
+    HeadlessFx.waitUntil("survived", () -> !isOnTrial("capture-shortcut"));
+  }
+
+  @Test
+  void anotherVersionTriesAgain() {
+    dieIn(Call.SHOW_MENU, "menu-bar-item", "");
+    version = "1.0.1";
+    open("");
+    awaitMenu("Paint the fence");
+    assertEquals(List.of(), banners());
+  }
+
+  @Test
+  void theRecordStaysUntilTheMenuWasMadeAgain() {
+    List<Boolean> onTrial = new CopyOnWriteArrayList<>();
+    presence.before = _ -> onTrial.add(isOnTrial("menu-bar-item"));
+    open("");
+    HeadlessFx.waitUntil("survived", () -> presence.count(Call.SHOW_MENU) > 1);
+    HeadlessFx.waitUntil("end", () -> !isOnTrial("menu-bar-item"));
+    assertFalse(onTrial.contains(false));
+
+    openAgain("");
+    awaitMenu("Paint the fence");
+    assertEquals(List.of(), banners());
+  }
+
+  /** A window that is closed at once has not killed anything. */
+  @Test
+  void anEndInOrderIsNoDeath() {
+    open("");
+    awaitMenu("Paint the fence");
+    openAgain("");
+    awaitMenu("Paint the fence");
+    assertEquals(List.of(), banners());
+  }
+
+  @Test
+  void aPartWithoutARecordIsNotCalled() throws IOException {
+    Files.createDirectories(record("menu-bar-item"));
+    open("");
+    // It cannot be read: it may be the record of a death.
+    waitUntil("notice", () -> !window.banners().banners().isEmpty());
+    assertEquals(List.of("The menu-bar item ended orgami last time, and stays off"), banners());
+
+    tryAgain();
+    waitUntil(
+        "failure",
+        () ->
+            window.banners().banners().stream()
+                .anyMatch(
+                    banner -> banner.title().equals("The menu-bar item could not be installed")));
+    assertEquals(0, presence.count(Call.PREPARE) + presence.count(Call.SHOW_MENU));
+  }
+
+  @Test
+  void aDryRunWritesNothingAndInstallsNothing() {
+    String dry = "\n[safety]\ndry_run = true";
+    open("global_capture_shortcut = \"F6\"" + dry);
+    waitUntil("notice", () -> window.banners().banners().size() == 2);
+    assertEquals(
+        Set.of(
+            "The menu-bar item is off during a dry run",
+            "The shortcut for a new entry is off during a dry run"),
+        Set.copyOf(banners()));
+    assertEquals(0, presence.count(Call.PREPARE));
+    assertFalse(Files.exists(record("menu-bar-item")) || Files.exists(record("capture-shortcut")));
+
+    change("global_capture_shortcut = \"F6\"");
+    awaitMenu("Paint the fence");
+    waitUntil("shortcut", () -> presence.shortcut().isPresent());
   }
 
   // --- What goes wrong -------------------------------------------------------

@@ -19,9 +19,11 @@ import orgami.app.platform.DataDirectory;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
+import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.SystemVersions;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -92,7 +94,7 @@ public final class Main {
   }
 
   /** What a window with a session starts from. */
-  private record Opening(Session session, StateFile stateFile, WindowState window) {}
+  private record Opening(Session session, StateFile stateFile, WindowState window, Path trials) {}
 
   /**
    * Makes the session of the application. {@code -Dorgami.data} replaces its directory, {@code
@@ -129,7 +131,15 @@ public final class Main {
                   // The last one to have something to say.
                   log.close();
                 }));
-    return new Opening(session, stateFile, stateFile.read());
+    return new Opening(session, stateFile, stateFile.read(), environment.dataDirectory());
+  }
+
+  /** Returns the trials of native code, which end with the process if it ends in order. */
+  private static NativeTrials trials(Path directory) {
+    NativeTrials trials = new NativeTrials(directory, SystemVersions.current().application());
+    Runtime.getRuntime()
+        .addShutdownHook(Thread.ofPlatform().name("orgami-trials-end").unstarted(trials::close));
+    return trials;
   }
 
   /** Waits for the changes that the user has asked for just before the end. */
@@ -206,7 +216,8 @@ public final class Main {
         made.setLinkOpener(LinkOpener.SYSTEM);
         // The checks and the training put nothing on the screen.
         if (!options.smoke() && options.training().isEmpty()) {
-          SystemPresence.current().ifPresent(made::setPresence);
+          SystemPresence.current()
+              .ifPresent(presence -> made.setPresence(presence, trials(opening.get().trials())));
         }
       });
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
