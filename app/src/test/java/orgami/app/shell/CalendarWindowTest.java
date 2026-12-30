@@ -95,6 +95,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
 import orgami.app.views.CaptureSheet;
+import orgami.app.views.DayNotePane;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
@@ -1966,7 +1967,24 @@ class CalendarWindowTest {
                 .collect(Collectors.joining(" | ")));
   }
 
-  /** The heights that the parts of the line want, which make that of the line. */
+  /** Its least height was that of a text that it does not have, and not in whole pixels. */
+  @ParameterizedTest
+  @ValueSource(doubles = {11, 13, 14, 14.5, 15.5, 16})
+  void theLineOfTheNoteIsAsHighAsItsButtons(double size) {
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    run(CommandId.SHOW_WEEK);
+    awaitNote("Note of Thursday 29 February 2024 | None yet | Create");
+    on(() -> workbench.calendarNote().setStyle("-fx-font-size: " + size + "px"));
+    HeadlessFx.awaitLayout(scene);
+    DayNotePane note = workbench.calendarNote();
+    double buttons = fx(() -> Math.max(note.add().prefHeight(-1), note.open().prefHeight(-1)));
+    assertEquals(
+        buttons + fx(() -> note.getInsets().getTop() + note.getInsets().getBottom()),
+        fx(note::getHeight),
+        this::noteHeights);
+  }
+
+  /** The heights that the parts of the line want, at least and at best: they make its own. */
   private String noteHeights() {
     return fx(() ->
         all(workbench.calendarNote())
@@ -1975,6 +1993,8 @@ class CalendarWindowTest {
             .map(node ->
                 String.join(".", node.getStyleClass())
                     + " "
+                    + node.minHeight(-1)
+                    + "/"
                     + node.prefHeight(-1)
                     + (node instanceof Labeled label ? " of " + label.getFont().getSize() : ""))
             .collect(Collectors.joining(", ")));

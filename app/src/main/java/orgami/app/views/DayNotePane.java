@@ -137,6 +137,8 @@ public final class DayNotePane extends HBox {
     if (inOneLine) {
       this.add.setGraphic(Icon.ADD.node());
       this.add.getStyleClass().add("icon-button");
+      // Else it is that of a text, which it has not, and would make the line higher than it is.
+      this.add.setMinHeight(USE_PREF_SIZE);
     } else {
       this.add.setText(messages.text("notes.day.add"));
     }
