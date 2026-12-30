@@ -650,6 +650,16 @@ class FileCommandsTest {
     assertRefused(Plain.NOT_IN_WORKSPACE, moveFolder(SUB, APPLICATION.resolve("x")));
   }
 
+  /** It is refused before anything is said of it, also that there is nothing to do. */
+  @Test
+  void aPathThatIsNotWrittenOutIsNoPlace() throws FileOpsException {
+    for (Path path : List.of(Path.of("notes.org"), SUB.resolve("..").resolve("notes.org"))) {
+      assertRefused(Plain.NOT_IN_WORKSPACE, move(path, OLD, path));
+      assertRefused(Plain.NOT_IN_WORKSPACE, move(path, OLD, RENAMED));
+      assertRefused(Plain.NOT_IN_WORKSPACE, move(OTHER, OTHER_OLD, path));
+    }
+  }
+
   /** Nothing gets into the trash but by the command for it, whatever way leads there. */
   @Test
   void aPlaceInTheTrashIsNoneOfTheWorkspace() throws FileOpsException {
@@ -678,6 +688,8 @@ class FileCommandsTest {
     assertRefused(Plain.NOT_IN_WORKSPACE, move(place, OTHER_OLD, RENAMED));
     assertRefused(
         Plain.NOT_IN_WORKSPACE, new TrashFile(place, Fingerprint.of(bytes(OTHER_OLD)), false));
+    // Not even to where it was: that is for the command that restores it.
+    assertRefused(Plain.NOT_IN_WORKSPACE, move(place, OTHER_OLD, OTHER));
     assertEquals(1, trash().size());
   }
 
@@ -1134,6 +1146,45 @@ class FileCommandsTest {
     assertFalse(memory.list(ORG).contains(RENAMED));
   }
 
+  /** Written in the folder just before that look: once all is copied, if it is. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aChangeSeenAtTheLastLookStopsTheMoveOfAFolder(boolean volumes) throws FileOpsException {
+    Path place = ORG.resolve("drive");
+    memory.putDirectory(place);
+    if (volumes) {
+      memory.putVolume(place);
+    }
+    FileOperation operation = moveFolder(SUB, place.resolve("sub"));
+    boolean[] written = {false};
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              boolean last =
+                  volumes
+                      ? call.kind() == Kind.FORCE_DIRECTORY
+                          && place.equals(call.path().getParent())
+                          && TempFileName.matches(call.path())
+                      : call.kind() == Kind.FORCE
+                          && call.path().startsWith(APPLICATION.resolve("journal"));
+              if (!written[0] && last) {
+                memory.putFile(DEEP, bytes("* Foreign\n"));
+                written[0] = true;
+              }
+              return Action.PASS;
+            });
+    await(desk.coordinator.shutDown());
+    desk = new Desk(ops, 2);
+
+    NothingDone stopped = assertInstanceOf(NothingDone.class, submit(operation));
+
+    assertTrue(written[0]);
+    assertInstanceOf(WriteResult.ChangedOnDisk.class, stopped.why());
+    assertEquals("* Foreign\n", text(memory, DEEP));
+    assertEquals(List.of(), memory.list(place));
+  }
+
   @Test
   void aDamagedCopyNeverTakesTheName() throws FileOpsException {
     MemoryFileOps drive = Desk.drive();
@@ -1161,6 +1212,94 @@ class FileCommandsTest {
                 (call.kind() == Kind.RENAME || call.kind() == Kind.LINK)
                     && TempFileName.matches(call.path())),
         "the copy got the name");
+  }
+
+  @Test
+  void aDamagedCopyOfAFolderNeverTakesItsPlace() throws FileOpsException {
+    Path place = ORG.resolve("drive");
+    memory.putVolume(place);
+    fillSub();
+    FileOperation operation = moveFolder(SUB, place.resolve("sub"));
+    Map<Path, String> before = snapshot();
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              if (call.kind() == Kind.FORCE && call.path().startsWith(place)) {
+                memory.putFile(call.path(), bytes("dam"));
+              }
+              return Action.PASS;
+            });
+    await(desk.coordinator.shutDown());
+    desk = new Desk(ops, 2);
+
+    assertInstanceOf(NothingDone.class, submit(operation));
+
+    assertEquals(before, snapshot());
+  }
+
+  /** The drive loses what it had just confirmed: the original is all there is. */
+  @Test
+  void theOriginalStaysWhenItsCopyIsDamagedUnderTheNewName() throws FileOpsException {
+    Path to = SUB.resolve("notes.org");
+    MemoryFileOps drive = Desk.drive();
+    drive.putVolume(SUB);
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            drive,
+            call -> {
+              if (flushesTheNewName(drive, call, to)) {
+                drive.putFile(to, bytes("* Dam"));
+              }
+              return Action.PASS;
+            });
+
+    assertInstanceOf(
+        FileResult.NotConfirmed.class,
+        await(new Desk(ops, 1).coordinator.submit(FileCommand.of(move(FILE, OLD, to)))));
+
+    assertEquals(OLD, text(drive, FILE));
+  }
+
+  /** Another program removes the original, and the new name cannot be flushed. */
+  @Test
+  void aCopyWhoseOriginalIsGoneIsNotTakenBack() throws FileOpsException {
+    Path to = SUB.resolve("notes.org");
+    MemoryFileOps drive = Desk.drive();
+    drive.putVolume(SUB);
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            drive,
+            call -> {
+              if (!flushesTheNewName(drive, call, to)) {
+                return Action.PASS;
+              }
+              try {
+                if (drive.list(ORG).contains(FILE)) {
+                  drive.delete(FILE);
+                }
+              } catch (FileOpsException e) {
+                throw new AssertionError(e);
+              }
+              return Action.FAIL_WITHOUT_EFFECT;
+            });
+
+    assertInstanceOf(
+        FileResult.NotConfirmed.class,
+        await(new Desk(ops, 1).coordinator.submit(FileCommand.of(move(FILE, OLD, to)))));
+
+    assertEquals(OLD, text(drive, to));
+  }
+
+  private static boolean flushesTheNewName(
+      MemoryFileOps drive, FaultyFileOps.Call call, Path name) {
+    try {
+      return call.kind() == Kind.FORCE_DIRECTORY
+          && call.path().equals(name.getParent())
+          && drive.list(name.getParent()).contains(name);
+    } catch (FileOpsException e) {
+      throw new AssertionError(e);
+    }
   }
 
   /** A name that is taken after the last look at it is refused by the drive itself. */
