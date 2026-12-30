@@ -99,8 +99,7 @@ class FolderSessionTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"a/b/other", "a/b", "a", "a/b/notes/deeper", "log/deeper", "A/b/notes", "2026"})
+  @ValueSource(strings = {"a/b/other", "a/b", "a", "a/b/notes/deeper", "log/deeper", "2026"})
   void aFolderThatIsNotNamedIsRefused(String name) {
     Session session =
         open("[notes]\nroots = [\"a/b/notes\"]\n[notes.daily]\ndirectory = \"log\"\n");
@@ -108,6 +107,20 @@ class FolderSessionTest {
     for (String none : List.of("a", "log", "2026")) {
       assertFalse(Files.exists(files.root().resolve(none)));
     }
+  }
+
+  /**
+   * Where the paths of the system ignore the case, as on Windows, it is the folder that is named.
+   */
+  @Test
+  void aNameInOtherLettersIsTheFolderOnlyWhereTheSystemSaysSo() {
+    Path named = files.root().resolve("a/b/notes");
+    Path asked = files.root().resolve("A/b/notes");
+    boolean same = asked.equals(named);
+    assertEquals(
+        same ? new FolderOutcome.Present(asked) : new FolderOutcome.NotNamed(),
+        create(open("[notes]\nroots = [\"a/b/notes\"]\n"), asked));
+    assertEquals(same, Files.exists(named));
   }
 
   @ParameterizedTest
@@ -161,6 +174,8 @@ class FolderSessionTest {
   void noFolderIsMadeAmongTheFilesOfOrgami(String name) throws IOException {
     Path root = files.root().getParent();
     Path data = files.preferencesFile().getParent();
+    // Windows makes a link to a folder only if the folder is there.
+    Files.createDirectories(data);
     Systems.link(root.resolve("link"), data);
     files.preferences(
         "[workspace]\nroots = ["
