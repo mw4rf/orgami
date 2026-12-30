@@ -20,14 +20,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
+import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListCell;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -49,8 +52,12 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.model.ListItem;
+import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
+import orgami.app.model.ListItem.GroupTitle;
+import orgami.app.model.SidebarItem;
+import orgami.app.model.SidebarModel.Row;
 import orgami.app.platform.SystemCalendar.State;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.Session;
@@ -140,7 +147,14 @@ class SystemEventsTest {
   // --- Support ---------------------------------------------------------------
 
   private static <T> T fx(Callable<T> question) {
-    return HeadlessFx.call(question);
+    if (!Platform.isFxApplicationThread()) {
+      return HeadlessFx.call(question);
+    }
+    try {
+      return question.call();
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
   }
 
   private void preferences(String settings) {
@@ -478,6 +492,161 @@ class SystemEventsTest {
     assertEquals("Walk", fx(() -> list().selectedRows().getFirst().plainTitle()));
     HeadlessFx.typeShortcut(KeyCode.A);
     assertEquals(2, fx(() -> list().selectedRows().size()));
+  }
+
+  private void choose(String view) {
+    HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    HeadlessFx.click(
+        fx(() ->
+            scene.getRoot().lookupAll(".sidebar-row").stream()
+                .filter(node ->
+                    node instanceof ListCell<?> cell
+                        && cell.getItem() instanceof Row row
+                        && row.key().equals(new SidebarItem.View(view)))
+                .findFirst()
+                .orElseThrow()));
+    HeadlessFx.waitUntil(view, () -> list().statusProperty().get() == AgendaListView.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The lines of the list in short: titles with their counts, events with a mark, entries. */
+  private List<String> lines() {
+    return fx(() ->
+        list().listProperty().get().items().stream()
+            .map(item ->
+                switch (item) {
+                  case GroupTitle title -> title.name() + ": " + title.count();
+                  case EventRow row -> "~ " + row.time() + " " + row.title();
+                  case EntryRow row -> row.plainTitle();
+                  case BlockTitle title -> "[" + title.title() + "]";
+                  case ListItem.Notice notice -> notice.text();
+                  default -> item.toString();
+                })
+            .toList());
+  }
+
+  private void awaitLines(String... wanted) {
+    try {
+      HeadlessFx.waitUntil("lines", PATIENCE, () -> lines().equals(List.of(wanted)));
+    } catch (AssertionError e) {
+      assertEquals(List.of(wanted), lines());
+    }
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The entries are there at once; the events come under their days, two of which had nothing. */
+  @Test
+  void upcomingHasThemUnderTheirDays() {
+    calendar.gate = new CountDownLatch(1);
+    calendar.with(
+        DENTIST,
+        HOLIDAY,
+        NIGHT,
+        SystemEvent.allDay(
+            "Zqx leave",
+            TODAY.minusDays(3),
+            TODAY.minusDays(1),
+            "Zqx home",
+            Optional.empty(),
+            Optional.empty()),
+        SystemEvent.allDay(
+            "Zqx last",
+            TODAY.plusDays(13),
+            TODAY.plusDays(40),
+            "Zqx home",
+            Optional.empty(),
+            Optional.empty()));
+    open(ON);
+    choose("Upcoming");
+    awaitLines("Today, Thursday 29 February 2024: 2 entries", "Walk", "Fair");
+    HeadlessFx.run(() -> list().select(row -> row.plainTitle().equals("Walk")));
+    calendar.gate.countDown();
+    awaitLines(
+        "Today, Thursday 29 February 2024: 2 entries, 3 system events",
+        "~ All day Zqx holiday",
+        "~ 10:30–11:30 Zqx dentist",
+        "~ 22:00 Zqx train",
+        "Walk",
+        "Fair",
+        "Tomorrow, Friday 1 March 2024: 2 system events",
+        "~ All day Zqx holiday",
+        "~ Goes on Zqx train",
+        "Wednesday 13 March 2024: 1 system event",
+        "~ All day Zqx last");
+    assertEquals("Walk", fx(() -> list().selectedRows().getFirst().plainTitle()));
+    Snapshots.save("events-upcoming", scene);
+    AccessibilityAudit audit = new AccessibilityAudit();
+    audit("events-upcoming", audit);
+    AccessibilityBaseline.check("events-upcoming", audit);
+
+    HeadlessFx.run(list()::requestFocus);
+    HeadlessFx.typeShortcut(KeyCode.A);
+    assertEquals(2, fx(() -> list().selectedRows().size()));
+    HeadlessFx.click(event("dentist"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(popover().isPresent());
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    calendar.with(HOLIDAY);
+    calendar.change();
+    awaitLines(
+        "Today, Thursday 29 February 2024: 2 entries, 1 system event",
+        "~ All day Zqx holiday",
+        "Walk",
+        "Fair",
+        "Tomorrow, Friday 1 March 2024: 1 system event",
+        "~ All day Zqx holiday");
+    run(CommandId.TOGGLE_SYSTEM_EVENTS);
+    awaitLines("Today, Thursday 29 February 2024: 2 entries", "Walk", "Fair");
+    run(CommandId.TOGGLE_SYSTEM_EVENTS);
+    awaitEvents(2);
+    change("");
+    awaitLines("Today, Thursday 29 February 2024: 2 entries", "Walk", "Fair");
+  }
+
+  /** Without days in the list there is no title to put them under: they say their date. */
+  @Test
+  void theBlocksOfAViewHaveThoseOfTheirDays() {
+    open(
+        ON
+            + """
+            [[view]]
+            name = "Mixed"
+            [[view.block]]
+            title = "Tasks"
+            query = "todo:TODO"
+            group_by = "day"
+            [[view.block]]
+            title = "Two days"
+            agenda = 2
+            group_by = "category"
+            [[view.block]]
+            title = "Nothing"
+            agenda = 2
+            query = "todo:DONE"
+            group_by = "day"
+            """);
+    choose("Mixed");
+    awaitLines(
+        "[Tasks]",
+        "Today, Thursday 29 February 2024: 1 entry",
+        "Walk",
+        "[Two days]",
+        "~ 29 Feb – 1 Mar Zqx holiday",
+        "~ 29 Feb 10:30–11:30 Zqx dentist",
+        "~ 29 Feb – 1 Mar Zqx train",
+        "a: 2 entries",
+        "Walk",
+        "Fair",
+        "[Nothing]",
+        "No entry",
+        "Today, Thursday 29 February 2024: 3 system events",
+        "~ All day Zqx holiday",
+        "~ 10:30–11:30 Zqx dentist",
+        "~ 22:00 Zqx train",
+        "Tomorrow, Friday 1 March 2024: 2 system events",
+        "~ All day Zqx holiday",
+        "~ Goes on Zqx train");
   }
 
   /** The next day has the end of the night and the second day of the holiday. */

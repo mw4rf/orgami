@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
 import orgami.app.work.Background;
@@ -21,6 +22,9 @@ public final class FakeSystemCalendar implements SystemCalendar {
 
   /** Whether reading fails, with a message that has a text it should not have. */
   public volatile boolean broken;
+
+  /** What reading waits for, as with a system that takes its time. */
+  public volatile CountDownLatch gate = new CountDownLatch(0);
 
   /** Names of the methods called, in order; {@code ask} when the user would have been asked. */
   public final List<String> calls = new CopyOnWriteArrayList<>();
@@ -54,6 +58,11 @@ public final class FakeSystemCalendar implements SystemCalendar {
   public List<SystemEvent> events(LocalDate first, LocalDate last) throws IOException {
     Background.requireBackground();
     calls.add("events");
+    try {
+      gate.await();
+    } catch (InterruptedException e) {
+      throw new IOException(e);
+    }
     if (broken) {
       throw new IOException("cannot read " + events.getFirst().title());
     }

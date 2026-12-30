@@ -1,5 +1,6 @@
 package orgami.engine.view;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
@@ -101,7 +102,8 @@ public final class ViewEvaluator {
     List<Row> rows =
         block
             .agenda()
-            .map(span -> agendaRows(days(span, today), files, today, listed, columns))
+            .map(span ->
+                agendaRows(days(span, today, agenda.weekStart()), files, today, listed, columns))
             .orElseGet(() -> entryRows(files, listed, columns));
     for (String criterion : block.sort().reversed()) {
       Optional<SortOrder> order = SortOrder.parse(criterion, properties);
@@ -173,11 +175,12 @@ public final class ViewEvaluator {
         .toList();
   }
 
-  private Days days(AgendaPreferences.Span span, LocalDate today) {
+  /** Returns the days that a block with {@code agenda} is about. */
+  public static Days days(AgendaPreferences.Span span, LocalDate today, DayOfWeek weekStart) {
     return switch (span) {
       case AgendaPreferences.Days(int count) -> new Days(today, today.plusDays(count - 1L));
       case AgendaPreferences.NamedSpan named -> {
-        LocalDate week = today.with(TemporalAdjusters.previousOrSame(agenda.weekStart()));
+        LocalDate week = today.with(TemporalAdjusters.previousOrSame(weekStart));
         yield switch (named) {
           case DAY -> new Days(today, today);
           case WEEK -> new Days(week, week.plusDays(6));

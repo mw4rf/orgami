@@ -4,33 +4,83 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.IntStream;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EventRow;
+import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.platform.SystemEvent;
 import orgami.app.theme.Tint;
-import orgami.engine.preferences.AgendaPreferences.Days;
-import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
+import orgami.engine.query.Days;
+import orgami.engine.view.ViewEvaluator;
 
 /**
- * Puts the events of a day at the top of the blocks of a list that are the agenda of that day.
- * There they are lines to be read: the entries under them stay the only rows.
+ * Puts the events of the calendar of the system in the blocks of a list that are the agenda of some
+ * days. Grouped by day, a block has them under the title of each day that they touch, and a day
+ * with events only gets a title; else they are at the top, once each. There they are lines to be
+ * read: the entries stay the only rows. Immutable.
  */
 public final class EventRows {
-  private EventRows() {}
+  /** Before the title of the first block. */
+  private static final int NONE = -1;
 
-  /** Whether a view has the agenda of one day. */
-  public static boolean concerns(ViewPreferences view) {
-    return view.blocks().stream().anyMatch(EventRows::concerns);
+  /** What takes whole days first, as above the hours of the calendar. */
+  private static final Comparator<SystemEvent> ORDER =
+      Comparator.comparing((SystemEvent event) -> !event.allDay())
+          .thenComparing(SystemEvent::start)
+          .thenComparing(SystemEvent::end)
+          .thenComparing(SystemEvent::title);
+
+  private final ViewPreferences view;
+  private final AgendaPreferences agenda;
+  private final LocalDate day;
+  private final Messages messages;
+  private final EventWords events;
+  private final DateWords dates;
+
+  /**
+   * @param agenda says with which day a week begins
+   * @param day the one from which the blocks count their days
+   * @param today the day to which dates are relative
+   */
+  public EventRows(
+      ViewPreferences view,
+      AgendaPreferences agenda,
+      LocalDate day,
+      Messages messages,
+      LocalDate today) {
+    this.view = view;
+    this.agenda = agenda;
+    this.day = day;
+    this.messages = messages;
+    this.events = new EventWords(messages, today);
+    this.dates = new DateWords(messages, today);
   }
 
-  private static boolean concerns(ViewPreferences.Block block) {
-    return block
-        .agenda()
-        .filter(span -> span == NamedSpan.DAY || span instanceof Days(int days) && days == 1)
-        .isPresent();
+  /** Whether a view has the agenda of some days. */
+  public static boolean concerns(ViewPreferences view) {
+    return view.blocks().stream().anyMatch(block -> block.agenda().isPresent());
+  }
+
+  /** Returns days that have those of every block; nothing if no block is about days. */
+  public Optional<Days> days() {
+    return view.blocks().stream()
+        .flatMap(block -> days(block).stream())
+        .reduce((one, other) ->
+            new Days(
+                one.first().isBefore(other.first()) ? one.first() : other.first(),
+                one.last().isAfter(other.last()) ? one.last() : other.last()));
+  }
+
+  private Optional<Days> days(ViewPreferences.Block block) {
+    return block.agenda().map(span -> ViewEvaluator.days(span, day, agenda.weekStart()));
   }
 
   /**
@@ -38,66 +88,128 @@ public final class EventRows {
    *
    * @param list the lines of the view
    */
-  public static AgendaList in(
-      AgendaList list,
-      ViewPreferences view,
-      LocalDate day,
-      List<SystemEvent> events,
-      Messages messages,
-      LocalDate today) {
-    EventWords words = new EventWords(messages, today);
-    List<ListItem> rows =
-        events.stream()
-            .filter(event -> event.isOn(day))
-            // What takes the whole day first, as above the hours of the calendar.
-            .sorted(
-                Comparator.comparing((SystemEvent event) -> !event.allDay())
-                    .thenComparing(SystemEvent::start)
-                    .thenComparing(SystemEvent::end)
-                    .thenComparing(SystemEvent::title))
-            .<ListItem>map(event -> row(event, day, words, messages))
-            .toList();
-    List<Integer> blocks =
-        IntStream.range(0, view.blocks().size())
-            .filter(block -> concerns(view.blocks().get(block)))
-            .boxed()
-            .toList();
-    if (rows.isEmpty() || blocks.isEmpty()) {
+  public AgendaList in(AgendaList list, List<SystemEvent> known) {
+    if (known.isEmpty()) {
       return list;
     }
+    List<SystemEvent> sorted = known.stream().sorted(ORDER).toList();
     List<ListItem> items = new ArrayList<>();
-    if (list.items().stream().noneMatch(BlockTitle.class::isInstance)) {
-      // The only block has no title.
-      items.addAll(rows);
-      items.addAll(list.items());
-    } else {
-      for (ListItem item : list.items()) {
-        items.add(item);
-        if (item instanceof BlockTitle title && blocks.contains(title.block())) {
-          items.addAll(rows);
-        }
+    // The only block may have no title, and no line either.
+    int block = list.size() > 0 && list.items().getFirst() instanceof BlockTitle ? NONE : 0;
+    List<ListItem> lines = new ArrayList<>();
+    for (ListItem item : list.items()) {
+      if (item instanceof BlockTitle title) {
+        items.addAll(in(block, lines, sorted));
+        lines.clear();
+        items.add(title);
+        block = title.block();
+      } else {
+        lines.add(item);
       }
     }
+    items.addAll(in(block, lines, sorted));
     return new AgendaList(items);
   }
 
-  private static EventRow row(
-      SystemEvent event, LocalDate day, EventWords words, Messages messages) {
-    boolean oneDay = event.firstDay().equals(event.lastDay());
-    String time =
-        event.allDay()
-            ? messages.text("calendar.all-day")
-            : oneDay
-                ? words.time(event)
-                : event.firstDay().equals(day)
-                    ? words.start(event)
-                    : messages.text("calendar.event.goes-on");
+  /** Returns the lines of a block, without its title. */
+  private List<ListItem> in(int number, List<ListItem> lines, List<SystemEvent> sorted) {
+    if (number == NONE || days(view.blocks().get(number)).isEmpty()) {
+      return List.copyOf(lines);
+    }
+    ViewPreferences.Block block = view.blocks().get(number);
+    Days days = days(block).orElseThrow();
+    List<SystemEvent> shown =
+        sorted.stream()
+            .filter(event -> days.overlaps(new Days(event.firstDay(), event.lastDay())))
+            .toList();
+    if (block.groupBy() == NamedGroup.DAY) {
+      return underTheirDays(number, days, lines, shown);
+    }
+    boolean oneDay = days.first().equals(days.last());
+    return Stream.concat(
+            shown.stream()
+                .map(event -> row(event, oneDay ? time(event, days.first()) : date(event))),
+            lines.stream())
+        .toList();
+  }
+
+  private List<ListItem> underTheirDays(
+      int number, Days days, List<ListItem> lines, List<SystemEvent> shown) {
+    List<ListItem> before = new ArrayList<>();
+    Map<LocalDate, List<ListItem>> groups = new TreeMap<>();
+    // What has no day, and the total.
+    List<ListItem> after = new ArrayList<>();
+    List<ListItem> part = before;
+    for (ListItem line : lines) {
+      if (line instanceof GroupTitle title) {
+        part = title.day().map(date -> group(groups, date)).orElse(after);
+      } else if (line instanceof ListItem.TotalRow) {
+        part = after;
+      }
+      part.add(line);
+    }
+    Map<LocalDate, List<ListItem>> rows = new TreeMap<>();
+    for (SystemEvent event : shown) {
+      LocalDate first = event.firstDay().isBefore(days.first()) ? days.first() : event.firstDay();
+      LocalDate last = event.lastDay().isAfter(days.last()) ? days.last() : event.lastDay();
+      first
+          .datesUntil(last.plusDays(1))
+          .forEach(date -> group(rows, date).add(row(event, time(event, date))));
+    }
+    rows.forEach((date, added) -> {
+      List<ListItem> group = group(groups, date);
+      GroupTitle title =
+          group.isEmpty()
+              ? new GroupTitle(
+                  number,
+                  dates.title(date),
+                  0,
+                  "",
+                  Optional.empty(),
+                  OptionalInt.empty(),
+                  Optional.of(date))
+              : (GroupTitle) group.removeFirst();
+      group.addAll(0, added);
+      group.addFirst(title.counting(events.count(title.rows(), added.size())));
+    });
+    return Stream.of(List.of(before), groups.values(), List.of(after))
+        .flatMap(parts -> parts.stream().flatMap(List::stream))
+        .toList();
+  }
+
+  private static List<ListItem> group(Map<LocalDate, List<ListItem>> groups, LocalDate date) {
+    return groups.computeIfAbsent(date, _ -> new ArrayList<>());
+  }
+
+  /** Returns what an event has of a day. */
+  private String time(SystemEvent event, LocalDate date) {
+    if (event.allDay()) {
+      return messages.text("calendar.all-day");
+    }
+    if (event.firstDay().equals(event.lastDay())) {
+      return events.time(event);
+    }
+    return event.firstDay().equals(date)
+        ? events.start(event)
+        : messages.text("calendar.event.goes-on");
+  }
+
+  /** Returns the date of an event where no title says it, with the time if it has one day. */
+  private String date(SystemEvent event) {
+    String first = dates.date(event.firstDay());
+    if (!event.firstDay().equals(event.lastDay())) {
+      return messages.text("calendar.window.days", first, dates.date(event.lastDay()));
+    }
+    return event.allDay() ? first : messages.text("date.with-time", first, events.time(event));
+  }
+
+  private EventRow row(SystemEvent event, String time) {
     return new EventRow(
         event,
         time,
-        words.title(event),
+        events.title(event),
         event.calendar(),
         Tint.of(event.color(), Tint.NEUTRAL),
-        words.description(event));
+        events.description(event));
   }
 }

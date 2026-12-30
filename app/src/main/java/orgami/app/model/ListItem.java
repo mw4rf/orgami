@@ -1,5 +1,6 @@
 package orgami.app.model;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -42,10 +43,22 @@ public sealed interface ListItem {
    * @param count that number in words
    * @param total what the group adds up to, if its block adds something up
    * @param column the place, among the columns of the block, of the one that is added up
+   * @param day what the group has in common, if that is a day
    */
   record GroupTitle(
-      int block, String name, int rows, String count, Optional<String> total, OptionalInt column)
+      int block,
+      String name,
+      int rows,
+      String count,
+      Optional<String> total,
+      OptionalInt column,
+      Optional<LocalDate> day)
       implements ListItem {
+    /** Returns the same title with another text for the number. */
+    GroupTitle counting(String text) {
+      return new GroupTitle(block, name, rows, text, total, column, day);
+    }
+
     @Override
     public String toString() {
       return "GroupTitle[block=" + block + ", rows=" + rows + "]";

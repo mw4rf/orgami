@@ -50,7 +50,7 @@ public final class ListPage {
    * @param filter narrows every block of the view
    * @param files those that contribute to lists, in the order of the workspace
    * @param today the day to which dates are relative
-   * @param day the one that the blocks of one day are about, for the events of the system
+   * @param day the one from which the blocks count their days, for the events of the system
    */
   public record Request(
       ViewPreferences view,
@@ -60,7 +60,7 @@ public final class ListPage {
       AgendaSource agenda,
       LocalDate today,
       LocalDate day) {
-    /** A request whose blocks of one day are about today. */
+    /** A request whose blocks count their days from today. */
     public Request(
         ViewPreferences view,
         Filter filter,
@@ -155,7 +155,7 @@ public final class ListPage {
     events = value;
   }
 
-  /** The events have changed: shows them if the view has the agenda of one day. */
+  /** The events have changed: shows them if the view has the agenda of some days. */
   public void showEvents() {
     if (request != null && EventRows.concerns(request.view())) {
       load();
@@ -250,8 +250,10 @@ public final class ListPage {
     Request wanted = request;
     ViewPreferences view = ordered(inPeriods(wanted.view()), order);
     AgendaList before = list.listProperty().get();
+    EventRows eventRows =
+        new EventRows(view, wanted.preferences().agenda(), wanted.day(), messages, wanted.today());
     List<SystemEvent> shownEvents =
-        EventRows.concerns(view) ? events.between(wanted.day(), wanted.day()) : List.of();
+        eventRows.days().map(days -> events.between(days.first(), days.last())).orElse(List.of());
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
@@ -264,7 +266,7 @@ public final class ListPage {
           AgendaList entries =
               new ViewRows(wanted.preferences(), messages, wanted.today()).of(result);
           return new Shown(
-              EventRows.in(entries, view, wanted.day(), shownEvents, messages, wanted.today()),
+              eventRows.in(entries, shownEvents),
               EntryMatches.between(before, wanted.files()),
               BlockReport.of(result, messages));
         },

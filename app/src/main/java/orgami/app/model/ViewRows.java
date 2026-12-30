@@ -103,7 +103,10 @@ public final class ViewRows {
                 group.rows().size(),
                 messages.count("count.entries", group.rows().size()),
                 group.total().map(properties::text),
-                added));
+                added,
+                group.key() instanceof GroupKey.Day(LocalDate day)
+                    ? Optional.of(day)
+                    : Optional.empty()));
       }
       for (ViewResult.Row row : group.rows()) {
         items.add(row(row, block.columns(), columns, group.key(), !byCategory));

@@ -80,8 +80,10 @@ The next start shows the last view again.
 ### Events of the system
 
 With `calendar.system_events = true`, in **Preferences… > Agenda and views**, the calendar also shows the
-events of the calendar application of your system, and so do Today and the list of a day, above the
-entries. The month and the hours have them too; the year does not, as it counts your entries.
+events of the calendar application of your system, and so do Today, the list of a day and
+Upcoming, above the entries of the day. Your own views have them in the blocks with `agenda`: under
+their day with `group_by = "day"`, else at the top with their date. The month and the hours have them
+too; the year does not, as it counts your entries.
 
 They are hatched and have an outline: they are not entries. A click shows the title, the time, the
 place and the calendar. They cannot be selected in a list, moved, changed or opened in the editor, and no

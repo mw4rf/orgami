@@ -62,6 +62,22 @@ public final class EventWords {
     return new ClockTime(time.getHour(), time.getMinute());
   }
 
+  /** Says how much there is on a day: an event is not counted as an entry. */
+  public String count(int entries, int events) {
+    return count(entries, events, messages);
+  }
+
+  public static String count(int entries, int events, Messages messages) {
+    if (events + entries == 0) {
+      return messages.text("calendar.day.empty");
+    }
+    return Stream.of(
+            entries == 0 ? "" : messages.count("count.entries", entries),
+            events == 0 ? "" : messages.count("calendar.system-events", events))
+        .filter(text -> !text.isEmpty())
+        .collect(Collectors.joining(", "));
+  }
+
   /** Says whose it is, and that it is no entry. */
   public String origin(SystemEvent event) {
     return messages.text("calendar.event.origin", event.calendar());

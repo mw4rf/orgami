@@ -198,15 +198,6 @@ public final class SystemEventItems {
     Map<Boolean, Long> counts =
         items.collect(
             Collectors.partitioningBy(item -> item.event().isPresent(), Collectors.counting()));
-    int events = counts.get(true).intValue();
-    int entries = counts.get(false).intValue();
-    if (events + entries == 0) {
-      return messages.text("calendar.day.empty");
-    }
-    return Stream.of(
-            entries == 0 ? "" : messages.count("count.entries", entries),
-            events == 0 ? "" : messages.count("calendar.system-events", events))
-        .filter(text -> !text.isEmpty())
-        .collect(Collectors.joining(", "));
+    return EventWords.count(counts.get(false).intValue(), counts.get(true).intValue(), messages);
   }
 }
