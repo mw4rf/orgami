@@ -44,6 +44,11 @@ final class DateLabel extends Region {
   }
 
   @Override
+  protected double computePrefWidth(double height) {
+    return icon.prefWidth(-1) + ICON_GAP + label.prefWidth(-1);
+  }
+
+  @Override
   protected void layoutChildren() {
     double size = icon.prefWidth(-1);
     double height = label.prefHeight(-1);

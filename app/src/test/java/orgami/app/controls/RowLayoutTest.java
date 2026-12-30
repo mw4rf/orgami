@@ -18,13 +18,16 @@ import orgami.engine.preferences.ViewPreferences.NamedGroup;
 class RowLayoutTest {
   private static final double EM = 13;
 
+  /** How wide a long date is, with its icon. */
+  private static final double DATE = 119;
+
   private final AgendaList bills = list("To bill");
 
   /** Nothing overlaps, and the title keeps some room, at any width of the pane. */
   @Test
   void partsNeverOverlap() {
     for (double width = 400; width <= 2000; width += 7) {
-      RowLayout layout = RowLayout.of(width, EM, 80, bills);
+      RowLayout layout = RowLayout.of(width, EM, 80, DATE, bills);
       List<double[]> parts = new ArrayList<>();
       parts.add(new double[] {layout.keywordX(), layout.keywordWidth()});
       if (layout.priorityWidth() > 0) {
@@ -59,17 +62,25 @@ class RowLayoutTest {
   /** The view asks for its columns, so they stay when the dates have gone. */
   @Test
   void aNarrowListLeavesOutTheColumnsLast() {
-    RowLayout wide = RowLayout.of(1200, EM, 80, bills);
+    RowLayout wide = RowLayout.of(1200, EM, 80, DATE, bills);
     assertEquals(2, wide.cells().size());
     assertTrue(wide.dateX(Kind.SCHEDULED) > 0);
 
-    RowLayout narrow = RowLayout.of(540, EM, 80, bills);
+    RowLayout narrow = RowLayout.of(540, EM, 80, DATE, bills);
     assertEquals(2, narrow.cells().size());
     for (Kind kind : Kind.values()) {
       assertEquals(-1, narrow.dateX(kind));
     }
 
-    assertEquals(1, RowLayout.of(420, EM, 80, bills).cells().size());
+    assertEquals(1, RowLayout.of(420, EM, 80, DATE, bills).cells().size());
+  }
+
+  /** The letters of some systems are wider than those of a Mac: the date is measured. */
+  @Test
+  void theColumnOfTheDatesIsAsWideAsTheLongestOne() {
+    assertEquals(140, RowLayout.of(1200, EM, 80, 140, bills).dateWidth());
+    // Within bounds: the titles need the room.
+    assertEquals(RowLayout.MAX_DATE * EM, RowLayout.of(1200, EM, 80, 400, bills).dateWidth());
   }
 
   /** Before the dates go, they share the place of one. */
@@ -79,7 +90,7 @@ class RowLayoutTest {
     assertTrue(all.dates().size() > 1, "" + all.dates());
     boolean shared = false;
     for (double width = 400; width <= 2000; width += 7) {
-      RowLayout layout = RowLayout.of(width, EM, 80, all);
+      RowLayout layout = RowLayout.of(width, EM, 80, DATE, all);
       if (layout.sharedDates()) {
         shared = true;
         assertEquals(

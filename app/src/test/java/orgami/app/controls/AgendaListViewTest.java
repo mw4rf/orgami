@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -32,6 +33,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.robot.Robot;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.AgendaList;
@@ -518,16 +521,30 @@ class AgendaListViewTest {
     Snapshots.save("list-selected", view);
   }
 
-  /** The French words for dates are the longest ones; none may be cut. */
-  @Test
-  void frenchDatesFitInTheirColumn() {
+  /**
+   * The French words for dates are the longest ones; none may be cut, however wide the letters of
+   * the system are. The second font has wider ones than those of any system, and every host has it.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"System", "Monospaced"})
+  void frenchDatesFitInTheirColumn(String font) {
     ViewPreferences bills = SampleAgenda.view("To bill");
     messages = Messages.load(Language.FRENCH);
     show(
         list(new ViewPreferences(bills.name(), bills.key(), List.of(bills.blocks().get(1)))),
         WIDTH,
         990);
-    Snapshots.save("list-french", scene);
+    if (font.equals("System")) {
+      Snapshots.save("list-french", scene);
+    } else {
+      HeadlessFx.run(() -> {
+        Parent root = scene.getRoot();
+        root.setStyle(root.getStyle() + "; -fx-font-family: \"" + font + "\"");
+        view.applyCss();
+        view.requestLayout();
+      });
+      HeadlessFx.awaitLayout(scene);
+    }
 
     HeadlessFx.run(() -> {
       int dates = 0;

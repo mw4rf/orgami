@@ -29,8 +29,10 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
+import orgami.app.model.DateMark;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem;
 import orgami.app.model.ListItem.Branch;
@@ -64,6 +66,9 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   /** Likewise, for the width of the badges. */
   private final KeywordBadge badgeRuler = new KeywordBadge();
 
+  /** For the width of the dates. It has an icon, and so is in sight while it is asked only. */
+  private final DateLabel dateRuler = new DateLabel(DateMark.Kind.SCHEDULED);
+
   private final Map<Integer, ListLine> shown = new HashMap<>();
   private final Deque<EntryRowNode> freeRows = new ArrayDeque<>();
   private final Deque<TitleLine> freeTitles = new ArrayDeque<>();
@@ -77,8 +82,9 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private ListGeometry geometry =
       new ListGeometry(AgendaList.EMPTY, new ListGeometry.Heights(1, 1, 1, 1));
   private ListGeometry.Heights heights;
-  private double em;
+  private Font font;
   private double keywordWidth;
+  private double dateWidth;
   private RowLayout layout;
   private Node message;
   private double height;
@@ -96,13 +102,16 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     viewport.setClip(clip);
     ruler.setOpacity(0);
     badgeRuler.setOpacity(0);
+    dateRuler.setVisible(false);
     ruler.setMouseTransparent(true);
     badgeRuler.setMouseTransparent(true);
+    dateRuler.setMouseTransparent(true);
     sticky.setVisible(false);
     sticky.setViewOrder(-1);
-    viewport.getChildren().addAll(ruler, badgeRuler, sticky);
+    viewport.getChildren().addAll(ruler, badgeRuler, dateRuler, sticky);
     ruler.setManaged(false);
     badgeRuler.setManaged(false);
+    dateRuler.setManaged(false);
     scrollBar.setOrientation(Orientation.VERTICAL);
     scrollBar.setFocusTraversable(false);
     getChildren().setAll(viewport, scrollBar);
@@ -128,17 +137,21 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   protected void layoutChildren(double x, double y, double width, double viewHeight) {
     height = viewHeight;
     ListGeometry.Heights current = getSkinnable().heights();
-    double size = ruler.getFont().getSize();
-    boolean measured = heights != null && heights.equals(current) && em == size && layout != null;
+    boolean measured =
+        heights != null
+            && heights.equals(current)
+            && ruler.getFont().equals(font)
+            && layout != null;
     double barWidth = scrollBar.prefWidth(-1);
     if (!measured) {
       heights = current;
-      em = size;
+      font = ruler.getFont();
       geometry = new ListGeometry(list, heights);
       keywordWidth = keywordWidth();
+      dateWidth = dateWidth();
     }
     if (!measured || layout.width() != width) {
-      layout = RowLayout.of(width, em, keywordWidth, list);
+      layout = RowLayout.of(width, font.getSize(), keywordWidth, dateWidth, list);
       setAside();
     }
 
@@ -350,6 +363,19 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       badgeRuler.applyCss();
       widest = Math.max(widest, Math.ceil(badgeRuler.prefWidth(-1)));
     }
+    return widest;
+  }
+
+  /** Of the widest date, in the bold letters of one that is past. */
+  private double dateWidth() {
+    double widest = 0;
+    dateRuler.setVisible(true);
+    for (String text : list.dateShapes()) {
+      dateRuler.show(new DateMark(DateMark.Kind.SCHEDULED, DateMark.Tone.OVERDUE, text, text));
+      dateRuler.applyCss();
+      widest = Math.max(widest, Math.ceil(dateRuler.prefWidth(-1)));
+    }
+    dateRuler.setVisible(false);
     return widest;
   }
 

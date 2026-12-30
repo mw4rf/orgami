@@ -57,20 +57,25 @@ record RowLayout(
 
   static final double MAX_COLUMN = 14;
 
+  /** What a date may take, in sizes of the text; a longer one is cut. */
+  static final double MAX_DATE = 15;
+
   /**
    * Computes the layout.
    *
    * @param em the size of the text, from which the widths of the columns follow
    * @param keywordWidth of the longest badge of the list
+   * @param longestDate how wide the longest date of the list is, with its icon; 0 without any
    */
-  static RowLayout of(double width, double em, double keywordWidth, AgendaList list) {
+  static RowLayout of(
+      double width, double em, double keywordWidth, double longestDate, AgendaList list) {
     double keywordX = PADDING + STATE_WIDTH + GAP;
     double priorityWidth = list.hasPriorities() ? 1.4 * em : 0;
     double priorityX = after(keywordX, keywordWidth);
     double titleX = after(priorityX, priorityWidth);
 
+    double dateWidth = Math.min(longestDate, MAX_DATE * em);
     // From the longest text, as measuring every one would take too long; a longer one is cut.
-    double dateWidth = Math.min(9.2, 1.7 + 0.56 * list.longestDate()) * em;
     double categoryWidth = Math.min(9.5, 0.62 * list.longestCategory()) * em;
     List<Double> widths = new ArrayList<>();
     for (int length : list.columnLengths()) {

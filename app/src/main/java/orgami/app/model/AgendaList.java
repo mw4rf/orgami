@@ -3,11 +3,14 @@ package orgami.app.model;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.GroupTitle;
@@ -22,6 +25,8 @@ import orgami.engine.index.EntryInfo;
 public final class AgendaList {
   public static final AgendaList EMPTY = new AgendaList(List.of());
 
+  private static final Pattern DIGIT = Pattern.compile("[0-9]");
+
   private final List<ListItem> items;
 
   /** For each item, the place of the title of its group, or of its block; -1 without any. */
@@ -31,7 +36,7 @@ public final class AgendaList {
   private final List<Boolean> columns;
   private final List<Integer> columnLengths;
   private final int longestCategory;
-  private final int longestDate;
+  private final Set<String> dateShapes;
   private final Set<DateMark.Kind> dates = EnumSet.noneOf(DateMark.Kind.class);
   private final Set<KeywordMark> keywords = new LinkedHashSet<>();
   private final boolean priorities;
@@ -44,7 +49,7 @@ public final class AgendaList {
     List<Boolean> numbers = new ArrayList<>();
     List<Integer> lengths = new ArrayList<>();
     int category = 0;
-    int date = 0;
+    Set<String> dateTexts = new HashSet<>();
     boolean anyPriority = false;
     for (int i = 0; i < titles.length; i++) {
       switch (this.items.get(i)) {
@@ -75,7 +80,7 @@ public final class AgendaList {
           }
           for (DateMark mark : row.dates()) {
             dates.add(mark.kind());
-            date = Math.max(date, mark.text().length());
+            dateTexts.add(mark.text());
           }
         }
         // They belong to the block, not to its last group.
@@ -93,7 +98,10 @@ public final class AgendaList {
     this.columns = List.copyOf(numbers);
     this.columnLengths = List.copyOf(lengths);
     this.longestCategory = category;
-    this.longestDate = date;
+    this.dateShapes =
+        dateTexts.stream()
+            .map(text -> DIGIT.matcher(text).replaceAll("0"))
+            .collect(Collectors.toUnmodifiableSet());
     this.priorities = anyPriority;
   }
 
@@ -109,7 +117,7 @@ public final class AgendaList {
     this.columns = measures.columns;
     this.columnLengths = measures.columnLengths;
     this.longestCategory = measures.longestCategory;
-    this.longestDate = measures.longestDate;
+    this.dateShapes = measures.dateShapes;
     this.dates.addAll(measures.dates);
     this.keywords.addAll(measures.keywords);
     this.priorities = measures.priorities;
@@ -212,9 +220,12 @@ public final class AgendaList {
     return longestCategory;
   }
 
-  /** Returns the number of characters of the longest date shown, 0 if there is none. */
-  public int longestDate() {
-    return longestDate;
+  /**
+   * Returns the texts of the dates shown with 0 for every digit: there are few of them, however
+   * long the list is, and the widest one is as wide as the widest date.
+   */
+  public Set<String> dateShapes() {
+    return dateShapes;
   }
 
   public boolean hasPriorities() {
