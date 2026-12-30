@@ -66,7 +66,6 @@ import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.ReminderSheet;
-import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.reminders.Reminder;
@@ -145,7 +144,7 @@ class ReminderActionsTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 700);
     scene = HeadlessFx.call(() -> window.stage().getScene());

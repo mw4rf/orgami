@@ -37,7 +37,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
-import orgami.app.work.Background;
 
 /** The page of a file, on files that other programs write. */
 @ExtendWith(HeadlessFx.class)
@@ -67,7 +66,7 @@ class OutlineViewTest {
     page =
         HeadlessFx.call(() ->
             new OutlinePage(
-                Background.standard(),
+                TestWorkspace.background(),
                 messages,
                 new Pages(new Commands(messages, Map.of()), messages),
                 _ -> {}));

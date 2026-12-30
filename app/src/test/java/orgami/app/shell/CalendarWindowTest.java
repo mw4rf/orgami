@@ -93,7 +93,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
 import orgami.app.views.CaptureSheet;
-import orgami.app.work.Background;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
@@ -162,7 +161,7 @@ class CalendarWindowTest {
               new Commands(messages, Map.of()),
               state);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 800);
     scene = fx(() -> window.stage().getScene());
@@ -1009,6 +1008,28 @@ class CalendarWindowTest {
             .orElseThrow()
             .fire());
     HeadlessFx.run(menu::hide);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = Kind.class,
+      names = {"WEEK", "MONTH", "LIST"})
+  void aLetterOfTheMenuGivesTheState(Kind kind) {
+    String date = "<2024-02-29 Thu 08:00-09:00>\n";
+    open("#+TODO: OPEN(o) | SHUT(s)\n* OPEN Run\n" + date, "");
+    run(command(kind));
+    HeadlessFx.waitUntil(
+        "view",
+        () ->
+            calendar().kind() == kind
+                && calendar().statusProperty().get() == CalendarPage.Status.READY);
+    Node run = kind == Kind.LIST ? line("Run") : chip("Run");
+    HeadlessFx.click(run);
+    requestMenu(run, false);
+    menu();
+    HeadlessFx.type(KeyCode.S);
+    HeadlessFx.waitUntil(
+        "state", () -> files.read(file).startsWith("#+TODO: OPEN(o) | SHUT(s)\n* SHUT Run\n"));
   }
 
   private RequirementsSheet awaitValues() {
@@ -1939,6 +1960,43 @@ class CalendarWindowTest {
     HeadlessFx.waitUntil(
         "rows",
         () -> workbench.list().list().statusProperty().get() == AgendaListView.Status.READY);
+    assertEquals("", selectedHeaderButton());
+  }
+
+  @Test
+  void withoutAnythingToRememberTheCalendarHasTheSpanOfThePreferences() {
+    open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n", "agenda.default_span = \"month\"\n");
+    HeadlessFx.waitUntil("calendar", () -> selectedHeaderButton().equals("Month"));
+    assertEquals("29", current());
+
+    // What was shown last goes before it.
+    run(CommandId.SHOW_LAST_LIST);
+    HeadlessFx.waitUntil("list", () -> title().equals("Today"));
+    restart();
+    HeadlessFx.waitUntil("list", () -> title().equals("Today"));
+    assertEquals("", selectedHeaderButton());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/demo/preferences.toml, ~/org, Week",
+    "/second-sample/preferences.toml, ~/toolshed, Month",
+  })
+  void theSamplesStartWithTheirSpan(String resource, String folder, String button)
+      throws IOException {
+    files.write("a.org", "* Walk\n<2024-02-29 Thu 10:00-11:00>\n");
+    files.preferences(
+        Files.readString(Path.of("..", "fixtures" + resource))
+            .replace("\"" + folder + "\"", "\"" + files.root() + "\""));
+    show(Language.ENGLISH, WindowState.DEFAULT);
+    awaitReady();
+    HeadlessFx.waitUntil("calendar", () -> selectedHeaderButton().equals(button));
+  }
+
+  @Test
+  void withoutASpanInTheFileTheFirstViewIsShown() {
+    open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n", "");
+    HeadlessFx.waitUntil("list", () -> title().equals("Today"));
     assertEquals("", selectedHeaderButton());
   }
 

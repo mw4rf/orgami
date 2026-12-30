@@ -17,6 +17,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.CapturePreferences.Target;
 import orgami.engine.preferences.CapturePreferences.Template;
 import orgami.engine.preferences.LogPreferences.ClockDrawer;
+import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
@@ -98,7 +99,9 @@ final class SampleNames {
 
   private static Preferences preferences(Path file) throws IOException {
     PreferencesResult result = new PreferencesReader().read(Files.readAllBytes(file));
-    if (!result.problems().isEmpty()) {
+    // A key that this version does not use hides no name; an unknown one might.
+    if (!result.problems().stream()
+        .allMatch(problem -> problem.severity() == PreferenceProblem.Severity.NOTE)) {
       throw new IllegalStateException(file + ": " + result.problems().size() + " problems");
     }
     return result.preferences();

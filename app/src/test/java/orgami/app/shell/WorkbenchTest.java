@@ -54,7 +54,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.DayView;
-import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
 
@@ -95,7 +94,7 @@ class WorkbenchTest {
           new Workbench(
               window,
               session,
-              Background.standard(),
+              TestWorkspace.background(),
               messages,
               (_, _, _, chosen) -> chosen.accept(folderToChoose));
     });
@@ -110,7 +109,7 @@ class WorkbenchTest {
 
   /** The demonstration has few entries around its date: a made-up file adds some. */
   private void withPlans() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     files.write(
         "agenda/plans.org",
         """
@@ -295,7 +294,7 @@ class WorkbenchTest {
 
   @Test
   void loadingShowsHowManyFilesAreRead() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     for (int i = 0; i < 11; i++) {
       files.write("notes/n" + i + ".org", "* N\n");
     }
@@ -570,7 +569,7 @@ class WorkbenchTest {
 
   @Test
   void aMissingFolderIsExplainedAndFoundWhenItComesBack() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     files.preferences(
         files
             .read(files.preferencesFile())
@@ -599,7 +598,7 @@ class WorkbenchTest {
     assertTrue(contentTexts().stream().anyMatch(text -> text.startsWith("Line ")));
     Snapshots.save("preferences-invalid", scene);
 
-    files.withDemo();
+    files.withDemo().withoutSpan();
     clickButton("Try Again");
     awaitTitle("Today");
   }
@@ -714,7 +713,7 @@ class WorkbenchTest {
 
   @Test
   void everyTextComesFromTheMessages() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     show(new Messages(Language.ENGLISH, key -> "[" + key + "]"), WindowState.DEFAULT, 1000, 700);
     awaitReady();
     List<String> names =
@@ -783,7 +782,7 @@ class WorkbenchTest {
 
   @Test
   void thePreferencesOpenFromThePalette() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     show(Language.ENGLISH, 700, 700);
     awaitReady();
     HeadlessFx.typeShortcut(KeyCode.K);
@@ -820,7 +819,7 @@ class WorkbenchTest {
 
   /** Opens the window of the preferences on the pane of the agenda and returns its fields. */
   private List<TextField> agendaFields() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     show(Language.ENGLISH, 700, 700);
     awaitReady();
     HeadlessFx.typeShortcut(KeyCode.COMMA);
@@ -935,7 +934,7 @@ class WorkbenchTest {
   /** What writes the Org files goes on, also when the file had an error before the change. */
   @Test
   void anEntryIsChangedAfterAChangeOfTheInterface() {
-    files.withDemo();
+    files.withDemo().withoutSpan();
     files.write("a.org", "* TODO A\n");
     show(Language.ENGLISH, 700, 700);
     awaitReady();

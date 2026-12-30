@@ -27,7 +27,6 @@ import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.ListPage;
-import orgami.app.work.Background;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
@@ -56,8 +55,8 @@ class ListReloadTest {
   private void show(ViewPreferences wanted) {
     session = files.open();
     page =
-        HeadlessFx.call(
-            () -> new ListPage(Background.standard(), Messages.load(Language.ENGLISH), _ -> {}));
+        HeadlessFx.call(() ->
+            new ListPage(TestWorkspace.background(), Messages.load(Language.ENGLISH), _ -> {}));
     view = page.list();
     scene = Snapshots.show(view, 900, 600);
     show(wanted, HeadlessFx.call(() -> session.stateProperty().get()));

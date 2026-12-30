@@ -81,7 +81,7 @@ public final class DiagnosticsPanel extends StackPane {
 
   /** Shows other findings; the line that was selected still is, if it is there. */
   public void show(Findings findings) {
-    boolean any = findings.count() > 0;
+    boolean any = !findings.groups().isEmpty();
     list.setVisible(any);
     nothing.setVisible(!any);
     if (findings.equals(shown)) {

@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -14,6 +17,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.calendar.Period.Kind;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.AgendaPreferences.NamedSpan;
 
 class PeriodTest {
   private static final LocalDate TODAY = LocalDate.of(2024, 2, 29);
@@ -93,5 +98,31 @@ class PeriodTest {
   void aKindIsFoundByItsWord(Kind kind) {
     assertEquals(Optional.of(kind), Kind.of(kind.word()));
     assertEquals(Optional.empty(), Kind.of(kind.name()));
+  }
+
+  /** The calendar has not every span of Org: it shows at least as many days. */
+  @Test
+  void theSpansOfThePreferences() {
+    Map<AgendaPreferences.Span, Kind> kinds =
+        Map.of(
+            NamedSpan.DAY, Kind.DAY,
+            NamedSpan.WEEK, Kind.WEEK,
+            NamedSpan.FORTNIGHT, Kind.MONTH,
+            NamedSpan.MONTH, Kind.MONTH,
+            NamedSpan.YEAR, Kind.YEAR);
+    kinds.forEach((span, kind) -> assertEquals(kind, Kind.of(span)));
+    assertEquals(
+        List.of(
+            Kind.DAY,
+            Kind.THREE_DAYS,
+            Kind.THREE_DAYS,
+            Kind.WEEK,
+            Kind.WEEK,
+            Kind.MONTH,
+            Kind.MONTH,
+            Kind.YEAR),
+        Stream.of(1, 2, 3, 4, 7, 8, 31, 32)
+            .map(days -> Kind.of(new AgendaPreferences.Days(days)))
+            .toList());
   }
 }

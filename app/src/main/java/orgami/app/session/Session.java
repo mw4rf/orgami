@@ -235,7 +235,8 @@ public final class Session implements AutoCloseable {
   /** Makes a session that has read nothing yet. */
   public Session(Environment environment) {
     this.environment = environment;
-    this.preferencesFile = new PreferencesFile(environment.dataDirectory());
+    this.preferencesFile =
+        new PreferencesFile(environment.dataDirectory(), environment::stylesheet);
     this.synchronisation =
         new Synchronisation(
             environment.git(),
@@ -279,7 +280,7 @@ public final class Session implements AutoCloseable {
     InterfacePreferences ui = preferences.ui();
     return new InterfacePreferences(
         ui.theme(),
-        ui.userStylesheet().map(written -> environment.expanded(written).toString()),
+        ui.userStylesheet().flatMap(environment::stylesheet).map(Path::toString),
         ui.language(),
         ui.density(),
         ui.fontScale(),
@@ -547,6 +548,8 @@ public final class Session implements AutoCloseable {
       CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
           .whenComplete((_, _) -> {
             writes.shutdown();
+            // What was to be done later is cancelled by now, but would keep the thread until then.
+            thread.shutdown();
             closed.complete(null);
           });
     });

@@ -3,9 +3,11 @@ package orgami.app.views;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -175,6 +177,7 @@ final class SeveralForm extends ScrollPane {
       choices.add(
           new Choice(
               partly(one.value().word(), one.count()),
+              one.value().key(),
               is(model.state(), KeywordMark::word, word),
               () -> choose(state, "set-state", entry -> state(entry, word))));
     }
@@ -296,6 +299,11 @@ final class SeveralForm extends ScrollPane {
     private final ChoiceButton offer = new ChoiceButton(messages.text("inspector.tags.add"));
     private final TextField typed = new SpokenField();
     private final Label wrong = label("field-problem");
+    private final Label exclusive = label("inspector-faint");
+
+    /** The tags that the last addition takes off, as one of their group came. */
+    private Set<String> replaced = Set.of();
+
     private final Button addTyped = button("inspector.several.tags.add", () -> commit(false));
     private final Button replace = button("inspector.several.tags.replace", () -> commit(true));
     private final Button removeAll =
@@ -311,7 +319,7 @@ final class SeveralForm extends ScrollPane {
       typed.setAccessibleText(messages.text("inspector.tags.other"));
       typed.setOnAction(_ -> commit(false));
       typed.textProperty().addListener((_, _, _) -> typed());
-      getChildren().addAll(pills, offer, typed, wrong, buttons);
+      getChildren().addAll(pills, exclusive, offer, typed, wrong, buttons);
       typed();
     }
 
@@ -361,16 +369,32 @@ final class SeveralForm extends ScrollPane {
     }
 
     private void replace(List<String> names) {
+      replaced = Set.of();
       set(_ -> names);
     }
 
-    /** The tags that an entry has keep their order; the new ones come after them. */
     private void add(List<String> names) {
-      set(entry ->
-          Stream.concat(
-                  entry.ownTags().stream(),
-                  names.stream().filter(name -> !entry.ownTags().contains(name)))
-              .toList());
+      replaced = new LinkedHashSet<>();
+      for (SelectedEntry entry : model.entries()) {
+        List<String> after = added(entry.info(), names);
+        entry.info().ownTags().stream().filter(tag -> !after.contains(tag)).forEach(replaced::add);
+      }
+      set(entry -> added(entry, names));
+    }
+
+    private static List<String> added(EntryInfo entry, List<String> names) {
+      return entry.file().settings().tags().added(entry.ownTags(), names);
+    }
+
+    /** Says which tags went by themselves, those that no entry has any more. */
+    private void showExclusive() {
+      List<String> gone =
+          replaced.stream()
+              .filter(
+                  name -> model.tags().stream().noneMatch(tag -> tag.value().name().equals(name)))
+              .toList();
+      visible(exclusive, !gone.isEmpty());
+      exclusive.setText(messages.text("inspector.tags.exclusive", String.join(", ", gone)));
     }
 
     private void set(Function<EntryInfo, List<String>> wanted) {
@@ -408,6 +432,7 @@ final class SeveralForm extends ScrollPane {
       visible(offer, enabled && !choices.isEmpty());
       visible(typed, enabled);
       typed();
+      showExclusive();
     }
 
     private Node pill(Offered<TagMark> tag, boolean enabled) {

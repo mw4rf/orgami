@@ -1,6 +1,8 @@
 package orgami.engine.preferences;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import orgami.engine.toml.TomlDocument;
@@ -39,6 +41,30 @@ public final class PreferencesDocument {
 
   public PreferencesResult result() {
     return result;
+  }
+
+  /**
+   * Returns this document with a remark on a value that it gives, which only what is around the
+   * file can tell; without the value, the document as it is.
+   */
+  public PreferencesDocument withWarning(PreferencePath path, String message) {
+    return PreferencesEditor.find(root, path.steps())
+        .map(node -> {
+          List<PreferenceProblem> problems = new ArrayList<>(result.problems());
+          problems.add(
+              new PreferenceProblem(
+                  PreferenceProblem.Severity.WARNING,
+                  node.position().line(),
+                  node.position().column(),
+                  path.toString(),
+                  message));
+          problems.sort(
+              Comparator.comparingInt(PreferenceProblem::line)
+                  .thenComparingInt(PreferenceProblem::column));
+          return new PreferencesDocument(
+              text, new PreferencesResult(result.preferences(), problems));
+        })
+        .orElse(this);
   }
 
   /**

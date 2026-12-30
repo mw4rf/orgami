@@ -208,6 +208,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `tags-crlf` | F04 | A CRLF file. |
 | `tags-duplicate` | F04 | A tag typed twice is written twice. |
 | `tags-empty-tag-in-group` | F04 | A group with an empty tag is a tag group; it is replaced. |
+| `tags-fast-exclusive-group` | F04 | Fast selection: a tag of a `{ }` group takes the other one off. |
+| `tags-fast-group-of-a-tag` | F04 | Fast selection: the tags of a `[ ]` group stay together. |
 | `tags-glued` | F04 | A group glued to the title is title text. |
 | `tags-inherited` | F04 | Tags of the ancestors and of the file are not written on the entry. |
 | `tags-invalid-characters` | F04 | Characters that a tag cannot hold become separators. |

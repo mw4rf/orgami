@@ -1,0 +1,3 @@
+#+TAGS: [ all(a) : one(o) two(t) ]
+* TODO Walk :one:two:
+Text

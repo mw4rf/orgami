@@ -476,24 +476,35 @@ final class EntryActions {
 
   /** The states that one of the entries can have; where a file does not have it, that is said. */
   private ContextMenu stateMenu(List<EntryInfo> entries) {
-    Map<String, Optional<String>> states = new LinkedHashMap<>();
+    Map<String, KeywordMark> states = new LinkedHashMap<>();
     entries.stream()
         .map(EntryInfo::file)
         .distinct()
         .map(file -> entries.stream().filter(entry -> entry.file() == file).findFirst())
         .flatMap(Optional::stream)
         .flatMap(entry -> InspectorModel.states(entry).stream())
-        .map(KeywordMark::word)
-        .forEach(word -> states.put(word, Optional.of(word)));
-    states.put(messages.text("inspector.state.none"), Optional.empty());
+        .forEach(state -> states.putIfAbsent(state.word(), state));
     return ChoiceButton.menu(
-        states.entrySet().stream()
-            .map(state ->
-                new ChoiceButton.Choice(
-                    state.getKey(),
-                    entries.stream().allMatch(entry -> entry.keyword().equals(state.getValue())),
-                    () -> give(entries, state.getValue())))
+        Stream.concat(
+                states.values().stream()
+                    .map(state ->
+                        choice(entries, state.word(), state.key(), Optional.of(state.word()))),
+                Stream.of(
+                    choice(
+                        entries,
+                        messages.text("inspector.state.none"),
+                        Optional.empty(),
+                        Optional.empty())))
             .toList());
+  }
+
+  private ChoiceButton.Choice choice(
+      List<EntryInfo> entries, String name, Optional<String> key, Optional<String> state) {
+    return new ChoiceButton.Choice(
+        name,
+        key,
+        entries.stream().allMatch(entry -> entry.keyword().equals(state)),
+        () -> give(entries, state));
   }
 
   private void give(List<EntryInfo> entries, Optional<String> state) {

@@ -1,0 +1,3 @@
+#+TAGS: { one(o) two(t) } far(f)
+* TODO Walk                                                         :two:far:
+Text

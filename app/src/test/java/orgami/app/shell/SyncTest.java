@@ -70,7 +70,6 @@ import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.BackupSheet;
 import orgami.app.views.SyncLogSheet;
-import orgami.app.work.Background;
 import orgami.app.write.Capture;
 import orgami.app.write.Change;
 import orgami.app.write.ClockChanges;
@@ -157,7 +156,7 @@ class SyncTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 700);
     scene = HeadlessFx.call(() -> window.stage().getScene());

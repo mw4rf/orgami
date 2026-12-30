@@ -59,7 +59,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CaptureSheet;
-import orgami.app.work.Background;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.When;
 import orgami.engine.preferences.InterfacePreferences;
@@ -177,7 +176,7 @@ class CaptureTest {
               new Commands(messages, Map.of()),
               state);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), width, height);
     scene = HeadlessFx.call(() -> window.stage().getScene());

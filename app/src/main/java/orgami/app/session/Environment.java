@@ -1,5 +1,6 @@
 package orgami.app.session;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -141,6 +142,18 @@ public record Environment(
             ? home
             : written.startsWith("~/") ? home.resolve(written.substring(2)) : Path.of(written);
     return path.normalize();
+  }
+
+  /**
+   * Returns the stylesheet of the preferences, whose folder is that of the preferences file unless
+   * the path says another one; nothing for what cannot be a path.
+   */
+  Optional<Path> stylesheet(String written) {
+    try {
+      return Optional.of(dataDirectory.resolve(expanded(written)).normalize());
+    } catch (InvalidPathException e) {
+      return Optional.empty();
+    }
   }
 
   /** Where the log of the application is, which never holds a text of a file. */

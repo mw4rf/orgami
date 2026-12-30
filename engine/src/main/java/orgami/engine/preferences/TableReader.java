@@ -277,6 +277,10 @@ final class TableReader {
     problems.warning(positionOf(key), path.key(key), message);
   }
 
+  void note(String key, String message) {
+    problems.note(positionOf(key), path.key(key), message);
+  }
+
   /** Reports a problem of the table as a whole. */
   void error(String message) {
     problems.error(table.position(), path, message);

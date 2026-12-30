@@ -43,7 +43,6 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 
 /** The calendar exported from the window. */
@@ -97,7 +96,7 @@ class CalendarActionsTest {
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
-      new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+      new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 700);
     scene = HeadlessFx.call(() -> window.stage().getScene());

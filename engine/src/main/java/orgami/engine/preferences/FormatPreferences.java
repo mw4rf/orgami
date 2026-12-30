@@ -1,5 +1,7 @@
 package orgami.engine.preferences;
 
+import java.time.DayOfWeek;
+import java.time.format.TextStyle;
 import java.util.Locale;
 
 /**
@@ -19,6 +21,21 @@ public record FormatPreferences(
     int listIndentOffset) {
   public static final FormatPreferences DEFAULTS =
       new FormatPreferences(Locale.ENGLISH, "%-10s %s", BlankBeforeEntry.AUTO, false, 0);
+
+  /**
+   * Returns whether the Java runtime knows the day names of a language. Without its data it gives
+   * the English ones, or numbers (plan/CONFIG.md §14).
+   */
+  public static boolean hasDayNames(Locale language) {
+    return language.getLanguage().equals(Locale.ENGLISH.getLanguage())
+        || !isEnglish(DayOfWeek.MONDAY, language)
+        || !isEnglish(DayOfWeek.SUNDAY, language);
+  }
+
+  private static boolean isEnglish(DayOfWeek day, Locale language) {
+    return day.getDisplayName(TextStyle.SHORT, language)
+        .equals(day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH));
+  }
 
   /** Whether a blank line precedes a new heading or list item. */
   public enum BlankBeforeEntry implements PreferenceWord {

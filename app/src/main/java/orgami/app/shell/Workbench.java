@@ -75,6 +75,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.Resolution;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
@@ -90,6 +91,7 @@ import orgami.store.LogValue;
  */
 public final class Workbench {
   private static final Log LOG = Log.of(Workbench.class);
+  private static final PreferencePath SPAN = PreferencePath.of("agenda", "default_span");
 
   /** What is made in the background, for the log. */
   private enum Part {
@@ -1030,6 +1032,9 @@ public final class Workbench {
         // A calendar that is on today stays there, as the month does.
         calendar.go(calendar.kind(), after.today());
       }
+      if (place instanceof Problems && !hasNews() && state.preferenceProblemCount() == 0) {
+        place = afterProblems();
+      }
       another = takeSaved();
       markMonth();
       countSidebar();
@@ -1064,8 +1069,20 @@ public final class Workbench {
         calendar.go(around.kind(), around.dateOn(state.today()));
         yield new Calendar();
       }
-      case null -> new Start();
+      case null -> first();
     };
+  }
+
+  /**
+   * Returns what is shown while nothing is remembered: the calendar if the preferences file itself
+   * says with which span, else the first view.
+   */
+  private Place first() {
+    if (session.documentProperty().get().flatMap(document -> document.value(SPAN)).isEmpty()) {
+      return new Start();
+    }
+    calendar.go(Period.Kind.of(state.preferences().agenda().defaultSpan()), state.today());
+    return new Calendar();
   }
 
   /** Whether something must be explained before anything else is shown. */
@@ -1092,7 +1109,7 @@ public final class Workbench {
             : state.preferences().safety().dryRun()
                 ? WindowStatus.Safety.DRY_RUN
                 : WindowStatus.Safety.NORMAL;
-    int problems = state.preferenceProblems().size();
+    int problems = state.preferenceProblemCount();
     WindowStatus.Settings settings =
         new WindowStatus.Settings(
             state.hasInvalidPreferences() ? problems : 0,

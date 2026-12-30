@@ -32,7 +32,6 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.Backlinks;
@@ -87,7 +86,7 @@ class SampleNotesTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
       workbench.setLinkOpener(opened::add);
     });
     HeadlessFx.show(window.stage(), 1000, 800);

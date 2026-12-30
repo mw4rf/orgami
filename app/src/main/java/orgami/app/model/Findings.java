@@ -48,7 +48,9 @@ public record Findings(List<Group> groups) {
     PLANNING_LETTER_CASE,
     PRIORITY_LETTER_CASE,
     DAY_NAME_MISMATCH,
-    SETUP_FILE_IGNORED;
+    SETUP_FILE_IGNORED,
+    /** Nothing is wrong: they are listed, last, and not counted. */
+    UNUSED_PREFERENCES;
 
     static Kind of(Diagnostic.Kind kind) {
       return switch (kind) {
@@ -124,9 +126,12 @@ public record Findings(List<Group> groups) {
     groups = List.copyOf(groups);
   }
 
-  /** Returns how many findings there are. */
+  /** Returns how many findings there are, without the preferences that are not used. */
   public int count() {
-    return groups.stream().mapToInt(group -> group.findings().size()).sum();
+    return groups.stream()
+        .filter(group -> group.kind() != Kind.UNUSED_PREFERENCES)
+        .mapToInt(group -> group.findings().size())
+        .sum();
   }
 
   /** Returns where the entry of a refusal is now; empty for several, or if it is gone. */
@@ -157,7 +162,7 @@ public record Findings(List<Group> groups) {
     return kept.size()
         + state.content().problems().size()
         + readOnly
-        + state.preferenceProblems().size()
+        + state.preferenceProblemCount()
         + state.content().diagnostics().size();
   }
 
@@ -230,7 +235,9 @@ public record Findings(List<Group> groups) {
       add(
           found,
           new Finding(
-              Kind.PREFERENCES,
+              problem.severity() == PreferenceProblem.Severity.NOTE
+                  ? Kind.UNUSED_PREFERENCES
+                  : Kind.PREFERENCES,
               problem.path().isEmpty()
                   ? problem.message()
                   : problem.path() + ": " + problem.message(),

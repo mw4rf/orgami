@@ -31,7 +31,7 @@ import orgami.app.shell.WindowState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
-import orgami.app.work.Background;
+import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.AgendaSource;
@@ -124,7 +124,7 @@ class ListPageTest {
   private void page(Language language) {
     page =
         HeadlessFx.call(
-            () -> new ListPage(Background.standard(), Messages.load(language), intents::add));
+            () -> new ListPage(TestWorkspace.background(), Messages.load(language), intents::add));
   }
 
   private void window(Node content, String title, double width, double height) {

@@ -38,7 +38,6 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 
 /** The window with the note editor, on the files of a {@link TestWorkspace}. */
@@ -83,7 +82,7 @@ final class NoteWindow implements AutoCloseable {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 800);
     scene = fx(() -> window.stage().getScene());

@@ -40,14 +40,14 @@ class SavedViewTest {
   }
 
   private String refusal(ViewPreferences view) throws IOException {
-    PreferencesEdit edit = add(new PreferencesFile(directory), view);
+    PreferencesEdit edit = add(new PreferencesFile(directory, _ -> Optional.empty()), view);
     return assertInstanceOf(PreferencesEdit.Refused.class, edit).reason();
   }
 
   private String saved(String before, ViewPreferences view) throws IOException {
     Path file = directory.resolve("preferences.toml");
     Files.writeString(file, before);
-    PreferencesFile preferences = new PreferencesFile(directory);
+    PreferencesFile preferences = new PreferencesFile(directory, _ -> Optional.empty());
     PreferencesEdit edit = add(preferences, view);
     PreferencesEdit.Done done = assertInstanceOf(PreferencesEdit.Done.class, edit);
     assertEquals(view, done.result().preferences().views().getLast());
@@ -112,7 +112,9 @@ class SavedViewTest {
 
   @Test
   void aMissingFileIsMade() throws IOException {
-    add(new PreferencesFile(directory.resolve("new")), view("A", "b", NamedGroup.NONE));
+    add(
+        new PreferencesFile(directory.resolve("new"), _ -> Optional.empty()),
+        view("A", "b", NamedGroup.NONE));
     assertTrue(Files.readString(directory.resolve("new/preferences.toml")).contains("\"A\""));
   }
 

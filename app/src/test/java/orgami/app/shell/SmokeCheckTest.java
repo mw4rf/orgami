@@ -23,7 +23,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.session.Session;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 
 /**
@@ -104,7 +103,8 @@ class SmokeCheckTest {
                     new Commands(messages, Map.of()),
                     WindowState.DEFAULT);
             Workbench workbench =
-                new Workbench(made, session, Background.standard(), messages, (_, _, _, _) -> {});
+                new Workbench(
+                    made, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
             SmokeCheck.reportLoading(
                 made.stage(),
                 session,

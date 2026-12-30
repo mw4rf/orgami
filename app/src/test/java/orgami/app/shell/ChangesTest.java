@@ -80,7 +80,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.WriteBanners;
-import orgami.app.work.Background;
 import orgami.app.write.DateEditor;
 import orgami.app.write.Outcome;
 import orgami.engine.index.EntryInfo;
@@ -188,7 +187,7 @@ class ChangesTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), width, height);
     scene = fx(() -> window.stage().getScene());

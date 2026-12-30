@@ -9,6 +9,8 @@ import java.util.Locale;
 import java.util.Optional;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
+import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.AgendaPreferences.NamedSpan;
 
 /**
  * The days that a calendar shows as a whole.
@@ -29,6 +31,23 @@ public record Period(Kind kind, LocalDate first) {
     /** Returns the word for it where it is remembered. */
     public String word() {
       return name().toLowerCase(Locale.ROOT).replace('_', '-');
+    }
+
+    /**
+     * Returns how the calendar shows a span of the preferences: the shortest period that holds as
+     * many days, as it has not all those of Org.
+     */
+    public static Kind of(AgendaPreferences.Span span) {
+      return switch (span) {
+        case NamedSpan.DAY -> DAY;
+        case NamedSpan.WEEK -> WEEK;
+        case NamedSpan.FORTNIGHT, NamedSpan.MONTH -> MONTH;
+        case NamedSpan.YEAR -> YEAR;
+        case AgendaPreferences.Days(int count) ->
+            count == 1
+                ? DAY
+                : count <= 3 ? THREE_DAYS : count <= 7 ? WEEK : count <= 31 ? MONTH : YEAR;
+      };
     }
 
     public static Optional<Kind> of(String word) {

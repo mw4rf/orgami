@@ -24,6 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
@@ -32,6 +33,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
@@ -73,6 +76,26 @@ class SessionTest {
 
   private SessionState start() {
     return start(Optional.empty());
+  }
+
+  /** What it would have looked at in an hour keeps its thread no longer than it is open. */
+  @Test
+  void theThreadOfAClosedSessionEnds() {
+    files.write("a.org", "* A\n");
+    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    Set<Thread> before = sessionThreads();
+    files.open();
+    Set<Thread> own = sessionThreads();
+    own.removeAll(before);
+    assertFalse(own.isEmpty());
+    files.close();
+    HeadlessFx.waitUntil("end", () -> own.stream().noneMatch(Thread::isAlive));
+  }
+
+  private static Set<Thread> sessionThreads() {
+    return Thread.getAllStackTraces().keySet().stream()
+        .filter(thread -> thread.getName().equals("orgami-session"))
+        .collect(Collectors.toSet());
   }
 
   // --- Preferences -----------------------------------------------------------
@@ -277,15 +300,9 @@ class SessionTest {
     Files.createDirectories(files.home().resolve("ame"));
     Session session = openWithPaths("~name");
 
-    // JavaFX gets the URL of a path from the directory where the application starts.
-    assertEquals(Optional.of("~name/own.css"), stylesheet(session));
-    HeadlessFx.run(() -> {
-      Scene scene = new Scene(new Pane());
-      Theme.apply(scene, session.appearance(session.stateProperty().get().preferences()));
-      assertEquals(
-          Path.of("").toAbsolutePath().resolve("~name/own.css").toUri().toString(),
-          scene.getStylesheets().getLast());
-    });
+    // A stylesheet may be named from the folder of the preferences.
+    Path expected = files.preferencesFile().resolveSibling("~name/own.css");
+    assertEquals(Optional.of(expected.toString()), stylesheet(session));
     // The two others must be whole paths.
     assertEquals(new SyncRecord.NotStarted(SyncRecord.Reason.RELATIVE_PATH), synchronise(session));
     assertEquals(
@@ -329,6 +346,67 @@ class SessionTest {
             .replace("ROOT", files.root().toString())
             .replace("FOLDER", folder));
     return files.open();
+  }
+
+  @Test
+  void aStylesheetBesideThePreferencesApplies() {
+    files.write("a.org", "* A\n");
+    files.write(
+        files.preferencesFile().resolveSibling("looks/own.css"),
+        ".root { -fx-base: red; }".getBytes(StandardCharsets.UTF_8));
+    Session session = openWithStylesheet("looks/own.css");
+
+    assertEquals(List.of(), problems(session));
+    HeadlessFx.run(() -> {
+      Scene scene = new Scene(new Pane());
+      Theme.apply(scene, session.appearance(session.stateProperty().get().preferences()));
+      assertEquals(
+          files.preferencesFile().resolveSibling("looks/own.css").toUri().toString(),
+          scene.getStylesheets().getLast());
+    });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"none.css", "~/none.css", "/none/none.css", "a\\u0000b"})
+  void aStylesheetThatIsNotThereIsSaidAndTheWindowIsShownWithoutIt(String name) {
+    files.write("a.org", "* A\n");
+    Session session = openWithStylesheet(name);
+
+    assertEquals(
+        List.of(
+            "line 2, column 19: ui.user_stylesheet: there is no such file, nothing is read from it"),
+        problems(session));
+    assertEquals(
+        problems(session),
+        HeadlessFx.call(() ->
+            session.documentProperty().get().orElseThrow().result().problems().stream()
+                .map(Object::toString)
+                .toList()));
+    HeadlessFx.run(() -> {
+      Scene scene = new Scene(new Pane());
+      Theme.apply(scene, session.appearance(session.stateProperty().get().preferences()));
+      scene.getRoot().applyCss();
+    });
+
+    // Once the preferences are written with another one, nothing is said any more.
+    files.preferences("[workspace]\nroots = [\"" + files.root() + "\"]\n");
+    session.refresh();
+    TestWorkspace.await(session, state -> state.preferenceProblems().isEmpty());
+  }
+
+  private Session openWithStylesheet(String name) {
+    files.preferences(
+        "[ui]\nuser_stylesheet = \""
+            + name
+            + "\"\n[workspace]\nroots = [\""
+            + files.root()
+            + "\"]\n");
+    return files.open();
+  }
+
+  private static List<String> problems(Session session) {
+    return HeadlessFx.call(() ->
+        session.stateProperty().get().preferenceProblems().stream().map(Object::toString).toList());
   }
 
   private static Optional<String> stylesheet(Session session) {

@@ -43,7 +43,6 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleWords;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 
 /** The diagnostics on the clipboard, which is that of the headless platform. */
@@ -82,7 +81,7 @@ class DiagnosticActionsTest {
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
-      new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+      new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
       window.stage().show();
     });
   }

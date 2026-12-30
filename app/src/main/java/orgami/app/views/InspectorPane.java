@@ -614,6 +614,7 @@ public final class InspectorPane extends StackPane {
         choices.add(
             new Choice(
                 word.word(),
+                word.key(),
                 entry.state().map(KeywordMark::word).filter(word.word()::equals).isPresent(),
                 () -> choose(state, shown -> Change.state(shown, Optional.of(word.word())))));
       }
@@ -881,8 +882,12 @@ public final class InspectorPane extends StackPane {
                     : Optional.of(messages.text("inspector.tags.invalid")),
             text -> add(typed(text)));
     private final Label unlisted = faint("");
+    private final Label exclusive = faint("");
     private List<String> names = List.of();
     private List<String> offered = List.of();
+
+    /** The tags that the last addition takes off, as one of their group came. */
+    private List<String> replaced = List.of();
 
     Tags() {
       getStyleClass().add("inspector-lines");
@@ -890,7 +895,8 @@ public final class InspectorPane extends StackPane {
       offer.getStyleClass().add("quiet-button");
       other.field().setPromptText(messages.text("inspector.tags.other"));
       other.field().textProperty().addListener((_, _, _) -> showUnlisted());
-      getChildren().addAll(pills, offer, other, unlisted);
+      getChildren().addAll(pills, exclusive, offer, other, unlisted);
+      visible(exclusive, false);
     }
 
     private static List<String> typed(String text) {
@@ -909,6 +915,14 @@ public final class InspectorPane extends StackPane {
 
     void clear() {
       other.show("", false);
+      replaced = List.of();
+    }
+
+    /** Says which tags went by themselves, once they have gone and until they come back. */
+    private void showExclusive() {
+      boolean gone = !replaced.isEmpty() && names.stream().noneMatch(replaced::contains);
+      visible(exclusive, gone);
+      exclusive.setText(messages.text("inspector.tags.exclusive", String.join(", ", replaced)));
     }
 
     void show(InspectorModel entry, boolean enabled) {
@@ -938,6 +952,7 @@ public final class InspectorPane extends StackPane {
       visible(offer, enabled && !offer.getItems().isEmpty());
       visible(other, enabled);
       showUnlisted();
+      showExclusive();
     }
 
     private Node pill(TagMark tag, boolean enabled) {
@@ -964,15 +979,16 @@ public final class InspectorPane extends StackPane {
       return box;
     }
 
-    /** The tags that the entry has keep their order; the new ones come after them. */
     private void add(List<String> tags) {
       if (names.containsAll(tags)) {
         other.show("", true);
         return;
       }
-      change(entry ->
-          Stream.concat(ownTags(entry), tags.stream().filter(tag -> !entry.ownTags().contains(tag)))
-              .toList());
+      change(entry -> {
+        List<String> after = entry.file().settings().tags().added(entry.ownTags(), tags);
+        replaced = ownTags(entry).filter(tag -> !after.contains(tag)).distinct().toList();
+        return after;
+      });
     }
 
     /**
@@ -981,6 +997,7 @@ public final class InspectorPane extends StackPane {
      */
     private void change(Function<EntryInfo, List<String>> tags) {
       offer.pseudoClassStateChanged(WAITING, true);
+      replaced = List.of();
       submit(entry -> Change.tags(entry, tags.apply(entry.info())));
     }
 

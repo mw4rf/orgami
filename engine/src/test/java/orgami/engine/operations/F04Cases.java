@@ -1,6 +1,7 @@
 package orgami.engine.operations;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -8,6 +9,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.settings.OrgFile;
+import orgami.engine.settings.TagSettings;
 
 /** F04: {@link SetTags}. */
 final class F04Cases implements FeatureCases {
@@ -60,6 +62,13 @@ final class F04Cases implements FeatureCases {
       throw new IllegalArgumentException("keys: " + keys);
     }
     String text = keys.substring(0, keys.length() - ENTER.length()).stripTrailing();
+    TagSettings offered = file.settings().tags();
+    if (offered.offered().stream().anyMatch(tag -> tag.key().isPresent())) {
+      return chosen(
+          offered,
+          file.document().allEntries().get(entry).headline().tagNames(file.document().source()),
+          text);
+    }
     List<String> tags = new ArrayList<>();
     if ((text + " ").startsWith(CLEAR)) {
       text = text.substring(Math.min(text.length(), CLEAR.length()));
@@ -69,6 +78,24 @@ final class F04Cases implements FeatureCases {
     }
     NOT_IN_A_TAG.splitAsStream(text).filter(Predicate.not(String::isEmpty)).forEach(tags::add);
     return tags;
+  }
+
+  /**
+   * The tags after a key of the fast selection, which opens where the file gives keys to its tags.
+   * Emacs then writes all of them in the order of the {@code #+TAGS:} line; orgami adds the new one
+   * at the end, as for a tag that is typed.
+   */
+  private static List<String> chosen(TagSettings settings, List<String> own, String key) {
+    List<String> order = settings.offered().stream().map(TagSettings.Offered::tag).toList();
+    String added =
+        settings.offered().stream()
+            .filter(tag -> tag.key().filter(key::equals).isPresent())
+            .map(TagSettings.Offered::tag)
+            .findFirst()
+            .orElseThrow();
+    return settings.added(own, List.of(added)).stream()
+        .sorted(Comparator.comparingInt(order::indexOf))
+        .toList();
   }
 
   private static List<String> anyTags(Random random) {

@@ -29,6 +29,7 @@ import orgami.engine.properties.TypedValue;
 import orgami.engine.query.GroupKey;
 import orgami.engine.report.Total;
 import orgami.engine.settings.PriorityRange;
+import orgami.engine.settings.TodoKeywords;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.ViewProblem;
 import orgami.engine.view.ViewResult;
@@ -184,13 +185,13 @@ public final class ViewRows {
 
   /** The colour comes from the settings of the file, which may declare its own keywords. */
   static KeywordMark keyword(EntryInfo entry, String word) {
-    boolean done = entry.file().settings().keywords().isDone(word);
+    TodoKeywords keywords = entry.file().settings().keywords();
+    boolean done = keywords.isDone(word);
     return new KeywordMark(
         word,
-        Tint.of(
-            entry.file().settings().keywords().settings(word).color(),
-            done ? Tint.DONE : Tint.OPEN),
-        done);
+        Tint.of(keywords.settings(word).color(), done ? Tint.DONE : Tint.OPEN),
+        done,
+        keywords.settings(word).key());
   }
 
   static Optional<PriorityLabel> priority(EntryInfo entry) {

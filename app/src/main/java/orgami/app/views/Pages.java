@@ -77,7 +77,7 @@ public final class Pages {
                   ? "problems.preferences.text"
                   : "problems.preferences.kept"));
       list(page, state, PreferenceProblem.Severity.ERROR);
-    } else if (!state.preferenceProblems().isEmpty()) {
+    } else if (state.preferenceProblemCount() > 0) {
       section(
           page, messages.text("problems.warnings.title"), messages.text("problems.warnings.text"));
       list(page, state, PreferenceProblem.Severity.WARNING);
@@ -95,6 +95,11 @@ public final class Pages {
                 case LINK_TO_PARENT -> "link";
               };
       section(page, messages.text(key + ".title"), messages.text(key + ".text", problem.path()));
+    }
+    if (!state.hasInvalidPreferences()
+        && state.preferenceProblems().size() > state.preferenceProblemCount()) {
+      section(page, messages.text("problems.notes.title"), messages.text("problems.notes.text"));
+      list(page, state, PreferenceProblem.Severity.NOTE);
     }
     List<Button> buttons = new ArrayList<>(List.of(choose()));
     buttons.add(button("problems.retry", retry));

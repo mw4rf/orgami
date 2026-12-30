@@ -10,7 +10,7 @@ import orgami.engine.preferences.Preferences;
  * shares with it whatever did not change.
  *
  * @param preferences those of the last valid file; the defaults if there was none
- * @param preferenceProblems errors and warnings of the file
+ * @param preferenceProblems errors, warnings and notes of the file
  * @param problems what else went wrong, outside the workspace
  * @param content empty until the files are read
  * @param today the day to which everything relative refers
@@ -63,6 +63,14 @@ public record SessionState(
   public boolean hasInvalidPreferences() {
     return preferenceProblems.stream()
         .anyMatch(problem -> problem.severity() == PreferenceProblem.Severity.ERROR);
+  }
+
+  /** Returns how many errors and warnings the preferences file has. Notes are not counted. */
+  public int preferenceProblemCount() {
+    return (int)
+        preferenceProblems.stream()
+            .filter(problem -> problem.severity() != PreferenceProblem.Severity.NOTE)
+            .count();
   }
 
   SessionState with(Phase phase) {

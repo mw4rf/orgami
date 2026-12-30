@@ -211,8 +211,12 @@ public sealed interface ListItem {
    */
   record Column(String key, String label, boolean number) {}
 
-  /** The keyword of an entry with its colour. */
-  record KeywordMark(String word, Tint tint, boolean done) {
+  /**
+   * The keyword of an entry with its colour.
+   *
+   * @param key the character that chooses it, of the file or else of the preferences
+   */
+  record KeywordMark(String word, Tint tint, boolean done, Optional<String> key) {
     @Override
     public String toString() {
       return "KeywordMark[done=" + done + "]";

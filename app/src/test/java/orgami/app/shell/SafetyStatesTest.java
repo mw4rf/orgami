@@ -65,7 +65,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.BackupSheet;
 import orgami.app.views.OutlinePage;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.orgcore.edit.LineDiff;
 import orgami.store.WritePolicy;
@@ -127,7 +126,7 @@ class SafetyStatesTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 800);
     scene = fx(() -> window.stage().getScene());
@@ -189,7 +188,10 @@ class SafetyStatesTest {
     return fx(() -> session.stateProperty().get());
   }
 
-  /** The number of the smoke check, of the status bar and of the page is one. */
+  /**
+   * The number of the smoke check, of the status bar and of the page is one. The keys that are not
+   * used in this version are listed and not counted.
+   */
   @ParameterizedTest
   @EnumSource
   void theNoticesOfTheDemonstrationAreAsManyAsTheStatusBarSays(Language language) {
@@ -204,6 +206,15 @@ class SafetyStatesTest {
                 .findFirst()
                 .orElseThrow()));
     assertEquals(47, awaitFindings().count());
+    Findings.Group unused = awaitFindings().groups().getLast();
+    assertEquals(Findings.Kind.UNUSED_PREFERENCES, unused.kind());
+    assertEquals(6, unused.findings().size());
+    assertTrue(
+        fx(() ->
+            all(scene.lookup(".status-bar"))
+                .filter(Labeled.class::isInstance)
+                .map(node -> ((Labeled) node).getText())
+                .noneMatch(messages.count("count.preference-warnings", 6)::equals)));
     assertEquals(47, Findings.count(state(), List.of()));
     Snapshots.save("notices-demo" + suffix(language), scene);
   }
@@ -240,7 +251,7 @@ class SafetyStatesTest {
             + files.root()
             + "\", \""
             + directory.resolve("nowhere")
-            + "\"]\n[[property]]\nkey = \"PRICE\"\ntype = \"decimal\"\n"
+            + "\"]\n[ids]\nensure = \"file\"\n[[property]]\nkey = \"PRICE\"\ntype = \"decimal\"\n"
             + ALL);
     show();
   }
@@ -317,6 +328,29 @@ class SafetyStatesTest {
     follow(finding);
     awaitText(messages.text("problems.title"));
     assertTrue(fx(() -> preferencesWindow().isEmpty()));
+  }
+
+  /** What is only worth a note keeps nobody on the page, and can be read there. */
+  @Test
+  void aNoteDoesNotKeepThePageOfTheProblems() throws IOException {
+    Path missing = directory.resolve("missing");
+    files.write("a.org", "* A\n");
+    files.preferences(
+        "[ids]\nensure = \"file\"\n[workspace]\nroots = [\""
+            + files.root()
+            + "\", \""
+            + missing
+            + "\"]\n"
+            + ALL);
+    show();
+    awaitText(messages.text("problems.title"));
+    assertTrue(fx(() -> texts().anyMatch(messages.text("problems.notes.title")::equals)));
+    assertTrue(fx(() -> texts().noneMatch(messages.text("problems.warnings.title")::equals)));
+    Snapshots.save("problems-note", scene);
+
+    Files.createDirectories(missing);
+    session.retry();
+    HeadlessFx.waitUntil("left", () -> texts().noneMatch(messages.text("problems.title")::equals));
   }
 
   private void follow(Finding finding) {

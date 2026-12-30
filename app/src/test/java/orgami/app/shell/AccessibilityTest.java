@@ -59,7 +59,6 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.LoadingPage;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 
 /**
@@ -121,13 +120,14 @@ class AccessibilityTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), 1000, 900);
     scene = fx(() -> window.stage().getScene());
   }
 
   private void open() {
+    files.withoutSpan();
     show();
     session.start();
     TestWorkspace.await(session, state -> state.phase() instanceof Ready);

@@ -18,6 +18,10 @@ final class Problems {
     add(Severity.WARNING, position, path, message);
   }
 
+  void note(SourcePosition position, PreferencePath path, String message) {
+    add(Severity.NOTE, position, path, message);
+  }
+
   private void add(Severity severity, SourcePosition at, PreferencePath path, String message) {
     found.add(new PreferenceProblem(severity, at.line(), at.column(), path.toString(), message));
   }

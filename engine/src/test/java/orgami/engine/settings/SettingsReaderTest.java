@@ -14,14 +14,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.Files;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.diagnostics.FileDiagnostics;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.Preferences;
-import orgami.engine.preferences.PreferencesReader;
-import orgami.engine.preferences.PreferencesResult;
 import orgami.engine.preferences.TagPreferences.Group;
 import orgami.engine.preferences.TodoPreferences.Keyword;
 import orgami.engine.settings.TagSettings.Offered;
@@ -180,6 +179,28 @@ class SettingsReaderTest {
             .toList());
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    // own, added, after
+    "'', one, one",
+    "one x, two, x two",
+    "x one, one, x one",
+    "one y, x, y x",
+    "g y, z, g y z",
+    "far, one two, far two",
+    "one far one, x, far x",
+    "ONE, two, ONE two",
+  })
+  void aTagOfAnExclusiveGroupTakesTheOthersOff(String own, String added, String after) {
+    // The preferences have the exclusive group of one and two.
+    TagSettings tags = read(PREFERENCES, "#+TAGS: { one(1) x } [ g : y z ]\n").settings().tags();
+    assertEquals(words(after), tags.added(words(own), words(added)));
+  }
+
+  private static List<String> words(String text) {
+    return text.isEmpty() ? List.of() : List.of(text.split(" "));
+  }
+
   @Test
   void otherLines() {
     Settings settings =
@@ -303,8 +324,6 @@ class SettingsReaderTest {
   }
 
   private static Preferences preferences(String text) {
-    PreferencesResult result = new PreferencesReader().read(text);
-    assertEquals(List.of(), result.problems());
-    return result.preferences();
+    return Files.preferences(text);
   }
 }

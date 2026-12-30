@@ -19,7 +19,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -28,6 +29,7 @@ import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
+import orgami.app.work.Background;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
@@ -69,8 +71,7 @@ public final class TestWorkspace implements AutoCloseable {
           },
           GitSync.Limits.DEFAULT);
 
-  public Executor loader =
-      Executors.newFixedThreadPool(4, work -> Thread.ofPlatform().daemon().unstarted(work));
+  public Executor loader = loader();
 
   public TestWorkspace(Path directory) {
     this.directory = directory;
@@ -169,6 +170,12 @@ public final class TestWorkspace implements AutoCloseable {
     return this;
   }
 
+  /** Takes out the span of the calendar, by which the window would start with it. */
+  public TestWorkspace withoutSpan() {
+    preferences(read(preferencesFile()).replaceFirst("(?m)^default_span = .*$", ""));
+    return this;
+  }
+
   public static String resource(String name) {
     try (InputStream stream = TestWorkspace.class.getResourceAsStream(name)) {
       return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -250,5 +257,24 @@ public final class TestWorkspace implements AutoCloseable {
     sessions.forEach(
         session -> session.closed().toCompletableFuture().orTimeout(1, TimeUnit.MINUTES).join());
     sessions.clear();
+  }
+
+  /** Returns the background of a window; see {@link #loader()}. */
+  public static Background background() {
+    return new Background(loader());
+  }
+
+  /** The threads end when they have nothing to do: those of all tests of a run are too many. */
+  private static Executor loader() {
+    ThreadPoolExecutor pool =
+        new ThreadPoolExecutor(
+            4,
+            4,
+            2,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            work -> Thread.ofPlatform().daemon().unstarted(work));
+    pool.allowCoreThreadTimeOut(true);
+    return pool;
   }
 }

@@ -100,7 +100,7 @@ todo.keyword.DONE.color = ""        | 1:27: todo.keyword.DONE.color: expected a 
 todo.keyword.DONE.requires = ["a b"] | 1:31: todo.keyword.DONE.requires[0]: expected a property name without space, found the text "a b"
 tags.exclude_from_inheritance = ["a-b"] | 1:34: tags.exclude_from_inheritance[0]: expected a tag: letters, digits, _, @, # or %, found the text "a-b"
 tags.key.a = "xy"                   | 1:14: tags.key.a: expected one character, found the text "xy"
-tags.key."a b" = "x"                | 1:1: tags.key."a b": expected as key a tag: letters, digits, _, @, # or %
+tags.color."a b" = "x"              | 1:1: tags.color."a b": expected as key a tag: letters, digits, _, @, # or %
 priorities.highest = "a"            | 1:22: priorities.highest: expected a capital letter, or a number from 0 to 64, found the text "a"
 priorities.lowest = "65"            | 1:21: priorities.lowest: expected a capital letter, or a number from 0 to 64, found the text "65"
 log.into_drawer = "A:B"             | 1:19: log.into_drawer: expected a drawer name: letters, digits, _ or -, found the text "A:B"
@@ -208,6 +208,7 @@ priorities.default = "D"            | 1:22: priorities.default: D is not between
       textBlock =
 """
 colour = 1                          | 1:1: colour: unknown key, ignored
+format.day_names = "tlh"            | 1:20: format.day_names: the names of the days are not known in this language: no date is written
 [colours]/a = 1                     | 1:1: colours: unknown key, ignored
 [log]/dome = "time"                 | 2:1: log.dome: unknown key, ignored
 todo.words = 1                      | 1:1: todo.words: unknown key, ignored
@@ -218,7 +219,6 @@ notes.daily.x = 1                   | 1:1: notes.daily.x: unknown key, ignored
 refile.targets = [{ scope = "workspace", max_level = 1, x = 1 }] | 1:57: refile.targets[0].x: unknown key, ignored
 todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has this keyword
 [todo.keyword]/TODO.key = "t"/DONE.key = "t" | 3:12: todo.keyword.DONE.key: already the selection key of "TODO"
-[tags.key]/a = "x"/b = "x"          | 3:5: tags.key.b: already the selection key of "a"
 [[view]]/name = "V"/[[view.block]]/query = "q"/columns = ["K"] | 5:12: view[0].block[0].columns[0]: no such property is declared
 [[view]]/name = "V"/[[view.block]]/query = "q"/group_by = "property:K" | 5:12: view[0].block[0].group_by: no such property is declared
 [[view]]/name = "V"/[[view.block]]/query = "q"/sum = "K" | 5:7: view[0].block[0].sum: no integer, decimal or duration property has this key
@@ -234,6 +234,16 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
         Severity.WARNING,
         "[[property]]/key = \"K\"/[[view]]/name = \"V\"/block = [{ query = \"q\", sum = \"K\" }]",
         "5:31: view[0].block[0].sum: no integer, decimal or duration property has this key");
+  }
+
+  /** A key that is not used is checked all the same. */
+  @Test
+  void aNoteIsNoWarning() {
+    assertEquals(
+        List.of(Severity.NOTE, Severity.WARNING),
+        reader.read("[tags.key]\na = \"x\"\nb = \"x\"").problems().stream()
+            .map(PreferenceProblem::severity)
+            .toList());
   }
 
   /** The clocked time is no property, and Org reads its name in any letter case. */

@@ -15,7 +15,9 @@ public record PreferenceProblem(
     /** The whole file is set aside: the defaults apply, and it must not be written. */
     ERROR,
     /** The file applies. */
-    WARNING
+    WARNING,
+    /** The file applies, and has something that this version does not use. Nothing is wrong. */
+    NOTE
   }
 
   /** Returns the message with the place in front. */

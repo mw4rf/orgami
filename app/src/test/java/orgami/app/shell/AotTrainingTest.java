@@ -126,7 +126,7 @@ class AotTrainingTest {
                     messages,
                     new Commands(messages, Map.of()),
                     WindowState.DEFAULT);
-            Background background = Background.standard();
+            Background background = TestWorkspace.background();
             Workbench workbench =
                 new Workbench(made, session, background, messages, (_, _, _, _) -> {});
             new AotTraining(area.workspace(), made, session, workbench, background, messages)

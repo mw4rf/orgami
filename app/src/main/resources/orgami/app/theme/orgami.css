@@ -419,6 +419,15 @@
     -fx-text-fill: -og-text-on-accent;
 }
 
+.choice-key {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.menu-item:focused .choice-key {
+    -fx-text-fill: -og-text-on-accent;
+}
+
 /* ---- Entries: keywords, tags, priorities, dates ------------------------------------------ */
 
 .tint-red { -og-tint: -og-red; }

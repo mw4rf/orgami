@@ -21,15 +21,9 @@ final class Stamps {
     this.language = format.dayNames();
   }
 
-  /**
-   * Returns whether the Java runtime knows the day names. Without the data of a language it gives
-   * the English ones, or numbers (plan/CONFIG.md §14).
-   */
+  /** Returns whether the Java runtime knows the day names. */
   boolean canWriteDayNames() {
-    boolean english = language.getLanguage().equals(Locale.ENGLISH.getLanguage());
-    return english
-        || !name(DayOfWeek.MONDAY, language).equals(name(DayOfWeek.MONDAY, Locale.ENGLISH))
-        || !name(DayOfWeek.SUNDAY, language).equals(name(DayOfWeek.SUNDAY, Locale.ENGLISH));
+    return FormatPreferences.hasDayNames(language);
   }
 
   /** Returns a moment as Org records it: {@code [2024-02-29 Thu 14:05]}. */

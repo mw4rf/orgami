@@ -2,10 +2,12 @@ package orgami.app.session;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -20,14 +22,21 @@ import orgami.store.ApplicationFile;
 final class PreferencesFile {
   private static final PreferencePath ROOTS = PreferencePath.of("workspace", "roots");
 
+  private static final PreferencePath STYLESHEET = PreferencePath.of("ui", "user_stylesheet");
+
   private final ApplicationFile file;
+  private final Function<String, Optional<Path>> stylesheet;
   private final PreferencesReader reader = new PreferencesReader();
 
   /** The content that was last read or written here, by which a change of others is known. */
   private Optional<byte[]> known = Optional.empty();
 
-  PreferencesFile(Path dataDirectory) {
+  /**
+   * @param stylesheet gives the place of the stylesheet that the preferences name
+   */
+  PreferencesFile(Path dataDirectory, Function<String, Optional<Path>> stylesheet) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
+    this.stylesheet = stylesheet;
   }
 
   /**
@@ -40,7 +49,18 @@ final class PreferencesFile {
 
   /** What was last read or written here; empty if there is no file. */
   PreferencesDocument document() {
-    return PreferencesDocument.of(known.orElse(new byte[0]));
+    PreferencesDocument document = PreferencesDocument.of(known.orElse(new byte[0]));
+    boolean missing =
+        document
+            .result()
+            .preferences()
+            .ui()
+            .userStylesheet()
+            .filter(written -> stylesheet.apply(written).filter(Files::isReadable).isEmpty())
+            .isPresent();
+    return missing
+        ? document.withWarning(STYLESHEET, "there is no such file, nothing is read from it")
+        : document;
   }
 
   /**
@@ -63,7 +83,7 @@ final class PreferencesFile {
 
   /** Returns what the preferences just written say. */
   Loaded loaded(PreferencesEdit.Done written) {
-    return loaded(written.result(), written.text());
+    return loaded(document().result(), written.text());
   }
 
   /** Returns the content as it is now, without taking note of it. */
@@ -86,7 +106,7 @@ final class PreferencesFile {
     if (content.isEmpty()) {
       return new Loaded(new PreferencesResult(Preferences.DEFAULTS, List.of()), Optional.empty());
     }
-    return loaded(reader.read(content.get()), text(content.get()));
+    return loaded(document().result(), text(content.get()));
   }
 
   private Loaded loaded(PreferencesResult result, String text) {
@@ -109,11 +129,11 @@ final class PreferencesFile {
     }
     List<String> written = roots.stream().map(Path::toString).toList();
     return switch (new PreferencesEditor().set(before.map(this::text).orElse(""), ROOTS, written)) {
-      case PreferencesEdit.Done(String text, PreferencesResult result) -> {
+      case PreferencesEdit.Done(String text, _) -> {
         byte[] after = text.getBytes(StandardCharsets.UTF_8);
         file.write(after, before);
         known = Optional.of(after);
-        yield loaded(result, text);
+        yield loaded(document().result(), text);
       }
       case PreferencesEdit.Refused(String reason, _) -> throw new IOException(reason);
     };

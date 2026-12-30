@@ -1,12 +1,15 @@
 package orgami.app.controls;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.input.KeyEvent;
 
 /**
  * A value and the menu of those that can take its place. A choice changes nothing here: it is
@@ -16,9 +19,17 @@ public final class ChoiceButton extends MenuButton {
   /**
    * A line of the menu.
    *
+   * @param key the character that chooses it while the menu is open; shown beside the name
    * @param current whether it is the value that the button shows
    */
-  public record Choice(String name, boolean current, Runnable chosen) {}
+  public record Choice(String name, Optional<String> key, boolean current, Runnable chosen) {
+    public Choice(String name, boolean current, Runnable chosen) {
+      this(name, Optional.empty(), current, chosen);
+    }
+  }
+
+  /** What is chosen by a key while the menu of the button is open. */
+  private List<Choice> choices = List.of();
 
   private final String name;
 
@@ -31,11 +42,19 @@ public final class ChoiceButton extends MenuButton {
     this.name = name;
     setAccessibleText(name);
     setMaxWidth(Double.MAX_VALUE);
+    addEventHandler(
+        KeyEvent.KEY_TYPED,
+        event -> {
+          if (isShowing()) {
+            choose(event, choices, this::hide);
+          }
+        });
   }
 
   /** Shows a value and what can be chosen. */
   public void show(String value, List<Choice> choices) {
     setText(value);
+    this.choices = List.copyOf(choices);
     setItems(getItems()::setAll, choices);
   }
 
@@ -52,7 +71,23 @@ public final class ChoiceButton extends MenuButton {
   public static ContextMenu menu(List<Choice> choices) {
     ContextMenu menu = new ContextMenu();
     setItems(menu.getItems()::setAll, choices);
+    menu.addEventHandler(KeyEvent.KEY_TYPED, event -> choose(event, choices, menu::hide));
     return menu;
+  }
+
+  /** Runs the first choice that has the character typed, as a click on it would. */
+  private static void choose(KeyEvent event, List<Choice> choices, Runnable hide) {
+    if (event.isShortcutDown() || event.isControlDown()) {
+      return;
+    }
+    choices.stream()
+        .filter(choice -> choice.key().filter(event.getCharacter()::equals).isPresent())
+        .findFirst()
+        .ifPresent(choice -> {
+          event.consume();
+          hide.run();
+          choice.chosen().run();
+        });
   }
 
   private static void setItems(Consumer<List<MenuItem>> items, List<Choice> choices) {
@@ -67,9 +102,17 @@ public final class ChoiceButton extends MenuButton {
           // A name of the user may contain an underscore, which is not a mnemonic.
           item.setMnemonicParsing(false);
           item.setSelected(choice.current());
+          choice.key().ifPresent(key -> item.setGraphic(keyLabel(key)));
           item.setOnAction(_ -> choice.chosen().run());
           return (MenuItem) item;
         })
         .toList();
+  }
+
+  /** A screen reader does not say it: a menu gives it the name of a check item alone. */
+  private static Label keyLabel(String key) {
+    Label label = new Label(key);
+    label.getStyleClass().add("choice-key");
+    return label;
   }
 }

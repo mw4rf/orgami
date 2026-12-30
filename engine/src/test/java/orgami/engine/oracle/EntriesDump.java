@@ -111,7 +111,7 @@ public record EntriesDump(
           default -> throw new IllegalStateException(name + ": profile " + profile);
         };
     PreferencesResult result = new PreferencesReader().read(text);
-    if (!result.problems().isEmpty()) {
+    if (!orgami.engine.Files.problems(result).isEmpty()) {
       throw new IllegalStateException(name + ": " + result.problems());
     }
     return result.preferences();

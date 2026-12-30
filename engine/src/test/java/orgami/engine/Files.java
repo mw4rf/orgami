@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
@@ -25,8 +26,19 @@ public final class Files {
 
   public static Preferences preferences(String text) {
     PreferencesResult result = new PreferencesReader().read(text);
-    assertEquals(List.of(), result.problems());
+    assertEquals(List.of(), problems(result));
     return result.preferences();
+  }
+
+  /**
+   * The problems of a file, without the remarks on keys that nothing follows yet and on a language
+   * whose days the runtime cannot name.
+   */
+  public static List<PreferenceProblem> problems(PreferencesResult result) {
+    return result.problems().stream()
+        .filter(problem -> problem.severity() != PreferenceProblem.Severity.NOTE)
+        .filter(problem -> !problem.message().startsWith("the names of the days are not known"))
+        .toList();
   }
 
   /** The demonstration file under the sample preferences. */

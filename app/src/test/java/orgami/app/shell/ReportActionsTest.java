@@ -69,7 +69,6 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.report.Report;
@@ -190,7 +189,7 @@ class ReportActionsTest {
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
       workbench =
-          new Workbench(window, session, Background.standard(), messages, (_, _, _, _) -> {});
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
       workbench.setFileSaver((_, title, name, chosen) -> {
         asked.add(title + "|" + name);
         choice.ifPresent(chosen);

@@ -1,5 +1,6 @@
 package orgami.engine.settings;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -27,6 +28,27 @@ public record TagSettings(
     excludedFromInheritance = Set.copyOf(excludedFromInheritance);
     offered = List.copyOf(offered);
     groups = List.copyOf(groups);
+  }
+
+  /**
+   * Returns the tags of an entry after others are added to them: the ones it has keep their order,
+   * and the new ones come last. A new tag of an exclusive group takes the others of the group off,
+   * as the fast selection of Org does (oracle {@code tags-fast-*}); a tag that the entry has
+   * already changes nothing.
+   *
+   * @param own the tags of the entry itself
+   */
+  public List<String> added(List<String> own, List<String> names) {
+    List<String> tags = new ArrayList<>(own);
+    for (String name : names) {
+      if (!tags.contains(name)) {
+        groups.stream()
+            .filter(group -> group.exclusive() && group.tags().contains(name))
+            .forEach(group -> tags.removeAll(group.tags()));
+        tags.add(name);
+      }
+    }
+    return List.copyOf(tags);
   }
 
   /**
