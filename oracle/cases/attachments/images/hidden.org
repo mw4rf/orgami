@@ -1,0 +1,3 @@
+#+STARTUP: inlineimages
+#+STARTUP: noinlineimages
+[[file:pic.png]]

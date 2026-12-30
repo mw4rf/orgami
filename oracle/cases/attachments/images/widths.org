@@ -1,0 +1,176 @@
+Widths of images.
+
+#+ATTR_ORG: :width 120
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 120px
+[[file:pic.png]]
+
+#+ATTR_ORG: :width +120
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 50%
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 100%
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 0.5
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 1.5
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 2.5
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 150%
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 200%
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 12.5%
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 4in
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 120 px
+[[file:pic.png]]
+
+#+ATTR_ORG: :width t
+[[file:pic.png]]
+
+#+ATTR_ORG: :width nil
+[[file:pic.png]]
+
+#+ATTR_ORG: :width abc
+[[file:pic.png]]
+
+#+ATTR_ORG: :width
+[[file:pic.png]]
+
+#+ATTR_ORG: :width "120"
+[[file:pic.png]]
+
+#+ATTR_ORG: :width -120
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 0
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 0%
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 1.0
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 40 :align center
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 2
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 007
+[[file:pic.png]]
+
+#+ATTR_ORG: :width .5
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 5.
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 1e2
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 120PX
+[[file:pic.png]]
+
+#+ATTR_ORG: :align center :width 60
+[[file:pic.png]]
+
+#+ATTR_ORG: 60
+[[file:pic.png]]
+
+#+ATTR_ORG: ignored :width 60
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60 :width 70
+[[file:pic.png]]
+
+#+ATTR_ORG: :WIDTH 60
+[[file:pic.png]]
+
+#+attr_org: :width 60
+[[file:pic.png]]
+
+#+ATTR_ORG: :align center
+#+ATTR_ORG: :width 60
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+#+ATTR_ORG: :width 70
+[[file:pic.png]]
+
+#+ATTR_ORG: :width
+#+ATTR_ORG: 60
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+#+CAPTION: A caption
+#+NAME: picture
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+#+TITLE: no affiliated line
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+# comment
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+A paragraph
+of lines [[file:pic.png]] with two [[file:pic.jpg]]
+
+#+ATTR_ORG: :width 60
+| [[file:pic.png]] |
+
+#+ATTR_ORG: :width 60
+- [[file:pic.png]]
+- item
+
+  #+ATTR_ORG: :width 60
+  [[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+#+BEGIN_QUOTE
+[[file:pic.png]]
+#+END_QUOTE
+
+#+ATTR_ORG: :width 60
+* Title [[file:pic.png]]
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 60
+[[file:pic.png][file:pic.jpg]]
+
+#+ATTR_ORG[option]: :width 60
+[[file:pic.png]]
+
+#+ATTR_HTML: :width 60
+[[file:pic.png]]
+
+#+ATTR_ORG: :width 4in
+#+ATTR_HTML: :width 60
+[[file:pic.png]]
+
+#+ATTR_ORG: :height 9
+#+ATTR_LATEX: :width 0.5\textwidth
+#+ATTR_HTML: :width 60
+[[file:pic.png]]

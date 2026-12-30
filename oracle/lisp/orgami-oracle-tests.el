@@ -450,6 +450,42 @@ TEXTS is the alist of its files."
            ,@body)
        (delete-directory directory t))))
 
+(ert-deftest orgami-oracle-attachments-dump-of-every-field ()
+  (require 'org-attach)
+  (orgami-oracle-tests--linked
+      '(("a.org" . "#+STARTUP: inlineimages
+[[attachment:p.png]]
+#+ATTR_ORG: :width 7
+[[file:p.png]]
+* A
+:PROPERTIES:
+:DIR: d
+:END:
+** B
+[[attachment:p.png]]\n")
+        ("p.png" . "")
+        ("d/p.png" . ""))
+    (let ((dump (orgami-oracle-attachments-dump "w" directory 'p)))
+      (should (string-prefix-p "# Written by ./og oracle --update. Do not edit.\nworkspace: w\nprofile: p\n"
+                               dump))
+      (should (equal (substring dump (string-search "\nfile: " dump)) "
+file: a.org
+images: shown
+
+link: 2:1 bracket attachment p.png
+attached: p.png
+image: p.png
+
+link: 4:1 bracket file p.png
+image: p.png
+width: 7
+
+link: 10:1 bracket attachment p.png
+attached: p.png
+inherited: d/p.png
+image: p.png
+")))))
+
 (ert-deftest orgami-oracle-links-dump-of-every-outcome ()
   (orgami-oracle-tests--linked
       '(("a.org" . "[[*Walk]] [[id:x]] [[*Fly]] [[file:c.org]] [[file:d.pdf]] [[file:a.org]] [[.]]

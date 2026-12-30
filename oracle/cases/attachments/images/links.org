@@ -1,0 +1,44 @@
+#+LINK: pics file:
+#+LINK: many file:%s.png
+
+Forms: [[file:pic.png]] [[./pic.png]] [[pic.png]] file:pic.png <file:pic.png> [[file:./pic.png]]
+Others: [[file:CAPITALS.PNG]] [[file:pic.jpg]] [[file:pic.jpeg]] [[file:pic.gif]] [[file:pic.webp]]
+None: [[file:pic.txt]] [[file:missing.png]] [[https://example.org/pic.png]] [[file:sub dir]] [[id:pic.png]]
+Described: [[file:pic.png][some text]] [[file:pic.png][file:pic.png]] [[file:pic.png][<file:pic.png>]]
+Described: [[https://example.org][file:pic.png]] [[file:pic.png][./pic.png]] [[file:pic.png][see file:pic.png]]
+Described: [[file:missing.png][file:pic.png]] [[file:pic.txt][file:pic.png]] [[file:pic.png][file:pic.txt]]
+Described: [[https://example.org][attachment:pic.png]] [[file:pic.png][file:pic.png see]] [[file:pic.png][ file:pic.png ]]
+Paths: [[file:sub dir/pic.png]] [[file:two words.png]] [[file:two%20words.png]] [[file:~/attachments/images/pic.png]]
+Paths: [[file:pic.png::3]] [[file+sys:pic.png]] [[file+emacs:pic.png]] [[file:outside/beyond.png]] [[../images/pic.png]]
+Abbreviations: [[pics:pic.png]] [[many:pic]] [[pics:pic.png][file:pic.jpg]]
+Attachments: [[attachment:pic.png]] attachment:pic.png <attachment:pic.png> [[attachment:pic.png][some text]]
+Not links: =[[file:pic.png]]= ~file:pic.png~ *[[file:pic.png]]* [fn:1: [[file:pic.png]]]
+* Title [[file:pic.png]] and more
+#+CAPTION: Caption [[file:pic.png]]
+A paragraph
+of several lines [[file:pic.png]] in it.
+# Comment [[file:pic.png]]
+- item [[file:pic.png]]
+- term [[file:pic.png]] :: text
+  : fixed [[file:pic.png]]
+| cell [[file:pic.png]] | file:pic.png |
+#+BEGIN_QUOTE
+[[file:pic.png]]
+#+END_QUOTE
+#+BEGIN_SRC org
+[[file:pic.png]]
+#+END_SRC
+#+BEGIN_EXAMPLE
+[[file:pic.png]]
+#+END_EXAMPLE
+#+BEGIN_VERSE
+[[file:pic.png]]
+#+END_VERSE
+:NOTES:
+[[file:pic.png]]
+:END:
+[fn:2] Note [[file:pic.png]]
+* Entry
+:PROPERTIES:
+:PICTURE: [[file:pic.png]]
+:END:

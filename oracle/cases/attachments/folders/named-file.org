@@ -1,0 +1,12 @@
+:PROPERTIES:
+:DIR: files/one
+:END:
+
+[[attachment:a.png]]
+* Entry
+[[attachment:a.png]]
+* Entry with a folder
+:PROPERTIES:
+:DIR+: more
+:END:
+[[attachment:a.png]]

@@ -1,0 +1,10 @@
+* Named
+:PROPERTIES:
+:DIR: ../files/one
+:END:
+[[attachment:a.png]]
+* Identified
+:PROPERTIES:
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]]

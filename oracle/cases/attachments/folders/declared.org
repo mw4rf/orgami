@@ -1,0 +1,6 @@
+#+PROPERTY: DIR files/one
+#+LINK: att attachment:
+
+[[attachment:a.png]]
+* Entry
+[[attachment:a.png]] [[att:a.png]]

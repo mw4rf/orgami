@@ -1,0 +1,390 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: images
+profile: org-defaults
+org-attach-id-dir: "data/"
+org-attach-use-inheritance: selective
+org-image-actual-width: t
+org-startup-with-link-previews: nil
+
+file: hidden.org
+images: hidden
+
+link: 3:1 bracket file pic.png
+image: pic.png
+
+file: links.org
+images: hidden
+
+link: 4:8 bracket file pic.png
+image: pic.png
+
+link: 4:25 bracket file ./pic.png
+image: pic.png
+
+link: 4:39 bracket fuzzy pic.png
+
+link: 4:51 plain file pic.png
+image: pic.png
+
+link: 4:64 angle file pic.png
+image: pic.png
+
+link: 4:79 bracket file ./pic.png
+image: pic.png
+
+link: 5:9 bracket file CAPITALS.PNG
+image: CAPITALS.PNG
+
+link: 5:31 bracket file pic.jpg
+image: pic.jpg
+
+link: 5:48 bracket file pic.jpeg
+image: pic.jpeg
+
+link: 5:66 bracket file pic.gif
+image: pic.gif
+
+link: 5:83 bracket file pic.webp
+image: pic.webp
+
+link: 6:7 bracket file pic.txt
+
+link: 6:24 bracket file missing.png
+
+link: 6:45 bracket https //example.org/pic.png
+
+link: 6:77 bracket file sub dir
+
+link: 6:94 bracket id pic.png
+
+link: 7:12 bracket file pic.png
+
+link: 7:40 bracket file pic.png
+image: pic.png
+
+link: 7:71 bracket file pic.png
+image: pic.png
+
+link: 8:12 bracket https //example.org
+image: pic.png
+
+link: 8:50 bracket file pic.png
+
+link: 8:78 bracket file pic.png
+
+link: 9:12 bracket file missing.png
+image: pic.png
+
+link: 9:47 bracket file pic.txt
+image: pic.png
+
+link: 9:78 bracket file pic.png
+
+link: 10:12 bracket https //example.org
+image: pic.png
+
+link: 10:56 bracket file pic.png
+
+link: 10:91 bracket file pic.png
+
+link: 11:8 bracket file sub dir/pic.png
+image: sub dir/pic.png
+
+link: 11:33 bracket file two words.png
+image: two words.png
+
+link: 11:56 bracket file two%20words.png
+
+link: 11:81 bracket file ~/attachments/images/pic.png
+image: pic.png
+
+link: 12:8 bracket file pic.png::3
+image: pic.png
+
+link: 12:28 bracket file+sys pic.png
+image: pic.png
+
+link: 12:49 bracket file+emacs pic.png
+image: pic.png
+
+link: 12:72 bracket file outside/beyond.png
+image: outside/beyond.png
+
+link: 12:100 bracket file ../images/pic.png
+image: pic.png
+
+link: 13:16 bracket file pic.png
+image: pic.png
+
+link: 13:33 bracket file pic.png
+image: pic.png
+
+link: 13:46 bracket file pic.png
+image: pic.jpg
+
+link: 14:14 bracket attachment pic.png
+attached: pic.png
+image: pic.png
+
+link: 14:37 plain attachment pic.png
+attached: pic.png
+image: pic.png
+
+link: 14:56 angle attachment pic.png
+attached: pic.png
+image: pic.png
+
+link: 14:77 bracket attachment pic.png
+attached: pic.png
+
+link: 15:47 bracket file pic.png
+image: pic.png
+
+link: 15:72 bracket file pic.png
+image: pic.png
+
+link: 16:9 bracket file pic.png
+image: pic.png
+
+link: 17:20 bracket file pic.png
+image: pic.png
+
+link: 19:18 bracket file pic.png
+image: pic.png
+
+link: 21:8 bracket file pic.png
+image: pic.png
+
+link: 22:8 bracket file pic.png
+image: pic.png
+
+link: 24:8 bracket file pic.png
+image: pic.png
+
+link: 24:27 plain file pic.png
+image: pic.png
+
+link: 26:1 bracket file pic.png
+image: pic.png
+
+link: 35:1 bracket file pic.png
+image: pic.png
+
+link: 38:1 bracket file pic.png
+image: pic.png
+
+link: 40:13 bracket file pic.png
+image: pic.png
+
+file: no-previews.org
+images: hidden
+
+file: previews.org
+images: shown
+
+file: shown.org
+images: shown
+
+link: 2:1 bracket file pic.png
+image: pic.png
+
+file: widths.org
+images: hidden
+
+link: 4:1 bracket file pic.png
+image: pic.png
+width: 120
+
+link: 7:1 bracket file pic.png
+image: pic.png
+width: 120
+
+link: 10:1 bracket file pic.png
+image: pic.png
+width: 120
+
+link: 13:1 bracket file pic.png
+image: pic.png
+width: 40
+
+link: 16:1 bracket file pic.png
+image: pic.png
+width: 80
+
+link: 19:1 bracket file pic.png
+image: pic.png
+width: 40
+
+link: 22:1 bracket file pic.png
+image: pic.png
+width: 120
+
+link: 25:1 bracket file pic.png
+image: pic.png
+
+link: 28:1 bracket file pic.png
+image: pic.png
+width: 120
+
+link: 31:1 bracket file pic.png
+image: pic.png
+width: 160
+
+link: 34:1 bracket file pic.png
+image: pic.png
+width: 10
+
+link: 37:1 bracket file pic.png
+image: pic.png
+
+link: 40:1 bracket file pic.png
+image: pic.png
+
+link: 43:1 bracket file pic.png
+image: pic.png
+
+link: 46:1 bracket file pic.png
+image: pic.png
+
+link: 49:1 bracket file pic.png
+image: pic.png
+
+link: 52:1 bracket file pic.png
+image: pic.png
+
+link: 55:1 bracket file pic.png
+image: pic.png
+
+link: 58:1 bracket file pic.png
+image: pic.png
+
+link: 61:1 bracket file pic.png
+image: pic.png
+width: 0
+
+link: 64:1 bracket file pic.png
+image: pic.png
+width: 0
+
+link: 67:1 bracket file pic.png
+image: pic.png
+width: 80
+
+link: 70:1 bracket file pic.png
+image: pic.png
+width: 40
+
+link: 73:1 bracket file pic.png
+image: pic.png
+width: 2
+
+link: 76:1 bracket file pic.png
+image: pic.png
+width: 7
+
+link: 79:1 bracket file pic.png
+image: pic.png
+width: 40
+
+link: 82:1 bracket file pic.png
+image: pic.png
+
+link: 85:1 bracket file pic.png
+image: pic.png
+
+link: 88:1 bracket file pic.png
+image: pic.png
+width: 120
+
+link: 91:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 94:1 bracket file pic.png
+image: pic.png
+
+link: 97:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 100:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 103:1 bracket file pic.png
+image: pic.png
+
+link: 106:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 110:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 114:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 118:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 123:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 127:1 bracket file pic.png
+image: pic.png
+
+link: 131:1 bracket file pic.png
+image: pic.png
+
+link: 135:1 bracket file pic.png
+image: pic.png
+
+link: 139:10 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 139:36 bracket file pic.jpg
+image: pic.jpg
+width: 60
+
+link: 142:3 bracket file pic.png
+image: pic.png
+
+link: 145:3 bracket file pic.png
+image: pic.png
+
+link: 149:3 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 153:1 bracket file pic.png
+image: pic.png
+
+link: 157:9 bracket file pic.png
+image: pic.png
+
+link: 158:1 bracket file pic.png
+image: pic.png
+
+link: 161:1 bracket file pic.png
+image: pic.jpg
+width: 60
+
+link: 164:1 bracket file pic.png
+image: pic.png
+
+link: 167:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 171:1 bracket file pic.png
+image: pic.png
+width: 60
+
+link: 176:1 bracket file pic.png
+image: pic.png
+width: 40

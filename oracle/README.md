@@ -15,6 +15,7 @@ expected result (`plan/TESTING.md` §4, DEC-014).
 | `cases/agenda/` | the agenda family: what entries mean and what the agenda lists, see "Agenda family" |
 | `cases/links/` | the links family: where links lead, see "Links family" |
 | `cases/tasks/` | the tasks family: which projects are stuck and which tasks have to wait, see "Tasks family" |
+| `cases/attachments/` | the attachments family: attached files and shown images, see "Attachments family" |
 | `cases/versions.txt` | the build that produced the expectations |
 | `org-defaults.txt` | Org's default value of each variable of `plan/CONFIG.md` §12 |
 | `profiles/` | preferences under which cases run |
@@ -63,7 +64,7 @@ path. Every `--update` regenerates all cases, so the record holds for all of the
 settles. `./og check` fails when the list and the directories differ.
 
 1. Create `cases/<operation>-<what>/`; the name uses `a-z`, `0-9` and hyphens. `syntax`,
-   `agenda` and `links` are taken.
+   `agenda`, `links`, `tasks` and `attachments` are taken.
 2. Write `input.org`. Synthetic text only, never real data, not even shortened (DEC-017). Write
    unusual bytes with `printf`.
 3. Write `case.el`, one property list, read as data and never evaluated:
@@ -573,6 +574,35 @@ Org asks its two functions in the order in which the variables were set, and sto
 refusal. The harness sets them so that other entries come before checkboxes.
 
 In Java, `TasksDump` of the engine tests reads the dumps, one for each run.
+
+## Attachments family
+
+Each directory of `cases/attachments/` is a small workspace with its other files: Org looks for them.
+The images are empty, as Emacs has no display in batch mode and makes none: the harness notes what
+Org asks for. The dump of a workspace, `<name>.attachments`, is read under `org-defaults`.
+
+| Workspace | What it settles |
+|---|---|
+| `folders` | which file `attachment:` means: `DIR`, `ATTACH_DIR` and `ID`, inheritance, folders that do not exist, the layouts of `org-attach-id-to-path-function-list` |
+| `images` | which links are shown as images (`links.org`), how wide (`widths.org`), and the options of `#+STARTUP:` |
+
+To add a case, write links in a file of a workspace, with the files that they name; then run
+`./og oracle --update` and read the dump. In Java, `AttachmentsDump` reads a dump, and
+`AttachmentsDumpTest` compares every link of every dump.
+
+Same syntax as the syntax family. The dump starts with the default values of the options concerned;
+then there is a block for each file and one for each of its links.
+
+| Field | Value |
+|---|---|
+| `file` | a file of the workspace |
+| `images` | `shown` or `hidden`: whether Org shows them when the file is opened |
+| `link` | place, then form, type and path, as in an `object: link` line |
+| `attached` | what `org-attach-expand` gives, relative to the folder of the file |
+| `inherited` | the same with `org-use-property-inheritance` set to t, if it is another one |
+| `store` | the same with `org-attach-id-dir` set to `store`, if it is another one |
+| `image` | the file that `org-link-preview-region` shows for the link |
+| `width` | the width that it asks for when `org-image-actual-width` is nil, if it is not that of the image: in pixels, or in columns of a text of 80. With the default value, t, Org reads no width |
 
 ## Beside an edited file
 

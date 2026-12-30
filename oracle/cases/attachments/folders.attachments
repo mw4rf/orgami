@@ -1,0 +1,233 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: folders
+profile: org-defaults
+org-attach-id-dir: "data/"
+org-attach-use-inheritance: selective
+org-image-actual-width: t
+org-startup-with-link-previews: nil
+
+file: declared.org
+images: hidden
+
+link: 4:1 bracket attachment a.png
+attached: a.png
+inherited: files/one/a.png
+
+link: 6:1 bracket attachment a.png
+attached: a.png
+inherited: files/one/a.png
+
+link: 6:22 bracket attachment a.png
+attached: a.png
+inherited: files/one/a.png
+
+file: here.org
+images: hidden
+
+link: 3:12 bracket attachment near.png
+attached: near.png
+image: near.png
+
+link: 3:36 bracket attachment nowhere.txt
+attached: nowhere.txt
+
+link: 8:1 bracket attachment a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 8:22 bracket attachment sub/b.png
+attached: files/one/sub/b.png
+image: files/one/sub/b.png
+
+link: 8:47 bracket attachment ../near.png
+attached: files/near.png
+
+link: 8:74 bracket attachment none.png
+attached: files/one/none.png
+
+link: 10:1 bracket attachment a.png
+attached: a.png
+inherited: files/one/a.png
+
+link: 15:1 bracket attachment u.png
+attached: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+inherited: files/one/u.png
+image: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+
+link: 20:1 bracket attachment a.png
+attached: a.png
+
+link: 22:1 bracket attachment a.png
+attached: a.png
+
+link: 27:1 bracket attachment a.png
+attached: a.png
+
+link: 33:1 bracket attachment u.png
+attached: u.png
+
+link: 39:1 bracket attachment a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 44:1 bracket attachment c d.png
+attached: files/two words/c d.png
+image: files/two words/c d.png
+
+link: 44:24 bracket attachment c d.png
+attached: files/two words/c d.png
+
+link: 49:1 bracket attachment a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 49:22 bracket attachment ./a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 55:1 bracket attachment c d.png
+attached: files/two words/c d.png
+image: files/two words/c d.png
+
+link: 60:1 bracket attachment a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 66:1 bracket attachment u.png
+attached: u.png
+
+link: 66:22 bracket attachment near.png
+attached: near.png
+image: near.png
+
+link: 72:1 bracket attachment a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 78:1 bracket attachment c d.png
+attached: files/two words/c d.png
+image: files/two words/c d.png
+
+link: 83:1 bracket attachment a.png
+attached: a.png
+
+link: 88:1 bracket attachment other/x.png
+attached: ../other/x.png
+
+link: 93:1 bracket attachment ~/attachments/folders/near.png
+attached: near.png
+image: near.png
+
+link: 93:47 bracket attachment other.org::*There
+attached: files/one/other.org::*There
+
+file: identified-file.org
+images: hidden
+
+link: 5:1 bracket attachment u.png
+attached: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+image: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+
+link: 7:1 bracket attachment u.png
+attached: u.png
+inherited: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+
+file: identifiers.org
+images: hidden
+
+link: 5:1 bracket attachment u.png
+attached: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+image: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+
+link: 10:1 bracket attachment v.png
+attached: data/1F/1E1D1C-AAAA-BBBB-CCCC-000000000002/v.png
+image: data/1F/1E1D1C-AAAA-BBBB-CCCC-000000000002/v.png
+
+link: 15:1 bracket attachment t.png
+attached: data/202402/29T140500.123456/t.png
+image: data/202402/29T140500.123456/t.png
+
+link: 20:1 bracket attachment both.png
+attached: data/20/240301T101010.000001/both.png
+image: data/20/240301T101010.000001/both.png
+
+link: 25:1 bracket attachment near.png
+attached: near.png
+image: near.png
+
+link: 30:1 bracket attachment g.png
+attached: data/ga/rden/g.png
+image: data/ga/rden/g.png
+
+link: 35:1 bracket attachment h.png
+attached: data/__/a/ab/h.png
+image: data/__/a/ab/h.png
+
+link: 40:1 bracket attachment i.png
+attached: data/ab/cdefg/i.png
+image: data/ab/cdefg/i.png
+
+link: 45:1 bracket attachment j.png
+attached: data/éà/ü-été/j.png
+image: data/éà/ü-été/j.png
+
+link: 50:1 bracket attachment k.png
+attached: data/🌱🌿/🌳/k.png
+image: data/🌱🌿/🌳/k.png
+
+link: 55:1 bracket attachment l.png
+attached: data/ab/cd/l.png
+image: data/ab/cd/l.png
+
+link: 60:1 bracket attachment u.png
+attached: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+image: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+
+link: 66:1 bracket attachment u.png
+attached: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+image: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+
+link: 71:1 bracket attachment s.png
+attached: s.png
+store: store/77/777777-aaaa-bbbb-cccc-000000000007/s.png
+
+link: 76:1 bracket attachment d.png
+attached: data/88/888888-aaaa-bbbb-cccc-000000000008/d.png
+store: store/88/888888-aaaa-bbbb-cccc-000000000008/d.png
+image: data/88/888888-aaaa-bbbb-cccc-000000000008/d.png
+
+link: 78:1 bracket attachment d.png
+attached: d.png
+inherited: data/88/888888-aaaa-bbbb-cccc-000000000008/d.png
+
+link: 83:1 bracket attachment m.png
+attached: data/20/240401T101010.000001/m.png
+image: data/20/240401T101010.000001/m.png
+
+file: named-file.org
+images: hidden
+
+link: 5:1 bracket attachment a.png
+attached: files/one/a.png
+image: files/one/a.png
+
+link: 7:1 bracket attachment a.png
+attached: a.png
+inherited: files/one/a.png
+
+link: 12:1 bracket attachment a.png
+attached: a.png
+
+file: other.org
+images: hidden
+
+file: sub/deep.org
+images: hidden
+
+link: 5:1 bracket attachment a.png
+attached: ../files/one/a.png
+image: ../files/one/a.png
+
+link: 10:1 bracket attachment u.png
+attached: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png
+image: data/0f/0e0d0c-aaaa-bbbb-cccc-000000000001/u.png

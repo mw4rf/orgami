@@ -73,7 +73,7 @@ for directory in "$here"/cases/*/; do
   name=$(basename "$directory")
   # The other families have a layout of their own.
   case $name in
-    syntax | agenda | links | tasks) continue ;;
+    syntax | agenda | links | tasks | attachments) continue ;;
     *[!a-z0-9-]*) die "case names use a-z, 0-9 and hyphens only: $name" ;;
   esac
   mkdir "$work/cases/$name"
@@ -108,6 +108,13 @@ copy_sources "$here/../fixtures/demo" "$work/links/demo"
 tasks=$here/cases/tasks
 copy_sources "$tasks" "$work/tasks"
 cp "$tasks/runs.el" "$work/tasks/"
+
+# Its workspaces are copied whole: Org looks for the attached files.
+attachments=$here/cases/attachments
+mkdir "$work/attachments"
+for directory in "$attachments"/*/; do
+  cp -R "${directory%/}" "$work/attachments/"
+done
 
 # Starts Emacs on one action, in a new home. What it prints is shown only when it fails.
 home=$work/home
@@ -186,6 +193,7 @@ done <"$work/out/syntax-profiles.txt"
 run_emacs agenda
 run_emacs links
 run_emacs tasks
+run_emacs attachments
 
 # Compares a produced file with the committed one, both possibly absent, and reports or replaces.
 differences=0
@@ -270,8 +278,19 @@ while IFS= read -r file; do
   tasks_dumps=$((tasks_dumps + 1))
   compare "$work/out/tasks/$file" "$tasks/$file"
 done <"$work/dumps.txt"
+
+# The attachments family: the file of each attachment and the images that are shown.
+for directory in "$work/out/attachments" "$attachments"; do
+  (cd "$directory" && find . -type f -name '*.attachments')
+done | sed 's|^\./||' | sort -u >"$work/dumps.txt"
+attachments_dumps=0
+while IFS= read -r file; do
+  attachments_dumps=$((attachments_dumps + 1))
+  compare "$work/out/attachments/$file" "$attachments/$file"
+done <"$work/dumps.txt"
 checked="$runs case(s), $dumps syntax dump(s), $agenda_dumps agenda dump(s)"
-checked="$checked, $links_dumps links dump(s) and $tasks_dumps tasks dump(s)"
+checked="$checked, $links_dumps links dump(s), $tasks_dumps tasks dump(s)"
+checked="$checked and $attachments_dumps attachments dump(s)"
 
 if $update; then
   compare "$work/out/versions.txt" "$here/cases/versions.txt"

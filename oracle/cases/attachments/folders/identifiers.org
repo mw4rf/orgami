@@ -1,0 +1,83 @@
+* As an UUID
+:PROPERTIES:
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]]
+* As an UUID in capitals
+:PROPERTIES:
+:ID: 1F1E1D1C-AAAA-BBBB-CCCC-000000000002
+:END:
+[[attachment:v.png]]
+* As a time
+:PROPERTIES:
+:ID: 20240229T140500.123456
+:END:
+[[attachment:t.png]]
+* In both folders
+:PROPERTIES:
+:ID: 20240301T101010.000001
+:END:
+[[attachment:both.png]]
+* Without a folder
+:PROPERTIES:
+:ID: 99999999-aaaa-bbbb-cccc-000000000009
+:END:
+[[attachment:near.png]]
+* Any word
+:PROPERTIES:
+:ID: garden
+:END:
+[[attachment:g.png]]
+* Two characters
+:PROPERTIES:
+:ID: ab
+:END:
+[[attachment:h.png]]
+* Seven characters
+:PROPERTIES:
+:ID: abcdefg
+:END:
+[[attachment:i.png]]
+* With accents
+:PROPERTIES:
+:ID: éàü-été
+:END:
+[[attachment:j.png]]
+* Outside the usual characters
+:PROPERTIES:
+:ID: 🌱🌿🌳
+:END:
+[[attachment:k.png]]
+* With a slash
+:PROPERTIES:
+:ID: ab/cd
+:END:
+[[attachment:l.png]]
+* In lower case
+:PROPERTIES:
+:id: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]]
+* Two identifiers
+:PROPERTIES:
+:ID: garden
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]]
+* In the other directory only
+:PROPERTIES:
+:ID: 77777777-aaaa-bbbb-cccc-000000000007
+:END:
+[[attachment:s.png]]
+* In both directories
+:PROPERTIES:
+:ID: 88888888-aaaa-bbbb-cccc-000000000008
+:END:
+[[attachment:d.png]]
+** Child
+[[attachment:d.png]]
+* In the other directory as a time, in the usual one as an UUID
+:PROPERTIES:
+:ID: 20240401T101010.000001
+:END:
+[[attachment:m.png]]

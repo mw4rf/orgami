@@ -1,0 +1,93 @@
+#+TITLE: Attachments of entries
+
+No drawer: [[attachment:near.png]] [[attachment:nowhere.txt]]
+* Named
+:PROPERTIES:
+:DIR: files/one
+:END:
+[[attachment:a.png]] [[attachment:sub/b.png]] [[attachment:../near.png]] [[attachment:none.png]]
+** Child of the named one
+[[attachment:a.png]]
+** Child with an identifier
+:PROPERTIES:
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]]
+** Child without one
+:PROPERTIES:
+:DIR: nil
+:END:
+[[attachment:a.png]]
+*** Grandchild
+[[attachment:a.png]]
+* Named but not there
+:PROPERTIES:
+:DIR: files/missing
+:END:
+[[attachment:a.png]]
+* Named but not there, with an identifier
+:PROPERTIES:
+:DIR: files/missing
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]]
+* Named and identified
+:PROPERTIES:
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:DIR: files/one
+:END:
+[[attachment:a.png]]
+* Named with blanks and in lower case
+:PROPERTIES:
+:dir:   files/two words  
+:END:
+[[attachment:c d.png]] [[attachment:c d.png][some text]]
+* Named with a slash
+:PROPERTIES:
+:DIR: ./files/one/
+:END:
+[[attachment:a.png]] [[attachment:./a.png]]
+* Named in two lines
+:PROPERTIES:
+:DIR: files/two
+:DIR+: words
+:END:
+[[attachment:c d.png]]
+* Named from the home directory
+:PROPERTIES:
+:DIR: ~/attachments/folders/files/one
+:END:
+[[attachment:a.png]]
+* Named by nothing
+:PROPERTIES:
+:DIR:
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:u.png]] [[attachment:near.png]]
+* Named as before
+:PROPERTIES:
+:ATTACH_DIR: files/one
+:ID: 0f0e0d0c-aaaa-bbbb-cccc-000000000001
+:END:
+[[attachment:a.png]]
+* Named in both ways
+:PROPERTIES:
+:ATTACH_DIR: files/one
+:DIR: files/two words
+:END:
+[[attachment:c d.png]]
+* Named by a file
+:PROPERTIES:
+:DIR: files/one/a.png
+:END:
+[[attachment:a.png]]
+* Elsewhere
+:PROPERTIES:
+:DIR: ..
+:END:
+[[attachment:other/x.png]]
+* A path of its own
+:PROPERTIES:
+:DIR: files/one
+:END:
+[[attachment:~/attachments/folders/near.png]] [[attachment:other.org::*There]]
