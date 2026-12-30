@@ -1,6 +1,7 @@
 package orgami.app.editor.keys;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import javafx.scene.input.KeyCode;
@@ -37,6 +38,37 @@ class KeysElsewhereTest {
     return driver.left.stream()
         .filter(stroke -> stroke.modifiers().contains(Modifier.SHORTCUT))
         .toList();
+  }
+
+  /** On a Mac the table of the system has them; Emacs has them wherever it runs. */
+  @Test
+  void altAndAnArrowGoByWordsInEmacs() {
+    KeysDriver driver = driver(Keymap.EMACS);
+    check(driver, "|one two", "<M-Right>", "one| two");
+    check(driver, "one two|", "<M-Left>", "one |two");
+    check(driver, "|one two", "<M-S-Right>", "«one| two");
+    check(driver, "one two|", "<M-S-Left>", "one |two«");
+  }
+
+  /** The start of a command of several keys, or a search, would end what is composed. */
+  @Test
+  void theKeysOfAProfileWaitUntilNothingIsComposed() {
+    KeysDriver driver = driver(Keymap.EMACS);
+    for (String key : List.of("<D-x>", "<D-s>", "<D-f>")) {
+      driver.start("one| two");
+      driver.compose("に");
+      driver.keys(key);
+      assertTrue(HeadlessFx.call(driver.editor::isComposing), key);
+      assertEquals("", driver.shown(), key);
+      driver.keys("<ime:日>");
+      assertEquals("one日| two", driver.state(), key);
+    }
+    // What the profile leaves is a shortcut of the window, as with Command on a Mac.
+    driver = driver(Keymap.MACOS);
+    driver.start("one| two");
+    driver.compose("に");
+    driver.keys("<D-n>");
+    assertEquals(List.of(N), shortcutsLeft(driver));
   }
 
   @Test

@@ -289,7 +289,7 @@ in this table still types its character.
 
 | Keys | Effect |
 |---|---|
-| `M-f`, `M-b`, `M-v` | Word forward, word back, page up |
+| `M-f` or `M-Right`, `M-b` or `M-Left`, `M-v` | Word forward, word back, page up |
 | `M-<`, `M->`, `M-{`, `M-}`, `C-Up`, `C-Down` | Start and end of the text; paragraph back and forward |
 | `C-Space`, `C-x C-x` | Set the mark; go back to it |
 | `C-w`, `M-w`, `C-y`, `M-y` | Kill the region, copy it, yank, yank an older one |

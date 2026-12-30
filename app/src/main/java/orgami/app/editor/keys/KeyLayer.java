@@ -340,7 +340,10 @@ public final class KeyLayer {
   // Events
 
   private void pressed(KeyEvent event) {
-    if (editor.isComposing() && !event.isShortcutDown() && !event.getCode().isModifierKey()) {
+    KeyStroke stroke = KeyStroke.of(event);
+    // Where Control is the key of the shortcuts, it is one only if the profile leaves it.
+    boolean shortcut = asSeen(stroke).modifiers().contains(Modifier.SHORTCUT);
+    if (editor.isComposing() && !shortcut && !event.getCode().isModifierKey()) {
       // The key is for what is composed: the start of a command of several keys would end that.
       swallowTyped = false;
       bound = false;
@@ -353,7 +356,6 @@ public final class KeyLayer {
       return;
     }
     forgetTold();
-    KeyStroke stroke = KeyStroke.of(event);
     run(() -> swallowTyped = profile.pressed(asSeen(stroke)));
     bound = !swallowTyped && editor.keys().action(stroke).isPresent();
     if (swallowTyped) {

@@ -76,6 +76,11 @@ final class EmacsProfile extends Profile {
     all.put(KeyStroke.of(KeyCode.F, ALT), move(Motion.WORD_FORWARD));
     all.put(KeyStroke.of(KeyCode.B, ALT), move(Motion.WORD_BACK));
     all.put(KeyStroke.of(KeyCode.V, ALT), move(Motion.PAGE_UP));
+    // On a Mac the system has these; Emacs has them everywhere.
+    all.put(KeyStroke.of(KeyCode.RIGHT, ALT), move(Motion.WORD_FORWARD));
+    all.put(KeyStroke.of(KeyCode.LEFT, ALT), move(Motion.WORD_BACK));
+    all.put(KeyStroke.of(KeyCode.RIGHT, ALT, SHIFT), new Move(Motion.WORD_FORWARD, true));
+    all.put(KeyStroke.of(KeyCode.LEFT, ALT, SHIFT), new Move(Motion.WORD_BACK, true));
     EditorAction start = far("beginning-of-buffer", Motion.DOCUMENT_START);
     EditorAction end = far("end-of-buffer", Motion.DOCUMENT_END);
     all.put(KeyStroke.of(KeyCode.COMMA, ALT, SHIFT), start);
