@@ -51,7 +51,7 @@ class DiagnosticsTest {
             "UNKNOWN_TAG 47:19-24",
             "DAY_NAME_MISMATCH 48:20-23",
             "PLANNING_IN_BODY 50:0-27",
-            "DIARY_EXPRESSION 51:0-28"),
+            "DIARY_EXPRESSION 51:0-21"),
         found.stream().map(DiagnosticsTest::place).toList());
     assertEquals(
         EnumSet.allOf(Kind.class),

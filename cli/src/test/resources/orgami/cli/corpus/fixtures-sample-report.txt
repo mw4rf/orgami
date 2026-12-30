@@ -5,8 +5,8 @@ Files
   skipped, unreadable                                      0
   skipped, symbolic links                                  0
   hidden directories not entered                           0
-  bytes                                                    56375
-  characters                                               55818
+  bytes                                                    56368
+  characters                                               55811
   lines                                                    1788
   entries                                                  317
 Integrity
@@ -44,7 +44,7 @@ Timestamps in planning, clock lines and text
   active, date and time                                    5
   active, date range                                       2
   active, time range                                       33
-  diary expression                                         1
+  diary expression                                         2
   inactive, date                                           4
   inactive, date and time                                  196
   inactive, date range                                     2
@@ -107,7 +107,7 @@ Nodes
   ZerothSection                                            4
 Largest files
   51323 bytes, 1535 lines: demo/demo.org
-  1411 bytes, 51 lines: synthetic/diagnostics.org
+  1404 bytes, 51 lines: synthetic/diagnostics.org
   1245 bytes, 64 lines: synthetic/reading-log.org
   444 bytes, 16 lines: synthetic/timestamp-forms.org
   269 bytes, 21 lines: synthetic/lists.org
