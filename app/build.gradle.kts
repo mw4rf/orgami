@@ -123,7 +123,8 @@ tasks.test {
         },
     )
     jvmArgs("--enable-native-access=javafx.graphics")
-    // The default of 512 MB is too little: the windows of finished tests are not all collected yet.
+    // The default of 512 MB runs out in the middle of the run (tried again for 1.0.0, in
+    // CalendarWindowTest); the timer of JavaFX then dies, and every later wait for a layout fails.
     maxHeapSize = "2g"
 
     systemProperty("glass.platform", "headless")

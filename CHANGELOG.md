@@ -1,0 +1,70 @@
+# Changelog
+
+## 1.0.0
+
+The first version of orgami: calendar, tasks and notes on top of a folder of Emacs Org files, for
+macOS on Apple Silicon. The files stay plain `.org` files that Emacs and orgami can edit side by
+side. orgami does not need Emacs, starts with the defaults of Org, and takes your keywords, tags,
+properties, views and templates from its own preferences. In English and French.
+
+### What it does
+
+- **Files and safety.** Any Org file opens; what orgami does not understand is shown as text and
+  kept as it is. A change touches only the lines it is about, is checked before it is written, and
+  has a backup first. Changes made by other programs appear by themselves, and a file that changed
+  meanwhile is never overwritten blindly. Undo and redo, a list of refused changes, comparison with
+  a backup and its restoration, and a dry-run mode that shows every change and writes nothing.
+- **Lists and agenda.** Today, upcoming entries, and your own views with filters, groups, sorting
+  and columns; the outline of each file; search with a query language, and searches kept as views;
+  a palette of all commands (`Cmd-K`).
+- **Calendar.** Day, three days, week, month, year and a continuous list. Entries are moved with
+  the pointer or the keyboard, resized in the time grid, and created by drawing on an empty slot.
+  Deadlines have their warning period; repeats and closed entries can be seen.
+- **Capture.** A sheet with your templates (`Cmd-N`) that shows the lines before they are written.
+- **Inspector and several entries.** State, priority, tags, dates, properties and logbook of an
+  entry; refile, archive, move, promote and delete. Most commands also take several entries, as one
+  step for Undo.
+- **Note editor.** Org text with styles and folding, lists with checkboxes, and tables; key maps
+  for macOS, Emacs and Vim. If the text also changed in the file, you compare and choose.
+- **Links and notes.** Insert and follow links, see what links to an entry or a file, create notes,
+  and keep a daily note, shown above the list of its day.
+- **Properties and reports.** Properties with a type, as columns and fields; states that ask for
+  the properties they require; clocking; totals by group and period, copied or exported as CSV.
+- **Git synchronisation.** One command pulls, commits the files of the workspace and pushes, with
+  the `git` of the system (2.26 or later). It never forces and never resolves a conflict for you.
+- **Calendar export.** One command writes an iCalendar file for other calendar applications.
+- **Reminders.** Shown in the window while orgami runs, with a list of those you missed.
+- **Preferences.** A window for the settings and one readable file, `preferences.toml`, that keeps
+  your comments; light and dark themes; keyboard shortcuts of your own.
+- **Command line.** Run from the source folder: `./og corpus` reports on a folder without changing
+  it or showing its text; `./og apply` makes one change, as a dry run unless told to write.
+- **Accessibility.** Corrections for the keyboard and the screen reader. <!-- lead: confirm -->
+
+### Not in this version
+
+- A menu-bar item, a global shortcut for capture, and notifications of the system. The preferences
+  `ui.menu_bar_item` and `ui.global_capture_shortcut` do nothing yet.
+- The daily note inside the calendar views.
+- Undo after a restart. The backups remain.
+- `#+LINK:` abbreviations, `#+SETUPFILE:` and diary expressions. They are kept as they are.
+- Formulas of tables: they are neither computed nor changed.
+- Running code blocks, exporting to HTML or PDF, and synchronising with an online calendar.
+- Drawing a range in the calendar with the keyboard, and dragging text in the editor.
+- Automatic updates.
+- Linux and Windows.
+- Some preferences are read but not used in this version: the `key` of a keyword, exclusive groups
+  of tags, a relative path for `ui.user_stylesheet`, and `agenda.default_span`. <!-- lead: confirm -->
+
+### Known limits
+
+- Cloud folders have not been examined yet. Keep a copy of your files elsewhere if you use one.
+- If a file mixes both kinds of line ending (Unix and Windows), they are kept, but some changes are
+  refused and a drawer with Windows endings may not be recognised.
+- Lines of about 100,000 characters or more make the editor slow.
+- A change of several hundred entries at once can take a few seconds.
+- If orgami is stopped by force between two files of one command, the next start may not say that
+  the command was only partly done. When an entry moves between files, its copy is written before
+  the original is removed, so it may then be in both.
+- Archives, files that are not valid UTF-8, and files over 4 MB are read-only. The preference
+  `workspace.max_file_size_kb` moves that last limit.
+- Creating a file cannot be undone: orgami never deletes an Org file.
