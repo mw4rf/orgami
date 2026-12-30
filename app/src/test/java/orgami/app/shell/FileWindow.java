@@ -2,12 +2,14 @@ package orgami.app.shell;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
@@ -58,18 +60,41 @@ abstract class FileWindow {
   /** Every file of the workspace with its text, by its path with slashes. */
   Map<String, String> tree() {
     Map<String, String> tree = new TreeMap<>();
-    try (Stream<Path> all = Files.walk(files.root())) {
-      for (Path file : all.toList()) {
-        if (isTemporary(file)) {
-          continue;
-        }
-        String name = files.root().relativize(file).toString().replace('\\', '/');
-        tree.put(name, Files.isDirectory(file) ? "" : Files.readString(file));
-      }
+    try {
+      Files.walkFileTree(
+          files.root(),
+          new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path folder, BasicFileAttributes attributes) {
+              tree.put(name(folder), "");
+              return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
+                throws IOException {
+              if (!isTemporary(file)) {
+                tree.put(name(file), Files.readString(file));
+              }
+              return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path file, IOException e) throws IOException {
+              if (isTemporary(file)) {
+                return FileVisitResult.CONTINUE;
+              }
+              throw e;
+            }
+          });
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
     return tree;
+  }
+
+  private String name(Path file) {
+    return files.root().relativize(file).toString().replace('\\', '/');
   }
 
   /** Whether this is the file of a write that is under way, which may be gone in a moment. */
