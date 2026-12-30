@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -53,6 +54,51 @@ class AccessibilityAuditTest {
     assertEquals(Set.of(), audit.keys());
     assertEquals(Set.of(), audit.sizes());
     assertEquals(0, contrast(audit).count());
+  }
+
+  /** However many there are, the last one included. */
+  @Test
+  void aLongPageIsWalkedToItsEnd() {
+    Node[] many =
+        IntStream.range(0, 300)
+            .mapToObj(i -> {
+              Button button = new Button("Button " + i);
+              button.setMinHeight(2);
+              button.setMaxHeight(2);
+              button.setStyle("-fx-padding: 0; -fx-font-size: 1px");
+              return button;
+            })
+            .toArray(Node[]::new);
+    AccessibilityAudit audit = new AccessibilityAudit();
+    VBox box = HeadlessFx.call(() -> new VBox(many));
+    Scene scene = Snapshots.show(box, 400, 700);
+    HeadlessFx.run(many[0]::requestFocus);
+    audit.walk("page", scene, () -> box);
+    assertEquals(Set.of(), audit.keys());
+  }
+
+  /** What makes a new control for each one that has the focus has no end. */
+  @Test
+  void aPageWithoutAnEndIsFound() {
+    AccessibilityAudit audit = new AccessibilityAudit();
+    VBox box = HeadlessFx.call(() -> new VBox(new Button("First"), new Button("Second")));
+    Scene scene = Snapshots.show(box, 400, 700);
+    HeadlessFx.run(() -> {
+      box.getChildren().getFirst().requestFocus();
+      scene
+          .focusOwnerProperty()
+          .addListener((_, _, now) -> {
+            if (now == box.getChildren().getLast()) {
+              box.getChildren().add(new Button("Another"));
+            }
+          });
+    });
+    audit.walk("page", scene, () -> box);
+    assertEquals(
+        Set.of(
+            "page | the Tab key does not come round",
+            "page | Button.button in .root | not reached by the Tab key"),
+        audit.keys());
   }
 
   @Test

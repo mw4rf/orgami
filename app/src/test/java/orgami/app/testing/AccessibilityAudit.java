@@ -73,8 +73,6 @@ public final class AccessibilityAudit {
   /** More than a caret has, less than the frame of the smallest control. */
   private static final int RING_PIXELS = 30;
 
-  private static final int MAX_STOPS = 120;
-
   /** The start of a key of the messages, with another word after it. */
   private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+");
 
@@ -626,7 +624,13 @@ public final class AccessibilityAudit {
           return all;
         });
     List<Stop> before = new ArrayList<>();
-    for (int i = 0; i < MAX_STOPS; i++) {
+    // Each step but the last one reaches a node for the first time.
+    long most = HeadlessFx.call(() -> stops(scene.getRoot())) + 1;
+    for (long i = 0; ; i++) {
+      if (i == most) {
+        keys.add(page + " | the Tab key does not come round");
+        break;
+      }
       Node from = HeadlessFx.call(scene::getFocusOwner);
       if (from != null && from.getStyleClass().contains("org-editor")) {
         stays(page, from);
@@ -666,6 +670,14 @@ public final class AccessibilityAudit {
         keys.add(page + " | " + called.get(node) + " | not reached by the Tab key");
       }
     }
+  }
+
+  /** Counts what can have the focus, in sight or not: it may be scrolled to or shown meanwhile. */
+  private static long stops(Node node) {
+    return (node.isFocusTraversable() ? 1 : 0)
+        + (node instanceof Parent parent
+            ? parent.getChildrenUnmodifiable().stream().mapToLong(AccessibilityAudit::stops).sum()
+            : 0);
   }
 
   private static void leaveText() {
