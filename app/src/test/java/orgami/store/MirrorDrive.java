@@ -32,6 +32,8 @@ public final class MirrorDrive {
     memory = new MemoryFileOps(clock);
     ops = new FaultyFileOps(memory, call -> script.at(call));
     for (Path folder : folders) {
+      // On Windows, the temporary folder may be on another drive than the working directory.
+      memory.putRoot(folder.getRoot());
       memory.putDirectory(folder);
       if (Files.exists(folder)) {
         try (Stream<Path> all = Files.walk(folder)) {

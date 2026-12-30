@@ -40,6 +40,13 @@ class MemoryFileOpsTest extends FileOpsContract {
     memory.putLink(link, target);
   }
 
+  /** On Windows, so is one on another drive, whose root is not there. */
+  @Test
+  void aPathBelowNoRootIsRefused() {
+    assertThrows(
+        IllegalArgumentException.class, () -> memory.putDirectory(Path.of("org", "files")));
+  }
+
   @Test
   void timeIsTheCallers() throws FileOpsException {
     memory.create(FILE);

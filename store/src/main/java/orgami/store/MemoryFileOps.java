@@ -108,17 +108,26 @@ final class MemoryFileOps implements FileOps {
   /** Creates a file system that holds only its root directory. */
   MemoryFileOps(InstantSource clock) {
     this.clock = clock;
-    Path root = Path.of("/").toAbsolutePath();
-    Node node = newNode(FileStat.Type.DIRECTORY, PosixFilePermissions.fromString("rwxr-xr-x"));
-    names.put(root, node);
-    durableNames.put(root, node);
+    putRoot(Path.of("/").toAbsolutePath());
   }
 
   // Scene setting.
 
-  /** Creates a directory and its missing parents. */
+  /** Adds a root directory: on Windows, each drive has one. */
+  synchronized void putRoot(Path root) {
+    if (!names.containsKey(root)) {
+      Node node = newNode(FileStat.Type.DIRECTORY, PosixFilePermissions.fromString("rwxr-xr-x"));
+      names.put(root, node);
+      durableNames.put(root, node);
+    }
+  }
+
+  /** Creates a directory and its missing parents, below a root that is there. */
   synchronized void putDirectory(Path directory) {
     if (!names.containsKey(directory)) {
+      if (directory.getParent() == null) {
+        throw new IllegalArgumentException("below no root of this file system: " + directory);
+      }
       putDirectory(directory.getParent());
       put(directory, newNode(FileStat.Type.DIRECTORY, PRIVATE_DIRECTORY));
     }
