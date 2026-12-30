@@ -624,6 +624,14 @@
     -og-body-height: 1.462em;
 }
 
+/* A list that has the keyboard and no current row, which has the ring otherwise */
+.list-focus-ring {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 2px;
+    -fx-border-radius: 6px;
+}
+
 .entry-row {
     -fx-background-color: transparent;
     -fx-background-insets: 0 4px 0 4px;

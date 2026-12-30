@@ -125,6 +125,7 @@ public final class SidebarView extends VBox {
     list.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
     list.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     list.setMinHeight(0);
+    ListFocusRing.on(list);
     problem.getStyleClass().add("sidebar-problem");
     problem.setWrapText(true);
     problem.setManaged(false);

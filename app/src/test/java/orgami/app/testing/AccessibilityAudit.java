@@ -73,6 +73,9 @@ public final class AccessibilityAudit {
   /** More than a caret has, less than the frame of the smallest control. */
   private static final int RING_PIXELS = 30;
 
+  /** What the caret of the editor has, which is all that says that a page of text is typed in. */
+  private static final int CARET_PIXELS = 12;
+
   /** The start of a key of the messages, with another word after it. */
   private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+");
 
@@ -740,7 +743,9 @@ public final class AccessibilityAudit {
             changed[i] = ratio(without.argb()[i], with[i]);
           }
           Arrays.sort(changed);
-          double ring = changed[Math.max(0, changed.length - RING_PIXELS)];
+          int least =
+              stop.node().getStyleClass().contains("org-editor") ? CARET_PIXELS : RING_PIXELS;
+          double ring = changed[Math.max(0, changed.length - least)];
           if (ring < DRAWN) {
             note("focus " + stop.name() + " | " + scheme.name().toLowerCase(Locale.ROOT), ring);
           }

@@ -28,7 +28,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Hyperlink;
-import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Region;
@@ -680,20 +679,16 @@ class StripWindowTest {
     garden("layout = \"strip\"\n");
     openStrip(360);
     AccessibilityAudit audit = new AccessibilityAudit();
+    HeadlessFx.run(list()::requestFocus);
+    page(audit, "view", scene::getRoot);
     select(list(), "Order");
     save("list");
-    page(audit, "view", scene::getRoot);
     for (CommandId id : List.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR)) {
       boolean sidebar = id == CommandId.TOGGLE_SIDEBAR;
       String name = sidebar ? "sidebar drawer" : "inspector drawer";
       Region drawer = region(sidebar ? ".sidebar-pane" : ".inspector-pane");
       run(id);
       save(name.replace(' ', '-'));
-      if (sidebar) {
-        // Its line has the frame of the focus, once the arrows have chosen one.
-        HeadlessFx.run(
-            () -> ((ListView<?>) scene.lookup(".sidebar-list")).getSelectionModel().select(2));
-      }
       page(audit, name, () -> drawer);
       run(id);
     }
@@ -704,14 +699,12 @@ class StripWindowTest {
     run(CommandId.SHOW_DAY_NOTE);
     HeadlessFx.waitUntil("note", () -> isInSight(workbench.notes().node()));
     awaitList(workbench.dayPage().agenda().list());
-    HeadlessFx.run(() -> assertTrue(workbench.dayPage().agenda().list().select(row -> true)));
     save("day-note");
     page(audit, "day note", scene::getRoot);
     run(CommandId.SEARCH);
     HeadlessFx.run(() -> window.searchField().setText("the"));
     awaitList(workbench.search().list());
     save("search");
-    HeadlessFx.run(() -> assertTrue(workbench.search().list().select(row -> true)));
     page(audit, "search", scene::getRoot);
     run(CommandId.CAPTURE);
     HeadlessFx.waitUntil("sheet", () -> workbench.captures().sheet() != null);

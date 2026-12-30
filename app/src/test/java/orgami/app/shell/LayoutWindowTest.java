@@ -704,11 +704,12 @@ class LayoutWindowTest {
   void nothingIsWorseThanWithThreePanes(Layout layout) {
     open(layout);
     AccessibilityAudit audit = new AccessibilityAudit();
+    HeadlessFx.run(list()::requestFocus);
+    page(audit, "view");
     select(1);
     if (layout == Layout.FOCUS) {
       Snapshots.save("layout-focus-list", scene);
     }
-    page(audit, "view");
     for (CommandId id : List.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR)) {
       boolean sidebar = id == CommandId.TOGGLE_SIDEBAR;
       Region drawer = pane(sidebar ? ".sidebar-pane" : ".inspector-pane");
@@ -726,14 +727,16 @@ class LayoutWindowTest {
     run(CommandId.SHOW_WEEK);
     HeadlessFx.waitUntil("week", () -> scene.lookup(".time-grid") != null);
     if (layout == Layout.PLANNER) {
-      AgendaListView column = workbench.column().page().list();
-      awaitList(column);
-      HeadlessFx.run(() -> assertTrue(column.select(row -> true)));
+      awaitList(workbench.column().page().list());
     }
     page(audit, "week");
     openOutline();
-    HeadlessFx.run(() -> assertTrue(workbench.outline().outline().list().select(row -> true)));
     page(audit, "outline");
+    run(CommandId.SHOW_DAY_NOTE);
+    // A day without an entry: the list beside the note is empty.
+    awaitAnyList(workbench.dayPage().agenda().list());
+    assertEquals(0, fx(() -> workbench.dayPage().agenda().list().listProperty().get().size()));
+    page(audit, "day note");
     AccessibilityBaseline.check(layout.word(), audit);
   }
 

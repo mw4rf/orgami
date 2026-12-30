@@ -686,7 +686,6 @@ class PlannerWindowTest {
     AccessibilityAudit audit = new AccessibilityAudit();
     for (CommandId view : List.of(CommandId.SHOW_DAY, CommandId.SHOW_WEEK, CommandId.SHOW_MONTH)) {
       run(view);
-      select(column(), "Paint the fence");
       String name = view.action();
       HeadlessFx.run(() -> audit.readNames(name, scene.getRoot()));
       audit.measure(name, scene, scene::getRoot);

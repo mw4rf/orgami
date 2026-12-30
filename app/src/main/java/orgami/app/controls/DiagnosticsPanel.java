@@ -53,6 +53,7 @@ public final class DiagnosticsPanel extends StackPane {
     getStyleClass().add("diagnostics-panel");
     setMinSize(0, 0);
     list.getStyleClass().add("finding-list");
+    ListFocusRing.on(list);
     list.setAccessibleText(messages.text("diagnostics.title"));
     list.setCellFactory(_ -> new Cell());
     list.addEventFilter(

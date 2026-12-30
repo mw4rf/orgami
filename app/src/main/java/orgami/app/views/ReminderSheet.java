@@ -17,6 +17,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.ListFocusRing;
 import orgami.app.i18n.Messages;
 import orgami.app.session.ReminderState;
 import orgami.app.session.ReminderState.Due;
@@ -59,6 +60,7 @@ public final class ReminderSheet extends VBox {
     getStyleClass().addAll("sheet", "reminder-sheet");
     setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
     list.getStyleClass().add("reminder-list");
+    ListFocusRing.on(list);
     list.setAccessibleText(messages.text("reminders.title"));
     list.setAccessibleHelp(messages.text("reminders.help"));
     list.setCellFactory(_ -> new Cell());

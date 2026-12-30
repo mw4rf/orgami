@@ -16,6 +16,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.ListFocusRing;
 import orgami.app.i18n.Messages;
 import orgami.app.write.Outcome.Obstacle;
 import orgami.store.Refusal;
@@ -79,6 +80,7 @@ public final class TrashSheet extends VBox {
     empty.getStyleClass().add("palette-none");
     empty.setWrapText(true);
     list.getStyleClass().add("backup-list");
+    ListFocusRing.on(list);
     list.setAccessibleText(messages.text("trash.name"));
     list.setPlaceholder(empty);
     list.setCellFactory(_ -> new Cell());

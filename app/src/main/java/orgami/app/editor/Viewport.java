@@ -522,7 +522,7 @@ final class Viewport extends Region {
       } else {
         for (Rectangle2D bar : view.caret(caret.column(), model.caretUpstream(), composing())) {
           double width = model.blockCaret() ? bar.getHeight() / 2 : 0;
-          rectangle(view, bar.getMinX(), bar.getMinY(), width, bar.getHeight(), outline);
+          rectangle(view, sharp(view, bar), bar.getMinY(), width, bar.getHeight(), outline);
         }
       }
     }
@@ -550,6 +550,11 @@ final class Viewport extends Region {
       }
     }
     selectionShape.getElements().setAll(outline);
+  }
+
+  /** A line of one pixel that lies between two of them is a pale one of two. */
+  private static double sharp(RowView view, Rectangle2D bar) {
+    return Math.floor(view.getLayoutX() + bar.getMinX()) + 0.5 - view.getLayoutX();
   }
 
   private static void rectangle(

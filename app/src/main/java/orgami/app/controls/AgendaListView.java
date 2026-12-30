@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -94,6 +95,8 @@ public final class AgendaListView extends Control {
     setAccessibleRole(AccessibleRole.LIST_VIEW);
     setAccessibleText(messages.text("list.name"));
     setFocusTraversable(true);
+    ListFocusRing.on(
+        this, Bindings.createBooleanBinding(() -> selection.get().lead() >= 0, selection));
     // Density and text size may change while the list is shown.
     for (StyleableProperty<Number> height :
         List.of(rowHeight, groupHeight, blockHeight, bodyHeight)) {

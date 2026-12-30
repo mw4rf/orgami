@@ -18,6 +18,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.DiffView;
+import orgami.app.controls.ListFocusRing;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.write.Outcome;
@@ -96,6 +97,7 @@ public final class BackupSheet extends VBox {
       label.setMinHeight(USE_PREF_SIZE);
     }
     list.getStyleClass().add("backup-list");
+    ListFocusRing.on(list);
     list.setAccessibleText(messages.text("backups.name"));
     list.setCellFactory(_ -> new Cell());
     list.setMinWidth(0);

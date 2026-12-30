@@ -26,6 +26,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.LinkMapView;
+import orgami.app.controls.ListFocusRing;
 import orgami.app.controls.MessagePane;
 import orgami.app.i18n.Messages;
 import orgami.app.links.MapPicture;
@@ -115,6 +116,7 @@ public final class LinkMapPage {
     status.setWrapText(true);
 
     list.getStyleClass().add("map-list");
+    ListFocusRing.on(list);
     list.setAccessibleText(messages.text("map.list"));
     list.setCellFactory(_ -> new Cell());
     list.setMinHeight(0);
