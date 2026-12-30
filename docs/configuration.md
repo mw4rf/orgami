@@ -154,6 +154,7 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | Key | Type and default | Effect |
 |---|---|---|
 | `agenda.deadline_warning_days` | whole number, `14` | How many days before it a deadline is announced. `0`: never. `-5`: five days for all, whatever a deadline says itself |
+| `agenda.diary_date_style` | `"american"`, `"european"` or `"iso"`, `"american"` | The order of day, month and year in the dates that Emacs computes, such as `%%(diary-cyclic 14 1 31 2026)`: month first, day first or year first. `org-anniversary` and `org-class` always have the year first |
 | `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
 | `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
 | `agenda.skip_timestamp_if_done` | true or false, `false` | Hide the other dates of finished tasks |
@@ -164,9 +165,31 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.default_span` | a span below, `"week"` | What the calendar shows at the start, as long as nothing was shown before. Without this key in the file, orgami starts with the first view |
 | `agenda.day_start_hour` | 0 to 23, `7` | The hour at which the calendar opens. The hours before it are shaded |
 | `agenda.day_end_hour` | 1 to 24, `20` | The hours from here on are shaded |
+| `agenda.holiday[].name` | text, required | The name of a day that is shown each year in the calendar and in the lists of days |
+| `agenda.holiday[].date` | month and day, none | The same date each year: `"12-25"` |
+| `agenda.holiday[].float.month` | 1 to 12, required in `float` | A day of the week in this month |
+| `agenda.holiday[].float.weekday` | day in English, required in `float` | Which day of the week |
+| `agenda.holiday[].float.rank` | 1 to 5 or -1 to -5, required in `float` | Which one of the month: `1` is the first, `-1` the last |
+| `agenda.holiday[].easter` | -366 to 366, none | Days after Easter Sunday; before it if negative |
 
 A **span** is `"day"`, `"week"`, `"fortnight"`, `"month"`, `"year"`, or a number of days from today. The
 calendar has no view of a fortnight: it takes the shortest view that is long enough, here the month.
+
+A **holiday** has a name and exactly one of `date`, `float` and `easter`. orgami knows none of its own:
+
+```toml
+[[agenda.holiday]]
+name = "Christmas Day"
+date = "12-25"
+
+[[agenda.holiday]]
+name = "Thanksgiving"
+float = { month = 11, weekday = "thursday", rank = 4 }
+
+[[agenda.holiday]]
+name = "Easter Monday"
+easter = 1
+```
 
 ## Views: `view`
 
@@ -398,6 +421,7 @@ and orgami write the same change in two different ways.
 | `org-global-properties`, `org-use-property-inheritance` | `property`, one by one |
 | `org-deadline-warning-days` | `agenda.deadline_warning_days` |
 | `org-agenda-skip-scheduled-if-done`, `org-agenda-skip-deadline-if-done`, `org-agenda-skip-timestamp-if-done` | `agenda.skip_scheduled_if_done`, `agenda.skip_deadline_if_done`, `agenda.skip_timestamp_if_done` |
+| `calendar-date-style` | `agenda.diary_date_style` |
 | `org-agenda-start-on-weekday` | `agenda.week_start` |
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
 | `org-agenda-log-mode-items` | `agenda.log_mode` |
