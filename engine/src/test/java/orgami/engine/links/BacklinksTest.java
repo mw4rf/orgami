@@ -2,16 +2,20 @@ package orgami.engine.links;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import orgami.engine.Files;
@@ -174,6 +178,100 @@ class BacklinksTest {
         UnsupportedOperationException.class, () -> backlinks.to(ROOT.resolve("a.org")).clear());
     assertFalse((backlinks + " " + found).contains("ecret"));
     assertFalse((backlinks + " " + found).contains("a.org"));
+  }
+
+  /** Where a link leads is never kept: it may depend on any file. */
+  @Test
+  void aChangeOfAnotherFileChangesTheAnswerForALinkAtOnce() {
+    String one = "* One\n:PROPERTIES:\n:ID: x\n:END:\n";
+    String two = "* Two\n:PROPERTIES:\n:ID: x\n:END:\n";
+    FileIndex links = file("a.org", "[[id:x]]\n[[file:b.org::*One]]\n");
+    WorkspaceIndex index = WorkspaceIndex.of(List.of(links, file("b.org", one)));
+    LinkIndex targets = LinkIndex.of(index);
+    Backlinks backlinks = Backlinks.of(resolver(targets));
+    assertEquals(List.of("b.org One", "b.org One"), leadTo(links, targets, backlinks));
+
+    List<WorkspaceIndex> states = new ArrayList<>();
+    states.add(index.with(file("b.org", two)));
+    states.add(states.getLast().with(file("c.org", one)));
+    states.add(states.getLast().without(ROOT.resolve("b.org")));
+    states.add(states.getLast().with(file("b.org", "* One\n")));
+    List<List<String>> expected =
+        List.of(
+            List.of("b.org Two", "NO_SUCH_HEADING"),
+            List.of("DUPLICATE_ID", "NO_SUCH_HEADING"),
+            List.of("c.org One", "NOT_A_WORKSPACE_FILE"),
+            List.of("c.org One", "b.org One"));
+    for (int i = 0; i < states.size(); i++) {
+      targets = targets.update(states.get(i));
+      backlinks = backlinks.update(resolver(targets));
+      assertSame(links, states.get(i).file(ROOT.resolve("a.org")).orElseThrow());
+      assertEquals(expected.get(i), leadTo(links, targets, backlinks), "change " + i);
+    }
+  }
+
+  /** Returns where the links of a file lead, once it is sure that the backlinks say the same. */
+  private static List<String> leadTo(FileIndex file, LinkIndex targets, Backlinks backlinks) {
+    List<String> places = new ArrayList<>();
+    int listed = 0;
+    for (FoundLink link : FoundLink.all(file.outline())) {
+      switch (resolver(targets).resolve(link)) {
+        case Found found -> {
+          EntryInfo entry = found.entry().orElseThrow();
+          places.add(ROOT.relativize(found.file()) + " " + entry.title());
+          assertTrue(backlinks.to(entry).stream().anyMatch(known -> known.link().equals(link)));
+          listed++;
+        }
+        case Resolution.Unresolved unresolved -> places.add(unresolved.reason().name());
+        case Resolution.External _ -> throw new AssertionError("no such link here");
+      }
+    }
+    assertEquals(
+        listed,
+        targets.workspace().files().stream()
+            .flatMap(one -> one.outline().entries().stream())
+            .mapToInt(entry -> backlinks.to(entry).size())
+            .sum());
+    return places;
+  }
+
+  /** A count, not a time: what is read of a file makes new objects. */
+  @Test
+  void anUpdateReadsOnlyTheFilesThatChanged() {
+    Map<String, String> texts = new TreeMap<>();
+    for (int i = 0; i < 40; i++) {
+      texts.put("f" + i + ".org", "* A\n[[*A]]\n");
+    }
+    WorkspaceIndex index = index(texts);
+    LinkIndex targets = LinkIndex.of(index);
+    Backlinks backlinks = Backlinks.of(resolver(targets));
+    Set<Object> read = Collections.newSetFromMap(new IdentityHashMap<>());
+    assertEquals(80, read(targets, backlinks, read), "the links and the targets of each");
+
+    List<WorkspaceIndex> states =
+        List.of(
+            index,
+            index.with(file("f7.org", "* A\nx [[*A]]\n")),
+            index.with(file("f8.org", texts.get("f8.org"))).with(file("new.org", "* A\n[[*A]]\n")),
+            index.without(ROOT.resolve("f9.org")));
+    List<Integer> counts = new ArrayList<>();
+    for (WorkspaceIndex state : states) {
+      LinkIndex now = targets.update(state);
+      counts.add(read(now, backlinks.update(resolver(now)), read));
+    }
+    assertEquals(List.of(0, 2, 4, 0), counts);
+  }
+
+  /** Returns how many tables of targets and links are not known yet, and adds them. */
+  private static int read(LinkIndex targets, Backlinks backlinks, Set<Object> known) {
+    int before = known.size();
+    for (FileIndex file : targets.workspace().files()) {
+      known.add(targets.targets(file.outline().file().path()).orElseThrow());
+      file.outline()
+          .entries()
+          .forEach(entry -> backlinks.to(entry).forEach(link -> known.add(link.link())));
+    }
+    return known.size() - before;
   }
 
   /** The acceptance of M8-T06. */
