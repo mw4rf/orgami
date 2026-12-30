@@ -95,6 +95,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Month | `Cmd-3` | `show-month` |
 | Show Year | `Cmd-4` | `show-year` |
 | Show List | `Cmd-5` | `show-list` |
+| Show Note of the Day | `Cmd-6` | `show-day-note` |
 | Show Last List | none | `show-last-list` |
 | Go to View… | `Cmd-Shift-G` | `go-to-view` |
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
