@@ -15,6 +15,7 @@ import javafx.beans.value.ObservableValue;
 import javafx.stage.Screen;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
+import orgami.app.links.AttachedFile;
 import orgami.app.model.KeptPlaces;
 import orgami.app.platform.DataDirectory;
 import orgami.app.platform.FileSaver;
@@ -261,7 +262,9 @@ public final class Main {
                   trials));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
-        made.setLinkOpener(LinkOpener.SYSTEM);
+        made.setLinkOpener(
+            LinkOpener.SYSTEM.apply(
+                () -> AttachedFile.of(opening.get().session().stateProperty().get())));
         trials.ifPresent(all ->
             SystemPresence.current()
                 .ifPresent(presence -> {

@@ -396,33 +396,51 @@ class NoteImagesTest {
   }
 
   @Test
-  void onlyDocumentsOfTheFoldersAreOpened() {
-    files.write("mine/paper.pdf", "x");
-    files.write("mine/run.command", "x");
-    files.write(files.home().getParent().resolve("out/paper.pdf"), new byte[] {1});
+  void onlyDocumentsOfTheFoldersAreOpened() throws IOException {
+    for (String name : List.of("paper.pdf", "run.command", "page.html", "x.svg", "none")) {
+      files.write(files.root().resolve("mine").resolve(name), new byte[] {1});
+    }
+    Files.createDirectory(files.root().resolve("mine").resolve("folder.pdf"));
+    files.write(files.home().getParent().resolve("out").resolve("paper.pdf"), new byte[] {1});
     open(
         """
         * One
         :PROPERTIES:
         :DIR: mine
         :END:
-        [[attachment:paper.pdf][the paper]] [[attachment:run.command]]
+        [[attachment:paper.pdf][the paper]]
+        [[attachment:page.html]]
+        [[attachment:run.command]]
+        [[attachment:x.svg]]
+        [[attachment:none]]
+        [[attachment:folder.pdf]]
         * Two
         :PROPERTIES:
         :DIR: ../out
         :END:
         [[attachment:paper.pdf]]
-        """);
+        """,
+        "[attach]\nopen_extensions = [\"html\"]\n");
 
     follow(4, 3);
     HeadlessFx.waitUntil("opened", () -> opened.size() == 1);
     assertTrue(opened.getFirst().endsWith(Path.of("mine", "paper.pdf")));
+    note.awaitSaid("editor.link.opened", "paper.pdf");
+    follow(5, 3);
+    HeadlessFx.waitUntil("opened by the preference", () -> opened.size() == 2);
 
-    follow(4, 45);
-    note.awaitSaid("editor.link.attached.refused", "run.command");
+    follow(6, 3);
+    note.awaitSaid("editor.link.attached.program", "run.command", "command");
+    follow(7, 3);
+    note.awaitSaid("editor.link.attached.not-allowed", "x.svg", "svg");
+    assertTrue(note.says("attach.open_extensions"), "the key that would allow it");
+    follow(8, 3);
+    note.awaitSaid("editor.link.attached.no-extension", "none");
     follow(9, 3);
+    note.awaitSaid("editor.link.attached.no-file", "folder.pdf");
+    follow(14, 3);
     note.awaitSaid("editor.link.attached.outside", "paper.pdf");
-    assertEquals(1, opened.size());
+    assertEquals(2, opened.size());
   }
 
   private void follow(int line, int column) {

@@ -2,6 +2,8 @@ package orgami.app.platform;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import javafx.application.Application;
 import javafx.stage.Stage;
 import orgami.app.links.AttachedFile;
@@ -16,26 +18,29 @@ public interface LinkOpener {
   /** Opens an address. */
   void open(URI address);
 
-  /** Opens a file, which {@link AttachedFile} has found to be one that starts nothing. */
+  /** Opens a file that {@link AttachedFile} allows. */
   default void openFile(Path file) {}
 
   /** Opens nothing, as long as the application has set no other one. */
   LinkOpener NONE = _ -> {};
 
   /**
-   * That of the system, the only place that asks it to open something. It trusts no caller: see
-   * {@link #checked}. No test may use it, as it starts another program.
+   * Makes that of the system from the rule for files, the only place that asks it to open
+   * something. It trusts no caller: see {@link #checked}. No test may use it, as it starts another
+   * program.
    */
-  LinkOpener SYSTEM =
-      checked(address -> new Host().getHostServices().showDocument(address.toString()));
+  Function<Supplier<AttachedFile>, LinkOpener> SYSTEM =
+      rule ->
+          checked(address -> new Host().getHostServices().showDocument(address.toString()), rule);
 
   /**
    * Returns an opener that hands over to another one what {@link WebAddress} makes and what {@link
-   * AttachedFile} lets through, and nothing else.
+   * AttachedFile} allows, and nothing else.
    *
+   * @param rule asked for at each file: the folders and the preferences may be others by then
    * @return throws {@link IllegalArgumentException} for any other address: its caller has a defect
    */
-  static LinkOpener checked(LinkOpener inner) {
+  static LinkOpener checked(LinkOpener inner, Supplier<AttachedFile> rule) {
     return new LinkOpener() {
       @Override
       public void open(URI address) {
@@ -48,11 +53,11 @@ public interface LinkOpener {
 
       @Override
       public void openFile(Path file) {
-        if (!AttachedFile.isDocument(file)) {
+        if (!(rule.get().look(file) instanceof AttachedFile.Look.Allowed(Path real))) {
           throw new IllegalArgumentException("not a file that may be opened");
         }
         // JavaFX has the same call for both, on every system.
-        inner.open(file.toUri());
+        inner.open(real.toUri());
       }
     };
   }

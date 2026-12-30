@@ -66,6 +66,8 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
           Kind.LOCAL_PATH,
           text -> !text.isBlank() && !text.matches("(?is)\\s*[a-z][a-z0-9+.-]*://.*"));
 
+  static final TextRule EXTENSION = new TextRule(Kind.EXTENSION, AttachPreferences::isExtension);
+
   static final TextRule LEAD_TIME = matching(Kind.LEAD_TIME, "[1-9][0-9]{0,3}(min|h|d|w)");
   static final TextRule TIME_OF_DAY = matching(Kind.TIME_OF_DAY, "([01][0-9]|2[0-3]):[0-5][0-9]");
 

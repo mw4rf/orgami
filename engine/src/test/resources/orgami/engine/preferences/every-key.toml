@@ -182,6 +182,7 @@ location = "::* Old"
 
 [attach]
 directory = "files"
+open_extensions = ["html", "7z"]
 
 [notes]
 roots = ["n"]

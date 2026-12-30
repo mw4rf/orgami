@@ -62,16 +62,25 @@ public record LinkedFiles(List<Path> roots, Path home, String directory) {
     }
     try {
       Path real = path.get().toRealPath();
-      for (Path root : roots) {
-        if (Files.isDirectory(root) && real.startsWith(root.toRealPath())) {
-          return new Place.Found(path.get(), real);
-        }
-      }
-      // By a symbolic link.
-      return new Place.Outside();
+      // Outside, if a symbolic link leads there.
+      return isReallyInside(roots, real) ? new Place.Found(path.get(), real) : new Place.Outside();
     } catch (IOException e) {
       return new Place.Missing();
     }
+  }
+
+  /**
+   * Whether a file is in one of the folders.
+   *
+   * @param real its path without symbolic links
+   */
+  static boolean isReallyInside(List<Path> roots, Path real) throws IOException {
+    for (Path root : roots) {
+      if (Files.isDirectory(root) && real.startsWith(root.toRealPath())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private boolean isInside(Path path) {

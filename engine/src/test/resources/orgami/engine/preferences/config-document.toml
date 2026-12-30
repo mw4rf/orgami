@@ -181,6 +181,7 @@ location = "%s_archive::"           # org-archive-location; #+ARCHIVE: wins per 
 
 [attach]
 directory = "data"                  # org-attach-id-dir; relative to the folder of the file
+open_extensions = []                # others than those of documents that the system may open
 
 [notes]
 roots = ["notes"]                   # relative to a workspace root

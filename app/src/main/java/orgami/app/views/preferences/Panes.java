@@ -822,6 +822,7 @@ enum Panes {
                     EditorPreferences.InlineImages.values(),
                     NONE.editor().inlineImages())
                 .withHint(),
-            Field.text("attach.directory", NONE.attach().directory()).withHint()));
+            Field.text("attach.directory", NONE.attach().directory()).withHint(),
+            Field.words("attach.open_extensions", List.of()).withHint()));
   }
 }

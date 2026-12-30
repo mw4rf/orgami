@@ -220,7 +220,7 @@ class PreferencesReaderTest {
             new RefilePreferences(
                 List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2))),
             new ArchivePreferences("::* Old"),
-            new AttachPreferences("files"),
+            new AttachPreferences("files", List.of("html", "7z")),
             new NotePreferences(
                 List.of("n"),
                 List.of(),

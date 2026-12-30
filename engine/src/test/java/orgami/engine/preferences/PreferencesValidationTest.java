@@ -83,6 +83,12 @@ ui.sidebar.groups = ["tags", "views", "tags"] | 1:39: ui.sidebar.groups[2]: the 
 ui.language = "x"                   | 1:15: ui.language: expected "system", "fr" or "en", found the text "x"
 ui.density = "x"                    | 1:14: ui.density: expected "comfortable" or "compact", found the text "x"
 editor.keymap = "x"                 | 1:17: editor.keymap: expected "macos", "emacs" or "vim", found the text "x"
+attach.open_extensions = [".html"] | 1:27: attach.open_extensions[0]: expected a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -, found the text ".html"
+attach.open_extensions = ["HTML"] | 1:27: attach.open_extensions[0]: expected a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -, found the text "HTML"
+attach.open_extensions = ["a b"] | 1:27: attach.open_extensions[0]: expected a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -, found the text "a b"
+attach.open_extensions = [""] | 1:27: attach.open_extensions[0]: expected a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -, found the text ""
+attach.open_extensions = ["aaaaaaaaaaaaaaaaa"] | 1:27: attach.open_extensions[0]: expected a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -, found the text "aaaaaaaaaaaaaaaaa"
+attach.open_extensions = ["html", "exe"] | 1:35: attach.open_extensions[1]: "exe" is the extension of programs or scripts, which orgami never opens
 editor.inline_images = "x"          | 1:24: editor.inline_images: expected "file", "always" or "never", found the text "x"
 """)
   void unknownWord(String text, String expected) {

@@ -143,25 +143,37 @@ final class LinkActions implements LinkCommands {
    * @param other the file that was taken for the one that the link names
    */
   private record Followed(
-      Resolution resolution, Optional<Path> other, Optional<LinkedFiles.Place> attached) {
+      Resolution resolution, Optional<Path> other, Optional<Attached> attached) {
     Followed(Resolution resolution, Optional<Path> other) {
       this(resolution, other, Optional.empty());
     }
   }
 
+  /**
+   * An attached file.
+   *
+   * @param look whether it may be opened, if it is there
+   */
+  private record Attached(LinkedFiles.Place place, Optional<AttachedFile.Look> look) {}
+
   private static Followed followed(
-      LinkResolver resolver, LinkedFiles files, Passage passage, LinkText link) {
+      LinkResolver resolver, LinkedFiles files, AttachedFile rule, Passage passage, LinkText link) {
     Path from = passage.path();
     Resolution resolution = resolver.resolve(from, link.source(), link.link());
     return resolution instanceof Resolution.External(String type, String path)
             && type.equals(ATTACHMENT)
-        ? attached(resolver, files, passage, link, path)
+        ? attached(resolver, files, rule, passage, link, path)
         : new Followed(resolution, resolver.otherName(from, link.source(), link.link()));
   }
 
   /** An Org file is opened here, at the place that follows {@code ::}, and any other elsewhere. */
   private static Followed attached(
-      LinkResolver resolver, LinkedFiles files, Passage passage, LinkText link, String path) {
+      LinkResolver resolver,
+      LinkedFiles files,
+      AttachedFile rule,
+      Passage passage,
+      LinkText link,
+      String path) {
     int option = path.indexOf("::");
     String name = option < 0 ? path : path.substring(0, option);
     LinkedFiles.Place place =
@@ -179,13 +191,20 @@ final class LinkActions implements LinkCommands {
         return new Followed(inside.get(), Optional.empty());
       }
     }
+    Optional<AttachedFile.Look> look =
+        place instanceof LinkedFiles.Place.Found(Path named, _)
+            ? Optional.of(rule.look(named))
+            : Optional.empty();
     return new Followed(
-        new Resolution.External(ATTACHMENT, name), Optional.empty(), Optional.of(place));
+        new Resolution.External(ATTACHMENT, name),
+        Optional.empty(),
+        Optional.of(new Attached(place, look)));
   }
 
   @Override
   public void follow(Passage passage, String typed, LinkText link, Consumer<String> tell) {
     Preferences preferences = state().preferences();
+    AttachedFile rule = AttachedFile.of(state());
     LinkedFiles files =
         new LinkedFiles(
             state().content().roots(), session.home(), preferences.attach().directory());
@@ -198,6 +217,7 @@ final class LinkActions implements LinkCommands {
                     ? resolver
                     : resolver.with(passage.with(typed, preferences)),
                 files,
+                rule,
                 passage,
                 link),
         followed -> {
@@ -213,25 +233,37 @@ final class LinkActions implements LinkCommands {
                 followed
                     .attached()
                     .ifPresentOrElse(
-                        place -> openFile(place, path, tell), () -> open(type, path, tell));
+                        file -> openFile(file, path, tell), () -> open(type, path, tell));
             case Resolution.Unresolved unresolved -> tell.accept(reason(unresolved));
           }
         },
         failed(tell));
   }
 
-  private void openFile(LinkedFiles.Place place, String path, Consumer<String> tell) {
+  private void openFile(Attached file, String path, Consumer<String> tell) {
     tell.accept(
-        switch (place) {
-          case LinkedFiles.Place.Missing _ -> messages.text("editor.link.attached.missing", path);
-          case LinkedFiles.Place.Outside _ -> messages.text("editor.link.attached.outside", path);
-          case LinkedFiles.Place.Found(_, Path real) -> {
-            if (!AttachedFile.isDocument(real)) {
-              yield messages.text("editor.link.attached.refused", path);
-            }
+        switch (file.look().orElse(null)) {
+          case null ->
+              messages.text(
+                  file.place() instanceof LinkedFiles.Place.Outside
+                      ? "editor.link.attached.outside"
+                      : "editor.link.attached.missing",
+                  path);
+          case AttachedFile.Look.Allowed(Path real) -> {
             opener.openFile(real);
             yield messages.text("editor.link.opened", path);
           }
+          case AttachedFile.Look.Refused(AttachedFile.Reason reason, String extension) ->
+              switch (reason) {
+                case NO_FILE -> messages.text("editor.link.attached.no-file", path);
+                case OUTSIDE -> messages.text("editor.link.attached.outside", path);
+                // Without the name: it would mix up the sentence.
+                case MISLEADING_NAME -> messages.text("editor.link.attached.misleading");
+                case NO_EXTENSION -> messages.text("editor.link.attached.no-extension", path);
+                case PROGRAM -> messages.text("editor.link.attached.program", path, extension);
+                case NOT_ALLOWED ->
+                    messages.text("editor.link.attached.not-allowed", path, extension);
+              };
         });
   }
 

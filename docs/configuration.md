@@ -316,6 +316,7 @@ come first.
 | `refile.targets[].max_level` | whole number, required | How deep these headings go. Without any target, Refile offers the top headings of the same file |
 | `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
 | `attach.directory` | folder, `"data"` | Where the files are that `attachment:` links name, for an entry with an ID and no `DIR` property. Relative to the folder of the file of the entry |
+| `attach.open_extensions` | list of extensions, `[]` | Attached files that orgami may have the system open, beside documents. See below |
 | `notes.roots` | list of folders, `["notes"]` | The folders of notes, relative to a folder that is open. Empty: no notes |
 | `notes.new_note_template` | list of lines, `["#+title: {title}"]` | The first lines of a new note. `{title}`, `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`, `{now}` and `{id}` are replaced |
 | `notes.file_id` | true or false, `true` | A new note has an ID, unless its template gives one |
@@ -352,6 +353,15 @@ come first.
 | `notes.yearly.template` | list of lines, `["#+title: {yyyy}"]` | Their first lines |
 | `notes.yearly.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
 | `notes.yearly.also_named` | list of texts, `[]` | Other names that a file which is there may have |
+
+**Attached files.** A file opened by the system is handed to another program, which orgami does not
+control. So orgami asks the system to open only documents of your folders, by their extension:
+`pdf`, `txt`, `md`, `csv`, `tsv`, `log`, `rtf`, `png`, `jpg`, `jpeg`, `gif`, `bmp`, `tif`, `tiff`,
+`webp`, `heic`, `odt`, `ods`, `odp`, `docx`, `xlsx`, `pptx`, `epub`, `mp3`, `m4a`, `wav`, `flac`,
+`ogg`, `mp4`, `m4v`, `mov`, `mkv`, `webm`, `ics`, `vcf` and `eml`. `attach.open_extensions` adds
+others, in lower case and without the dot, such as `["html", "zip"]`: add only those of files that you
+trust. The extensions of programs and scripts, such as `exe`, `command`, `sh` or `docm`, cannot be
+added: that is an error of the preferences, and orgami never opens these files.
 
 orgami makes only files whose name Windows, macOS and Linux all take, as your files may go from one to
 the other. A name cannot have `< > : " / \ | ? *` or a control character, end with a dot or a space, have

@@ -138,7 +138,8 @@ public final class SettingsSummary {
             "attach",
             given.attach(),
             STANDARD.attach(),
-            given("directory", given.attach().directory(), STANDARD.attach().directory())),
+            given("directory", given.attach().directory(), STANDARD.attach().directory()),
+            count("open_extensions", given.attach().openExtensions())),
         section(
             "notes",
             given.notes(),

@@ -102,6 +102,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     TEXT_NOT_EMPTY("a text that is not empty"),
     ONE_CHARACTER("one character"),
     CHARACTERS("one character or more, without space"),
+    EXTENSION("a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -"),
     KEYWORD("a word without space, parenthesis or bar"),
     TAG("a tag: letters, digits, _, @, # or %"),
     DRAWER("a drawer name: letters, digits, _ or -"),
@@ -133,6 +134,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     NO_SEQUENCE_HAS_KEYWORD("no sequence has this keyword"),
     KEYWORD_TWICE("the keyword {0} is declared twice"),
     PROPERTY_TWICE("the property {0} is declared twice"),
+    PROGRAM_EXTENSION("{0} is the extension of programs or scripts, which orgami never opens"),
     GROUP_TWICE("the group {0} is named twice"),
     NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),
     NO_PLACE_FOR_FILE_ID(

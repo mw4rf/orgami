@@ -793,8 +793,18 @@ final class PreferencesDecoder {
   }
 
   private static AttachPreferences attach(TableReader in) {
+    AttachPreferences defaults = AttachPreferences.DEFAULTS;
+    in.errorItems(
+        "open_extensions",
+        word ->
+            AttachPreferences.PROGRAMS.contains(word)
+                ? Optional.of(Phrase.of(Kind.PROGRAM_EXTENSION, Phrase.quoted(word)))
+                : Optional.empty());
     return new AttachPreferences(
-        in.text("directory", AttachPreferences.DEFAULTS.directory(), TextRule.NOT_BLANK));
+        in.text("directory", defaults.directory(), TextRule.NOT_BLANK),
+        in.texts("open_extensions", defaults.openExtensions(), TextRule.EXTENSION).stream()
+            .filter(word -> !AttachPreferences.PROGRAMS.contains(word))
+            .toList());
   }
 
   private static GitPreferences git(TableReader in) {

@@ -15,12 +15,20 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.links.AttachedFile;
 import orgami.app.links.WebAddress;
+import orgami.app.testing.Systems;
+import orgami.engine.preferences.AttachPreferences;
 
 /** What the last check before the system lets through. Nothing is started here. */
 class LinkOpenerTest {
+  @TempDir private Path directory;
   private final List<URI> opened = new ArrayList<>();
-  private final LinkOpener opener = LinkOpener.checked(opened::add);
+  private final LinkOpener opener =
+      LinkOpener.checked(
+          opened::add,
+          () ->
+              new AttachedFile(List.of(directory), new AttachPreferences("data", List.of("html"))));
 
   static List<URI> refused() {
     return List.of(
@@ -77,31 +85,34 @@ class LinkOpenerTest {
     assertEquals(List.of(address), opened);
   }
 
-  @Test
-  void aDocumentIsHandedOver(@TempDir Path directory) throws IOException {
-    Path file = Files.createFile(directory.resolve("\u00e9t\u00e9 100% #1.pdf"));
+  /** The preferences of this test add an extension. */
+  @ParameterizedTest
+  @ValueSource(strings = {"\u00e9t\u00e9 100% #1.pdf", "X.PDF", "a.html"})
+  void anAllowedFileIsHandedOver(String name) throws IOException {
+    Path file = Files.createFile(directory.resolve(name));
     opener.openFile(file);
-    assertEquals(List.of(file.toUri()), opened);
+    assertEquals(List.of(file.toRealPath().toUri()), opened);
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"a.exe", "a.APP", "a.command", "a.sh", "a.tar.jar", "a", ".pdf", "a."})
-  void aProgramAndWhatMayBeOneIsRefusedWhoeverAsks(String name, @TempDir Path directory)
-      throws IOException {
-    // Windows takes the dot at the end for nothing.
-    Path file = directory.resolve(name);
-    Files.write(file, new byte[0]);
-    IllegalArgumentException refusal =
-        assertThrows(IllegalArgumentException.class, () -> opener.openFile(file));
-    assertEquals("not a file that may be opened", refusal.getMessage());
-    assertEquals(List.of(), opened);
+  @ValueSource(strings = {"a.exe", "a.pdf.exe", "a.fileloc", "a.zip", "a.svg", "a", ".pdf"})
+  void anyOtherFileIsRefusedWhoeverAsks(String name) throws IOException {
+    assertRefused(Files.createFile(directory.resolve(name)));
   }
 
   @Test
-  void aFolderAndWhatIsNotThereAreRefused(@TempDir Path directory) throws IOException {
-    Path folder = Files.createDirectory(directory.resolve("a.pages"));
-    assertThrows(IllegalArgumentException.class, () -> opener.openFile(folder));
-    assertThrows(IllegalArgumentException.class, () -> opener.openFile(directory.resolve("b.pdf")));
+  void whatIsNoFileOfTheFoldersIsRefusedWhoeverAsks(@TempDir Path elsewhere) throws IOException {
+    assertRefused(Files.createDirectory(directory.resolve("a.pdf")));
+    assertRefused(directory.resolve("b.pdf"));
+    Path outside = Files.createFile(elsewhere.resolve("c.pdf"));
+    assertRefused(outside);
+    assertRefused(Systems.link(directory.resolve("d.pdf"), outside));
+  }
+
+  private void assertRefused(Path file) {
+    IllegalArgumentException refusal =
+        assertThrows(IllegalArgumentException.class, () -> opener.openFile(file));
+    assertEquals("not a file that may be opened", refusal.getMessage());
     assertEquals(List.of(), opened);
   }
 
