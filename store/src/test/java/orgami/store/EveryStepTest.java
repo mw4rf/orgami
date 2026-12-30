@@ -410,6 +410,7 @@ class EveryStepTest {
                 "ORG: APPEND temp",
                 "ORG: SET_PERMISSIONS temp",
                 "ORG: FORCE temp",
+                "ORG: SET_CREATED temp",
                 "ORG: READ file",
                 "ORG: MOVE temp",
                 "ORG: FORCE_DIRECTORY",
@@ -418,6 +419,8 @@ class EveryStepTest {
                 "JOURNAL: FORCE"));
     if (creates) {
       steps.add(7, "ORG: CREATE file");
+      // There is no file yet whose time could be kept.
+      steps.remove("ORG: SET_CREATED temp");
     }
     return steps;
   }
@@ -489,6 +492,10 @@ class EveryStepTest {
                         tried
                             .computeIfAbsent(index, _ -> EnumSet.noneOf(Action.class))
                             .add(action));
+                int only = run.faults().keySet().iterator().next();
+                if (run.calls().get(only).kind() == Kind.SET_CREATED && run.result().isPresent()) {
+                  assertEquals(new Told(way.writes(), End.CONFIRMED), run.result().get());
+                }
               }
               stage.check(run.result(), drive);
             },

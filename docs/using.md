@@ -128,8 +128,9 @@ preferences says which are shown, and in which order.
 - **Recent** has the ten files that you opened last.
 - **Files** and **Notes** have a menu on their title for the order: by title, by last change, by file
   name or by creation, each in both directions. Folders come first. The creation is that of the file on
-  the disk: a save by orgami, or by any program that replaces the file, makes it anew, and it is the last
-  change where the system does not tell it.
+  the disk. orgami keeps it when it saves, where the system allows it: on macOS and Windows, but not on
+  Linux. Another program that replaces the file, a synchronisation or a checkout by git can give it a new
+  one. Where the system does not tell the creation, the last change counts.
 - **Notes** are in their folders. With `ui.sidebar.notes = "flat"` they are in one list. The notes of days,
   weeks, months and years are each under one line, such as Daily Notes.
 

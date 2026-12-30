@@ -20,8 +20,9 @@ import orgami.store.ReplaceOutcome.Unconfirmed;
  * <p>A symbolic link is resolved: the link stays and the file it leads to is replaced. The new file
  * takes the permissions of the old one, and on Windows its owner and its access list; if that
  * fails, nothing is replaced. It is another file under the same name, so a hard link to the old one
- * keeps the old content, and extended attributes, the creation time and, with POSIX permissions,
- * ownership and access control lists are not carried over.
+ * keeps the old content, and extended attributes and, with POSIX permissions, ownership and access
+ * control lists are not carried over. Nor is the creation time, unless the caller asks for it with
+ * {@link Prepared#keepCreationTime}.
  *
  * <p>If the program stops, a temp file recognised by {@link TempFileName#matches} may stay beside
  * the target.
@@ -125,6 +126,15 @@ final class AtomicReplace {
     /** The file that will be replaced: the target with its symbolic links resolved. */
     Path file() {
       return file;
+    }
+
+    /**
+     * Gives the new file the creation time of the one it will replace, where that can be done. To
+     * be called before the last check of the target, which nothing may separate from {@link
+     * #commit}.
+     */
+    void keepCreationTime() {
+      CreationTime.keep(ops, file, temp);
     }
 
     /** Puts the new content in place, flushes the directory and reads the file back. */

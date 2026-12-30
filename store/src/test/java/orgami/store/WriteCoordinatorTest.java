@@ -200,6 +200,8 @@ class WriteCoordinatorTest {
             "APPEND temp file",
             "SET_PERMISSIONS temp file",
             "FORCE temp file",
+            "STAT file",
+            "SET_CREATED temp file",
             // 11 RECHECK
             "REAL_PATH file",
             "STAT file",
@@ -225,6 +227,16 @@ class WriteCoordinatorTest {
             // By the workspace, once it has the file
             "STAT file"),
         calls);
+  }
+
+  @Test
+  void aNewFileHasTheCreationTimeThatTheSystemGivesIt() {
+    Desk desk = desk();
+    WriteResult made =
+        Desk.await(desk.coordinator.create("new", ORG.resolve("new.org"), "* New\n"));
+
+    assertInstanceOf(Written.class, made);
+    assertTrue(ops.calls().stream().noneMatch(on(Kind.SET_CREATED, ORG)));
   }
 
   private static String name(Call call) {

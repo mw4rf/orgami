@@ -433,7 +433,9 @@ class ExternalChangeTest {
   @Test
   void nothingComesBetweenTheRecheckAndTheMove() {
     assertEquals(LAST_LOOK, CALLS.subList(RECHECK, MOVE).stream().map(Call::kind).toList());
-    assertEquals(Kind.FORCE, CALLS.get(RECHECK - 1).kind());
+    assertEquals(
+        List.of(Kind.FORCE, Kind.STAT, Kind.SET_CREATED),
+        CALLS.subList(RECHECK - 3, RECHECK).stream().map(Call::kind).toList());
   }
 
   @ParameterizedTest

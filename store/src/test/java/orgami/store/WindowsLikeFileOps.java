@@ -210,6 +210,11 @@ final class WindowsLikeFileOps implements FileOps {
   public void setPermissions(Path file, Set<PosixFilePermission> permissions) {}
 
   @Override
+  public void setCreated(Path file, Instant created) throws FileOpsException {
+    delegate.setCreated(file, created);
+  }
+
+  @Override
   public void force(Path file) throws FileOpsException {
     delegate.force(file);
   }

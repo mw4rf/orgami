@@ -144,7 +144,9 @@ has no text, title or path of your files. Nothing is sent: you decide where to p
 - **Power cuts.** The file, its folder and the backup are flushed to the disk. On a network volume
   the system may promise less than orgami asks for.
 - **Attributes.** The replaced file is a new file under the same name. Its permissions are kept.
-  Hard links, access control lists, extended attributes and the creation date are not.
+  Hard links, access control lists and extended attributes are not. Its creation date is kept where
+  the system allows it: on macOS and Windows, but not on Linux. If it cannot be kept, the file is
+  written all the same.
 - **Meaning.** The gate proves that only the announced places changed. It cannot know that you
   meant another entry. That is what undo and the backups are for.
 

@@ -442,6 +442,15 @@ final class MemoryFileOps implements FileOps {
     find("set permissions of", file, true).permissions = Set.copyOf(permissions);
   }
 
+  /**
+   * On the drive at once: a power loss that keeps or loses this time alone is not told apart by
+   * {@link #afterPowerLoss}, since nothing that is written depends on it.
+   */
+  @Override
+  public synchronized void setCreated(Path file, Instant created) throws FileOpsException {
+    find("set creation time of", file, false).created = created;
+  }
+
   @Override
   public synchronized void force(Path file) throws FileOpsException {
     Node node = findFile("flush", file, true);

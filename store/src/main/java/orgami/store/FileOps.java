@@ -113,6 +113,13 @@ interface FileOps {
   void setPermissions(Path file, Set<PosixFilePermission> permissions) throws FileOpsException;
 
   /**
+   * Gives a file the time that {@link #created} tells, and leaves its content and what {@link
+   * #stat} tells of it alone. A system that cannot do it fails or does nothing, and one that can
+   * may round the time to the second.
+   */
+  void setCreated(Path file, Instant created) throws FileOpsException;
+
+  /**
    * Flushes the content and attributes of a file with the strongest primitive the platform offers.
    */
   void force(Path file) throws FileOpsException;

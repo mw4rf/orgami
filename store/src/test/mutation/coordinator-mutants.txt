@@ -187,24 +187,34 @@ mutant created-file-always-reported-as-left in store/src/main/java/orgami/store/
 killed by SessionTest.emptyFileOfAFailedCreationIsNamedIfItMayBeThere
 
 mutant no-recheck in store/src/main/java/orgami/store/Transactions.java
-- if (found != Recheck.Result.UNCHANGED)
-+ if (false)
+- if (found == Recheck.Result.UNCHANGED) {
++ if (true) {
 killed by ExternalChangeTest.saveInTwoPartsIsLostOnlyIfTheWholeWriteFitsInBetween and 28 more
 
 mutant recheck-lets-a-changed-file-pass in store/src/main/java/orgami/store/Transactions.java
-- if (found != Recheck.Result.UNCHANGED)
-+ if (found == Recheck.Result.UNKNOWN || found == Recheck.Result.GONE)
+- if (found == Recheck.Result.UNCHANGED) {
++ if (found == Recheck.Result.UNCHANGED || found == Recheck.Result.CHANGED) {
 killed by ExternalChangeTest.saveInTwoPartsIsLostOnlyIfTheWholeWriteFitsInBetween and 23 more
 
 mutant recheck-lets-an-unknown-state-pass in store/src/main/java/orgami/store/Transactions.java
-- if (found != Recheck.Result.UNCHANGED)
-+ if (found == Recheck.Result.CHANGED || found == Recheck.Result.GONE)
+- if (found == Recheck.Result.UNCHANGED) {
++ if (found == Recheck.Result.UNCHANGED || found == Recheck.Result.UNKNOWN) {
 killed by WriteCoordinatorTest.failureBeforeTheReplaceIsARefusalWithItsStep
 
 mutant recheck-lets-a-missing-file-pass in store/src/main/java/orgami/store/Transactions.java
-- if (found != Recheck.Result.UNCHANGED)
-+ if (found == Recheck.Result.CHANGED || found == Recheck.Result.UNKNOWN)
+- if (found == Recheck.Result.UNCHANGED) {
++ if (found == Recheck.Result.UNCHANGED || found == Recheck.Result.GONE) {
 killed by ExternalChangeTest.[5] MOVE_AWAY and 4 more
+
+mutant creation-time-not-kept in store/src/main/java/orgami/store/Transactions.java
+-           prepared.keepCreationTime();\n
++ 
+killed by WriteCoordinatorTest.callsOfAWriteAreTheDocumentedOnes
+
+mutant new-file-takes-the-time-of-its-empty-one in store/src/main/java/orgami/store/Transactions.java
+- if (reserved.isEmpty())
++ if (true)
+killed by WriteCoordinatorTest.aNewFileHasTheCreationTimeThatTheSystemGivesIt
 
 mutant temp-file-not-discarded in store/src/main/java/orgami/store/Transactions.java
 - Optional<Path> leftover = prepared.discard();

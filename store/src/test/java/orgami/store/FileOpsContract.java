@@ -74,6 +74,26 @@ abstract class FileOpsContract {
   }
 
   @Test
+  void theTimeAtWhichAFileWasMadeIsSetAlone() throws FileOpsException {
+    Path file = directory.resolve("file");
+    ops.create(file);
+    ops.append(file, new byte[] {1, 2});
+    ops.force(file);
+    FileStat before = ops.stat(file);
+    Instant earlier = Instant.parse("2001-02-03T04:05:06Z");
+
+    ops.setCreated(file, earlier);
+
+    assertEquals(before, ops.stat(file));
+    assertArrayEquals(new byte[] {1, 2}, ops.read(file));
+    assumeTrue(ops.created(file).equals(earlier), "this system does not let it be set");
+    Path target = directory.resolve("target");
+    ops.create(target);
+    ops.move(file, target);
+    assertEquals(earlier, ops.created(target), "after the replacement of another file");
+  }
+
+  @Test
   void createdDirectoryIsEmptyAndPrivate() throws FileOpsException {
     Path created = directory.resolve("directory");
 

@@ -21,9 +21,11 @@ import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.DosFileAttributes;
 import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -355,6 +357,19 @@ final class RealFileOps implements FileOps {
       return;
     }
     call("set permissions of", file, () -> Files.setPosixFilePermissions(file, permissions));
+  }
+
+  /** The JDK does it on macOS and Windows; on Linux it does nothing and does not say so. */
+  @Override
+  public void setCreated(Path file, Instant created) throws FileOpsException {
+    call(
+        "set creation time of",
+        file,
+        () -> {
+          Files.getFileAttributeView(file, BasicFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
+              .setTimes(null, null, FileTime.from(created));
+          return file;
+        });
   }
 
   @Override

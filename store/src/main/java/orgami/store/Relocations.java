@@ -256,6 +256,7 @@ final class Relocations {
             Refused.because(
                 new Refusal.WriteFailed(Refusal.Step.WRITE_TEMP, e.getMessage(), remove(temp))));
       }
+      CreationTime.keep(ops, from, temp);
       boolean twice;
       try {
         twice = name(temp, to);

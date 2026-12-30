@@ -29,8 +29,8 @@ public final class FileLook {
 
   /**
    * When a file was first made, links followed; when it was changed last, where the system does not
-   * tell. Empty if it is not there. A program that replaces a file to save it makes another one, as
-   * orgami does.
+   * tell. Empty if it is not there. A program that replaces a file to save it makes another one. So
+   * does orgami, but it hands this time on where the system lets it.
    */
   public static Optional<Instant> created(Path file) {
     return created(OrderedFileOps.system(), file);

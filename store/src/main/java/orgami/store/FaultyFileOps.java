@@ -27,6 +27,7 @@ final class FaultyFileOps implements FileOps {
     CREATE_DIRECTORY,
     APPEND,
     SET_PERMISSIONS,
+    SET_CREATED,
     FORCE,
     FORCE_DIRECTORY,
     MOVE,
@@ -44,6 +45,7 @@ final class FaultyFileOps implements FileOps {
             CREATE_DIRECTORY,
             APPEND,
             SET_PERMISSIONS,
+            SET_CREATED,
             MOVE,
             LINK,
             RENAME,
@@ -272,6 +274,11 @@ final class FaultyFileOps implements FileOps {
   public void setPermissions(Path file, Set<PosixFilePermission> permissions)
       throws FileOpsException {
     run(Kind.SET_PERMISSIONS, file, () -> delegate.setPermissions(file, permissions));
+  }
+
+  @Override
+  public void setCreated(Path file, Instant created) throws FileOpsException {
+    run(Kind.SET_CREATED, file, () -> delegate.setCreated(file, created));
   }
 
   @Override
