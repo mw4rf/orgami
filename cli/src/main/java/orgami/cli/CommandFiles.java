@@ -47,17 +47,14 @@ public final class CommandFiles {
     throw new IllegalArgumentException("not a directory: " + argument);
   }
 
-  /** Writes a path on one line, with {@code /} on every system. */
+  /** Writes a path on one line, as the system does. */
   public static String printable(Path path) {
     StringBuilder text = new StringBuilder();
-    for (Path name : path) {
-      text.append(text.isEmpty() ? "" : "/");
-      for (char c : name.toString().toCharArray()) {
-        if (Character.isISOControl(c)) {
-          text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
-        } else {
-          text.append(c);
-        }
+    for (char c : path.toString().toCharArray()) {
+      if (Character.isISOControl(c)) {
+        text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+      } else {
+        text.append(c);
       }
     }
     return text.toString();

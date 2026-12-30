@@ -11,6 +11,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,6 +32,7 @@ import java.util.TreeSet;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -78,8 +83,7 @@ class CorpusCommandTest {
 
     assertEquals(0, run());
 
-    assertEquals(
-        new String(resource("fixtures-report.txt"), StandardCharsets.UTF_8), withoutTime(out));
+    assertEquals(report("fixtures-report.txt"), withoutTime(out));
     assertEquals("", err);
   }
 
@@ -90,9 +94,7 @@ class CorpusCommandTest {
 
     assertEquals(0, run("--preferences", samplePreferences(), "--today", "2026-12-01"));
 
-    assertEquals(
-        new String(resource("fixtures-sample-report.txt"), StandardCharsets.UTF_8),
-        withoutTime(out));
+    assertEquals(report("fixtures-sample-report.txt"), withoutTime(out));
     assertEquals("", err);
   }
 
@@ -413,7 +415,10 @@ class CorpusCommandTest {
     return "" + (char) ('a' + number / 26) + (char) ('a' + number % 26);
   }
 
-  /** The directory is also made read-only, which would make any attempt to write fail. */
+  /**
+   * The directory is also made read-only, which would make any attempt to write fail. Windows has
+   * no such directory.
+   */
   @Test
   void nothingInTheDirectoryChanges() throws IOException {
     copyFixtures(FIXTURES);
@@ -422,7 +427,7 @@ class CorpusCommandTest {
     Map<String, String> before = state();
     List<Path> directories;
     try (Stream<Path> tree = Files.walk(directory)) {
-      directories = tree.filter(Files::isDirectory).toList();
+      directories = tree.filter(path -> hasPermissions(path) && Files.isDirectory(path)).toList();
     }
     for (Path path : directories) {
       Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("r-xr-xr-x"));
@@ -469,6 +474,15 @@ class CorpusCommandTest {
     assertEquals(first, withoutTime(out));
   }
 
+  /** Returns an expected report, with its paths as the system writes them. */
+  private String report(String name) throws IOException {
+    String separator = directory.getFileSystem().getSeparator();
+    return new String(resource(name), StandardCharsets.UTF_8)
+        .lines()
+        .map(line -> line.contains(" lines: ") ? line.replace("/", separator) : line)
+        .collect(Collectors.joining("\n", "", "\n"));
+  }
+
   /** The time taken is on the last line. */
   private static String withoutTime(String report) {
     int lastLine = report.lastIndexOf('\n', report.length() - 2) + 1;
@@ -492,7 +506,9 @@ class CorpusCommandTest {
 
     assertEquals(1, status);
     assertEquals(1, counts().get("Integrity/round-trip and tiling failures"));
-    assertTrue(out.contains("\n  dir/a.org: tiling GAP at offset 4 (line 2, column 2)\n"), out);
+    // A path is printed as the system writes it.
+    String path = Path.of("dir", "a.org").toString();
+    assertTrue(out.contains("\n  " + path + ": tiling GAP at offset 4 (line 2, column 2)\n"), out);
   }
 
   @Test
@@ -540,12 +556,32 @@ class CorpusCommandTest {
     assertEquals(1, counts().get("Files/hidden directories not entered"));
   }
 
+  private static boolean hasPermissions(Path file) {
+    return file.getFileSystem().supportedFileAttributeViews().contains("posix");
+  }
+
+  private static void denyReading(Path file) throws IOException {
+    if (hasPermissions(file)) {
+      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
+      return;
+    }
+    AclFileAttributeView access = Files.getFileAttributeView(file, AclFileAttributeView.class);
+    List<AclEntry> entries = new ArrayList<>(access.getAcl());
+    // The first entry that applies decides.
+    entries.addFirst(
+        AclEntry.newBuilder()
+            .setType(AclEntryType.DENY)
+            .setPrincipal(access.getOwner())
+            .setPermissions(AclEntryPermission.READ_DATA)
+            .build());
+    access.setAcl(entries);
+  }
+
   @Test
   void aFileThatCannotBeOpenedIsReported() throws IOException {
     write("a.org", "* a\n");
     write("b.org", "* a\n");
-    Files.setPosixFilePermissions(
-        directory.resolve("b.org"), PosixFilePermissions.fromString("---------"));
+    denyReading(directory.resolve("b.org"));
 
     assertEquals(0, run());
 
@@ -556,7 +592,13 @@ class CorpusCommandTest {
 
   @Test
   void aPathTakesOneLine() {
-    assertEquals("a\\u000ab/\u00E9.org", CommandFiles.printable(Path.of("a\nb", "\u00E9.org")));
+    Path place = directory.resolve("x");
+    String separator = directory.getFileSystem().getSeparator();
+    assertEquals(place.toString(), CommandFiles.printable(place));
+    // Windows has no name with a line feed.
+    assertEquals(
+        "a\\u007fb" + separator + "\u00E9.org",
+        CommandFiles.printable(Path.of("a\u007Fb", "\u00E9.org")));
   }
 
   @Test

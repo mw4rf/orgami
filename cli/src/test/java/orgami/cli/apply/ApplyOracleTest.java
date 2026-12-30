@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import orgami.engine.index.WrittenPath;
 
 /**
  * Some cases of the oracle, one at least for each feature, made by the command: the bytes are those
@@ -231,8 +232,9 @@ class ApplyOracleTest {
     return String.join("\n", output.lines().filter(line -> line.startsWith("  after")).toList());
   }
 
+  /** Emacs writes slashes in the files on every system. */
   private static String withHome(String text, ApplyFiles files) {
-    return text.replace("/home/oracle", files.home.toString());
+    return text.replace("/home/oracle", WrittenPath.of(files.home));
   }
 
   private static Map<String, String> expected(Path from, String profile, ApplyFiles files)

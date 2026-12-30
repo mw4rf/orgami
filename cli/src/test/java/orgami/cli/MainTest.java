@@ -18,7 +18,7 @@ class MainTest {
   @Test
   void corpusRunsTheReport(@TempDir Path directory) {
     assertEquals(0, run("corpus", directory.toString()));
-    assertTrue(out.toString(StandardCharsets.UTF_8).startsWith("Files\n"));
+    assertTrue(out.toString(StandardCharsets.UTF_8).startsWith("Files" + System.lineSeparator()));
   }
 
   @Test

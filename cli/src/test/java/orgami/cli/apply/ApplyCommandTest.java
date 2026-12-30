@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -447,8 +448,14 @@ class ApplyCommandTest {
   void aFileThatEmacsHoldsIsWrittenAsThePreferencesSay() throws IOException {
     files.write("a.org", SMALL);
     // The lock of an Emacs on another machine, which nothing can tell to be gone.
-    Files.createSymbolicLink(
-        files.org.resolve(".#a.org"), Path.of("someone@elsewhere.example.4242:1700000000"));
+    Path lock = files.org.resolve(".#a.org");
+    String holder = "someone@elsewhere.example.4242:1700000000";
+    try {
+      Files.createSymbolicLink(lock, Path.of(holder));
+    } catch (InvalidPathException e) {
+      // On Windows no link leads to such a name, and Emacs writes a file.
+      Files.writeString(lock, holder);
+    }
     String[] change = {"set-title", "a.org:3", "--title", "New"};
 
     files.assertDryRun(0, change);

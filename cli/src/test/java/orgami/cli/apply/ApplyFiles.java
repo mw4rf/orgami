@@ -67,9 +67,14 @@ final class ApplyFiles {
             new ApplyCommand.Surroundings(place, home, Clock.fixed(NOW, ZoneOffset.UTC)),
             new PrintStream(output, true, StandardCharsets.UTF_8),
             new PrintStream(errors, true, StandardCharsets.UTF_8));
-    out = output.toString(StandardCharsets.UTF_8);
-    err = errors.toString(StandardCharsets.UTF_8);
+    out = lines(output);
+    err = lines(errors);
     return status;
+  }
+
+  /** What is printed has the line ends of the system. */
+  private static String lines(ByteArrayOutputStream printed) {
+    return printed.toString(StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n");
   }
 
   int runAndWrite(String... words) {
