@@ -30,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -587,6 +588,66 @@ class GitSyncTest {
     assertTrue(System.nanoTime() - start < Duration.ofSeconds(25).toNanos());
   }
 
+  /** A hook, or the git that the first one is only the start of, may still write. */
+  @Test
+  void leavesTheLockWhileAProcessThatGitStartedLives() throws IOException {
+    AtomicReference<Process> git = new AtomicReference<>();
+    SyncResult result =
+        endedByForce(
+            "add",
+            ": > .git/index.lock",
+            false,
+            process -> {
+              git.set(process);
+              return new Wrapped(process) {
+                @Override
+                public Stream<ProcessHandle> descendants() {
+                  return Stream.concat(super.descendants(), Stream.of(new Undying()));
+                }
+              };
+            });
+
+    assertFalse(git.get().isAlive(), "git itself has ended");
+    assertLeft(result, Optional.of(GitIndexLock.Removal.PROCESS_ALIVE));
+  }
+
+  /** The lock that is removed at last is the one seen after the end, or none. */
+  @Test
+  void leavesALockThatAnotherGitHasTakenWhileTheSystemRefused() throws IOException {
+    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    Path git = here.resolve(".git");
+    Set<PosixFilePermission> usual = Files.getPosixFilePermissions(git);
+    try {
+      SyncResult result =
+          endedByForce(
+              "add",
+              ": > .git/index.lock",
+              false,
+              process ->
+                  new Followed(
+                      process,
+                      () -> {
+                        Files.setPosixFilePermissions(
+                            git, PosixFilePermissions.fromString("r-xr-xr-x"));
+                        CompletableFuture.delayedExecutor(300, TimeUnit.MILLISECONDS)
+                            .execute(() -> {
+                              // The other lock is there before the directory allows a removal.
+                              try {
+                                Files.writeString(here.resolve(LOCK), "other");
+                                Files.setPosixFilePermissions(git, usual);
+                              } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                              }
+                            });
+                      }));
+
+      assertLeft(result, Optional.of(GitIndexLock.Removal.CHANGED));
+      assertEquals("other", Files.readString(here.resolve(LOCK)));
+    } finally {
+      Files.setPosixFilePermissions(git, usual);
+    }
+  }
+
   /** As on Windows while something still has the file open. */
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
@@ -728,6 +789,74 @@ class GitSyncTest {
         Thread.sleep(10);
       }
       return true;
+    }
+  }
+
+  /** A process that nothing ends. */
+  private static final class Undying implements ProcessHandle {
+    @Override
+    public long pid() {
+      return Long.MAX_VALUE;
+    }
+
+    @Override
+    public Optional<ProcessHandle> parent() {
+      return Optional.empty();
+    }
+
+    @Override
+    public Stream<ProcessHandle> children() {
+      return Stream.empty();
+    }
+
+    @Override
+    public Stream<ProcessHandle> descendants() {
+      return Stream.empty();
+    }
+
+    @Override
+    public Info info() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public CompletableFuture<ProcessHandle> onExit() {
+      return new CompletableFuture<>();
+    }
+
+    @Override
+    public boolean supportsNormalTermination() {
+      return false;
+    }
+
+    @Override
+    public boolean destroy() {
+      return false;
+    }
+
+    @Override
+    public boolean destroyForcibly() {
+      return false;
+    }
+
+    @Override
+    public boolean isAlive() {
+      return true;
+    }
+
+    @Override
+    public int compareTo(ProcessHandle other) {
+      return Long.compare(pid(), other.pid());
+    }
+
+    @Override
+    public boolean equals(Object other) {
+      return this == other;
+    }
+
+    @Override
+    public int hashCode() {
+      return System.identityHashCode(this);
     }
   }
 
