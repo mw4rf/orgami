@@ -184,8 +184,13 @@ class PaletteTest {
   void theKeysWalkThroughTheActions() {
     show();
     open();
-    HeadlessFx.type(KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN);
-    HeadlessFx.type(KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN, KeyCode.PAGE_DOWN);
+    // By pages, however many actions there are: far fewer steps than one for each.
+    String before = "";
+    for (int pages = 0; !selected().equals(before); pages++) {
+      assertTrue(pages <= titles().size() / 4, "still moving after " + pages + " pages");
+      before = selected();
+      HeadlessFx.type(KeyCode.PAGE_DOWN);
+    }
     HeadlessFx.awaitLayout(scene);
     assertEquals(titles().getLast(), selected());
     HeadlessFx.type(KeyCode.UP);
