@@ -118,9 +118,11 @@ public final class Commands {
   }
 
   /**
-   * Disables a command while a condition holds, beside what {@link #on} asks for.
+   * Disables a command while a condition holds, beside what {@link #on} asks for and what was
+   * refused before.
    *
-   * @param reason tells the user what the condition is, before any other reason
+   * @param reason tells the user what the condition is, before any other reason; of several
+   *     refusals the first one that holds is told
    */
   public void refuseWhile(CommandId id, ObservableBooleanValue condition, String reason) {
     commands.get(id).refuseWhile(condition, reason);

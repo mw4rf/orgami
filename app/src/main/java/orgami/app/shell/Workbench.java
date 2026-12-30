@@ -795,13 +795,15 @@ public final class Workbench {
             column.page().list().requestFocus();
           }
         };
-    BooleanBinding available = besideColumn.and(columnAlways.not());
-    columnStays.subscribe(stays ->
-        commands.on(
-            CommandId.TOGGLE_ENTRIES_COLUMN,
-            toggle,
-            available,
-            messages.text(stays ? "palette.reason.column-always" : "palette.reason.no-column")));
+    commands.on(
+        CommandId.TOGGLE_ENTRIES_COLUMN,
+        toggle,
+        besideColumn,
+        messages.text("palette.reason.no-column"));
+    commands.refuseWhile(
+        CommandId.TOGGLE_ENTRIES_COLUMN,
+        columnStays,
+        messages.text("palette.reason.column-always"));
     commands.checkedWhile(CommandId.TOGGLE_ENTRIES_COLUMN, wanted.or(columnAlways));
     column
         .node()

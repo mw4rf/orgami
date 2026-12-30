@@ -1,8 +1,11 @@
 package orgami.app.command;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -25,8 +28,10 @@ public final class Command {
   private Runnable action = () -> {};
   private Supplier<String> reason;
   private ObservableBooleanValue available = new SimpleBooleanProperty();
-  private ObservableBooleanValue refused = new SimpleBooleanProperty();
-  private String refusal = "";
+  private final List<Refusal> refusals = new ArrayList<>();
+
+  /** A condition that disables the command, and what the user is told of it. */
+  private record Refusal(ObservableBooleanValue condition, String reason) {}
 
   /**
    * @param reason why it is disabled as long as it has no action
@@ -78,7 +83,11 @@ public final class Command {
 
   /** Returns why the command is disabled, if it is and if that is known. */
   public Optional<String> disabledReason() {
-    return Optional.of(refused.get() ? refusal : reason.get())
+    return refusals.stream()
+        .filter(refusal -> refusal.condition().get())
+        .findFirst()
+        .map(Refusal::reason)
+        .or(() -> Optional.of(reason.get()))
         .filter(text -> disabled.get() && !text.isEmpty());
   }
 
@@ -115,15 +124,21 @@ public final class Command {
     followConditions();
   }
 
-  /** Disables the command while a condition holds, whatever else it needs. */
+  /**
+   * Disables the command while a condition holds, whatever else it needs. Of several conditions
+   * that hold, the first one that was given is told.
+   */
   void refuseWhile(ObservableBooleanValue condition, String why) {
-    refused = condition;
-    refusal = why;
+    refusals.add(new Refusal(condition, why));
     followConditions();
   }
 
   private void followConditions() {
     disabled.unbind();
-    disabled.bind(Bindings.or(refused, Bindings.not(available)));
+    BooleanBinding obstructed = Bindings.not(available);
+    for (Refusal refusal : refusals) {
+      obstructed = obstructed.or(refusal.condition());
+    }
+    disabled.bind(obstructed);
   }
 }

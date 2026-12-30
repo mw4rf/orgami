@@ -215,6 +215,29 @@ class CommandsTest {
     assertEquals(Optional.of("not now"), command.disabledReason());
   }
 
+  /** The planner and the strip refuse the same command, each for its own reason. */
+  @Test
+  void severalPartsCanRefuseOneCommand() {
+    Commands commands = new Commands(MESSAGES, Map.of());
+    Command command = commands.get(CommandId.UNDO);
+    SimpleBooleanProperty first = new SimpleBooleanProperty(false);
+    SimpleBooleanProperty second = new SimpleBooleanProperty(false);
+    commands.on(CommandId.UNDO, () -> {}, new SimpleBooleanProperty(true), "not now");
+    commands.refuseWhile(CommandId.UNDO, first, "first");
+    commands.refuseWhile(CommandId.UNDO, second, "second");
+    assertFalse(command.disabled().get());
+
+    second.set(true);
+    assertTrue(command.disabled().get());
+    assertEquals(Optional.of("second"), command.disabledReason());
+    first.set(true);
+    assertEquals(Optional.of("first"), command.disabledReason());
+    second.set(false);
+    assertEquals(Optional.of("first"), command.disabledReason());
+    first.set(false);
+    assertFalse(command.disabled().get());
+  }
+
   @Test
   void preferencesReplaceShortcutsAndTheirMistakesAreReported() {
     Map<String, String> chosen = new LinkedHashMap<>();
