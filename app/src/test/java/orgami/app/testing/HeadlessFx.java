@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -253,17 +254,31 @@ public final class HeadlessFx implements BeforeAllCallback, AfterEachCallback {
   // Each gesture uses a new Robot: that of the headless platform keeps a key pressed forever when
   // the key closes the window.
 
+  /**
+   * Looks for a node and clicks it, with nothing in between: a list gives its cells to other items
+   * each time that its lines change, so that one that was found before may show another line.
+   */
+  public static void click(Scene scene, Supplier<Node> wanted) {
+    run(() -> {
+      scene.getRoot().applyCss();
+      scene.getRoot().layout();
+      clickNow(wanted.get());
+    });
+  }
+
   /** Clicks the centre of a node with the primary button. */
   public static void click(Node node) {
-    run(() -> {
-      Bounds bounds = node.localToScreen(node.getLayoutBounds());
-      if (bounds == null) {
-        throw new IllegalArgumentException("Not in a window: " + node);
-      }
-      Robot robot = new Robot();
-      robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
-      robot.mouseClick(MouseButton.PRIMARY);
-    });
+    run(() -> clickNow(node));
+  }
+
+  private static void clickNow(Node node) {
+    Bounds bounds = node.localToScreen(node.getLayoutBounds());
+    if (bounds == null) {
+      throw new IllegalArgumentException("Not in a window: " + node);
+    }
+    Robot robot = new Robot();
+    robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
+    robot.mouseClick(MouseButton.PRIMARY);
   }
 
   /**

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import javafx.scene.Node;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import orgami.app.controls.AgendaListView;
@@ -71,16 +70,17 @@ enum Sample {
 
   /** Clicks a view in the sidebar, and waits for its rows. */
   static void openView(EntryWindow at, String name) {
-    Node row =
-        EntryWindow.fx(() ->
+    HeadlessFx.click(
+        at.scene,
+        () ->
             at.scene.getRoot().lookupAll(".sidebar-row").stream()
                 .filter(node ->
-                    node instanceof ListCell<?> cell
+                    node.isVisible()
+                        && node instanceof ListCell<?> cell
                         && cell.getItem() instanceof Row item
                         && item.label().equals(name))
                 .findFirst()
                 .orElseThrow());
-    HeadlessFx.click(row);
     HeadlessFx.waitUntil(
         "view",
         () ->

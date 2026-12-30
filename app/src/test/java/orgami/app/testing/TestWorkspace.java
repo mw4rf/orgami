@@ -95,6 +95,9 @@ public final class TestWorkspace implements AutoCloseable {
 
   public Executor loader = loader();
 
+  /** What a {@link orgami.app.shell.Workbench} that is made on these files works with. */
+  public Executor work = loader();
+
   public TestWorkspace(Path directory) {
     this.directory = directory;
   }

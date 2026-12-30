@@ -934,6 +934,23 @@ final class FileActions {
         .findFirst();
   }
 
+  /**
+   * Returns the path that a file has now: the sidebar may show for a moment that which it had
+   * before this window gave it another one.
+   */
+  Path now(Path path) {
+    Set<Path> files = state().content().files().keySet();
+    return files.contains(path)
+        ? path
+        : moves.reversed().stream()
+            .flatMap(move -> Stream.of(move, new FileMove(move.to(), move.from())))
+            .filter(move -> move.moves(path))
+            .map(move -> move.follow(path))
+            .filter(files::contains)
+            .findFirst()
+            .orElse(path);
+  }
+
   // --- The trash -------------------------------------------------------------
 
   private void trash(Path path) {

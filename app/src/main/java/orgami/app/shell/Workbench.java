@@ -1829,8 +1829,8 @@ public final class Workbench {
   private void choose(SidebarItem.Key key) {
     switch (key) {
       case SidebarItem.View(String name) -> go(new View(name));
-      case SidebarItem.OrgFile(Path path, _) -> go(new File(path));
-      case SidebarItem.Note(Path path) -> openWhole(path);
+      case SidebarItem.OrgFile(Path path, _) -> go(new File(filing.now(path)));
+      case SidebarItem.Note(Path path) -> openWhole(filing.now(path));
       case SidebarItem.Pinned(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.BadFolder _ -> go(new Problems());
@@ -1847,8 +1847,8 @@ public final class Workbench {
 
   private void open(KeptPlaces.Place kept) {
     switch (kept.opening()) {
-      case EDITOR -> openWhole(kept.file());
-      case OUTLINE -> go(new File(kept.file()));
+      case EDITOR -> openWhole(filing.now(kept.file()));
+      case OUTLINE -> go(new File(filing.now(kept.file())));
     }
   }
 

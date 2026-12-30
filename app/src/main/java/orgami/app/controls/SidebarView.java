@@ -88,6 +88,9 @@ public final class SidebarView extends VBox {
   /** The name that is typed in a line; null if none is. */
   private Rename rename;
 
+  /** The line on which the button of the mouse went down; null if it was on none. */
+  private Key pressed;
+
   private final Label problem = new Label();
 
   /**
@@ -102,6 +105,8 @@ public final class SidebarView extends VBox {
     list.setAccessibleText(messages.text("sidebar.name"));
     list.setCellFactory(_ -> new Cell());
     list.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+    list.addEventFilter(MouseEvent.MOUSE_PRESSED, this::mousePressed);
+    list.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
     list.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     list.setMinHeight(0);
     problem.getStyleClass().add("sidebar-problem");
@@ -413,6 +418,45 @@ public final class SidebarView extends VBox {
     }
   }
 
+  private void mousePressed(MouseEvent event) {
+    pressed = event.getButton() == MouseButton.PRIMARY ? lineAt(event).orElse(null) : null;
+  }
+
+  /**
+   * Chooses the line on which the button went down. The files may have been read again since then:
+   * the list has then given its cells to other lines, and lines may have come above this one.
+   */
+  private void clicked(MouseEvent event) {
+    Key key = pressed;
+    if (event.getButton() != MouseButton.PRIMARY || key == null) {
+      return;
+    }
+    pressed = null;
+    if (!event.isStillSincePress() && !lineAt(event).equals(Optional.of(key))) {
+      return;
+    }
+    line(key).or(() -> line(renamed.apply(key))).ifPresent(this::choose);
+  }
+
+  private Optional<Row> line(Key key) {
+    return list.getItems().stream().filter(row -> row.key().equals(key)).findFirst();
+  }
+
+  /** The line under the pointer; none on what does something else in a line. */
+  private Optional<Key> lineAt(MouseEvent event) {
+    for (Node node = event.getPickResult().getIntersectedNode();
+        node != null && node != list;
+        node = node.getParent()) {
+      if (node instanceof TextField || node.getStyleClass().contains("sidebar-order")) {
+        return Optional.empty();
+      }
+      if (node instanceof Cell cell) {
+        return Optional.ofNullable(cell.getItem()).map(Row::key);
+      }
+    }
+    return Optional.empty();
+  }
+
   private void toggle(Row row) {
     Set<String> changed = new HashSet<>(toggled.get());
     if (!changed.remove(row.key().id())) {
@@ -530,7 +574,6 @@ public final class SidebarView extends VBox {
       setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
       setPrefWidth(0);
       setGraphic(line);
-      setOnMouseClicked(this::clicked);
       // What a field does with a key or a click is not meant for the list too.
       line.addEventHandler(
           KeyEvent.ANY,
@@ -557,12 +600,6 @@ public final class SidebarView extends VBox {
           event.consume();
         }
       });
-    }
-
-    private void clicked(MouseEvent event) {
-      if (event.getButton() == MouseButton.PRIMARY && getItem() != null) {
-        choose(getItem());
-      }
     }
 
     private void menuRequested(ContextMenuEvent event) {
