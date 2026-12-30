@@ -22,6 +22,22 @@ operations and their arguments.
 ./og apply ~/org archive-add inbox.org:12
 ```
 
+These came with version 1.1.0. Most are about a whole file:
+
+| Operation | Arguments | Effect |
+|---|---|---|
+| `rename-file` | `FILE --to FILE` | Renames or moves a file, into a folder that exists. The links follow, unless you add `--leave-links` |
+| `trash-file` | `FILE` | Puts a file in the trash of the folder given with `--data` |
+| `rename-tag` | `FILE --tag TAG --to TAG` | Renames a tag in one file |
+| `remove-tag` | `FILE --tag TAG` | Removes a tag from one file |
+| `rename-keyword` | `FILE --keyword WORD --to WORD` | Renames a state in one file. Without `--in-preferences`, only a file that declares its keywords changes |
+| `toggle-ordered` | an entry | Sets or removes the property `ORDERED` |
+
+```
+./og apply ~/org rename-file notes/oak.org --to notes/trees/oak.org
+./og apply ~/org rename-tag inbox.org --tag shop --to errand
+```
+
 ## Its safety rules
 
 - **It is a dry run.** Without `--write`, it only reads. It says whether the change would be made,
@@ -51,6 +67,13 @@ answer is missing, and 2 if the arguments are wrong.
 `./og corpus <folder>` reads a folder of Org files, writes nothing and prints counts only: whether
 orgami reads each file without loss, and what it finds in them. It is a good check before a first
 use. It takes `--preferences <file>` too.
+
+## `./og fuzz`: a trial of the parser
+
+`./og fuzz` makes texts at random and checks that orgami reads them without loss. It touches no file of
+yours. `--target diary` tries the [computed dates](using.md#anniversaries-computed-dates-and-holidays)
+alone; the other targets are `parser`, `inline`, `timestamp`, `codec`, `all` and `operations`.
+`--minutes N` says how long.
 
 The other commands of `./og` are for working on orgami itself. They are in the
 [README of the project](../README.md).

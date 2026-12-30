@@ -152,6 +152,30 @@ see its effect. These are the cases that you may meet.
 - An entry that goes first at the top level goes before the first heading. Org can put it inside
   that heading.
 
+**Tasks that wait, projects and habits**
+
+- With `todo.enforce_dependencies`, a state that you type in the note editor is not refused. The commands
+  are.
+- Emacs takes the word `COMMENT` off a commented entry whose change it refuses. orgami changes nothing.
+- `projects.next_text` is a plain text, where the last part of `org-stuck-projects` is a regular expression.
+- A habit that org-habit cannot read stops the agenda in Emacs. orgami lists it as any task and says so in the
+  notices.
+
+**Computed dates**
+
+- Seven functions are read, and no code is run: see
+  [the list](using.md#anniversaries-computed-dates-and-holidays).
+- In the calendar export, orgami writes the days that the agenda shows. For some of these dates the export of
+  Org writes a rule with other days.
+
+**Files, tags and keywords in all the files**
+
+- Emacs has no command of its own for these. Each heading becomes what `org-set-tags` writes, and the
+  lines `#+FILETAGS:`, `#+TAGS:` and `#+TODO:` keep their keys, groups and spaces.
+- Renaming a keyword is no change of state: it logs nothing and moves no date.
+- When a file is renamed, its links keep the form that they had. Emacs does not know that the file moved: a
+  buffer that is open on it still has the old name. Close it, and open the file again.
+
 **In the note editor**
 
 - Formulas of tables are neither computed nor changed. A command that would have to change them is
@@ -159,8 +183,29 @@ see its effect. These are the cases that you may meet.
 - If a file mixes the line endings of Unix and of Windows, a line that is moved takes the ending of the
   place where it goes. In Emacs the ending goes with the line.
 - Links open entries, files of your folders, web pages and mail addresses, nothing else. The code of a
-  link is never run.
+  link is never run. Attached files are opened by the system only if they are
+  [documents](configuration.md#moving-archiving-and-notes-refile-archive-notes).
 - The key map `"emacs"` has the most used keys only: see [Keyboard](keyboard.md#emacs).
+
+## Settings to say in both places
+
+These parts of Org work in orgami too, and each has a preference with the default of Org:
+
+| In Emacs | In orgami |
+|---|---|
+| `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies`, `org-agenda-dim-blocked-tasks` | `todo.enforce_dependencies`, `todo.enforce_checkbox_dependencies`, `agenda.dim_blocked` |
+| `org-stuck-projects` | `projects` |
+| `org-habit-preceding-days`, `org-habit-following-days`, `org-habit-show-habits-only-for-today`, `org-habit-show-all-today` | `agenda.habit` |
+| `calendar-date-style` | `agenda.diary_date_style` |
+| `org-group-tags` | `tags.group_search` |
+| `org-attach-id-dir` | `attach.directory` |
+| `org-startup-with-link-previews` | `editor.inline_images` |
+
+**Habits.** Org does not load org-habit by itself: add `org-habit` to `org-modules`. orgami reads the property
+`STYLE: habit` in any case. `agenda.habit.only_for_today` is `true`, as in org-habit, so a habit is shown on
+today only, and not on the days to come, unless the preference says otherwise.
+
+The whole list is in [Configuration](configuration.md#the-org-variables-they-stand-for).
 
 ## Notes that Emacs makes too
 
@@ -224,8 +269,19 @@ new_note_template = [":PROPERTIES:", ":ID:       {id}", ":END:", "#+title: {titl
 
 With `slug_separator = "_"`, orgami makes the slug as org-roam does: in lower case, without the usual
 accents, with one `_` between the words. Two things differ. orgami cuts a slug that is longer than 100
-bytes, and calls it `note` if nothing is left of the title. All the new notes have one template: orgami
-does not have org-roam's several kinds of notes.
+bytes, and calls it `note` if nothing is left of the title.
+
+If you have several templates in `org-roam-capture-templates`, declare each as a
+[kind of note](configuration.md#moving-archiving-and-notes-refile-archive-notes), with its folder, its
+file name and its first lines:
+
+```toml
+[[notes.kind]]
+name = "Reference"
+directory = "reference"
+file_name = "{slug}.org"
+template = [":PROPERTIES:", ":ID:       {id}", ":END:", "#+title: {title}", "#+filetags: :reference:"]
+```
 
 ## Not in this version yet
 
