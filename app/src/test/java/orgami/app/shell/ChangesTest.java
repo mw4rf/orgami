@@ -875,6 +875,59 @@ class ChangesTest {
     awaitFile("* DONE A\n");
   }
 
+  /** Made of the entry as the form still has it, the change would not be written. */
+  @Test
+  void aFieldCommittedWhileTheEntryIsReadIsAppliedToWhatIsRead() {
+    open("* A :x:\n", "tags.column = 0");
+    select("A");
+    type("Another tag", "undone");
+    awaitFile("* A :x:undone:\n");
+    HeadlessFx.waitUntil("form", () -> tagsOfForm().equals(List.of("x", "undone")));
+    AtomicInteger commits = new AtomicInteger();
+    HeadlessFx.run(() ->
+        workbench
+            .selectedEntriesProperty()
+            .addListener((_, _, now) -> {
+              if (now.size() == 1
+                  && now.getFirst().ownTags().equals(List.of("x"))
+                  && commits.getAndIncrement() == 0) {
+                assertEquals(List.of("x", "undone"), tagsOfForm());
+                commitTag("new");
+              }
+            }));
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("commit", () -> commits.get() > 0);
+    HeadlessFx.waitUntil("written", () -> files.read(file).contains("new"));
+    assertEquals("* A :x:new:\n", files.read(file));
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
+  }
+
+  /** What was asked for in the form of an entry is for that one, whatever is selected since. */
+  @Test
+  void aFieldCommittedWhileAnotherEntryIsReadIsForTheOneOfTheForm() {
+    open("* A :x:\n* B :y:\n", "tags.column = 0");
+    select("A");
+    HeadlessFx.run(() -> {
+      assertTrue(list().select(row -> row.plainTitle().equals("B")));
+      assertEquals(List.of("x"), tagsOfForm());
+      commitTag("new");
+    });
+    HeadlessFx.waitUntil("written", () -> files.read(file).contains("new"));
+    assertEquals("* A :x:new:\n* B :y:\n", files.read(file));
+    awaitInspector("B");
+    assertEquals(List.of("y"), fx(this::tagsOfForm));
+  }
+
+  private List<String> tagsOfForm() {
+    return workbench.inspector().model().orElseThrow().entry().info().ownTags();
+  }
+
+  private void commitTag(String tag) {
+    TextField field = find(TextField.class, "Another tag");
+    field.setText(tag);
+    field.fireEvent(new ActionEvent());
+  }
+
   @Test
   void aTitleThatIsBeingTypedGoesWithTheCommand() {
     open("* TODO A\n", "");
