@@ -537,7 +537,7 @@ class TimeBlocksTest {
     assertTrue(fx(() -> calendar().node().getWidth()) < whole);
     assertEquals(List.of("Walk"), titles());
     assertEquals(
-        List.of("Not Scheduled", "Today", "Upcoming", "Deadlines", "All"),
+        List.of("Not Scheduled", "Today", "Upcoming", "Deadlines", "Stuck Projects", "All"),
         at.choices("Entries beside the calendar"));
     showAll();
     assertEquals(List.of("Walk", "Read", "Swim", "Note"), titles());

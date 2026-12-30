@@ -172,10 +172,7 @@ final class EntryRowNode extends ListLine {
           .show(i < row.cells().size() ? Optional.of(row.cells().get(i)) : Optional.empty());
     }
     row.dates().forEach(mark -> dates.get(mark.kind()).show(mark));
-    setAccessibleText(
-        row.blocked()
-            ? row.description() + ", " + messages.text("row.blocked")
-            : row.description());
+    setAccessibleText(described());
     requestLayout();
   }
 
@@ -193,8 +190,14 @@ final class EntryRowNode extends ListLine {
           obstacle.setMaxWidth(WIDEST_TOOLTIP);
           Tooltip.install(this, obstacle);
         });
-    setAccessibleText(
-        obstacle == null ? row.description() : row.description() + ". " + obstacle.getText());
+    setAccessibleText(described());
+  }
+
+  /** What a screen reader says of the row: the entry, that it has to wait, why it stays. */
+  private String described() {
+    String text =
+        row.blocked() ? row.description() + ", " + messages.text("row.blocked") : row.description();
+    return obstacle == null ? text : text + ". " + obstacle.getText();
   }
 
   private void show(Branch branch) {
