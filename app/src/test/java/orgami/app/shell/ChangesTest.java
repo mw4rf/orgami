@@ -837,6 +837,44 @@ class ChangesTest {
     assertEquals(List.of(), fx(() -> window.banners().banners()));
   }
 
+  /** The inspector still holds the entry that was selected before. */
+  @Test
+  void aCommandGoesToTheEntryThatHasJustBeenSelected() {
+    open("* TODO A\n* TODO B\n", "");
+    select("A");
+    HeadlessFx.run(() -> {
+      assertTrue(list().select(row -> row.plainTitle().equals("B")));
+      window.commands().get(CommandId.MARK_DONE).run();
+    });
+    awaitFile("* TODO A\n* DONE B\n");
+  }
+
+  /** The inspector still holds the entry as it was before the undo, which is done. */
+  @Test
+  void aCommandRightAfterAnUndoIsNotLost() {
+    open("* TODO A\n", "");
+    select("A");
+    run(CommandId.MARK_DONE);
+    awaitKeyword("A", "DONE");
+    awaitInspector("A");
+    AtomicInteger runs = new AtomicInteger();
+    HeadlessFx.run(() ->
+        workbench
+            .selectedEntriesProperty()
+            .addListener((_, _, now) -> {
+              if (now.size() == 1
+                  && now.getFirst().keyword().equals(Optional.of("TODO"))
+                  && runs.getAndIncrement() == 0) {
+                window.commands().get(CommandId.MARK_DONE).run();
+              }
+            }));
+    run(CommandId.UNDO);
+    HeadlessFx.waitUntil("run", () -> runs.get() > 0);
+    HeadlessFx.waitUntil(
+        "redo is forgotten", () -> window.commands().get(CommandId.REDO).disabled().get());
+    awaitFile("* DONE A\n");
+  }
+
   @Test
   void aTitleThatIsBeingTypedGoesWithTheCommand() {
     open("* TODO A\n", "");

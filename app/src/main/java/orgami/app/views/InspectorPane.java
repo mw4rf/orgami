@@ -136,6 +136,12 @@ public final class InspectorPane extends StackPane {
   /** Whether a change of the entry shown is on its way, or the state after it. */
   private boolean busy;
 
+  /**
+   * Whether the entry shown may be that of an earlier state. What is asked for then waits: made of
+   * the entry as it was, it would undo what has changed, or do nothing.
+   */
+  private boolean reading;
+
   /** Whether what is being read was asked for after the change: then a later one is as well. */
   private boolean settling;
 
@@ -179,6 +185,7 @@ public final class InspectorPane extends StackPane {
     }
     selected = List.copyOf(entries);
     session = state;
+    reading = true;
     load(false);
   }
 
@@ -238,9 +245,14 @@ public final class InspectorPane extends StackPane {
     return several.map(SeveralForm::model);
   }
 
-  /** Whether the form shows this entry and nothing else. */
+  /**
+   * Whether the form shows this entry and nothing else. While another selection or state is read,
+   * the form has the entry of the former one, which a command must not be given.
+   */
   public boolean isShowing(EntryInfo entry) {
-    return selected.size() == 1 && model.isPresent() && selected.getFirst().info() == entry;
+    return selected.size() == 1
+        && selected.getFirst().info() == entry
+        && model.filter(shown -> !reading || shown.entry().info() == entry).isPresent();
   }
 
   /**
@@ -277,6 +289,7 @@ public final class InspectorPane extends StackPane {
           // The message of an exception may contain a text of a file.
           LOG.error("An entry could not be shown: {0}", LogValue.type(failure));
           settling = false;
+          reading = false;
           showNothing();
         });
   }
@@ -324,6 +337,7 @@ public final class InspectorPane extends StackPane {
   }
 
   private void show(Loaded loaded, boolean settled) {
+    reading = false;
     switch (loaded) {
       case Nothing _ -> showNothing();
       case Several(SeveralModel read, boolean same) -> {
@@ -418,7 +432,7 @@ public final class InspectorPane extends StackPane {
   }
 
   private void runWaiting() {
-    while (!busy && model.isPresent() && !waiting.isEmpty()) {
+    while (!busy && !reading && model.isPresent() && !waiting.isEmpty()) {
       waiting.poll().accept(model.get().entry());
     }
   }
