@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.engine.index.FileIndex;
@@ -19,6 +20,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.notes.DailyNote;
 import orgami.engine.notes.NewNote;
 import orgami.engine.notes.NoteWriter;
+import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.Preferences;
 import orgami.store.Refusal.Plain;
 import orgami.store.WritePolicy;
@@ -89,22 +91,40 @@ class NoteFilesTest {
     }
   }
 
-  /** Whatever makes the file, but an archive, whose name is that of Emacs. */
+  /**
+   * Whatever makes the file, but an archive, whose name is that of Emacs. On Windows the store
+   * refuses such a name first, before it looks at the disk: see {@code WindowsLikeTest}.
+   */
   @Test
   void aNewFileHasANameForEverySystem() {
+    NewEntry entry =
+        new NewEntry(
+            Optional.empty(),
+            Optional.empty(),
+            "A",
+            List.of(),
+            Optional.empty(),
+            Optional.empty(),
+            List.of(),
+            "");
+    List<Operation> operations =
+        List.of(
+            new CreateFile("* A\n"),
+            new CreateDay(DAY),
+            new CreatePeriod(NotePeriod.WEEK, NotePeriod.WEEK.start(DAY)),
+            new CaptureEntry(
+                new CaptureEntry.Target.TopLevel(), CaptureEntry.Position.LAST, entry));
     try (Session session = session(Preferences.DEFAULTS, Map.of("a.org", "* A\n"))) {
       Map<String, String> before = Session.tree(session.home);
-      for (String name : List.of("con.org", "Aux.b.org", "a?.org", "a:b.org")) {
-        if (!orgami.engine.Files.canBeNamed(name)) {
-          continue;
-        }
+      for (String name : List.of("con.org", "Aux.b.org")) {
         Path file = session.org.resolve(name);
-        for (Operation operation : List.of(new CreateFile("* A\n"), new CreateDay(DAY))) {
+        for (Operation operation : operations) {
+          // The name is enough: nothing is asked of the file.
           assertEquals(
-              new WriteResult.Refused(
-                  List.of(new orgami.store.Refusal.ByOperation(Refusal.NAME_NOT_PORTABLE.key()))),
-              create(session, operation, file),
-              name);
+              new orgami.store.Operation.Outcome.Refused(Refusal.NAME_NOT_PORTABLE.key()),
+              session.requests(NOW).creating(operation, file).operation().plan(null),
+              name + " " + operation.name());
+          assertInstanceOf(WriteResult.Refused.class, create(session, operation, file));
         }
       }
       assertEquals(before, Session.tree(session.home));

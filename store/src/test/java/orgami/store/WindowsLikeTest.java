@@ -366,6 +366,44 @@ class WindowsLikeTest {
         Written.class, await(new Desk(drive(), 1).coordinator.create("n", file, "x\n")));
   }
 
+  /**
+   * Under the name of a device there is something to open: Windows refuses it before the disk or
+   * the operation is asked. Elsewhere the operation has its say.
+   */
+  @Test
+  void aNameIsRefusedBeforeAnythingElseOnWindowsOnly() {
+    Operation refusing = _ -> new Operation.Outcome.Refused("operation.of-the-name");
+    WriteRequest there = WriteRequest.newFile("n", ORG.resolve("con.org"), refusing);
+    WriteRequest nowhere = WriteRequest.newFile("n", ORG.resolve("none/con.org"), refusing);
+
+    Desk windows = new Desk(ops, 1);
+    assertEquals(Refusal.Plain.FILE_NAME, only(await(windows.coordinator.submit(there))));
+    assertEquals(Refusal.Plain.FILE_NAME, only(await(windows.coordinator.submit(nowhere))));
+
+    Desk other = new Desk(drive(), 1);
+    assertEquals(
+        new Refusal.ByOperation("operation.of-the-name"),
+        only(await(other.coordinator.submit(there))));
+    assertEquals(Refusal.Plain.DIRECTORY_NOT_FOUND, only(await(other.coordinator.submit(nowhere))));
+  }
+
+  /** The reason is the same, and only a system that has such files looks for one first. */
+  @Test
+  void theNameOfAnExportIsRefusedBeforeAnythingElseOnWindowsOnly() {
+    byte[] mark = bytes("the mark of an export");
+    WorkspaceSnapshot nothing = new WorkspaceSnapshot(new TreeMap<>(), List.of());
+    Path there = ORG.resolve("nul.csv");
+    Path nowhere = ORG.resolve("none/nul.csv");
+    Outcome refused = new Outcome.Refused(Reason.FILE_NAME);
+
+    assertEquals(refused, new ExportFile(ops, there, mark).write(mark, nothing));
+    assertEquals(refused, new ExportFile(ops, nowhere, mark).write(mark, nothing));
+    assertEquals(refused, new ExportFile(drive(), there, mark).write(mark, nothing));
+    assertEquals(
+        new Outcome.Refused(Reason.DIRECTORY_NOT_FOUND),
+        new ExportFile(drive(), nowhere, mark).write(mark, nothing));
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"nul.csv", "report.csv."})
   void anExportWithANameThatWindowsDoesNotHaveIsRefused(String name) throws FileOpsException {

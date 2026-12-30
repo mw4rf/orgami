@@ -192,6 +192,7 @@ final class Evaluator {
 
   private Base baseOfNewFile(WriteRequest request) throws Ended {
     Path file = request.file();
+    // First, as to look for a device under its name would open it. The operation is not asked.
     if (!FileNames.fit(ops, file)) {
       throw new Ended(Refusal.Plain.FILE_NAME);
     }
