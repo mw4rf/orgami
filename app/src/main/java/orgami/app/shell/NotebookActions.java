@@ -635,18 +635,16 @@ final class NotebookActions {
   /** The notes whose title or path has each word that is typed, then a new note of this title. */
   private List<LinkSheet.Row> rows(String typed, SessionState state, List<Path> folders) {
     WorkspaceContent content = state.content();
-    List<String> words = List.of(PlainText.of(FileNames.toFind(typed.strip())).split("\\s+"));
     Stream<LinkSheet.Row> known =
-        Notes.list(
-                content.index(), content.roots(), state.preferences().notes(), content::isArchive)
-            .stream()
-            .filter(note -> {
-              String text =
-                  PlainText.of(
-                      FileNames.toFind(
-                          note.title() + " " + FileNames.of(content.roots(), note.file())));
-              return words.stream().allMatch(text::contains);
-            })
+        matching(
+                typed,
+                Notes.list(
+                    content.index(),
+                    content.roots(),
+                    state.preferences().notes(),
+                    content::isArchive),
+                content.roots(),
+                FileNames.SEPARATOR)
             .limit(LinkSheet.LIMIT)
             .map(note -> row(note, content));
     Stream<LinkSheet.Row> fresh =
@@ -658,6 +656,18 @@ final class NotebookActions {
                     name(folders.getFirst(), content),
                     Optional.empty()));
     return Stream.concat(known, fresh).toList();
+  }
+
+  /** Returns the notes whose title or path has each word that is typed. */
+  static Stream<Note> matching(String typed, List<Note> notes, List<Path> roots, String separator) {
+    List<String> words =
+        List.of(PlainText.of(FileNames.toFind(typed.strip(), separator)).split("\\s+"));
+    return notes.stream()
+        .filter(note -> {
+          String name = note.title() + " " + FileNames.of(roots, note.file());
+          String text = PlainText.of(FileNames.toFind(name, separator));
+          return words.stream().allMatch(text::contains);
+        });
   }
 
   private static LinkSheet.Row row(Note note, WorkspaceContent content) {

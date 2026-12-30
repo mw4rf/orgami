@@ -67,6 +67,28 @@ class RefileTargetsTest {
   private static final String EVERYWHERE =
       "[refile]\ntargets = [{ scope = \"workspace\", max_level = 3 }]\n";
 
+  /**
+   * Where a backslash separates nothing, a file with one in its name stands for that of Windows.
+   */
+  @Test
+  void whereABackslashSeparatesEitherFormFindsAHeading() {
+    files.write("sub\\c.org", "* E\n");
+    SessionState state = open(EVERYWHERE);
+
+    RefileTargets windows = targets(state, "\\");
+    assertEquals(1, windows.matching("sub/c", List.of()).size());
+    assertEquals(1, windows.matching("sub\\c", List.of()).size());
+    RefileTargets other = targets(state, "/");
+    assertEquals(List.of(), other.matching("sub/c", List.of()));
+    assertEquals(1, other.matching("sub\\c", List.of()).size());
+  }
+
+  private static RefileTargets targets(SessionState state, String separator) {
+    return CompletableFuture.supplyAsync(() ->
+            RefileTargets.of(state.content(), state.preferences().refile(), List.of(), separator))
+        .join();
+  }
+
   /** The entry was read before; the headings are those of now. */
   @Test
   void theEntryIsLeftOutAfterItsFileWasReadAgain() {

@@ -52,14 +52,24 @@ public final class RefileTargets {
   }
 
   private final List<Target> targets;
+  private final String separator;
 
-  private RefileTargets(List<Target> targets) {
+  private RefileTargets(List<Target> targets, String separator) {
+    this.separator = separator;
     this.targets = List.copyOf(targets);
   }
 
   /** Looks at every entry: not for the JavaFX Application Thread. */
   public static RefileTargets of(
       WorkspaceContent content, RefilePreferences preferences, List<SelectedEntry> entries) {
+    return of(content, preferences, entries, FileNames.SEPARATOR);
+  }
+
+  static RefileTargets of(
+      WorkspaceContent content,
+      RefilePreferences preferences,
+      List<SelectedEntry> entries,
+      String separator) {
     Background.requireBackground();
     // Two targets of the preferences may give the same heading.
     Set<EntryInfo> headings = new LinkedHashSet<>();
@@ -92,10 +102,10 @@ public final class RefileTargets {
         steps.addAll(heading.outlinePath());
         steps.add(heading.title());
         String name = String.join(CapturePlaces.STEP, steps);
-        targets.add(new Target(heading, name, CapturePlaces.folded(name)));
+        targets.add(new Target(heading, name, CapturePlaces.folded(name, separator)));
       }
     }
-    return new RefileTargets(targets);
+    return new RefileTargets(targets, separator);
   }
 
   private static List<EntryInfo> headings(FileOutline file, int maxLevel) {
@@ -118,7 +128,7 @@ public final class RefileTargets {
    * accents: first those that were chosen last, then the others in the order of the files.
    */
   public List<Target> matching(String text, Collection<CapturePlace> recent) {
-    List<String> words = List.of(CapturePlaces.folded(text.strip()).split("\\s+"));
+    List<String> words = List.of(CapturePlaces.folded(text.strip(), separator).split("\\s+"));
     List<Target> found =
         targets.stream()
             .filter(target -> words.stream().allMatch(target.folded()::contains))

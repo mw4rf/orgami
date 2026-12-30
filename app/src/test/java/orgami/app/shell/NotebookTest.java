@@ -37,6 +37,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.WrittenPath;
+import orgami.engine.notes.Note;
 
 /** Notes, the note of a day, the folder they need and links to them, in the window. */
 @ExtendWith(HeadlessFx.class)
@@ -650,6 +651,20 @@ class NotebookTest {
     assertEquals(
         ID + "#+title: Storks of the river\n", files.read(path("notes/storks-of-the-river.org")));
     note.assertFile("* One\nSaw storks there.\n");
+  }
+
+  /**
+   * Where a backslash separates nothing, a file with one in its name stands for that of Windows.
+   */
+  @Test
+  void whereABackslashSeparatesEitherFormFindsANote() {
+    List<Path> roots = List.of(files.root());
+    List<Note> notes = List.of(new Note(path("notes\\x.org"), "Herons"));
+
+    assertEquals(notes, NotebookActions.matching("notes/x", notes, roots, "\\").toList());
+    assertEquals(notes, NotebookActions.matching("notes\\x", notes, roots, "\\").toList());
+    assertEquals(notes, NotebookActions.matching("notes\\x", notes, roots, "/").toList());
+    assertEquals(List.of(), NotebookActions.matching("notes/x", notes, roots, "/").toList());
   }
 
   @Test

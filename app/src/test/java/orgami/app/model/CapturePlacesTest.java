@@ -1,6 +1,7 @@
 package orgami.app.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -76,6 +77,29 @@ class CapturePlacesTest {
     CapturePlaces places = places("* A\n");
     assertEquals(List.of(shown, shown + " › C"), names(places, "sub/c"));
     assertEquals(List.of(shown, shown + " › C"), names(places, shown));
+  }
+
+  /**
+   * Where a backslash separates nothing, a file with one in its name stands for that of Windows.
+   */
+  @Test
+  void whereABackslashSeparatesEitherFormFindsAFile() {
+    files = new TestWorkspace(directory);
+    files.write("sub\\c.org", "* C\n");
+    files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+    var session = files.open();
+    var content = HeadlessFx.call(() -> session.stateProperty().get().content());
+
+    CapturePlaces windows = CapturePlaces.of(content, "\\");
+    CapturePlace place = windows.first().orElseThrow();
+    for (String typed : List.of("sub/c", "sub\\c")) {
+      assertEquals(2, windows.matching(typed, List.of(), 50).size(), typed);
+      assertTrue(windows.matches(place, typed), typed);
+    }
+    CapturePlaces other = CapturePlaces.of(content, "/");
+    assertEquals(2, other.matching("sub\\c", List.of(), 50).size());
+    assertEquals(List.of(), other.matching("sub/c", List.of(), 50));
+    assertFalse(other.matches(place, "sub/c"));
   }
 
   @Test

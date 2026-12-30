@@ -1,13 +1,16 @@
 package orgami.app.model;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import orgami.engine.index.WrittenPath;
 
 /** What the window calls a file, so that no two files of the workspace have one name. */
 public final class FileNames {
+  /** What the system puts between the parts of a path. */
+  public static final String SEPARATOR = File.separator;
+
   private FileNames() {}
 
   /**
@@ -33,9 +36,11 @@ public final class FileNames {
 
   /**
    * Returns a name, or what is typed to find one, with slashes: on Windows a user writes either
-   * separator, whichever the window shows.
+   * separator, whichever the window shows. Elsewhere a backslash is a character like any other.
+   *
+   * @param separator that of the system, {@link #SEPARATOR}
    */
-  public static String toFind(String text) {
-    return WrittenPath.read(text, Path.of(""));
+  public static String toFind(String text, String separator) {
+    return text.replace(separator, "/");
   }
 }

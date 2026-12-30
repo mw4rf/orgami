@@ -30,20 +30,19 @@ public final class CapturePlaces {
   private static final Pattern COOKIES =
       Pattern.compile("^(?:\\[[0-9%/]+\\] *)+|(?: *\\[[0-9%/]+\\])+$");
 
-  public static final CapturePlaces EMPTY = new CapturePlaces(List.of(), List.of());
+  public static final CapturePlaces EMPTY =
+      new CapturePlaces(List.of(), List.of(), FileNames.SEPARATOR);
 
   /** What there is to see of a place, and the same without case and accents. */
-  private record Known(CapturePlace place, String name, String folded) {
-    Known(CapturePlace place, String name) {
-      this(place, name, CapturePlaces.folded(name));
-    }
-  }
+  private record Known(CapturePlace place, String name, String folded) {}
 
   private final List<Path> roots;
   private final List<Known> known;
+  private final String separator;
   private final Map<CapturePlace, Known> byPlace;
 
-  private CapturePlaces(List<Path> roots, List<Known> known) {
+  private CapturePlaces(List<Path> roots, List<Known> known, String separator) {
+    this.separator = separator;
     this.roots = roots;
     this.known = known;
     this.byPlace =
@@ -52,6 +51,10 @@ public final class CapturePlaces {
 
   /** Looks at every entry: not for the JavaFX Application Thread. */
   public static CapturePlaces of(WorkspaceContent content) {
+    return of(content, FileNames.SEPARATOR);
+  }
+
+  static CapturePlaces of(WorkspaceContent content, String separator) {
     List<Known> known = new ArrayList<>();
     for (FileSnapshot file : content.files().values()) {
       Optional<FileOutline> outline = content.outline(file.path());
@@ -59,13 +62,14 @@ public final class CapturePlaces {
         continue;
       }
       String name = FileNames.of(content.roots(), file.path());
-      known.add(new Known(new CapturePlace(file.path(), List.of()), name));
-      addHeadings(outline.get(), name, known);
+      known.add(new Known(new CapturePlace(file.path(), List.of()), name, folded(name, separator)));
+      addHeadings(outline.get(), name, separator, known);
     }
-    return new CapturePlaces(content.roots(), List.copyOf(known));
+    return new CapturePlaces(content.roots(), List.copyOf(known), separator);
   }
 
-  private static void addHeadings(FileOutline outline, String file, List<Known> known) {
+  private static void addHeadings(
+      FileOutline outline, String file, String separator, List<Known> known) {
     List<EntryInfo> entries = outline.entries();
     // Org does not tell letter case apart there.
     Map<List<String>, Integer> twins = new HashMap<>();
@@ -84,10 +88,10 @@ public final class CapturePlaces {
           && titles.stream().noneMatch(String::isBlank)
           && !entries.get(i).archived()
           && isAlone(titles, twins)) {
+        String name = file + STEP + String.join(STEP, titles);
         known.add(
             new Known(
-                new CapturePlace(outline.file().path(), titles),
-                file + STEP + String.join(STEP, titles)));
+                new CapturePlace(outline.file().path(), titles), name, folded(name, separator)));
       }
     }
   }
@@ -131,7 +135,7 @@ public final class CapturePlaces {
    * @param without places that are not wanted
    */
   public List<CapturePlace> matching(String text, Collection<CapturePlace> without, int limit) {
-    List<String> words = List.of(folded(text.strip()).split("\\s+"));
+    List<String> words = List.of(folded(text.strip(), separator).split("\\s+"));
     boolean all = !text.isBlank();
     Set<CapturePlace> left = Set.copyOf(without);
     return known.stream()
@@ -143,14 +147,14 @@ public final class CapturePlaces {
         .toList();
   }
 
-  static String folded(String name) {
-    return TypeAhead.folded(FileNames.toFind(name));
+  static String folded(String name, String separator) {
+    return TypeAhead.folded(FileNames.toFind(name, separator));
   }
 
   /** Whether the name of a place has every word of a text. */
   public boolean matches(CapturePlace place, String text) {
-    String name = folded(name(place));
-    return Stream.of(folded(text.strip()).split("\\s+")).allMatch(name::contains);
+    String name = folded(name(place), separator);
+    return Stream.of(folded(text.strip(), separator).split("\\s+")).allMatch(name::contains);
   }
 
   /** Returns the new file that a text names, if it is the path of an Org file in the folders. */
