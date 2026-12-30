@@ -129,7 +129,11 @@ Focus                          Planner                        Strip
   bands at the top of a page in the column have the page's background, so that no box is
   drawn around it.
 - **Planner**: the calendar of today by day, with the entries to plan always beside it;
-  the header offers the periods on which an entry can be dropped (day, week, month).
+  the header offers the periods on which an entry can be dropped (day, week, month). As
+  built (M11-T02): the choice of the periods is in the header from 940 px, in proportion
+  with the text size; under that the menu, the shortcuts and the palette have it. Show
+  Entries Beside the Calendar is checked and refused there; the user's own switch is kept
+  for the other layouts.
 - **Strip**: a narrow window (360 px, 300 to 520) against an edge of the screen, with its
   own remembered frame, above the other windows if `ui.strip.on_top` is set. The search
   field is a second row of the header. Lists, the day, its note, the outline, the search
