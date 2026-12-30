@@ -238,6 +238,36 @@ final class SidebarActions {
   }
 
   /**
+   * Returns what puts a pinned file beside another one that is in sight, over those that are not;
+   * nothing if it is there already.
+   *
+   * @param after whether it goes after the other one
+   */
+  Optional<Runnable> reorder(Path file, Path other, boolean after) {
+    List<Path> pinned = pinned();
+    int from = pinned.indexOf(file);
+    int at = pinned.indexOf(other);
+    int before = after ? at + 1 : at;
+    if (from < 0 || at < 0 || before == from || before == from + 1) {
+      return Optional.empty();
+    }
+    return Optional.of(() ->
+        change(kept ->
+            kept.movePinned(
+                file,
+                before < pinned.size() ? Optional.of(pinned.get(before)) : Optional.empty())));
+  }
+
+  /** Returns the folder of the notes, if there is one and only one. */
+  Optional<Path> notesFolder() {
+    List<Path> folders =
+        state == null
+            ? List.of()
+            : Notes.folders(state.content().roots(), state.preferences().notes());
+    return folders.size() == 1 ? Optional.of(folders.getFirst()) : Optional.empty();
+  }
+
+  /**
    * Gives the commands what they do.
    *
    * @param file the one that they are about: that which is shown, or of the selected entries

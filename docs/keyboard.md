@@ -71,6 +71,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Clock Out | none | `clock-out` |
 | Cancel Clock | none | `clock-cancel` |
 | Refile… | none | `refile` |
+| Refile to File… | none | `refile-to-file` |
 | Archive | none | `archive` |
 | Add or Remove the Archive Tag | none | `toggle-archive-tag` |
 | Move Up | none | `move-up` |

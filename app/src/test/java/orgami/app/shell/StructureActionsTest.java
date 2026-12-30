@@ -516,7 +516,7 @@ class StructureActionsTest {
     assertTrue(at.isEnabled(CommandId.MOVE_UP));
     assertFalse(at.isEnabled(CommandId.MOVE_DOWN));
     HeadlessFx.typeShortcut(KeyCode.A);
-    assertEquals(8, all().size());
+    assertEquals(9, all().size());
     // Nothing is above or below all of them, and they are at the first level.
     for (CommandId id : all()) {
       assertEquals(

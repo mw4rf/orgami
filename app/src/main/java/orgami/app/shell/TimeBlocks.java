@@ -33,12 +33,13 @@ final class TimeBlocks implements RowDrag {
     SelectedEntry entry = new SelectedEntry(row.entry());
     return changes
         .obstacle(entry)
-        .or(() -> TimeBlock.loss(entry).map(loss -> messages.text(loss.key())));
+        .or(() -> TimeBlock.loss(entry).map(loss -> messages.text(loss.key())))
+        .map(why -> messages.text("row.not-dragged", why));
   }
 
   @Override
-  public void refused(String obstacle) {
-    calendar.refuse(messages.text("row.not-dragged", obstacle));
+  public void refused(EntryRow row, String obstacle) {
+    calendar.refuse(obstacle);
   }
 
   @Override

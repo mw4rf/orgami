@@ -73,6 +73,7 @@ class CommandsTest {
           CommandId.DELETE_COLUMN,
           CommandId.INSERT_RULE,
           CommandId.REFILE,
+          CommandId.REFILE_TO_FILE,
           CommandId.ARCHIVE,
           CommandId.TOGGLE_ARCHIVE_TAG,
           CommandId.TOGGLE_ORDERED,

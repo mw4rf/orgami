@@ -19,14 +19,14 @@ import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 
 /**
- * Asks which folder a file or a folder goes to. The keyboard stays in the field, where a part of
- * the name is typed: the arrows choose, Enter takes the folder, Escape changes nothing. The sheet
- * stays open with the reason as long as the folder cannot be taken.
+ * Asks which folder a file or a folder goes to, or which file an entry. The keyboard stays in the
+ * field, where a part of the name is typed: the arrows choose, Enter takes the folder, Escape
+ * changes nothing. The sheet stays open with the reason as long as the folder cannot be taken.
  */
 public final class FolderSheet extends VBox implements Naming {
   private static final int ROWS = 9;
 
-  /** A folder with what the window calls it. */
+  /** A folder, or a file, with what the window calls it. */
   public record Folder(Path path, String name) {
     /** Describes nothing: names of folders never reach a log (plan/TESTING.md §7). */
     @Override
@@ -43,12 +43,14 @@ public final class FolderSheet extends VBox implements Naming {
   private Consumer<Boolean> answer;
 
   /**
+   * @param words what the keys of its texts begin with
    * @param folders those that it can go to
    * @param onFolder receives each folder that the user wants
    * @param answer called once, when the sheet is to close: whether a folder was taken
    */
   public FolderSheet(
       Messages messages,
+      String words,
       String title,
       String about,
       List<Folder> folders,
@@ -59,12 +61,12 @@ public final class FolderSheet extends VBox implements Naming {
     this.answer = answer;
     getStyleClass().addAll("sheet", "refile-sheet");
     setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
-    field.setPromptText(messages.text("files.move.prompt"));
-    field.setAccessibleText(messages.text("files.move.prompt"));
+    field.setPromptText(messages.text(words + ".prompt"));
+    field.setAccessibleText(messages.text(words + ".prompt"));
     field.textProperty().addListener((_, _, _) -> refresh());
     list.getStyleClass().addAll("palette-list", "place-list");
-    list.setAccessibleText(messages.text("files.move.folders"));
-    list.setPlaceholder(SheetLabels.of(messages.text("files.move.none"), "palette-none"));
+    list.setAccessibleText(messages.text(words + ".folders"));
+    list.setPlaceholder(SheetLabels.of(messages.text(words + ".none"), "palette-none"));
     list.setFocusTraversable(false);
     list.setCellFactory(_ -> new Cell());
     // One more pixel on each side is the border.
@@ -80,7 +82,7 @@ public final class FolderSheet extends VBox implements Naming {
     problem.getStyleClass().add("refusal-text");
     problem.setWrapText(true);
     problem.setMinHeight(USE_PREF_SIZE);
-    Button move = new Button(messages.text("files.move.yes"));
+    Button move = new Button(messages.text(words + ".yes"));
     move.getStyleClass().add("primary-button");
     move.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
     move.setOnAction(_ -> take());

@@ -13,6 +13,7 @@ import orgami.app.write.Change;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
+import orgami.store.FileSnapshot;
 import orgami.store.Preview;
 import orgami.store.WriteResult;
 
@@ -39,12 +40,17 @@ public final class WriterChanges implements CalendarChanges {
 
   @Override
   public Optional<String> obstacle(SelectedEntry entry) {
+    return obstacle(entry.path());
+  }
+
+  /** Returns why a file cannot be written, in words for the user. */
+  public Optional<String> obstacle(Path file) {
     SessionState now = state.get();
     if (now.hasInvalidPreferences()) {
       return Optional.of(messages.text("write.blocked.invalid-preferences"));
     }
-    return Optional.ofNullable(now.content().files().get(entry.path()))
-        .map(file -> file.readOnlyReasons())
+    return Optional.ofNullable(now.content().files().get(file))
+        .map(FileSnapshot::readOnlyReasons)
         .filter(reasons -> !reasons.isEmpty())
         .map(reasons ->
             reasons.stream()

@@ -918,6 +918,24 @@
     -fx-border-radius: 6px;
 }
 
+/* Something is dragged over it: it takes it, or it goes above or below. No border, which would
+   move the name. */
+.sidebar-row:filled:drop-into, .sidebar-row:filled:drop-into:hover {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0 8px 0 8px, 2px 10px 2px 10px;
+    -fx-background-radius: 6px, 4px;
+}
+
+.sidebar-row:filled:drop-before, .sidebar-row:filled:drop-before:hover {
+    -fx-background-color: linear-gradient(to bottom, -og-focus 11%, transparent 11%);
+    -fx-background-radius: 0;
+}
+
+.sidebar-row:filled:drop-after, .sidebar-row:filled:drop-after:hover {
+    -fx-background-color: linear-gradient(to top, -og-focus 11%, transparent 11%);
+    -fx-background-radius: 0;
+}
+
 .sidebar-line {
     -fx-alignment: center-left;
     -fx-spacing: 4px;

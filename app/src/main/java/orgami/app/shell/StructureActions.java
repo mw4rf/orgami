@@ -27,6 +27,7 @@ import javafx.beans.value.ObservableValue;
 import orgami.app.command.CommandId;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ConfirmSheet;
+import orgami.app.controls.FolderSheet;
 import orgami.app.controls.RefileSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -37,6 +38,7 @@ import orgami.app.model.RefileTargets;
 import orgami.app.model.RefileTargets.Target;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
 import orgami.app.views.InspectorPane;
 import orgami.app.views.WriteBanners;
 import orgami.app.work.Background;
@@ -48,10 +50,12 @@ import orgami.app.write.Part;
 import orgami.app.write.PartsOutcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.StructureChanges;
+import orgami.app.write.StructureChanges.Destination;
 import orgami.app.write.StructureChanges.Order;
 import orgami.app.write.StructureChanges.Run;
 import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.operations.Demote;
 import orgami.engine.operations.MoveSubtree;
@@ -80,7 +84,11 @@ import orgami.store.WriteResult;
 final class StructureActions {
   /** The commands that put an entry in another place, as menus group them. */
   static final List<CommandId> FILING =
-      List.of(CommandId.REFILE, CommandId.ARCHIVE, CommandId.TOGGLE_ARCHIVE_TAG);
+      List.of(
+          CommandId.REFILE,
+          CommandId.REFILE_TO_FILE,
+          CommandId.ARCHIVE,
+          CommandId.TOGGLE_ARCHIVE_TAG);
 
   /** Those that move it among its neighbours. */
   static final List<CommandId> PLACE =
@@ -149,6 +157,7 @@ final class StructureActions {
     BooleanBinding free = actions.available().and(busy.not()).and(inList);
     BooleanBinding any = Bindings.createBooleanBinding(() -> !entries().isEmpty(), selected);
     on(CommandId.REFILE, free.and(any), "no-entries", this::refile);
+    on(CommandId.REFILE_TO_FILE, free.and(any), "no-entries", this::refileToFile);
     on(CommandId.ARCHIVE, free.and(any), "no-entries", this::archive);
     on(CommandId.TOGGLE_ARCHIVE_TAG, free.and(any), "no-entries", this::toggleTag);
     on(CommandId.TOGGLE_ORDERED, free.and(any), "no-entries", this::toggleOrdered);
@@ -588,7 +597,7 @@ final class StructureActions {
             look(
                 List.of(new SelectedEntry(target.heading())),
                 over,
-                heading -> askNote(now, heading.getFirst(), over)));
+                heading -> askNote(now, Destination.under(heading.getFirst()), over)));
   }
 
   private void remember(CapturePlace place) {
@@ -599,19 +608,87 @@ final class StructureActions {
     }
   }
 
+  /** Asks for the file whose first level the entries go to. */
+  private void refileToFile(List<SelectedEntry> entries, Runnable over) {
+    WorkspaceContent content = state().content();
+    List<FolderSheet.Folder> files =
+        content.files().values().stream()
+            .filter(file ->
+                file.readOnlyReasons().isEmpty()
+                    && !StructureChanges.notAtTopOf(file.path(), entries).isEmpty())
+            .map(file -> new FolderSheet.Folder(file.path(), name(file.path())))
+            .toList();
+    actions.<Boolean>open(
+        taken -> {
+          if (!taken) {
+            over.run();
+          }
+        },
+        answer ->
+            new FolderSheet(
+                messages,
+                "refile.file",
+                messages.text("refile.file.title"),
+                titles(entries),
+                files,
+                (file, where) -> {
+                  where.done();
+                  refileToFile(entries, file, over);
+                },
+                answer));
+  }
+
+  /** Those that are at the first level of the file already stay where they are. */
+  private void refileToFile(List<SelectedEntry> entries, Path file, Runnable over) {
+    look(
+        entries,
+        over,
+        now -> {
+          List<SelectedEntry> moved = StructureChanges.notAtTopOf(file, now);
+          Optional<FileOutline> outline = state().content().outline(file);
+          if (outline.isEmpty()) {
+            say(
+                Banner.Tone.REFUSAL,
+                messages.text("write.refused.title", name(file)),
+                messages.text("write.reason.file-not-found"),
+                Concern.ofFile("refile-entry"));
+          }
+          if (moved.isEmpty() || outline.isEmpty()) {
+            over.run();
+          } else {
+            askNote(moved, Destination.topOf(outline.get().file()), over);
+          }
+        });
+  }
+
+  /** Whether a command that moves entries can start, and why not if it cannot. */
+  Optional<String> obstacle() {
+    return !actions.available().get()
+        ? Optional.of(messages.text("palette.reason.sheet"))
+        : busy.get() ? Optional.of(messages.text("refile.busy")) : Optional.empty();
+  }
+
+  /** Does what Refile to File… does once the file is chosen; see {@link #obstacle}. */
+  void refileTo(List<EntryInfo> entries, Path file) {
+    begin(entries, (now, over) -> refileToFile(now, file, over));
+  }
+
   /** Asks once for the note that the file of the heading wants for each entry, if it does. */
-  private void askNote(List<SelectedEntry> entries, SelectedEntry heading, Runnable over) {
+  private void askNote(List<SelectedEntry> entries, Destination destination, Runnable over) {
     OperationRequests requests = new OperationRequests(state().preferences(), session.clock());
     inBackground(
         () ->
             requests.question(
-                StructureChanges.adding(entries.getFirst(), new NoteInput.Unasked()),
-                heading.file(),
-                OptionalInt.of(heading.index())),
+                StructureChanges.adding(entries.getFirst(), destination, new NoteInput.Unasked()),
+                destination.file(),
+                destination
+                    .heading()
+                    .map(heading -> OptionalInt.of(heading.index()))
+                    .orElseGet(OptionalInt::empty)),
         over,
         question -> {
           if (question.isEmpty()) {
-            refile(entries, heading, new NoteInput.Unasked(), false, over);
+            refile(entries, destination, new NoteInput.Unasked(), false, over);
             return;
           }
           actions.askNote(
@@ -621,7 +698,7 @@ final class StructureActions {
                 if (note.isEmpty()) {
                   over.run();
                 } else {
-                  refile(entries, heading, note.get(), false, over);
+                  refile(entries, destination, note.get(), false, over);
                 }
               });
         });
@@ -629,12 +706,12 @@ final class StructureActions {
 
   private void refile(
       List<SelectedEntry> entries,
-      SelectedEntry heading,
+      Destination destination,
       NoteInput note,
       boolean overriding,
       Runnable over) {
     inBackground(
-        () -> StructureChanges.refile(entries, heading, note),
+        () -> StructureChanges.refile(entries, destination, note),
         over,
         parts ->
             writer.concerning(
@@ -646,7 +723,7 @@ final class StructureActions {
                         entries,
                         parts,
                         overriding,
-                        outcome -> keepNote(entries, heading, note, outcome, over),
+                        outcome -> keepNote(entries, destination, note, outcome, over),
                         over)));
   }
 
@@ -657,7 +734,7 @@ final class StructureActions {
    */
   private boolean keepNote(
       List<SelectedEntry> entries,
-      SelectedEntry heading,
+      Destination destination,
       NoteInput note,
       PartsOutcome outcome,
       Runnable over) {
@@ -688,18 +765,30 @@ final class StructureActions {
               entries,
               over,
               now ->
-                  look(
-                      List.of(heading),
+                  again(
+                      destination,
                       over,
-                      under ->
-                          refile(
-                              now,
-                              under.getFirst(),
-                              again.get().note(),
-                              again.get().overriding(),
-                              over)));
+                      to -> refile(now, to, again.get().note(), again.get().overriding(), over)));
         });
     return true;
+  }
+
+  /** Reads what a destination is now. */
+  private void again(Destination destination, Runnable over, Consumer<Destination> next) {
+    if (destination.heading().isPresent()) {
+      look(
+          List.of(destination.heading().get()),
+          over,
+          heading -> next.accept(Destination.under(heading.getFirst())));
+    } else {
+      // The store tells one that is gone.
+      next.accept(
+          state()
+              .content()
+              .outline(destination.path())
+              .map(outline -> Destination.topOf(outline.file()))
+              .orElse(destination));
+    }
   }
 
   // --- The tags --------------------------------------------------------------

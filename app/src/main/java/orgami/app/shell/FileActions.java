@@ -546,6 +546,7 @@ final class FileActions {
               answer ->
                   new FolderSheet(
                       messages,
+                      "files.move",
                       messages.text("files.move.title"),
                       name(about.path()),
                       folders.stream()
@@ -556,6 +557,31 @@ final class FileActions {
                       answer));
         },
         FileActions::failed);
+  }
+
+  /**
+   * Returns why what a line stands for cannot go to another folder now, if so. It must be the line
+   * of a file or a folder.
+   */
+  Optional<String> obstacleToMove(SidebarItem.Key line) {
+    return obstacle(CommandId.MOVE_FILE, target(line));
+  }
+
+  /** Does what Move to Folder… does once the folder is chosen; see {@link #obstacleToMove}. */
+  void moveTo(SidebarItem.Key line, Path folder) {
+    Target about = target(line).orElseThrow();
+    change(
+        about,
+        folder.resolve(about.path().getFileName()),
+        new Naming() {
+          @Override
+          public void refuse(String reason) {
+            FileActions.this.refuse(about.path(), reason, CommandId.MOVE_FILE.action());
+          }
+
+          @Override
+          public void done() {}
+        });
   }
 
   /** The message of an exception may have a name. */
@@ -869,7 +895,8 @@ final class FileActions {
         && reasons.stream().allMatch(Refusal.ByPolicy.class::isInstance);
   }
 
-  private void refuse(Path path, String reason, String operation) {
+  /** Says why nothing is done with a file or a folder. */
+  void refuse(Path path, String reason, String operation) {
     window
         .banners()
         .show(

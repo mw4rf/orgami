@@ -551,10 +551,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
         && Math.hypot(event.getSceneX() - press.x(), event.getSceneY() - press.y()) >= DRAG_START) {
       EntryRow row = press.row();
       press = null;
-      Optional<String> obstacle = drag.obstacle(row);
-      if (obstacle.isPresent()) {
-        drag.refused(obstacle.get());
-      } else {
+      if (drag.grab(row)) {
         List<EntryRow> selected = getSkinnable().selectedRows();
         // The list may have changed since the press.
         held = selected.contains(row) ? selected : List.of(row);

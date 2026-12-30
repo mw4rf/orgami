@@ -30,6 +30,7 @@ import orgami.engine.operations.RefilePlace;
 import orgami.engine.operations.RefileRemove;
 import orgami.engine.operations.Unchanged;
 import orgami.engine.preferences.LogMode;
+import orgami.engine.settings.OrgFile;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
@@ -195,6 +196,42 @@ public final class StructureChanges {
   // --- Under another heading -------------------------------------------------
 
   /**
+   * Where entries are refiled to.
+   *
+   * @param file the one that takes them, as it is displayed
+   * @param heading in none of the entries; empty for the first level of the file
+   */
+  public record Destination(OrgFile file, Optional<SelectedEntry> heading) {
+    public static Destination under(SelectedEntry heading) {
+      return new Destination(heading.file(), Optional.of(heading));
+    }
+
+    public static Destination topOf(OrgFile file) {
+      return new Destination(file, Optional.empty());
+    }
+
+    public Path path() {
+      return file.path();
+    }
+
+    /** Describes the kind only. */
+    @Override
+    public String toString() {
+      return "Destination[heading=" + heading.isPresent() + "]";
+    }
+  }
+
+  /** Returns the entries that are not at the first level of a file, where Org puts them last. */
+  public static List<SelectedEntry> notAtTopOf(Path file, List<SelectedEntry> entries) {
+    return entries.stream()
+        .filter(entry ->
+            !entry.path().equals(file)
+                || entry.info().parent().isPresent()
+                || entry.info().entry().level() > 1)
+        .toList();
+  }
+
+  /**
    * Moves entries under a heading, after the entries that it has, as {@code org-refile} does
    * without {@code org-reverse-note-order}. Org records nothing by default; a {@code #+STARTUP:}
    * line may say otherwise.
@@ -207,7 +244,14 @@ public final class StructureChanges {
    */
   public static List<Part> refile(
       List<SelectedEntry> entries, SelectedEntry heading, NoteInput note) {
-    Path to = heading.path();
+    return refile(entries, Destination.under(heading), note);
+  }
+
+  /** Moves entries under a heading, or after the last entry of a file, at its first level. */
+  public static List<Part> refile(
+      List<SelectedEntry> entries, Destination destination, NoteInput note) {
+    Path to = destination.path();
+    Optional<SelectedEntry> heading = destination.heading();
     Map<Path, List<SelectedEntry>> files = byFile(entries);
     List<SelectedEntry> own = Optional.ofNullable(files.remove(to)).orElse(List.of());
     List<Part> parts = new ArrayList<>();
@@ -220,13 +264,13 @@ public final class StructureChanges {
               moved.size(),
               Optional.empty(),
               (requests, written) -> {
-                Optional<EntryRef> under = Optional.of(now(heading, heading.index(), written));
+                Optional<EntryRef> under = heading.map(one -> now(one, one.index(), written));
                 return List.of(
                     request(
                         requests,
                         to,
                         moved.stream()
-                            .map(entry -> new InTurn.Step(under, adding(entry, note)))
+                            .map(entry -> new InTurn.Step(under, adding(entry, destination, note)))
                             .toList()),
                     request(
                         requests,
@@ -242,7 +286,7 @@ public final class StructureChanges {
     }
     if (!own.isEmpty()) {
       int before = added;
-      int end = heading.index() + size(heading);
+      int end = heading.map(one -> one.index() + size(one)).orElse(Integer.MAX_VALUE);
       parts.add(
           new Part(
               to,
@@ -251,11 +295,11 @@ public final class StructureChanges {
               (requests, written) -> {
                 Operation refile =
                     new Refile(
-                        Optional.of(now(heading, heading.index(), written)),
+                        heading.map(one -> now(one, one.index(), written)),
                         RefilePlace.LAST,
                         LogMode.NONE,
                         note);
-                // What came from the other files is after what the heading had.
+                // What came from the other files is after what the heading had, or the file.
                 int shift = written.containsKey(to) ? before : 0;
                 return List.of(
                     request(
@@ -275,9 +319,10 @@ public final class StructureChanges {
     return parts;
   }
 
-  /** Returns the first half of a move to the file of a heading, to ask what it wants to know. */
-  public static RefileAdd adding(SelectedEntry entry, NoteInput note) {
-    return new RefileAdd(subtree(entry), true, RefilePlace.LAST, LogMode.NONE, note);
+  /** Returns the first half of a move to another file, to ask what it wants to know. */
+  public static RefileAdd adding(SelectedEntry entry, Destination destination, NoteInput note) {
+    return new RefileAdd(
+        subtree(entry), destination.heading().isPresent(), RefilePlace.LAST, LogMode.NONE, note);
   }
 
   /**

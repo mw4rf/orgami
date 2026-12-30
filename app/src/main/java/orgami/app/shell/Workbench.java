@@ -412,7 +412,6 @@ public final class Workbench {
             changes,
             handler);
     this.column = new EntriesColumn(background, messages, handler);
-    column.page().list().setRowDrag(new TimeBlocks(calendar, changes, actions, messages));
     this.calendarAndColumn =
         new SideColumn(calendar.node(), column.node(), messages.text("calendar.column.width"));
     calendarAndColumn.setColumnShown(false);
@@ -666,6 +665,20 @@ public final class Workbench {
                 .flatMap(List::stream)
                 .toList()
             : filing.menu(key));
+    SidebarDrags drags =
+        new SidebarDrags(
+            messages, sidebar, sidebarActions, filing, structure, changes, () -> state);
+    sidebar.setLineDrag(drags::ofLine);
+    for (AgendaListView view :
+        List.of(list.list(), outline.outline().list(), search.list(), dayPage.agenda().list())) {
+      view.setRowDrag(drags.ofEntries());
+    }
+    column
+        .page()
+        .list()
+        .setRowDrag(
+            new RowDrags(
+                List.of(new TimeBlocks(calendar, changes, actions, messages), drags.ofEntries())));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,

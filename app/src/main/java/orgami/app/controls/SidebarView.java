@@ -39,6 +39,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 import orgami.app.i18n.Messages;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarItem;
@@ -60,6 +61,9 @@ import orgami.app.theme.Icon;
  *
  * <p>Keys in the list: arrows, Home and End move; Left and Right close and open a group; Enter and
  * the space bar choose; the key of the menu opens that of the line.
+ *
+ * <p>With {@link #setLineDrag}, lines can be dragged onto others with the pointer; what is dragged
+ * from elsewhere is told with {@link #bring}. Escape gives a line up.
  */
 public final class SidebarView extends VBox {
   private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
@@ -103,6 +107,7 @@ public final class SidebarView extends VBox {
   private record Press(Key key, boolean arrow, Step step) {}
 
   private final Label problem = new Label();
+  private final SidebarDragging dragging = new SidebarDragging(list, this::toggle);
 
   /**
    * @param toggled the groups that are not as they are at first
@@ -209,6 +214,33 @@ public final class SidebarView extends VBox {
     return List.copyOf(list.getItems());
   }
 
+  // --- What is dragged over the lines ----------------------------------------
+
+  /** Sets what the lines that can be dragged do over the others; nothing for one that stays. */
+  public void setLineDrag(Function<Key, Optional<LineDrag>> source) {
+    dragging.setSource(source);
+  }
+
+  /** Changes how long the pointer rests on a closed line, with something, before it opens. */
+  public void setOpeningDelay(Duration delay) {
+    dragging.setOpeningDelay(delay);
+  }
+
+  /** Something from elsewhere is at a place of the scene now, over the lines or not. */
+  public void bring(LineDrag what, double sceneX, double sceneY) {
+    dragging.bring(what, sceneX, sceneY);
+  }
+
+  /** The user lets go of it where it is, after the last {@link #bring}. */
+  public void letGo() {
+    dragging.letGo();
+  }
+
+  /** It is given up. */
+  public void sendAway() {
+    dragging.sendAway();
+  }
+
   /** Follows a file or a folder that has another path: its line stays that of the cursor. */
   public void moved(UnaryOperator<Path> move) {
     renamed = key -> moved(key, move);
@@ -309,6 +341,7 @@ public final class SidebarView extends VBox {
         rename.goOn();
       }
     }
+    dragging.linesChanged();
   }
 
   // --- A name that is typed in its line --------------------------------------
@@ -450,6 +483,8 @@ public final class SidebarView extends VBox {
 
   private void mousePressed(MouseEvent event) {
     pressed = event.getButton() == MouseButton.PRIMARY ? pressAt(event).orElse(null) : null;
+    dragging.pressed(
+        rename == null ? Optional.ofNullable(pressed).map(Press::key) : Optional.empty(), event);
   }
 
   /**
@@ -462,6 +497,9 @@ public final class SidebarView extends VBox {
       return;
     }
     pressed = null;
+    if (dragging.wasDrag()) {
+      return;
+    }
     if (!event.isStillSincePress()
         && !pressAt(event).map(Press::key).equals(Optional.of(press.key()))) {
       return;
@@ -538,6 +576,14 @@ public final class SidebarView extends VBox {
   private void keyPressed(KeyEvent event) {
     Row row = list.getSelectionModel().getSelectedItem();
     if (rename != null) {
+      return;
+    }
+    if (dragging.holds()) {
+      // The pointer holds a line.
+      if (event.getCode() == KeyCode.ESCAPE) {
+        dragging.cancel();
+      }
+      event.consume();
       return;
     }
     if (row != null) {
@@ -644,6 +690,9 @@ public final class SidebarView extends VBox {
       setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
       setPrefWidth(0);
       setGraphic(line);
+      // Not on the list: this node may be out of it once the list has scrolled.
+      addEventHandler(MouseEvent.MOUSE_DRAGGED, dragging::dragged);
+      addEventHandler(MouseEvent.MOUSE_RELEASED, dragging::released);
       // What a field does with a key or a click is not meant for the list too.
       line.addEventHandler(
           KeyEvent.ANY,
@@ -674,6 +723,17 @@ public final class SidebarView extends VBox {
     private boolean isArrowAt(double sceneX) {
       return getItem().expandable()
           && disclosure.localToScene(disclosure.getBoundsInLocal()).getMaxX() + 2 >= sceneX;
+    }
+
+    /** What the pointer does by dragging the line, the commands do too. */
+    private String help(Key key) {
+      return switch (key) {
+        case SidebarItem.Pinned _ -> messages.text("sidebar.help.pinned");
+        case SidebarItem.Note _, OrgFile _, SidebarItem.Recent _ ->
+            messages.text("sidebar.help.file");
+        case NoteFolder _, SidebarItem.Directory _ -> messages.text("sidebar.help.folder");
+        default -> null;
+      };
     }
 
     private void menuRequested(ContextMenuEvent event) {
@@ -709,6 +769,8 @@ public final class SidebarView extends VBox {
       pseudoClassStateChanged(CHOSEN, shown && isChosen(row));
       pseudoClassStateChanged(SECTION, shown && row.key() instanceof Section);
       pseudoClassStateChanged(PROBLEM, shown && row.key() instanceof BadFolder);
+      dragging.mark(this);
+      setAccessibleHelp(shown ? help(row.key()) : null);
       if (!shown) {
         setAccessibleText(null);
         setTooltip(null);

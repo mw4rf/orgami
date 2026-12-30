@@ -443,12 +443,12 @@ class TimeBlocksTest {
     mouse(MouseEvent.MOUSE_RELEASED, row, place(target));
     assertEquals(List.of("Walk", "Read"), selected());
 
-    // On the names of the hours or of the weeks, in the sidebar, in the list.
+    // On the names of the hours or of the weeks, on the small month of the sidebar, in the list.
     Bounds page = fx(() -> calendar().node().localToScene(calendar().node().getLayoutBounds()));
     for (Point2D outside :
         List.of(
             new Point2D(page.getMinX() + 4, page.getCenterY()),
-            new Point2D(20, 300),
+            new Point2D(20, 120),
             centre(row("Swim")))) {
       drag("Walk", outside);
       assertEquals(List.of(), ghosts());

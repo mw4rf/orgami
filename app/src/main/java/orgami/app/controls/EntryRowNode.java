@@ -182,14 +182,12 @@ final class EntryRowNode extends ListLine {
       Tooltip.uninstall(this, obstacle);
       obstacle = null;
     }
-    reason
-        .map(text -> messages.text("row.not-dragged", text))
-        .ifPresent(text -> {
-          obstacle = new Tooltip(text);
-          obstacle.setWrapText(true);
-          obstacle.setMaxWidth(WIDEST_TOOLTIP);
-          Tooltip.install(this, obstacle);
-        });
+    reason.ifPresent(text -> {
+      obstacle = new Tooltip(text);
+      obstacle.setWrapText(true);
+      obstacle.setMaxWidth(WIDEST_TOOLTIP);
+      Tooltip.install(this, obstacle);
+    });
     setAccessibleText(described());
   }
 
