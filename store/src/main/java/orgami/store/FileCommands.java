@@ -153,6 +153,7 @@ final class FileCommands {
           steps.add(new Step(transaction, wanted.from(), place));
           warnings.addAll(plan.warnings());
           warnings.addAll(transactions.takeUntold(plan.realFrom()));
+          transactions.lookAgain(plan.realFrom());
           follow(plan, to);
           yield Optional.empty();
         }

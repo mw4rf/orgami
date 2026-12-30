@@ -24,6 +24,11 @@ public sealed interface Refusal {
     CHANGED_SINCE_READ,
     /** A symbolic link, or a folder that holds one which would lead elsewhere from there. */
     SYMBOLIC_LINK,
+    /**
+     * A change of this file, which is in the folder, was cut short and is left open for the user.
+     * What the recovery knows of it is a path that would lead nowhere.
+     */
+    LEFT_OPEN,
     /** The folder is one of the workspace itself, or holds one. */
     ROOT_FOLDER,
     /** A folder cannot go into itself. */

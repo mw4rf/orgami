@@ -145,7 +145,8 @@ public final class WriteCoordinator {
         new FilePlanner(
             workspace,
             policy,
-            Optional.of(new Trash(new SafetyDirectory(ops, application), clock)));
+            Optional.of(new Trash(new SafetyDirectory(ops, application), clock)),
+            folder -> journal == null ? Optional.empty() : journal.leftOpenBelow(folder));
     this.dryRun = new DryRun(evaluator, planner);
     this.started = submit(this::startUp, StartUp::blocked);
   }

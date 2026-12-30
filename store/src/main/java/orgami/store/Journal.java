@@ -346,6 +346,15 @@ final class Journal {
             Optional.of(relocation)));
   }
 
+  /** Returns a place below a folder that a transaction concerns which is left open. */
+  Optional<Path> leftOpenBelow(Path folder) {
+    return unfinished.values().stream()
+        .filter(begin -> leftOpen.contains(begin.transaction()))
+        .flatMap(begin -> begin.places().stream())
+        .filter(place -> place.startsWith(folder) && !place.equals(folder))
+        .findFirst();
+  }
+
   private void requireSettled(Path file) {
     if (unfinished.values().stream()
         .anyMatch(earlier -> earlier.concerns(file) && !leftOpen.contains(earlier.transaction()))) {

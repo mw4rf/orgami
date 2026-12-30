@@ -172,6 +172,11 @@ final class Transactions {
     return obstacle().map(Refused::because);
   }
 
+  /** Sees whether transactions left open have an end, now that this has another place. */
+  void lookAgain(Path real) {
+    Recovery.lookAgain(ops, vault, journal, real);
+  }
+
   /** Resolves the links of a path, which may lead to a file that does not exist. */
   Path realPath(Path path) throws FileOpsException {
     try {

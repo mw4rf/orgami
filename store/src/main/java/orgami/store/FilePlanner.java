@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import orgami.store.FileLoader.LoadResult;
 import orgami.store.JournalRecord.What;
@@ -142,17 +143,31 @@ final class FilePlanner {
   private final WorkspaceScanner scanner;
   private final WritePolicy policy;
   private final Optional<Trash> trash;
+  private final Function<Path, Optional<Path>> leftOpen;
 
   /**
    * @param trash empty for a program without one, which only asks
    */
   FilePlanner(Workspace workspace, WritePolicy policy, Optional<Trash> trash) {
+    this(workspace, policy, trash, _ -> Optional.empty());
+  }
+
+  /**
+   * @param leftOpen returns what is below a folder, given by its real path, and has a transaction
+   *     that is left open
+   */
+  FilePlanner(
+      Workspace workspace,
+      WritePolicy policy,
+      Optional<Trash> trash,
+      Function<Path, Optional<Path>> leftOpen) {
     this.workspace = workspace;
     this.ops = workspace.ops();
     this.loader = workspace.loader();
     this.scanner = workspace.scanner();
     this.policy = policy;
     this.trash = trash;
+    this.leftOpen = leftOpen;
   }
 
   Planned plan(Wanted wanted) {
@@ -280,6 +295,7 @@ final class FilePlanner {
       throw new Ended(from, new Refusal.ReadOnlyFile(new ReadOnlyReason.WriteProtected()));
     }
     requireNoRelativeLink(from);
+    requireNothingOpen(from, realFrom);
 
     Scan scan = scanner.scan();
     Optional<ScanProblem> unread =
@@ -310,6 +326,14 @@ final class FilePlanner {
     }
     return new Plan(
         wanted, realFrom, Optional.of(realTo), Optional.empty(), files, List.copyOf(warnings));
+  }
+
+  /** The recovery follows a file to its next place, and no folder. */
+  private void requireNothingOpen(Path folder, Path real) throws Ended {
+    Optional<Path> open = leftOpen.apply(real);
+    if (open.isPresent()) {
+      throw new Ended(folder.resolve(real.relativize(open.get())), Refusal.Plain.LEFT_OPEN);
+    }
   }
 
   /** Two names of a folder that differ by their letter case start with each other on Windows. */

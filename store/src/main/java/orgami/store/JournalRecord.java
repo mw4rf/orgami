@@ -82,10 +82,15 @@ sealed interface JournalRecord {
           Optional.empty());
     }
 
+    /** The path of the file or the folder, and the other one if it was to get one. */
+    List<Path> places() {
+      return Stream.concat(Stream.of(file), relocation.map(Relocation::to).stream()).toList();
+    }
+
     /** Whether the transaction decides what is at a path, in a folder around it or below it. */
     boolean concerns(Path path) {
       boolean folder = relocation.isPresent() && relocation.get().what().isFolder();
-      return Stream.concat(Stream.of(file), relocation.map(Relocation::to).stream())
+      return places().stream()
           .anyMatch(place -> place.startsWith(path) || folder && path.startsWith(place));
     }
 

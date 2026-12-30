@@ -119,6 +119,19 @@ final class Recovery {
     return findings;
   }
 
+  /**
+   * Looks again at the transactions left open that concern a file or a folder which has just got
+   * another place: this may be how the user has dealt with one of two places.
+   */
+  static void lookAgain(FileOps ops, BackupVault vault, Journal journal, Path moved) {
+    List<Begin> open =
+        journal.unfinished().stream()
+            .filter(begin -> begin.relocation().isPresent())
+            .filter(begin -> begin.concerns(moved) && journal.isLeftOpen(begin.transaction()))
+            .toList();
+    new Recovery(ops, vault, journal).conclude(open);
+  }
+
   /** Where a transaction may have left a temp file. */
   private static Set<Path> places(Begin transaction) {
     Set<Path> places = new TreeSet<>(Set.of(transaction.file().getParent()));

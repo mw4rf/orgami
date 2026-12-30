@@ -1035,14 +1035,76 @@ class FileCommandsTest {
               next.coordinator.submit(
                   FileCommand.of(new TrashFile(removed, Fingerprint.of(bytes(OLD)), false)))));
       await(next.coordinator.shutDown());
-
-      StartUp report = await(new Desk(drive, 5).coordinator.started());
-      assertEquals(
-          List.of(
-              removed.equals(FILE) ? StartUp.Conclusion.WRITTEN : StartUp.Conclusion.NOT_WRITTEN),
-          report.interrupted().stream().map(StartUp.Interrupted::conclusion).toList());
-      assertEquals(List.of(), await(new Desk(drive, 6).coordinator.started()).interrupted());
+      // That was the end of it.
+      assertEquals(List.of(), await(new Desk(drive, 5).coordinator.started()).interrupted());
     }
+  }
+
+  /** Has a file be in two places of a folder, and tells of it in the next session. */
+  private void leaveDeepOpen() throws FileOpsException {
+    Path renamed = SUB.resolve("renamed.org");
+    await(desk.coordinator.shutDown());
+    FaultyFileOps ops =
+        new FaultyFileOps(
+            memory, call -> call.kind() == Kind.LINK ? Action.STOP_BEFORE : Action.PASS);
+    Desk stopped = new Desk(ops, 2);
+    assertThrows(
+        FaultyFileOps.Stopped.class,
+        () -> await(stopped.coordinator.submit(FileCommand.of(move(DEEP, "* Deep\n", renamed)))));
+    memory.putFile(renamed, bytes("* Deep\n"));
+    desk = new Desk(memory, 3);
+    assertEquals(
+        List.of(StartUp.Conclusion.IN_BOTH_PLACES),
+        await(desk.coordinator.started()).interrupted().stream()
+            .map(StartUp.Interrupted::conclusion)
+            .toList());
+    await(desk.workspace.refresh());
+  }
+
+  /** The recovery would look for the file where it was, for ever. */
+  @Test
+  void aFolderStaysWhileWhatIsInItIsLeftOpen() throws FileOpsException {
+    leaveDeepOpen();
+    Path moved = ORG.resolve("moved");
+    for (int session = 4; session < 7; session++) {
+      NothingDone refused = assertInstanceOf(NothingDone.class, submit(moveFolder(SUB, moved)));
+      assertEquals(DEEP, refused.file());
+      assertRefused(Plain.LEFT_OPEN, moveFolder(SUB, moved));
+      await(desk.coordinator.shutDown());
+      desk = new Desk(memory, session);
+      StartUp.Interrupted told = await(desk.coordinator.started()).interrupted().getFirst();
+      assertEquals(StartUp.Conclusion.IN_BOTH_PLACES, told.conclusion());
+      assertEquals(DEEP, told.file());
+      await(desk.workspace.refresh());
+    }
+
+    // The user deals with one of the two: that ends it, and the folder goes.
+    done(new TrashFile(DEEP, Fingerprint.of(bytes("* Deep\n")), false));
+    done(moveFolder(SUB, moved));
+    await(desk.coordinator.shutDown());
+    assertEquals(List.of(), await(new Desk(memory, 8).coordinator.started()).interrupted());
+  }
+
+  /** One of the two may get another name as well, or go elsewhere without orgami. */
+  @Test
+  void whatIsLeftOpenEndsWithOneOfTheTwoPlaces() throws FileOpsException {
+    leaveDeepOpen();
+    done(move(SUB.resolve("renamed.org"), "* Deep\n", RENAMED));
+    Done moved = done(moveFolder(SUB, ORG.resolve("moved")));
+    undo(moved.undo());
+    memory.delete(RENAMED);
+
+    leaveDeepOpen();
+    memory.delete(DEEP);
+    await(desk.coordinator.shutDown());
+    desk = new Desk(memory, 4);
+    assertEquals(
+        List.of(StartUp.Conclusion.WRITTEN),
+        await(desk.coordinator.started()).interrupted().stream()
+            .map(StartUp.Interrupted::conclusion)
+            .toList());
+    await(desk.workspace.refresh());
+    done(moveFolder(SUB, ORG.resolve("moved")));
   }
 
   // --- A question ------------------------------------------------------------
