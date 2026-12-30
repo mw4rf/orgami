@@ -208,13 +208,13 @@ slug_separator = "_"
 new_note_template = [":PROPERTIES:", ":ID:       {id}", ":END:", "#+title: {title}"]
 ```
 
-The slug is the title in lower case, without the accents of Latin letters, with one separator between the
-words. org-roam also removes marks from the letters of other alphabets; orgami keeps those. orgami cuts a
-slug that is longer than 100 bytes, and calls it `note` if the title has no letter and no digit. All the
-new notes have one template: orgami does not have org-roam's several kinds of notes.
+With `slug_separator = "_"`, orgami makes the slug as org-roam does: in lower case, without the usual
+accents, with one `_` between the words. Two things differ. orgami cuts a slug that is longer than 100
+bytes, and calls it `note` if nothing is left of the title. All the new notes have one template: orgami
+does not have org-roam's several kinds of notes.
 
 ## Not in this version yet
 
 - `ids.ensure = "file"`, which is meant to do what a `before-save-hook` with `org-id-get-create`
   does. It only gives an ID to new entries so far.
-- `#+LINK:` abbreviations, `#+SETUPFILE:` and diary expressions. They are kept as they are.
+- `#+SETUPFILE:` and diary expressions. They are kept as they are.

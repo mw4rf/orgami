@@ -262,7 +262,7 @@ come first.
 | `notes.new_note_template` | list of lines, `["#+title: {title}"]` | The first lines of a new note. `{title}`, `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`, `{now}` and `{id}` are replaced |
 | `notes.file_id` | true or false, `true` | A new note has an ID, unless its template gives one |
 | `notes.file_name` | text, `"{slug}.org"` | The name of the file of a new note. `{slug}` is its title made a name; `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}` and `{ss}` are its time. A name that is taken gets a number |
-| `notes.slug_separator` | `"-"` or `"_"`, `"-"` | What is between the words of `{slug}` |
+| `notes.slug_separator` | `"-"` or `"_"`, `"-"` | What is between the words of `{slug}`. With `"_"` the slug is made as org-roam makes it |
 | `notes.daily.mode` | `"file-per-day"`, `"datetree"` or `"off"`, `"file-per-day"` | The note of a day: a file, a heading in a date tree, or none |
 | `notes.daily.directory` | folder, `"journal"` | The folder of these files |
 | `notes.daily.file_name` | text, `"{yyyy}-{MM}-{dd}.org"` | The names of these files |

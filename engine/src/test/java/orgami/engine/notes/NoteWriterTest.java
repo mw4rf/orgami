@@ -21,6 +21,7 @@ import orgami.engine.operations.CreateFile;
 import orgami.engine.operations.CreatePeriod;
 import orgami.engine.operations.Refusal;
 import orgami.engine.preferences.NotePeriod;
+import orgami.engine.preferences.NotePreferences.SlugSeparator;
 
 class NoteWriterTest {
   private static final Path ROOT = Path.of("/home/anna/org");
@@ -107,11 +108,36 @@ class NoteWriterTest {
             // The short sign of this letter is no accent to remove.
             Map.entry("\u0418\u0306\u043E\u0434", "\u0439\u043E\u0434"),
             Map.entry("\u6771\u4EAC 1", "\u6771\u4EAC-1"));
-    names.forEach((title, name) -> assertEquals(name, NoteWriter.name(title, "-"), name));
-    assertEquals("x".repeat(100), NoteWriter.name("x".repeat(300), "-"));
-    assertEquals("x".repeat(99), NoteWriter.name("x".repeat(99) + " y", "-"));
-    String cut = NoteWriter.name("\u6771".repeat(100), "-");
+    names.forEach(
+        (title, name) -> assertEquals(name, NoteWriter.name(title, SlugSeparator.HYPHEN), name));
+    assertEquals("x".repeat(100), NoteWriter.name("x".repeat(300), SlugSeparator.HYPHEN));
+    assertEquals("x".repeat(99), NoteWriter.name("x".repeat(99) + " y", SlugSeparator.HYPHEN));
+    String cut = NoteWriter.name("\u6771".repeat(100), SlugSeparator.HYPHEN);
     assertEquals(99, cut.getBytes(StandardCharsets.UTF_8).length);
+  }
+
+  /** What org-roam's own function gives in the reference Emacs for these titles. */
+  @Test
+  void withAnUnderscoreTheNameIsThatOfOrgRoam() {
+    Map<String, String> names =
+        Map.ofEntries(
+            Map.entry("..L'\u00C9t\u00E9 \u00E0 \u00D1and\u00FA!", "l_ete_a_nandu"),
+            // Greek: smooth breathing stays, circumflex (U+0342) stays, tonos goes.
+            Map.entry(
+                "\u1F08\u03B8\u1FC6\u03BD\u03B1\u03B9: \u0389",
+                "\u1F00\u03B8\u1FC6\u03BD\u03B1\u03B9_\u03B7"),
+            Map.entry("\u039F\u0394\u039F\u03A3", "\u03BF\u03B4\u03BF\u03C2"),
+            Map.entry(
+                "\u0419\u043E\u0434 \u0438 \u0401\u0436", "\u0438\u043E\u0434_\u0438_\u0435\u0436"),
+            // An arrow above is not among the marks that go.
+            Map.entry("x\u20D7 A", "x\u20D7_a"),
+            Map.entry("n\u00B0 \u00B2 \u2167 \u00BD \u00AA", "n_\u2177_\u00AA"),
+            Map.entry("a_ _b -", "a_b"),
+            Map.entry("\u2026", "note"));
+    names.forEach((title, name) ->
+        assertEquals(name, NoteWriter.name(title, SlugSeparator.UNDERSCORE), name));
+    // org-roam does not cut.
+    assertEquals("x".repeat(99), NoteWriter.name("x".repeat(99) + " y", SlugSeparator.UNDERSCORE));
   }
 
   @Test

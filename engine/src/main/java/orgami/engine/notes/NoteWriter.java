@@ -90,7 +90,7 @@ public final class NoteWriter {
       return new NewNote.Refused(obstacle.get());
     }
     NotePreferences notes = preferences.notes();
-    String slug = name(stripped, notes.slugSeparator().word());
+    String slug = name(stripped, notes.slugSeparator());
     String name =
         Placeholders.fill(
             notes.fileName(),
@@ -140,11 +140,35 @@ public final class NoteWriter {
         .toLowerCase(Locale.ROOT);
   }
 
+  /** Returns the name of the file of a title, cut to a length that every file system takes. */
+  static String name(String title, NotePreferences.SlugSeparator separator) {
+    String name =
+        switch (separator) {
+          case HYPHEN -> hyphenated(title);
+          case UNDERSCORE -> cut(RoamSlug.of(title));
+        };
+    return name.isEmpty() ? UNNAMED : name;
+  }
+
+  private static String cut(String slug) {
+    int end = 0;
+    int bytes = 0;
+    while (end < slug.length()) {
+      String next = Character.toString(slug.codePointAt(end));
+      bytes += next.getBytes(StandardCharsets.UTF_8).length;
+      if (bytes > LONGEST_NAME) {
+        break;
+      }
+      end += next.length();
+    }
+    return slug.substring(0, end).replaceAll("_$", "");
+  }
+
   /**
-   * Returns the name of the file of a title: its letters and digits in lower case, without the
-   * accents of Latin letters, and one separator for whatever is between them.
+   * Returns the letters and digits of a title in lower case, without the accents of Latin letters,
+   * and one hyphen for whatever is between them.
    */
-  static String name(String title, String separator) {
+  private static String hyphenated(String title) {
     StringBuilder name = new StringBuilder();
     int bytes = 0;
     boolean gap = false;
@@ -153,7 +177,7 @@ public final class NoteWriter {
         gap = !name.isEmpty();
         continue;
       }
-      String next = (gap ? separator : "") + Character.toString(c);
+      String next = (gap ? "-" : "") + Character.toString(c);
       bytes += next.getBytes(StandardCharsets.UTF_8).length;
       if (bytes > LONGEST_NAME) {
         break;
@@ -161,7 +185,7 @@ public final class NoteWriter {
       name.append(next);
       gap = false;
     }
-    return name.isEmpty() ? UNNAMED : name.toString();
+    return name.toString();
   }
 
   private static boolean isPartOfWord(int c) {
