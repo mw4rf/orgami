@@ -2,8 +2,8 @@
 // ./og package, ./og package link and ./og dist. The application is started only by appImage (the AOT
 // training run), packageApp, dist and measureStartup; packageLink depends on none of them, because
 // agents run it (AGENTS.md §2, rule 8). On Linux and on Windows ./og package makes an archive of the
-// image, without installer, signature or AOT cache, and starts it only on the headless platform; the
-// rest is for macOS. `check` runs none of it except the tasks check..., which test the plain code on
+// image, and the task packageInstaller the packages of the system, without signature or AOT cache;
+// both start the application only on the headless platform. The rest is for macOS. `check` runs none of it except the tasks check..., which test the plain code on
 // small directories, and make the runs of measureStartup off the screen. Everything is written under
 // app/build/package, and ./og dist also writes dist/orgami.app.
 import java.io.ByteArrayOutputStream
@@ -57,7 +57,8 @@ val linuxLayout = ImageLayout(
     launcher = "bin/$appName",
     app = "lib/app",
     runtime = "lib/runtime",
-    legal = "legal",
+    // Below lib: of a finished image, jpackage takes only bin and lib into a package.
+    legal = "lib/legal",
     libraries = "lib",
     extension = "so",
 )
@@ -99,6 +100,9 @@ val copyright = providers.gradleProperty("orgami.copyright")
 val minimumSystem = providers.gradleProperty("orgami.minimumSystemVersion")
 val category = "public.app-category.productivity"
 val iconFile = file("packaging/$appName.icns")
+val appVendor = providers.gradleProperty("orgami.vendor")
+val appDescription = providers.gradleProperty("orgami.description")
+val upgradeCode = providers.gradleProperty("orgami.windowsUpgradeCode")
 val legalDir = file("packaging/legal")
 val entitlements = file("packaging/$appName.entitlements")
 val launcherOptions = (extra["launcherOptions"] as List<*>).map { it.toString() }
@@ -301,10 +305,30 @@ val linkRuntime = tasks.register("linkRuntime") {
     }
 }
 
+// jpackage wants the icon as .png on Linux and as .ico on Windows. Both are always made: any system can
+// show that it works.
+val iconsDir = packageDir.map { it.dir("icons") }
+val systemIcon = iconsDir.map { it.file("$appName.${if (onWindows) "ico" else "png"}") }
+val iconFiles = tasks.register<JavaExec>("iconFiles") {
+    description = "Draws the icon of the application for the packages of Linux and Windows."
+    val sources = project.extensions.getByType<SourceSetContainer>()
+    classpath = sources["icons"].output + sources["main"].runtimeClasspath
+    mainClass = "orgami.app.platform.IconFiles"
+    outputs.dir(iconsDir)
+    val directory = iconsDir.map { it.asFile.path }
+    argumentProviders.add(CommandLineArgumentProvider { listOf(directory.get()) })
+}
+
+/** What jpackage writes in a launcher of Linux or Windows and in the packages of both. */
+fun packageFacts() =
+    listOf("--vendor", appVendor.get(), "--description", appDescription.get()) +
+        listOf("--copyright", copyright.get())
+
 // Neither this task nor appImage declares outputs: appImage and packageLink change the image in place.
 val linkImage = tasks.register("linkImage") {
     description = "Builds the application image without AOT cache; starts nothing."
     dependsOn(linkRuntime)
+    if (!onMac) dependsOn(iconFiles)
     doLast {
         val image = imageDir.get().asFile
         val config = image.resolve("${hostLayout.app}/$appName.cfg")
@@ -319,8 +343,8 @@ val linkImage = tasks.register("linkImage") {
         output(
             listOf(jdkTool("jpackage"), "--type", "app-image", "--name", appName) +
                 listOf("--app-version", acceptedVersion) +
-                listOf("--copyright", copyright.get()) +
-                (if (onMac) macOptions else listOf()) +
+                (if (onMac) listOf("--copyright", copyright.get()) + macOptions else packageFacts()) +
+                (if (onMac) listOf() else listOf("--icon", systemIcon.get().asFile.path)) +
                 listOf("--runtime-image", runtimeDir.get().asFile.path) +
                 listOf("--module", "$mainModule/$mainClass") +
                 launcherOptions.flatMap { listOf("--java-options", it) } +
@@ -693,6 +717,55 @@ val appImage = tasks.register("appImage") {
     }
 }
 
+/**
+ * Checks the content of an application image, as linked or taken out of a package, and returns the
+ * names of its modules. Fails with everything that is wrong. Starts nothing of the application.
+ *
+ * @param classes a directory for the content of its modules, replaced
+ */
+fun checkImage(image: File, classes: File): List<String> {
+    val home = image.resolve(hostLayout.runtime)
+    // bin/java of the runtime prints the names and exits; it loads no class of the application.
+    val modules = moduleNames(home.resolve("bin/${command("java")}").path, "--list-modules")
+    // What jdeps found is not repeated with what it needs itself: the JDK completes it.
+    val needed = moduleDepsFile.get().asFile.readText()
+    val system = moduleNames(jdkTool("java"), "--limit-modules", needed, "--list-modules")
+    // First line of the description: name[@version] location.
+    val packed = linkedJars().map { jar ->
+        toolOutput(listOf(jdkTool("jar"), "--describe-module", "--file", jar.path))
+            .substringBefore(' ').substringBefore('@')
+    }
+    tools.files.delete { delete(classes) }
+    output(
+        listOf(jdkTool("jimage"), "extract", "--dir", classes.path) +
+            listOf("--include", "regex:/orgami\\..*", home.resolve("lib/modules").path),
+    )
+    val native = if (onMac) nativeFiles(image) else listOf()
+    val problems = imageProblems(
+        Expected(
+            layout = hostLayout,
+            plist = if (onMac) imagePlist() else mapOf(),
+            texts = if (onMac) plistTexts() else mapOf(),
+            main = "$mainModule/$mainClass",
+            options = listOf("-Djpackage.app-version=$appVersion") + launcherOptions,
+            modules = (system + packed).toSet(),
+            libraries = javafxJars.flatMap { jar ->
+                zipTree(jar).matching { include(nativeLibraries) }.map { it.name }
+            }.toSet(),
+            notices = libraryJars.map { it.name }.toSet(),
+            otherClasses = classesOutsideMain(rootProject.subprojects.map { it.projectDir }),
+            forbidden = privateFiles(
+                listOf("fixtures", "plan/examples").map { rootProject.file(it) },
+            ),
+        ),
+        Actual(image, classes, modules.toSet(), native.associate { it.relativeTo(image).path to minimumOf(it) }),
+    )
+    if (problems.isNotEmpty()) {
+        throw GradleException("${image.path}:\n  ${problems.joinToString("\n  ")}")
+    }
+    return modules
+}
+
 tasks.register("packageLink") {
     group = "distribution"
     description = "Builds the application image without its AOT cache and checks it unstarted."
@@ -703,47 +776,7 @@ tasks.register("packageLink") {
 
         // The copy belongs to an earlier image; without it, measureStartup refuses to run.
         tools.files.delete { delete(noCacheDir) }
-
-        // bin/java of the runtime prints the names and exits; it loads no class of the application.
-        val modules = moduleNames(home.resolve("bin/${command("java")}").path, "--list-modules")
-        // What jdeps found is not repeated with what it needs itself: the JDK completes it.
-        val needed = moduleDepsFile.get().asFile.readText()
-        val system =
-            moduleNames(jdkTool("java"), "--limit-modules", needed, "--list-modules")
-        // First line of the description: name[@version] location.
-        val packed = linkedJars().map { jar ->
-            toolOutput(listOf(jdkTool("jar"), "--describe-module", "--file", jar.path))
-                .substringBefore(' ').substringBefore('@')
-        }
-        val classes = temporaryDir.resolve("classes")
-        tools.files.delete { delete(classes) }
-        output(
-            listOf(jdkTool("jimage"), "extract", "--dir", classes.path) +
-                listOf("--include", "regex:/orgami\\..*", home.resolve("lib/modules").path),
-        )
-        val native = if (onMac) nativeFiles(image) else listOf()
-        val problems = imageProblems(
-            Expected(
-                layout = hostLayout,
-                plist = if (onMac) imagePlist() else mapOf(),
-                texts = if (onMac) plistTexts() else mapOf(),
-                main = "$mainModule/$mainClass",
-                options = listOf("-Djpackage.app-version=$appVersion") + launcherOptions,
-                modules = (system + packed).toSet(),
-                libraries = javafxJars.flatMap { jar ->
-                    zipTree(jar).matching { include(nativeLibraries) }.map { it.name }
-                }.toSet(),
-                notices = libraryJars.map { it.name }.toSet(),
-                otherClasses = classesOutsideMain(rootProject.subprojects.map { it.projectDir }),
-                forbidden = privateFiles(
-                    listOf("fixtures", "plan/examples").map { rootProject.file(it) },
-                ),
-            ),
-            Actual(image, classes, modules.toSet(), native.associate { it.relativeTo(image).path to minimumOf(it) }),
-        )
-        if (problems.isNotEmpty()) {
-            throw GradleException("${image.path}:\n  ${problems.joinToString("\n  ")}")
-        }
+        val modules = checkImage(image, temporaryDir.resolve("classes"))
 
         // Always ad hoc: this task never asks for a certificate.
         if (onMac) signImage(image, identity = null)
@@ -858,6 +891,239 @@ if (onWindows) {
         compression = Compression.GZIP
         archiveExtension = "tar.gz"
         packsImage()
+    }
+}
+
+// --- Packages of Linux and Windows -------------------------------------------
+
+/** The desktop entry that jpackage makes for the menu of Linux, below lib. */
+val menuEntry = "$appName-$appName.desktop"
+
+/** Where the packages of Linux put the application: the default of jpackage. */
+val linuxDirectory = "/opt/$appName"
+
+/**
+ * The command that makes a package from a finished image, whose launcher and options stay as they
+ * are. The application gets an entry in the menu of the system. No file association: .org files keep
+ * the program that the user has chosen.
+ *
+ * @param type `deb`, `rpm` or `msi`
+ */
+fun installerCommand(type: String, image: File, icon: File, target: File): List<String> {
+    val linux = listOf("--icon", icon.path, "--linux-package-name", appName, "--linux-shortcut") +
+        // Categories of the desktop entry.
+        listOf("--linux-menu-group", "Office;Calendar;")
+    val own = when (type) {
+        // jpackage finds the packages that the libraries need, by those of the machine it runs on.
+        "deb" -> linux
+        // For rpm it does so only on a system with rpm packages. By the names of the libraries, as
+        // those of the packages differ from one distribution to the other. GTK brings Pango.
+        "rpm" -> linux + "--linux-package-deps" + listOf(
+            "libgtk-3.so.0", "libXtst.so.6", "libXxf86vm.so.1", "libGL.so.1",
+        ).joinToString(", ") { "$it()(64bit)" }
+        // For one user: it asks for no rights of an administrator.
+        "msi" -> listOf("--win-per-user-install", "--win-menu", "--win-menu-group", appName) +
+            listOf("--win-upgrade-uuid", upgradeCode.get())
+        else -> throw GradleException("No package of the type $type")
+    }
+    return listOf(jdkTool("jpackage"), "--verbose", "--type", type, "--name", appName) +
+        listOf("--app-version", appVersion, "--app-image", image.path) +
+        packageFacts() + own + listOf("--dest", target.path)
+}
+
+/** Returns which main parts of the application the list of files of a package does not name. */
+fun unlisted(listing: String, layout: ImageLayout, directory: String): List<String> {
+    val paths = listing.lines().map { line -> line.trim().substringAfterLast(' ').removePrefix(".") }
+    return listOf(layout.launcher, "${layout.app}/$appName.cfg", "${layout.runtime}/lib/modules")
+        .map { "$directory/$it" }.filter { it !in paths }
+}
+
+/**
+ * Returns what is wrong with the entry in the menu of Linux.
+ *
+ * @param image the application taken out of the package
+ * @param scripts those that the package runs when it is installed
+ */
+fun menuProblems(image: File, scripts: String, icon: File): List<String> {
+    val problems = mutableListOf<String>()
+    val file = image.resolve("lib/$menuEntry")
+    val entry = if (file.isFile) file.readLines() else listOf()
+    listOf(
+        "Name=$appName",
+        "Exec=$linuxDirectory/bin/$appName",
+        "Icon=$linuxDirectory/lib/$appName.png",
+        "Categories=Office;Calendar;",
+    ).filter { it !in entry }.forEach { problems += "the desktop entry has no line $it" }
+    val shown = image.resolve("lib/$appName.png")
+    if (!shown.isFile || !shown.readBytes().contentEquals(icon.readBytes())) {
+        problems += "not the icon of $appName"
+    }
+    if ("xdg-desktop-menu install $linuxDirectory/lib/$menuEntry" !in scripts) {
+        problems += "nothing installs the desktop entry"
+    }
+    return problems
+}
+
+fun requireNone(what: String, problems: List<String>) {
+    if (problems.isNotEmpty()) {
+        throw GradleException("$what:\n  ${problems.joinToString("\n  ")}")
+    }
+}
+
+/**
+ * Takes the application out of a package without installing it, checks what the package says of
+ * itself and its entry in the menu, and returns the directory of the application.
+ */
+fun unpackInstaller(type: String, installer: File, area: File): File {
+    val files = area.resolve("files")
+    tools.files.delete { delete(area) }
+    files.mkdirs()
+    val path = installer.path
+    val icon = systemIcon.get().asFile
+    val linuxImage = files.resolve(linuxDirectory.removePrefix("/"))
+    when (type) {
+        "deb" -> {
+            logger.quiet(output(listOf("dpkg-deb", "--info", path)).trimEnd())
+            requireNone(path, unlisted(output(listOf("dpkg-deb", "--contents", path)), linuxLayout, linuxDirectory))
+            fun field(name: String) = output(listOf("dpkg-deb", "--field", path, name)).trim()
+            val said = "${field("Package")} ${field("Version")}"
+            if (said != "$appName $appVersion") throw GradleException("$path is of $said")
+            // Without it jpackage did not find what the libraries need, and only said so.
+            if ("libgtk-3" !in field("Depends")) throw GradleException("$path does not ask for GTK 3")
+            val control = area.resolve("control")
+            output(listOf("dpkg-deb", "--control", path, control.path))
+            output(listOf("dpkg-deb", "--extract", path, files.path))
+            requireNone(path, menuProblems(linuxImage, control.resolve("postinst").readText(), icon))
+            return linuxImage
+        }
+        "rpm" -> {
+            val query = listOf("rpm", "--query", "--package")
+            logger.quiet(output(query + listOf("--info", path)).trimEnd())
+            logger.quiet("Requires:\n${output(query + listOf("--requires", path)).trimEnd()}")
+            requireNone(path, unlisted(output(query + listOf("--list", path)), linuxLayout, linuxDirectory))
+            val said = toolOutput(query + listOf("--queryformat", "%{NAME} %{VERSION}", path)).trim()
+            if (said != "$appName $appVersion") throw GradleException("$path is of $said")
+            val archive = area.resolve("files.tgz")
+            archive.outputStream().use { archived ->
+                tools.exec.exec {
+                    commandLine("rpm2archive", path)
+                    standardOutput = archived
+                }
+            }
+            output(listOf("tar", "-xzf", archive.path, "-C", files.path))
+            val scripts = output(query + listOf("--scripts", path))
+            requireNone(path, menuProblems(linuxImage, scripts, icon))
+            return linuxImage
+        }
+        "msi" -> {
+            val facts = output(
+                listOf("powershell", "-NoLogo", "-NoProfile", "-NonInteractive") +
+                    listOf("-ExecutionPolicy", "Bypass", "-File", msiFacts.path, path),
+            )
+            logger.quiet(facts.trimEnd())
+            requireNone(path, msiProblems(facts))
+            if (files.path.any { it.isWhitespace() }) {
+                throw GradleException("msiexec takes no blank here in the path ${files.path}")
+            }
+            // An administrative installation: the files only, no registry and no menu.
+            val log = area.resolve("msiexec.log")
+            try {
+                output(listOf("msiexec", "/a", path, "/qn", "/l*v", log.path, "TARGETDIR=${files.path}"))
+            } catch (e: GradleException) {
+                val said = if (log.isFile) log.readText(Charsets.UTF_16).lines().takeLast(60) else listOf()
+                throw GradleException("${e.message}\n${said.joinToString("\n")}")
+            }
+            // Below a directory which stands for that of the user's programs.
+            return files.walkTopDown().filter { it.isFile && it.name == windowsLayout.launcher }.toList()
+                .singleOrNull()?.parentFile
+                ?: throw GradleException("Not one ${windowsLayout.launcher} in $path")
+        }
+        else -> throw GradleException("No package of the type $type")
+    }
+}
+
+/** Prints the properties and the shortcuts of an .msi file, which it opens for reading. */
+val msiFacts = file("packaging/msi-facts.ps1")
+
+/** Returns what is wrong with an .msi file, by what the script [msiFacts] prints of it. */
+fun msiProblems(facts: String): List<String> {
+    val lines = facts.lines().map { it.trim() }
+    val problems = listOf(
+        "ProductName=$appName",
+        "ProductVersion=$appVersion",
+        "UpgradeCode={${upgradeCode.get()}}",
+    ).filter { fact -> lines.none { it.equals(fact, ignoreCase = true) } }.map { "no property $it" }
+    // A name is short|long when the short one differs.
+    val shortcuts = lines.filter { it.startsWith("Shortcut=") }.map { it.substringAfterLast('|').substringAfter('=') }
+    return problems +
+        (if (shortcuts == listOf(appName)) listOf() else listOf("the shortcuts are $shortcuts"))
+}
+
+/** Whether [file] has [part] somewhere. */
+fun contains(file: File, part: ByteArray) =
+    // One character for each byte.
+    file.readText(Charsets.ISO_8859_1).contains(part.toString(Charsets.ISO_8859_1))
+
+/** Makes one package from what packageLink linked, and keeps it only if its checks go well. */
+fun registerInstaller(type: String) =
+    tasks.register("package${type.replaceFirstChar(Char::uppercase)}") {
+        description = "Makes the .$type package, takes the application out of it and starts it unseen."
+        dependsOn(checkImageStart)
+        // On Windows a launcher that fails may wait for a click in a message box.
+        timeout = java.time.Duration.ofMinutes(12)
+        doLast {
+            val fresh = temporaryDir.resolve("made")
+            tools.files.delete {
+                delete(fresh)
+                delete(packageDir.get().asFileTree.matching { include("*.$type") })
+            }
+            fresh.mkdirs()
+            val icon = systemIcon.get().asFile
+            val said = output(installerCommand(type, imageDir.get().asFile, icon, fresh))
+            logger.info(said)
+            // On Windows the version of WiX.
+            said.lines().filter { "Detected [" in it }.forEach { logger.quiet(it.trim()) }
+            val installer = fresh.listFiles().orEmpty().singleOrNull { it.extension == type }
+                ?: throw GradleException("jpackage made no .$type:\n$said")
+
+            val application = unpackInstaller(type, installer, temporaryDir.resolve("unpacked"))
+            checkImage(application, temporaryDir.resolve("classes"))
+            val launcher = application.resolve(hostLayout.launcher)
+            // The largest image, as the resources of a program have it.
+            val image = iconsDir.get().file("$appName.png").asFile.readBytes()
+            if (onWindows && !contains(launcher, image)) {
+                throw GradleException("${launcher.name} has not the icon of $appName")
+            }
+            val line = headlessStart(listOf(launcher.path), temporaryDir.resolve("run"))
+            if (line == null && !onWindows) {
+                throw GradleException("$launcher started without a report")
+            }
+            logger.quiet("Launcher of the package: ${line ?: "status 0, no output"}")
+
+            val kept = packageDir.get().file(installer.name).asFile
+            Files.move(installer.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            logger.quiet("Package, not signed: ${kept.path}")
+        }
+    }
+
+val installers = when (hostLayout) {
+    macLayout -> listOf()
+    windowsLayout -> listOf("msi")
+    else -> listOf("deb", "rpm")
+}.map(::registerInstaller)
+
+tasks.register("packageInstaller") {
+    group = "distribution"
+    description = "Makes the packages of this system: .deb and .rpm on Linux, .msi on Windows."
+    dependsOn(installers)
+    doLast {
+        // jpackage is not run here: what is made for macOS is started on the screen of its owner.
+        if (onMac) {
+            throw GradleException(
+                "Packages for Linux and Windows are made on these systems; " +
+                    "for macOS the owner runs ./og dist (plan/PACKAGING.md §1)",
+            )
+        }
     }
 }
 
@@ -1286,6 +1552,68 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
     }
 }
 
+// The commands of the packages of Linux and Windows, and what is found in them, on any system: jpackage
+// does not run.
+val checkInstallerRules = tasks.register("checkInstallerRules") {
+    group = "verification"
+    description = "Checks the commands of packageInstaller and what it refuses, without making anything."
+    doLast {
+        fun expect(condition: Boolean, what: String) {
+            if (!condition) throw GradleException("Packages: $what")
+        }
+
+        fun write(path: String, text: String) =
+            temporaryDir.resolve(path).also { it.parentFile.mkdirs() }.writeText(text)
+
+        val image = temporaryDir.resolve("image")
+        val target = temporaryDir.resolve("made")
+        write("a.png", "icon")
+        val icon = temporaryDir.resolve("a.png")
+        val commands = listOf("deb", "rpm", "msi").associateWith { installerCommand(it, image, icon, target) }
+        commands.forEach { (type, command) ->
+            fun value(option: String) = command[command.indexOf(option) + 1]
+            expect(value("--type") == type && value("--app-image") == image.path, "$command")
+            expect(value("--app-version") == appVersion, "the version of the .$type")
+            // The launcher of the image has them; and nothing takes the .org files.
+            val foreign = listOf("--java-options", "--module", "--file-associations", "--arguments")
+            expect(command.none { it in foreign }, "$command")
+            expect(("--linux-shortcut" in command) == (type != "msi"), "menu entry of the .$type")
+        }
+        val msi = commands.getValue("msi")
+        expect(listOf("--win-menu", "--win-per-user-install").all { it in msi }, "$msi")
+        expect(java.util.UUID.fromString(upgradeCode.get()).toString() == upgradeCode.get(), "upgrade code")
+
+        val listing = "drwxr-xr-x root/root 0 2026-01-01 00:00 ./opt/orgami/\n" +
+            "-rwxr-xr-x root/root 9 2026-01-01 00:00 ./opt/orgami/bin/orgami\n" +
+            "/opt/orgami/lib/app/orgami.cfg\n"
+        val absent = unlisted(listing, linuxLayout, linuxDirectory)
+        expect(absent == listOf("/opt/orgami/lib/runtime/lib/modules"), "list of a package: $absent")
+
+        val menu = temporaryDir.resolve("menu")
+        val lines = "[Desktop Entry]\nName=orgami\nExec=/opt/orgami/bin/orgami\n" +
+            "Icon=/opt/orgami/lib/orgami.png\nCategories=Office;Calendar;\n"
+        val script = "xdg-desktop-menu install /opt/orgami/lib/orgami-orgami.desktop\n"
+        write("menu/lib/orgami-orgami.desktop", lines)
+        write("menu/lib/orgami.png", "icon")
+        expect(menuProblems(menu, script, icon).isEmpty(), "a good menu entry is refused")
+        expect(menuProblems(menu, "", icon).size == 1, "a menu entry that nothing installs")
+        write("menu/lib/orgami.png", "other")
+        expect(menuProblems(menu, script, icon).size == 1, "another icon")
+        write("menu/lib/orgami.png", "icon")
+        write("menu/lib/orgami-orgami.desktop", lines.replace("bin/orgami", "bin/other"))
+        expect(menuProblems(menu, script, icon).size == 1, "a menu entry of another program")
+
+        val facts = "ProductName=orgami\r\nProductVersion=$appVersion\r\n" +
+            "UpgradeCode={${upgradeCode.get().uppercase()}}\r\n"
+        for (name in listOf("orgami", "abc123|orgami")) {
+            val found = msiProblems("${facts}Shortcut=$name\r\n")
+            expect(found.isEmpty(), "a good .msi is refused: $found")
+        }
+        expect(msiProblems(facts).size == 1, "an .msi without shortcut")
+        expect(msiProblems("Shortcut=orgami\n").size == 3, "an .msi of something else")
+    }
+}
+
 // What ./og package measure opens: a generated workspace of the size in the budget of
 // plan/ARCHITECTURE.md §8, and the small one of the training run, both under the preferences of that.
 val benchWorkspace = ":org-core:benchWorkspace"
@@ -1407,7 +1735,9 @@ val checkMeasure = tasks.register("checkMeasure") {
     }
 }
 
-tasks.named("check") { dependsOn(checkBundleReplacement, checkPackagingRules, checkMeasure) }
+tasks.named("check") {
+    dependsOn(checkBundleReplacement, checkPackagingRules, checkInstallerRules, checkMeasure)
+}
 
 tasks.register<Exec>("measureStartup") {
     group = "verification"

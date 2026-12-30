@@ -62,7 +62,8 @@ properties, views and templates from its own preferences. In English and French.
 - Running code blocks, exporting to HTML or PDF, and synchronising with an online calendar.
 - Dragging text in the editor.
 - Automatic updates.
-- Installers for Linux and Windows: there the application is a folder to unpack.
+- Signed packages for Linux and Windows. There are installers (`.deb`, `.rpm`, `.msi`) and an archive
+  to unpack; nobody has installed them on a desktop yet.
 - Several kinds of notes, each with its own template and folder.
 
 ### Known limits

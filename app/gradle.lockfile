@@ -24,4 +24,4 @@ org.openjfx:jfx-incubator-richtext:27.0.1.1=javafxAllPlatforms,spikeCompileClass
 org.opentest4j:opentest4j:1.3.0=testCompileClasspath,testRuntimeClasspath
 org.reactfx:reactfx:2.0-M5=spikeCompileClasspath,spikeRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.tomlj:tomlj:2.2.0=runtimeClasspath,testRuntimeClasspath
-empty=annotationProcessor,spikeAnnotationProcessor,testAnnotationProcessor
+empty=annotationProcessor,iconsAnnotationProcessor,iconsCompileClasspath,iconsRuntimeClasspath,spikeAnnotationProcessor,testAnnotationProcessor

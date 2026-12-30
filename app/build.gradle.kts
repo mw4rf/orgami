@@ -76,6 +76,14 @@ dependencies {
     testImplementation(spike.output)
 }
 
+// What draws the icon files of the packages for Linux and Windows (packaging.gradle.kts), from the
+// drawing of the tray in the main source set. Not packaged either; the tests see it.
+val icons = sourceSets.create("icons")
+dependencies {
+    add(icons.implementationConfigurationName, sourceSets.main.get().output)
+    testImplementation(icons.output)
+}
+
 val spikeModules = "javafx.controls,jfx.incubator.richtext"
 
 /** JavaFX supports only the module path and warns when it is loaded from the class path. */

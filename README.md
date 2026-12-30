@@ -81,11 +81,17 @@ It never opens your files or your preferences. Its table is in the form of `plan
 and put it in an archive, `app/build/package/orgami-<version>-linux-x64.tar.gz` or
 `orgami-<version>-windows-x64.zip`. It holds the Java runtime and needs no JDK. Before that, they
 check what the image holds and start it on the headless platform of JavaFX, on the demonstration
-file: no window is shown. With `link`, nothing is packed or started. There is no installer, no
-signature and no AOT cache yet.
+file: no window is shown. With `link`, nothing is packed or started. There is no signature and no AOT
+cache yet.
+
+`./gradlew :app:packageInstaller` then makes the packages of the system, also in `app/build/package`: a
+`.deb` and an `.rpm` on Linux, which needs `dpkg-deb`, `fakeroot` and `rpmbuild`; an `.msi` on Windows,
+which needs the WiX Toolset, 3 or later. Each is taken apart, checked and started without a window
+before it is kept; nothing is installed. A `.deb` asks for the packages of the system on which it was
+made. On macOS the task refuses.
 
 The workflow `systems.yml` does the same on both systems when it is started with the box "Also build
-the application for each system" checked, and keeps the archives for 7 days.
+the application and its installers" checked, and keeps the archives and the installers for 7 days.
 
 ## Pre-push hook
 

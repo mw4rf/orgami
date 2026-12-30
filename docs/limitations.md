@@ -105,5 +105,5 @@ Three more:
   and [calendar files](using.md#calendar-files) can be shown.
 - **Dragging text in the note editor.**
 - **Automatic updates.**
-- **A tested version for Windows and Linux.** There is [an application to try](installing.md), without an
-  installer.
+- **A tested version for Windows and Linux.** There are [installers and an archive to
+  try](installing.md), without a signature.

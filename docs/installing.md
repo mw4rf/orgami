@@ -4,14 +4,47 @@ orgami is made for macOS first. On Windows and Linux, with a 64-bit Intel or AMD
 trial: nobody has used it there yet. Keep a copy of your Org files, and turn the dry run on for
 the first start, as [Getting started](getting-started.md) says.
 
+There is an installer, which adds orgami to the menu of the applications, and an archive, which you
+only unpack. Both hold everything, Java included.
+
+The project page on GitHub has them, for whoever is signed in: **Actions > Systems**, then a run that
+built the application, then **Artifacts**. They are kept for 7 days. GitHub puts them in a zip file,
+which you unpack first.
+
+None of them is signed: your system cannot tell you who made them. Install only what you took from the
+place above.
+
+## With the installer
+
+On Windows, open `orgami-<version>.msi`. It installs orgami for you alone, without the rights of an
+administrator, and adds it to the Start menu. As the file is not signed, Windows may say that it
+protected your PC: **More info > Run anyway** goes on.
+
+On Debian 13, Ubuntu 24.04 or later:
+
+```
+sudo apt install ./orgami_<version>_amd64.deb
+```
+
+`apt` also installs what orgami needs. It does not mention that the file is not signed: it does not check
+a file that you give it. Older systems name some libraries otherwise, and `apt` then says that a
+dependency cannot be installed: use the archive.
+
+On Fedora, and other systems with `.rpm` packages:
+
+```
+sudo dnf install ./orgami-<version>-1.x86_64.rpm
+```
+
+From Fedora 45 on, the system refuses packages without a signature unless you allow it. Rather than turn
+that check off, use the archive.
+
+On Linux orgami is installed in `/opt/orgami`, and has an entry in the menu under Office. To start it from
+a terminal: `/opt/orgami/bin/orgami`. Your `.org` files still open with the program that you chose for them.
+
 ## With the archive
 
-The archive holds everything, Java included. It installs nothing: orgami runs from the folder where
-you unpack it.
-
-The project page on GitHub has it, for whoever is signed in: **Actions > Systems**, then a run that
-built the application, then **Artifacts**. It is kept for 7 days. GitHub puts each archive in a zip
-file of its own, which you unpack first.
+orgami runs from the folder where you unpack it.
 
 On Windows:
 
@@ -38,12 +71,14 @@ The first start downloads the libraries. `og.cmd package` and `./og package` bui
 
 ## To update or remove
 
-Replace or delete the folder `orgami`. Your preferences and backups are elsewhere:
-[Getting started](getting-started.md) says where.
+Quit orgami first. A newer installer replaces the installed version. To remove it: **Settings > Apps** on
+Windows, `sudo apt remove orgami` or `sudo dnf remove orgami` on Linux. With the archive, replace or delete
+the folder `orgami`.
+
+Your preferences and backups are elsewhere, and stay: [Getting started](getting-started.md) says where.
 
 ## Not in this version yet
 
-- An installer, an entry in the menu of the applications, an icon of its own.
 - A signature.
 - The start is slower than on macOS, where a cache is made in advance.
 - An application for ARM processors.

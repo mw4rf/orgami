@@ -11,7 +11,7 @@ on:
         options: [both, linux, windows]
         default: both
       image:
-        description: Also build the application for each system
+        description: Also build the application and its installers
         type: boolean
         default: false
 
@@ -133,4 +133,26 @@ jobs:
             app/build/package/orgami-*.zip
             app/build/package/orgami-*.tar.gz
           if-no-files-found: error
+          retention-days: 7
+      # After the archive is kept, which does not depend on them. Nothing is installed for them: the
+      # runner has dpkg-deb, fakeroot and rpmbuild, or WiX. Each package is taken apart again, checked
+      # like the image and started without a window; the build keeps only those that pass, and goes on
+      # with the next after one that does not.
+      - name: Make the installers and check them
+        run: ./gradlew :app:packageInstaller --continue
+      # Installs nothing: whether the packages that it asks for exist.
+      - name: Look for what the Debian package needs
+        if: runner.os == 'Linux'
+        run: sudo apt-get install --simulate --yes ./app/build/package/orgami_*.deb
+      - name: Keep the installers
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orgami-installers-${{ matrix.system }}
+          path: |
+            app/build/package/*.deb
+            app/build/package/*.rpm
+            app/build/package/*.msi
+          # A failure above has already said so.
+          if-no-files-found: warn
           retention-days: 7

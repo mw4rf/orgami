@@ -7,7 +7,7 @@ import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 
 /** Writes PNG images, 8-bit RGBA and not interlaced, without the image classes of the desktop. */
-final class PngEncoder {
+public final class PngEncoder {
   private static final byte[] SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
   private static final byte BIT_DEPTH = 8;
   private static final byte RGBA = 6;
@@ -19,7 +19,7 @@ final class PngEncoder {
    *
    * @param argb the pixels row by row, one {@code 0xAARRGGBB} each, not premultiplied
    */
-  static byte[] encode(int width, int height, int[] argb) {
+  public static byte[] encode(int width, int height, int[] argb) {
     if (width <= 0 || height <= 0 || argb.length != Math.multiplyExact(width, height)) {
       throw new IllegalArgumentException(
           argb.length + " pixels for an image of " + width + " by " + height);
