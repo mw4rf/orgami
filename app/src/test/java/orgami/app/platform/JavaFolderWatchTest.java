@@ -185,6 +185,23 @@ class JavaFolderWatchTest {
     awaitWakeUp();
   }
 
+  /** One that appears later is told, as any new file, and leads nowhere either. */
+  @Test
+  void noLinkThatAppearsIsFollowed() throws Exception {
+    Path outside = Files.createDirectory(root.resolveSibling("outside"));
+    Path file = Files.writeString(outside.resolve("a.org"), "text\n");
+    follow();
+
+    Systems.link(root.resolve("link"), outside);
+    awaitWakeUp();
+    awaitQuiet();
+    change(file);
+    assertStaysQuiet();
+
+    file("b.org");
+    awaitWakeUp();
+  }
+
   // --- Failures and the end --------------------------------------------------
 
   @Test
