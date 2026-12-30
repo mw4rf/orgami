@@ -134,6 +134,20 @@ touched.
 
 What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
 
+## In the menu bar
+
+While orgami runs, its item in the menu bar (macOS) shows the agenda of today: what is not done yet, 15
+entries at most. Choosing an entry brings the window to the front and goes to the entry. **New Entry…**
+opens the capture sheet, **Show orgami** the window. The item goes when you close the window or quit. To
+do without it, turn off **Show orgami in the menu bar** in **Preferences… > Interface**.
+
+There you can also give a shortcut that opens the capture sheet from any application, such as
+`Ctrl-Alt-Cmd-N`. There is none at first. orgami cannot detect that another application uses the same
+keys: if nothing happens, or both answer, choose others. The key is the one that has the letter on the
+current keyboard layout; after a change of layout, start orgami again.
+
+If macOS refuses one of the two, orgami says so once and works without it.
+
 ## Notices
 
 **View > Show Notices**, or a click on their number in the status bar, lists what deserves a look:
@@ -154,4 +168,4 @@ explanation. Enter goes to the place.
 - The note of the day inside the calendar.
 - Drawing a new entry in the calendar with the keyboard. Use **New Entry…** and type the date.
 - Dragging a selected text in the note editor. Cut and paste.
-- Notifications of the system, an item in the menu bar, and a shortcut to capture from any application.
+- Notifications of the system.

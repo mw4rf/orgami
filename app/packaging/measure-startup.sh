@@ -146,8 +146,8 @@ export JAVA_TOOL_OPTIONS
 start() {
   case $1 in
     jvm)
-      exec "$java" --enable-native-access=javafx.graphics --module-path "$module_path" \
-        --module "$main" --smoke --area "$2"
+      exec "$java" --enable-native-access=javafx.graphics,orgami.app \
+        --module-path "$module_path" --module "$main" --smoke --area "$2"
       ;;
     image) exec "$no_cache" --smoke --area "$2" ;;
     cache) exec "$with_cache" --smoke --area "$2" ;;

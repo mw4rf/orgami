@@ -632,6 +632,8 @@ enum Panes {
                 "ui.density", "density", InterfacePreferences.Density.values(), defaults.density()),
             Field.of("ui.font_scale", new Field.Decimal(), defaults.fontScale()),
             Field.text("ui.user_stylesheet", "").withHint(),
+            Field.flag("ui.menu_bar_item", defaults.menuBarItem()).withHint(),
+            Field.text("ui.global_capture_shortcut", "").withHint(),
             Field.choice(
                 "editor.keymap",
                 "keymap",

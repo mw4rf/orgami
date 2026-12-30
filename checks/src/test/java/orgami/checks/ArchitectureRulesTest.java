@@ -363,6 +363,23 @@ class ArchitectureRulesTest {
     assertEquals(reported ? Set.of("A7") : Set.of(), rulesBroken(module, type));
   }
 
+  // A8
+
+  @ParameterizedTest
+  @CsvSource({
+    "APP, orgami.app.platform.Host, false",
+    "APP, orgami.app.shell.Host, true",
+    "STORE, orgami.store.Host, true",
+  })
+  void nativeCodeIsAllowedInPlatformPackageOnly(
+      ProductionModule module, String name, boolean reported) {
+    Set<Reference> references =
+        classCalling("java.lang.foreign.Linker", "nativeLinker").references();
+    ClassReferences type = new ClassReferences(name, references);
+
+    assertEquals(reported ? Set.of("A8") : Set.of(), rulesBroken(module, type));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "org.tomlj.TomlParseResult, as",

@@ -50,9 +50,9 @@ class PreferencesReaderTest {
       delimiter = '|',
       textBlock =
           """
-          /demo/preferences.toml          | ids.ensure, view[0].key, view[1].key, view[2].key, view[3].key, ui.menu_bar_item
+          /demo/preferences.toml          | ids.ensure, view[0].key, view[1].key, view[2].key, view[3].key
           /second-sample/preferences.toml | tags.key, view[0].key, view[1].key, view[2].key, view[3].key
-          every-key.toml                  | ids.ensure, tags.key, view[0].key, ui.global_capture_shortcut
+          every-key.toml                  | ids.ensure, tags.key, view[0].key
           """)
   void aKeyThatIsNotUsedInThisVersionIsSaid(String resource, String keys) {
     List<PreferenceProblem> problems = reader.read(Texts.bytes(resource)).problems();
@@ -75,8 +75,8 @@ class PreferencesReaderTest {
     String text =
         """
         ids.ensure = "created"
-        ui.menu_bar_item = false
-        ui.global_capture_shortcut = ""
+        ui.menu_bar_item = true
+        ui.global_capture_shortcut = "Ctrl-Alt-N"
         """;
     assertEquals(List.of(), reader.read(text).problems());
     assertEquals(List.of(), reader.read("ids.ensure = \"never\"\n").problems());

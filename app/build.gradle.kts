@@ -164,11 +164,14 @@ tasks.test {
     }
 }
 
+// JavaFX loads its native libraries itself, and orgami.app.platform calls those of macOS (DEC-033);
+// without this the JDK prints a warning.
+val nativeAccess = "--enable-native-access=javafx.graphics,orgami.app"
+
 application {
     mainModule = "orgami.app"
     mainClass = "orgami.app.shell.Main"
-    // JavaFX loads its native libraries itself; without this the JDK prints a warning.
-    applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
+    applicationDefaultJvmArgs = listOf(nativeAccess)
 }
 
 /**
@@ -268,7 +271,7 @@ fun registerStartCheck(name: String, about: String, configure: StartCheck.() -> 
         classpath = files(tasks.jar, configurations.runtimeClasspath)
         mainModule = "orgami.app"
         mainClass = "orgami.app.shell.Main"
-        jvmArgs("--enable-native-access=javafx.graphics")
+        jvmArgs(nativeAccess)
         area = layout.buildDirectory.dir(name)
         timeout = Duration.ofMinutes(5)
         configure()
@@ -412,7 +415,7 @@ abstract class TrainingCheck : JavaExec() {
 
 // As those of the application image, which packaging.gradle.kts gives to the launcher.
 val launcherOptions = listOf(
-    "--enable-native-access=javafx.graphics",
+    nativeAccess,
     // A cache made with another collector is refused: the choice is not left to the JVM.
     "-XX:+UseG1GC",
     // Without it the JVM trusts the content of the cache, and a damaged file can make the

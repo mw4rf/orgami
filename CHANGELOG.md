@@ -35,6 +35,8 @@ properties, views and templates from its own preferences. In English and French.
   the `git` of the system (2.26 or later). It never forces and never resolves a conflict for you.
 - **Calendar export.** One command writes an iCalendar file for other calendar applications.
 - **Reminders.** Shown in the window while orgami runs, with a list of those you missed.
+- **Menu bar.** An item with the agenda of today and a new entry, and a shortcut of your choice that
+  opens the capture sheet from any application. Both can be turned off.
 - **Preferences.** A window for the settings and one readable file, `preferences.toml`, that keeps
   your comments; light and dark themes; keyboard shortcuts of your own.
 - **Command line.** Run from the source folder: `./og corpus` reports on a folder without changing
@@ -45,8 +47,7 @@ properties, views and templates from its own preferences. In English and French.
 
 ### Not in this version
 
-- A menu-bar item, a global shortcut for capture, and notifications of the system. The preferences
-  `ui.menu_bar_item` and `ui.global_capture_shortcut` do nothing yet.
+- Notifications of the system.
 - The daily note inside the calendar views.
 - Undo after a restart. The backups remain.
 - `#+SETUPFILE:` and diary expressions. They are kept as they are.

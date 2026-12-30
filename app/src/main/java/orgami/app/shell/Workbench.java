@@ -48,6 +48,7 @@ import orgami.app.note.Passage;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
+import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -144,6 +145,7 @@ public final class Workbench {
 
   private final MainWindow window;
   private final Session session;
+  private final Background background;
   private final Messages messages;
   private final FolderChooser chooser;
   private final Pages pages;
@@ -230,6 +232,7 @@ public final class Workbench {
       FolderChooser chooser) {
     this.window = window;
     this.session = session;
+    this.background = background;
     this.messages = messages;
     this.chooser = chooser;
     this.state = session.stateProperty().get();
@@ -551,6 +554,13 @@ public final class Workbench {
                   openFile(row.file());
                   focusContent();
                 }));
+  }
+
+  /** Shows an entry of today that was chosen outside the window. What is typed is saved first. */
+  private void goToLine(EntryInfo entry) {
+    leaveNote(() ->
+        CaptureForm.follow(new SelectedEntry(entry), state.content())
+            .ifPresent(now -> goTo(now.info())));
   }
 
   private NotebookActions.Opener noteOpener() {
@@ -923,6 +933,11 @@ public final class Workbench {
   /** Sets what asks where a report goes. */
   public void setFileSaver(FileSaver saver) {
     reports.setFileSaver(saver);
+  }
+
+  /** Puts the application in the menu bar and in the keys of the system, as the preferences say. */
+  public void setPresence(SystemPresence presence) {
+    new PresenceActions(window, session, background, messages, presence, this::goToLine);
   }
 
   /** Sets what opens the links that lead to the web or to a mail address. */

@@ -269,8 +269,7 @@ class PreferencesWindowTest {
             Path.of("../engine/src/test/resources/orgami/engine/preferences/every-key.toml"))
         .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"')
         // What nothing follows in this version has no field.
-        .replaceAll(
-            "(?m)^(ensure = \"touched\"|global_capture_shortcut = .*|menu_bar_item = .*)$", "")
+        .replaceAll("(?m)^ensure = \"touched\"$", "")
         .replaceAll("(?s)(\\[tags.key].*?)(?=\n\\[)", "")
         .replaceAll("(?s)(\\[\\[view]]\\s+name = [^\n]*\n)key = [^\n]*\n", "$1");
   }
@@ -281,8 +280,6 @@ class PreferencesWindowTest {
         """
         [ids]
         ensure = "file"
-        [ui]
-        menu_bar_item = true
         [[view]]
         name = "V"
         key = "v"
@@ -290,9 +287,6 @@ class PreferencesWindowTest {
         query = "q"
         """);
     show();
-    pane(Panes.INTERFACE);
-    assertFalse(isEdited(path("ui.menu_bar_item")));
-    assertFalse(isEdited(path("ui.global_capture_shortcut")));
     pane(Panes.VIEWS);
     assertFalse(isEdited(VIEWS.item(0).key("key")));
     pane(Panes.IDS);
@@ -302,7 +296,7 @@ class PreferencesWindowTest {
     choose(ensure, "created");
     settle();
     assertTrue(text().contains("ensure = \"created\""));
-    assertTrue(text().contains("menu_bar_item = true") && text().contains("key = \"v\""));
+    assertTrue(text().contains("key = \"v\""));
     pane(Panes.VIEWS);
     pane(Panes.IDS);
     ChoiceEditor again = (ChoiceEditor) editor("ids.ensure");

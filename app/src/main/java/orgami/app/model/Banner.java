@@ -81,7 +81,8 @@ public record Banner(
       SYNC,
       CALENDAR,
       REPORT,
-      REMINDERS
+      REMINDERS,
+      PRESENCE
     }
 
     public Subject(Kind kind, Optional<Path> file, String detail) {

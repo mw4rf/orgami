@@ -283,8 +283,25 @@ final class ArchitectureRules {
           List.of("org.tomlj.*"),
           List.of());
 
+  /** A8: only the {@code platform} package of {@code app} calls native code. */
+  static final ClassRule A8_NATIVE_CODE =
+      new ClassRule(
+          "A8",
+          "native code only in orgami.app.platform, DEC-033",
+          ALL,
+          Set.of("orgami.app/orgami.app.platform.*"),
+          List.of("java.lang.foreign.*", "java.lang.System#load", "java.lang.System#loadLibrary"),
+          List.of());
+
   static final List<ClassRule> CLASS_RULES =
-      List.of(A2_JAVAFX, A3_REFLECTION, A4_FILE_WRITING, A5_PURITY, A6_OPERATING_SYSTEM, A7_TOMLJ);
+      List.of(
+          A2_JAVAFX,
+          A3_REFLECTION,
+          A4_FILE_WRITING,
+          A5_PURITY,
+          A6_OPERATING_SYSTEM,
+          A7_TOMLJ,
+          A8_NATIVE_CODE);
 
   private ArchitectureRules() {}
 

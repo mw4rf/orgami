@@ -148,6 +148,12 @@ In **Preferences… > Shortcuts**, or in `preferences.toml`:
 - Only a function key can be used without `Cmd`, `Ctrl` or `Alt`.
 - It applies at the next start.
 
+### A shortcut for every application
+
+`ui.global_capture_shortcut` opens the capture sheet while another application is in front. It is
+written in the same way, needs `Cmd` or `Ctrl` unless its key is a function key, and applies at once.
+See [In the menu bar](using.md#in-the-menu-bar).
+
 ## In lists and outlines
 
 | Key | Effect |
@@ -273,7 +279,6 @@ The editor starts in the normal mode. In the insert mode the keys are those of `
 
 ## Not in this version yet
 
-- `ui.global_capture_shortcut`, a shortcut that works in every application.
 - Selection keys for tags and views. Those of states and templates work.
 - For Emacs: other commands after `C-x` and `C-c`, and numeric arguments. For Vim: registers, macros,
   and commands after `:` other than `:w`.

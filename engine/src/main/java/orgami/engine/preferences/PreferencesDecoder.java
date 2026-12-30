@@ -682,23 +682,15 @@ final class PreferencesDecoder {
 
   private static InterfacePreferences userInterface(TableReader in) {
     InterfacePreferences defaults = InterfacePreferences.DEFAULTS;
-    InterfacePreferences read =
-        new InterfacePreferences(
-            in.word("theme", defaults.theme(), InterfacePreferences.Theme.values()),
-            in.textOrNone("user_stylesheet", defaults.userStylesheet(), TextRule.NOT_BLANK),
-            in.word("language", defaults.language(), InterfacePreferences.Language.values()),
-            in.word("density", defaults.density(), InterfacePreferences.Density.values()),
-            in.positive("font_scale", defaults.fontScale()),
-            in.flag("menu_bar_item", defaults.menuBarItem()),
-            in.textOrNone(
-                "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK));
-    if (in.has("menu_bar_item") && read.menuBarItem()) {
-      in.note("menu_bar_item", NOT_USED);
-    }
-    if (read.globalCaptureShortcut().isPresent()) {
-      in.note("global_capture_shortcut", NOT_USED);
-    }
-    return read;
+    return new InterfacePreferences(
+        in.word("theme", defaults.theme(), InterfacePreferences.Theme.values()),
+        in.textOrNone("user_stylesheet", defaults.userStylesheet(), TextRule.NOT_BLANK),
+        in.word("language", defaults.language(), InterfacePreferences.Language.values()),
+        in.word("density", defaults.density(), InterfacePreferences.Density.values()),
+        in.positive("font_scale", defaults.fontScale()),
+        in.flag("menu_bar_item", defaults.menuBarItem()),
+        in.textOrNone(
+            "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK));
   }
 
   private static EditorPreferences editor(TableReader in) {

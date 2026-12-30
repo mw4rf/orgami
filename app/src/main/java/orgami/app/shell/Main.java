@@ -21,6 +21,7 @@ import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
 import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
+import orgami.app.platform.SystemPresence;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -203,6 +204,10 @@ public final class Main {
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
         made.setLinkOpener(LinkOpener.SYSTEM);
+        // The checks and the training put nothing on the screen.
+        if (!options.smoke() && options.training().isEmpty()) {
+          SystemPresence.current().ifPresent(made::setPresence);
+        }
       });
       opening.ifPresent(opened -> window.onStateChange(opened.stateFile()::save));
       if (options.smoke()) {

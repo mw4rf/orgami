@@ -56,10 +56,13 @@ Three more:
 - **Settings that differ from Emacs.** If `preferences.toml` and your Emacs do not say the same,
   both write valid Org text, but not the same text.
 
+- **The item in the menu bar and the shortcut to capture from any application** are new and have not been
+  tried on many systems. orgami does not know whether another application uses the same shortcut, and
+  looks for its key once: after a change of keyboard layout, start orgami again.
+
 ## Not in this version yet
 
-- **The item in the menu bar, the shortcut to capture from any application, and notifications of the
-  system.** Reminders are shown in the window of orgami only.
+- **Notifications of the system.** Reminders are shown in the window of orgami only.
 - **The note of the day inside the calendar.** It is above the list of the day.
 - **Undo after a restart.** The backups remain.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar).
