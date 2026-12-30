@@ -247,6 +247,11 @@ final class NotebookActions {
     return Stream.concat(Stream.of(preferences.plain()), preferences.kinds().stream()).toList();
   }
 
+  /** A kind without its directory. */
+  private static NotePreferences.Kind here(NotePreferences.Kind kind) {
+    return new NotePreferences.Kind(kind.name(), "", kind.fileName(), kind.template());
+  }
+
   private List<String> names(List<NotePreferences.Kind> kinds) {
     return kinds.stream()
         .map(kind -> kind.name().isEmpty() ? messages.text("notes.kind.plain") : kind.name())
@@ -254,15 +259,33 @@ final class NotebookActions {
   }
 
   private void startNote() {
+    startNote(folders(state()), Optional.empty());
+  }
+
+  /**
+   * Asks for the title of a note that goes to a folder, unless the user chooses another one. A kind
+   * gives such a note its name and its first lines, not its place: the user said where.
+   */
+  void startNoteIn(Path folder) {
+    startNote(
+        Stream.concat(Stream.of(folder), folders(state()).stream()).distinct().toList(),
+        Optional.of(folder));
+  }
+
+  /**
+   * @param here the folder that was asked for by its line, which no kind moves the note out of
+   */
+  private void startNote(List<Path> folders, Optional<Path> here) {
     SessionState now = state();
     List<NotePreferences.Kind> kinds = kinds(now);
-    List<Path> folders = folders(now);
     actions.<Optional<NewNoteSheet.Wanted>>open(
         wanted ->
             wanted.ifPresent(note ->
                 create(
                     note.title(),
-                    kinds.get(note.kind()),
+                    here.filter(folders.get(note.folder())::equals).isPresent()
+                        ? here(kinds.get(note.kind()))
+                        : kinds.get(note.kind()),
                     folders.get(note.folder()),
                     opener::open,
                     text -> {
@@ -442,9 +465,11 @@ final class NotebookActions {
                 answer));
   }
 
-  private String reason(FolderOutcome outcome) {
+  /** Why a folder was not created. */
+  String reason(FolderOutcome outcome) {
     return switch (outcome) {
       case FolderOutcome.Present _, FolderOutcome.Missing _ -> "";
+      case FolderOutcome.Taken() -> messages.text("write.reason.file-exists");
       case FolderOutcome.NotStarted(var reason) -> word(reason);
       case FolderOutcome.NotNamed() -> messages.text("notes.folder.reason.not-named");
       case FolderOutcome.Refused(var reason) -> word(reason);

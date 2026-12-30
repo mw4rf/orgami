@@ -961,6 +961,19 @@
     -fx-text-fill: -og-notice;
 }
 
+.sidebar-field {
+    -fx-padding: 1px 4px 1px 4px;
+}
+
+.sidebar-problem {
+    -fx-padding: 6px 12px 6px 12px;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0 8px 0 8px, 1px 9px 1px 9px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-red;
+    -fx-font-size: 0.923em;
+}
+
 /* ---- Pages of text ------------------------------------------------------------------------ */
 
 .page-scroll, .page-scroll > .viewport {

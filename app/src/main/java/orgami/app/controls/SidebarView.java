@@ -1,15 +1,22 @@
 package orgami.app.controls;
 
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -19,8 +26,11 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -30,6 +40,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
+import orgami.app.model.KeptPlaces;
+import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarItem.BadFolder;
 import orgami.app.model.SidebarItem.Key;
 import orgami.app.model.SidebarItem.NoteFolder;
@@ -62,6 +74,21 @@ public final class SidebarView extends VBox {
   private Optional<ContextMenu> openMenu = Optional.empty();
   private SidebarModel model = SidebarModel.EMPTY;
   private Set<Key> chosen = Set.of();
+  private final ReadOnlyObjectWrapper<Optional<Key>> current =
+      new ReadOnlyObjectWrapper<>(this, "current", Optional.empty());
+
+  /** The line that the cursor was on when it went out of sight; null if there is none. */
+  private Key lost;
+
+  /** What the last move has made of the lines. */
+  private UnaryOperator<Key> renamed = UnaryOperator.identity();
+
+  private Map<KeyCombination, Consumer<Key>> shortcuts = Map.of();
+
+  /** The name that is typed in a line; null if none is. */
+  private Rename rename;
+
+  private final Label problem = new Label();
 
   /**
    * @param toggled the groups that are not as they are at first
@@ -77,8 +104,22 @@ public final class SidebarView extends VBox {
     list.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
     list.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     list.setMinHeight(0);
-    VBox.setVgrow(list, Priority.ALWAYS);
-    getChildren().addAll(month, list);
+    problem.getStyleClass().add("sidebar-problem");
+    problem.setWrapText(true);
+    problem.setManaged(false);
+    problem.setVisible(false);
+    StackPane lines = new StackPane(list, problem);
+    lines.setMinHeight(0);
+    VBox.setVgrow(lines, Priority.ALWAYS);
+    getChildren().addAll(month, lines);
+    list.getSelectionModel()
+        .selectedItemProperty()
+        .addListener((_, _, row) -> {
+          if (row != null) {
+            lost = null;
+          }
+          current.set(Optional.ofNullable(row).map(Row::key));
+        });
   }
 
   public MiniMonth month() {
@@ -92,6 +133,21 @@ public final class SidebarView extends VBox {
   /** Sets what makes the menu of a line, if it has one. */
   public void setMenu(Function<Key, Optional<ContextMenu>> value) {
     menu = value;
+  }
+
+  /** The line that the cursor is on. */
+  public ReadOnlyObjectProperty<Optional<Key>> currentProperty() {
+    return current.getReadOnlyProperty();
+  }
+
+  /** Whether the lines have the keyboard, or the name that is typed in one of them. */
+  public ReadOnlyBooleanProperty focusWithinLinesProperty() {
+    return list.focusWithinProperty();
+  }
+
+  /** Sets what keys do to the line that the cursor is on, besides those of the list. */
+  public void setShortcuts(Map<KeyCombination, Consumer<Key>> value) {
+    shortcuts = Map.copyOf(value);
   }
 
   /** The identifiers of the groups that the user has closed or opened, to remember. */
@@ -108,6 +164,9 @@ public final class SidebarView extends VBox {
   public void mark(Set<Key> keys) {
     chosen = Set.copyOf(keys);
     list.refresh();
+    if (rename != null) {
+      rename.goOn();
+    }
   }
 
   /** Returns the lines in the list, those that are scrolled away included. */
@@ -115,12 +174,73 @@ public final class SidebarView extends VBox {
     return List.copyOf(list.getItems());
   }
 
+  /** Follows a file or a folder that has another path: its line stays that of the cursor. */
+  public void moved(UnaryOperator<Path> move) {
+    renamed = key -> moved(key, move);
+    toggled.set(
+        toggled.get().stream()
+            .map(id -> moved(id, "directory:", move))
+            .map(id -> moved(id, "notes:", move))
+            .collect(Collectors.toUnmodifiableSet()));
+  }
+
+  private static String moved(String id, String kind, UnaryOperator<Path> move) {
+    return id.startsWith(kind) ? kind + move.apply(Path.of(id.substring(kind.length()))) : id;
+  }
+
+  private static Key moved(Key key, UnaryOperator<Path> move) {
+    return switch (key) {
+      case OrgFile(Path path, boolean writable) -> new OrgFile(move.apply(path), writable);
+      case SidebarItem.Note(Path path) -> new SidebarItem.Note(move.apply(path));
+      case NoteFolder(Path path) -> new NoteFolder(move.apply(path));
+      case SidebarItem.Directory(Path path) -> new SidebarItem.Directory(move.apply(path));
+      case SidebarItem.Pinned(KeptPlaces.Place place) ->
+          new SidebarItem.Pinned(new KeptPlaces.Place(move.apply(place.file()), place.opening()));
+      case SidebarItem.Recent(KeptPlaces.Place place) ->
+          new SidebarItem.Recent(new KeptPlaces.Place(move.apply(place.file()), place.opening()));
+      default -> key;
+    };
+  }
+
+  /** Opens the groups that a line is in; returns whether the sidebar has it. */
+  private boolean open(List<SidebarItem> items, Key key) {
+    for (SidebarItem item : items) {
+      if (item.key().equals(key)) {
+        return true;
+      }
+      if (open(item.children(), key)) {
+        String id = item.key().id();
+        if (item.openAtFirst() == toggled.get().contains(id)) {
+          Set<String> changed = new HashSet<>(toggled.get());
+          if (!changed.remove(id)) {
+            changed.add(id);
+          }
+          toggled.set(Set.copyOf(changed));
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Puts the cursor on a line, if it is there. */
+  private boolean select(Key key) {
+    for (int i = 0; i < list.getItems().size(); i++) {
+      if (list.getItems().get(i).key().equals(key)) {
+        list.getSelectionModel().select(i);
+        return true;
+      }
+    }
+    return false;
+  }
+
   private void showRows() {
     List<Row> rows = model.rows(toggled.get());
     if (rows.equals(list.getItems())) {
       return;
     }
-    Row cursor = list.getSelectionModel().getSelectedItem();
+    Row selected = list.getSelectionModel().getSelectedItem();
+    Key cursor = selected == null ? lost : selected.key();
     // One by one, so that the lines that stay are not made again and the list does not scroll.
     int same = 0;
     int shorter = Math.min(rows.size(), list.getItems().size());
@@ -136,11 +256,159 @@ public final class SidebarView extends VBox {
     list.getItems().remove(same, list.getItems().size() - end);
     list.getItems().addAll(same, rows.subList(same, rows.size() - end));
     list.getSelectionModel().clearSelection();
-    if (cursor != null) {
-      for (int i = 0; i < rows.size(); i++) {
-        if (rows.get(i).key().equals(cursor.key())) {
-          list.getSelectionModel().select(i);
+    if (cursor != null && !select(cursor)) {
+      Key now = renamed.apply(cursor);
+      if (!select(now)) {
+        // The line may come back in a moment, under its other name.
+        lost = cursor;
+        if (!now.equals(cursor) && open(model.sections(), now)) {
+          showRows();
+          return;
         }
+      }
+    }
+    if (rename != null) {
+      if (rows.stream().noneMatch(row -> row.key().equals(rename.key))) {
+        rename.leave();
+      } else {
+        rename.goOn();
+      }
+    }
+  }
+
+  // --- A name that is typed in its line --------------------------------------
+
+  /**
+   * Has the name of a file or a folder typed in its line. Enter wants the name, Escape leaves, and
+   * so does going elsewhere.
+   *
+   * @param stem how much of the name is selected at first
+   * @param onName receives each name that the user wants
+   * @return whether the line is there
+   */
+  public boolean rename(Key key, String name, int stem, BiConsumer<String, Naming> onName) {
+    if (list.getItems().stream().noneMatch(row -> row.key().equals(key))) {
+      return false;
+    }
+    if (rename != null) {
+      rename.leave();
+    }
+    select(key);
+    rename = new Rename(key, name, onName);
+    list.scrollTo(list.getSelectionModel().getSelectedIndex());
+    list.refresh();
+    list.layout();
+    rename.start(stem);
+    return true;
+  }
+
+  /** The field of the name that is typed in a line; empty if none is. */
+  public Optional<TextField> renaming() {
+    return Optional.ofNullable(rename).map(typed -> typed.field);
+  }
+
+  /** What is said under it. */
+  public String renamingProblem() {
+    return problem.isVisible() ? problem.getText() : "";
+  }
+
+  private final class Rename implements Naming {
+    private final Key key;
+    private final TextField field = new SpokenField();
+
+    Rename(Key key, String name, BiConsumer<String, Naming> onName) {
+      this.key = key;
+      field.setText(name);
+      field.getStyleClass().add("sidebar-field");
+      field.setAccessibleText(messages.text("files.name"));
+      field.setMinWidth(0);
+      HBox.setHgrow(field, Priority.ALWAYS);
+      field.textProperty().addListener((_, _, _) -> say(""));
+      field.addEventFilter(
+          KeyEvent.KEY_PRESSED,
+          event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+              event.consume();
+              onName.accept(field.getText(), this);
+            } else if (event.getCode() == KeyCode.ESCAPE) {
+              event.consume();
+              done();
+            }
+          });
+      field
+          .focusedProperty()
+          .addListener((_, _, focused) -> {
+            if (!focused) {
+              // A line that is made again takes the focus away for a moment.
+              Platform.runLater(() -> {
+                if (rename == this && !field.isFocused() && isWindowFocused()) {
+                  leave();
+                }
+              });
+            }
+          });
+    }
+
+    private boolean isWindowFocused() {
+      return getScene() == null || getScene().getWindow().isFocused();
+    }
+
+    void start(int stem) {
+      field.requestFocus();
+      field.selectRange(0, stem);
+    }
+
+    /** The line may have another node now. */
+    void goOn() {
+      list.layout();
+      if (!field.isFocused()) {
+        int caret = field.getCaretPosition();
+        field.requestFocus();
+        field.positionCaret(caret);
+      }
+    }
+
+    @Override
+    public void refuse(String reason) {
+      if (rename == this) {
+        say(reason);
+        field.requestFocus();
+      }
+    }
+
+    @Override
+    public void done() {
+      if (rename == this) {
+        boolean focused = field.isFocused();
+        leave();
+        if (focused) {
+          list.requestFocus();
+        }
+      }
+    }
+
+    private void leave() {
+      if (rename == this) {
+        say("");
+        rename = null;
+        list.refresh();
+      }
+    }
+
+    /** The lines have one height: what is wrong is said over the line below. */
+    private void say(String text) {
+      field.setAccessibleHelp(text);
+      problem.setText(text);
+      problem.setVisible(!text.isEmpty() && field.getScene() != null);
+      if (problem.isVisible()) {
+        problem.applyCss();
+        double width = list.getWidth();
+        double height = problem.prefHeight(width);
+        Bounds line = list.sceneToLocal(field.localToScene(field.getLayoutBounds()));
+        double below = line.getMaxY() + 2;
+        double top =
+            below + height > list.getHeight() ? Math.max(0, line.getMinY() - height - 2) : below;
+        problem.resizeRelocate(0, top, width, height);
       }
     }
   }
@@ -164,6 +432,18 @@ public final class SidebarView extends VBox {
 
   private void keyPressed(KeyEvent event) {
     Row row = list.getSelectionModel().getSelectedItem();
+    if (rename != null) {
+      return;
+    }
+    if (row != null) {
+      for (Map.Entry<KeyCombination, Consumer<Key>> shortcut : shortcuts.entrySet()) {
+        if (shortcut.getKey().match(event)) {
+          event.consume();
+          shortcut.getValue().accept(row.key());
+          return;
+        }
+      }
+    }
     if (row == null || event.isShortcutDown() || event.isAltDown() || event.isControlDown()) {
       return;
     }
@@ -224,6 +504,9 @@ public final class SidebarView extends VBox {
   private final class Cell extends ListCell<Row> {
     private static final double INDENT = 14;
 
+    /** Where the name is among the nodes of the line. */
+    private static final int NAME = 2;
+
     private final Tooltip tooltip = new Tooltip();
     private final Region margin = new Region();
     private final Node disclosure = Icon.FORWARD.node();
@@ -248,6 +531,21 @@ public final class SidebarView extends VBox {
       setPrefWidth(0);
       setGraphic(line);
       setOnMouseClicked(this::clicked);
+      // What a field does with a key or a click is not meant for the list too.
+      line.addEventHandler(
+          KeyEvent.ANY,
+          event -> {
+            if (rename != null && !event.isShortcutDown()) {
+              event.consume();
+            }
+          });
+      line.addEventHandler(
+          MouseEvent.ANY,
+          event -> {
+            if (rename != null && line.getChildren().get(NAME) == rename.field) {
+              event.consume();
+            }
+          });
       setOnContextMenuRequested(this::menuRequested);
       order.getStyleClass().add("sidebar-order");
       order.setAccessibleRole(AccessibleRole.BUTTON);
@@ -297,6 +595,10 @@ public final class SidebarView extends VBox {
       disclosure.setVisible(row.expandable());
       disclosure.setRotate(row.open() ? 90 : 0);
       name.setText(row.label());
+      Node shownName = rename != null && row.key().equals(rename.key) ? rename.field : name;
+      if (line.getChildren().get(NAME) != shownName) {
+        line.getChildren().set(NAME, shownName);
+      }
       boolean readOnly = row.key() instanceof OrgFile file && !file.writable();
       count.setText(readOnly ? messages.text("sidebar.read-only") : row.count());
       Optional<String> key =

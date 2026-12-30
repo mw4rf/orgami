@@ -69,6 +69,7 @@ import orgami.store.PairResult;
 import orgami.store.Preview;
 import orgami.store.Refusal;
 import orgami.store.StoredBackup;
+import orgami.store.TrashList;
 import orgami.store.UndoToken;
 import orgami.store.WriteCoordinator;
 import orgami.store.WriteCoordinator.Command;
@@ -714,6 +715,11 @@ public final class Writer {
     host.post(() -> look(open -> open.compare(file, backup), answer, blocked));
   }
 
+  /** Lists the files that were put in the trash, in the same way as {@link #backups}. */
+  public void trash(Consumer<TrashList> answer, Consumer<Obstacle> blocked) {
+    host.post(() -> look(WriteCoordinator::trash, answer, blocked));
+  }
+
   private <T> void look(
       Function<WriteCoordinator, CompletableFuture<T>> question,
       Consumer<T> answer,
@@ -822,8 +828,8 @@ public final class Writer {
     settle(asWrite("files", subject, result));
   }
 
-  /** What is told of such a command where only writes are known. */
-  private static Finished asWrite(String operation, Path subject, FileResult result) {
+  /** Returns what became of a {@link FileCommand} as that of the write that says the most of it. */
+  public static Finished asWrite(String operation, Path subject, FileResult result) {
     return switch (result) {
       case FileResult.Done done when !done.files().isEmpty() ->
           new Finished(

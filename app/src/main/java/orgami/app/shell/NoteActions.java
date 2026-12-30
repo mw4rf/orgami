@@ -35,6 +35,7 @@ import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.links.FileMove;
 import orgami.engine.operations.ReplaceBody.Problem;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
@@ -117,6 +118,9 @@ final class NoteActions {
   private Concern concern = Concern.ofFile(EDIT);
 
   private Disk disk = new Known();
+
+  /** How the file got another path since the last state; null if it did not. */
+  private FileMove move;
 
   /**
    * The last text that was given to the writer, until the file has it or another one: if the file
@@ -424,9 +428,16 @@ final class NoteActions {
 
   // --- The files -------------------------------------------------------------
 
+  /** Takes note that a file has another path in the next state: what is open of it goes there. */
+  void moved(FileMove made) {
+    move = made;
+  }
+
   /** Follows the files. */
   void follow(SessionState now) {
     state = now;
+    FileMove made = move;
+    move = null;
     editor.follow(now);
     if (saving || !isOpen() || !(now.phase() instanceof Ready)) {
       return;
@@ -442,7 +453,11 @@ final class NoteActions {
       return;
     }
     Passage open = editor.passage().orElseThrow();
-    Optional<Passage> found = now.content().outline(open.path()).flatMap(open::in);
+    Optional<Passage> found =
+        now.content()
+            .outline(open.path())
+            .flatMap(open::in)
+            .or(() -> made == null ? Optional.empty() : at(open, made.follow(open.path()), now));
     if (found.isPresent()) {
       compare(open, found.get());
     } else if (!(disk instanceof Gone)) {
@@ -457,6 +472,18 @@ final class NoteActions {
         .isPresent()) {
       tryAgain();
     }
+  }
+
+  /** The links in the file may have changed with its path, and no headline came or went. */
+  private static Optional<Passage> at(Passage open, Path path, SessionState now) {
+    return now.content()
+        .outline(path)
+        .flatMap(there ->
+            open.in(there)
+                .or(() ->
+                    there.entries().size() == FileOutline.of(open.file()).entries().size()
+                        ? Optional.of(open.completed(there))
+                        : Optional.empty()));
   }
 
   private void compare(Passage open, Passage found) {

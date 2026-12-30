@@ -1,6 +1,8 @@
 package orgami.app.session;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -30,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -75,6 +78,7 @@ import orgami.store.FileSnapshot;
 import orgami.store.Log;
 import orgami.store.LogValue;
 import orgami.store.OrgText;
+import orgami.store.PortableName;
 import orgami.store.Refusal;
 import orgami.store.Retention;
 import orgami.store.Scheduler;
@@ -408,7 +412,17 @@ public final class Session implements AutoCloseable {
    * @param done called on the JavaFX Application Thread with the end, whatever it is
    */
   public void createFolder(Path folder, LocalDate day, Consumer<FolderOutcome> done) {
-    folder(folder, day, true, done);
+    folder(folder, Optional.of(day), true, done);
+  }
+
+  /**
+   * Creates a folder in one that is there, because the user wants it and whatever the preferences
+   * name.
+   *
+   * @param done called on the JavaFX Application Thread with the end, whatever it is
+   */
+  public void newFolder(Path folder, Consumer<FolderOutcome> done) {
+    folder(folder, Optional.empty(), true, done);
   }
 
   /**
@@ -416,10 +430,14 @@ public final class Session implements AutoCloseable {
    * to create it may have failed halfway. As {@link #createFolder}, but creates nothing.
    */
   public void keepFolder(Path folder, LocalDate day, Consumer<FolderOutcome> done) {
-    folder(folder, day, false, done);
+    folder(folder, Optional.of(day), false, done);
   }
 
-  private void folder(Path folder, LocalDate day, boolean creates, Consumer<FolderOutcome> done) {
+  /**
+   * @param day what the preferences may name the folder for; nothing for a new one of any name
+   */
+  private void folder(
+      Path folder, Optional<LocalDate> day, boolean creates, Consumer<FolderOutcome> done) {
     Consumer<FolderOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
     if (!post(() -> folderNow(folder, day, creates, end))) {
       end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
@@ -1133,14 +1151,16 @@ public final class Session implements AutoCloseable {
                 : Optional.empty();
   }
 
-  private void folderNow(Path folder, LocalDate day, boolean creates, Consumer<FolderOutcome> end) {
+  private void folderNow(
+      Path folder, Optional<LocalDate> day, boolean creates, Consumer<FolderOutcome> end) {
     Optional<ReportOutcome.Reason> obstacle = obstacle();
     if (obstacle.isPresent()) {
       end.accept(new FolderOutcome.NotStarted(obstacle.get()));
       return;
     }
     List<Path> roots = opened.workspace.settings().roots();
-    if (!NoteFolders.named(roots, opened.preferences.notes(), day).contains(folder)) {
+    NotePreferences notes = opened.preferences.notes();
+    if (day.isPresent() && !NoteFolders.named(roots, notes, day.get()).contains(folder)) {
       end.accept(new FolderOutcome.NotNamed());
       return;
     }
@@ -1148,7 +1168,13 @@ public final class Session implements AutoCloseable {
         () -> {
           CompletableFuture<FolderOutcome> made;
           try {
-            made = CompletableFuture.supplyAsync(() -> makeFolder(folder, roots, creates), writes);
+            made =
+                CompletableFuture.supplyAsync(
+                    () ->
+                        day.isEmpty() && isTaken(folder)
+                            ? new FolderOutcome.Taken()
+                            : makeFolder(folder, roots, creates),
+                    writes);
           } catch (RejectedExecutionException e) {
             end.accept(new FolderOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
             return CompletableFuture.completedFuture(null);
@@ -1184,6 +1210,15 @@ public final class Session implements AutoCloseable {
       // The store tells what is wrong with the folder.
     }
     return false;
+  }
+
+  /** What cannot be looked into is refused, or not, by the creation itself. */
+  private static boolean isTaken(Path folder) {
+    try (Stream<Path> beside = Files.list(folder.getParent())) {
+      return beside.anyMatch(one -> PortableName.alike(one, folder));
+    } catch (IOException | UncheckedIOException e) {
+      return false;
+    }
   }
 
   private FolderOutcome makeFolder(Path folder, List<Path> roots, boolean creates) {

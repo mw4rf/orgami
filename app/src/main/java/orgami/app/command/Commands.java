@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableValue;
 import javafx.scene.input.KeyCombination;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.OperatingSystem;
@@ -105,6 +106,15 @@ public final class Commands {
    */
   public void on(CommandId id, Runnable action, ObservableBooleanValue available, String reason) {
     commands.get(id).on(action, available, reason);
+  }
+
+  /**
+   * Implements a command that several things can stand in the way of.
+   *
+   * @param obstacle tells the user which one does; nothing while the command is enabled
+   */
+  public void on(CommandId id, Runnable action, ObservableValue<Optional<String>> obstacle) {
+    commands.get(id).on(action, obstacle);
   }
 
   /**

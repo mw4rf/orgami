@@ -16,6 +16,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.ChoiceButton;
@@ -34,6 +35,7 @@ import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
+import orgami.engine.links.FileMove;
 import orgami.engine.notes.Notes;
 
 /**
@@ -184,6 +186,7 @@ final class SidebarActions {
 
   /** Follows a file or a folder that has another path now. */
   void moved(Path from, Path to) {
+    sidebar.moved(new FileMove(from, to)::follow);
     change(kept -> kept.moved(from, to));
   }
 
@@ -285,10 +288,10 @@ final class SidebarActions {
           Optional.of(orders(orders.get().notes(), order -> orders.get().withNotes(order)));
       case Section section when section == Section.FILES ->
           Optional.of(orders(orders.get().files(), order -> orders.get().withFiles(order)));
-      case SidebarItem.Note(Path file) -> Optional.of(menu(file));
-      case SidebarItem.OrgFile(Path file, _) -> Optional.of(menu(file));
-      case SidebarItem.Pinned(Place place) -> Optional.of(menu(place.file()));
-      case SidebarItem.Recent(Place place) -> Optional.of(menu(place.file()));
+      case SidebarItem.Note(Path file) -> Optional.of(menu(key, file));
+      case SidebarItem.OrgFile(Path file, _) -> Optional.of(menu(key, file));
+      case SidebarItem.Pinned(Place place) -> Optional.of(menu(key, place.file()));
+      case SidebarItem.Recent(Place place) -> Optional.of(menu(key, place.file()));
       default -> {
         List<MenuItem> items = more.apply(key);
         yield items.isEmpty()
@@ -298,7 +301,7 @@ final class SidebarActions {
     };
   }
 
-  /** Sets what gives the menu of the lines that have none here; no items, no menu. */
+  /** Sets what gives the menu of a line, or adds to it if it has one here; no items, no menu. */
   void setMoreMenus(Function<SidebarItem.Key, List<MenuItem>> items) {
     more = items;
   }
@@ -314,14 +317,20 @@ final class SidebarActions {
             .toList());
   }
 
-  private ContextMenu menu(Path file) {
-    if (!places.get().isPinned(file)) {
-      return new ContextMenu(item(CommandId.PIN, () -> pin(file), true));
+  private ContextMenu menu(SidebarItem.Key key, Path file) {
+    ContextMenu menu =
+        places.get().isPinned(file)
+            ? new ContextMenu(
+                item(CommandId.UNPIN, () -> unpin(file), true),
+                item(CommandId.MOVE_PIN_UP, () -> move(file, -1), canMove(file, -1)),
+                item(CommandId.MOVE_PIN_DOWN, () -> move(file, 1), canMove(file, 1)))
+            : new ContextMenu(item(CommandId.PIN, () -> pin(file), true));
+    List<MenuItem> added = more.apply(key);
+    if (!added.isEmpty()) {
+      menu.getItems().add(new SeparatorMenuItem());
+      menu.getItems().addAll(added);
     }
-    return new ContextMenu(
-        item(CommandId.UNPIN, () -> unpin(file), true),
-        item(CommandId.MOVE_PIN_UP, () -> move(file, -1), canMove(file, -1)),
-        item(CommandId.MOVE_PIN_DOWN, () -> move(file, 1), canMove(file, 1)));
+    return menu;
   }
 
   private MenuItem item(CommandId command, Runnable action, boolean available) {

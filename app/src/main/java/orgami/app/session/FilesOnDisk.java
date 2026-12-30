@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
@@ -58,17 +59,28 @@ public record FilesOnDisk(Set<Path> noteFolders, Map<Path, Instant> changed) {
   }
 
   /**
-   * Links in a folder of notes are not followed: what is behind them is known by its notes only.
-   * What cannot be looked into is a problem of the workspace, which says so.
+   * Returns the folders of the workspace, those without files included. Not on the JavaFX
+   * Application Thread.
    */
+  public static Set<Path> folders(SessionState state) {
+    Background.requireBackground();
+    return inside(state, state.content().roots());
+  }
+
   private static Set<Path> noteFolders(SessionState state) {
+    return inside(state, Notes.folders(state.content().roots(), state.preferences().notes()));
+  }
+
+  /**
+   * Links in a folder are not followed: what is behind them is known by its files only. What cannot
+   * be looked into is a problem of the workspace, which says so.
+   */
+  private static Set<Path> inside(SessionState state, Collection<Path> folders) {
     WorkspaceContent content = state.content();
     PathPatterns excluded = new PathPatterns(state.preferences().workspace().exclude());
     Set<Path> found = new TreeSet<>();
     Deque<Path> open = new ArrayDeque<>();
-    Notes.folders(content.roots(), state.preferences().notes()).stream()
-        .filter(Files::isDirectory)
-        .forEach(open::add);
+    folders.stream().filter(Files::isDirectory).forEach(open::add);
     while (!open.isEmpty()) {
       Path folder = open.remove();
       Optional<Path> root = content.root(folder);

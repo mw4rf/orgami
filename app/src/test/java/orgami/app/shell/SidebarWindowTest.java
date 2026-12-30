@@ -14,6 +14,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
@@ -112,7 +113,10 @@ class SidebarWindowTest {
             .orElseThrow();
   }
 
-  /** Opens the menu of a line as the mouse does, and returns its lines that can be chosen. */
+  /**
+   * Opens the menu of a line as the mouse does, and returns its lines that can be chosen, without
+   * those of the file itself: see {@link FileActionsTest}.
+   */
   private List<String> openMenu(Section section, String label) {
     Node cell = cell(section, label);
     HeadlessFx.run(() ->
@@ -121,6 +125,7 @@ class SidebarWindowTest {
                 ContextMenuEvent.CONTEXT_MENU_REQUESTED, 5, 5, 50, 50, false, null)));
     return NoteWindow.fx(() ->
         menu().getItems().stream()
+            .takeWhile(item -> !(item instanceof SeparatorMenuItem))
             .filter(item -> !item.isDisable())
             .map(MenuItem::getText)
             .toList());

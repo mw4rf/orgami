@@ -42,6 +42,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
 import orgami.app.links.LinkedFrom;
 import orgami.app.model.Banner;
+import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.Filter;
@@ -56,6 +57,7 @@ import orgami.app.model.ViewNames;
 import orgami.app.model.WorkspaceNames;
 import orgami.app.note.Passage;
 import orgami.app.platform.FileCalendar;
+import orgami.app.platform.FileRevealer;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.LinkOpener;
@@ -97,6 +99,7 @@ import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.links.FileMove;
 import orgami.engine.links.Resolution;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.operations.NewEntry.PlannedDate;
@@ -212,6 +215,7 @@ public final class Workbench {
       new SimpleObjectProperty<>(this, "file", Optional.empty());
 
   private final EntryActions actions;
+  private final FileActions filing;
   private final CaptureActions captures;
   private final NoteActions notes;
   private final ReportActions reports;
@@ -557,8 +561,36 @@ public final class Workbench {
     TagActions tags =
         new TagActions(window, session, background, messages, actions, structure, editing);
     new KeywordActions(window, session, background, messages, actions, structure, editing);
+    this.filing =
+        new FileActions(
+            window,
+            session,
+            background,
+            messages,
+            actions,
+            links.workspace(),
+            sidebar,
+            notebook,
+            notes.editor().modifiedProperty(),
+            file,
+            new FileActions.Surroundings() {
+              @Override
+              public void looksAgain() {
+                sidebarActions.lookAgain();
+              }
+
+              @Override
+              public void moved(FileMove move) {
+                sidebarActions.moved(move.from(), move.to());
+              }
+
+              @Override
+              public void trashed(Path gone) {
+                closeTrashed(gone);
+              }
+            });
     sidebarActions.setMoreMenus(
-        key -> key instanceof SidebarItem.Tag(String name) ? tags.menu(name) : List.of());
+        key -> key instanceof SidebarItem.Tag(String name) ? tags.menu(name) : filing.menu(key));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
@@ -1513,6 +1545,9 @@ public final class Workbench {
       if (same) {
         return;
       }
+      if (!opening) {
+        filing.followed(before.content(), after.content()).ifPresent(this::follow);
+      }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
       if (opening && !keepsNote()) {
         opened = null;
@@ -1553,6 +1588,63 @@ public final class Workbench {
     if (another) {
       focusContent();
     }
+  }
+
+  // --- Files that get another path -------------------------------------------
+
+  /** What the window shows and remembers of a file goes with it to its new path. */
+  private void follow(FileMove move) {
+    place = moved(place, move);
+    lastList = moved(lastList, move);
+    lastPage = moved(lastPage, move);
+    if (left != null) {
+      left =
+          new Left(
+              moved(left.place(), move),
+              moved(left.lastList(), move),
+              moved(left.lastPage(), move),
+              left.filter());
+    }
+    if (window.shownProperty().get().orElse(null) instanceof WindowState.ShownFile(Path path)) {
+      window.shownProperty().set(Optional.of(new WindowState.ShownFile(move.follow(path))));
+    }
+    window
+        .capturedProperty()
+        .set(
+            window.capturedProperty().get().stream()
+                .map(one -> new CapturePlace(move.follow(one.file()), one.titles()))
+                .toList());
+    sidebarActions.moved(move.from(), move.to());
+    notes.moved(move);
+  }
+
+  private static Place moved(Place place, FileMove move) {
+    return switch (place) {
+      case File(Path path) -> new File(move.follow(path));
+      case Editing(Place before) -> new Editing(moved(before, move));
+      default -> place;
+    };
+  }
+
+  /** The user has put the file in the trash: nobody has to be told that it is gone. */
+  private void closeTrashed(Path gone) {
+    if (place instanceof Editing(Place before)
+        && !notes.isUnsaved()
+        && notes.file().filter(gone::equals).isPresent()) {
+      notes.close();
+      place = before;
+      showPage();
+    }
+  }
+
+  /** The commands of the files and folders. */
+  FileActions filing() {
+    return filing;
+  }
+
+  /** Sets what shows a file in the file manager of the system. */
+  public void setFileRevealer(FileRevealer revealer) {
+    filing.setRevealer(revealer);
   }
 
   /** Whether the editor has a text that would be lost with it. */

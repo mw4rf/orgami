@@ -1,12 +1,14 @@
 package orgami.app.command;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableValue;
 import javafx.scene.input.KeyCombination;
 
 /**
@@ -21,7 +23,7 @@ public final class Command {
   private final BooleanProperty present = new SimpleBooleanProperty();
   private final BooleanProperty checked = new SimpleBooleanProperty();
   private Runnable action = () -> {};
-  private String reason;
+  private Supplier<String> reason;
 
   /**
    * @param reason why it is disabled as long as it has no action
@@ -30,7 +32,7 @@ public final class Command {
     this.id = id;
     this.title = new ReadOnlyStringWrapper(this, "title", title);
     this.shortcut = shortcut;
-    this.reason = reason;
+    this.reason = () -> reason;
     present.set(!id.isOptional());
   }
 
@@ -73,7 +75,7 @@ public final class Command {
 
   /** Returns why the command is disabled, if it is and if that is known. */
   public Optional<String> disabledReason() {
-    return Optional.of(reason).filter(text -> disabled.get() && !text.isEmpty());
+    return Optional.of(reason.get()).filter(text -> disabled.get() && !text.isEmpty());
   }
 
   /** Runs the command, unless it is disabled or absent. */
@@ -97,8 +99,15 @@ public final class Command {
 
   void on(Runnable action, ObservableBooleanValue available, String reason) {
     this.action = action;
-    this.reason = reason;
+    this.reason = () -> reason;
     disabled.unbind();
     disabled.bind(Bindings.not(available));
+  }
+
+  void on(Runnable action, ObservableValue<Optional<String>> obstacle) {
+    this.action = action;
+    this.reason = () -> obstacle.getValue().orElse("");
+    disabled.unbind();
+    disabled.bind(Bindings.createBooleanBinding(() -> obstacle.getValue().isPresent(), obstacle));
   }
 }

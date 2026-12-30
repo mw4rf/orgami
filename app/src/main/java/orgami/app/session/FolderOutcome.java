@@ -3,7 +3,7 @@ package orgami.app.session;
 import java.nio.file.Path;
 import orgami.store.WorkspaceFolder;
 
-/** How the creation of a folder for notes ended. */
+/** How the creation of a folder ended. */
 public sealed interface FolderOutcome {
   /** The folder is there. */
   record Present(Path folder) implements FolderOutcome {}
@@ -16,6 +16,9 @@ public sealed interface FolderOutcome {
 
   /** The rules of {@link WorkspaceFolder} forbid it: nothing was created. */
   record Refused(WorkspaceFolder.Reason reason) implements FolderOutcome {}
+
+  /** Something in the same folder has this name, or one that some systems take for the same. */
+  record Taken() implements FolderOutcome {}
 
   /** It is not there, and was not to be created. */
   record Missing() implements FolderOutcome {}

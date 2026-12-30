@@ -31,6 +31,10 @@ class OtherProgramGuardTest {
               "opens an address that WebAddress has made or a file that AttachedFile lets through:"
                   + " LinkOpener.checked sees to it"),
           new Allowed(
+              "app/src/main/java/orgami/app/platform/FileRevealer.java",
+              Way.PROCESS_BUILDER,
+              "shows a file of the workspace in the file manager, which opens nothing of it"),
+          new Allowed(
               "engine/src/main/java/orgami/engine/sync/GitProcess.java",
               Way.PROCESS_BUILDER,
               "describes a run of git, with the arguments of the code"),

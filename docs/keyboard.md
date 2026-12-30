@@ -17,6 +17,13 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | New Note… | none | `new-note` |
 | Choose Folder… | `Cmd-O` | `choose-workspace` |
 | Save | `Cmd-S` | `save` |
+| New Note Here… | none | `new-note-here` |
+| New Folder… | none | `new-folder` |
+| Rename… | none | `rename-file` |
+| Move to Folder… | none | `move-file` |
+| Move to Trash | none | `trash-file` |
+| Show in the File Manager | none | `reveal-file` |
+| Trash… | none | `show-trash` |
 | Copy Report | none | `copy-report` |
 | Export Report… | none | `export-report` |
 | Sync | none | `sync` |
@@ -240,7 +247,7 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 
 | Where | Keys |
 |---|---|
-| Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows |
+| Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows, `F2` renames the file or the folder, `Cmd-Backspace` moves the file to the trash |
 | Small month | The arrows change the day, Page Up and Page Down the month, Home goes to today, Enter or Space shows the day |
 | Search field | Enter or Down goes to the results, Escape leaves the search |
 | Filter of an outline | Enter or Down goes to the first entry found, Escape shows the whole outline again, also from its rows |
