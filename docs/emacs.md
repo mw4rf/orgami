@@ -29,7 +29,7 @@ text that orgami wrote is on the disk until you save over it.
 
 ## What orgami shows after Emacs saved
 
-It reads the file again by itself, shortly after you save. If you were changing the same entry,
+It reads the file again by itself, within about two seconds of your saving it and mostly sooner. If you were changing the same entry,
 orgami refuses its own change and shows the entry as it is now. If its text is open in the note editor
 with changes of yours, you choose: keep both, compare, or take the text of the file. Nothing is
 written until you have chosen.

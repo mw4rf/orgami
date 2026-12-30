@@ -104,6 +104,7 @@ final class PreferencesDecoder {
         in.texts("exclude", defaults.exclude(), TextRule.NOT_BLANK),
         in.texts("archives", defaults.archives(), TextRule.NOT_BLANK),
         in.whole("max_file_size_kb", defaults.maxFileSizeKb(), 1, Integer.MAX_VALUE),
+        in.flag("watch", defaults.watch()),
         in.tables(
             "area",
             defaults.areas(),

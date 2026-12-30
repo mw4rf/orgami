@@ -26,6 +26,7 @@ import orgami.app.platform.SystemMenu;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.SystemVersions;
+import orgami.app.platform.SystemWakeUps;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -84,7 +85,9 @@ public final class Main {
       // The preferences are read while JavaFX starts.
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
       Optional<Opening> opening =
-          area.isPresent() ? Optional.of(open(area.get().environment())) : opening(options);
+          area.isPresent()
+              ? Optional.of(open(area.get().environment(), Optional.empty()))
+              : opening(options);
       opening.ifPresent(opened -> opened.session().start(toolkit));
       Platform.startup(() -> {
         start(options, opening);
@@ -95,8 +98,24 @@ public final class Main {
     }
   }
 
-  /** What a window with a session starts from. */
-  private record Opening(Session session, StateFile stateFile, WindowState window, Path trials) {}
+  /**
+   * What a window with a session starts from.
+   *
+   * @param nativeParts nothing for the checks and the training, which put nothing on the screen and
+   *     ask the system for nothing
+   */
+  private record Opening(
+      Session session,
+      StateFile stateFile,
+      WindowState window,
+      Optional<NativeParts> nativeParts) {}
+
+  /**
+   * What calls the system by native code.
+   *
+   * @param shown completes when the window is there
+   */
+  private record NativeParts(NativeTrials trials, CompletableFuture<Void> shown) {}
 
   /**
    * Makes the session of the application. {@code -Dorgami.data} replaces its directory, {@code
@@ -108,15 +127,21 @@ public final class Main {
     if (options.smoke() && data.isEmpty()) {
       return Optional.empty();
     }
+    Environment environment =
+        Environment.of(
+            data.orElseGet(DataDirectory::current), DataDirectory.home(), path("orgami.workspace"));
+    if (options.smoke()) {
+      return Optional.of(open(environment, Optional.empty()));
+    }
+    NativeParts parts =
+        new NativeParts(trials(environment.dataDirectory()), new CompletableFuture<>());
     return Optional.of(
         open(
-            Environment.of(
-                data.orElseGet(DataDirectory::current),
-                DataDirectory.home(),
-                path("orgami.workspace"))));
+            environment.with(SystemWakeUps.current(parts.trials(), parts.shown())),
+            Optional.of(parts)));
   }
 
-  private static Opening open(Environment environment) {
+  private static Opening open(Environment environment, Optional<NativeParts> nativeParts) {
     LogFile log = new LogFile(environment.logDirectory());
     Log.sendTo(Optional.of(log));
     StateFile stateFile = new StateFile(environment.dataDirectory());
@@ -133,7 +158,7 @@ public final class Main {
                   // The last one to have something to say.
                   log.close();
                 }));
-    return new Opening(session, stateFile, stateFile.read(), environment.dataDirectory());
+    return new Opening(session, stateFile, stateFile.read(), nativeParts);
   }
 
   /** Returns the trials of native code, which end with the process if it ends in order. */
@@ -210,11 +235,8 @@ public final class Main {
                   .orElse(WindowState.DEFAULT)
                   .on(Screen.getScreens().stream().map(Screen::getVisualBounds).toList()));
       Background background = Background.standard();
-      // The checks and the training put nothing on the screen, and ask the system for nothing.
-      Optional<NativeTrials> trials =
-          opening
-              .filter(_ -> !options.smoke() && options.training().isEmpty())
-              .map(opened -> trials(opened.trials()));
+      Optional<NativeParts> nativeParts = opening.flatMap(Opening::nativeParts);
+      Optional<NativeTrials> trials = nativeParts.map(NativeParts::trials);
       Optional<Workbench> workbench =
           opening.map(opened ->
               new Workbench(
@@ -279,6 +301,8 @@ public final class Main {
                 });
       }
       window.stage().show();
+      // Not before, as it would delay the window.
+      nativeParts.ifPresent(parts -> Platform.runLater(() -> parts.shown().complete(null)));
     } catch (RuntimeException | Error e) {
       fail(e);
     }

@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.WakeUps;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
@@ -34,6 +35,7 @@ import orgami.store.WritePolicy;
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
  * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
+ * @param wakeUps notice changes of other programs sooner than {@code timing} says
  */
 public record Environment(
     Path dataDirectory,
@@ -45,7 +47,8 @@ public record Environment(
     Writing writing,
     GitSync git,
     LastSeen lastSeen,
-    boolean globalShortcut) {
+    boolean globalShortcut,
+    WakeUps wakeUps) {
   /**
    * What writes need.
    *
@@ -109,6 +112,7 @@ public record Environment(
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
     Objects.requireNonNull(lastSeen);
+    Objects.requireNonNull(wakeUps);
   }
 
   /** Returns this environment with a place for the instant up to which reminders were shown. */
@@ -123,7 +127,24 @@ public record Environment(
         writing,
         git,
         lastSeen,
-        globalShortcut);
+        globalShortcut,
+        wakeUps);
+  }
+
+  /** Returns this environment with what notices changes of other programs sooner. */
+  public Environment with(WakeUps wakeUps) {
+    return new Environment(
+        dataDirectory,
+        home,
+        workspace,
+        today,
+        loader,
+        timing,
+        writing,
+        git,
+        lastSeen,
+        globalShortcut,
+        wakeUps);
   }
 
   /** Returns a path of the preferences, where a leading {@code ~} stands for the home directory. */
@@ -152,7 +173,7 @@ public record Environment(
     return dataDirectory.resolve("logs");
   }
 
-  /** Returns the environment of the application. */
+  /** Returns the environment of the application, which nothing wakes up. */
   public static Environment of(Path dataDirectory, Path home, Optional<Path> workspace) {
     return new Environment(
         dataDirectory,
@@ -166,6 +187,7 @@ public record Environment(
         Writing.DEFAULT,
         new GitSync(),
         LastSeen.NOT_KEPT,
-        SystemPresence.placeOf(System::getProperty).hasShortcut());
+        SystemPresence.placeOf(System::getProperty).hasShortcut(),
+        WakeUps.NONE);
   }
 }

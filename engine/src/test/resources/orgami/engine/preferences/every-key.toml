@@ -6,6 +6,7 @@ include = ["*.txt"]
 exclude = ["old/**"]
 archives = ["*.old"]
 max_file_size_kb = 1
+watch = false
 
 [[workspace.area]]
 name = "Garden"

@@ -28,7 +28,8 @@ The folder is remembered. The next start opens it at once.
 
 The keys `include`, `exclude`, `archives` and `max_file_size_kb` of
 [Configuration](configuration.md#folders-workspace) change these rules. orgami notices files that
-you or another program add, change or remove.
+you or another program add, change or remove: at once if the system tells it, and otherwise within
+about two seconds.
 
 ## A first session under the dry run
 

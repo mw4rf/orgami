@@ -155,7 +155,7 @@ public final class Session implements AutoCloseable {
               environment.loader());
       this.detector =
           new ChangeDetector(
-              workspace, environment.timing(), Scheduler.on(thread), WakeUpSource.NONE);
+              workspace, environment.timing(), Scheduler.on(thread), wakeUps(wanted.watch()));
       workspace.addListener(_ -> {
         if (!news.getAndSet(true)) {
           post(() -> show(this));
@@ -230,6 +230,9 @@ public final class Session implements AutoCloseable {
   private CompletionStage<?> toolkit = CompletableFuture.completedStage(null);
   private SessionState latest;
   private Opened opened;
+
+  /** Whether the preferences turned the wake-ups off when folders were opened last. */
+  private boolean unwatched;
 
   /** Whether a change of the preferences is waited for to be complete. */
   private boolean settling;
@@ -723,6 +726,13 @@ public final class Session implements AutoCloseable {
             });
           }
         });
+  }
+
+  /** Whoever turns them on again asks for what was given up, too. A dry run has them as well. */
+  private WakeUpSource wakeUps(boolean wanted) {
+    boolean again = unwatched;
+    unwatched = !wanted;
+    return wanted ? environment.wakeUps().source(again) : WakeUpSource.NONE;
   }
 
   /** Closes what is open. */

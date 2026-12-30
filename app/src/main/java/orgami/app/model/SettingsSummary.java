@@ -44,7 +44,8 @@ public final class SettingsSummary {
             count("areas", given.workspace().areas()),
             count("include", given.workspace().include()),
             count("exclude", given.workspace().exclude()),
-            count("archives", given.workspace().archives())),
+            count("archives", given.workspace().archives()),
+            flag("watch", given.workspace().watch())),
         section(
             "todo",
             given.todo(),

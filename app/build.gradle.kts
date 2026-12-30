@@ -8,6 +8,14 @@ plugins {
     application
 }
 
+// jdk.unsupported has the only way to watch a whole folder on Windows (JavaFolderWatch). With
+// --release the compiler warns of it whatever the source says, and a warning is an error. The
+// toolchain is of the same version, so nothing else changes; rule A10 keeps the module to one class.
+tasks.named<JavaCompile>("compileJava") {
+    options.release = null as Int?
+    options.compilerArgs.add("-XDignore.symbol.file")
+}
+
 // JavaFX publishes one jar per platform, told apart by the Maven classifier.
 val javafxPlatforms = listOf("mac-aarch64", "mac", "linux", "linux-aarch64", "win")
 val javafxModules = listOf(libs.javafx.base, libs.javafx.graphics, libs.javafx.controls)

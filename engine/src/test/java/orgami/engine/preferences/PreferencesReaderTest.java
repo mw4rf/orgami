@@ -77,6 +77,7 @@ class PreferencesReaderTest {
     assertEquals(defaults.workspace().exclude(), shown.workspace().exclude());
     assertEquals(defaults.workspace().archives(), shown.workspace().archives());
     assertEquals(defaults.workspace().maxFileSizeKb(), shown.workspace().maxFileSizeKb());
+    assertEquals(defaults.workspace().watch(), shown.workspace().watch());
     assertEquals(defaults.todo().sequences(), shown.todo().sequences());
     assertEquals(defaults.tags().column(), shown.tags().column());
     assertEquals(defaults.priorities(), shown.priorities());
@@ -106,6 +107,7 @@ class PreferencesReaderTest {
                 List.of("old/**"),
                 List.of("*.old"),
                 1,
+                false,
                 List.of(
                     new WorkspacePreferences.Area(
                         "Garden", List.of("garden/**", "plants.txt"), false))),

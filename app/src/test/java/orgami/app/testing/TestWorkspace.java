@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import orgami.app.platform.WakeUps;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -66,6 +67,8 @@ public final class TestWorkspace implements AutoCloseable {
 
   /** Whether a shortcut can work in every application, as on macOS. */
   public boolean globalShortcut = true;
+
+  public WakeUps wakeUps = WakeUps.NONE;
 
   /** Used by the sessions opened next, as what follows. */
   public ChangeDetector.Timing timing = ON_REQUEST;
@@ -250,7 +253,8 @@ public final class TestWorkspace implements AutoCloseable {
                 new Environment.Writing(clock, policy),
                 git,
                 lastSeen,
-                globalShortcut));
+                globalShortcut,
+                wakeUps));
     sessions.add(session);
     OPEN.add(session);
     return session;

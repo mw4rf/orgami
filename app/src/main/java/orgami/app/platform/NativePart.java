@@ -7,7 +7,9 @@ public enum NativePart {
   TRAY("tray"),
   CAPTURE_SHORTCUT("capture-shortcut"),
   SYSTEM_CALENDAR("system-calendar"),
-  NOTIFICATIONS("notifications");
+  NOTIFICATIONS("notifications"),
+  /** The notifications of changes in files. */
+  FILE_EVENTS("file-events");
 
   private final String word;
 

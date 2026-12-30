@@ -6,6 +6,7 @@ include = ["**/*.org"]
 exclude = ["**/.*"]
 archives = ["**/*.org_archive"]     # loaded read-only (DEC-029)
 max_file_size_kb = 4096             # larger files are read-only
+watch = true                        # let the system tell of changes (DEC-024)
 
 [[workspace.area]]                  # optional grouping in the sidebar
 name = "Agenda"

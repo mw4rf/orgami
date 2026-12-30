@@ -155,7 +155,8 @@ enum Panes {
             Field.lines("workspace.include", defaults.include()).withHint(),
             Field.lines("workspace.exclude", defaults.exclude()),
             Field.lines("workspace.archives", defaults.archives()),
-            Field.whole("workspace.max_file_size_kb", defaults.maxFileSizeKb()).withHint()),
+            Field.whole("workspace.max_file_size_kb", defaults.maxFileSizeKb()).withHint(),
+            Field.flag("workspace.watch", defaults.watch()).withHint()),
         new ItemList(
             context,
             new ItemList.Kind(

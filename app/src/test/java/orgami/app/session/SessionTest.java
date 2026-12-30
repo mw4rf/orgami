@@ -94,6 +94,64 @@ class SessionTest {
     HeadlessFx.waitUntil("end", () -> own.stream().noneMatch(Thread::isAlive));
   }
 
+  // --- Notifications of the system --------------------------------------------
+
+  /** Notes what the session asks for: "again" or "first", and "stopped" for each folder. */
+  private List<String> recordedWakeUps() {
+    List<String> asked = Collections.synchronizedList(new ArrayList<>());
+    files.wakeUps =
+        again ->
+            (_, wakeUp) -> {
+              asked.add(again ? "again" : "first");
+              wakeUp.run();
+              return Optional.of(() -> asked.add("stopped"));
+            };
+    return asked;
+  }
+
+  private String withWatch(boolean watch, String more) {
+    return "[workspace]\nroots = ["
+        + TestWorkspace.quoted(files.root())
+        + "]\nwatch = "
+        + watch
+        + "\n"
+        + more;
+  }
+
+  @Test
+  void aDryRunIsToldOfChangesToo() {
+    List<String> asked = recordedWakeUps();
+    files.preferences(withWatch(true, "[safety]\ndry_run = true\n"));
+
+    start();
+    assertEquals(List.of("first"), asked);
+
+    files.close();
+    assertEquals(List.of("first", "stopped"), asked);
+  }
+
+  @Test
+  void whoeverTurnsTheNotificationsOnAgainAsksForWhatWasGivenUp() {
+    List<String> asked = recordedWakeUps();
+    files.preferences(withWatch(true, ""));
+    Session session = files.session(Optional.empty());
+    session.start();
+    TestWorkspace.await(session, state -> state.phase() instanceof Ready);
+
+    files.preferences(withWatch(false, ""));
+    session.refresh();
+    HeadlessFx.waitUntil("off", () -> asked.equals(List.of("first", "stopped")));
+    files.preferences(withWatch(true, ""));
+    session.refresh();
+    HeadlessFx.waitUntil("on", () -> asked.equals(List.of("first", "stopped", "again")));
+    // Another change of the preferences asks for nothing.
+    files.preferences(withWatch(true, "[log]\ndone = \"time\"\n"));
+    session.refresh();
+
+    HeadlessFx.waitUntil(
+        "open again", () -> asked.equals(List.of("first", "stopped", "again", "stopped", "first")));
+  }
+
   private static Set<Thread> sessionThreads() {
     return Thread.getAllStackTraces().keySet().stream()
         .filter(thread -> thread.getName().equals("orgami-session"))
