@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
+import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -24,10 +25,13 @@ import orgami.store.ApplicationFile;
 final class PreferencesFile {
   private static final PreferencePath ROOTS = PreferencePath.of("workspace", "roots");
 
+  private static final PreferencePath SHORTCUT = PreferencePath.of("ui", "global_capture_shortcut");
+
   private static final PreferencePath STYLESHEET = PreferencePath.of("ui", "user_stylesheet");
 
   private final ApplicationFile file;
   private final Function<String, Optional<Path>> stylesheet;
+  private final boolean globalShortcut;
   private final PreferencesReader reader = new PreferencesReader();
 
   /** The content that was last read or written here, by which a change of others is known. */
@@ -35,10 +39,13 @@ final class PreferencesFile {
 
   /**
    * @param stylesheet gives the place of the stylesheet that the preferences name
+   * @param globalShortcut whether a shortcut can work in every application here
    */
-  PreferencesFile(Path dataDirectory, Function<String, Optional<Path>> stylesheet) {
+  PreferencesFile(
+      Path dataDirectory, Function<String, Optional<Path>> stylesheet, boolean globalShortcut) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
     this.stylesheet = stylesheet;
+    this.globalShortcut = globalShortcut;
   }
 
   /**
@@ -52,12 +59,12 @@ final class PreferencesFile {
   /** What was last read or written here; empty if there is no file. */
   PreferencesDocument document() {
     PreferencesDocument document = PreferencesDocument.of(known.orElse(new byte[0]));
+    InterfacePreferences ui = document.result().preferences().ui();
+    if (!globalShortcut && ui.globalCaptureShortcut().isPresent()) {
+      document = document.withNote(SHORTCUT, Phrase.of(Kind.NOT_ON_THIS_SYSTEM));
+    }
     boolean missing =
-        document
-            .result()
-            .preferences()
-            .ui()
-            .userStylesheet()
+        ui.userStylesheet()
             .filter(written -> stylesheet.apply(written).filter(Files::isReadable).isEmpty())
             .isPresent();
     return missing ? document.withWarning(STYLESHEET, Phrase.of(Kind.NO_STYLESHEET)) : document;

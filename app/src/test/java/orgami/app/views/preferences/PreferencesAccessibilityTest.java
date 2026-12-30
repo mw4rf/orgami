@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.AccessibilityAudit;
@@ -57,7 +58,8 @@ class PreferencesAccessibilityTest {
                   messages,
                   new Commands(messages, Map.of()),
                   (_, _, _, _) -> {},
-                  new ReadOnlyStringWrapper("The state")));
+                  new ReadOnlyStringWrapper("The state"),
+                  () -> Place.TRAY));
       HeadlessFx.run(window::show);
       HeadlessFx.show(window.stage(), 860, 900);
       Scene scene = HeadlessFx.call(window.stage()::getScene);

@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.command.Shortcuts;
 import orgami.app.platform.SystemPresence.Line;
+import orgami.app.platform.SystemPresence.Place;
 
 /** What the presence says without the system: nothing native is called here. */
 class SystemPresenceTest {
@@ -32,21 +33,33 @@ class SystemPresenceTest {
 
   @ParameterizedTest
   @CsvSource({
-    "Mac OS X, aarch64, , true",
-    "Mac OS X, aarch64, HEADLESS, false",
-    "Mac OS X, aarch64, headless, false",
-    "Mac OS X, x86_64, , false",
-    "Linux, aarch64, , false",
-    "Windows 11, amd64, , false",
-    ", , , false",
+    "Mac OS X, aarch64, , , MENU_BAR",
+    "Mac OS X, aarch64, , true, MENU_BAR",
+    "Mac OS X, aarch64, HEADLESS, , NONE",
+    "Mac OS X, aarch64, headless, , NONE",
+    // No tray beside JavaFX there (DEC-033).
+    "Mac OS X, x86_64, , , NONE",
+    "Linux, aarch64, , , TRAY",
+    "Linux, amd64, , false, TRAY",
+    "Linux, amd64, , true, NONE",
+    "Linux, amd64, Headless, , NONE",
+    "Windows 11, amd64, , , TRAY",
+    "Windows 11, amd64, , TRUE, NONE",
+    ", , , , NONE",
   })
-  void onlyAMacWithAScreenHasOne(String name, String architecture, String glass, boolean has) {
+  void eachSystemHasItsPlace(
+      String name, String architecture, String glass, String awt, Place place) {
     Map<String, String> properties = new HashMap<>();
     properties.put("os.name", name);
     properties.put("os.arch", architecture);
     properties.put("glass.platform", glass);
 
-    assertEquals(has, SystemPresence.isSupported(properties::get));
+    properties.put("java.awt.headless", awt);
+
+    assertEquals(place, SystemPresence.placeOf(properties::get));
+    // The calls of macOS, which the calendar makes too.
+    assertEquals(place == Place.MENU_BAR, SystemPresence.isSupported(properties::get));
+    assertEquals(place == Place.MENU_BAR, place.hasShortcut());
   }
 
   @Test

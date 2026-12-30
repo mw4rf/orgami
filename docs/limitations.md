@@ -57,10 +57,20 @@ Three more:
   both write valid Org text, but not the same text.
 
 - **The item in the menu bar and the shortcut to capture from any application** are new and have not been
-  tried on many systems. orgami does not know whether another application uses the same shortcut, and
-  looks for its key once: after a change of keyboard layout, start orgami again.
+  tried on many systems. What there is depends on the system:
 
-  Both call macOS directly, and a fault there can end orgami at once. orgami notes in its own folder
+  | System | The item | The shortcut |
+  |---|---|---|
+  | macOS on Apple Silicon | in the menu bar | yes |
+  | macOS on Intel | none | none |
+  | Windows | in the notification area; not tried yet | none |
+  | Linux with a tray | in the tray; not tried yet | none |
+  | Linux without one, such as GNOME without an extension | none | none |
+
+  orgami does not know whether another application uses the same shortcut, and looks for its key once:
+  after a change of keyboard layout, start orgami again.
+
+  Both call the system directly, and a fault there can end orgami at once. orgami notes in its own folder
   that it is about to try one of them, and takes the note back when it worked. If the note is still there
   at the next start, that one stays off, and a message says so with a button **Try Again**. Your
   preference is not changed, and a new version of orgami tries again by itself. After a forced stop in

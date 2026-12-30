@@ -39,7 +39,8 @@ properties, views and templates from its own preferences. In English and French.
 - **Calendar export.** One command writes an iCalendar file for other calendar applications.
 - **Reminders.** Shown in the window while orgami runs, with a list of those you missed.
 - **Menu bar.** An item with the agenda of today and a new entry, and a shortcut of your choice that
-  opens the capture sheet from any application. Both can be turned off.
+  opens the capture sheet from any application. Both can be turned off. The item is made for the tray
+  of Windows and Linux too, where it has not been tried yet; the shortcut is for macOS only.
 - **Preferences.** A window for the settings and one readable file, `preferences.toml`, that keeps
   your comments; light and dark themes; keyboard shortcuts of your own.
 - **Command line.** Run from the source folder: `./og corpus` reports on a folder without changing

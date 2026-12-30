@@ -232,6 +232,9 @@ public final class Workbench {
 
   private boolean quitting;
 
+  /** Null on a system that has no place for it. */
+  private PresenceActions presence;
+
   /** What could not be made, for the check of the start. */
   private int failures;
 
@@ -1007,9 +1010,14 @@ public final class Workbench {
     reports.setFileSaver(saver);
   }
 
-  /** Puts the application in the menu bar and in the keys of the system, as the preferences say. */
+  /**
+   * Puts the application in the menu bar or the tray, and in the keys of the system, as the
+   * preferences say.
+   */
   public void setPresence(SystemPresence presence, NativeTrials trials) {
-    new PresenceActions(window, session, background, messages, presence, trials, this::goToLine);
+    this.presence =
+        new PresenceActions(
+            window, session, background, messages, presence, trials, this::goToLine);
   }
 
   /** Sets what opens the links that lead to the web or to a mail address. */
@@ -1303,11 +1311,15 @@ public final class Workbench {
     }
   }
 
+  private SystemPresence.Place place() {
+    return presence == null ? SystemPresence.Place.NONE : presence.place();
+  }
+
   private void showPreferences() {
     if (preferences == null) {
       preferences =
           new PreferencesWindow(
-              session, messages, window.commands(), chooser, systemEvents.words());
+              session, messages, window.commands(), chooser, systemEvents.words(), this::place);
       // The application ends with its main window.
       window
           .stage()

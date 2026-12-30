@@ -129,7 +129,7 @@ final class Form implements Section {
   }
 
   private String label(Field field) {
-    return messages.text(field.messageKey());
+    return messages.text(field.nameKey());
   }
 
   private FieldEditor editor(Field field) {
@@ -169,9 +169,10 @@ final class Form implements Section {
         grid.add(name, 0, line);
       }
       VBox value = new VBox(row.editor.node());
+      row.editor.node().setDisable(!field.available());
       value.getStyleClass().add("preference-value");
-      if (field.hint()) {
-        Label hint = new Label(messages.text(field.messageKey() + ".hint"));
+      if (field.hint().isPresent()) {
+        Label hint = new Label(messages.text(field.messageKey() + "." + field.hint().get()));
         hint.getStyleClass().add("preference-hint");
         hint.setWrapText(true);
         value.getChildren().add(hint);

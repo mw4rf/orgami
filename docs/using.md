@@ -164,19 +164,28 @@ touched.
 
 What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
 
-## In the menu bar
+## In the menu bar or the tray
 
-While orgami runs, its item in the menu bar (macOS) shows the agenda of today: what is not done yet, 15
-entries at most. Choosing an entry brings the window to the front and goes to the entry. **New Entry…**
-opens the capture sheet, **Show orgami** the window. The item goes when you close the window or quit. To
-do without it, turn off **Show orgami in the menu bar** in **Preferences… > Interface**.
+While orgami runs, its item shows the agenda of today: what is not done yet, 15 entries at most. It is
+in the menu bar of macOS, and in the tray (the notification area) of Windows and Linux. Choosing an
+entry brings the window to the front and goes to the entry. **New Entry…** opens the capture sheet,
+**Show orgami** the window. The item goes when you close the window or quit. To do without it, turn off
+**Show orgami in the menu bar** in **Preferences… > Interface**; on Windows and Linux it is called
+**Show orgami in the tray of the system**.
 
-There you can also give a shortcut that opens the capture sheet from any application, such as
+On Windows a click with the right button on the icon opens its menu, and Windows may put the icon among
+those that are hidden, behind the arrow beside the clock. On Linux the desktop decides; one without a
+tray, such as GNOME without an extension, has no icon.
+
+On macOS you can also give a shortcut there that opens the capture sheet from any application, such as
 `Ctrl-Alt-Cmd-N`. There is none at first. orgami cannot detect that another application uses the same
 keys: if nothing happens, or both answer, choose others. The key is the one that has the letter on the
 current keyboard layout; after a change of layout, start orgami again.
 
-If macOS refuses one of the two, orgami says so once and works without it.
+On Windows and Linux there is no such shortcut: the field cannot be filled in, and a value that
+`preferences.toml` already has is kept and not used. **New Entry…** in the menu of the icon does the same.
+
+If the system refuses one of the two, orgami says so once and works without it.
 
 ## Notices
 

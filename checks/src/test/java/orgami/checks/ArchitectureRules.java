@@ -52,6 +52,8 @@ final class ArchitectureRules {
                   "orgami.orgcore",
                   "orgami.store",
                   "orgami.engine",
+                  // The tray of the system, DEC-041; rule A9 says where.
+                  "java.desktop",
                   "javafx.*",
                   "jfx.*")),
           Set.of("javafx.fxml"));
@@ -293,6 +295,16 @@ final class ArchitectureRules {
           List.of("java.lang.foreign.*", "java.lang.System#load", "java.lang.System#loadLibrary"),
           List.of());
 
+  /** A9: only the {@code platform} package of {@code app} uses the other toolkit. */
+  static final ClassRule A9_AWT =
+      new ClassRule(
+          "A9",
+          "AWT and Swing only in orgami.app.platform, DEC-041",
+          ALL,
+          Set.of("orgami.app/orgami.app.platform.*"),
+          List.of("java.awt.*", "javax.swing.*"),
+          List.of());
+
   static final List<ClassRule> CLASS_RULES =
       List.of(
           A2_JAVAFX,
@@ -301,7 +313,8 @@ final class ArchitectureRules {
           A5_PURITY,
           A6_OPERATING_SYSTEM,
           A7_TOMLJ,
-          A8_NATIVE_CODE);
+          A8_NATIVE_CODE,
+          A9_AWT);
 
   private ArchitectureRules() {}
 

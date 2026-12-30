@@ -308,8 +308,8 @@ the window of orgami, while it runs. Without a rule there are none.
 | `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
 | `ui.user_stylesheet` | file, `""` | A style sheet of yours, read after that of orgami. A path without `/` or `~/` in front starts at the folder of `preferences.toml` |
-| `ui.menu_bar_item` | true or false, `true` | Show orgami in the menu bar while it runs, with the agenda of today: see [Using orgami](using.md#in-the-menu-bar) |
-| `ui.global_capture_shortcut` | shortcut, `""` | A shortcut that opens the capture sheet from any application, such as `"Ctrl-Alt-Cmd-N"`: `Cmd` or `Ctrl` with a key, or a function key |
+| `ui.menu_bar_item` | true or false, `true` | Show orgami in the menu bar, or in the tray of Windows and Linux, while it runs, with the agenda of today: see [Using orgami](using.md#in-the-menu-bar-or-the-tray) |
+| `ui.global_capture_shortcut` | shortcut, `""` | A shortcut that opens the capture sheet from any application, such as `"Ctrl-Alt-Cmd-N"`: `Cmd` or `Ctrl` with a key, or a function key. On macOS only: elsewhere it is kept and not used |
 | `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |

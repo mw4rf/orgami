@@ -1,9 +1,11 @@
 package orgami.app.views.preferences;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javafx.beans.value.ObservableValue;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.FolderChooser;
+import orgami.app.platform.SystemPresence.Place;
 
 /**
  * What every part of the window needs.
@@ -11,6 +13,7 @@ import orgami.app.platform.FolderChooser;
  * @param notice shows a sentence at the top of the window, for what has no field to stand at
  * @param reload builds the pane again from the file
  * @param systemCalendar what is to say of the calendar of the system; empty for nothing
+ * @param place where the item in the menu bar is on this system
  */
 record Context(
     PreferenceStore store,
@@ -18,4 +21,5 @@ record Context(
     FolderChooser chooser,
     Consumer<String> notice,
     Runnable reload,
-    ObservableValue<String> systemCalendar) {}
+    ObservableValue<String> systemCalendar,
+    Supplier<Place> place) {}

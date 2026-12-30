@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javafx.application.Platform;
 import orgami.app.platform.GlobalShortcut;
@@ -26,17 +27,31 @@ public final class FakePresence implements SystemPresence {
   /** The calls that fail, as if a function of the system was missing. */
   public final Set<Call> failing = new HashSet<>();
 
+  /** Where the item is. */
+  public Place place = Place.MENU_BAR;
+
+  /** Whether the system has a place for the item, which it says when it is asked. */
+  public volatile boolean hasPlace = true;
+
+  /** Whether the menu is refused after the call, as the tray does. */
+  public boolean refusing;
+
   /** Told of each call before it is made: what is on disk then is what a death there leaves. */
   public volatile Consumer<Call> before = _ -> {};
 
   private final List<Call> calls = new ArrayList<>();
   private Optional<List<Line>> menu = Optional.empty();
+  private String tooltip = "";
   private Optional<GlobalShortcut> shortcut = Optional.empty();
   private Runnable pressed = () -> {};
 
   /** The lines in the menu bar; nothing without the item. On the JavaFX thread, as what follows. */
   public Optional<List<Line>> menu() {
     return menu;
+  }
+
+  public String tooltip() {
+    return tooltip;
   }
 
   public List<String> texts() {
@@ -86,16 +101,27 @@ public final class FakePresence implements SystemPresence {
   }
 
   @Override
-  public void prepare() {
-    called(Call.PREPARE);
+  public Place place() {
+    return place;
   }
 
   @Override
-  public void showMenu(List<Line> lines) {
+  public boolean prepare() {
+    called(Call.PREPARE);
+    return hasPlace;
+  }
+
+  @Override
+  public CompletableFuture<Void> showMenu(Menu shown) {
     // The item may be there, and be half made.
     menu = Optional.of(List.of());
     called(Call.SHOW_MENU);
-    menu = Optional.of(List.copyOf(lines));
+    if (refusing) {
+      return CompletableFuture.failedFuture(new NoClassDefFoundError("made by the test"));
+    }
+    menu = Optional.of(shown.lines());
+    tooltip = shown.tooltip();
+    return CompletableFuture.completedFuture(null);
   }
 
   @Override

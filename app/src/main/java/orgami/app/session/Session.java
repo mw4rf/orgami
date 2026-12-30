@@ -239,7 +239,8 @@ public final class Session implements AutoCloseable {
   public Session(Environment environment) {
     this.environment = environment;
     this.preferencesFile =
-        new PreferencesFile(environment.dataDirectory(), environment::stylesheet);
+        new PreferencesFile(
+            environment.dataDirectory(), environment::stylesheet, environment.globalShortcut());
     this.synchronisation =
         new Synchronisation(
             environment.git(),

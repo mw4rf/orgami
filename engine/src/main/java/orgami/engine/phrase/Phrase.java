@@ -121,6 +121,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     // What is wrong with several values, or with what they name.
     UNKNOWN_KEY("unknown key, ignored"),
     NOT_USED("not used in this version"),
+    NOT_ON_THIS_SYSTEM("not available on this system"),
     NOT_USED_TAKEN_AS("not used in this version, taken as {0}"),
     NO_GLOB("not a glob pattern: {0}"),
     NO_SEQUENCE_HAS_KEYWORD("no sequence has this keyword"),

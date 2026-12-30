@@ -1,6 +1,6 @@
 package orgami.app.platform;
 
-import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * The presence on macOS, by the Foreign Function and Memory API (DEC-033). What it needs of the
@@ -17,8 +17,14 @@ final class MacPresence implements SystemPresence {
   private MacHotKey hotKey;
 
   @Override
-  public void prepare() {
+  public Place place() {
+    return Place.MENU_BAR;
+  }
+
+  @Override
+  public boolean prepare() {
     MacRuntime.load();
+    return true;
   }
 
   private MacCallbacks callbacks() {
@@ -29,12 +35,13 @@ final class MacPresence implements SystemPresence {
   }
 
   @Override
-  public void showMenu(List<Line> lines) {
+  public CompletableFuture<Void> showMenu(Menu shown) {
     MacRuntime.requireMainThread();
     if (menu == null) {
       menu = new MacMenu(callbacks());
     }
-    menu.show(lines);
+    menu.show(shown.lines());
+    return CompletableFuture.completedFuture(null);
   }
 
   @Override

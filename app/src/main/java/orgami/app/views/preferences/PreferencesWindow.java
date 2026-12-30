@@ -2,6 +2,7 @@ package orgami.app.views.preferences;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
@@ -19,6 +20,7 @@ import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
 import orgami.app.platform.FolderChooser;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -62,17 +64,20 @@ public final class PreferencesWindow {
    *
    * @param commands those of the main window, from which the key that closes a window is taken
    * @param systemCalendar what is to say of the calendar of the system; empty for nothing
+   * @param place where the item in the menu bar is on this system, asked when it is shown
    */
   public PreferencesWindow(
       Session session,
       Messages messages,
       Commands commands,
       FolderChooser chooser,
-      ObservableValue<String> systemCalendar) {
+      ObservableValue<String> systemCalendar,
+      Supplier<Place> place) {
     this.session = session;
     this.messages = messages;
     this.store = new PreferenceStore(session, this::refresh);
-    this.context = new Context(store, messages, chooser, this::say, this::showPane, systemCalendar);
+    this.context =
+        new Context(store, messages, chooser, this::say, this::showPane, systemCalendar, place);
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
     navigation.getStyleClass().add("preference-navigation");

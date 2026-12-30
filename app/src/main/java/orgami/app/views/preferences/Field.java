@@ -15,10 +15,19 @@ import orgami.engine.preferences.PreferenceWord;
  *     preferences.field.} and this name.
  * @param fallback the value without the key, as the file would write it; an empty text, list or map
  *     where there is none
- * @param hint whether there is a sentence on it, at the key of its text with {@code .hint}
+ * @param name the end of the key of its text, if it has another one on this system
+ * @param hint the end of the key of a sentence on it, which begins as that of its text
  * @param required whether the key must be there
+ * @param available whether this system can do what it says; if not, it can only be taken out
  */
-record Field(String id, Kind kind, Object fallback, boolean hint, boolean required) {
+record Field(
+    String id,
+    Optional<String> name,
+    Kind kind,
+    Object fallback,
+    Optional<String> hint,
+    boolean required,
+    boolean available) {
   /** How a value is edited. */
   sealed interface Kind {}
 
@@ -75,7 +84,7 @@ record Field(String id, Kind kind, Object fallback, boolean hint, boolean requir
   record Exclusive(String key, String value) {}
 
   static Field of(String id, Kind kind, Object fallback) {
-    return new Field(id, kind, fallback, false, false);
+    return new Field(id, Optional.empty(), kind, fallback, Optional.empty(), false, true);
   }
 
   static Field flag(String id, boolean fallback) {
@@ -111,11 +120,24 @@ record Field(String id, Kind kind, Object fallback, boolean hint, boolean requir
   }
 
   Field withHint() {
-    return new Field(id, kind, fallback, true, required);
+    return withHint("hint");
+  }
+
+  /** Has one of several sentences. */
+  Field withHint(String end) {
+    return new Field(id, name, kind, fallback, Optional.of(end), required, available);
+  }
+
+  Field withName(String other) {
+    return new Field(id, Optional.of(other), kind, fallback, hint, required, available);
+  }
+
+  Field asUnavailable() {
+    return new Field(id, name, kind, fallback, hint, required, false);
   }
 
   Field asRequired() {
-    return new Field(id, kind, fallback, hint, true);
+    return new Field(id, name, kind, fallback, hint, true, available);
   }
 
   /** Offers other values than those of a choice. */
@@ -123,11 +145,13 @@ record Field(String id, Kind kind, Object fallback, boolean hint, boolean requir
     Choice choice = (Choice) kind;
     return new Field(
         id,
+        name,
         new Choice(
             choice.set(), choice.values(), Optional.of(new Other(text, value)), choice.exclusive()),
         fallback,
         hint,
-        required);
+        required,
+        available);
   }
 
   /** Says that a key of the same table goes when the choice is not this value. */
@@ -135,11 +159,13 @@ record Field(String id, Kind kind, Object fallback, boolean hint, boolean requir
     Choice choice = (Choice) kind;
     return new Field(
         id,
+        name,
         new Choice(
             choice.set(), choice.values(), choice.other(), Optional.of(new Exclusive(key, value))),
         fallback,
         hint,
-        required);
+        required,
+        available);
   }
 
   /** Returns the name of the key alone. */
@@ -149,6 +175,11 @@ record Field(String id, Kind kind, Object fallback, boolean hint, boolean requir
 
   String messageKey() {
     return "preferences.field." + id;
+  }
+
+  /** Returns the key of its text. */
+  String nameKey() {
+    return messageKey() + name.map(end -> "." + end).orElse("");
   }
 
   /** Whether a value stands for a missing key. */

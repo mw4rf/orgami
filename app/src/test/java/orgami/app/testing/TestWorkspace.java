@@ -52,6 +52,9 @@ public final class TestWorkspace implements AutoCloseable {
   /** Asked by the sessions; may be changed at any time. */
   public volatile LocalDate today = SampleAgenda.TODAY;
 
+  /** Whether a shortcut can work in every application, as on macOS. */
+  public boolean globalShortcut = true;
+
   /** Used by the sessions opened next, as what follows. */
   public ChangeDetector.Timing timing = ON_REQUEST;
 
@@ -201,7 +204,8 @@ public final class TestWorkspace implements AutoCloseable {
                 timing,
                 new Environment.Writing(clock, policy),
                 git,
-                reminding));
+                reminding,
+                globalShortcut));
     sessions.add(session);
     return session;
   }

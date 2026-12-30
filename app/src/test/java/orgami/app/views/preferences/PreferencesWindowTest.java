@@ -28,6 +28,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -38,12 +39,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.Shortcuts;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.NoWorkspace;
@@ -65,6 +68,7 @@ class PreferencesWindowTest {
 
   @TempDir private Path directory;
 
+  private Place place = Place.MENU_BAR;
   private final ReadOnlyStringWrapper systemCalendar = new ReadOnlyStringWrapper("");
   private TestWorkspace files;
   private Session session;
@@ -95,7 +99,8 @@ class PreferencesWindowTest {
                 messages,
                 new Commands(messages, Map.of()),
                 (_, _, _, chosen) -> chosen.accept(folderToChoose),
-                systemCalendar));
+                systemCalendar,
+                () -> place));
     HeadlessFx.run(window::show);
     HeadlessFx.show(window.stage(), 860, 700);
     scene = HeadlessFx.call(window.stage()::getScene);
@@ -157,9 +162,65 @@ class PreferencesWindowTest {
     assertTrue(isSaid("Refused"));
   }
 
+  /** Each system has its own text for the item, and the shortcut only where it can work. */
+  @ParameterizedTest
+  @CsvSource({
+    "MENU_BAR, '', hint, hint, false",
+    "TRAY, .tray, hint-tray, hint-none, true",
+    "NONE, '', hint-none, hint-none, true"
+  })
+  void saysWhatThisSystemHasForTheItemAndTheShortcut(
+      Place where, String name, String hint, String shortcutHint, boolean disabled) {
+    place = where;
+    files.globalShortcut = !disabled;
+    files.preferences("[ui]\nglobal_capture_shortcut = \"F6\"\n");
+    show();
+    pane(Panes.INTERFACE);
+    Messages messages = Messages.load(Language.ENGLISH);
+    String item = "preferences.field.ui.menu_bar_item";
+    String shortcut = "preferences.field.ui.global_capture_shortcut";
+    assertTrue(isSaid(".preference-hint", messages.text(item + "." + hint)));
+    assertTrue(isSaid(".preference-hint", messages.text(shortcut + "." + shortcutHint)));
+    CheckBox box =
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".check-box").stream()
+                .map(CheckBox.class::cast)
+                .filter(check -> check.getText().equals(messages.text(item + name)))
+                .findFirst()
+                .orElseThrow());
+    assertFalse(HeadlessFx.call(box::isDisabled));
+    TextField field =
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".text-field").stream()
+                .map(TextField.class::cast)
+                .filter(text -> messages.text(shortcut).equals(text.getAccessibleText()))
+                .findFirst()
+                .orElseThrow());
+    assertEquals(disabled, HeadlessFx.call(field::isDisabled));
+    assertEquals("F6", HeadlessFx.call(field::getText));
+
+    // What cannot serve can still be taken out.
+    click(
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".button").stream()
+                .map(Button.class::cast)
+                .filter(button ->
+                    messages
+                        .text("preferences.reset.field", messages.text(shortcut))
+                        .equals(button.getAccessibleText()))
+                .findFirst()
+                .orElseThrow()));
+    settle();
+    assertEquals(Optional.empty(), written().ui().globalCaptureShortcut());
+  }
+
   private boolean isSaid(String text) {
+    return isSaid(".preference-text", text);
+  }
+
+  private boolean isSaid(String style, String text) {
     return HeadlessFx.call(() ->
-        scene.getRoot().lookupAll(".preference-text").stream()
+        scene.getRoot().lookupAll(style).stream()
             .anyMatch(node -> node.isVisible() && text.equals(((Label) node).getText())));
   }
 

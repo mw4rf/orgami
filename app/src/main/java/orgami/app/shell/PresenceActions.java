@@ -19,6 +19,8 @@ import orgami.app.platform.NativePart;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.SystemPresence.Line;
+import orgami.app.platform.SystemPresence.Menu;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
@@ -32,11 +34,11 @@ import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * The item in the menu bar, with the agenda of today, and the shortcut that captures from every
- * application (DEC-033). Both follow the preferences and the files as long as the window is shown,
- * and go with it. What the system refuses is said once and left alone until the preference changes:
- * the window works without it. What ended the application the last time is not called ({@link
- * NativeTrials}). Used on the JavaFX Application Thread.
+ * The item in the menu bar or in the tray, with the agenda of today, and the shortcut that captures
+ * from every application (DEC-033, DEC-041). Both follow the preferences and the files as long as
+ * the window is shown, and go with it. What the system refuses is said once and left alone until
+ * the preference changes: the window works without it. What ended the application the last time is
+ * not called ({@link NativeTrials}). Used on the JavaFX Application Thread.
  */
 final class PresenceActions {
   private static final Log LOG = Log.of(PresenceActions.class);
@@ -74,10 +76,8 @@ final class PresenceActions {
   /** What the menu has, or will have in a moment; null while there is none. */
   private Source source;
 
-  private final Installation menu =
-      new Installation(NativePart.MENU_BAR_ITEM, "menu", this::beginMenu);
-  private final Installation captureKeys =
-      new Installation(NativePart.CAPTURE_SHORTCUT, "shortcut", this::setShortcut);
+  private final Installation menu;
+  private final Installation captureKeys;
 
   /** Runs until the menu is made again; null while it does not run. */
   private PauseTransition settling;
@@ -110,6 +110,14 @@ final class PresenceActions {
     this.presence = presence;
     this.trials = trials;
     this.goTo = goTo;
+    this.menu =
+        presence.place() == Place.TRAY
+            ? new Installation(NativePart.TRAY, "tray", this::beginMenu, presence::hideMenu)
+            : new Installation(
+                NativePart.MENU_BAR_ITEM, "menu", this::beginMenu, presence::hideMenu);
+    this.captureKeys =
+        new Installation(
+            NativePart.CAPTURE_SHORTCUT, "shortcut", this::setShortcut, presence::removeShortcut);
     this.menuSlot = background.slot();
     this.shortcutSlot = background.slot();
     session.stateProperty().addListener((_, _, _) -> follow());
@@ -125,6 +133,11 @@ final class PresenceActions {
         });
   }
 
+  /** Returns where the item is or would be, as far as it is known. */
+  Place place() {
+    return menu.step == Step.NOWHERE ? Place.NONE : presence.place();
+  }
+
   /** Nothing is done before the window is there: it does not wait for this. */
   private void follow() {
     SessionState state = session.stateProperty().get();
@@ -135,7 +148,8 @@ final class PresenceActions {
     // A dry run writes nothing, and without the record of a trial neither part is called.
     boolean recorded = !state.preferences().safety().dryRun();
     followMenu(recorded && preferences.menuBarItem(), state);
-    followShortcut(preferences.globalCaptureShortcut().filter(_ -> recorded));
+    boolean hasShortcut = recorded && presence.place().hasShortcut();
+    followShortcut(preferences.globalCaptureShortcut().filter(_ -> hasShortcut));
   }
 
   // --- The menu --------------------------------------------------------------
@@ -144,7 +158,7 @@ final class PresenceActions {
     if (!wanted) {
       source = null;
       menuSlot.cancel();
-      menu.remove(presence::hideMenu);
+      menu.remove();
       return;
     }
     if (menu.isMissing()) {
@@ -166,20 +180,57 @@ final class PresenceActions {
     follow();
   }
 
+  /**
+   * What is ready to be shown.
+   *
+   * @param hasPlace whether the system has a place for the item
+   * @param today nothing before the files are read
+   */
+  private record Prepared(boolean hasPlace, Optional<TodayMenu> today) {}
+
   private void showMenu(Source now, SessionState state) {
     menuSlot.submit(
         () -> {
-          trials.call(menu.part, presence::prepare);
-          return now.ready()
-              ? Optional.of(TodayMenu.of(state, messages))
-              : Optional.<TodayMenu>empty();
+          boolean hasPlace = trials.ask(menu.part, presence::prepare);
+          return new Prepared(
+              hasPlace,
+              hasPlace && now.ready()
+                  ? Optional.of(TodayMenu.of(state, messages))
+                  : Optional.empty());
         },
-        today -> {
-          if (menu.call(() -> presence.showMenu(lines(today)))) {
-            survive();
+        prepared -> {
+          if (prepared.hasPlace()) {
+            showMenu(prepared.today());
+          } else {
+            menu.step = Step.NOWHERE;
+            trials.end(menu.part);
           }
         },
         menu::fail);
+  }
+
+  private void showMenu(Optional<TodayMenu> today) {
+    Menu shown =
+        new Menu(
+            today
+                .map(day -> messages.text("presence.tooltip", day.title()))
+                .orElseGet(() -> messages.text("presence.tooltip.none")),
+            lines(today),
+            () -> showWindow(() -> {}));
+    int request = menu.request;
+    menu.call(() ->
+        presence
+            .showMenu(shown)
+            .whenComplete((_, failure) -> {
+              // It may have been taken away since, or have failed before.
+              if (request == menu.request && menu.isInstalled()) {
+                if (failure == null) {
+                  survive();
+                } else {
+                  menu.fail(failure);
+                }
+              }
+            }));
   }
 
   /**
@@ -258,7 +309,7 @@ final class PresenceActions {
     shortcut = wanted;
     keys = Optional.empty();
     shortcutSlot.cancel();
-    captureKeys.remove(presence::removeShortcut);
+    captureKeys.remove();
     if (wanted.isEmpty()) {
       return;
     }
@@ -300,6 +351,8 @@ final class PresenceActions {
     /** Waits for the record of its trial. */
     ASKED,
     INSTALLED,
+    /** The system has no place for it, which is no failure. */
+    NOWHERE,
     FAILED
   }
 
@@ -313,15 +366,19 @@ final class PresenceActions {
     /** Calls the system for the first time. */
     private final Runnable begin;
 
+    /** Has the system take it away. */
+    private final Runnable takingAway;
+
     private Step step = Step.OFF;
 
     /** Tells an answer that nobody waits for any more. */
     private int request;
 
-    Installation(NativePart part, String name, Runnable begin) {
+    Installation(NativePart part, String name, Runnable begin, Runnable takingAway) {
       this.part = part;
       this.name = name;
       this.begin = begin;
+      this.takingAway = takingAway;
     }
 
     /** Whether it is to be installed, now that it is wanted. */
@@ -393,25 +450,25 @@ final class PresenceActions {
 
     /** What is there of the part goes: half of it, or an old menu, would be wrong. */
     private void end() {
-      takeAway(part == NativePart.MENU_BAR_ITEM ? presence::hideMenu : presence::removeShortcut);
+      takeAway();
       step = Step.FAILED;
-      source = part == NativePart.MENU_BAR_ITEM ? null : source;
+      source = this == menu ? null : source;
       tellFailure();
     }
 
     /** Takes the part away because it is not wanted any more. */
-    void remove(Runnable calls) {
+    void remove() {
       request++;
       if (step == Step.INSTALLED) {
-        takeAway(calls);
+        takeAway();
       } else if (step == Step.ASKED) {
         trials.end(part);
       }
       step = Step.OFF;
     }
 
-    private void takeAway(Runnable calls) {
-      attempt(part, () -> trials.call(part, calls));
+    private void takeAway() {
+      attempt(part, () -> trials.call(part, takingAway));
       // A failure that Java sees has not ended the application.
       trials.end(part);
     }

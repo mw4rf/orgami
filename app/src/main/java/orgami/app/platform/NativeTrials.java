@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.StateDocument;
 import orgami.store.ApplicationFile;
@@ -85,9 +86,19 @@ public final class NativeTrials implements AutoCloseable {
 
   /** Runs native calls of a part. One that does not come back keeps the record. */
   public void call(NativePart part, Runnable calls) {
+    ask(
+        part,
+        () -> {
+          calls.run();
+          return null;
+        });
+  }
+
+  /** Does the same for calls that answer something. */
+  public <T> T ask(NativePart part, Supplier<T> calls) {
     inside.add(part);
     try {
-      calls.run();
+      return calls.get();
     } finally {
       inside.remove(part);
     }

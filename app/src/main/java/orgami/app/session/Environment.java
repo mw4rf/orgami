@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.app.platform.ReminderNotifier;
+import orgami.app.platform.SystemPresence;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
@@ -33,6 +34,7 @@ import orgami.store.WritePolicy;
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
  * @param reminding what reminders need
+ * @param globalShortcut whether a shortcut can work in every application on this system
  */
 public record Environment(
     Path dataDirectory,
@@ -43,7 +45,8 @@ public record Environment(
     ChangeDetector.Timing timing,
     Writing writing,
     GitSync git,
-    Reminding reminding) {
+    Reminding reminding,
+    boolean globalShortcut) {
   /**
    * What writes need.
    *
@@ -132,7 +135,8 @@ public record Environment(
         timing,
         writing,
         git,
-        new Reminding(reminding.notifier(), lastSeen));
+        new Reminding(reminding.notifier(), lastSeen),
+        globalShortcut);
   }
 
   /** Returns a path of the preferences, where a leading {@code ~} stands for the home directory. */
@@ -174,6 +178,7 @@ public record Environment(
         ChangeDetector.Timing.DEFAULT,
         Writing.DEFAULT,
         new GitSync(),
-        Reminding.DEFAULT);
+        Reminding.DEFAULT,
+        SystemPresence.placeOf(System::getProperty).hasShortcut());
   }
 }

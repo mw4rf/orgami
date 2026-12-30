@@ -34,6 +34,7 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemPresence.Line;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.FakePresence;
@@ -42,6 +43,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.PreferenceProblem;
 
 /** The item in the menu bar and the shortcut of the system, on a system that is not there. */
 @ExtendWith(HeadlessFx.class)
@@ -331,6 +333,66 @@ class PresenceActionsTest {
     change("menu_bar_item = false");
     waitUntil("none", () -> presence.shortcut().isEmpty());
     assertEquals(List.of(), banners());
+  }
+
+  // --- The tray --------------------------------------------------------------
+
+  @Test
+  void theTrayHasTheSameMenuAndATooltip() {
+    presence.place = Place.TRAY;
+    open("");
+    awaitMenu("Paint the fence");
+    awaitMenu("New Entry…");
+    String day = HeadlessFx.call(() -> presence.texts().getFirst());
+    assertEquals("orgami · " + day, HeadlessFx.call(presence::tooltip));
+    HeadlessFx.waitUntil(
+        "survived", () -> presence.count(Call.SHOW_MENU) > 1 && !isOnTrial("tray"));
+    assertFalse(Files.exists(record("menu-bar-item")));
+  }
+
+  @Test
+  void aSystemWithoutATrayIsNoFailure() {
+    presence.place = Place.TRAY;
+    presence.hasPlace = false;
+    open("");
+    waitUntil("asked", () -> presence.count(Call.PREPARE) == 1);
+    HeadlessFx.waitUntil("answered", () -> Files.exists(record("tray")) && !isOnTrial("tray"));
+    files.edit(file, "Paint", "Repair");
+    files.refresh(session, file);
+    HeadlessFx.awaitLayout(scene);
+
+    assertEquals(1, presence.count(Call.PREPARE));
+    assertEquals(0, presence.count(Call.SHOW_MENU));
+    assertEquals(List.of(), banners());
+  }
+
+  /** Plain Java has no such shortcut: the preferences say so, and nothing else does. */
+  @Test
+  void whereThereIsATrayTheShortcutIsNotAskedFor() {
+    presence.place = Place.TRAY;
+    files.globalShortcut = false;
+    open("global_capture_shortcut = \"Shift-N\"");
+    awaitMenu("Paint the fence");
+    HeadlessFx.awaitLayout(scene);
+
+    assertEquals(0, presence.count(Call.SET_SHORTCUT));
+    assertFalse(Files.exists(record("capture-shortcut")));
+    assertEquals(List.of(), banners());
+    var problems = session.stateProperty().get().preferenceProblems();
+    assertEquals(1, problems.size());
+    assertEquals(PreferenceProblem.Severity.NOTE, problems.getFirst().severity());
+    assertEquals("ui.global_capture_shortcut", problems.getFirst().path());
+  }
+
+  @Test
+  void aTrayThatRefusesTheIconIsSaidOnce() {
+    presence.place = Place.TRAY;
+    presence.refusing = true;
+    open("");
+    waitUntil("notice", () -> !window.banners().banners().isEmpty());
+    assertEquals(List.of("The icon in the tray could not be installed"), banners());
+    assertEquals(Optional.empty(), HeadlessFx.call(presence::menu));
+    assertEquals(1, presence.count(Call.SHOW_MENU));
   }
 
   @Test

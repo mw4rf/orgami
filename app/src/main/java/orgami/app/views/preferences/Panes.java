@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.CapturePreferences;
@@ -622,6 +623,9 @@ enum Panes {
 
   private static List<Section> userInterface(Context context) {
     InterfacePreferences defaults = NONE.ui();
+    Place place = context.place().get();
+    Field item = Field.flag("ui.menu_bar_item", defaults.menuBarItem());
+    Field shortcut = Field.text("ui.global_capture_shortcut", "");
     return List.of(
         Form.of(
             context,
@@ -637,8 +641,14 @@ enum Panes {
                 "ui.density", "density", InterfacePreferences.Density.values(), defaults.density()),
             Field.of("ui.font_scale", new Field.Decimal(), defaults.fontScale()),
             Field.text("ui.user_stylesheet", "").withHint(),
-            Field.flag("ui.menu_bar_item", defaults.menuBarItem()).withHint(),
-            Field.text("ui.global_capture_shortcut", "").withHint(),
+            switch (place) {
+              case MENU_BAR -> item.withHint();
+              case TRAY -> item.withName("tray").withHint("hint-tray");
+              case NONE -> item.withHint("hint-none");
+            },
+            place.hasShortcut()
+                ? shortcut.withHint()
+                : shortcut.withHint("hint-none").asUnavailable(),
             Field.choice(
                 "editor.keymap",
                 "keymap",

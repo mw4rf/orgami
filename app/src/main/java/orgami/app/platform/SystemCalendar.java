@@ -64,7 +64,7 @@ public interface SystemCalendar {
 
   /**
    * Returns the calendar of this system, {@link #NONE} without one; nothing is called of the system
-   * yet. Those that have a {@link SystemPresence} have one.
+   * yet.
    */
   static SystemCalendar current() {
     return SystemPresence.isSupported(System::getProperty)

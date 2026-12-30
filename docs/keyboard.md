@@ -154,7 +154,7 @@ In **Preferences… > Shortcuts**, or in `preferences.toml`:
 
 `ui.global_capture_shortcut` opens the capture sheet while another application is in front. It is
 written in the same way, needs `Cmd` or `Ctrl` unless its key is a function key, and applies at once.
-See [In the menu bar](using.md#in-the-menu-bar).
+It works on macOS only. See [In the menu bar or the tray](using.md#in-the-menu-bar-or-the-tray).
 
 ## In lists and outlines
 

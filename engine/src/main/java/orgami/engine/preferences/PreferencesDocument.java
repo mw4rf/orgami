@@ -49,12 +49,22 @@ public final class PreferencesDocument {
    * file can tell; without the value, the document as it is.
    */
   public PreferencesDocument withWarning(PreferencePath path, Phrase message) {
+    return with(PreferenceProblem.Severity.WARNING, path, message);
+  }
+
+  /** Does the same for something that is not wrong. */
+  public PreferencesDocument withNote(PreferencePath path, Phrase message) {
+    return with(PreferenceProblem.Severity.NOTE, path, message);
+  }
+
+  private PreferencesDocument with(
+      PreferenceProblem.Severity severity, PreferencePath path, Phrase message) {
     return PreferencesEditor.find(root, path.steps())
         .map(node -> {
           List<PreferenceProblem> problems = new ArrayList<>(result.problems());
           problems.add(
               new PreferenceProblem(
-                  PreferenceProblem.Severity.WARNING,
+                  severity,
                   node.position().line(),
                   node.position().column(),
                   path.toString(),

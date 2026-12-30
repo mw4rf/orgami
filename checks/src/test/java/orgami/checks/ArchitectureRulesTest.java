@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -57,7 +58,7 @@ class ArchitectureRulesTest {
     "ENGINE, orgami.app",
     "CLI, javafx.controls",
     "CLI, orgami.app",
-    "APP, java.desktop",
+    "APP, java.logging",
     "APP, javafx.fxml",
     "APP, orgami.cli",
     "APP, javafxlike",
@@ -380,6 +381,23 @@ class ArchitectureRulesTest {
     assertEquals(reported ? Set.of("A8") : Set.of(), rulesBroken(module, type));
   }
 
+  // A9
+
+  @ParameterizedTest
+  @CsvSource({
+    "APP, orgami.app.platform.Host, java.awt.SystemTray, false",
+    "APP, orgami.app.shell.Host, java.awt.SystemTray, true",
+    "APP, orgami.app.shell.Host, java.awt.image.BufferedImage, true",
+    "APP, orgami.app.shell.Host, javax.swing.JFrame, true",
+    "ENGINE, orgami.engine.Host, java.awt.Color, true",
+  })
+  void theOtherToolkitIsAllowedInPlatformPackageOnly(
+      ProductionModule module, String name, String owner, boolean reported) {
+    ClassReferences type = new ClassReferences(name, classCalling(owner, "toString").references());
+
+    assertEquals(reported ? Set.of("A9") : Set.of(), rulesBroken(module, type));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "org.tomlj.TomlParseResult, as",
@@ -488,20 +506,25 @@ class ArchitectureRulesTest {
   /** Every pattern on the JDK matches something in it, so that a misspelt line cannot sit idle. */
   @Test
   void everyPatternNamesSomethingThatExists() throws Exception {
-    Set<Reference> known = publicApiOfJavaBase();
+    Set<Reference> known = new HashSet<>();
+    for (String packages :
+        List.of("java.base/java", "java.desktop/java/awt", "java.desktop/javax")) {
+      known.addAll(publicApi(packages));
+    }
 
     List<String> idle =
         ArchitectureRules.CLASS_RULES.stream()
             .flatMap(rule -> Stream.concat(rule.forbidden().stream(), rule.allowed().stream()))
-            .filter(text -> text.startsWith("java.") || text.startsWith("*"))
+            .filter(text ->
+                text.startsWith("java.") || text.startsWith("javax.") || text.startsWith("*"))
             .filter(text -> known.stream().noneMatch(ReferencePattern.of(text)::matches))
             .toList();
 
     assertEquals(List.of(), idle);
   }
 
-  private static Set<Reference> publicApiOfJavaBase() throws IOException {
-    try (Stream<Path> tree = Files.walk(Path.of(URI.create("jrt:/java.base/java")))) {
+  private static Set<Reference> publicApi(String packages) throws IOException {
+    try (Stream<Path> tree = Files.walk(Path.of(URI.create("jrt:/" + packages)))) {
       return tree.filter(file -> file.toString().endsWith(".class"))
           .map(file -> ClassFile.of().parse(read(file)))
           .flatMap(type -> {

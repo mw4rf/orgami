@@ -267,13 +267,40 @@ val linkImage = tasks.register("linkImage") {
             .replace("app-version=$acceptedVersion", "app-version=$appVersion")
         config.writeText("$options\n")
         tools.files.copy { from(legalDir); into(image.resolve("Contents/Resources/legal")) }
+        plistTexts().forEach { (path, text) ->
+            val strings = image.resolve("Contents/Resources/$path")
+            strings.parentFile.mkdirs()
+            strings.writeText(text)
+            output(listOf("/usr/bin/plutil", "-lint", "-s", strings.path))
+        }
     }
 }
+
+/**
+ * macOS shows their text when it asks the user, and ends an application that asks without it: the
+ * first from macOS 14 on, the second before.
+ */
+val calendarKeys = listOf("NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription")
 
 /** Said by macOS when it asks whether orgami may read the calendars (DEC-040). */
 val calendarsUsage =
     "orgami shows the events of your calendars beside your entries. " +
         "It only reads them, and writes them nowhere."
+
+/** The same in French: the system chooses by its language. */
+val frenchCalendarsUsage =
+    "orgami affiche les événements de vos calendriers à côté de vos entrées. " +
+        "Il les lit seulement et ne les enregistre nulle part."
+
+/**
+ * The sentences of Info.plist by language, as files of the resources. English has its own, or the
+ * system could take the French one for a language that has none.
+ */
+fun plistTexts() = mapOf("en" to calendarsUsage, "fr" to frenchCalendarsUsage).entries
+    .associate { (language, usage) ->
+        "$language.lproj/InfoPlist.strings" to
+            calendarKeys.joinToString("") { "\"$it\" = \"$usage\";\n" }
+    }
 
 /** What Info.plist must say, whatever jpackage writes by itself. */
 fun imagePlist() = mapOf(
@@ -285,11 +312,7 @@ fun imagePlist() = mapOf(
     "NSHumanReadableCopyright" to copyright.get(),
     "LSApplicationCategoryType" to category,
     "LSMinimumSystemVersion" to minimumSystem.get(),
-    // macOS shows it when it asks the user, and ends an application that asks without it: the first
-    // from macOS 14 on, the second before.
-    "NSCalendarsFullAccessUsageDescription" to calendarsUsage,
-    "NSCalendarsUsageDescription" to calendarsUsage,
-)
+) + calendarKeys.associateWith { calendarsUsage }
 
 // --- Signature --------------------------------------------------------------
 
@@ -336,6 +359,7 @@ fun signImage(image: File, identity: String?) {
  * What an application image must be.
  *
  * @param plist keys of Info.plist with their values
+ * @param texts files of the resources with their content
  * @param main the module and the class that the launcher starts
  * @param options those that the launcher gives to the JVM, in order; the cache is not one of them,
  *     as it is added with the cache itself
@@ -345,6 +369,7 @@ fun signImage(image: File, identity: String?) {
  */
 class Expected(
     val plist: Map<String, String>,
+    val texts: Map<String, String>,
     val main: String,
     val options: List<String>,
     val modules: Set<String>,
@@ -426,6 +451,11 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
     }
     val uses = plist.keys.filter { it.endsWith("UsageDescription") } - expected.plist.keys
     expect(uses.isEmpty()) { "Info.plist asks for what orgami does not use: $uses" }
+    val untold = expected.texts.filter { (path, text) ->
+        val file = image.resolve("Contents/Resources/$path")
+        !file.isFile || file.readText() != text
+    }
+    expect(untold.isEmpty()) { "not the texts of Info.plist: ${untold.keys}" }
     val icon = plist["CFBundleIconFile"]
     expect(icon != null && image.resolve("Contents/Resources/$icon").isFile) { "no icon $icon" }
 
@@ -603,6 +633,7 @@ tasks.register("packageLink") {
         val problems = imageProblems(
             Expected(
                 plist = imagePlist(),
+                texts = plistTexts(),
                 main = "$mainModule/$mainClass",
                 options = listOf("-Djpackage.app-version=$appVersion") + launcherOptions,
                 modules = (system + packed).toSet(),
@@ -927,6 +958,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             listOf(image, classes, examples).forEach { deleteTree(it.toPath()) }
             writePlist(plist + icon)
             write(image.resolve("Contents/Resources/a.icns"), "icon")
+            write(image.resolve("Contents/Resources/fr.lproj/a.strings"), "why")
             write(image.resolve("Contents/MacOS/a"), "launcher")
             image.resolve("Contents/MacOS/a").setExecutable(true)
             write(config, "[Application]\napp.mainmodule=m/p.Main\n[JavaOptions]\njava-options=-Xa\n")
@@ -945,6 +977,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             imageProblems(
                 Expected(
                     plist = plist,
+                    texts = mapOf("fr.lproj/a.strings" to "why"),
                     main = "m/p.Main",
                     options = listOf("-Xa"),
                     modules = setOf("java.base", "m"),
@@ -976,6 +1009,9 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             writePlist(plist + icon + ("NSMicrophoneUsageDescription" to "why"))
         }
         refused("Info.plist: $usage is null") { writePlist(plist - usage + icon) }
+        refused("texts of Info.plist: [fr.lproj/a.strings]") {
+            write(image.resolve("Contents/Resources/fr.lproj/a.strings"), "other")
+        }
         refused("no icon a.icns") { image.resolve("Contents/Resources/a.icns").delete() }
         refused("no launcher") { image.resolve("Contents/MacOS/a").setExecutable(false) }
         refused("the launcher starts [m/p.Other]") {
