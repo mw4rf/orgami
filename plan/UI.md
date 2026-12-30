@@ -119,9 +119,15 @@ Focus                          Planner                        Strip
   content: their buttons and commands bring them over it from their edge, with a veil on
   what is behind. Escape, a click on the veil or the command again closes a drawer; one is
   open at a time; choosing a place in the sidebar closes it. The buttons look pressed
-  while their drawer is open.
+  while their drawer is open. As built (M11-T01): Escape goes first to what has the
+  keyboard (an editor, a field), then closes the drawer; Tab and the arrows stay in the
+  drawer; a field entered in a drawer has nothing selected; a drawer is as wide as its
+  pane was, at most the window less 48 px, and is never remembered.
 - **Focus**: one column. Pages of text are 760 px wide in the middle of the window;
-  calendar grids take the whole width. The header has no choice of the view.
+  calendar grids take the whole width. The header has no choice of the view. As built:
+  the measure follows `ui.font_scale`; the List of the calendar is a page of text; the
+  bands at the top of a page in the column have the page's background, so that no box is
+  drawn around it.
 - **Planner**: the calendar of today by day, with the entries to plan always beside it;
   the header offers the periods on which an entry can be dropped (day, week, month).
 - **Strip**: a narrow window (360 px, 300 to 520) against an edge of the screen, with its
