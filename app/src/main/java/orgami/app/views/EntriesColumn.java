@@ -56,6 +56,7 @@ public final class EntriesColumn {
   public EntriesColumn(Background background, Messages messages, RowIntent.Handler handler) {
     this.messages = messages;
     menu = new ChoiceButton(messages.text("calendar.column.view"));
+    menu.getStyleClass().add("quiet-button");
     page = new ListPage(background, messages, handler);
     page.list().setAccessibleText(messages.text("calendar.column.list"));
     page.list().setEmptyText("");
