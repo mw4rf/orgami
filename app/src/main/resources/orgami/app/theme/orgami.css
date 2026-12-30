@@ -866,7 +866,7 @@
 
 .month-header {
     -fx-alignment: center-left;
-    -fx-padding: 0 0 0 10px;
+    -fx-padding: 0 0 0 8px;
 }
 
 .month-title {

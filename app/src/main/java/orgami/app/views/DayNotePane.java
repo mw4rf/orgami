@@ -130,8 +130,9 @@ public final class DayNotePane extends HBox {
     Pane about = inOneLine ? new HBox(title, text) : new VBox(title, text, links);
     if (inOneLine) {
       about.getStyleClass().add("day-note-line");
-      title.setMinWidth(0);
+      title.setMinWidth(USE_PREF_SIZE);
       text.setMinWidth(0);
+      setMinWidth(0);
     }
     about.setMinWidth(0);
     setHgrow(about, Priority.ALWAYS);
@@ -299,6 +300,8 @@ public final class DayNotePane extends HBox {
     // The day is worth more than the note of its week, which the page of the day has too.
     setShown(
         links, periodic && (!open.isManaged() || text.isManaged() || getWidth() >= prefWidth(-1)));
+    // The text gives way before the title does.
+    title.setMinWidth(text.isManaged() ? USE_PREF_SIZE : 0);
   }
 
   private static void setShown(Node node, boolean shown) {
