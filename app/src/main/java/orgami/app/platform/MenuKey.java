@@ -9,14 +9,14 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 
 /**
- * The key of the menu: the one of that name, or Shift-F10. JavaFX asks for the menu of what has the
- * focus on the other systems and not on macOS, whose own keyboards do not have the key.
+ * The key of the menu: the one of that name, or Shift-F10. Windows asks for the menu of what has
+ * the focus when it is pressed, and JavaFX passes that on. On macOS and on Linux nobody does.
  */
 public final class MenuKey {
   private MenuKey() {}
 
   public static void install(Scene scene, OperatingSystem system) {
-    if (system == OperatingSystem.MACOS) {
+    if (system != OperatingSystem.WINDOWS) {
       scene.addEventHandler(KeyEvent.KEY_PRESSED, MenuKey::pressed);
     }
   }

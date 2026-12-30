@@ -17,8 +17,10 @@ import javafx.event.EventType;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ListView;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.PickResult;
 import javafx.scene.robot.Robot;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +36,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 
@@ -214,7 +217,10 @@ class KeyboardOnlyTest {
     assertTrue(isIn("agenda-list"), "the keyboard is back in the list");
   }
 
-  /** JavaFX does nothing with these keys on macOS: the window asks for the menu itself. */
+  /**
+   * On Windows the system asks for the menu, which the platform of these tests does not do: there
+   * the test asks in its place. Elsewhere the window does.
+   */
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void theMenuKeyOpensTheMenuOfTheRow(boolean functionKey) {
@@ -228,12 +234,28 @@ class KeyboardOnlyTest {
       } else {
         robot.keyType(KeyCode.CONTEXT_MENU);
       }
+      askAsWindowsDoes();
     });
     HeadlessFx.waitUntil("menu", () -> menu().isPresent());
     ContextMenu menu = fx(() -> menu().orElseThrow());
     assertTrue(fx(() -> menu.getItems().stream().anyMatch(item -> "DONE".equals(item.getText()))));
     HeadlessFx.run(menu::hide);
     assertTrue(isIn("agenda-list"), "the keyboard is back in the list");
+  }
+
+  private void askAsWindowsDoes() {
+    if (OperatingSystem.current() == OperatingSystem.WINDOWS) {
+      Node owner = window.scene.getFocusOwner();
+      owner.fireEvent(
+          new ContextMenuEvent(
+              ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+              0,
+              0,
+              0,
+              0,
+              true,
+              new PickResult(owner, 0, 0)));
+    }
   }
 
   /** With Alt it is the menu of the list, although an entry is selected. */

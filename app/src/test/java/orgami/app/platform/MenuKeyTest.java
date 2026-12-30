@@ -17,10 +17,10 @@ import orgami.app.testing.HeadlessFx;
 
 @ExtendWith(HeadlessFx.class)
 class MenuKeyTest {
-  /** Elsewhere JavaFX does it, and the menu would open twice. */
+  /** Windows asks for it itself, and the menu would open twice. */
   @ParameterizedTest
   @EnumSource(OperatingSystem.class)
-  void theWindowAsksForTheMenuOnAMacOnly(OperatingSystem system) {
+  void theWindowAsksForTheMenuWhereTheSystemDoesNot(OperatingSystem system) {
     AtomicInteger asked = new AtomicInteger();
     Label label = HeadlessFx.call(() -> new Label("text"));
     Stage stage =
@@ -38,7 +38,7 @@ class MenuKeyTest {
       label.fireEvent(pressed(KeyCode.F10, true));
       label.fireEvent(pressed(KeyCode.F10, false));
     });
-    assertEquals(system == OperatingSystem.MACOS ? 2 : 0, asked.get());
+    assertEquals(system == OperatingSystem.WINDOWS ? 0 : 2, asked.get());
   }
 
   private static KeyEvent pressed(KeyCode key, boolean shift) {
