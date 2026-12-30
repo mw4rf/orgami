@@ -12,6 +12,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -282,15 +283,38 @@ class SafetyStatesTest {
     assertEquals(47, awaitFindings().count());
     Findings.Group unused = awaitFindings().groups().getLast();
     assertEquals(Findings.Kind.UNUSED_PREFERENCES, unused.kind());
-    assertEquals(6, unused.findings().size());
+    assertEquals(
+        unusedKeysOfTheDemonstration(),
+        unused.findings().stream()
+            .map(finding -> ((Findings.InPreferences) finding.target()).line())
+            .toList());
     assertTrue(
         fx(() ->
             all(scene.lookup(".status-bar"))
                 .filter(Labeled.class::isInstance)
                 .map(node -> ((Labeled) node).getText())
-                .noneMatch(messages.count("count.preference-warnings", 6)::equals)));
+                .noneMatch(
+                    messages.count("count.preference-warnings", unused.findings().size())
+                        ::equals)));
     assertEquals(47, Findings.count(state(), List.of()));
     Snapshots.save("notices-demo" + suffix(language), scene);
+  }
+
+  /** The lines of what it sets for nothing: ids for whole files, and the keys of its views. */
+  private List<Integer> unusedKeysOfTheDemonstration() {
+    List<String> lines = files.read(files.preferencesFile()).lines().toList();
+    List<Integer> unused = new ArrayList<>();
+    String table = "";
+    for (int line = 1; line <= lines.size(); line++) {
+      String text = lines.get(line - 1);
+      if (text.startsWith("[")) {
+        table = text;
+      } else if (table.startsWith("[ids]") && text.startsWith("ensure = ")
+          || table.startsWith("[[view]]") && text.startsWith("key = ")) {
+        unused.add(line);
+      }
+    }
+    return unused;
   }
 
   /** Every kind of notice, and those that are not of the engine. */
