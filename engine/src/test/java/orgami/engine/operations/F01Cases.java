@@ -9,7 +9,7 @@ import java.util.Random;
 import java.util.stream.IntStream;
 import orgami.engine.settings.OrgFile;
 
-/** F01: {@link SetState}. */
+/** F01: {@link SetState} and {@link RenameKeyword}. */
 final class F01Cases implements FeatureCases {
   @Override
   public String feature() {
@@ -18,12 +18,21 @@ final class F01Cases implements FeatureCases {
 
   @Override
   public Map<String, Translation> commands() {
-    return Map.of("org-todo", F02Cases::completed);
+    return Map.of(
+        "org-todo",
+        F02Cases::completed,
+        "orgami-oracle-rename-keyword-everywhere",
+        (step, _, _) -> new RenameKeyword(step.text(0), step.text(1), false));
   }
 
   @Override
   public List<Sample> samples() {
     return List.of(
+        (random, file, _) ->
+            new RenameKeyword(
+                anyState(random, file).orElse("TODO"),
+                anyState(random, file).filter(_ -> random.nextInt(8) == 0).orElse("SUSPENDED"),
+                random.nextBoolean()),
         (random, file, _) -> new SetState(anyState(random, file), anyNote(random)),
         (random, file, _) ->
             new SetStateWithProperties(

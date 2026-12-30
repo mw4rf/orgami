@@ -5,6 +5,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 
 | Case | Operation | What it settles |
 |---|---|---|
+| `keyword-everywhere-rename` | F01 | A keyword with another name on every entry that has it, tags aligned, and where it is declared: no log, no other date. |
 | `todo-adapt-indentation` | F01 | format.adapt_indentation = true indents the new planning line and the drawer. |
 | `todo-add-keyword` | F01 | Adding a keyword to an entry without one, tags realigned. |
 | `todo-add-keyword-spaces` | F01 | Several spaces after the stars are reduced to one when a keyword is added. |

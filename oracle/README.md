@@ -133,6 +133,7 @@ These commands are not Emacs's own:
 | Command | What it does |
 |---|---|
 | `orgami-oracle-id-get-create-everywhere` | calls `org-id-get-create` on every entry, as the hook that `ids.ensure = "file"` reproduces |
+| `orgami-oracle-rename-keyword-everywhere` | writes another task keyword on every entry that has one, calls `org-align-tags` there, and changes the word in the lines `#+TODO:`, `#+SEQ_TODO:` and `#+TYP_TODO:` |
 | `orgami-oracle-rename-tag-everywhere` | calls `org-set-tags` on every entry that has a tag itself, with another tag in its place; an entry that has both keeps the other one |
 | `orgami-oracle-remove-tag-everywhere` | does the same without the tag |
 | `orgami-oracle-refile` | calls `org-refile` with a target given by name: a file, then the titles that lead to the heading, or none for the top level of the file. `org-refile` takes a position in a buffer. |

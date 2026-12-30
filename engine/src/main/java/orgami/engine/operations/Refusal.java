@@ -33,6 +33,10 @@ public enum Refusal {
   NO_PRIORITY,
   /** A tag is empty, or has a character that Org does not accept in one. */
   INVALID_TAG,
+  /** Org would not read the word as a task keyword. */
+  INVALID_KEYWORD,
+  /** The word is a task keyword of the file already. */
+  KEYWORD_EXISTS,
   /** The new headline would be read as another one than the one meant. */
   HEADLINE_READ_DIFFERENTLY,
   /** A title is a part of one line. */

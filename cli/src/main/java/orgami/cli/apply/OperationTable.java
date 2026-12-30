@@ -47,6 +47,7 @@ import orgami.engine.operations.RefilePlace;
 import orgami.engine.operations.RefileRemove;
 import orgami.engine.operations.RemoveDate;
 import orgami.engine.operations.RemoveTag;
+import orgami.engine.operations.RenameKeyword;
 import orgami.engine.operations.RenameTag;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody;
@@ -131,6 +132,18 @@ final class OperationTable {
               "rename-tag",
               "FILE --tag TAG --to TAG; on its headlines and in its FILETAGS and TAGS lines",
               (a, c) -> onFile(a, c, new RenameTag(a.required("--tag"), a.required("--to")))),
+          one(
+              "rename-keyword",
+              "FILE --keyword WORD --to WORD [--in-preferences]; without it, only a file that"
+                  + " declares its keywords changes",
+              (a, c) ->
+                  onFile(
+                      a,
+                      c,
+                      new RenameKeyword(
+                          a.required("--keyword"),
+                          a.required("--to"),
+                          a.flag("--in-preferences")))),
           one(
               "remove-tag",
               "FILE --tag TAG; from its headlines and from its FILETAGS and TAGS lines",

@@ -322,6 +322,24 @@ falls back on Org's own generator, replaced here for that caller only: org-persi
   (interactive)
   (org-map-entries #'org-id-get-create))
 
+;; Org has no command that renames a task keyword; what matters here is how it aligns the tags.
+
+(defun orgami-oracle-rename-keyword-everywhere (from to)
+  "Write the word TO instead of the task keyword FROM on every entry, and where it is declared."
+  (interactive "sKeyword: \nsNew name: ")
+  (org-map-entries
+   (lambda ()
+     (when (equal (org-get-todo-state) from)
+       (save-excursion
+         (looking-at org-todo-line-regexp)
+         (replace-match to t t nil 2))
+       (org-align-tags))))
+  (goto-char (point-min))
+  (while (re-search-forward "^#\\+\\(?:\\(?:SEQ\\|TYP\\)_\\)?TODO:" nil t)
+    (let ((end (copy-marker (line-end-position))))
+      (while (re-search-forward (concat " \\(" (regexp-quote from) "\\)\\(?:[ (]\\|$\\)") end t)
+        (replace-match to t t nil 1)))))
+
 ;; Org has no command that changes a tag in all of a file: these call `org-set-tags' with the new
 ;; list on every entry that has the tag itself.  The lines #+FILETAGS: and #+TAGS: are left alone.
 

@@ -27,6 +27,7 @@ class PreferenceMentionsTest {
           name = "Work"
           target = "ask"
           tags = ["work"]
+          keyword = "WAIT"
           [[view]]
           name = "work"
           [[view.block]]
@@ -34,7 +35,7 @@ class PreferenceMentionsTest {
           [[view.block]]
           query = "todo and not (tag:work or tag:home)"
           [[reminder]]
-          query = "tag:workshop"
+          query = "tag:workshop or todo:WAIT"
           [ical]
           include = "tag:work"
           """
@@ -54,6 +55,9 @@ class PreferenceMentionsTest {
         PreferenceMentions.ofTag(DOCUMENT, "work"));
     assertEquals(
         List.of("tags.exclude_from_inheritance"), PreferenceMentions.ofTag(DOCUMENT, "project"));
+    assertEquals(
+        List.of("capture.template[0].keyword", "reminder[0].query"),
+        PreferenceMentions.ofKeyword(DOCUMENT, "WAIT"));
     assertEquals(List.of(), PreferenceMentions.ofTag(DOCUMENT, "Work"));
     assertEquals(List.of(), PreferenceMentions.ofTag(PreferencesDocument.EMPTY, "work"));
   }

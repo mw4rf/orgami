@@ -8,8 +8,8 @@ import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferencesDocument;
 
 /**
- * Where a preferences file names a tag, for whoever changes that tag in the files of notes. A query
- * names it if a part of it asks for it. What only the defaults say is not there.
+ * Where a preferences file names a tag or a task keyword, for whoever changes it in the files of
+ * notes. A query names it if a part of it asks for it. What only the defaults say is not there.
  */
 public final class PreferenceMentions {
   private final PreferencesDocument document;
@@ -32,6 +32,16 @@ public final class PreferenceMentions {
         PreferencePath.of("capture", "template"),
         template -> mentions.look(template.key("tags"), holds(tag)));
     mentions.queries(part -> part instanceof Query.Tag(String name) && name.equals(tag));
+    return List.copyOf(mentions.found);
+  }
+
+  /** Does the same for a task keyword, but for the sections that declare it. */
+  public static List<String> ofKeyword(PreferencesDocument document, String word) {
+    PreferenceMentions mentions = new PreferenceMentions(document);
+    mentions.each(
+        PreferencePath.of("capture", "template"),
+        template -> mentions.look(template.key("keyword"), word::equals));
+    mentions.queries(part -> part instanceof Query.Keyword(String name) && name.equals(word));
     return List.copyOf(mentions.found);
   }
 

@@ -1,0 +1,14 @@
+#+TODO: TODO(t) WAIT(w@/!) | DONE(d!)
+#+TYP_TODO: CALL WAITING | GONE
+* WAIT Out :a:
+SCHEDULED: <2024-02-26 Mon +1w>
+:LOGBOOK:
+- State "WAIT"       from "TODO"       [2024-02-20 Tue 10:00]
+:END:
+** TODO Walk									:a:
+** WAITING Other :b:
+* WAIT [#A] COMMENT Quiet   :a:b:
+* WAIT
+* WAIT wait for WAIT
+* WAIT   Wide   :c:
+* Plain WAIT :a:
