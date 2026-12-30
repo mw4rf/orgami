@@ -57,6 +57,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
+import javafx.scene.layout.Region;
 import javafx.scene.robot.Robot;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
@@ -1965,6 +1966,20 @@ class CalendarWindowTest {
                 .collect(Collectors.joining(" | ")));
   }
 
+  /** The heights that the parts of the line want, which make that of the line. */
+  private String noteHeights() {
+    return fx(() ->
+        all(workbench.calendarNote())
+            .filter(node -> node instanceof Region && node.isManaged())
+            .map(node -> (Region) node)
+            .map(node ->
+                String.join(".", node.getStyleClass())
+                    + " "
+                    + node.prefHeight(-1)
+                    + (node instanceof Labeled label ? " of " + label.getFont().getSize() : ""))
+            .collect(Collectors.joining(", ")));
+  }
+
   private void awaitNote(String line) {
     HeadlessFx.waitUntil(line, () -> noteLine().equals(line));
     HeadlessFx.awaitLayout(scene);
@@ -1987,6 +2002,7 @@ class CalendarWindowTest {
         "Add to the note of Thursday 29 February 2024",
         fx(() -> workbench.calendarNote().add().getAccessibleText()));
     Bounds before = fx(() -> calendar().node().getBoundsInParent());
+    String parts = noteHeights();
     Snapshots.save("window-note-" + kind.word() + "-en", scene);
 
     // The day after, which is in another period or in this one.
@@ -1997,7 +2013,22 @@ class CalendarWindowTest {
     LocalDate day = kind == Kind.THREE_DAYS ? calendar().date() : TODAY.plusDays(1);
     HeadlessFx.waitUntil("day", () -> calendar().date().equals(day));
     HeadlessFx.waitUntil("none", () -> noteLine().endsWith(" | None yet | Create"));
-    assertEquals(before, fx(() -> calendar().node().getBoundsInParent()), "nothing moves");
+    assertEquals(
+        before,
+        fx(() -> calendar().node().getBoundsInParent()),
+        () -> {
+          String now = noteHeights();
+          HeadlessFx.awaitLayout(scene);
+          return "nothing moves\n  before: "
+              + parts
+              + "\n  now: "
+              + now
+              + "\n  after a layout: "
+              + noteHeights()
+              + ", "
+              + fx(() -> calendar().node().getBoundsInParent())
+              + "\n ";
+        });
 
     String shown = title();
     // The keyboard goes there, and comes back to the calendar as it was left.
