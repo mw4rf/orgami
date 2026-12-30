@@ -905,7 +905,13 @@ left it so, since the rule forbade a deletion there; the owner allows the remova
 4. Known and accepted: another git could take the lock in the short time between the kill
    and the removal (a hook that is still running, for example). **Provisional** detail of
    the lead: the lock is removed only if it is still the one seen right after the kill
-   (same size and time).
+   (same size and time). **Provisional** too: on a real Windows the first build never
+   removed the lock, because git was still counted alive just after its exit code
+   (workflow run of 2026-12-30). orgami now waits for the real end of git, at most the 5
+   seconds that the stop already had; a living process that git started keeps the lock;
+   and a removal that the system refuses is tried again inside those 5 seconds, each time
+   only if the lock is still the one seen. This repeats the removal that this decision
+   allows, not a write of a file of the user (`SAFETY.md` §10).
 
 
 ## DEC-043 — A notebook with a calendar: milestone M10

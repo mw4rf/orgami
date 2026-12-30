@@ -44,7 +44,10 @@ file has them before its first byte, and a write that cannot give them is refuse
 journal, the backups and the locks are for their owner only. Only a volume without
 permissions and access lists (FAT, exFAT) has neither promise; the diagnostic report says
 so for the folders of the workspace. (c) A file has no identity: S7 rests on real path,
-size, time and SHA-256. A file held open by another program is refused, without retry. A
+size, time and SHA-256. A file held open by another program is refused, without retry;
+orgami is never that program: where an open file cannot be replaced, its own looks at a
+file and the replacement of that file take turns (`OrderedFileOps`), and the turn is taken
+before the check of S7, so the write waits for nothing between its check and its rename. A
 POSIX system where one of these calls fails refuses or reports as before. None of this has
 run on a real Windows volume before the first run of the workflow `systems.yml`.
 
@@ -239,7 +242,10 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   `.git`; `orgami.engine.sync.GitProcess` calls it after ending its own `git add` or `git
   commit` where programs can only be ended by force, only if the lock is still the file seen
   right after the end and no process of that git lives, never in a dry run;
-  `SyncResult.lock` carries the outcome to the synchronisation log.
+  `SyncResult.lock` carries the outcome to the synchronisation log. orgami waits for the
+  real end of its git inside the time that the stop already had, and a removal that the
+  system refuses is tried again inside that time, each time only on the lock seen first; a
+  lock that is left is said with its cause (a process alive, unreadable, refused).
 - **Names of new files** (W2). A file that orgami makes has a name that Windows, macOS and
   Linux all take, whatever the system at hand (`PortableName`): none of `< > : " / \ | ? *`,
   no control character, no dot or blank at the end, at most 255 bytes of UTF-8, and no name
