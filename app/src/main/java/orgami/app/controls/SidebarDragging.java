@@ -274,11 +274,18 @@ final class SidebarDragging {
         : Optional.empty();
   }
 
+  /** In a pane that is hidden, or a drawer that is closed, the list still has its least width. */
   private boolean isInside() {
-    return list.getScene() != null && list.contains(list.sceneToLocal(x, y));
+    return list.getScene() != null
+        && ThreePanes.isInSight(list)
+        && list.contains(list.sceneToLocal(x, y));
   }
 
   private void openLine() {
+    if (!isInside()) {
+      // Hidden while the pointer was resting.
+      return;
+    }
     list.getItems().stream()
         .filter(row -> row.key().equals(at) && isClosed(row))
         .findFirst()

@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+import javafx.animation.PauseTransition;
 import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Bounds;
@@ -814,6 +816,92 @@ class SidebarDragTest extends FileWindow {
     assertEquals(List.of(path("a.org"), path("work/plan.org")), pins());
     assertEquals(List.of(), window.banners());
     assertFalse(window.isEnabled(CommandId.UNDO));
+  }
+
+  /** Hidden by the user, or a drawer that is closed: the page is there instead. */
+  @ParameterizedTest
+  @EnumSource(names = {"TOGGLE_SIDEBAR", "LAYOUT_FOCUS"})
+  void aSidebarThatIsNotInSightTakesNothing(CommandId hiding) {
+    openWith(FEW, "");
+    HeadlessFx.run(() -> window.workbench.sidebar().setOpeningDelay(Duration.millis(1)));
+    Map<String, String> before = tree();
+    Key plan = file(path("work/plan.org"));
+    Point2D file = atTheEdge(note(path("notes/ash.org")));
+    Point2D closed = atTheEdge(folder(path("work")));
+    Node node = hold(row(window.list(), "Swim"), () -> file);
+    assertEquals(List.of("drop-into Ash and its wood"), marks());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    release(node, () -> file);
+
+    window.run(hiding);
+    HeadlessFx.waitUntil("hidden", () -> !isSidebarShown());
+    HeadlessFx.awaitLayout(window.scene);
+    for (Point2D point : List.of(file, closed)) {
+      node = hold(row(window.list(), "Swim"), () -> point);
+      pause();
+      assertEquals(List.of(), marks());
+      assertFalse(saysNo());
+      release(node, () -> point);
+    }
+    assertFalse(has(plan), "no line opens");
+    assertEquals(before, tree());
+    assertEquals(List.of(), window.banners());
+    assertFalse(window.isEnabled(CommandId.UNDO));
+  }
+
+  /** The key of the command while the pointer rests on a closed folder. */
+  @Test
+  void noLineOpensInASidebarThatIsHiddenMeanwhile() {
+    openWith(FEW, "");
+    HeadlessFx.run(() -> window.workbench.sidebar().setOpeningDelay(Duration.millis(1)));
+    Supplier<Node> swim = row(window.list(), "Swim");
+    Point2D work = atTheEdge(folder(path("work")));
+    HeadlessFx.run(() -> {
+      holdNow(swim, () -> work);
+      window.window.commands().get(CommandId.TOGGLE_SIDEBAR).run();
+      layout();
+    });
+    assertFalse(isSidebarShown());
+    pause();
+    assertFalse(has(file(path("work/plan.org"))));
+    HeadlessFx.type(KeyCode.ESCAPE);
+  }
+
+  /** What is behind the drawer cannot be dragged to it, its own lines can. */
+  @Test
+  void theLinesOfADrawerThatIsOpenAreDragged() {
+    files.write("notes/trees/oak.org", "#+title: Oak\n");
+    open("");
+    window.run(CommandId.LAYOUT_FOCUS);
+    HeadlessFx.waitUntil("closed", () -> !isSidebarShown());
+    window.run(CommandId.TOGGLE_SIDEBAR);
+    assertTrue(isSidebarShown());
+    drag(note(path("notes/ash.org")), noteFolder(path("notes/trees")));
+    sheet(FileChangeSheet.class);
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitFile("notes/trees/ash.org");
+    assertFalse(Files.exists(path("notes/ash.org")));
+    assertEquals(List.of(), window.banners());
+  }
+
+  /** On a line, near the edge of the window: a list in a pane without a width still covers that. */
+  private Point2D atTheEdge(Key key) {
+    return new Point2D(20, fixed(key).getY());
+  }
+
+  private boolean isSidebarShown() {
+    return NoteWindow.fx(() -> window.scene.lookup(".sidebar-pane").isVisible());
+  }
+
+  /** Longer than the shortest rest that opens a line. */
+  private static void pause() {
+    AtomicBoolean over = new AtomicBoolean();
+    HeadlessFx.run(() -> {
+      PauseTransition pause = new PauseTransition(Duration.millis(60));
+      pause.setOnFinished(_ -> over.set(true));
+      pause.play();
+    });
+    HeadlessFx.waitUntil("pause", over::get);
   }
 
   /** A press that moves by a pixel or two is a click, which shows the file. */

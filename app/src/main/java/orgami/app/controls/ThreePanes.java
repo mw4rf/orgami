@@ -368,7 +368,8 @@ public final class ThreePanes extends Region {
     return node != null && node.getScene() == getScene() && !node.isDisabled() && isInSight(node);
   }
 
-  private static boolean isInSight(Node node) {
+  /** Whether a node and all that it is in are visible. */
+  static boolean isInSight(Node node) {
     for (Node one = node; one != null; one = one.getParent()) {
       if (!one.isVisible()) {
         return false;
