@@ -401,9 +401,8 @@ class FilesUnderWayTest extends FileWindow {
     sheet(FileChangeSheet.class);
     drive.refuseRemoving(old, copy);
     HeadlessFx.type(KeyCode.ENTER);
-    HeadlessFx.waitUntil("told", () -> !window.banners().isEmpty());
+    window.awaitBanner(Banner.Tone.UNCONFIRMED);
 
-    assertEquals(Banner.Tone.UNCONFIRMED, window.banners().getFirst().tone());
     Map<String, String> both = onDrive();
     assertTrue(both.containsKey("notes/ash.org") && both.containsKey("empty/ash.org"));
     // The note stays on a file that exists, and so does the selection.

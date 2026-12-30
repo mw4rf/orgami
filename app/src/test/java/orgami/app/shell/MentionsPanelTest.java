@@ -359,8 +359,7 @@ class MentionsPanelTest {
     open(BY_ID);
     selectOak(3);
     link(1);
-    HeadlessFx.waitUntil("a banner", () -> !note.banners().isEmpty());
-    Banner banner = note.banners().getFirst();
+    Banner banner = note.awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals("The link was not made", banner.title());
     assertTrue(
         banner.text().startsWith("The identifier was added to a.org, and the link"), banner.text());
@@ -379,8 +378,7 @@ class MentionsPanelTest {
     String identified = files.read(note.file);
     locked.set("a.org");
     note.run(CommandId.UNDO);
-    HeadlessFx.waitUntil("a banner", () -> !note.banners().isEmpty());
-    Banner banner = note.banners().getFirst();
+    Banner banner = note.awaitBanner(Banner.Tone.UNCONFIRMED);
     assertEquals(note.messages.text("structure.half-undone.title"), banner.title());
     assertFalse(banner.text().contains("The entry"), banner.text());
     assertEquals(WALKS, files.read(walks));

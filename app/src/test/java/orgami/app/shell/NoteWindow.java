@@ -220,6 +220,17 @@ final class NoteWindow implements AutoCloseable {
     return fx(() -> window.banners().banners());
   }
 
+  /**
+   * Waits for the banner that says what became of a command, alone. When a case is left open, that
+   * of the page of the problems comes just before it, and gives way to it.
+   */
+  Banner awaitBanner(Banner.Tone tone) {
+    HeadlessFx.waitUntil(
+        "banner " + tone,
+        () -> banners().stream().map(Banner::tone).toList().equals(List.of(tone)));
+    return banners().getFirst();
+  }
+
   // --- The editor ------------------------------------------------------------
 
   OrgEditor editor() {
