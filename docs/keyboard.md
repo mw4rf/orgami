@@ -326,6 +326,5 @@ The editor starts in the normal mode. In the insert mode the keys are those of `
 
 ## Not in this version yet
 
-- Selection keys for tags and views. Those of states and templates work.
 - For Emacs: other commands after `C-x` and `C-c`, and numeric arguments. For Vim: registers, macros,
   and commands after `:` other than `:w`.

@@ -141,10 +141,16 @@ class SelectionKeysTest {
             .toList());
   }
 
-  /** What a screen reader is told of the lines of the open menu. */
+  private static Stream<Window> openMenus() {
+    return Window.getWindows().stream()
+        .filter(window -> window instanceof ContextMenu && window.isShowing());
+  }
+
+  /** What a screen reader is told of the lines of the open menus. */
   private static List<Object> spokenItems() {
     return fx(() ->
-        menu().orElseThrow().getScene().getRoot().lookupAll(".menu-item").stream()
+        openMenus()
+            .flatMap(menu -> menu.getScene().getRoot().lookupAll(".menu-item").stream())
             .map(item -> item.queryAccessibleAttribute(AccessibleAttribute.TEXT))
             .toList());
   }
@@ -233,7 +239,7 @@ class SelectionKeysTest {
     at.select("A1");
     ChoiceButton states = openStates();
     assertEquals(List.of("OPEN=x", "HELD", "SHUT=y", "No state"), keys(states.getItems()));
-    assertEquals(List.of("OPEN", "HELD", "SHUT", "No state"), spokenItems());
+    assertEquals(List.of("OPEN, key x", "HELD", "SHUT, key y", "No state"), spokenItems());
     HeadlessFx.type(KeyCode.T);
     assertTrue(fx(states::isShowing));
     HeadlessFx.type(KeyCode.Y);
@@ -284,8 +290,15 @@ class SelectionKeysTest {
                     .orElseThrow());
     assertTrue(
         keys(tags.getItems()).contains(one + "=" + keyOfOne.getName().toLowerCase(Locale.ROOT)));
-    HeadlessFx.run(tags::show);
-    HeadlessFx.awaitLayout(at.scene);
+    HeadlessFx.run(() ->
+        menu().orElseThrow().getScene().getRoot().lookupAll(".menu-item").stream()
+            .filter(line ->
+                tags.getText().equals(line.queryAccessibleAttribute(AccessibleAttribute.TEXT)))
+            .forEach(Node::requestFocus));
+    HeadlessFx.type(KeyCode.RIGHT);
+    HeadlessFx.waitUntil("submenu", () -> openMenus().count() == 2);
+    assertTrue(
+        spokenItems().contains(one + ", key " + keyOfOne.getName().toLowerCase(Locale.ROOT)));
     HeadlessFx.type(keyOfOne);
     await("a.org", ownAndOne);
     assertTrue(menu().isEmpty());

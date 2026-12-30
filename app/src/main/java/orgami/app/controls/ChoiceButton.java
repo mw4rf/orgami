@@ -3,7 +3,10 @@ package orgami.app.controls;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import javafx.collections.ListChangeListener;
 import javafx.scene.AccessibleAttribute;
+import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -11,6 +14,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyEvent;
+import orgami.app.i18n.Messages;
 
 /**
  * A value and the menu of those that can take its place. A choice changes nothing here: it is
@@ -21,11 +25,23 @@ public final class ChoiceButton extends MenuButton {
    * A line of the menu.
    *
    * @param key the character that chooses it while the menu is open; shown beside the name
+   * @param spoken what a screen reader says: the name, and the key if there is one
    * @param current whether it is the value that the button shows
    */
-  public record Choice(String name, Optional<String> key, boolean current, Runnable chosen) {
+  public record Choice(
+      String name, Optional<String> key, String spoken, boolean current, Runnable chosen) {
     public Choice(String name, boolean current, Runnable chosen) {
-      this(name, Optional.empty(), current, chosen);
+      this(name, Optional.empty(), name, current, chosen);
+    }
+
+    public Choice(
+        Messages messages, String name, Optional<String> key, boolean current, Runnable chosen) {
+      this(
+          name,
+          key,
+          key.map(typed -> messages.text("choice.key", name, typed)).orElse(name),
+          current,
+          chosen);
     }
   }
 
@@ -134,17 +150,37 @@ public final class ChoiceButton extends MenuButton {
           // A name of the user may contain an underscore, which is not a mnemonic.
           item.setMnemonicParsing(false);
           item.setSelected(choice.current());
-          choice.key().ifPresent(key -> item.setGraphic(keyLabel(key)));
+          choice.key().ifPresent(key -> item.setGraphic(keyLabel(key, choice.spoken())));
           item.setOnAction(_ -> choice.chosen().run());
           return (MenuItem) item;
         })
         .toList();
   }
 
-  /** A screen reader does not say it: a menu gives it the name of a check item alone. */
-  private static Label keyLabel(String key) {
+  /**
+   * Makes what shows the key. A menu tells a screen reader the text of the label of the line alone,
+   * which it adds to the line after this one: that label is given what is to be said.
+   */
+  private static Label keyLabel(String key, String spoken) {
     Label label = new Label(key);
     label.getStyleClass().add("choice-key");
+    label
+        .parentProperty()
+        .flatMap(Node::parentProperty)
+        .addListener((_, _, line) -> {
+          if (line != null) {
+            line.getChildrenUnmodifiable()
+                .addListener((ListChangeListener<Node>) _ -> speak(line, spoken));
+          }
+        });
     return label;
+  }
+
+  private static void speak(Parent line, String spoken) {
+    for (Node part : line.getChildrenUnmodifiable()) {
+      if (part instanceof Label name) {
+        name.setAccessibleText(spoken);
+      }
+    }
   }
 }

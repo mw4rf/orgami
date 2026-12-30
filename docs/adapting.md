@@ -246,8 +246,3 @@ the list of the day.
 - Few keywords. If two states never lead to a different action, they are one state.
 - A keyword says where the work stands. A tag says what it is about. A property holds a value.
 - Change one thing in `preferences.toml`, and at once the same thing in Emacs.
-
-## Not in this version yet
-
-- The selection keys of tags and views, which the sample file also has. Those of states and templates
-  work.

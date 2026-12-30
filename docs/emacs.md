@@ -88,6 +88,20 @@ case by case. Two conditions:
 Like Emacs, orgami adds the line break that is missing at the end of a file when it changes that
 file.
 
+## An ID for every heading
+
+Some give every heading an `:ID:` with a function in `before-save-hook` that calls
+`org-id-get-create` on each. With `ids.ensure = "file"`, orgami does the same for the files that it
+writes. Three things differ:
+
+- Emacs does it before each save, as part of that save. orgami does it after its own change, in a second
+  write. It checks this one as it does every other.
+- One **Undo** in orgami takes back the change and the IDs together.
+- orgami gives none to a file that it only reads. What you save in Emacs has its IDs from your hook, or
+  gets them the next time that orgami changes that file.
+
+An entry that has an ID keeps it, so the hook and the preference can be used together.
+
 ## Where orgami does something else
 
 In unusual texts, some Org commands delete or move words around the place that they change. orgami
@@ -215,6 +229,4 @@ does not have org-roam's several kinds of notes.
 
 ## Not in this version yet
 
-- `ids.ensure = "file"`, which is meant to do what a `before-save-hook` with `org-id-get-create`
-  does. It only gives an ID to new entries so far.
 - `#+SETUPFILE:` and diary expressions. They are kept as they are.

@@ -614,6 +614,7 @@ public final class InspectorPane extends StackPane {
       for (KeywordMark word : entry.states()) {
         choices.add(
             new Choice(
+                messages,
                 word.word(),
                 word.key(),
                 entry.state().map(KeywordMark::word).filter(word.word()::equals).isPresent(),
@@ -946,7 +947,11 @@ public final class InspectorPane extends StackPane {
           entry.offeredTags().stream()
               .map(tag ->
                   new Choice(
-                      tag.tag(), tag.key(), names.contains(tag.tag()), () -> toggle(tag.tag())))
+                      messages,
+                      tag.tag(),
+                      tag.key(),
+                      names.contains(tag.tag()),
+                      () -> toggle(tag.tag())))
               .toList());
       ready(offer, enabled && !offer.getItems().isEmpty());
       other.show("", enabled);

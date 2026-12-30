@@ -102,4 +102,3 @@ Three more:
 - **Automatic updates.**
 - **A tested version for Windows and Linux.** There is [an application to try](installing.md), without an
   installer.
-- Some keys of the preferences: see the end of [Configuration](configuration.md#not-in-this-version-yet).

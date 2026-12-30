@@ -534,6 +534,7 @@ final class EntryActions {
           String name = tag.tag();
           boolean all = entries.stream().allMatch(entry -> entry.ownTags().contains(name));
           return new ChoiceButton.Choice(
+              messages,
               name,
               tag.key(),
               all,
@@ -592,6 +593,7 @@ final class EntryActions {
   private ChoiceButton.Choice choice(
       List<EntryInfo> entries, String name, Optional<String> key, Optional<String> state) {
     return new ChoiceButton.Choice(
+        messages,
         name,
         key,
         entries.stream().allMatch(entry -> entry.keyword().equals(state)),

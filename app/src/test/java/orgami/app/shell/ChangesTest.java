@@ -477,7 +477,7 @@ class ChangesTest {
       choose("Priority", "A");
       other.apply(copy, DEMO_TITLE, new SetPriority(new SetPriority.Choice.Value('A')));
       awaitSame(copy);
-      choose("Add a tag", "urgent");
+      choose("Choose tags", "urgent");
       other.apply(copy, DEMO_TITLE, new SetTags(List.of("visio", "urgent")));
       awaitSame(copy);
       type("Hours", "0.75");
@@ -1251,7 +1251,7 @@ class ChangesTest {
     assertEquals(
         List.of("home", "x"),
         fx(() ->
-            find(ChoiceButton.class, "Add a tag").getItems().stream()
+            find(ChoiceButton.class, "Choose tags").getItems().stream()
                 .map(MenuItem::getText)
                 .toList()));
     assertEquals(

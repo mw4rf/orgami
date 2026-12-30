@@ -175,6 +175,7 @@ final class SeveralForm extends ScrollPane {
       Optional<String> word = Optional.of(one.value().word());
       choices.add(
           new Choice(
+              messages,
               partly(one.value().word(), one.count()),
               one.value().key(),
               is(model.state(), KeywordMark::word, word),
@@ -430,8 +431,8 @@ final class SeveralForm extends ScrollPane {
       keys.forEach((name, key) ->
           choices.add(
               shared.contains(name)
-                  ? new Choice(name, key, true, () -> remove(name))
-                  : new Choice(name, key, false, () -> add(List.of(name)))));
+                  ? new Choice(messages, name, key, true, () -> remove(name))
+                  : new Choice(messages, name, key, false, () -> add(List.of(name)))));
       offer.show(messages.text("inspector.tags.offer"), choices);
       visible(offer, enabled && !choices.isEmpty());
       visible(typed, enabled);
