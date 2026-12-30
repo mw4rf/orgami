@@ -25,7 +25,8 @@
     (org-deadline-warning-days orgami-oracle--integer "agenda.deadline_warning_days")
     (org-agenda-skip-scheduled-if-done orgami-oracle--boolean "agenda.skip_scheduled_if_done")
     (org-agenda-skip-deadline-if-done orgami-oracle--boolean "agenda.skip_deadline_if_done")
-    (org-agenda-skip-timestamp-if-done orgami-oracle--boolean "agenda.skip_timestamp_if_done"))
+    (org-agenda-skip-timestamp-if-done orgami-oracle--boolean "agenda.skip_timestamp_if_done")
+    (calendar-date-style orgami-oracle-agenda--date-style "agenda.diary_date_style"))
   "Rows that replace those of `orgami-oracle-settings' for this family; same format.
 They do not concern the operations family, which goes on ignoring them.")
 
@@ -35,6 +36,11 @@ They do not concern the operations family, which goes on ignoring them.")
                       (and (orgami-oracle--boolean (gethash "inherit" property :false))
                            (gethash "key" property)))
                     properties)))
+
+(defun orgami-oracle-agenda--date-style (value)
+  "Convert VALUE, the name of the order of a date in a diary sexp."
+  (pcase value ("american" 'american) ("european" 'european) ("iso" 'iso)
+         (_ (error "Unknown style: %S" value))))
 
 (defun orgami-oracle-agenda--setting-lines ()
   "Return one line for each setting whose value in this buffer is not Org's default.
@@ -177,6 +183,7 @@ Computed by Emacs, they show that the zone of the run is in force."
          (duration (funcall property 'duration))
          (time (funcall property 'time-of-day))
          (keyword (funcall property 'todo-state))
+         (text (funcall property 'txt))
          ;; Agenda reminders exist for today only; on other days the item is there for its own date.
          (reminder (and (member type '("past-scheduled" "deadline" "upcoming-deadline"))
                         (= day today) (/= day date)))
@@ -211,7 +218,11 @@ Computed by Emacs, they show that the zone of the run is in force."
           (and keyword (concat " keyword=" (substring-no-properties keyword)
                                " state=" (if (member keyword org-done-keywords) "done" "active")))
           (and diary " diary=yes")
-          "\n"))))))
+          "\n"
+          ;; Emacs computes it; the text of any other item is the headline.
+          (and (equal type "sexp")
+               (orgami-oracle-syntax--line
+                "text" (substring-no-properties text)))))))))
 
 (defun orgami-oracle-agenda-days (file first days log)
   "Return the blocks of the agenda of FILE, from the date FIRST and for a number of DAYS.
@@ -230,7 +241,10 @@ LOG lists the items of log mode to add, such as `closed'."
                (lambda (text &rest arguments)
                  (when (and text (string-match-p "Skipping entry" text))
                    (error "%s" (apply #'format-message text arguments)))
-                 (apply show-message text arguments))))
+                 (apply show-message text arguments)))
+              ;; Org beeps and waits for two seconds at each sexp that fails, on each day.
+              ((symbol-function 'beep) #'ignore)
+              ((symbol-function 'sleep-for) #'ignore))
       (org-agenda-list nil (orgami-oracle-agenda--absolute first) days))
     (with-current-buffer org-agenda-buffer-name
       (goto-char (point-min))
@@ -304,6 +318,8 @@ LOG lists the items of log mode to add, such as `closed'."
     (setenv "TZ" zone)
     (orgami-oracle--apply-settings (plist-get run :profile) settings)
     (orgami-oracle-freeze (or now "2024-02-29 14:05"))
+    ;; Org never empties it, and its keys do not have the style of the dates.
+    (clrhash org--diary-sexp-entry-cache)
     (setq buffer (find-file-noselect file))
     (with-current-buffer buffer
       (orgami-oracle--write-file

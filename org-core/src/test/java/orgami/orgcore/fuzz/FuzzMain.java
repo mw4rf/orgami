@@ -79,7 +79,7 @@ public final class FuzzMain {
     } catch (IllegalArgumentException e) {
       err.println("fuzz: " + e.getMessage());
       err.println(
-          "usage: ./og fuzz [--minutes N] [--seed S] [--target parser|inline|timestamp|codec|all]");
+          "usage: ./og fuzz [--minutes N] [--seed S] [--target parser|inline|timestamp|diary|codec|all]");
       return 2;
     }
     out.println("seed " + options.seed());

@@ -93,7 +93,8 @@ class AgendaDumpsTest {
                 + DAY
                 + "item: scheduled-reminder entry=1 line=2 date=2024-02-12 days=2 time=25:30"
                 + " minutes=-60 keyword=A state=done diary=yes\n"
-                + "item: range entry=3 line=4 part=2/3\n");
+                + "item: range entry=3 line=4 part=2/3\n"
+                + "item: sexp entry=5 line=6 diary=yes\ntext: Said\\u0009so\n");
 
     assertEquals(
         new AgendaDump(
@@ -121,7 +122,8 @@ class AgendaDumpsTest {
                             Optional.of(-60),
                             Optional.of("A"),
                             true,
-                            true),
+                            true,
+                            Optional.empty()),
                         new Item(
                             Kind.RANGE,
                             3,
@@ -133,7 +135,21 @@ class AgendaDumpsTest {
                             Optional.empty(),
                             Optional.empty(),
                             false,
-                            false))))),
+                            false,
+                            Optional.empty()),
+                        new Item(
+                            Kind.SEXP,
+                            5,
+                            6,
+                            Optional.empty(),
+                            Optional.empty(),
+                            Optional.empty(),
+                            Optional.empty(),
+                            Optional.empty(),
+                            Optional.empty(),
+                            false,
+                            true,
+                            Optional.of("Said\tso")))))),
         dump);
   }
 

@@ -49,7 +49,7 @@ class PropertySuiteTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"parser", "inline", "timestamp", "codec"})
+  @ValueSource(strings = {"parser", "inline", "timestamp", "diary", "codec"})
   void propertiesHoldForGeneratedInputs(String target) {
     PrintStream silent = new PrintStream(OutputStream.nullOutputStream());
     Fuzzer fuzzer =

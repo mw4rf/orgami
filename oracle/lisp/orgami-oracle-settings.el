@@ -7,6 +7,7 @@
 
 ;;; Code:
 
+(require 'calendar)
 (require 'orgami-oracle-toml)
 
 (defconst orgami-oracle-settings
@@ -44,6 +45,7 @@
     (org-agenda-skip-timestamp-if-done)
     (org-agenda-start-on-weekday)
     (org-agenda-span)
+    (calendar-date-style)
     (org-agenda-custom-commands)
     (org-capture-templates)
     (org-refile-targets)

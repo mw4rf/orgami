@@ -144,6 +144,7 @@ class OrgDefaultsTest {
     org.put("org-agenda-skip-timestamp-if-done", flag(agenda.skipTimestampIfDone()));
     org.put("org-agenda-start-on-weekday", (long) agenda.weekStart().getValue());
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
+    org.put("calendar-date-style", new Symbol(agenda.diaryDateStyle().word()));
 
     org.put("org-capture-templates", list(preferences.capture().templates()));
     org.put("org-refile-targets", list(preferences.refile().targets()));

@@ -149,4 +149,18 @@
  (:source "fixtures/demo/demo.org" :name "all-done-upcoming" :profile org-defaults
   :log (closed)
   :now "2026-11-16 09:00" :first "2026-11-16" :days 14)
+
+ ;; The diary expressions that are plain data (M10-T20)
+ (:source "diary-forms.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2023-07-01" :days 731)
+ (:source "diary-forms.org" :name "european" :profile org-defaults
+  :settings "agenda.diary_date_style = \"european\""
+  :now "2024-02-14 10:00" :first "2023-07-01" :days 731)
+ (:source "diary-forms.org" :name "iso" :profile org-defaults
+  :settings "agenda.diary_date_style = \"iso\""
+  :now "2024-02-14 10:00" :first "2023-07-01" :days 731)
+ (:source "diary-texts.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 9)
+ (:source "diary-refused.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
 )

@@ -17,6 +17,7 @@ item: closed entry=3 line=4 time=10:00
 item: scheduled entry=1 line=2 date=2024-02-14 keyword=TODO state=active
 item: range entry=5 line=6 part=2/3
 item: sexp entry=7 line=8 diary=yes
+text: Line
 
 day: 2024-02-15
 item: range entry=5 line=6 part=3/3 time=09:30

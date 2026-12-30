@@ -1,0 +1,38 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-refused.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: diary-refused
+priority: 1000
+
+entry: 9
+category: diary-refused
+priority: 1000
+
+entry: 16
+category: diary-refused
+priority: 1000
+
+entry: 20
+category: diary-refused
+priority: 1000
+
+entry: 28
+category: diary-refused
+priority: 1000
+
+entry: 32
+category: diary-refused
+priority: 1000
+
+entry: 37
+category: diary-refused
+priority: 1000
+
+entry: 40
+category: diary-refused
+priority: 1000

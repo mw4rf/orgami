@@ -14,7 +14,7 @@ Usage: ./og <command>
   hooks install    install the pre-push hook that runs ./og check
   oracle [--update]
                    compare the expectations with what Emacs writes, or replace them
-  fuzz [--minutes N] [--seed S] [--target parser|inline|timestamp|codec|all]
+  fuzz [--minutes N] [--seed S] [--target parser|inline|timestamp|diary|codec|all]
                    round-trip and tiling fuzzing (default: 10 minutes on all)
   fuzz --target operations [--minutes N] [--seed S]
                    the operations on generated files, through the gate; not in all

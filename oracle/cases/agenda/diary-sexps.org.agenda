@@ -13,3 +13,4 @@ item: deadline entry=5 line=6 date=2024-02-14 keyword=TODO state=active diary=ye
 item: timestamp entry=1 line=2 date=2024-02-14 diary=yes
 item: timestamp entry=9 line=10 date=2024-02-14
 item: sexp entry=7 line=8 diary=yes
+text: Second Wednesday

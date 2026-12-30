@@ -48,3 +48,4 @@ SCHEDULED: <2026-12-11 Fri> deadline: <2026-12-12 Sat> CLOSED: [2026-12-12 Sat]
 #+DATE: <2026-12-14 Tue>
 Some text.
 scheduled: <2026-12-15 Tue>
+%%(diary-float t 4) Not read

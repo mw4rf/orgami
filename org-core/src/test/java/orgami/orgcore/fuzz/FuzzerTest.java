@@ -198,7 +198,7 @@ class FuzzerTest {
   @Test
   void aNumberAloneIsTheNumberOfMinutes() {
     assertEquals(3, FuzzMain.Options.parse(List.of("3"), 5).minutes());
-    assertEquals(4, FuzzMain.Options.parse(List.of("--target", "all"), 5).targets().size());
+    assertEquals(5, FuzzMain.Options.parse(List.of("--target", "all"), 5).targets().size());
     assertEquals(5, FuzzMain.Options.parse(List.of(), 5).seed());
   }
 

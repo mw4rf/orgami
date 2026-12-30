@@ -1,0 +1,51 @@
+* A time in the text
+%%(diary-float t 3 2) 9:15 Morning
+* Two times in the text
+%%(diary-float t 3 2) Visit 14:00-15:30 here
+* Time beside other words
+%%(diary-float t 3 2) from 9am on
+* No text
+%%(diary-float t 3 2)
+* TODO No text, blanks
+%%(diary-date t t t)   
+* DONE Text next to the expression
+%%(diary-float t 3 2)text
+* Tabs and blanks around
+%%(diary-float t 3 2)	  Tabs  inside	kept 	
+* Two parts
+%%(org-class 2024 1 1 2024 12 31 3) One; two
+* Two parts with times
+%%(org-class 2024 1 1 2024 12 31 3) 8:00 One; 7:00 two;  8:30 three; 
+* Two parts, one empty
+%%(org-class 2024 1 1 2024 12 31 3) ; two
+* A percent sign that is no directive of a float
+%%(diary-float t 3 2) 100% sure
+* A time in the timestamp, and one in the headline 8:00
+<%%(diary-float t 3 2) 11:00>
+* Only in the headline 8:00
+<%%(diary-float t 3 2)>
+* TODO [#A] Scheduled at a time
+SCHEDULED: <%%(diary-float t 3 2) 11:00-12:30>
+* TODO [#C] Deadline at a time
+DEADLINE: <%%(diary-float t 3 2) 11:00>
+* Several blanks
+%%( diary-float  t	3 2 ) Blanks
+* Numbers written otherwise
+%%(diary-float t +3 02.) Numbers
+* Tag of the text
+%%(diary-float t 3 2) Text :tag:
+* Date in the text
+%%(diary-float t 3 2) Before [2024-01-01 Mon 10:00] after 12:45
+* Headline with a tag :work:
+%%(diary-float t 3 2) With the tag
+* A second expression on the line
+%%(diary-float t 3 2) (diary-float t 3 3) kept
+* Two on their day
+<%%(diary-float t 3 2)> and <%%(diary-date 2 14 2024)>
+* Link in the text
+%%(diary-float t 3 2) See [[https://example.org][this]]
+* Same line twice
+%%(diary-date 2 14 2024) First
+%%(diary-date 2 14 2024) Second
+* Before the text of an anniversary
+%%(diary-anniversary 2 14 2001) 10:00 Party %d%s

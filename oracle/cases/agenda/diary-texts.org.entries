@@ -1,0 +1,115 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-texts.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: diary-texts
+priority: 1000
+
+entry: 3
+category: diary-texts
+priority: 1000
+
+entry: 5
+category: diary-texts
+priority: 1000
+
+entry: 7
+category: diary-texts
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: diary-texts
+priority: 1000
+
+entry: 11
+keyword: DONE
+state: done
+category: diary-texts
+priority: 1000
+
+entry: 13
+category: diary-texts
+priority: 1000
+
+entry: 15
+category: diary-texts
+priority: 1000
+
+entry: 17
+category: diary-texts
+priority: 1000
+
+entry: 19
+category: diary-texts
+priority: 1000
+
+entry: 21
+category: diary-texts
+priority: 1000
+
+entry: 23
+category: diary-texts
+priority: 1000
+
+entry: 25
+category: diary-texts
+priority: 1000
+
+entry: 27
+keyword: TODO
+state: active
+category: diary-texts
+priority: 2000
+
+entry: 29
+keyword: TODO
+state: active
+category: diary-texts
+priority: 0
+
+entry: 31
+category: diary-texts
+priority: 1000
+
+entry: 33
+category: diary-texts
+priority: 1000
+
+entry: 35
+category: diary-texts
+priority: 1000
+
+entry: 37
+category: diary-texts
+priority: 1000
+
+entry: 39
+category: diary-texts
+priority: 1000
+tags: :work:
+
+entry: 41
+category: diary-texts
+priority: 1000
+
+entry: 43
+category: diary-texts
+priority: 1000
+
+entry: 45
+category: diary-texts
+priority: 1000
+
+entry: 47
+category: diary-texts
+priority: 1000
+
+entry: 50
+category: diary-texts
+priority: 1000

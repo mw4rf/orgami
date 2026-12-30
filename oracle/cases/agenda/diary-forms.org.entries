@@ -1,0 +1,406 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-forms.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: diary-forms
+priority: 1000
+
+entry: 3
+category: diary-forms
+priority: 1000
+
+entry: 5
+category: diary-forms
+priority: 1000
+
+entry: 7
+category: diary-forms
+priority: 1000
+
+entry: 9
+category: diary-forms
+priority: 1000
+
+entry: 11
+category: diary-forms
+priority: 1000
+
+entry: 13
+category: diary-forms
+priority: 1000
+
+entry: 15
+category: diary-forms
+priority: 1000
+
+entry: 17
+category: diary-forms
+priority: 1000
+
+entry: 19
+category: diary-forms
+priority: 1000
+
+entry: 21
+category: diary-forms
+priority: 1000
+
+entry: 23
+category: diary-forms
+priority: 1000
+
+entry: 25
+category: diary-forms
+priority: 1000
+
+entry: 27
+category: diary-forms
+priority: 1000
+
+entry: 29
+category: diary-forms
+priority: 1000
+
+entry: 31
+category: diary-forms
+priority: 1000
+
+entry: 33
+category: diary-forms
+priority: 1000
+
+entry: 35
+category: diary-forms
+priority: 1000
+
+entry: 37
+category: diary-forms
+priority: 1000
+
+entry: 39
+category: diary-forms
+priority: 1000
+
+entry: 41
+category: diary-forms
+priority: 1000
+
+entry: 43
+category: diary-forms
+priority: 1000
+
+entry: 45
+category: diary-forms
+priority: 1000
+
+entry: 47
+category: diary-forms
+priority: 1000
+
+entry: 49
+category: diary-forms
+priority: 1000
+
+entry: 51
+category: diary-forms
+priority: 1000
+
+entry: 53
+category: diary-forms
+priority: 1000
+
+entry: 55
+category: diary-forms
+priority: 1000
+
+entry: 57
+category: diary-forms
+priority: 1000
+
+entry: 59
+category: diary-forms
+priority: 1000
+
+entry: 61
+category: diary-forms
+priority: 1000
+
+entry: 63
+category: diary-forms
+priority: 1000
+
+entry: 65
+category: diary-forms
+priority: 1000
+
+entry: 67
+category: diary-forms
+priority: 1000
+
+entry: 69
+category: diary-forms
+priority: 1000
+
+entry: 71
+category: diary-forms
+priority: 1000
+
+entry: 73
+category: diary-forms
+priority: 1000
+
+entry: 75
+category: diary-forms
+priority: 1000
+
+entry: 77
+category: diary-forms
+priority: 1000
+
+entry: 79
+category: diary-forms
+priority: 1000
+
+entry: 81
+category: diary-forms
+priority: 1000
+
+entry: 83
+category: diary-forms
+priority: 1000
+
+entry: 85
+category: diary-forms
+priority: 1000
+
+entry: 87
+category: diary-forms
+priority: 1000
+
+entry: 89
+category: diary-forms
+priority: 1000
+
+entry: 91
+category: diary-forms
+priority: 1000
+
+entry: 93
+category: diary-forms
+priority: 1000
+
+entry: 95
+category: diary-forms
+priority: 1000
+
+entry: 97
+category: diary-forms
+priority: 1000
+
+entry: 99
+category: diary-forms
+priority: 1000
+
+entry: 101
+category: diary-forms
+priority: 1000
+
+entry: 103
+category: diary-forms
+priority: 1000
+
+entry: 105
+category: diary-forms
+priority: 1000
+
+entry: 107
+category: diary-forms
+priority: 1000
+
+entry: 109
+category: diary-forms
+priority: 1000
+
+entry: 111
+category: diary-forms
+priority: 1000
+
+entry: 113
+category: diary-forms
+priority: 1000
+
+entry: 115
+category: diary-forms
+priority: 1000
+
+entry: 117
+category: diary-forms
+priority: 1000
+
+entry: 119
+category: diary-forms
+priority: 1000
+
+entry: 121
+category: diary-forms
+priority: 1000
+
+entry: 123
+category: diary-forms
+priority: 1000
+
+entry: 125
+category: diary-forms
+priority: 1000
+
+entry: 127
+category: diary-forms
+priority: 1000
+
+entry: 129
+category: diary-forms
+priority: 1000
+
+entry: 131
+category: diary-forms
+priority: 1000
+
+entry: 133
+category: diary-forms
+priority: 1000
+
+entry: 135
+category: diary-forms
+priority: 1000
+
+entry: 137
+category: diary-forms
+priority: 1000
+
+entry: 139
+category: diary-forms
+priority: 1000
+
+entry: 141
+category: diary-forms
+priority: 1000
+
+entry: 143
+category: diary-forms
+priority: 1000
+
+entry: 145
+category: diary-forms
+priority: 1000
+
+entry: 147
+category: diary-forms
+priority: 1000
+
+entry: 149
+category: diary-forms
+priority: 1000
+
+entry: 151
+category: diary-forms
+priority: 1000
+
+entry: 153
+category: diary-forms
+priority: 1000
+
+entry: 155
+category: diary-forms
+priority: 1000
+
+entry: 157
+category: diary-forms
+priority: 1000
+
+entry: 159
+category: diary-forms
+priority: 1000
+
+entry: 161
+category: diary-forms
+priority: 1000
+
+entry: 163
+category: diary-forms
+priority: 1000
+
+entry: 165
+category: diary-forms
+priority: 1000
+
+entry: 167
+category: diary-forms
+priority: 1000
+
+entry: 169
+category: diary-forms
+priority: 1000
+
+entry: 171
+category: diary-forms
+priority: 1000
+
+entry: 173
+category: diary-forms
+priority: 1000
+
+entry: 175
+category: diary-forms
+priority: 1000
+
+entry: 177
+category: diary-forms
+priority: 1000
+
+entry: 179
+category: diary-forms
+priority: 1000
+
+entry: 181
+category: diary-forms
+priority: 1000
+
+entry: 183
+category: diary-forms
+priority: 1000
+
+entry: 185
+category: diary-forms
+priority: 1000
+
+entry: 187
+category: diary-forms
+priority: 1000
+
+entry: 189
+category: diary-forms
+priority: 1000
+
+entry: 191
+category: diary-forms
+priority: 1000
+
+entry: 193
+category: diary-forms
+priority: 1000
+
+entry: 195
+category: diary-forms
+priority: 1000
+
+entry: 197
+category: diary-forms
+priority: 1000
+
+entry: 199
+category: diary-forms
+priority: 1000

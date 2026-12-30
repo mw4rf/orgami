@@ -1,0 +1,2533 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-forms.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2023-07-01
+days: 731
+
+day: 2023-07-01
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=131 line=132 diary=yes
+text: D 22561st
+
+day: 2023-07-03
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2023-07-04
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=129 line=130 diary=yes
+text: C 13536th
+
+day: 2023-07-05
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2023-07-13
+item: timestamp entry=191 line=192 date=2023-07-13 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2023-07-15
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2023-07-18
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2023-07-19
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2023-07-22
+item: sexp entry=137 line=138 diary=yes
+text: G 7612
+
+day: 2023-07-23
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2023-07-26
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2023-07-28
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2023-07-29
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2023-07-30
+item: sexp entry=133 line=134 diary=yes
+text: E 7th
+
+day: 2023-07-31
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=131 line=132 diary=yes
+text: D 22562nd
+
+day: 2023-08-01
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2023-08-02
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2023-08-07
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+
+day: 2023-08-08
+item: sexp entry=23 line=24 diary=yes
+text: Year zero 2023
+
+day: 2023-08-09
+item: sexp entry=25 line=26 diary=yes
+text: Year before zero 2028
+
+day: 2023-08-10
+item: timestamp entry=191 line=192 date=2023-08-10 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2023-08-12
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2023-08-15
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2023-08-20
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2023-08-23
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=129 line=130 diary=yes
+text: C 13537th
+
+day: 2023-08-25
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2023-08-28
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2023-08-29
+item: sexp entry=133 line=134 diary=yes
+text: E 8th
+
+day: 2023-08-30
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=131 line=132 diary=yes
+text: D 22563rd
+
+day: 2023-09-02
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=135 line=136 diary=yes
+text: F 6663rd
+
+day: 2023-09-04
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2023-09-05
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2023-09-06
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2023-09-09
+item: sexp entry=11 line=12 diary=yes
+text: Suffix first 44 then th, 100%
+
+day: 2023-09-14
+item: timestamp entry=191 line=192 date=2023-09-14 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2023-09-16
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2023-09-17
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2023-09-19
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2023-09-20
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2023-09-27
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2023-09-28
+item: sexp entry=133 line=134 diary=yes
+text: E 9th
+
+day: 2023-09-29
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=131 line=132 diary=yes
+text: D 22564th
+
+day: 2023-09-30
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2023-10-02
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2023-10-03
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2023-10-04
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2023-10-10
+item: sexp entry=17 line=18 diary=yes
+text: 13; two parts th
+
+day: 2023-10-12
+item: timestamp entry=191 line=192 date=2023-10-12 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+item: sexp entry=129 line=130 diary=yes
+text: C 13538th
+
+day: 2023-10-14
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2023-10-17
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2023-10-18
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2023-10-22
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=151 line=152 diary=yes
+text: G
+item: sexp entry=157 line=158 diary=yes
+text: J
+
+day: 2023-10-25
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2023-10-27
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=137 line=138 diary=yes
+text: G 7613
+
+day: 2023-10-28
+item: sexp entry=133 line=134 diary=yes
+text: E 10th
+
+day: 2023-10-29
+item: sexp entry=131 line=132 diary=yes
+text: D 22565th
+
+day: 2023-10-30
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2023-10-31
+item: sexp entry=29 line=30 diary=yes
+text: B 75th
+
+day: 2023-11-01
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2023-11-04
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2023-11-06
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2023-11-07
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2023-11-09
+item: timestamp entry=191 line=192 date=2023-11-09 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2023-11-18
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2023-11-19
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2023-11-21
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2023-11-22
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=157 line=158 diary=yes
+text: J
+
+day: 2023-11-23
+item: sexp entry=57 line=58 diary=yes
+text: Fourth Thursday of November
+
+day: 2023-11-24
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2023-11-27
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=133 line=134 diary=yes
+text: E 11th
+
+day: 2023-11-28
+item: sexp entry=131 line=132 diary=yes
+text: D 22566th
+
+day: 2023-11-29
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2023-12-01
+item: sexp entry=129 line=130 diary=yes
+text: C 13539th
+
+day: 2023-12-02
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2023-12-04
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2023-12-05
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=117 line=118 diary=yes
+text: Month zero, A
+
+day: 2023-12-06
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=117 line=118 diary=yes
+text: Month zero, A
+
+day: 2023-12-07
+item: sexp entry=117 line=118 diary=yes
+text: Month zero, A
+
+day: 2023-12-08
+item: sexp entry=117 line=118 diary=yes
+text: Month zero, A
+
+day: 2023-12-11
+item: sexp entry=135 line=136 diary=yes
+text: F 6664th
+
+day: 2023-12-14
+item: timestamp entry=191 line=192 date=2023-12-14 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2023-12-16
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2023-12-19
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2023-12-20
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2023-12-22
+item: sexp entry=157 line=158 diary=yes
+text: J
+
+day: 2023-12-24
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2023-12-27
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=133 line=134 diary=yes
+text: E 12th
+
+day: 2023-12-28
+item: sexp entry=131 line=132 diary=yes
+text: D 22567th
+
+day: 2023-12-29
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2023-12-30
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-01-01
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=65 line=66 diary=yes
+text: First Monday from 30 December
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2024-01-02
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2024-01-03
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=127 line=128 diary=yes
+text: B 0th
+
+day: 2024-01-05
+item: sexp entry=145 line=146 diary=yes
+text: D
+item: sexp entry=181 line=182 diary=yes
+text: Month that overflows
+
+day: 2024-01-06
+item: sexp entry=165 line=166 diary=yes
+text: N
+
+day: 2024-01-07
+item: sexp entry=165 line=166 diary=yes
+text: N
+
+day: 2024-01-11
+item: timestamp entry=191 line=192 date=2024-01-11 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-01-12
+item: sexp entry=181 line=182 diary=yes
+text: Month that overflows
+
+day: 2024-01-13
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+item: sexp entry=79 line=80 diary=yes
+text: Seventh last Saturday
+
+day: 2024-01-15
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-01-16
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-01-17
+item: timestamp entry=199 line=200 date=2024-01-17 diary=yes
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-01-19
+item: sexp entry=181 line=182 diary=yes
+text: Month that overflows
+
+day: 2024-01-20
+item: sexp entry=129 line=130 diary=yes
+text: C 13540th
+
+day: 2024-01-21
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-01-22
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-01-24
+item: timestamp entry=199 line=200 date=2024-01-24 diary=yes
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-01-26
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=133 line=134 diary=yes
+text: E 13th
+
+day: 2024-01-27
+item: sexp entry=131 line=132 diary=yes
+text: D 22568th
+
+day: 2024-01-29
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-01-31
+item: timestamp entry=199 line=200 date=2024-01-31 diary=yes
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-02-01
+item: sexp entry=137 line=138 diary=yes
+text: G 7614
+
+day: 2024-02-03
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-02-05
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=145 line=146 diary=yes
+text: D
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-02-06
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2024-02-07
+item: timestamp entry=199 line=200 date=2024-02-07 diary=yes
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-02-08
+item: timestamp entry=191 line=192 date=2024-02-08 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-02-12
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-02-14
+item: timestamp entry=199 line=200 date=2024-02-14 diary=yes
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-02-17
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-02-18
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-02-20
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-02-21
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-02-22
+item: sexp entry=127 line=128 diary=yes
+text: B 1st
+
+day: 2024-02-23
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-02-25
+item: sexp entry=133 line=134 diary=yes
+text: E 14th
+
+day: 2024-02-26
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=131 line=132 diary=yes
+text: D 22569th
+
+day: 2024-02-27
+item: sexp entry=95 line=96 diary=yes
+text: A
+
+day: 2024-02-28
+item: timestamp entry=199 line=200 date=2024-02-28 diary=yes
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=95 line=96 diary=yes
+text: A
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-02-29
+item: sexp entry=7 line=8 diary=yes
+text: Leap day 24th
+item: sexp entry=41 line=42 diary=yes
+text: H 28th
+item: sexp entry=95 line=96 diary=yes
+text: A
+
+day: 2024-03-01
+item: timestamp entry=195 line=196 date=2024-03-01 diary=yes
+item: sexp entry=95 line=96 diary=yes
+text: A
+item: sexp entry=125 line=126 diary=yes
+text: A 0th
+
+day: 2024-03-02
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=95 line=96 diary=yes
+text: A
+item: sexp entry=105 line=106 diary=yes
+text: Day that overflows, A
+
+day: 2024-03-03
+item: sexp entry=105 line=106 diary=yes
+text: Day that overflows, A
+
+day: 2024-03-04
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-03-05
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=139 line=140 diary=yes
+text: A
+item: sexp entry=145 line=146 diary=yes
+text: D
+item: sexp entry=169 line=170 diary=yes
+text: P
+
+day: 2024-03-06
+item: timestamp entry=199 line=200 date=2024-03-06 diary=yes
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-03-10
+item: sexp entry=129 line=130 diary=yes
+text: C 13541st
+
+day: 2024-03-11
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-03-12
+item: sexp entry=9 line=10 diary=yes
+text: No year 100th
+
+day: 2024-03-13
+item: timestamp entry=199 line=200 date=2024-03-13 diary=yes
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-03-14
+item: timestamp entry=191 line=192 date=2024-03-14 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-03-16
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-03-18
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-03-19
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-03-20
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=135 line=136 diary=yes
+text: F 6665th
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-03-24
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-03-25
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-03-26
+item: sexp entry=133 line=134 diary=yes
+text: E 15th
+
+day: 2024-03-27
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=131 line=132 diary=yes
+text: D 22570th
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-03-29
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-03-30
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-04-01
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-04-02
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2024-04-03
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-04-05
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-04-08
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-04-10
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-04-11
+item: timestamp entry=191 line=192 date=2024-04-11 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-04-12
+item: sexp entry=127 line=128 diary=yes
+text: B 2nd
+
+day: 2024-04-13
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-04-15
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-04-16
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-04-17
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-04-20
+item: sexp entry=125 line=126 diary=yes
+text: A 1st
+
+day: 2024-04-21
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-04-22
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-04-24
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-04-25
+item: sexp entry=133 line=134 diary=yes
+text: E 16th
+
+day: 2024-04-26
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=131 line=132 diary=yes
+text: D 22571st
+
+day: 2024-04-29
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=129 line=130 diary=yes
+text: C 13542nd
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-04-30
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-05-01
+item: timestamp entry=197 line=198 date=2024-05-01 diary=yes
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-05-02
+item: timestamp entry=197 line=198 date=2024-05-02 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-03
+item: timestamp entry=193 line=194 date=2024-05-03 diary=yes
+item: timestamp entry=197 line=198 date=2024-05-03 diary=yes
+item: sexp entry=101 line=102 diary=yes
+text: D
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=141 line=142 diary=yes
+text: B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-04
+item: timestamp entry=187 line=188 date=2024-05-04 diary=yes
+item: timestamp entry=189 line=190 date=2024-05-04 diary=yes
+item: timestamp entry=193 line=194 date=2024-05-04 diary=yes
+item: timestamp entry=197 line=198 date=2024-05-04 diary=yes
+item: sexp entry=1 line=2 diary=yes
+text: Birthday, 34th
+item: sexp entry=3 line=4 diary=yes
+text: With a mark, 34
+item: sexp entry=27 line=28 diary=yes
+text: A 34th
+item: sexp entry=35 line=36 diary=yes
+text: E 100th
+item: sexp entry=37 line=38 diary=yes
+text: F 100th
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=101 line=102 diary=yes
+text: D
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-05
+item: timestamp entry=197 line=198 date=2024-05-05 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=145 line=146 diary=yes
+text: D
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-06
+item: timestamp entry=197 line=198 date=2024-05-06 diary=yes
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-05-07
+item: timestamp entry=197 line=198 date=2024-05-07 diary=yes
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-08
+item: timestamp entry=197 line=198 date=2024-05-08 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=137 line=138 diary=yes
+text: G 7615
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-05-09
+item: timestamp entry=191 line=192 date=2024-05-09 diary=yes
+item: timestamp entry=197 line=198 date=2024-05-09 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-10
+item: timestamp entry=197 line=198 date=2024-05-10 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-11
+item: timestamp entry=197 line=198 date=2024-05-11 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-12
+item: timestamp entry=197 line=198 date=2024-05-12 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-13
+item: timestamp entry=197 line=198 date=2024-05-13 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-05-14
+item: timestamp entry=197 line=198 date=2024-05-14 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-15
+item: timestamp entry=197 line=198 date=2024-05-15 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-05-16
+item: timestamp entry=197 line=198 date=2024-05-16 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-17
+item: timestamp entry=197 line=198 date=2024-05-17 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-18
+item: timestamp entry=197 line=198 date=2024-05-18 diary=yes
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-19
+item: timestamp entry=197 line=198 date=2024-05-19 diary=yes
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-20
+item: timestamp entry=197 line=198 date=2024-05-20 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-05-21
+item: timestamp entry=197 line=198 date=2024-05-21 diary=yes
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-22
+item: timestamp entry=197 line=198 date=2024-05-22 diary=yes
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-05-23
+item: timestamp entry=197 line=198 date=2024-05-23 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-24
+item: timestamp entry=197 line=198 date=2024-05-24 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-25
+item: timestamp entry=197 line=198 date=2024-05-25 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=133 line=134 diary=yes
+text: E 17th
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-26
+item: timestamp entry=197 line=198 date=2024-05-26 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=131 line=132 diary=yes
+text: D 22572nd
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-27
+item: timestamp entry=197 line=198 date=2024-05-27 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-28
+item: timestamp entry=197 line=198 date=2024-05-28 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-29
+item: timestamp entry=197 line=198 date=2024-05-29 diary=yes
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-05-30
+item: timestamp entry=195 line=196 date=2024-05-30 diary=yes
+item: timestamp entry=197 line=198 date=2024-05-30 diary=yes
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-05-31
+item: timestamp entry=197 line=198 date=2024-05-31 diary=yes
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=147 line=148 diary=yes
+text: E
+
+day: 2024-06-01
+item: sexp entry=13 line=14 diary=yes
+text: Text without number
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=127 line=128 diary=yes
+text: B 3rd
+
+day: 2024-06-02
+item: sexp entry=15 line=16 diary=yes
+text: 22 only
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-03
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-06-04
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-05
+item: sexp entry=83 line=84 diary=yes
+text: Rank zero with a day
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=145 line=146 diary=yes
+text: D
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-06-06
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-07
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-08
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-09
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=125 line=126 diary=yes
+text: A 2nd
+
+day: 2024-06-10
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=175 line=176 diary=yes
+text: Without weeks
+
+day: 2024-06-11
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-12
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=173 line=174 diary=yes
+text: Class
+
+day: 2024-06-13
+item: timestamp entry=191 line=192 date=2024-06-13 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-14
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-15
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-16
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-17
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-18
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+item: sexp entry=89 line=90 diary=yes
+text: Far
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=129 line=130 diary=yes
+text: C 13543rd
+
+day: 2024-06-19
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-20
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-21
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-22
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-23
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-24
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=133 line=134 diary=yes
+text: E 18th
+
+day: 2024-06-25
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=131 line=132 diary=yes
+text: D 22573rd
+
+day: 2024-06-26
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-27
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-28
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=135 line=136 diary=yes
+text: F 6666th
+
+day: 2024-06-29
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-06-30
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-01
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=123 line=124 diary=yes
+text: 31 June, A
+
+day: 2024-07-02
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=123 line=124 diary=yes
+text: 31 June, A
+
+day: 2024-07-03
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-04
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-05
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-07-06
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-07
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-08
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-09
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-10
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-11
+item: timestamp entry=191 line=192 date=2024-07-11 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-12
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-13
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-14
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-15
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-16
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-17
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-18
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-19
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-20
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-21
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=127 line=128 diary=yes
+text: B 4th
+
+day: 2024-07-22
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-23
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-24
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=133 line=134 diary=yes
+text: E 19th
+
+day: 2024-07-25
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=131 line=132 diary=yes
+text: D 22574th
+
+day: 2024-07-26
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-27
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-28
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-29
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+item: sexp entry=125 line=126 diary=yes
+text: A 3rd
+
+day: 2024-07-30
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-07-31
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=119 line=120 diary=yes
+text: Month zero, B
+
+day: 2024-08-03
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-08-05
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-08-06
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2024-08-07
+item: sexp entry=129 line=130 diary=yes
+text: C 13544th
+
+day: 2024-08-08
+item: timestamp entry=191 line=192 date=2024-08-08 diary=yes
+item: sexp entry=23 line=24 diary=yes
+text: Year zero 2024
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-08-09
+item: sexp entry=25 line=26 diary=yes
+text: Year before zero 2029
+
+day: 2024-08-13
+item: sexp entry=137 line=138 diary=yes
+text: G 7616
+
+day: 2024-08-17
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-08-18
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-08-20
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-08-21
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2024-08-23
+item: sexp entry=133 line=134 diary=yes
+text: E 20th
+
+day: 2024-08-24
+item: sexp entry=131 line=132 diary=yes
+text: D 22575th
+
+day: 2024-08-28
+item: timestamp entry=195 line=196 date=2024-08-28 diary=yes
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2024-08-30
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-08-31
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-09-02
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2024-09-03
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=185 line=186 diary=yes
+text: Weeks that are none
+
+day: 2024-09-04
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2024-09-05
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-09-09
+item: sexp entry=11 line=12 diary=yes
+text: Suffix first 45 then th, 100%
+item: sexp entry=127 line=128 diary=yes
+text: B 5th
+
+day: 2024-09-10
+item: sexp entry=185 line=186 diary=yes
+text: Weeks that are none
+
+day: 2024-09-12
+item: timestamp entry=191 line=192 date=2024-09-12 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-09-14
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-09-17
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+item: sexp entry=125 line=126 diary=yes
+text: A 4th
+item: sexp entry=185 line=186 diary=yes
+text: Weeks that are none
+
+day: 2024-09-18
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2024-09-22
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=133 line=134 diary=yes
+text: E 21st
+
+day: 2024-09-23
+item: sexp entry=131 line=132 diary=yes
+text: D 22576th
+
+day: 2024-09-24
+item: sexp entry=185 line=186 diary=yes
+text: Weeks that are none
+
+day: 2024-09-25
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2024-09-26
+item: sexp entry=129 line=130 diary=yes
+text: C 13545th
+
+day: 2024-09-27
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-09-30
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2024-10-01
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2024-10-02
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2024-10-05
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-10-06
+item: sexp entry=135 line=136 diary=yes
+text: F 6667th
+
+day: 2024-10-07
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+
+day: 2024-10-10
+item: timestamp entry=191 line=192 date=2024-10-10 diary=yes
+item: sexp entry=17 line=18 diary=yes
+text: 14; two parts th
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-10-15
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-10-19
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-10-20
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-10-22
+item: sexp entry=133 line=134 diary=yes
+text: E 22nd
+item: sexp entry=151 line=152 diary=yes
+text: G
+item: sexp entry=157 line=158 diary=yes
+text: J
+
+day: 2024-10-23
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=131 line=132 diary=yes
+text: D 22577th
+
+day: 2024-10-25
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-10-28
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2024-10-29
+item: sexp entry=127 line=128 diary=yes
+text: B 6th
+
+day: 2024-10-30
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2024-10-31
+item: sexp entry=29 line=30 diary=yes
+text: B 76th
+
+day: 2024-11-02
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-11-04
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2024-11-05
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-11-06
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=125 line=126 diary=yes
+text: A 5th
+
+day: 2024-11-14
+item: timestamp entry=191 line=192 date=2024-11-14 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-11-15
+item: sexp entry=129 line=130 diary=yes
+text: C 13546th
+
+day: 2024-11-16
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-11-17
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2024-11-18
+item: sexp entry=137 line=138 diary=yes
+text: G 7617
+
+day: 2024-11-19
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-11-20
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2024-11-21
+item: sexp entry=133 line=134 diary=yes
+text: E 23rd
+
+day: 2024-11-22
+item: sexp entry=131 line=132 diary=yes
+text: D 22578th
+item: sexp entry=157 line=158 diary=yes
+text: J
+
+day: 2024-11-26
+item: timestamp entry=195 line=196 date=2024-11-26 diary=yes
+
+day: 2024-11-27
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2024-11-28
+item: sexp entry=57 line=58 diary=yes
+text: Fourth Thursday of November
+
+day: 2024-11-29
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-11-30
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2024-12-01
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2024-12-02
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2024-12-03
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2024-12-04
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2024-12-05
+item: sexp entry=145 line=146 diary=yes
+text: D
+
+day: 2024-12-08
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2024-12-09
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2024-12-12
+item: timestamp entry=191 line=192 date=2024-12-12 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2024-12-14
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2024-12-15
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2024-12-16
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2024-12-17
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2024-12-18
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=127 line=128 diary=yes
+text: B 7th
+
+day: 2024-12-21
+item: sexp entry=133 line=134 diary=yes
+text: E 24th
+
+day: 2024-12-22
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=131 line=132 diary=yes
+text: D 22579th
+item: sexp entry=157 line=158 diary=yes
+text: J
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2024-12-25
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2024-12-26
+item: sexp entry=125 line=126 diary=yes
+text: A 6th
+
+day: 2024-12-27
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2024-12-30
+item: sexp entry=65 line=66 diary=yes
+text: First Monday from 30 December
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2025-01-01
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2025-01-04
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=129 line=130 diary=yes
+text: C 13547th
+
+day: 2025-01-05
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-06
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=165 line=166 diary=yes
+text: N
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2025-01-07
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=165 line=166 diary=yes
+text: N
+
+day: 2025-01-08
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-09
+item: timestamp entry=191 line=192 date=2025-01-09 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-10
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-11
+item: sexp entry=79 line=80 diary=yes
+text: Seventh last Saturday
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-12
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2025-01-13
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2025-01-14
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=135 line=136 diary=yes
+text: F 6668th
+
+day: 2025-01-15
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-16
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-17
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-18
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-19
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2025-01-20
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=133 line=134 diary=yes
+text: E 25th
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2025-01-21
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=131 line=132 diary=yes
+text: D 22580th
+
+day: 2025-01-22
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-23
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-24
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-25
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-26
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=179 line=180 diary=yes
+text: New year, Sundays
+item: sexp entry=179 line=180 diary=yes
+text: second part
+
+day: 2025-01-27
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+item: sexp entry=177 line=178 diary=yes
+text: New year
+
+day: 2025-01-28
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-29
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-30
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-01-31
+item: sexp entry=5 line=6 diary=yes
+text: From 1 years
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-02-01
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-02-02
+item: sexp entry=111 line=112 diary=yes
+text: Month that overflows, A
+
+day: 2025-02-03
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2025-02-04
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2025-02-05
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2025-02-06
+item: sexp entry=127 line=128 diary=yes
+text: B 8th
+
+day: 2025-02-13
+item: timestamp entry=191 line=192 date=2025-02-13 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2025-02-14
+item: sexp entry=125 line=126 diary=yes
+text: A 7th
+
+day: 2025-02-15
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2025-02-16
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2025-02-18
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2025-02-19
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=133 line=134 diary=yes
+text: E 26th
+
+day: 2025-02-20
+item: sexp entry=131 line=132 diary=yes
+text: D 22581st
+
+day: 2025-02-23
+item: sexp entry=129 line=130 diary=yes
+text: C 13548th
+item: sexp entry=137 line=138 diary=yes
+text: G 7618
+
+day: 2025-02-24
+item: timestamp entry=195 line=196 date=2025-02-24 diary=yes
+
+day: 2025-02-26
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2025-02-28
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2025-03-01
+item: sexp entry=7 line=8 diary=yes
+text: Leap day 25th
+item: sexp entry=41 line=42 diary=yes
+text: H 29th
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2025-03-03
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2025-03-04
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2025-03-05
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+item: sexp entry=169 line=170 diary=yes
+text: P
+
+day: 2025-03-12
+item: sexp entry=9 line=10 diary=yes
+text: No year 100th
+
+day: 2025-03-13
+item: timestamp entry=191 line=192 date=2025-03-13 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2025-03-15
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2025-03-18
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2025-03-19
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2025-03-21
+item: sexp entry=133 line=134 diary=yes
+text: E 27th
+
+day: 2025-03-22
+item: sexp entry=131 line=132 diary=yes
+text: D 22582nd
+
+day: 2025-03-23
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2025-03-26
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2025-03-28
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+item: sexp entry=127 line=128 diary=yes
+text: B 9th
+
+day: 2025-03-29
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2025-03-31
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2025-04-01
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2025-04-02
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2025-04-05
+item: sexp entry=125 line=126 diary=yes
+text: A 8th
+
+day: 2025-04-07
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+
+day: 2025-04-10
+item: timestamp entry=191 line=192 date=2025-04-10 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2025-04-12
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2025-04-14
+item: sexp entry=129 line=130 diary=yes
+text: C 13549th
+
+day: 2025-04-15
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2025-04-20
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+item: sexp entry=133 line=134 diary=yes
+text: E 28th
+
+day: 2025-04-21
+item: sexp entry=131 line=132 diary=yes
+text: D 22583rd
+
+day: 2025-04-23
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2025-04-24
+item: sexp entry=135 line=136 diary=yes
+text: F 6669th
+
+day: 2025-04-25
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2025-04-28
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+
+day: 2025-04-30
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2025-05-03
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+
+day: 2025-05-04
+item: timestamp entry=187 line=188 date=2025-05-04 diary=yes
+item: timestamp entry=189 line=190 date=2025-05-04 diary=yes
+item: sexp entry=1 line=2 diary=yes
+text: Birthday, 35th
+item: sexp entry=3 line=4 diary=yes
+text: With a mark, 35
+item: sexp entry=27 line=28 diary=yes
+text: A 35th
+item: sexp entry=35 line=36 diary=yes
+text: E 100th
+item: sexp entry=37 line=38 diary=yes
+text: F 100th
+
+day: 2025-05-05
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2025-05-06
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+
+day: 2025-05-08
+item: timestamp entry=191 line=192 date=2025-05-08 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2025-05-17
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+item: sexp entry=127 line=128 diary=yes
+text: B 10th
+
+day: 2025-05-18
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2025-05-20
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+item: sexp entry=133 line=134 diary=yes
+text: E 29th
+
+day: 2025-05-21
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+item: sexp entry=131 line=132 diary=yes
+text: D 22584th
+
+day: 2025-05-25
+item: timestamp entry=195 line=196 date=2025-05-25 diary=yes
+item: sexp entry=125 line=126 diary=yes
+text: A 9th
+
+day: 2025-05-28
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2025-05-30
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2025-05-31
+item: sexp entry=75 line=76 diary=yes
+text: Fifth Saturday
+item: sexp entry=137 line=138 diary=yes
+text: G 7619
+
+day: 2025-06-01
+item: sexp entry=13 line=14 diary=yes
+text: Text without number
+
+day: 2025-06-02
+item: sexp entry=15 line=16 diary=yes
+text: 23 only
+item: sexp entry=51 line=52 diary=yes
+text: First Monday; and a part
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd
+item: sexp entry=87 line=88 diary=yes
+text: No such day
+
+day: 2025-06-03
+item: sexp entry=73 line=74 diary=yes
+text: With a mark
+item: sexp entry=129 line=130 diary=yes
+text: C 13550th
+
+day: 2025-06-04
+item: sexp entry=83 line=84 diary=yes
+text: Rank zero with a day
+item: sexp entry=91 line=92 diary=yes
+text: The 31st
+
+day: 2025-06-12
+item: timestamp entry=191 line=192 date=2025-06-12 diary=yes
+item: sexp entry=47 line=48 diary=yes
+text: Second Thursday
+item: sexp entry=49 line=50 diary=yes
+text: Percent %d stays %s
+
+day: 2025-06-14
+item: sexp entry=77 line=78 diary=yes
+text: Seventh Saturday
+
+day: 2025-06-17
+item: sexp entry=71 line=72 diary=yes
+text: With a day and a mark
+
+day: 2025-06-18
+item: sexp entry=59 line=60 diary=yes
+text: Quarterly
+item: sexp entry=81 line=82 diary=yes
+text: Rank zero
+
+day: 2025-06-19
+item: sexp entry=133 line=134 diary=yes
+text: E 30th
+
+day: 2025-06-20
+item: sexp entry=131 line=132 diary=yes
+text: D 22585th
+
+day: 2025-06-22
+item: sexp entry=55 line=56 diary=yes
+text: Last Sunday but one
+
+day: 2025-06-24
+item: sexp entry=89 line=90 diary=yes
+text: Far
+
+day: 2025-06-25
+item: sexp entry=93 line=94 diary=yes
+text: Before the 31st
+
+day: 2025-06-27
+item: sexp entry=53 line=54 diary=yes
+text: Last Friday
+
+day: 2025-06-30
+item: sexp entry=67 line=68 diary=yes
+text: First Monday from the 30th
+item: sexp entry=69 line=70 diary=yes
+text: Last Monday up to the 3rd

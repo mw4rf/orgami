@@ -62,7 +62,7 @@ public record AgendaDump(
     CLOCK,
     /** On the date of a change of state, in log mode. */
     STATE,
-    /** A line {@code %%(…)}, which orgami does not evaluate. */
+    /** A line {@code %%(…)}, an expression of the diary and a text. */
     SEXP;
 
     private static Kind of(String name) {
@@ -86,7 +86,8 @@ public record AgendaDump(
    * @param minutes length when an end is given; negative when the end is before the start
    * @param keyword TODO keyword of the entry; absent for log records and sexp lines
    * @param done whether the keyword is a done one
-   * @param diary whether the date comes from a diary sexp, which orgami does not evaluate
+   * @param diary whether the date comes from a diary sexp
+   * @param text for a sexp line only, what Emacs shows, without the time of day
    */
   public record Item(
       Kind kind,
@@ -99,7 +100,8 @@ public record AgendaDump(
       Optional<Integer> minutes,
       Optional<String> keyword,
       boolean done,
-      boolean diary) {}
+      boolean diary,
+      Optional<String> text) {}
 
   private static final DateTimeFormatter NOW =
       DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm[:ss]", Locale.ROOT);
@@ -161,10 +163,13 @@ public record AgendaDump(
       String name = word.substring(0, equals);
       reader.require(values.put(name, word.substring(equals + 1)) == null, "repeated value");
     }
+    Kind kind = reader.convert(() -> Kind.of(words.get(0)));
+    Optional<String> shown =
+        kind == Kind.SEXP ? Optional.of(reader.required("text")) : Optional.empty();
     Item item =
         reader.convert(() ->
             new Item(
-                Kind.of(words.get(0)),
+                kind,
                 Integer.parseInt(values.remove("entry")),
                 Integer.parseInt(values.remove("line")),
                 Optional.ofNullable(values.remove("date")).map(LocalDate::parse),
@@ -174,7 +179,8 @@ public record AgendaDump(
                 Optional.ofNullable(values.remove("minutes")).map(Integer::valueOf),
                 Optional.ofNullable(values.remove("keyword")),
                 "done".equals(values.remove("state")),
-                "yes".equals(values.remove("diary"))));
+                "yes".equals(values.remove("diary")),
+                shown));
     reader.require(values.isEmpty(), "unknown value");
     return item;
   }

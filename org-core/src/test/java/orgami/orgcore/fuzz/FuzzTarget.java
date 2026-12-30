@@ -142,7 +142,7 @@ record FuzzTarget(
           "abc ");
 
   static List<FuzzTarget> all() {
-    return List.of(parser(new DocumentProperties()), inline(), timestamp(), codec());
+    return List.of(parser(new DocumentProperties()), inline(), timestamp(), diary(), codec());
   }
 
   static Optional<FuzzTarget> named(String name) {
@@ -193,6 +193,14 @@ record FuzzTarget(
         false,
         random -> sized(random, OrgGrammar::timestamp),
         TimestampProperties::check);
+  }
+
+  static FuzzTarget diary() {
+    return new FuzzTarget(
+        "diary",
+        false,
+        random -> sized(random, DiaryProperties::expression),
+        DiaryProperties::check);
   }
 
   static FuzzTarget codec() {

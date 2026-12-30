@@ -1,0 +1,49 @@
+* Too few arguments
+%%(diary-float t 3) Float
+%%(diary-date 2 14) Date
+%%(diary-block 2 14 2024 2 15) Block
+%%(diary-cyclic 1 2 14) Cyclic
+%%(diary-anniversary 2) Anniversary
+%%(org-anniversary 2000 2) Anniversary
+%%(org-class 2024 1 1 2024 12 31) Class
+* Too many arguments
+%%(diary-float t 3 2 nil nil 1) Float
+%%(diary-date 2 14 2024 nil 1) Date
+%%(diary-block 2 14 2024 2 15 2024 nil 1) Block
+%%(diary-cyclic 1 2 14 2024 nil 1) Cyclic
+%%(diary-anniversary 2 14 2000 nil 1) Anniversary
+%%(org-anniversary 2000 2 14 nil 1) Anniversary
+* Symbols
+%%(diary-float x 3 2) Float
+%%(diary-date 2 day 2024) Date
+%%(diary-unknown 2 14 2024) Unknown
+* Values of another kind
+%%(diary-float t "3" 2) Float
+%%(diary-float "2" 3 2) Float
+%%(diary-date (2 3) 14 2024) A list without a quote
+%%(diary-anniversary '(2 3) 14 2000) A list
+%%(diary-anniversary 2 t 2000) True
+%%(org-class 2024 1 1 2024 12 31 t) Class
+%%(diary-float t 3.0 2) A decimal number
+* Numbers that Emacs refuses
+%%(diary-block 2 14 0 2 15 2024) Year zero
+%%(diary-cyclic 0 2 14 2024) No step
+%%(diary-cyclic -1 2 14 2024) Step below zero
+* Formats that Emacs refuses
+%%(diary-anniversary 2 14 2000) 100%
+%%(diary-anniversary 2 14 2000) %d %d
+%%(diary-anniversary 2 14 2000) %d %s %s
+%%(diary-cyclic 1 2 14 2024) %q
+* Timestamps
+<%%(diary-float t 3)>
+<%%(diary-unknown 2 14 2024)>
+* Shown by Emacs alone
+%%(progn "Computed") Text
+%%(diary-date 2 (+ 7 7) 2024) A call
+%%(diary-date 2 14 2024 'bold) A mark that is a symbol
+%%(diary-block 1 1 -5 1 1 3000) A year before the first
+%%(diary-anniversary 2 14 2000) %5d
+%%(org-class 2024 1 1 2024 12 31 3 'holidays) Holidays
+%%(org-class 2024 1 1 2024 12 31 3 "Christmas") Holiday
+%%(diary-float t 3
+  2) Two lines

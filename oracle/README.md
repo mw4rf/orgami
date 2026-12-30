@@ -425,7 +425,7 @@ agenda buffer, not from its text.
 | `timestamp` | an active timestamp that is not in the planning line, or its repeat |
 | `range` | a day between two active timestamps joined by `--` |
 | `closed`, `clock`, `state` | log mode: `CLOSED: [`, `CLOCK: [`, `- State "DONE" … [` |
-| `sexp` | a `%%(…)` line |
+| `sexp` | a `%%(…)` line; the line `text:` after the item is what Emacs shows, without the time of day |
 
 | Value | Meaning |
 |---|---|
@@ -435,7 +435,7 @@ agenda buffer, not from its text.
 | `part` | which day of a range of several days |
 | `time`, `minutes` | time of day and length; see `timestamps.org` and `title-times.org` for a time in the title. The hour may be 24 or more |
 | `keyword`, `state` | as in the entries |
-| `diary=yes` | the date comes from a diary sexp, which orgami does not evaluate (`plan/PLAN.md` §4) |
+| `diary=yes` | the date comes from a diary sexp; orgami reads those of a closed list and evaluates none (`plan/PLAN.md` §4) |
 
 Not dumped: titles, the text of the line, its category, tags and priority (join with the entries on
 `entry`), the time grid, and the other blocks of the agenda (TODO lists, searches).

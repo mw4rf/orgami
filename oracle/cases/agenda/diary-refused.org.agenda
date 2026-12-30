@@ -1,0 +1,24 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-refused.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-14
+days: 1
+
+day: 2024-02-14
+item: sexp entry=40 line=41 diary=yes
+text: Computed
+item: sexp entry=40 line=42 diary=yes
+text: A call
+item: sexp entry=40 line=43 diary=yes
+text: A mark that is a symbol
+item: sexp entry=40 line=44 diary=yes
+text: A year before the first
+item: sexp entry=40 line=45 diary=yes
+text: 24
+item: sexp entry=40 line=47 diary=yes
+text: Holiday
+item: sexp entry=40 line=48 diary=yes
+text: Two lines
