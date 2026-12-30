@@ -1,4 +1,4 @@
-package orgami.app.shell;
+package orgami.app.platform;
 
 import java.util.Locale;
 import javafx.event.Event;
@@ -13,10 +13,10 @@ import javafx.scene.input.KeyEvent;
  * The key of the menu: the one of that name, or Shift-F10. JavaFX asks for the menu of what has the
  * focus on the other systems and not on macOS, whose own keyboards do not have the key.
  */
-final class MenuKey {
+public final class MenuKey {
   private MenuKey() {}
 
-  static void install(Scene scene) {
+  public static void install(Scene scene) {
     if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac")) {
       scene.addEventHandler(KeyEvent.KEY_PRESSED, MenuKey::pressed);
     }

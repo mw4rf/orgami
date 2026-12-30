@@ -33,6 +33,7 @@ import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.model.CapturePlace;
+import orgami.app.platform.MenuKey;
 import orgami.app.platform.SystemMenu;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
