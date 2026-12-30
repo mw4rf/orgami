@@ -29,6 +29,7 @@ import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
 import orgami.app.write.EachEntry;
 import orgami.app.write.SelectedEntry;
+import orgami.app.write.TimeBlock;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.DateRange;
@@ -41,6 +42,8 @@ import orgami.orgcore.tree.PlanningKeyword;
  * entries that cannot be written it says why, and opens nothing.
  */
 final class EntryDates implements DateEditor, DatePicker {
+  private static final String SET_DATE = "set-planning-date";
+
   private final MainWindow window;
   private final Messages messages;
   private final Supplier<SessionState> state;
@@ -133,6 +136,42 @@ final class EntryDates implements DateEditor, DatePicker {
 
   private static Kind kind(PlanningKeyword which) {
     return which == PlanningKeyword.DEADLINE ? Kind.DEADLINE : Kind.SCHEDULED;
+  }
+
+  /**
+   * Schedules entries at the place of a calendar where they were dropped, as the command does with
+   * the same date. What the popover would warn of is refused here: nobody was asked.
+   */
+  void drop(List<SelectedEntry> entries, TimeBlock block) {
+    if (isObstructed(entries)) {
+      return;
+    }
+    int length = state.get().preferences().agenda().defaultEventMinutes();
+    if (entries.size() > 1) {
+      several.change(
+          entries,
+          new EachEntry.Command(
+              SET_DATE,
+              entry -> {
+                Plan plan = block.schedule(entry, length);
+                return plan instanceof DateChanges.Do(_, Optional<DateChanges.Remark> loss)
+                        && loss.isPresent()
+                    ? new EachEntry.Impossible(loss.get().key())
+                    : EachEntry.wish(plan);
+              }));
+      return;
+    }
+    for (SelectedEntry entry : entries) {
+      switch (block.schedule(entry, length)) {
+        case DateChanges.Same _ -> {}
+        case DateChanges.Impossible(var reason) ->
+            refuser.accept(entry, messages.text(reason.key()));
+        case DateChanges.Do(Change change, var loss) ->
+            loss.ifPresentOrElse(
+                reason -> refuser.accept(entry, messages.text(reason.key())),
+                () -> submitter.accept(change));
+      }
+    }
   }
 
   /** Removes the date of the entries that have it. */
@@ -317,9 +356,7 @@ final class EntryDates implements DateEditor, DatePicker {
   private void submit(List<SelectedEntry> entries, Function<SelectedEntry, Plan> planner) {
     if (entries.size() > 1) {
       several.change(
-          entries,
-          new EachEntry.Command(
-              "set-planning-date", entry -> EachEntry.wish(planner.apply(entry))));
+          entries, new EachEntry.Command(SET_DATE, entry -> EachEntry.wish(planner.apply(entry))));
       return;
     }
     for (SelectedEntry entry : entries) {

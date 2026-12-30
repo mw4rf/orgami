@@ -70,6 +70,7 @@ final class StateFile implements AutoCloseable {
 
   private static final PreferencePath CLOSED = PreferencePath.of("last", "closed_entries");
   private static final PreferencePath EVENTS = PreferencePath.of("last", "system_events");
+  private static final PreferencePath COLUMN = PreferencePath.of("last", "entries_column");
   private static final PreferencePath DATE = PreferencePath.of("last", "date");
   private static final PreferencePath CALENDAR_SEEN = PreferencePath.of("last", "seen");
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
@@ -136,7 +137,8 @@ final class StateFile implements AutoCloseable {
         flag(document, EVENTS).orElse(defaults.systemEvents()),
         new SidebarOrders(
             order(document, NOTES_ORDER).orElse(defaults.sidebarOrders().notes()),
-            order(document, FILES_ORDER).orElse(defaults.sidebarOrders().files())));
+            order(document, FILES_ORDER).orElse(defaults.sidebarOrders().files())),
+        flag(document, COLUMN).orElse(defaults.entriesColumn()));
   }
 
   /**
@@ -363,6 +365,9 @@ final class StateFile implements AutoCloseable {
     }
     after = withOrder(after, NOTES_ORDER, state.sidebarOrders().notes());
     after = withOrder(after, FILES_ORDER, state.sidebarOrders().files());
+    if (state.entriesColumn() || after.value(COLUMN).isPresent()) {
+      after = set(after, COLUMN, state.entriesColumn());
+    }
     if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
       after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
     }

@@ -48,7 +48,8 @@ class StateFileTest {
               new CapturePlace(Path.of("/x/b.org").toAbsolutePath(), List.of())),
           true,
           false,
-          new SidebarOrders(SidebarOrder.CHANGED_DESCENDING, SidebarOrder.TITLE_DESCENDING));
+          new SidebarOrders(SidebarOrder.CHANGED_DESCENDING, SidebarOrder.TITLE_DESCENDING),
+          true);
 
   @TempDir private Path directory;
 
@@ -91,7 +92,8 @@ class StateFileTest {
             List.of(),
             false,
             true,
-            SidebarOrders.DEFAULT);
+            SidebarOrders.DEFAULT,
+            false);
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
   }
@@ -108,7 +110,8 @@ class StateFileTest {
         STATE.captured(),
         STATE.closedEntries(),
         STATE.systemEvents(),
-        STATE.sidebarOrders());
+        STATE.sidebarOrders(),
+        STATE.entriesColumn());
   }
 
   @Test

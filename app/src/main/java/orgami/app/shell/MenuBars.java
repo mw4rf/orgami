@@ -100,7 +100,10 @@ final class MenuBars {
                     CommandId.SHOW_DAY_NOTE,
                     CommandId.SHOW_LAST_LIST,
                     CommandId.GO_TO_VIEW),
-                List.of(CommandId.TOGGLE_CLOSED_ENTRIES, CommandId.TOGGLE_SYSTEM_EVENTS),
+                List.of(
+                    CommandId.TOGGLE_CLOSED_ENTRIES,
+                    CommandId.TOGGLE_ENTRIES_COLUMN,
+                    CommandId.TOGGLE_SYSTEM_EVENTS),
                 List.of(CommandId.SHOW_REMINDERS),
                 List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
                 List.of(

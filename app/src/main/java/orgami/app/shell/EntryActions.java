@@ -64,6 +64,7 @@ import orgami.app.write.EachEntry;
 import orgami.app.write.Outcome;
 import orgami.app.write.Prompt;
 import orgami.app.write.SelectedEntry;
+import orgami.app.write.TimeBlock;
 import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.NoteInput;
@@ -383,6 +384,18 @@ final class EntryActions {
             .flatMap(_ -> inspector.dateField(which))
             .orElse(shown);
     editDate(entries, new DateEditor.Planned(which), place);
+  }
+
+  /** Schedules entries at the place of a calendar where they were dropped. */
+  void drop(List<EntryInfo> entries, TimeBlock block) {
+    if (!available().get()) {
+      return;
+    }
+    if (entries.size() == 1 && inspector.isShowing(entries.getFirst())) {
+      inspector.whenSettled(entry -> popover.drop(List.of(entry), block));
+    } else {
+      popover.drop(entries.stream().map(SelectedEntry::new).toList(), block);
+    }
   }
 
   /** Removes a planned date from the entries that have it. */

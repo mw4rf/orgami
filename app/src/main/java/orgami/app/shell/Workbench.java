@@ -36,6 +36,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
 import orgami.app.controls.QueryBox;
+import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -77,6 +78,7 @@ import orgami.app.views.DayNotePage;
 import orgami.app.views.DayNotePane;
 import orgami.app.views.DayView;
 import orgami.app.views.DiagnosticsPage;
+import orgami.app.views.EntriesColumn;
 import orgami.app.views.InspectorPane;
 import orgami.app.views.ListPage;
 import orgami.app.views.LoadingPage;
@@ -224,6 +226,17 @@ public final class Workbench {
 
   private final DayNotePane calendarNote;
 
+  /** The entries beside the calendar, to be dragged onto it. */
+  private final EntriesColumn column;
+
+  private final SideColumn calendarAndColumn;
+
+  /** Whether the user is in that column, and not in the calendar. */
+  private boolean inColumn;
+
+  /** Whether the view of the calendar can have the column beside it. */
+  private final BooleanProperty besideColumn = new SimpleBooleanProperty();
+
   /** The calendar, below the note of the day that the user is on. */
   private final VBox calendarPage;
 
@@ -354,20 +367,26 @@ public final class Workbench {
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
     this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
+    WriterChanges changes = new WriterChanges(session.writer(), () -> state, messages);
     this.calendar =
         new CalendarPage(
             background,
             messages,
             state.today(),
             () -> LocalDateTime.now(session.clock()),
-            new WriterChanges(session.writer(), () -> state, messages),
+            changes,
             handler);
+    this.column = new EntriesColumn(background, messages, handler);
+    column.page().list().setRowDrag(new TimeBlocks(calendar, changes, actions, messages));
+    this.calendarAndColumn =
+        new SideColumn(calendar.node(), column.node(), messages.text("calendar.column.width"));
+    calendarAndColumn.setColumnShown(false);
     this.calendarNote =
         DayNotePane.inOneLine(
             background, messages, notebook::openDay, notebook::addToDay, periodNotes);
-    this.calendarPage = new VBox(calendarNote, calendar.node());
+    this.calendarPage = new VBox(calendarNote, calendarAndColumn);
     calendarPage.getStyleClass().add("calendar-with-note");
-    VBox.setVgrow(calendar.node(), Priority.ALWAYS);
+    VBox.setVgrow(calendarAndColumn, Priority.ALWAYS);
     this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
     this.systemEvents =
         new SystemEventActions(
@@ -381,6 +400,7 @@ public final class Workbench {
             this::showEvents);
     list.setEvents(systemEvents);
     calendar.setEvents(systemEvents);
+    column.setEvents(systemEvents);
     dayPage.setEvents(systemEvents);
     this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
@@ -447,7 +467,12 @@ public final class Workbench {
     commands.on(CommandId.SHOW_DIAGNOSTICS, this::showDiagnostics, ready, noFolder);
     implementSearch(commands);
     for (AgendaListView view :
-        List.of(list.list(), outline.outline().list(), search.list(), dayPage.agenda().list())) {
+        List.of(
+            list.list(),
+            outline.outline().list(),
+            search.list(),
+            dayPage.agenda().list(),
+            column.page().list())) {
       view.selectionProperty().addListener((_, _, _) -> updateSelected());
       // The same places may hold other entries.
       view.listProperty().addListener((_, _, _) -> updateSelected());
@@ -581,6 +606,7 @@ public final class Workbench {
         inCalendar,
         messages.text("palette.reason.no-calendar"));
     commands.checkedWhile(CommandId.TOGGLE_CLOSED_ENTRIES, closed);
+    implementColumn(commands);
     calendar.setOnSelection(this::updateSelected);
     calendar.setOnDate(() -> {
       if (place instanceof Calendar) {
@@ -598,6 +624,74 @@ public final class Workbench {
       calendar.go(Period.Kind.DAY, day);
       goAndFocus(new Calendar());
     });
+  }
+
+  private void implementColumn(Commands commands) {
+    BooleanProperty wanted = window.entriesColumnProperty();
+    commands.on(
+        CommandId.TOGGLE_ENTRIES_COLUMN,
+        () -> {
+          wanted.set(!wanted.get());
+          if (!wanted.get() && inColumn) {
+            // Before it is hidden: the keyboard would be nowhere.
+            calendar.requestFocus();
+          }
+          showPage();
+          if (wanted.get()) {
+            column.page().list().requestFocus();
+          }
+        },
+        besideColumn,
+        messages.text("palette.reason.no-column"));
+    commands.checkedWhile(CommandId.TOGGLE_ENTRIES_COLUMN, wanted);
+    column
+        .node()
+        .focusWithinProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            goInColumn(true);
+          }
+        });
+    calendar
+        .node()
+        .focusWithinProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            goInColumn(false);
+          }
+        });
+  }
+
+  /** The user goes from the calendar to the column beside it, or back. */
+  private void goInColumn(boolean value) {
+    if (inColumn != value) {
+      inColumn = value;
+      updateSelected();
+    }
+  }
+
+  /** Shows the column, or hides it, where the calendar has it; the year and the list do not. */
+  private void showColumn() {
+    boolean visible = window.entriesColumnProperty().get() && hasPlacesForEntries();
+    calendarAndColumn.setColumnShown(visible);
+    if (visible) {
+      column.show(filter, state);
+    } else {
+      goInColumn(false);
+    }
+  }
+
+  /** Whether entries can be dropped on what the calendar shows. */
+  private boolean hasPlacesForEntries() {
+    return switch (calendar.kind()) {
+      case DAY, THREE_DAYS, WEEK, MONTH -> true;
+      case YEAR, LIST -> false;
+    };
+  }
+
+  /** Whether the commands are for what is selected in the calendar itself. */
+  private boolean isOnCalendar() {
+    return shown == calendarPage && !inColumn;
   }
 
   /** The note of the day that the user is on, and those of the periods that the view is about. */
@@ -801,10 +895,10 @@ public final class Workbench {
     } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
       systemEvents.show(
           event,
-          shown == calendarPage
+          isOnCalendar()
               ? calendar.selectedNode()
               : shownList().intentSource().orElse(shownList()));
-    } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && shown == calendarPage) {
+    } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && isOnCalendar()) {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
@@ -820,6 +914,9 @@ public final class Workbench {
       list.showEvents();
     } else if (shown == calendarPage) {
       calendar.showEvents();
+      if (column.node().isVisible()) {
+        column.page().showEvents();
+      }
     } else if (shown == dayPage.node()) {
       dayPage.agenda().showEvents();
     }
@@ -1108,7 +1205,7 @@ public final class Workbench {
   private void toggleDone() {
     if (editing.get()) {
       actions.toggle(selected.get());
-    } else if (shown == calendarPage) {
+    } else if (isOnCalendar()) {
       actions.handle(new RowIntent.ToggleDone(calendar.selectedRows()), list.list());
     } else {
       shownList().toggleSelectedDone();
@@ -1119,9 +1216,7 @@ public final class Workbench {
   private Node row() {
     return editing.get()
         ? notes.node()
-        : shown == calendarPage
-            ? calendar.selectedNode()
-            : shownList().leadRow().orElse(shownList());
+        : isOnCalendar() ? calendar.selectedNode() : shownList().leadRow().orElse(shownList());
   }
 
   private void implementDates(Commands commands) {
@@ -1174,6 +1269,11 @@ public final class Workbench {
     return calendar;
   }
 
+  /** The entries beside the calendar. */
+  EntriesColumn column() {
+    return column;
+  }
+
   /** The results of the search, or of the last one. */
   public SearchPage search() {
     return search;
@@ -1198,12 +1298,14 @@ public final class Workbench {
         ? outline.outline().list()
         : shown == search.node()
             ? search.list()
-            : shown == dayPage.node() ? dayPage.agenda().list() : list.list();
+            : shown == dayPage.node()
+                ? dayPage.agenda().list()
+                : shown == calendarPage ? column.page().list() : list.list();
   }
 
   /** The same, unless the entries are selected in a calendar. */
   private Optional<AgendaListView> listInSight() {
-    return shown == calendarPage ? Optional.empty() : Optional.of(shownList());
+    return isOnCalendar() ? Optional.empty() : Optional.of(shownList());
   }
 
   private void updateSelected() {
@@ -1220,7 +1322,7 @@ public final class Workbench {
                 : shown == search.node()
                     ? search.list().selectedRows()
                     : shown == calendarPage
-                        ? calendar.selectedRows()
+                        ? inColumn ? column.page().list().selectedRows() : calendar.selectedRows()
                         : shown == dayPage.node()
                             ? dayPage.agenda().list().selectedRows()
                             : List.of();
@@ -1250,7 +1352,10 @@ public final class Workbench {
         && (shown == listPage && list.list().statusProperty().get() == AgendaListView.Status.READY
             || shown == dayPage.node()
                 && dayPage.agenda().list().statusProperty().get() == AgendaListView.Status.READY
-            || shown == calendarPage && calendar.statusProperty().get() == CalendarPage.Status.READY
+            || shown == calendarPage
+                && calendar.statusProperty().get() == CalendarPage.Status.READY
+                && (!column.node().isVisible()
+                    || column.page().list().statusProperty().get() == AgendaListView.Status.READY)
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }
@@ -1259,7 +1364,12 @@ public final class Workbench {
   boolean hasFailed() {
     return failures > 0
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
-        || Stream.of(list.list(), outline.outline().list(), search.list(), dayPage.agenda().list())
+        || Stream.of(
+                list.list(),
+                outline.outline().list(),
+                search.list(),
+                dayPage.agenda().list(),
+                column.page().list())
             .anyMatch(view -> view.statusProperty().get() == AgendaListView.Status.FAILED);
   }
 
@@ -1858,6 +1968,7 @@ public final class Workbench {
         hasDays && (place instanceof Calendar || place instanceof Day)
             || isReady && place instanceof DayNote);
     inCalendar.set(hasDays && place instanceof Calendar);
+    besideColumn.set(inCalendar.get() && hasPlacesForEntries());
     mark();
   }
 
@@ -1899,6 +2010,7 @@ public final class Workbench {
       case Calendar _ -> {
         lastPage = place;
         calendar.show(filter, state, window.closedEntriesProperty().get());
+        showColumn();
         followCalendar();
         show(filtered(calendar.title(state.today())), command(calendar.kind()), calendarPage);
       }
@@ -2050,6 +2162,7 @@ public final class Workbench {
     // A node that is put back would lose the focus and be styled again.
     if (node != shown) {
       shown = node;
+      inColumn = false;
       window.showContent(title, kind, node);
     }
     listed.set(node == listPage);

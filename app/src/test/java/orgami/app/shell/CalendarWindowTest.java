@@ -2547,6 +2547,7 @@ class CalendarWindowTest {
             CommandId.SHOW_YEAR,
             CommandId.SHOW_LIST,
             CommandId.TOGGLE_CLOSED_ENTRIES,
+            CommandId.TOGGLE_ENTRIES_COLUMN,
             CommandId.GO_BACK,
             CommandId.GO_FORWARD,
             CommandId.GO_TODAY)) {
@@ -2601,7 +2602,8 @@ class CalendarWindowTest {
         first.captured(),
         first.closedEntries(),
         first.systemEvents(),
-        first.sidebarOrders());
+        first.sidebarOrders(),
+        first.entriesColumn());
   }
 
   // --- For the eye -----------------------------------------------------------

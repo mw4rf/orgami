@@ -104,6 +104,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Last List | none | `show-last-list` |
 | Go to View… | `Cmd-Shift-G` | `go-to-view` |
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
+| Show Entries Beside the Calendar | none | `toggle-entries-column` |
 | Show System Events | none | `toggle-system-events` |
 | Show Reminders | none | `show-reminders` |
 | Go to Today | `Cmd-T` | `go-today` |

@@ -139,7 +139,8 @@ class CaptureTest {
             first.captured(),
             first.closedEntries(),
             first.systemEvents(),
-            first.sidebarOrders());
+            first.sidebarOrders(),
+            first.entriesColumn());
   }
 
   @AfterEach

@@ -91,6 +91,7 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "captured", List.of());
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
+  private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
 
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
@@ -123,6 +124,7 @@ public final class MainWindow {
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
+    entriesColumn.set(state.entriesColumn());
     normal = state;
     status = new StatusBar(messages);
     scene = new Scene(root, state.width(), state.height());
@@ -205,7 +207,8 @@ public final class MainWindow {
             captured.get(),
             closedEntries.get(),
             systemEvents.get(),
-            sidebarOrders.get());
+            sidebarOrders.get(),
+            entriesColumn.get());
     return normal;
   }
 
@@ -224,7 +227,8 @@ public final class MainWindow {
             captured,
             closedEntries,
             systemEvents,
-            sidebarOrders)) {
+            sidebarOrders,
+            entriesColumn)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -273,6 +277,11 @@ public final class MainWindow {
   /** Whether the user has the events of the calendar of the system in sight. */
   BooleanProperty systemEventsProperty() {
     return systemEvents;
+  }
+
+  /** Whether the user has a list of entries beside the calendar. */
+  BooleanProperty entriesColumnProperty() {
+    return entriesColumn;
   }
 
   /** What a click on the notice about the preferences does. */

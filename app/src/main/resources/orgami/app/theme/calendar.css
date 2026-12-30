@@ -261,3 +261,9 @@
     -fx-background-color: -og-focus, -og-selected;
     -fx-background-insets: -1px, 1px;
 }
+
+/* The list whose entries are dragged onto the calendar */
+.entries-column {
+    -fx-spacing: 6px;
+    -fx-padding: 6px 8px 0 8px;
+}

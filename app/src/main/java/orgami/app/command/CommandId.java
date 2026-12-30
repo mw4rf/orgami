@@ -92,6 +92,7 @@ public enum CommandId {
   SHOW_LAST_LIST(""),
   GO_TO_VIEW("Cmd-Shift-G"),
   TOGGLE_CLOSED_ENTRIES(""),
+  TOGGLE_ENTRIES_COLUMN(""),
   TOGGLE_SYSTEM_EVENTS(""),
   SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
@@ -168,7 +169,9 @@ public enum CommandId {
 
   /** Returns whether the command turns something on and off, which its menu item shows. */
   public boolean isSwitch() {
-    return this == TOGGLE_CLOSED_ENTRIES || this == TOGGLE_SYSTEM_EVENTS;
+    return this == TOGGLE_CLOSED_ENTRIES
+        || this == TOGGLE_ENTRIES_COLUMN
+        || this == TOGGLE_SYSTEM_EVENTS;
   }
 
   /** Returns the command that a name of the preferences designates. */

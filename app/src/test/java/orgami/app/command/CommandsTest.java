@@ -79,7 +79,8 @@ class CommandsTest {
           CommandId.FILTER_BY_TAG,
           CommandId.FILTER_BY_TEXT,
           CommandId.SHOW_LAST_LIST,
-          CommandId.TOGGLE_CLOSED_ENTRIES);
+          CommandId.TOGGLE_CLOSED_ENTRIES,
+          CommandId.TOGGLE_ENTRIES_COLUMN);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {
