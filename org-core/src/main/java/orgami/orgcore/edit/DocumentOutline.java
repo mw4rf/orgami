@@ -56,6 +56,30 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
         body(document.source(), digest.zerothSection(), document.zerothSection()), outlines);
   }
 
+  /**
+   * Returns where the lines of {@link BodyOutline#unbalanced} are, in the same order.
+   *
+   * @param section of an entry, or before the first headline
+   */
+  public static List<Span> unbalanced(SourceText source, Container section) {
+    List<Span> found = new ArrayList<>();
+    Trees.walk(
+        section,
+        node -> {
+          found.addAll(unbalancedIn(source, node));
+          return true;
+        });
+    return found;
+  }
+
+  private static List<Span> unbalancedIn(SourceText source, Node node) {
+    return switch (node) {
+      case Block block -> openingsInside(source, block);
+      case Paragraph paragraph -> delimiters(source, paragraph.span());
+      default -> List.of();
+    };
+  }
+
   private static BodyOutline body(
       SourceText source, Body digest, Optional<? extends Container> elements) {
     List<String> blocks = new ArrayList<>();
@@ -65,15 +89,12 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
         Trees.walk(
             root,
             node -> {
+              unbalancedIn(source, node).forEach(line -> unbalanced.add(source.text(line)));
               switch (node) {
-                case Block block -> {
-                  blocks.add(text(source, block.name()));
-                  unbalanced.addAll(openingsInside(source, block));
-                }
+                case Block block -> blocks.add(text(source, block.name()));
                 case KeywordLine line ->
                     keywords.add(
                         new Property(text(source, line.key()), text(source, line.value())));
-                case Paragraph paragraph -> unbalanced.addAll(delimiters(source, paragraph.span()));
                 default -> {}
               }
               return true;
@@ -89,16 +110,17 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
    * Returns the lines of literal text that open a block with the name of the block around them. The
    * outer opening then has the end that was meant for the inner one.
    */
-  private static List<String> openingsInside(SourceText source, Block block) {
+  private static List<Span> openingsInside(SourceText source, Block block) {
     String opening = BEGIN + text(source, block.name());
-    List<String> found = new ArrayList<>();
+    List<Span> found = new ArrayList<>();
     for (Node child : block.children()) {
       if (child instanceof Token(Span span, TokenKind kind) && kind == TokenKind.TEXT) {
-        for (String line : lines(source, span)) {
+        for (Span place : lines(source, span)) {
+          String line = source.text(place);
           if (startsWith(line, opening)
               && (line.length() == opening.length()
                   || OrgCharacters.isWhitespace(line.charAt(opening.length())))) {
-            found.add(line);
+            found.add(place);
           }
         }
       }
@@ -107,8 +129,10 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
   }
 
   /** Returns the lines of a paragraph that have the shape of a delimiter. */
-  private static List<String> delimiters(SourceText source, Span paragraph) {
-    return lines(source, paragraph).stream().filter(DocumentOutline::isDelimiter).toList();
+  private static List<Span> delimiters(SourceText source, Span paragraph) {
+    return lines(source, paragraph).stream()
+        .filter(line -> isDelimiter(source.text(line)))
+        .toList();
   }
 
   private static boolean isDelimiter(String line) {
@@ -130,8 +154,8 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
    * Returns the lines that a span touches, whole, without the blanks around them. The text of a
    * list item starts inside a line, which begins with the bullet and so is no delimiter.
    */
-  private static List<String> lines(SourceText source, Span span) {
-    List<String> lines = new ArrayList<>();
+  private static List<Span> lines(SourceText source, Span span) {
+    List<Span> lines = new ArrayList<>();
     int first = source.positionAt(span.start()).line();
     for (int line = first;
         line < source.lineCount() && source.lineStart(line) < span.end();
@@ -144,7 +168,7 @@ public record DocumentOutline(BodyOutline zerothSection, List<EntryOutline> entr
       while (end > start && OrgCharacters.isBlank(source.charAt(end - 1))) {
         end--;
       }
-      lines.add(source.text(new Span(start, end)));
+      lines.add(new Span(start, end));
     }
     return lines;
   }

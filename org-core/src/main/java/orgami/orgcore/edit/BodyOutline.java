@@ -41,6 +41,10 @@ public record BodyOutline(
     return new BodyOutline(properties, drawers, blocks, newKeywords, unbalanced);
   }
 
+  public BodyOutline withUnbalanced(List<String> newUnbalanced) {
+    return new BodyOutline(properties, drawers, blocks, keywords, newUnbalanced);
+  }
+
   /** Describes the sizes only. */
   @Override
   public String toString() {

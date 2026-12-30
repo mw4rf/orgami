@@ -7,10 +7,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.BodyOutline;
+import orgami.orgcore.edit.DocumentOutline;
+import orgami.orgcore.edit.EntryOutline;
 import orgami.orgcore.edit.Scope;
 import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.Document;
@@ -104,9 +108,29 @@ public record ChangePaths(Finder finder) implements Operation {
     SourceText after = edits.apply(document.source()).text();
     OrgFile changed =
         new OrgFile(file.path(), OrgParser.parse(after, file.settings().syntax()), file.settings());
-    return finder.isRight(file, changed)
+    return hasSameParts(document, changed.document()) && finder.isRight(file, changed)
         ? outcome
         : new Outcome.Refused(Refusal.LINK_READ_DIFFERENTLY, changes.getFirst().place().start());
+  }
+
+  /**
+   * Returns whether a file still has the same drawers, blocks, properties and keyword lines. A path
+   * of two lines that goes on one can make a property of the first, which was none before.
+   */
+  private static boolean hasSameParts(Document before, Document after) {
+    return parts(DocumentOutline.of(before)).equals(parts(DocumentOutline.of(after)));
+  }
+
+  private static List<List<List<String>>> parts(DocumentOutline outline) {
+    return Stream.concat(
+            Stream.of(outline.zerothSection()), outline.entries().stream().map(EntryOutline::body))
+        .map(body ->
+            List.of(body.drawers(), body.blocks(), keys(body.properties()), keys(body.keywords())))
+        .toList();
+  }
+
+  private static List<String> keys(List<Property> all) {
+    return all.stream().map(Property::key).toList();
   }
 
   private static void change(PlanBuilder plan, OrgFile file, Part part, List<NewText> changes) {
@@ -146,6 +170,15 @@ public record ChangePaths(Finder finder) implements Operation {
           .ifPresent(value ->
               body(
                   plan, entry, body -> body.withProperties(with(body.properties(), place, value))));
+    }
+    List<Span> unbalanced =
+        part.section()
+            .map(section -> DocumentOutline.unbalanced(source, section))
+            .orElse(List.of());
+    List<String> lines =
+        unbalanced.stream().flatMap(line -> changedLine(source, line, changes).stream()).toList();
+    if (!lines.equals(unbalanced.stream().map(source::text).toList())) {
+      body(plan, entry, body -> body.withUnbalanced(lines));
     }
     for (NewText change : changes) {
       if (inTitle.contains(change)) {
@@ -198,6 +231,39 @@ public record ChangePaths(Finder finder) implements Operation {
       text.replace(change.place().start() - start, change.place().end() - start, change.text());
     }
     return Optional.of(text.toString());
+  }
+
+  /**
+   * Returns what a line that opens or closes a drawer or a block alone becomes. For Org it is text,
+   * which may have links. A path of several lines goes on one: the line then goes on with what came
+   * after the path, or is gone if the path held its start.
+   *
+   * @param changes in text order
+   */
+  private static Optional<String> changedLine(SourceText source, Span line, List<NewText> changes) {
+    StringBuilder text = new StringBuilder();
+    int at = line.start();
+    int end = line.end();
+    for (NewText change : changes) {
+      Span place = change.place();
+      if (place.end() <= at || place.start() >= end) {
+        continue;
+      }
+      if (place.start() < at) {
+        return Optional.empty();
+      }
+      text.append(source.text(new Span(at, place.start()))).append(change.text());
+      at = place.end();
+      if (at > end) {
+        end = source.lineContentEnd(source.positionAt(at).line());
+      }
+    }
+    text.append(source.text(new Span(at, end)));
+    int length = text.length();
+    while (length > 0 && OrgCharacters.isBlank(text.charAt(length - 1))) {
+      length--;
+    }
+    return Optional.of(text.substring(0, length));
   }
 
   private static List<Property> with(List<Property> all, int place, String value) {

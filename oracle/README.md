@@ -525,6 +525,7 @@ Each directory of `cases/links/` is a small workspace. Its dump, `<name>.links`,
 | `files` | `file:` paths, each form of search after `::`, line numbers, missing files |
 | `ids` | `id:` of an entry and of a file, duplicates, letter case, search after `::` |
 | `mentions` | where Org reads a link that takes the place of a word (`places.org`, one entry for each place): not in a LaTeX fragment or environment, source code or a call in a line, an export snippet, a citation, or an expression of the diary. A link that is not in the dump is not read. `MentionsDumpTest` takes the links away and looks for the words. |
+| `delimiters` | links on a line that opens or closes a block alone, which is text for Org |
 
 One more workspace, `places`, settles where a text that looks like a link is one: in properties, keyword
 lines, comments, blocks, captions and so on. Its dump is `places.places`, which `LinkPlacesTest` reads. It

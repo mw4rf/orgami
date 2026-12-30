@@ -1,0 +1,14 @@
+#+begin_quote [[file:target.org][before the first headline]]
+* A block that nothing closes
+#+begin_example* [[file:target.org]] and file:target.org::*Target
+#+end_src <file:target.org>
+* A path that goes on
+#+begin_example [[file:target.org::*Target][on
+two lines]]
+* Below an item
+- item
+  #+begin_quote [[file:target.org]]
+* A block with its end
+#+begin_example [[file:target.org]]
+[[file:target.org]]
+#+end_example

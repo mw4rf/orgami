@@ -1,0 +1,23 @@
+# Written by ./og oracle --update. Do not edit.
+workspace: delimiters
+profile: org-defaults
+file: links.org
+file: target.org
+
+link: links.org 1:15 bracket file target.org
+opens: target.org 1:1 headline Target
+
+link: links.org 3:18 bracket file target.org
+opens: target.org 1:1 headline Target
+
+link: links.org 3:42 plain file target.org::*Target
+opens: target.org 1:1 headline Target
+
+link: links.org 4:11 angle file target.org
+opens: target.org 1:1 headline Target
+
+link: links.org 6:17 bracket file target.org::*Target
+opens: target.org 1:1 headline Target
+
+link: links.org 10:17 bracket file target.org
+opens: target.org 1:1 headline Target

@@ -270,6 +270,176 @@ class LinkChangesTest {
         "my note.org");
   }
 
+  /** A block that nothing closes is text for Org, with the links in its first line. */
+  @Test
+  void aLinkOnALineThatOpensABlockAloneFollows() throws IOException {
+    String text =
+        """
+        #+begin_quote [[file:b.org][b]] and file:b.org::*B
+        * A
+        #+begin_example x
+        #+begin_example* [[file:b.org]] =[[file:b.org]]=\t
+        #+end_src <file:b.org>
+        :x:
+        #+begin_src org
+        [[file:b.org]]
+        #+end_src
+        - item
+          #+begin_quote file:b.org
+        """;
+    String moved =
+        """
+        #+begin_quote [[file:sub/new.org][b]] and file:sub/new.org::*B
+        * A
+        #+begin_example x
+        #+begin_example* [[file:sub/new.org]] =[[file:b.org]]=\t
+        #+end_src <file:sub/new.org>
+        :x:
+        #+begin_src org
+        [[file:b.org]]
+        #+end_src
+        - item
+          #+begin_quote file:sub/new.org
+        """;
+    check(text, moved, "b.org", "sub/new.org");
+    check(text.replace("\n", "\r\n"), moved.replace("\n", "\r\n"), "b.org", "sub/new.org");
+  }
+
+  /** The line that opens the block goes on with what came after the path. */
+  @Test
+  void aLinkOnTwoLinesThatOpenABlockAloneGoesOnOne() throws IOException {
+    check(
+        "* A\n#+begin_quote [[file:my\n  note.org][x]] file:my \nand [[file:my\nnote.org]]\n",
+        "* A\n#+begin_quote [[file:your note.org][x]] file:my \nand [[file:your note.org]]\n",
+        "my note.org",
+        "your note.org",
+        "my note.org");
+    check(
+        "[[file:my\n#+end_quote\nnote.org]] x\n",
+        "[[file:your note.org]] x\n",
+        "my #+end_quote note.org",
+        "your note.org",
+        "my #+end_quote note.org");
+  }
+
+  /** The same beside the lines whose links Org does not see, and which Emacs opens. */
+  @Test
+  void linksBesideALineThatOpensABlockAloneFollowInEveryPlace() throws IOException {
+    String text =
+        """
+        #+begin_example <LINK>
+        #+DESCRIPTION: <LINK> <LINK>
+        # <LINK>
+        * A
+        :PROPERTIES:
+        :SEE: <LINK> <LINK>
+        :END:
+        #+begin_example <LINK>
+        # <LINK>
+        #+begin_quote
+        #+CAPTION: <LINK> and <LINK>
+        #+end_src <LINK>
+        :NOTES:
+        #+begin_verse <LINK>
+        # <LINK>
+        #+KEY: <LINK>
+        :END:
+        :x:
+        #+begin_comment
+        #+begin_comment <LINK>
+        <LINK>
+        #+end_comment
+        #+end_comment <LINK>
+        * B
+        - item <LINK>
+          #+begin_center <LINK>
+          # <LINK>
+        """;
+    String moved = text.replace("<LINK>", "[[file:sub/new 1.org]]");
+    text = text.replace("<LINK>", "[[file:b.org]]");
+    check(text, moved, "b.org", "sub/new 1.org");
+    check(text.replace("\n", "\r\n"), moved.replace("\n", "\r\n"), "b.org", "sub/new 1.org");
+    // Org reads the inner opening as text of the comment, which ends where the first end is.
+    check(
+        "#+begin_comment\n#+begin_comment [[file:my\nnote.org]] x\n#+end_comment\n",
+        "#+begin_comment\n#+begin_comment [[file:your note.org]] x\n#+end_comment\n",
+        "my note.org",
+        "your note.org",
+        "my note.org");
+  }
+
+  /** Whatever stands around the links, the plan says all that a rename changes. */
+  @Test
+  void noLineThatOpensOrClosesAloneStopsARename() throws IOException {
+    List<String> links =
+        List.of(
+            "[[file:my note.org]]",
+            "[[file:my\nnote.org]]",
+            "<file:my note.org>",
+            "[[./my note.org][x]] [[file:my note.org]]");
+    List<String> lines =
+        List.of(
+            "#+begin_example",
+            "#+begin_example LINK",
+            "#+end_example",
+            "#+begin_quote LINK",
+            "#+end_quote LINK",
+            "#+begin_comment",
+            "#+begin_comment LINK",
+            "#+end_comment",
+            "# LINK",
+            "#+CAPTION: LINK",
+            "#+KEY: LINK LINK",
+            ":NOTES:",
+            ":END:",
+            "LINK",
+            "- LINK",
+            "  #+begin_quote LINK",
+            "| LINK |",
+            "",
+            "* LINK",
+            "* A\n:PROPERTIES:\n:SEE: [[file:my note.org]] [[file:my note.org]]\n:END:");
+    int changed = 0;
+    Path base = home;
+    for (int seed = 0; seed < 150; seed++) {
+      home = Files.createDirectory(base.resolve("w" + seed)).toRealPath();
+      root = home.resolve("org");
+      Random random = new Random(seed);
+      StringBuilder text = new StringBuilder();
+      for (int i = 0; i < 14; i++) {
+        String line = lines.get(random.nextInt(lines.size()));
+        text.append(line.replace("LINK", links.get(random.nextInt(links.size())))).append('\n');
+      }
+      String made = random.nextInt(4) == 0 ? text.toString().replace("\n", "\r\n") : text + "";
+      try (Desk desk = new Desk(Map.of("a.org", made, "my note.org", "* B\n"))) {
+        Map<String, String> before = tree();
+        FileResult result =
+            desk.coordinator.submit(desk.command("my note.org", "your note.org")).join();
+        FileResult.Done done = assertInstanceOf(FileResult.Done.class, result, "seed " + seed);
+        changed += tree().get("a.org").equals(made) ? 0 : 1;
+        assertInstanceOf(FileResult.Done.class, desk.coordinator.undo(done.undo()).join());
+        assertEquals(before, tree(), "seed " + seed);
+      }
+    }
+    assertTrue(changed > 100, "changed " + changed);
+  }
+
+  /** On one line, the path would make a property of what is a text in a drawer. */
+  @Test
+  void aLinkThatWouldMakeAPropertyRefusesTheWhole() throws IOException {
+    String text = "* A\n:PROPERTIES:\n:SEE: [[file:my\nnote.org]]\n:END:\n";
+    try (Desk desk = new Desk(Map.of("a.org", text, "my note.org", "* B\n"))) {
+      Map<String, String> before = tree();
+      FileResult result =
+          desk.coordinator.submit(desk.command("my note.org", "your note.org")).join();
+      assertEquals(
+          new WriteResult.Refused(
+              List.of(new Refusal.ByOperation("operation.link-read-differently"))),
+          assertInstanceOf(FileResult.NothingDone.class, result).why());
+      assertEquals(before, tree());
+    }
+  }
+
   private void check(String text, String expected, String from, String to, String extra)
       throws IOException {
     Files.createDirectories(root);
