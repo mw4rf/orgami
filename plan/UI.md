@@ -1,6 +1,7 @@
 # UI — Interface
 
-Decisions: DEC-011 (spacious, single window, three panes), DEC-012 (in-house calendar
+Decisions: DEC-011 and DEC-044 (spacious, single window, three panes by default, other
+layouts by choice), DEC-012 (in-house calendar
 components), DEC-013 (third-party JavaFX libraries allowed), DEC-025 (title bar), DEC-026
 (general-purpose: every name on screen comes from the user's files and preferences),
 DEC-032 (key maps), DEC-033 (presence).
@@ -17,6 +18,13 @@ DEC-032 (key maps), DEC-033 (presence).
 4. **Keyboard first.** Every action has a shortcut and appears in the command palette.
 5. **Honest about state.** Read-only files, refused writes, conflicts and diagnostics are
    visible and explained.
+6. **Powerful functions, a sober interface** (the owner's rule, DEC-044). The interface is
+   well built and well organised: it can be understood without help; each function is
+   identified to the eye and keeps one place, one name and one look everywhere; the
+   elements are consistent with one another (the same spacing, the same kinds of buttons,
+   the same words for the same things); and it is beautiful by what it leaves out. A new
+   function finds its place in what exists before it adds a control; what is rarely
+   needed goes to a menu and to the palette, not to the window.
 
 ## 2. Vocabulary shown to the user
 
@@ -84,6 +92,42 @@ removes one, Alt-click leaves one out; the menu of a line, the View menu and the
 have the same three. The title Tags chooses between all of the tags and any of them. The
 filter is said in words above the list, with Take Off, and is kept in `state.toml`
 (`sidebar.tags`, `sidebar.without_tags`, `sidebar.tags_match`).
+
+### Layouts (DEC-044, M11)
+
+`ui.layout` chooses how the window is arranged; the drawing above is `"panes"`, the
+default. A layout moves things and changes no behaviour: every command does the same in
+each. The choice is in the Preferences window and in View > Layout, which writes the
+preference.
+
+```
+Focus                          Planner                        Strip
++--------------------------+   +--------------------------+   +-----------+
+| [=] < Today >  Title  + [i]| | [=] < Today > D W M  + [i]|  |[=]< T > +[i]|
++--------------------------+   +----------------+---------+   | Search    |
+|       |          |       |   |                | To plan |   +-----------+
+|       |  one     |       |   |  the day,      |  entry  |   | Today     |
+|       |  column  |       |   |  hour by hour  |  entry  |   |  entry    |
+|       |  of text |       |   |                |  entry  |   |  entry    |
+|       |          |       |   |                |         |   |  entry    |
++--------------------------+   +----------------+---------+   +-----------+
+| status                   |   | status                   |   | status    |
++--------------------------+   +--------------------------+   +-----------+
+```
+
+- **Drawers.** In these three layouts the sidebar and the inspector are not beside the
+  content: their buttons and commands bring them over it from their edge, with a veil on
+  what is behind. Escape, a click on the veil or the command again closes a drawer; one is
+  open at a time; choosing a place in the sidebar closes it. The buttons look pressed
+  while their drawer is open.
+- **Focus**: one column. Pages of text are 760 px wide in the middle of the window;
+  calendar grids take the whole width. The header has no choice of the view.
+- **Planner**: the calendar of today by day, with the entries to plan always beside it;
+  the header offers the periods on which an entry can be dropped (day, week, month).
+- **Strip**: a narrow window (360 px, 300 to 520) against an edge of the screen, with its
+  own remembered frame, above the other windows if `ui.strip.on_top` is set. The search
+  field is a second row of the header. Lists, the day, its note, the outline, the search
+  and the editor are shown; the wider calendars are refused with their reason.
 
 ## 4. Navigation and lists
 

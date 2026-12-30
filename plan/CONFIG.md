@@ -514,6 +514,7 @@ theme = "system"                    # "system" | "light" | "dark"
 user_stylesheet = ""                # optional CSS file loaded after the theme
 language = "system"                 # "system" | "fr" | "en"
 density = "comfortable"             # "comfortable" | "compact"
+layout = "panes"                    # "panes" | "focus" | "planner" | "strip"   (DEC-044)
 font_scale = 1.0
 menu_bar_item = true
 notifications = true                # reminders as notifications of the system too (DEC-033)
@@ -555,6 +556,18 @@ disabled with a hint and a value in the file gives a note.
 groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
 notes = "tree"                      # "tree" | "flat"
 ```
+
+```toml
+[ui.strip]
+side = "right"                      # "right" | "left": the edge of the screen
+on_top = false                      # keep the strip above the other windows
+```
+
+`ui.layout` arranges the window (`UI.md` §3, M11): three panes, one column (`focus`), the
+day with the entries to plan beside it (`planner`), or a narrow window at the edge of the
+screen (`strip`). It applies at once and changes no command. `[ui.strip]` is used by the
+strip only: `side` places it the first time and after a screen is gone; `on_top` applies
+at once. The frame of the strip and the widths of the panes are state, not preferences.
 
 `groups` gives the groups of the sidebar and their order; one that is left out is not
 shown, and each is named at most once (M10-T08). `notes` shows the notes in their folders

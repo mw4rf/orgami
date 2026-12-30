@@ -1,7 +1,7 @@
 # ROADMAP
 
-Eleven milestones, executed in order (DEC-027); the last was added after version 1.0.0
-(DEC-043). Each has its own file with tasks, acceptance
+Twelve milestones, executed in order (DEC-027); the last two were added after version
+1.0.0 (DEC-043, DEC-044). Each has its own file with tasks, acceptance
 criteria, a demo scenario and exit criteria. The first four produce no window: they build
 the engine that makes the interface safe to write.
 
@@ -18,8 +18,9 @@ the engine that makes the interface safe to write.
 | M8 | Notes and linked notes | Org editor with lists, tables, code blocks, three key maps; links, backlinks, daily notes | 13 |
 | M9 | Packaging and release | App image with AOT cache, safety release criteria, documentation | 12 |
 | M10 | A notebook with a calendar | Day page, notes in folders, file operations, mentions, images, map, habits, projects, dependencies, diary dates, sparse tree, upkeep of tags and keywords | 26 |
+| M11 | Layouts | The window by choice as one column, as a planner of the day, or as a narrow strip; the owner's rule for the interface | 4 |
 
-Total: 150 tasks.
+Total: 154 tasks.
 
 ## Dependencies between milestones
 
@@ -31,6 +32,7 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - M2 and M3 both depend on M1 only and may proceed in parallel.
 - M4 needs M2 (settings) and M3 (gate, coordinator).
 - M6, M7 and M8 each depend on M5 only; the order between them is the owner's (DEC-027).
+- M11 depends on M5, M6 and on M10-T04 only; it may be worked while M10 goes on (DEC-044).
 - Packaging is exercised from M0 (spike) and at the end of every milestone from M5 on; M9
   finalises it.
 
@@ -43,6 +45,7 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - End of M8: the complete Org system with notes.
 - End of M10: the notebook: a page for each day, notes in folders, and the agenda views
   of Org that were missing.
+- End of M11: the same window in four layouts.
 
 ## Gates between milestones
 

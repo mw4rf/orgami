@@ -953,3 +953,36 @@ orgami's data directory, never in an Org file (M10-T07); the map of the links is
 
 Roles are those of DEC-015; the owner named the implementers for this milestone: Opus
 agents of the latest generation.
+
+
+## DEC-044 — Layouts, and the owner's rule for the interface: milestone M11
+
+Status: Accepted (owner, 2026-12-30). Details provisional (lead), marked below.
+
+The owner asked for other kinds of interface than the three panes of DEC-011, as an
+option, and chose three among those that the lead proposed: Focus, Strip and Planner. The
+choice is made in the preferences (`ui.layout`); the three panes stay the default. It is
+milestone M11 (`M11.md`, 4 tasks).
+
+1. **DEC-011 is amended, not replaced.** One main window still; the three panes are its
+   default layout and no longer its only one. What DEC-011 rules out stays ruled out: a
+   window manager, and a dense layout as the default.
+2. **The owner's rule for the whole interface**, in the owner's words (translated):
+   powerful functions, but an interface that is sober, well built and well organised:
+   understandable, its functions well identified to the eye, its elements consistent with
+   one another, and beautiful in its sobriety. It is principle 6 of `UI.md` §1 and a point
+   of the lead's review of every interface task, judged on the off-screen images.
+3. **A layout moves things; it changes no behaviour.** No command does or writes
+   something else in another layout. A layout may refuse a page that it cannot show well,
+   with its reason.
+
+Provisional choices of the lead: outside the three panes the sidebar and the inspector are
+drawers over the content, one mechanism for the three new layouts; the frame of the strip
+is remembered apart from the one of the wide window; the strip is above the other windows
+only if `ui.strip.on_top` says so; the layout commands have no default shortcut; a text
+column of 760 px in Focus; no animation of the drawers.
+
+Rules out: layouts that show several pages or several editors at once (tiles, a
+continuous journal) in this milestone: they need the middle pane to hold more than one
+page, which is a change of its own; a canvas, whose positions would live outside the Org
+files.
