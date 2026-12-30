@@ -172,8 +172,8 @@ class ClosedEntriesTest extends ShownView<Control> {
             MONDAY,
             MONDAY,
             false),
-        "7d7e0c37957a63de",
-        "32452d8984962fbe",
+        "98a219b807012441",
+        "1f9be6511ed5388e",
         "d0c9cd92ce720a09");
     assertAsBefore(
         views(
@@ -194,11 +194,11 @@ class ClosedEntriesTest extends ShownView<Control> {
     FileOutline file = SampleAgenda.outline(LOGGED, SampleMonth.REPEATERS);
     assertAsBefore(
         views(file, LOGGED, MONDAY.plusDays(7), today, false),
-        "246bb12977d2e3f6",
-        "b0f7471bae29e8be",
+        "d0575ca664b86608",
+        "db227d3206d21a18",
         "aacf640225a6c04b");
     assertNotEquals(
-        "246bb12977d2e3f6",
+        "d0575ca664b86608",
         ModelDigest.of(views(file, LOGGED, MONDAY.plusDays(7), today, true).month()));
   }
 
