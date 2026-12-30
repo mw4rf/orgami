@@ -908,9 +908,13 @@ val linuxDirectory = "/opt/$appName"
  * the program that the user has chosen.
  *
  * @param type `deb`, `rpm` or `msi`
+ * @param icon for Linux, `orgami.png`, in a directory where jpackage finds nothing else for a package
  */
 fun installerCommand(type: String, image: File, icon: File, target: File): List<String> {
-    val linux = listOf("--icon", icon.path, "--linux-package-name", appName, "--linux-shortcut") +
+    // For a finished image jpackage 25 ignores --icon, without a word, and puts the icon of Java over that
+    // of the image; but it takes a file with the name of the launcher from its directory of resources.
+    val linux = listOf("--resource-dir", icon.parentFile.path) +
+        listOf("--linux-package-name", appName, "--linux-shortcut") +
         // Categories of the desktop entry.
         listOf("--linux-menu-group", "Office;Calendar;")
     val own = when (type) {
@@ -955,8 +959,13 @@ fun menuProblems(image: File, scripts: String, icon: File): List<String> {
         "Categories=Office;Calendar;",
     ).filter { it !in entry }.forEach { problems += "the desktop entry has no line $it" }
     val shown = image.resolve("lib/$appName.png")
-    if (!shown.isFile || !shown.readBytes().contentEquals(icon.readBytes())) {
-        problems += "not the icon of $appName"
+    if (!shown.isFile) {
+        val others = image.walkTopDown().filter { it.extension == "png" }
+            .map { it.relativeTo(image).invariantSeparatorsPath }.toList()
+        problems += "no icon $shown; the .png files of the package: $others"
+    } else if (!shown.readBytes().contentEquals(icon.readBytes())) {
+        problems += "not the icon of $appName: $shown has ${shown.length()} bytes and the hash " +
+            "${hash(shown)}, $icon has ${icon.length()} bytes and the hash ${hash(icon)}"
     }
     if ("xdg-desktop-menu install $linuxDirectory/lib/$menuEntry" !in scripts) {
         problems += "nothing installs the desktop entry"
@@ -1567,8 +1576,8 @@ val checkInstallerRules = tasks.register("checkInstallerRules") {
 
         val image = temporaryDir.resolve("image")
         val target = temporaryDir.resolve("made")
-        write("a.png", "icon")
-        val icon = temporaryDir.resolve("a.png")
+        write("icons/$appName.png", "icon")
+        val icon = temporaryDir.resolve("icons/$appName.png")
         val commands = listOf("deb", "rpm", "msi").associateWith { installerCommand(it, image, icon, target) }
         commands.forEach { (type, command) ->
             fun value(option: String) = command[command.indexOf(option) + 1]
@@ -1578,6 +1587,9 @@ val checkInstallerRules = tasks.register("checkInstallerRules") {
             val foreign = listOf("--java-options", "--module", "--file-associations", "--arguments")
             expect(command.none { it in foreign }, "$command")
             expect(("--linux-shortcut" in command) == (type != "msi"), "menu entry of the .$type")
+            // Ignored with --app-image.
+            expect("--icon" !in command, "the icon of the .$type")
+            expect(type == "msi" || value("--resource-dir") == icon.parent, "the icon of the .$type")
         }
         val msi = commands.getValue("msi")
         expect(listOf("--win-menu", "--win-per-user-install").all { it in msi }, "$msi")
@@ -1598,7 +1610,12 @@ val checkInstallerRules = tasks.register("checkInstallerRules") {
         expect(menuProblems(menu, script, icon).isEmpty(), "a good menu entry is refused")
         expect(menuProblems(menu, "", icon).size == 1, "a menu entry that nothing installs")
         write("menu/lib/orgami.png", "other")
-        expect(menuProblems(menu, script, icon).size == 1, "another icon")
+        val other = menuProblems(menu, script, icon)
+        expect(other.size == 1 && "5 bytes" in other.single(), "another icon: $other")
+        write("menu/lib/java.png", "icon")
+        menu.resolve("lib/orgami.png").delete()
+        val none = menuProblems(menu, script, icon)
+        expect(none.size == 1 && "[lib/java.png]" in none.single(), "no icon: $none")
         write("menu/lib/orgami.png", "icon")
         write("menu/lib/orgami-orgami.desktop", lines.replace("bin/orgami", "bin/other"))
         expect(menuProblems(menu, script, icon).size == 1, "a menu entry of another program")
