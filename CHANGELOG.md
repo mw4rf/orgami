@@ -4,7 +4,8 @@
 
 orgami becomes a notebook as well: a page for each day, notes in folders, files that can be renamed and moved
 with their links, and more of Org's own agenda. Every new preference has the default of Org, or changes
-nothing until you set it, but for what is listed under "Changed".
+nothing until you set it, but for what is listed under "Changed". It comes on top of everything of 1.0.0,
+which was never given out by itself.
 
 ### What is new
 
@@ -12,10 +13,11 @@ nothing until you set it, but for what is listed under "Changed".
   in it makes the note. The small month marks the days that have one. A task without a date in the note of a
   day can belong to that day (`notes.daily.tasks`).
 - **Kinds of notes.** Each with its folder, its file name and its first lines (`notes.kind`).
-- **Sidebar.** Notes in their folders, files that you pin, the ten opened last, an order by title or by last
-  change, and the groups that you choose (`ui.sidebar`).
+- **Sidebar.** Notes in their folders, files that you pin, the ten opened last, an order by title, by file
+  name, by last change or by creation, and the groups that you choose (`ui.sidebar`).
 - **Files.** New Note Here, New Folder, Rename, Move to Folder, Move to Trash, Trash and Show in the File
-  Manager. The links to a file and those in it follow it, and one Undo takes all of it back.
+  Manager. The links to a file and those in it follow it, wherever Emacs opens a link, and one Undo takes all
+  of it back. A folder goes to the trash and comes back whole.
 - **Dragging.** Files and folders onto a folder, entries onto a file (Refile to File), pinned files among
   themselves.
 - **Links.** The places that name an entry or a file without a link, each with a button to link it; a map of
@@ -44,6 +46,10 @@ nothing until you set it, but for what is listed under "Changed".
 - A task with `STYLE: habit` is listed on today only, as in org-habit, and no longer on the days to come.
   `agenda.habit.only_for_today = false` brings that back.
 - Open Today's Note goes to the page of the day. It no longer makes the note until you write.
+- A file that orgami saves keeps the time at which it was first made, on macOS and Windows. It used to get the
+  time of the save.
+- What orgami cannot end by itself after a crash is told until you say, on the page of the problems, that you
+  have checked it. It used to be told at every start for ever.
 - Notes are in their folders in the sidebar, which also has the groups Pinned and Recent.
   `ui.sidebar.notes = "flat"` and `ui.sidebar.groups` bring the former sidebar back.
 - Searching for a tag that is the parent of a group also finds the tags of the group, as in Org.
@@ -66,7 +72,11 @@ nothing until you set it, but for what is listed under "Changed".
 
 - Lines `#+INCLUDE:` and `#+SETUPFILE:`, links through an abbreviation, and links in files that cannot be
   written do not follow a file. They are named first.
-- A folder is moved within one disk only. The backups made before a file was renamed stay under its old name.
+- A link in a formula or in code that would not keep its form does not follow a file either; it is named too.
+- The backups made before a file was renamed stay under its old name. A folder copied to another disk gets new
+  times.
+- On macOS, a file that the Finder was told to open with a program of its own is opened in that program,
+  whatever its extension.
 - Creating a file cannot be undone. Move it to the trash.
 - Tags and keywords are not renamed in archives.
 - The dragging, the map, the images and the page of the day were tested without a screen only.
