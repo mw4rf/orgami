@@ -16,6 +16,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.phrase.Phrase;
+import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
 import orgami.engine.preferences.CapturePreferences.Position;
@@ -39,7 +41,7 @@ import orgami.engine.toml.TomlNode;
  */
 final class PreferencesDecoder {
   /** Of a key that is read so that a file with it is right, and that nothing follows yet. */
-  private static final String NOT_USED = "not used in this version";
+  private static final Phrase NOT_USED = Phrase.of(Kind.NOT_USED);
 
   private final Problems problems;
 
@@ -116,7 +118,7 @@ final class PreferencesDecoder {
   }
 
   /** A relative root would depend on the directory in which the application starts. */
-  private static Optional<String> rootProblem(String root) {
+  private static Optional<Phrase> rootProblem(String root) {
     boolean absolute;
     try {
       absolute = root.equals("~") || root.startsWith("~/") || Path.of(root).isAbsolute();
@@ -126,17 +128,19 @@ final class PreferencesDecoder {
     return absolute
         ? Optional.empty()
         : Optional.of(
-            "expected an absolute path, or one that starts with ~/, found the text "
-                + TableReader.quoted(root));
+            Phrase.of(
+                Kind.EXPECTED_FOUND,
+                Phrase.of(Kind.ABSOLUTE_PATH),
+                Phrase.of(Kind.FOUND_TEXT, Phrase.quoted(root))));
   }
 
   /** The store reads patterns the same way, but refuses the workspace without saying where. */
-  private static Optional<String> globProblem(String pattern) {
+  private static Optional<Phrase> globProblem(String pattern) {
     try {
       FileSystems.getDefault().getPathMatcher("glob:" + pattern);
       return Optional.empty();
     } catch (IllegalArgumentException e) {
-      return Optional.of("not a glob pattern: " + TableReader.quoted(pattern));
+      return Optional.of(Phrase.of(Kind.NO_GLOB, Phrase.quoted(pattern)));
     }
   }
 
@@ -161,7 +165,7 @@ final class PreferencesDecoder {
       Keyword keyword = keyword(table);
       keywords.put(word, keyword);
       if (TextRule.KEYWORD.accepts().test(word) && !words.contains(word)) {
-        tables.warning(word, "no sequence has this keyword");
+        tables.warning(word, Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD));
       }
       warnReusedKey(table, "key", keyword.key(), word, selectionKeys);
     }
@@ -184,7 +188,7 @@ final class PreferencesDecoder {
     for (String key : List.of("active", "done")) {
       for (String word : key.equals("active") ? active : done) {
         if (!declared.add(word)) {
-          in.error(key, "the keyword " + TableReader.quoted(word) + " is declared twice");
+          in.error(key, Phrase.of(Kind.KEYWORD_TWICE, Phrase.quoted(word)));
         }
       }
     }
@@ -211,8 +215,8 @@ final class PreferencesDecoder {
       String owner,
       Map<String, String> owners) {
     key.map(text -> owners.putIfAbsent(text, owner))
-        .ifPresent(first ->
-            in.warning(field, "already the selection key of " + TableReader.quoted(first)));
+        .ifPresent(
+            first -> in.warning(field, Phrase.of(Kind.SELECTION_KEY_TAKEN, Phrase.quoted(first))));
   }
 
   private static TagPreferences tags(TableReader in) {
@@ -251,13 +255,13 @@ final class PreferencesDecoder {
     int standard = read.standard().value();
     if (read.highest().isLetter() != read.lowest().isLetter()
         || read.highest().isLetter() != read.standard().isLetter()) {
-      in.error("highest, lowest and default must be all letters or all numbers");
+      in.error(Phrase.of(Kind.PRIORITIES_MIXED));
     } else if (highest >= lowest) {
-      in.error("highest", read.highest() + " does not come before the lowest, " + read.lowest());
+      in.error("highest", Phrase.of(Kind.PRIORITY_NOT_BEFORE, read.highest(), read.lowest()));
     } else if (standard < highest || standard > lowest) {
       in.error(
           "default",
-          read.standard() + " is not between " + read.highest() + " and " + read.lowest());
+          Phrase.of(Kind.PRIORITY_NOT_BETWEEN, read.standard(), read.highest(), read.lowest()));
     }
     return read;
   }
@@ -291,7 +295,8 @@ final class PreferencesDecoder {
       return in.flag(key, true) ? new ClockDrawer.SameAsLog() : new ClockDrawer.Body();
     }
     TextRule rule =
-        new TextRule("true, false or " + TextRule.DRAWER.expected(), TextRule.DRAWER.accepts());
+        new TextRule(
+            Phrase.of(Kind.TRUE_FALSE_OR, TextRule.DRAWER.expected()), TextRule.DRAWER.accepts());
     return in.textOrNone(key, Optional.empty(), rule)
         .<ClockDrawer>map(ClockDrawer.Named::new)
         .orElse(new ClockDrawer.Body());
@@ -299,15 +304,13 @@ final class PreferencesDecoder {
 
   private static FormatPreferences format(TableReader in) {
     FormatPreferences defaults = FormatPreferences.DEFAULTS;
-    TextRule language =
-        new TextRule("a language such as en or fr", text -> parseLanguage(text).isPresent());
+    TextRule language = new TextRule(Kind.LANGUAGE, text -> parseLanguage(text).isPresent());
     Locale dayNames =
         in.text("day_names", language)
             .flatMap(PreferencesDecoder::parseLanguage)
             .orElse(defaults.dayNames());
     if (!FormatPreferences.hasDayNames(dayNames)) {
-      in.warning(
-          "day_names", "the names of the days are not known in this language: no date is written");
+      in.warning("day_names", Phrase.of(Kind.DAY_NAMES_UNKNOWN));
     }
     return new FormatPreferences(
         dayNames,
@@ -335,7 +338,7 @@ final class PreferencesDecoder {
     IdPreferences.Ensure ensure =
         in.word("ensure", defaults.ensure(), IdPreferences.Ensure.values());
     if (ensure == IdPreferences.Ensure.TOUCHED || ensure == IdPreferences.Ensure.FILE) {
-      in.note("ensure", NOT_USED + ", taken as \"created\"");
+      in.note("ensure", Phrase.of(Kind.NOT_USED_TAKEN_AS, Phrase.quoted("created")));
     }
     return new IdPreferences(
         ensure,
@@ -361,7 +364,7 @@ final class PreferencesDecoder {
           String key = in.required("key", TextRule.PROPERTY);
           // Org compares property names without regard to case.
           if (!key.isEmpty() && !declared.add(key.toUpperCase(Locale.ROOT))) {
-            in.error("key", "the property " + TableReader.quoted(key) + " is declared twice");
+            in.error("key", Phrase.of(Kind.PROPERTY_TWICE, Phrase.quoted(key)));
           }
           TypedProperty.Type type =
               in.word("type", TypedProperty.Type.TEXT, TypedProperty.Type.values());
@@ -369,7 +372,7 @@ final class PreferencesDecoder {
           if (type == TypedProperty.Type.ENUM) {
             values = in.requiredTexts("values", TextRule.NOT_BLANK);
           } else if (in.has("values")) {
-            in.error("values", "only a property of type \"enum\" has a list of values");
+            in.error("values", Phrase.of(Kind.VALUES_OF_ENUM_ONLY));
           }
           return new TypedProperty(
               key,
@@ -403,10 +406,7 @@ final class PreferencesDecoder {
     if (read.dayStartHour() >= read.dayEndHour()) {
       in.error(
           in.has("day_end_hour") ? "day_end_hour" : "day_start_hour",
-          "the day ends at "
-              + read.dayEndHour()
-              + ", not after its start at "
-              + read.dayStartHour());
+          Phrase.of(Kind.DAY_ENDS_TOO_EARLY, read.dayEndHour(), read.dayStartHour()));
     }
     return read;
   }
@@ -443,7 +443,7 @@ final class PreferencesDecoder {
           }
           in.checkNotEmpty("block");
           if (!in.has("block")) {
-            in.error("block", "missing, expected at least one block");
+            in.error("block", Phrase.of(Kind.MISSING, Phrase.of(Kind.ONE_BLOCK)));
           }
           return new ViewPreferences(
               name, key, in.tables("block", List.of(), block -> block(block, properties)));
@@ -468,13 +468,12 @@ final class PreferencesDecoder {
         column ->
             find(properties, column).isPresent()
                 ? Optional.empty()
-                : Optional.of("no such property is declared"));
+                : Optional.of(Phrase.of(Kind.PROPERTY_NOT_DECLARED)));
     block
         .sum()
         .filter(_ -> !block.sumsClockedTime())
         .filter(sum -> find(properties, sum).filter(p -> p.type().isSummable()).isEmpty())
-        .ifPresent(
-            sum -> in.warning("sum", "no integer, decimal or duration property has this key"));
+        .ifPresent(sum -> in.warning("sum", Phrase.of(Kind.NO_SUM)));
     return block;
   }
 
@@ -492,7 +491,7 @@ final class PreferencesDecoder {
     Optional<String> property = text.flatMap(PreferencesDecoder::groupProperty);
     if (property.isPresent()) {
       if (find(properties, property.get()).isEmpty()) {
-        in.warning(key, "no such property is declared");
+        in.warning(key, Phrase.of(Kind.PROPERTY_NOT_DECLARED));
       }
       return new ViewPreferences.PropertyGroup(property.get());
     }
@@ -529,7 +528,8 @@ final class PreferencesDecoder {
               template
                   .keyword()
                   .filter(word -> !words.contains(word))
-                  .ifPresent(word -> item.warning("keyword", "no sequence has this keyword"));
+                  .ifPresent(
+                      word -> item.warning("keyword", Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD)));
               return template;
             }));
   }
@@ -538,7 +538,7 @@ final class PreferencesDecoder {
     return new CapturePreferences.Template(
         in.required("name", TextRule.NOT_BLANK),
         in.text("key", TextRule.SELECTION_KEYS),
-        in.requiredTable("target", "a table with " + TARGETS)
+        in.requiredTable("target", Phrase.of(Kind.TABLE_OF_TARGET))
             .map(PreferencesDecoder::target)
             .orElse(new Target.Asked()),
         in.textOrNone("keyword", Optional.empty(), TextRule.KEYWORD),
@@ -550,14 +550,12 @@ final class PreferencesDecoder {
         in.word("position", Position.values()));
   }
 
-  private static final String TARGETS = "one of file, datetree, selected and ask";
-
   private static Target target(TableReader in) {
     List<String> kinds = Stream.of("file", "datetree", "selected", "ask").filter(in::has).toList();
     boolean outline = in.has("outline");
     Target target = new Target.Asked();
     if (kinds.size() != 1) {
-      in.error("expected " + TARGETS);
+      in.error(Phrase.of(Kind.EXPECTED, Phrase.of(Kind.TARGET)));
     } else {
       String kind = kinds.getFirst();
       switch (kind) {
@@ -573,13 +571,13 @@ final class PreferencesDecoder {
                     in.texts("outline", List.of(), TextRule.NOT_BLANK));
         default -> {
           if (!in.flag(kind, true)) {
-            in.error(kind, "expected true; leave the key out otherwise");
+            in.error(kind, Phrase.of(Kind.TRUE_ONLY));
           }
           target = kind.equals("selected") ? new Target.UnderSelected() : new Target.Asked();
         }
       }
       if (outline && !List.of("file", "datetree").contains(kind)) {
-        in.error("outline", "only a file and a date tree have an outline");
+        in.error("outline", Phrase.of(Kind.NO_OUTLINE));
       }
     }
     in.reportUnknownKeys();
@@ -593,7 +591,8 @@ final class PreferencesDecoder {
             RefilePreferences.DEFAULTS.targets(),
             target -> {
               if (!target.has("max_level")) {
-                target.error("max_level", "missing, expected a whole number, at least 1");
+                target.error(
+                    "max_level", Phrase.of(Kind.MISSING, Phrase.of(Kind.WHOLE_NUMBER_FROM, 1)));
               }
               return new RefilePreferences.Target(
                   target.requiredWord(

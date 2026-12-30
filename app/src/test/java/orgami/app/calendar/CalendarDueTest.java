@@ -231,4 +231,13 @@ class CalendarDueTest {
     assertEquals(
         0, YearRequestTest.model(text, Year.of(2026), DayOfWeek.MONDAY, TODAY).count(TODAY));
   }
+
+  @Test
+  void everyObstacleHasItsWords() {
+    for (MovableDate.Obstacle obstacle : MovableDate.Obstacle.values()) {
+      assertTrue(
+          Messages.load(Messages.Language.ENGLISH).find(obstacle.key()).isPresent(),
+          obstacle.name());
+    }
+  }
 }

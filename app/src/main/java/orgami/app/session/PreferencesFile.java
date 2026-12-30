@@ -8,6 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import orgami.engine.phrase.Phrase;
+import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -58,9 +60,7 @@ final class PreferencesFile {
             .userStylesheet()
             .filter(written -> stylesheet.apply(written).filter(Files::isReadable).isEmpty())
             .isPresent();
-    return missing
-        ? document.withWarning(STYLESHEET, "there is no such file, nothing is read from it")
-        : document;
+    return missing ? document.withWarning(STYLESHEET, Phrase.of(Kind.NO_STYLESHEET)) : document;
   }
 
   /**
@@ -135,7 +135,7 @@ final class PreferencesFile {
         known = Optional.of(after);
         yield loaded(document().result(), text);
       }
-      case PreferencesEdit.Refused(String reason, _) -> throw new IOException(reason);
+      case PreferencesEdit.Refused(Phrase reason, _) -> throw new IOException(reason.english());
     };
   }
 

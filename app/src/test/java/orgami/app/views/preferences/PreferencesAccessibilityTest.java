@@ -8,6 +8,8 @@ import javafx.scene.Scene;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
@@ -25,18 +27,19 @@ class PreferencesAccessibilityTest {
 
   @Test
   void nothingIsWorseThanRecorded() {
-    look(false);
+    look(false, Language.ENGLISH);
   }
 
   /** The size of the text is a preference: at 130 % everything must still have its room. */
-  @Test
-  void aLargerTextHasItsRoom() {
-    look(true);
+  @ParameterizedTest
+  @EnumSource
+  void aLargerTextHasItsRoom(Language language) {
+    look(true, language);
   }
 
-  private void look(boolean large) {
+  private void look(boolean large, Language language) {
     AccessibilityAudit audit = new AccessibilityAudit();
-    Messages messages = Messages.load(Language.ENGLISH);
+    Messages messages = Messages.load(language);
     try (TestWorkspace files = new TestWorkspace(directory)) {
       files.withDemo();
       if (large) {

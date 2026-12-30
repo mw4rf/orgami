@@ -42,6 +42,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -239,7 +240,7 @@ class SessionTest {
 
     String byHand = view("Zero") + view("One");
     List<EditOutcome> first = Collections.synchronizedList(new ArrayList<>());
-    List<Optional<String>> done = Collections.synchronizedList(new ArrayList<>());
+    List<Optional<Phrase>> done = Collections.synchronizedList(new ArrayList<>());
     HeadlessFx.run(() -> {
       PreferencesDocument seen = session.documentProperty().get().orElseThrow();
       files.preferences(byHand);

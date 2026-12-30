@@ -32,9 +32,11 @@ import orgami.app.session.CalendarOutcome;
 import orgami.app.session.ReportOutcome;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SyncRecord;
+import orgami.app.shell.WindowStatus;
 import orgami.app.write.CaptureForm;
 import orgami.app.write.DateChanges;
 import orgami.engine.editing.lists.ListRefusal;
+import orgami.engine.editing.structure.Obstacle;
 import orgami.engine.editing.tables.TableRefusal;
 import orgami.engine.links.Resolution;
 import orgami.engine.operations.Refusal;
@@ -47,6 +49,7 @@ import orgami.engine.query.QueryError;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncStep;
 import orgami.orgcore.timestamp.Interval;
+import orgami.store.EmacsPolicy;
 import orgami.store.EntryRef;
 import orgami.store.ExportFile;
 import orgami.store.WorkspaceFolder;
@@ -245,6 +248,18 @@ class MessagesTest {
     assertExist("period.", PeriodMark.PRESETS.toArray(String[]::new));
     assertExist("period.field.", names(DateField.values()));
     assertExist("period.field.", "clocked");
+    for (String date :
+        List.of("scheduled", "deadline", "closed", "timestamp", "range", "clock", "state")) {
+      assertExist("date." + date, "", ".short");
+    }
+    for (WindowStatus.Safety safety : WindowStatus.Safety.values()) {
+      assertExist("status.safety.", safety.name().toLowerCase(Locale.ROOT));
+    }
+    for (Obstacle.OfEditor obstacle : Obstacle.OfEditor.values()) {
+      assertExist("", obstacle.key());
+    }
+    assertExist("policy.", EmacsPolicy.LOCKED, EmacsPolicy.LOCKED + "-by", EmacsPolicy.AUTO_SAVED);
+    assertExist("policy.", "recovery.changed-elsewhere");
     for (int day = 1; day <= 7; day++) {
       assertExist("", "day." + day, "day.initial." + day, "calendar.day." + day);
     }

@@ -1,6 +1,7 @@
 package orgami.app.session;
 
 import java.util.List;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesDocument;
 
@@ -14,7 +15,7 @@ public sealed interface EditOutcome {
    *
    * @param problems what the reader has to say of the file as it would be; may be empty
    */
-  record Refused(String reason, List<PreferenceProblem> problems) implements EditOutcome {
+  record Refused(Phrase reason, List<PreferenceProblem> problems) implements EditOutcome {
     public Refused {
       problems = List.copyOf(problems);
     }
@@ -31,5 +32,5 @@ public sealed interface EditOutcome {
    *
    * @param reason paths and causes, never content
    */
-  record Failed(String reason) implements EditOutcome {}
+  record Failed(Phrase reason) implements EditOutcome {}
 }

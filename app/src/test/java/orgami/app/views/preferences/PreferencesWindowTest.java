@@ -746,6 +746,39 @@ class PreferencesWindowTest {
     return window.editor(path(path)).orElseThrow();
   }
 
+  /** What is wrong with the file, and why a change is refused, are said in French as the rest. */
+  @Test
+  void problemsAreSaidInFrench() {
+    files.preferences("[tags]\npersistent = [\"a b\"]\n[agenda]\nweek_start = 1\nlog_mode = 1\n");
+    show(Language.FRENCH);
+    HeadlessFx.awaitLayout(scene);
+    String texts =
+        String.join("\n", texts(HeadlessFx.call(window::page)))
+            .replace('\u00a0', ' ')
+            .replace('\u202f', ' ');
+    assertTrue(
+        texts.contains(
+            "tags.persistent[0] : attendu : une étiquette : lettres, chiffres, _, @, # ou % ;"
+                + " trouvé : le texte \"a b\""),
+        texts);
+    assertFalse(texts.contains("expected") || texts.contains("found"), texts);
+    Snapshots.save("preferences-file-errors-fr", scene);
+
+    files.preferences("");
+    session.refresh();
+    HeadlessFx.waitUntil("valid", () -> window.sections().findAny().isPresent());
+    pane(Panes.VIEWS);
+    HeadlessFx.run(() -> {
+      TextEditor editor = (TextEditor) editorNow("agenda.day_end_hour");
+      editor.input().requestFocus();
+      editor.input().setText("29");
+      window.page().requestFocus();
+    });
+    settle();
+    String refused = String.join("\n", texts(HeadlessFx.call(window::page)));
+    assertTrue(refused.contains("attendu\u00a0: un nombre entier de 1 à 24"), refused);
+  }
+
   @Test
   void aFileWithErrorsIsNotTouched() {
     files.preferences("[log]\ndone = \"later\"\n");

@@ -31,6 +31,7 @@ import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.links.LinkedFrom;
 import orgami.app.model.Banner;
 import orgami.app.model.DateWords;
@@ -1293,7 +1294,7 @@ public final class Workbench {
             view,
             problem -> {
               if (problem.isPresent()) {
-                failed.accept(problem.get());
+                failed.accept(Phrases.text(problem.get(), messages));
               } else {
                 saved = view.name();
               }

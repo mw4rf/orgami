@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import orgami.engine.phrase.Phrase;
+import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.toml.SourcePosition;
 import orgami.engine.toml.TomlNode;
 
@@ -36,7 +38,7 @@ final class TableReader {
         .entries()
         .forEach((key, entry) -> {
           if (!known.contains(key)) {
-            problems.warning(entry.keyPosition(), path.key(key), "unknown key, ignored");
+            problems.warning(entry.keyPosition(), path.key(key), Phrase.of(Kind.UNKNOWN_KEY));
           }
         });
   }
@@ -53,7 +55,9 @@ final class TableReader {
         .forEach((key, entry) -> {
           if (!rule.accepts().test(key)) {
             problems.error(
-                entry.keyPosition(), path.key(key), "expected as key " + rule.expected());
+                entry.keyPosition(),
+                path.key(key),
+                Phrase.of(Kind.EXPECTED_AS_KEY, rule.expected()));
           }
         });
     return table.entries().keySet();
@@ -67,16 +71,16 @@ final class TableReader {
     if (node.plain() instanceof Boolean flag) {
       return Optional.of(flag);
     }
-    return mismatch(at, node, "true or false");
+    return mismatch(at, node, Phrase.of(Kind.TRUE_OR_FALSE));
   }
 
   int whole(String key, int fallback, int min, int max) {
-    String expected =
+    Phrase expected =
         min == Integer.MIN_VALUE
-            ? "a whole number"
+            ? Phrase.of(Kind.WHOLE_NUMBER)
             : max == Integer.MAX_VALUE
-                ? "a whole number, at least " + min
-                : "a whole number from " + min + " to " + max;
+                ? Phrase.of(Kind.WHOLE_NUMBER_FROM, min)
+                : Phrase.of(Kind.WHOLE_NUMBER_BETWEEN, min, max);
     return node(key)
         .flatMap(node ->
             node.plain() instanceof Long number && number >= min && number <= max
@@ -92,7 +96,7 @@ final class TableReader {
                     && number.doubleValue() > 0
                     && Double.isFinite(number.doubleValue())
                 ? Optional.of(number.doubleValue())
-                : this.<Double>mismatch(path.key(key), node, "a number greater than 0"))
+                : this.<Double>mismatch(path.key(key), node, Phrase.of(Kind.POSITIVE_NUMBER)))
         .orElse(fallback);
   }
 
@@ -137,7 +141,7 @@ final class TableReader {
 
   /** Reads a list that the table must have, with at least one item. */
   List<String> requiredTexts(String key, TextRule rule) {
-    Optional<TomlNode> node = requiredNode(key, "a list, each item " + rule.expected());
+    Optional<TomlNode> node = requiredNode(key, Phrase.of(Kind.LIST_OF, rule.expected()));
     node.ifPresent(found -> checkNotEmpty(key));
     return node.isPresent() ? texts(key, List.of(), rule) : List.of();
   }
@@ -146,7 +150,7 @@ final class TableReader {
     node(key)
         .filter(
             node -> node instanceof TomlNode.Sequence(_, List<TomlNode> items) && items.isEmpty())
-        .ifPresent(node -> error(key, "expected at least one item"));
+        .ifPresent(node -> error(key, Phrase.of(Kind.EXPECTED, Phrase.of(Kind.ONE_ITEM))));
   }
 
   <W extends PreferenceWord> W word(String key, W fallback, W[] words) {
@@ -187,17 +191,13 @@ final class TableReader {
         .or(() -> mismatch(at, node, expected(words)));
   }
 
-  private static String expected(PreferenceWord[] words) {
+  private static Phrase expected(PreferenceWord[] words) {
     return oneOf(Stream.of(words).map(PreferenceWord::word).toList());
   }
 
   /** Returns {@code "a", "b" or "c"}. */
-  static String oneOf(List<String> words) {
-    List<String> quoted = words.stream().map(TableReader::quoted).toList();
-    int last = quoted.size() - 1;
-    return last == 0
-        ? quoted.getFirst()
-        : String.join(", ", quoted.subList(0, last)) + " or " + quoted.get(last);
+  static Phrase oneOf(List<String> words) {
+    return Phrase.of(Kind.ONE_OF, words.stream().map(Phrase::quoted).toList());
   }
 
   /** Reads a table; an absent one is read as empty. */
@@ -209,14 +209,14 @@ final class TableReader {
                 path.key(key), new TomlNode.Table(table.position(), Map.of()), problems));
   }
 
-  Optional<TableReader> requiredTable(String key, String expected) {
+  Optional<TableReader> requiredTable(String key, Phrase expected) {
     return requiredNode(key, expected).flatMap(node -> table(path.key(key), node));
   }
 
   private Optional<TableReader> table(PreferencePath at, TomlNode node) {
     return node instanceof TomlNode.Table found
         ? Optional.of(new TableReader(at, found, problems))
-        : mismatch(at, node, "a table");
+        : mismatch(at, node, Phrase.of(Kind.TABLE));
   }
 
   /** Reads an array of tables. The keys that {@code read} does not ask for are reported. */
@@ -249,7 +249,7 @@ final class TableReader {
     return node(key)
         .flatMap(node -> {
           if (!(node instanceof TomlNode.Sequence(_, List<TomlNode> nodes))) {
-            return mismatch(path.key(key), node, "an array");
+            return mismatch(path.key(key), node, Phrase.of(Kind.ARRAY));
           }
           Map<PreferencePath, TomlNode> items = new LinkedHashMap<>();
           for (TomlNode item : nodes) {
@@ -269,40 +269,40 @@ final class TableReader {
   }
 
   /** Reports an error at the value of a key, or at the table if it has no such key. */
-  void error(String key, String message) {
+  void error(String key, Phrase message) {
     problems.error(positionOf(key), path.key(key), message);
   }
 
-  void warning(String key, String message) {
+  void warning(String key, Phrase message) {
     problems.warning(positionOf(key), path.key(key), message);
   }
 
-  void note(String key, String message) {
+  void note(String key, Phrase message) {
     problems.note(positionOf(key), path.key(key), message);
   }
 
   /** Reports a problem of the table as a whole. */
-  void error(String message) {
+  void error(Phrase message) {
     problems.error(table.position(), path, message);
   }
 
   /** Reports the items of a list that {@code message} finds wrong; an empty one is right. */
-  void warnItems(String key, Function<String, Optional<String>> message) {
+  void warnItems(String key, Function<String, Optional<Phrase>> message) {
     checkItems(key, message, problems::warning);
   }
 
   /** As {@link #warnItems}; blank texts are left to the rule that reads the list. */
-  void errorItems(String key, Function<String, Optional<String>> message) {
+  void errorItems(String key, Function<String, Optional<Phrase>> message) {
     checkItems(
         key, text -> text.isBlank() ? Optional.empty() : message.apply(text), problems::error);
   }
 
   /** Reports a problem at a place. */
   private interface Report {
-    void add(SourcePosition position, PreferencePath path, String message);
+    void add(SourcePosition position, PreferencePath path, Phrase message);
   }
 
-  private void checkItems(String key, Function<String, Optional<String>> message, Report report) {
+  private void checkItems(String key, Function<String, Optional<Phrase>> message, Report report) {
     if (node(key).orElse(null) instanceof TomlNode.Sequence(_, List<TomlNode> items)) {
       for (int i = 0; i < items.size(); i++) {
         TomlNode item = items.get(i);
@@ -323,30 +323,26 @@ final class TableReader {
     return Optional.ofNullable(table.entries().get(key)).map(TomlNode.Entry::value);
   }
 
-  private Optional<TomlNode> requiredNode(String key, String expected) {
+  private Optional<TomlNode> requiredNode(String key, Phrase expected) {
     Optional<TomlNode> node = node(key);
     if (node.isEmpty()) {
-      problems.error(table.position(), path.key(key), "missing, expected " + expected);
+      problems.error(table.position(), path.key(key), Phrase.of(Kind.MISSING, expected));
     }
     return node;
   }
 
   /** Reports the error and returns nothing, whatever the type wanted. */
-  private <T> Optional<T> mismatch(PreferencePath at, TomlNode node, String expected) {
-    problems.error(node.position(), at, "expected " + expected + ", found " + describe(node));
+  private <T> Optional<T> mismatch(PreferencePath at, TomlNode node, Phrase expected) {
+    problems.error(node.position(), at, Phrase.of(Kind.EXPECTED_FOUND, expected, describe(node)));
     return Optional.empty();
   }
 
-  private static String describe(TomlNode node) {
+  private static Object describe(TomlNode node) {
     return switch (node) {
-      case TomlNode.Table _ -> "a table";
-      case TomlNode.Sequence _ -> "an array";
-      case TomlNode.Scalar(_, String text) -> "the text " + quoted(text);
+      case TomlNode.Table _ -> Phrase.of(Kind.TABLE);
+      case TomlNode.Sequence _ -> Phrase.of(Kind.ARRAY);
+      case TomlNode.Scalar(_, String text) -> Phrase.of(Kind.FOUND_TEXT, Phrase.quoted(text));
       case TomlNode.Scalar(_, Object value) -> value.toString();
     };
-  }
-
-  static String quoted(String text) {
-    return '"' + text + '"';
   }
 }

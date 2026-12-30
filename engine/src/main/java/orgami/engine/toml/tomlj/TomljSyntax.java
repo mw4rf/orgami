@@ -18,6 +18,7 @@ import org.tomlj.TomlKeyValue;
 import org.tomlj.TomlParseResult;
 import org.tomlj.TomlPosition;
 import org.tomlj.TomlTable;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.toml.SourcePosition;
 import orgami.engine.toml.TomlDocument;
 import orgami.engine.toml.TomlNode;
@@ -30,16 +31,48 @@ import orgami.engine.toml.TomlSyntax;
 public final class TomljSyntax implements TomlSyntax {
   @Override
   public TomlDocument parse(String text) {
-    TomlParseResult result = Toml.parse(text);
+    TomlParseResult result;
+    try {
+      result = Toml.parse(text);
+    } catch (RuntimeException e) {
+      return new TomlDocument(
+          new TomlNode.Table(SourcePosition.START, Map.of()), errorsBefore(text), List.of());
+    }
     List<String> comments = new ArrayList<>();
     TomlNode.Table root = table(result, SourcePosition.START, comments);
-    List<TomlDocument.SyntaxError> errors =
-        result.errors().stream()
-            .map(error ->
-                new TomlDocument.SyntaxError(
-                    position(error.position(), SourcePosition.START), error.getMessage()))
-            .toList();
-    return new TomlDocument(root, errors, comments);
+    return new TomlDocument(root, errors(result), comments);
+  }
+
+  private static List<TomlDocument.SyntaxError> errors(TomlParseResult result) {
+    return result.errors().stream()
+        .map(error ->
+            new TomlDocument.SyntaxError(
+                position(error.position(), SourcePosition.START),
+                SyntaxMessages.phrase(error.getMessage())))
+        .toList();
+  }
+
+  /**
+   * Returns what is wrong with a text on which the library throws, as tomlj 2.2.0 does for a table
+   * in an inline table that is itself wrong: the errors of the lines before the one at which it
+   * does, or else that line.
+   */
+  private static List<TomlDocument.SyntaxError> errorsBefore(String text) {
+    List<TomlDocument.SyntaxError> before = List.of();
+    int line = 1;
+    for (int end = text.indexOf('\n'); end >= 0; end = text.indexOf('\n', end + 1)) {
+      try {
+        before = errors(Toml.parse(text.substring(0, end + 1)));
+      } catch (RuntimeException e) {
+        break;
+      }
+      line++;
+    }
+    return before.isEmpty()
+        ? List.of(
+            new TomlDocument.SyntaxError(
+                new SourcePosition(line, 1), Phrase.of(Phrase.Kind.NOT_TOML)))
+        : before;
   }
 
   private static TomlNode.Table table(

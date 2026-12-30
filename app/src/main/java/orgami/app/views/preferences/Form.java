@@ -18,8 +18,10 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.session.EditOutcome;
 import orgami.app.theme.Icon;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesChange;
@@ -195,7 +197,10 @@ final class Form implements Section {
       row.show();
       row.say(
           Optional.ofNullable(errors.get(row)),
-          problems.stream().filter(row::concerns).map(PreferenceProblem::message).findFirst());
+          problems.stream()
+              .filter(row::concerns)
+              .map(problem -> Phrases.text(problem, messages))
+              .findFirst());
     }
   }
 
@@ -319,7 +324,7 @@ final class Form implements Section {
         context.reload().run();
         return;
       }
-      case EditOutcome.Failed(String reason) -> errors.put(row, reason);
+      case EditOutcome.Failed(Phrase reason) -> errors.put(row, Phrases.text(reason, messages));
     }
     if (closed && errors.containsKey(row)) {
       // The field is gone.
@@ -339,11 +344,11 @@ final class Form implements Section {
       if (problem.severity() == PreferenceProblem.Severity.ERROR) {
         errors.putIfAbsent(
             rows.stream().filter(row -> row.concerns(problem)).findFirst().orElse(changed),
-            problem.message());
+            Phrases.text(problem, messages));
       }
     }
     if (errors.isEmpty()) {
-      errors.put(changed, refused.reason());
+      errors.put(changed, Phrases.text(refused.reason(), messages));
     }
   }
 

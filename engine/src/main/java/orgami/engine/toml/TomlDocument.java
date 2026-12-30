@@ -1,6 +1,7 @@
 package orgami.engine.toml;
 
 import java.util.List;
+import orgami.engine.phrase.Phrase;
 
 /**
  * The content of a TOML text.
@@ -16,5 +17,5 @@ public record TomlDocument(TomlNode.Table root, List<SyntaxError> errors, List<S
   }
 
   /** A breach of the TOML syntax. */
-  public record SyntaxError(SourcePosition position, String message) {}
+  public record SyntaxError(SourcePosition position, Phrase what) {}
 }

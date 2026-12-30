@@ -6,6 +6,8 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CoderResult;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import orgami.engine.phrase.Phrase;
+import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.toml.TomlDocument;
 import orgami.engine.toml.TomlSyntax;
 import orgami.engine.toml.tomlj.TomljSyntax;
@@ -34,7 +36,7 @@ public final class PreferencesReader {
       int lineStart = valid.lastIndexOf('\n') + 1;
       int line = 1 + (int) valid.chars().filter(c -> c == '\n').count();
       int column = 1 + valid.codePointCount(lineStart, valid.length());
-      return invalid(List.of(syntaxError(line, column, "not valid UTF-8")));
+      return invalid(List.of(syntaxError(line, column, Phrase.of(Kind.NOT_UTF_8))));
     }
     return read(text.toString());
   }
@@ -45,7 +47,7 @@ public final class PreferencesReader {
     if (!document.errors().isEmpty()) {
       return invalid(
           document.errors().stream()
-              .map(e -> syntaxError(e.position().line(), e.position().column(), e.message()))
+              .map(e -> syntaxError(e.position().line(), e.position().column(), e.what()))
               .toList());
     }
     Problems problems = new Problems();
@@ -74,7 +76,7 @@ public final class PreferencesReader {
     return new PreferencesResult(Preferences.DEFAULTS, problems);
   }
 
-  private static PreferenceProblem syntaxError(int line, int column, String message) {
+  private static PreferenceProblem syntaxError(int line, int column, Phrase message) {
     return new PreferenceProblem(PreferenceProblem.Severity.ERROR, line, column, "", message);
   }
 }

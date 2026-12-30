@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import orgami.engine.phrase.Phrase;
+import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.toml.ItemOrder;
 import orgami.engine.toml.TomlDocument;
 import orgami.engine.toml.TomlNode;
@@ -69,14 +71,14 @@ public final class PreferencesEditor {
   public PreferencesEdit apply(String text, List<PreferencesChange> changes) {
     PreferencesResult before = reader.read(text);
     if (before.hasErrors()) {
-      return new PreferencesEdit.Refused("the file has errors", before.errors());
+      return new PreferencesEdit.Refused(Phrase.of(Kind.FILE_HAS_ERRORS), before.errors());
     }
     int mark = PreferencesReader.markLength(text);
     String newText = text.substring(mark);
     for (PreferencesChange change : changes) {
       PreferencePath path = change.path();
       if (path.steps().isEmpty()) {
-        return new PreferencesEdit.Refused("no value is named", List.of());
+        return new PreferencesEdit.Refused(Phrase.of(Kind.NOTHING_NAMED), List.of());
       }
       String oldText = newText;
       boolean exact;
@@ -84,16 +86,17 @@ public final class PreferencesEditor {
         newText = edited(oldText, change);
         exact = isExactly(oldText, newText, change);
       } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
-        return new PreferencesEdit.Refused(path + " cannot be set: " + e.getMessage(), List.of());
+        return new PreferencesEdit.Refused(
+            Phrase.of(Kind.CANNOT_BE_SET, path.toString()), List.of());
       }
       if (!exact) {
         return new PreferencesEdit.Refused(
-            path + " cannot be set without changing something else", List.of());
+            Phrase.of(Kind.CANNOT_BE_SET_ALONE, path.toString()), List.of());
       }
     }
     PreferencesResult after = reader.read(newText);
     if (after.hasErrors()) {
-      return new PreferencesEdit.Refused("the file would become invalid", after.errors());
+      return new PreferencesEdit.Refused(Phrase.of(Kind.FILE_WOULD_BE_INVALID), after.errors());
     }
     return new PreferencesEdit.Done(text.substring(0, mark) + newText, after);
   }

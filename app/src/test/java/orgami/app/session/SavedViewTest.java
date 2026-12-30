@@ -41,7 +41,7 @@ class SavedViewTest {
 
   private String refusal(ViewPreferences view) throws IOException {
     PreferencesEdit edit = add(new PreferencesFile(directory, _ -> Optional.empty()), view);
-    return assertInstanceOf(PreferencesEdit.Refused.class, edit).reason();
+    return assertInstanceOf(PreferencesEdit.Refused.class, edit).reason().english();
   }
 
   private String saved(String before, ViewPreferences view) throws IOException {

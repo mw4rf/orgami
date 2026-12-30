@@ -16,6 +16,7 @@ import javafx.stage.Stage;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.platform.FolderChooser;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
@@ -258,7 +259,6 @@ public final class PreferencesWindow {
             title(messages.text("problems.preferences.title")),
             text(messages.text("preferences.errors")));
     for (PreferenceProblem error : errors) {
-      String subject = error.path().isEmpty() ? "" : error.path() + ": ";
       page.getChildren()
           .add(
               text(
@@ -266,7 +266,7 @@ public final class PreferencesWindow {
                       "problems.preferences.error",
                       error.line(),
                       error.column(),
-                      subject + error.message())));
+                      Phrases.withPath(error, messages))));
     }
   }
 

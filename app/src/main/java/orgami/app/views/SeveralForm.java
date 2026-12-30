@@ -428,7 +428,7 @@ final class SeveralForm extends ScrollPane {
               .filter(name -> !shared.contains(name))
               .map(name -> new Choice(name, false, () -> add(List.of(name))))
               .toList();
-      offer.show(messages.text("inspector.tags.add"), choices);
+      offer.show(messages.text("inspector.tags.offer"), choices);
       visible(offer, enabled && !choices.isEmpty());
       visible(typed, enabled);
       typed();

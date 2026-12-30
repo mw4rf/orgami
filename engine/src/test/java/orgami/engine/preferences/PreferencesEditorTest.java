@@ -183,7 +183,7 @@ class PreferencesEditorTest {
   void fileWithAnErrorIsRefused() {
     for (String text : List.of("log.done = \n", "[ui]\ntheme = 1\n")) {
       PreferencesEdit.Refused refused = refused(editor.set(text, DONE, "time"));
-      assertEquals("the file has errors", refused.reason());
+      assertEquals("the file has errors", refused.reason().english());
       assertFalse(refused.problems().isEmpty());
     }
   }
@@ -192,7 +192,7 @@ class PreferencesEditorTest {
   void invalidValueIsRefused() {
     PreferencesEdit.Refused refused = refused(editor.set(sample, DONE, "later"));
 
-    assertEquals("the file would become invalid", refused.reason());
+    assertEquals("the file would become invalid", refused.reason().english());
     assertEquals("log.done", refused.problems().getFirst().path());
   }
 

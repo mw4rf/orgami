@@ -18,6 +18,7 @@ module orgami.engine {
   exports orgami.engine.links;
   exports orgami.engine.notes;
   exports orgami.engine.operations;
+  exports orgami.engine.phrase;
   exports orgami.engine.preferences;
   exports orgami.engine.properties;
   exports orgami.engine.query;

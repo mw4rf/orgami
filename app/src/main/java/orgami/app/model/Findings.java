@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.diagnostics.Diagnostic;
@@ -238,9 +239,7 @@ public record Findings(List<Group> groups) {
               problem.severity() == PreferenceProblem.Severity.NOTE
                   ? Kind.UNUSED_PREFERENCES
                   : Kind.PREFERENCES,
-              problem.path().isEmpty()
-                  ? problem.message()
-                  : problem.path() + ": " + problem.message(),
+              Phrases.withPath(problem, messages),
               messages.text(
                   "diagnostics.place", "preferences.toml", messages.whole(problem.line())),
               new InPreferences(problem.line())));

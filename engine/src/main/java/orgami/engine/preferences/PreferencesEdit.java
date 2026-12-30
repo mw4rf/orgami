@@ -1,6 +1,7 @@
 package orgami.engine.preferences;
 
 import java.util.List;
+import orgami.engine.phrase.Phrase;
 
 /** The outcome of a change requested from {@link PreferencesEditor}. */
 public sealed interface PreferencesEdit {
@@ -15,10 +16,10 @@ public sealed interface PreferencesEdit {
   /**
    * Nothing must be written.
    *
-   * @param reason a sentence about the request
+   * @param reason what is wrong with the request
    * @param problems the errors in the file as it is, or those the change would bring; may be empty
    */
-  record Refused(String reason, List<PreferenceProblem> problems) implements PreferencesEdit {
+  record Refused(Phrase reason, List<PreferenceProblem> problems) implements PreferencesEdit {
     public Refused {
       problems = List.copyOf(problems);
     }

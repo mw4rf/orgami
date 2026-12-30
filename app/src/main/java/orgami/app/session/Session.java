@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -43,6 +44,7 @@ import orgami.engine.ical.CalendarFile;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.Preferences;
@@ -413,19 +415,24 @@ public final class Session implements AutoCloseable {
     boolean taken =
         post(() -> {
           // Told whatever happens: the window of the preferences waits for it to close.
-          EditOutcome outcome = new EditOutcome.Failed("a defect of the application");
+          EditOutcome outcome = new EditOutcome.Failed(Phrase.of(Phrase.Kind.DEFECT));
           try {
             outcome = edit(seen, all);
           } catch (IOException e) {
             LOG.warning("The preferences were not written: {0}", LogValue.type(e));
-            outcome = new EditOutcome.Failed(e.getMessage());
+            outcome =
+                new EditOutcome.Failed(
+                    Phrase.of(
+                        Phrase.Kind.FILE_FAILED,
+                        Objects.requireNonNullElse(e.getMessage(), e.getClass().getSimpleName())));
           } finally {
             EditOutcome told = outcome;
             Platform.runLater(() -> done.accept(told));
           }
         });
     if (!taken) {
-      Platform.runLater(() -> done.accept(new EditOutcome.Failed("the session is closed")));
+      Platform.runLater(
+          () -> done.accept(new EditOutcome.Failed(Phrase.of(Phrase.Kind.SESSION_CLOSED))));
     }
   }
 
@@ -470,7 +477,7 @@ public final class Session implements AutoCloseable {
    *
    * @param done receives, on the same thread, why nothing was written, or nothing
    */
-  public void saveView(ViewPreferences view, Consumer<Optional<String>> done) {
+  public void saveView(ViewPreferences view, Consumer<Optional<Phrase>> done) {
     saveView(view, document.get().orElse(PreferencesDocument.EMPTY), true, done);
   }
 
@@ -482,7 +489,7 @@ public final class Session implements AutoCloseable {
       ViewPreferences view,
       PreferencesDocument seen,
       boolean again,
-      Consumer<Optional<String>> done) {
+      Consumer<Optional<Phrase>> done) {
     edit(
         seen,
         List.of(SavedView.added(seen, view)),
@@ -492,9 +499,9 @@ public final class Session implements AutoCloseable {
             case EditOutcome.Outdated(PreferencesDocument now) when again ->
                 saveView(view, now, false, done);
             case EditOutcome.Outdated _ ->
-                done.accept(Optional.of("the file is being changed by another program"));
-            case EditOutcome.Refused(String reason, _) -> done.accept(Optional.of(reason));
-            case EditOutcome.Failed(String reason) -> done.accept(Optional.of(reason));
+                done.accept(Optional.of(Phrase.of(Phrase.Kind.CHANGED_MEANWHILE)));
+            case EditOutcome.Refused(Phrase reason, _) -> done.accept(Optional.of(reason));
+            case EditOutcome.Failed(Phrase reason) -> done.accept(Optional.of(reason));
           }
         });
   }
@@ -573,7 +580,7 @@ public final class Session implements AutoCloseable {
       return new EditOutcome.Outdated(preferencesFile.document());
     }
     return switch (preferencesFile.edit(changes)) {
-      case PreferencesEdit.Refused(String reason, List<PreferenceProblem> problems) ->
+      case PreferencesEdit.Refused(Phrase reason, List<PreferenceProblem> problems) ->
           new EditOutcome.Refused(reason, problems);
       case PreferencesEdit.Done done -> {
         publishDocument();

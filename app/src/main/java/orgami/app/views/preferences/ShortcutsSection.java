@@ -25,8 +25,10 @@ import orgami.app.command.Commands;
 import orgami.app.command.Commands.ShortcutProblem;
 import orgami.app.command.Shortcuts;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.session.EditOutcome;
 import orgami.app.theme.Icon;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesChange;
@@ -253,9 +255,12 @@ final class ShortcutsSection implements Section {
               Optional<String> reason =
                   switch (outcome) {
                     case EditOutcome.Written _ -> Optional.empty();
-                    case EditOutcome.Failed(String cause) -> Optional.of(cause);
-                    case EditOutcome.Refused(String cause, List<PreferenceProblem> problems) ->
-                        Optional.of(problems.isEmpty() ? cause : problems.getFirst().message());
+                    case EditOutcome.Failed(Phrase cause) ->
+                        Optional.of(Phrases.text(cause, messages));
+                    case EditOutcome.Refused(Phrase cause, List<PreferenceProblem> problems) ->
+                        Optional.of(
+                            Phrases.text(
+                                problems.isEmpty() ? cause : problems.getFirst().what(), messages));
                     case EditOutcome.Outdated _ -> {
                       context.notice().accept(messages.text("preferences.outdated"));
                       context.reload().run();

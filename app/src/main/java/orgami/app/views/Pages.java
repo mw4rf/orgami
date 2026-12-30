@@ -15,6 +15,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.MessagePane;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.model.FirstLook;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -124,9 +125,7 @@ public final class Pages {
                             "problems.preferences.error",
                             problem.line(),
                             problem.column(),
-                            problem.path().isEmpty()
-                                ? problem.message()
-                                : problem.path() + ": " + problem.message()),
+                            Phrases.withPath(problem, messages)),
                         "page-detail")));
     if (found.size() > ERRORS) {
       page.getChildren()

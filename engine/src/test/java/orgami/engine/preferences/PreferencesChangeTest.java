@@ -94,7 +94,11 @@ class PreferencesChangeTest {
         List.of("# \ud83d\n", "[strange]\nkey = '\ud83d'\n", "[strange]\n\"\ud83d\" = 1\n")) {
       refused(text, new Set(PreferencePath.of("ui", "theme"), "light"));
     }
-    assertFalse(refused(VIEWS, new Set(VIEW.item(0).key("name"), half)).reason().contains("Priv"));
+    assertFalse(
+        refused(VIEWS, new Set(VIEW.item(0).key("name"), half))
+            .reason()
+            .english()
+            .contains("Priv"));
     assertTrue(
         applied(VIEWS, new Set(VIEW.item(0).key("name"), "\ud83d\ude00")).contains("\ud83d\ude00"));
   }
@@ -254,7 +258,8 @@ class PreferencesChangeTest {
 
   @Test
   void aFileWithAnErrorIsLeftAlone() {
-    assertEquals("the file has errors", refused("[ui]\ntheme = 1\n", new Remove(VIEW)).reason());
+    assertEquals(
+        "the file has errors", refused("[ui]\ntheme = 1\n", new Remove(VIEW)).reason().english());
   }
 
   @Test

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.toml.TomlDocument;
 import orgami.engine.toml.TomlNode;
 
@@ -47,7 +48,7 @@ public final class PreferencesDocument {
    * Returns this document with a remark on a value that it gives, which only what is around the
    * file can tell; without the value, the document as it is.
    */
-  public PreferencesDocument withWarning(PreferencePath path, String message) {
+  public PreferencesDocument withWarning(PreferencePath path, Phrase message) {
     return PreferencesEditor.find(root, path.steps())
         .map(node -> {
           List<PreferenceProblem> problems = new ArrayList<>(result.problems());

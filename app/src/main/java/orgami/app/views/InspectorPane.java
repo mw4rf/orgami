@@ -941,7 +941,7 @@ public final class InspectorPane extends StackPane {
         pills.getChildren().add(faint(messages.text("inspector.none")));
       }
       offer.show(
-          messages.text("inspector.tags.add"),
+          messages.text("inspector.tags.offer"),
           entry.offeredTags().stream()
               .filter(tag -> !names.contains(tag))
               .map(tag -> new Choice(tag, false, () -> add(List.of(tag))))

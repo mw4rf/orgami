@@ -16,8 +16,10 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
+import orgami.app.i18n.Phrases;
 import orgami.app.session.EditOutcome;
 import orgami.app.theme.Icon;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesChange;
@@ -282,13 +284,16 @@ final class ItemList implements Section {
                   context.notice().accept(messages.text("preferences.outdated"));
                   context.reload().run();
                 }
-                case EditOutcome.Refused(String reason, List<PreferenceProblem> problems) ->
+                case EditOutcome.Refused(Phrase reason, List<PreferenceProblem> problems) ->
                     message.setText(
                         messages.text(
                             "preferences.not-saved",
-                            problems.isEmpty() ? reason : problems.getFirst().message()));
-                case EditOutcome.Failed(String reason) ->
-                    message.setText(messages.text("preferences.not-saved", reason));
+                            Phrases.text(
+                                problems.isEmpty() ? reason : problems.getFirst().what(),
+                                messages)));
+                case EditOutcome.Failed(Phrase reason) ->
+                    message.setText(
+                        messages.text("preferences.not-saved", Phrases.text(reason, messages)));
               }
             });
   }

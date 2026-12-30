@@ -603,6 +603,19 @@ class WorkbenchTest {
     awaitTitle("Today");
   }
 
+  @Test
+  void invalidPreferencesAreExplainedInFrench() {
+    files.preferences("[workspace]\nroots = [\n");
+    show(Language.FRENCH, 1000, 700);
+    awaitText("Les préférences contiennent des erreurs");
+    assertTrue(
+        contentTexts().stream()
+            .anyMatch(text ->
+                text.startsWith("Ligne ") && text.contains("trouvé\u00a0: la fin du fichier")),
+        () -> contentTexts().toString());
+    Snapshots.save("preferences-invalid-fr", scene);
+  }
+
   private Node notice(String text) {
     return HeadlessFx.call(() ->
         all(scene.lookup(".status-bar"))
