@@ -113,7 +113,8 @@ first without writing, and what is refused is told before the first write. If a 
 refused later, its file is tried again entry by entry, what stands in the way is left out,
 and the rest is written through the same gate. After a write that is not certain nothing
 more is written. Undo takes back all that was written. Commands that change the structure
-still refuse as a whole, also when one of their steps, other than the last, changes the
+still refuse as a whole, also when an earlier step makes the entry of a later one
+impossible to tell from another, and when one of their steps, other than the last, changes the
 settings of the file (a `#+TODO:` line that leaves with an entry): the later steps would be
 planned with settings that no longer hold.
 
