@@ -20,8 +20,9 @@ Usage: ./og <command>
                    the operations on generated files, through the gate; not in all
   bench            parser benchmark; close other programs first
   run [args]       run the application; --smoke checks the first frame and exits
-  package          macOS app image with its AOT cache, started once with and once without it
-  package link     macOS app image without its AOT cache; checks it without starting it
+  package          macOS app image with its AOT cache, started once with and once without it;
+                   on Linux an archive of the application, started without a window
+  package link     app image without its AOT cache; checks it without starting it
   package dmg [-Pname=value...]
                    the app image and its installer; signed and notarised only on request
   package measure [runs]
@@ -72,7 +73,10 @@ run_java() {
 
 package_app() {
   case ${1-} in
-    '') gradle :app:packageApp ;;
+    '')
+      [ "$(uname -s)" = Darwin ] || gradle :app:packageArchive
+      gradle :app:packageApp
+      ;;
     link)
       [ $# -eq 1 ] || usage_error "package link takes no argument"
       gradle :app:packageLink

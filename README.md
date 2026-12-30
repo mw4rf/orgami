@@ -24,7 +24,7 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og bench` | performance benchmarks |
 | `./og corpus <dir>` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
 | `./og run [args]` | run the application |
-| `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache |
+| `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache; on Linux, see [below](#linux-and-windows) |
 | `./og package link` | build that image without its AOT cache and check it without starting anything |
 | `./og package dmg` | build that image, then its installer `app/build/package/orgami-<version>.dmg` |
 | `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory, of that image and of the plain JVM, 10 runs per condition by default |
@@ -32,9 +32,9 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
 
-On Windows, `og.cmd` has `og check`, `og test [:module]`, `og format` and `og run [options]`, which start the
-same Gradle tasks. The other commands need the shell of Git for Windows: `./og fuzz` in Git Bash. The
-oracle and the packaging are not made for Windows.
+On Windows, `og.cmd` has `og check`, `og test [:module]`, `og format`, `og run [options]` and
+`og package [link]`, which start the same Gradle tasks. The other commands need the shell of Git for
+Windows: `./og fuzz` in Git Bash. The oracle is not made for Windows.
 
 ### Options of `./og run`
 
@@ -48,7 +48,7 @@ oracle and the packaging are not made for Windows.
 
 ### Packaging
 
-`./og package` runs on macOS only and writes only under `app/build/package`. It opens the
+On macOS, `./og package` writes only under `app/build/package`. It opens the
 application window briefly five times (once to train the cache, then twice with it and twice without
 it), so it needs a logged-in session; the screen may be locked. The image is signed ad hoc, for this machine:
 with a JDK from Homebrew, some of its libraries still refer to Homebrew packages.
@@ -74,6 +74,18 @@ the file cache. With 10 runs the command opens a window 66 times, for some eight
 workspaces that the build makes under `app/build/measure`: a generated one of 200 files and
 200,000 lines, and a small sample.
 It never opens your files or your preferences. Its table is in the form of `plan/PACKAGING.md` §4.
+
+#### Linux and Windows
+
+`./og package` on Linux and `og package` on Windows build the application for the system they run on
+and put it in an archive, `app/build/package/orgami-<version>-linux-x64.tar.gz` or
+`orgami-<version>-windows-x64.zip`. It holds the Java runtime and needs no JDK. Before that, they
+check what the image holds and start it on the headless platform of JavaFX, on the demonstration
+file: no window is shown. With `link`, nothing is packed or started. There is no installer, no
+signature and no AOT cache yet.
+
+The workflow `systems.yml` does the same on both systems when it is started with the box "Also build
+the application for each system" checked, and keeps the archives for 7 days.
 
 ## Pre-push hook
 

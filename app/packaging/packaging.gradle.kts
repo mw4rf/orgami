@@ -1,9 +1,11 @@
 // Packaging pipeline (plan/PACKAGING.md §1 to §5), applied by app/build.gradle.kts and called by
 // ./og package, ./og package link and ./og dist. The application is started only by appImage (the AOT
 // training run), packageApp, dist and measureStartup; packageLink depends on none of them, because
-// agents run it (AGENTS.md §2, rule 8). macOS only; `check` runs none of it except the tasks check...,
-// which test the plain code on small directories, and make the runs of measureStartup off the screen. Everything is written under app/build/package, and
-// ./og dist also writes dist/orgami.app.
+// agents run it (AGENTS.md §2, rule 8). On Linux and on Windows ./og package makes an archive of the
+// image, without installer, signature or AOT cache, and starts it only on the headless platform; the
+// rest is for macOS. `check` runs none of it except the tasks check..., which test the plain code on
+// small directories, and make the runs of measureStartup off the screen. Everything is written under
+// app/build/package, and ./og dist also writes dist/orgami.app.
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -24,12 +26,68 @@ val mainClass = "orgami.app.shell.Main"
 val appName = "orgami"
 val cacheName = "$appName.aot"
 
+/**
+ * Where jpackage puts the parts of an application image, which each system wants elsewhere. The paths
+ * start at the image, but for [libraries].
+ *
+ * @param libraries where jlink puts the native libraries of a module, in the runtime
+ * @param extension that of the native libraries
+ */
+data class ImageLayout(
+    val image: String,
+    val launcher: String,
+    val app: String,
+    val runtime: String,
+    val legal: String,
+    val libraries: String,
+    val extension: String,
+)
+
+val macLayout = ImageLayout(
+    image = "$appName.app",
+    launcher = "Contents/MacOS/$appName",
+    app = "Contents/app",
+    runtime = "Contents/runtime/Contents/Home",
+    legal = "Contents/Resources/legal",
+    libraries = "lib",
+    extension = "dylib",
+)
+val linuxLayout = ImageLayout(
+    image = appName,
+    launcher = "bin/$appName",
+    app = "lib/app",
+    runtime = "lib/runtime",
+    legal = "legal",
+    libraries = "lib",
+    extension = "so",
+)
+val windowsLayout = ImageLayout(
+    image = appName,
+    launcher = "$appName.exe",
+    app = "app",
+    runtime = "runtime",
+    legal = "legal",
+    libraries = "bin",
+    extension = "dll",
+)
+
+// app/build.gradle.kts has refused every other system.
+val hostSystem: String = providers.systemProperty("os.name").get()
+val hostLayout = when {
+    hostSystem == "Mac OS X" -> macLayout
+    hostSystem.startsWith("Windows") -> windowsLayout
+    else -> linuxLayout
+}
+val onMac = hostLayout == macLayout
+val onWindows = hostLayout == windowsLayout
+val nativeLibraries = "*.${hostLayout.extension}"
+
 val packageDir = layout.buildDirectory.dir("package")
 val modularJarsDir = packageDir.map { it.dir("modular-jars") }
 val jmodsDir = packageDir.map { it.dir("jmods") }
 val runtimeDir = packageDir.map { it.dir("runtime") }
 val moduleDepsFile = packageDir.map { it.file("module-deps.txt") }
-val imageDir = packageDir.map { it.dir("$appName.app") }
+val imageDir = packageDir.map { it.dir(hostLayout.image) }
 val noCacheDir = packageDir.map { it.dir("no-cache") }
 val distStagingDir = packageDir.map { it.dir("dist-staging") }
 val distDir = rootProject.layout.projectDirectory.dir("dist")
@@ -58,7 +116,10 @@ val javaHome =
             .map { it.metadata.installationPath },
     )
 
-fun jdkTool(name: String) = javaHome.get().file("bin/$name").asFile.path
+/** The file of a native command: `java`, or `java.exe`. */
+fun command(name: String) = if (onWindows) "$name.exe" else name
+
+fun jdkTool(name: String) = javaHome.get().file("bin/${command(name)}").asFile.path
 
 val runtimeJars = files(tasks.named("jar"), configurations.named("runtimeClasspath"))
 val javafxJars = runtimeJars.filter { it.name.startsWith("javafx-") }
@@ -113,34 +174,37 @@ fun output(command: List<String>, environment: Map<String, String> = emptyMap())
 }
 
 val requireMacOs = tasks.register("requireMacOs") {
-    val hostOs = providers.systemProperty("os.name")
     doLast {
-        if (hostOs.get() != "Mac OS X") {
-            throw GradleException("Packaging is implemented for macOS only (plan/PACKAGING.md §7)")
+        if (!onMac) {
+            throw GradleException("For macOS only (plan/PACKAGING.md §7); here: ./og package")
         }
     }
 }
 
 // The JavaFX jars of Maven Central carry their native libraries as resources. Linked as they are,
 // JavaFX would extract the libraries to ~/.openjfx at run time. In a JMOD file they have a section
-// of their own, which jlink copies to the lib directory of the runtime, where JavaFX looks first.
+// of their own, which jlink copies to the runtime, where JavaFX looks first: to lib, or on Windows to
+// bin.
 val javafxJmods = tasks.register("javafxJmods") {
-    dependsOn(requireMacOs)
     inputs.files(javafxJars)
     inputs.property("jdk", javaHome.map { it.asFile.path })
     outputs.dir(jmodsDir)
     doLast {
         tools.files.delete { delete(jmodsDir) }
         jmodsDir.get().asFile.mkdirs()
+        // The jar for Windows also has the C runtime of Microsoft. The JDK has it too, and jlink stops
+        // at a file that two modules bring.
+        val ofJdk =
+            if (onWindows) javaHome.get().dir("bin").asFile.list().orEmpty().toList() else listOf()
         javafxJars.forEach { jar ->
             val classes = temporaryDir.resolve("${jar.name}/classes")
             val libraries = temporaryDir.resolve("${jar.name}/lib")
             tools.files.sync {
-                from(zipTree(jar)) { exclude("*.dylib", "META-INF/MANIFEST.MF") }
+                from(zipTree(jar)) { exclude(nativeLibraries, "META-INF/MANIFEST.MF") }
                 into(classes)
             }
             tools.files.sync {
-                from(zipTree(jar)) { include("*.dylib") }
+                from(zipTree(jar)) { include(nativeLibraries); exclude(ofJdk) }
                 into(libraries)
             }
             val jmod = jmodsDir.get().file("${jar.nameWithoutExtension}.jmod").asFile.path
@@ -178,7 +242,6 @@ fun addModuleDescriptor(jar: File, workDir: File) {
 // jlink refuses a jar without module descriptor (an automatic module). Such a library is linked from
 // a copy that has one; the build, the tests and ./og run keep using the published jar.
 val modularJars = tasks.register("modularJars") {
-    dependsOn(requireMacOs)
     inputs.files(applicationJars)
     inputs.property("jdk", javaHome.map { it.asFile.path })
     outputs.dir(modularJarsDir)
@@ -208,7 +271,8 @@ val moduleDeps = tasks.register("moduleDeps") {
         val jars = linkedJars().map { it.path }
         val modules = toolOutput(
             listOf(jdkTool("jdeps"), "--multi-release", "base", "--print-module-deps") +
-                listOf("--ignore-missing-deps", "--module-path", jars.joinToString(":")) + jars,
+                listOf("--ignore-missing-deps", "--module-path", jars.joinToString(File.pathSeparator)) +
+                jars,
         )
         moduleDepsFile.get().asFile.writeText(modules.trim())
     }
@@ -224,11 +288,14 @@ val linkRuntime = tasks.register("linkRuntime") {
     doLast {
         tools.files.delete { delete(runtimeDir) }
         val modulePath = listOf(modularJarsDir, jmodsDir).map { it.get().asFile.path }
+        // On Linux --strip-debug also calls objcopy, which not every machine has.
+        val strip =
+            if (hostLayout == linuxLayout) "--strip-java-debug-attributes" else "--strip-debug"
         // The native commands stay: the JVM starts bin/java of this runtime to write the AOT cache.
         output(
-            listOf(jdkTool("jlink"), "--module-path", modulePath.joinToString(":")) +
+            listOf(jdkTool("jlink"), "--module-path", modulePath.joinToString(File.pathSeparator)) +
                 listOf("--add-modules", "$mainModule,${moduleDepsFile.get().asFile.readText()}") +
-                listOf("--strip-debug", "--no-header-files", "--no-man-pages") +
+                listOf(strip, "--no-header-files", "--no-man-pages") +
                 listOf("--output", runtimeDir.get().asFile.path),
         )
     }
@@ -240,33 +307,42 @@ val linkImage = tasks.register("linkImage") {
     dependsOn(linkRuntime)
     doLast {
         val image = imageDir.get().asFile
-        val config = image.resolve("Contents/app/$appName.cfg")
+        val config = image.resolve("${hostLayout.app}/$appName.cfg")
         tools.files.delete { delete(imageDir) }
 
+        val macOptions = listOf(
+            "--mac-package-identifier", bundleId.get(),
+            "--mac-app-category", category.substringAfterLast('.'),
+        ) + (if (iconFile.isFile) listOf("--icon", iconFile.path) else listOf())
         // jpackage refuses a version starting with 0; the real one is put back below.
         val acceptedVersion = appVersion.replace(Regex("^0(?=\\.|$)"), "1")
         output(
             listOf(jdkTool("jpackage"), "--type", "app-image", "--name", appName) +
                 listOf("--app-version", acceptedVersion) +
                 listOf("--copyright", copyright.get()) +
-                listOf("--mac-package-identifier", bundleId.get()) +
-                listOf("--mac-app-category", category.substringAfterLast('.')) +
-                (if (iconFile.isFile) listOf("--icon", iconFile.path) else listOf()) +
+                (if (onMac) macOptions else listOf()) +
                 listOf("--runtime-image", runtimeDir.get().asFile.path) +
                 listOf("--module", "$mainModule/$mainClass") +
                 launcherOptions.flatMap { listOf("--java-options", it) } +
                 listOf("--dest", packageDir.get().asFile.path),
         )
+        val options = config.readText().trimEnd()
+            .replace("app-version=$acceptedVersion", "app-version=$appVersion")
+        config.writeText("$options\n")
+        tools.files.copy { from(legalDir); into(image.resolve(hostLayout.legal)) }
+        if (!onMac) {
+            // The notice says where the licence of the runtime is.
+            val notice = image.resolve("${hostLayout.legal}/NOTICE.txt")
+            notice.writeText(notice.readText().replace(macLayout.runtime, hostLayout.runtime))
+            return@doLast
+        }
+
         val infoPlist = image.resolve("Contents/Info.plist").path
         imagePlist().forEach { (key, value) ->
             output(listOf("/usr/bin/plutil", "-replace", key, "-string", value, infoPlist))
         }
         // jpackage announces the use of the microphone for every application.
         output(listOf("/usr/bin/plutil", "-remove", "NSMicrophoneUsageDescription", infoPlist))
-        val options = config.readText().trimEnd()
-            .replace("app-version=$acceptedVersion", "app-version=$appVersion")
-        config.writeText("$options\n")
-        tools.files.copy { from(legalDir); into(image.resolve("Contents/Resources/legal")) }
         plistTexts().forEach { (path, text) ->
             val strings = image.resolve("Contents/Resources/$path")
             strings.parentFile.mkdirs()
@@ -358,7 +434,8 @@ fun signImage(image: File, identity: String?) {
 /**
  * What an application image must be.
  *
- * @param plist keys of Info.plist with their values
+ * @param layout where its parts are
+ * @param plist empty but for macOS: keys of Info.plist with their values
  * @param texts files of the resources with their content
  * @param main the module and the class that the launcher starts
  * @param options those that the launcher gives to the JVM, in order; the cache is not one of them,
@@ -368,6 +445,7 @@ fun signImage(image: File, identity: String?) {
  * @param forbidden files that may not be in the image, by the hash of their content
  */
 class Expected(
+    val layout: ImageLayout,
     val plist: Map<String, String>,
     val texts: Map<String, String>,
     val main: String,
@@ -380,7 +458,7 @@ class Expected(
 )
 
 /**
- * What the tools of the JDK and of macOS say of an image.
+ * What the tools of the JDK say of an image, and on macOS those of the system.
  *
  * @param classes a directory with the content of the modules of orgami, one directory for each
  * @param minimumSystems the oldest macOS that each native file accepts
@@ -433,18 +511,14 @@ fun isLater(version: String, limit: String): Boolean {
         ?.let { (a, b) -> a > b } ?: false
 }
 
-/** Returns everything that is wrong with an image. It starts nothing and changes nothing. */
-fun imageProblems(expected: Expected, actual: Actual): List<String> {
+/** Returns what is wrong with an image in what only a bundle of macOS has. */
+fun bundleProblems(expected: Expected, actual: Actual): List<String> {
     val image = actual.image
     val problems = mutableListOf<String>()
     fun expect(condition: Boolean, problem: () -> String) {
         if (!condition) problems += problem()
     }
 
-    // A directory that was renamed would leave nothing to look for.
-    expect(expected.otherClasses.isNotEmpty() && expected.forbidden.isNotEmpty()) {
-        "no test classes or no examples are known"
-    }
     val plist = plistKeys(image.resolve("Contents/Info.plist"))
     expected.plist.forEach { (key, value) ->
         expect(plist[key] == value) { "Info.plist: $key is ${plist[key]}, not $value" }
@@ -459,9 +533,31 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
     val icon = plist["CFBundleIconFile"]
     expect(icon != null && image.resolve("Contents/Resources/$icon").isFile) { "no icon $icon" }
 
-    val name = plist["CFBundleExecutable"]
-    expect(name != null && image.resolve("Contents/MacOS/$name").canExecute()) { "no launcher" }
-    val config = image.resolve("Contents/app").listFiles().orEmpty()
+    val system = expected.plist.getValue("LSMinimumSystemVersion")
+    val later = actual.minimumSystems.filterValues { isLater(it, system) }
+    expect(later.isEmpty()) { "files that need more than macOS $system: $later" }
+    return problems
+}
+
+/** Returns everything that is wrong with an image. It starts nothing and changes nothing. */
+fun imageProblems(expected: Expected, actual: Actual): List<String> {
+    val image = actual.image
+    val layout = expected.layout
+    val problems = mutableListOf<String>()
+    fun expect(condition: Boolean, problem: () -> String) {
+        if (!condition) problems += problem()
+    }
+
+    if (layout == macLayout) {
+        problems += bundleProblems(expected, actual)
+    }
+    // A directory that was renamed would leave nothing to look for.
+    expect(expected.otherClasses.isNotEmpty() && expected.forbidden.isNotEmpty()) {
+        "no test classes or no examples are known"
+    }
+    val launcher = image.resolve(layout.launcher)
+    expect(launcher.isFile && launcher.canExecute()) { "no launcher" }
+    val config = image.resolve(layout.app).listFiles().orEmpty()
         .singleOrNull { it.extension == "cfg" }?.readLines().orEmpty()
     fun values(key: String) =
         config.filter { it.startsWith("$key=") }.map { it.substringAfter('=') }
@@ -495,11 +591,11 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
         "files of fixtures/ or plan/examples/: ${copies.map { it.name }}"
     }
 
-    val home = image.resolve("Contents/runtime/Contents/Home")
-    val lost = expected.libraries.filter { !home.resolve("lib/$it").isFile }
+    val home = image.resolve(layout.runtime)
+    val lost = expected.libraries.filter { !home.resolve("${layout.libraries}/$it").isFile }
     expect(expected.libraries.isNotEmpty() && lost.isEmpty()) { "missing JavaFX libraries: $lost" }
 
-    val legal = image.resolve("Contents/Resources/legal")
+    val legal = image.resolve(layout.legal)
     val notice = legal.resolve("NOTICE.txt")
     val lines = if (notice.isFile) notice.readLines().map { it.trim() } else listOf()
     val unnamed = expected.notices.filter { jar ->
@@ -511,10 +607,6 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
         home.resolve("legal/java.base/LICENSE")
     val absent = texts.filter { !it.isFile || it.length() == 0L }.map { it.name }
     expect(absent.isEmpty()) { "missing licences: $absent" }
-
-    val system = expected.plist.getValue("LSMinimumSystemVersion")
-    val later = actual.minimumSystems.filterValues { isLater(it, system) }
-    expect(later.isEmpty()) { "files that need more than macOS $system: $later" }
     return problems
 }
 
@@ -607,13 +699,13 @@ tasks.register("packageLink") {
     dependsOn(linkImage)
     doLast {
         val image = imageDir.get().asFile
-        val home = image.resolve("Contents/runtime/Contents/Home")
+        val home = image.resolve(hostLayout.runtime)
 
         // The copy belongs to an earlier image; without it, measureStartup refuses to run.
         tools.files.delete { delete(noCacheDir) }
 
         // bin/java of the runtime prints the names and exits; it loads no class of the application.
-        val modules = moduleNames(home.resolve("bin/java").path, "--list-modules")
+        val modules = moduleNames(home.resolve("bin/${command("java")}").path, "--list-modules")
         // What jdeps found is not repeated with what it needs itself: the JDK completes it.
         val needed = moduleDepsFile.get().asFile.readText()
         val system =
@@ -629,16 +721,17 @@ tasks.register("packageLink") {
             listOf(jdkTool("jimage"), "extract", "--dir", classes.path) +
                 listOf("--include", "regex:/orgami\\..*", home.resolve("lib/modules").path),
         )
-        val native = nativeFiles(image)
+        val native = if (onMac) nativeFiles(image) else listOf()
         val problems = imageProblems(
             Expected(
-                plist = imagePlist(),
-                texts = plistTexts(),
+                layout = hostLayout,
+                plist = if (onMac) imagePlist() else mapOf(),
+                texts = if (onMac) plistTexts() else mapOf(),
                 main = "$mainModule/$mainClass",
                 options = listOf("-Djpackage.app-version=$appVersion") + launcherOptions,
                 modules = (system + packed).toSet(),
                 libraries = javafxJars.flatMap { jar ->
-                    zipTree(jar).matching { include("*.dylib") }.map { it.name }
+                    zipTree(jar).matching { include(nativeLibraries) }.map { it.name }
                 }.toSet(),
                 notices = libraryJars.map { it.name }.toSet(),
                 otherClasses = classesOutsideMain(rootProject.subprojects.map { it.projectDir }),
@@ -653,19 +746,118 @@ tasks.register("packageLink") {
         }
 
         // Always ad hoc: this task never asks for a certificate.
-        signImage(image, identity = null)
+        if (onMac) signImage(image, identity = null)
 
         fun megabytes(directory: File) =
             directory.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1_000_000
         logger.quiet("Modules (${modules.size}): ${modules.joinToString(" ")}")
         logger.quiet("JDK: ${javaHome.get().asFile.path}")
-        val foreign = foreignLibraries(image)
+        val foreign = if (onMac) foreignLibraries(image) else mapOf()
         if (foreign.isNotEmpty()) {
             logger.quiet("For this machine only, libraries from outside the image: $foreign")
         }
         logger.quiet("Size: image ${megabytes(image)} MB, of which runtime ${megabytes(home)} MB")
-        logger.quiet("Signature: ad hoc, verified")
+        logger.quiet("Signature: ${if (onMac) "ad hoc, verified" else "none"}")
         logger.quiet("Linked, never started, without AOT cache: ${image.path}")
+    }
+}
+
+/**
+ * Makes one smoke start with [command], off the screen and away from the files of the user: on the
+ * demonstration file, everything under [area]. Returns the line of its report, or null without one.
+ */
+fun headlessStart(command: List<String>, area: File): String? {
+    val data = area.resolve("data")
+    val workspace = area.resolve("workspace")
+    val home = area.resolve("home")
+    tools.files.delete { delete(area) }
+    listOf(data, workspace, home).forEach { it.mkdirs() }
+    val demo = rootProject.file("fixtures/demo")
+    tools.files.copy { from(demo.resolve("preferences.toml")); into(data) }
+    tools.files.copy { from(demo.resolve("demo.org")); into(workspace) }
+    // The launcher takes no option for the JVM. The hardware pipelines do not work with the headless
+    // platform (JDK-8382148).
+    val options = listOf(
+        "-Dglass.platform=headless",
+        "-Dprism.order=sw",
+        "-Duser.home=${home.path}",
+        "-Dorgami.data=${data.path}",
+        "-Dorgami.workspace=${workspace.path}",
+    )
+    val text = output(
+        command + "--smoke",
+        mapOf("JAVA_TOOL_OPTIONS" to options.joinToString(" ") { "\"$it\"" }),
+    )
+    fun expect(condition: Boolean, what: String) {
+        if (!condition) throw GradleException("$what: ${command.joinToString(" ")}\n$text")
+    }
+    expect("WARNING:" !in text, "The start had a warning")
+    // Written at the end of a start that went well.
+    expect(data.resolve("state.toml").isFile, "The start left no state.toml in $data")
+    // JavaFX unpacks its native libraries there when it does not find them in the runtime.
+    val touched = home.list().orEmpty().toList()
+    expect(touched.isEmpty(), "The start wrote in the home directory: $touched")
+    val line = text.lines().singleOrNull { it.startsWith("smoke: ") }
+    val report = Regex(extra["demoReport"].toString())
+    expect(line == null || report.matches(line), "Unexpected report")
+    return line
+}
+
+// First the JVM of the image, which says on its output what is wrong, then the launcher. On macOS the
+// launcher stays unstarted: it belongs to a bundle, which packageApp starts on the screen.
+val checkImageStart = tasks.register("checkImageStart") {
+    group = "verification"
+    description = "Starts what packageLink linked, on the headless platform: no window is shown."
+    dependsOn("packageLink")
+    // On Windows a launcher that fails may wait for a click in a message box.
+    timeout = java.time.Duration.ofMinutes(5)
+    doLast {
+        val java = runtimeDir.get().asFile.resolve("bin/${command("java")}").path
+        val run = temporaryDir.resolve("run")
+        val line = headlessStart(
+            listOf(java) + launcherOptions + listOf("--module", "$mainModule/$mainClass"),
+            run,
+        ) ?: throw GradleException("The JVM of the image started without a report")
+        logger.quiet("JVM of the image: $line")
+        if (onMac) return@doLast
+
+        val launcher = imageDir.get().asFile.resolve(hostLayout.launcher).path
+        val said = headlessStart(listOf(launcher), run)
+        // That of Windows is not a program of the console: its output may be lost.
+        if (said == null && !onWindows) {
+            throw GradleException("$launcher started without a report")
+        }
+        logger.quiet("Launcher: ${said ?: "status 0, no output"}")
+    }
+}
+
+// What is given to users of Linux and Windows. A zip file made here would not keep what may be
+// executed, so Linux has a tar file.
+val archiveSystem = when (hostLayout) {
+    macLayout -> "macos"
+    windowsLayout -> "windows"
+    else -> "linux"
+}
+val archiveArch = providers.systemProperty("os.arch").get().replace("amd64", "x64")
+
+fun AbstractArchiveTask.packsImage() {
+    description = "Puts the image for this system in an archive."
+    dependsOn(checkImageStart)
+    destinationDirectory = packageDir
+    archiveFileName = "$appName-$appVersion-$archiveSystem-$archiveArch.${archiveExtension.get()}"
+    from(imageDir) { into(appName) }
+    // Gradle would give every file the same ones, and nothing could be executed.
+    useFileSystemPermissions()
+    doLast { logger.quiet("Archive: ${archiveFile.get().asFile.path}") }
+}
+
+if (onWindows) {
+    tasks.register<Zip>("packageArchive") { packsImage() }
+} else if (!onMac) {
+    tasks.register<Tar>("packageArchive") {
+        compression = Compression.GZIP
+        archiveExtension = "tar.gz"
+        packsImage()
     }
 }
 
@@ -951,21 +1143,27 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         }
 
         val icon = "CFBundleIconFile" to "a.icns"
-        val config = image.resolve("Contents/app/a.cfg")
-        val home = image.resolve("Contents/runtime/Contents/Home")
-        val legal = image.resolve("Contents/Resources/legal")
+        // That of the system which each turn below is about.
+        var layout = macLayout
+        fun launcher() = image.resolve(layout.launcher)
+        fun config() = image.resolve("${layout.app}/a.cfg")
+        fun home() = image.resolve(layout.runtime)
+        fun library() = home().resolve("${layout.libraries}/libfx.${layout.extension}")
+        fun legal() = image.resolve(layout.legal)
         fun prepare() {
             listOf(image, classes, examples).forEach { deleteTree(it.toPath()) }
-            writePlist(plist + icon)
-            write(image.resolve("Contents/Resources/a.icns"), "icon")
-            write(image.resolve("Contents/Resources/fr.lproj/a.strings"), "why")
-            write(image.resolve("Contents/MacOS/a"), "launcher")
-            image.resolve("Contents/MacOS/a").setExecutable(true)
-            write(config, "[Application]\napp.mainmodule=m/p.Main\n[JavaOptions]\njava-options=-Xa\n")
-            write(home.resolve("lib/libfx.dylib"), "library")
-            write(home.resolve("legal/java.base/LICENSE"), "licence")
-            write(legal.resolve("NOTICE.txt"), "Library\n  lib-1.0\n  Its licence: Its.txt\n")
-            write(legal.resolve("Its.txt"), "licence")
+            if (layout == macLayout) {
+                writePlist(plist + icon)
+                write(image.resolve("Contents/Resources/a.icns"), "icon")
+                write(image.resolve("Contents/Resources/fr.lproj/a.strings"), "why")
+            }
+            write(launcher(), "launcher")
+            launcher().setExecutable(true)
+            write(config(), "[Application]\napp.mainmodule=m/p.Main\n[JavaOptions]\njava-options=-Xa\n")
+            write(library(), "library")
+            write(home().resolve("legal/java.base/LICENSE"), "licence")
+            write(legal().resolve("NOTICE.txt"), "Library\n  lib-1.0\n  Its licence: Its.txt\n")
+            write(legal().resolve("Its.txt"), "licence")
             write(classes.resolve("m/p/Main.class"), "main")
             write(examples.resolve("sample.toml"), "sample")
             write(examples.resolve("src/main/java/p/Main.java"), "source")
@@ -976,17 +1174,18 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         fun problems(modules: Set<String> = setOf("java.base", "m"), system: String = "11.0") =
             imageProblems(
                 Expected(
-                    plist = plist,
-                    texts = mapOf("fr.lproj/a.strings" to "why"),
+                    layout = layout,
+                    plist = if (layout == macLayout) plist else mapOf(),
+                    texts = if (layout == macLayout) mapOf("fr.lproj/a.strings" to "why") else mapOf(),
                     main = "m/p.Main",
                     options = listOf("-Xa"),
                     modules = setOf("java.base", "m"),
-                    libraries = setOf("libfx.dylib"),
+                    libraries = setOf(library().name),
                     notices = setOf("lib-1.0.jar"),
                     otherClasses = classesOutsideMain(listOf(examples)),
                     forbidden = privateFiles(listOf(examples)),
                 ),
-                Actual(image, classes, modules, mapOf("libfx.dylib" to system)),
+                Actual(image, classes, modules, mapOf(library().name to system)),
             )
 
         /** Checks that a fault is found, and nothing else. */
@@ -997,8 +1196,21 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             expect(found.size == 1 && problem in found.single(), "'$problem' expected, found $found")
         }
 
-        prepare()
-        expect(problems().isEmpty(), "a good image is refused: ${problems()}")
+        // What every system must have, then below what is the same code for all or for macOS only.
+        for (each in listOf(linuxLayout, windowsLayout, macLayout)) {
+            layout = each
+            prepare()
+            expect(problems().isEmpty(), "a good image is refused: ${problems()}")
+            refused("no launcher") { launcher().delete() }
+            refused("the launcher has the options []") {
+                write(config(), "app.mainmodule=m/p.Main\n")
+            }
+            refused("libraries: [${library().name}]") { library().delete() }
+            refused("missing licences: [Its.txt]") { legal().resolve("Its.txt").delete() }
+            refused("missing licences: [LICENSE]") {
+                home().resolve("legal/java.base/LICENSE").delete()
+            }
+        }
         refused("Info.plist: LSMinimumSystemVersion is null") {
             writePlist(plist - "LSMinimumSystemVersion" + icon)
         }
@@ -1013,11 +1225,14 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             write(image.resolve("Contents/Resources/fr.lproj/a.strings"), "other")
         }
         refused("no icon a.icns") { image.resolve("Contents/Resources/a.icns").delete() }
-        refused("no launcher") { image.resolve("Contents/MacOS/a").setExecutable(false) }
-        refused("the launcher starts [m/p.Other]") {
-            write(config, config.readText().replace("p.Main", "p.Other"))
+        // Windows has no such permission.
+        if (!onWindows) {
+            refused("no launcher") { launcher().setExecutable(false) }
         }
-        refused("the launcher has the options [-Xa, -Xb]") { config.appendText("java-options=-Xb\n") }
+        refused("the launcher starts [m/p.Other]") {
+            write(config(), config().readText().replace("p.Main", "p.Other"))
+        }
+        refused("the launcher has the options [-Xa, -Xb]") { config().appendText("java-options=-Xb\n") }
         refused("missing modules: [m]", { problems(modules = setOf("java.base")) }) {}
         refused("nothing needs: [x]", { problems(modules = setOf("java.base", "m", "x")) }) {}
         refused("no class m/p/Main.class") { classes.resolve("m/p/Main.class").delete() }
@@ -1029,12 +1244,9 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             listOf("src/test", "src/spike").forEach { deleteTree(examples.resolve(it).toPath()) }
         }
         refused("plan/examples/: [a.org]") { write(classes.resolve("m/a.org"), "other") }
-        refused("libraries: [libfx.dylib]") { home.resolve("lib/libfx.dylib").delete() }
         refused("NOTICE.txt does not name [lib-1.0.jar]") {
-            write(legal.resolve("NOTICE.txt"), "lib-0.9\nIts.txt\n")
+            write(legal().resolve("NOTICE.txt"), "lib-0.9\nIts.txt\n")
         }
-        refused("missing licences: [Its.txt]") { legal.resolve("Its.txt").delete() }
-        refused("missing licences: [LICENSE]") { home.resolve("legal/java.base/LICENSE").delete() }
         refused("more than macOS 11.0", { problems(system = "26.0") }) {}
         expect(!isLater("11", "11.0") && !isLater("10.15", "11.0") && isLater("11.1", "11"), "versions")
 
@@ -1043,8 +1255,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         expect(outsideLibraries(listing) == listOf("/opt/b/libb.dylib"), "outside libraries")
 
         prepare()
-        write(home.resolve("bin/java"), "java")
-        image.resolve("Contents/MacOS/a").renameTo(image.resolve("Contents/MacOS/$appName"))
+        write(home().resolve("bin/java"), "java")
         val adHoc = signingCommands(image, null)
         expect(
             adHoc == listOf(listOf("/usr/bin/codesign", "--force", "--sign", "-", image.path)),
@@ -1053,7 +1264,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         val signed = signingCommands(image, "Someone")
         expect(signed.all { "Someone" in it && "--timestamp" in it && "runtime" in it }, "$signed")
         // From the inside outwards: a seal covers what is under it.
-        val order = listOf(home.resolve("bin/java"), home.resolve("lib/libfx.dylib")) +
+        val order = listOf(home().resolve("bin/java"), library()) +
             listOf(image.resolve("Contents/runtime"), image)
         expect(signed.map { it.last() } == order.map { it.path }, "order of the signatures: $signed")
         val entitled = signed.filter { "--entitlements" in it }.map { it.last() }

@@ -430,6 +430,7 @@ val launcherOptions = listOf(
     "-XX:+VerifySharedSpaces",
 )
 extra["launcherOptions"] = launcherOptions
+extra["demoReport"] = demoReport
 
 val checkTraining = tasks.register<TrainingCheck>("checkTraining") {
     group = "verification"

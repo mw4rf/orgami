@@ -8,7 +8,9 @@ if "%command%"=="check" goto check
 if "%command%"=="test" goto test
 if "%command%"=="format" goto format
 if "%command%"=="run" goto run
+if "%command%"=="package" goto package
 echo Usage: og check ^| test [:module] ^| format ^| run [options without quotation marks]
+echo        og package [link]
 echo For the other commands, in Git Bash: ./og help
 if "%command%"=="help" exit /b 0
 if "%command%"=="" exit /b 0
@@ -25,6 +27,15 @@ exit /b %errorlevel%
 
 :format
 call "%root%\gradlew.bat" -p "%root%" spotlessApply
+exit /b %errorlevel%
+
+:package
+if "%~2"=="" (set "task=packageArchive") else (set "task=packageLink")
+if not "%~2"=="" if not "%~2"=="link" (
+  echo og: expected: package or package link
+  exit /b 2
+)
+call "%root%\gradlew.bat" -p "%root%" ":app:%task%"
 exit /b %errorlevel%
 
 :run

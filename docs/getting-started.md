@@ -1,6 +1,7 @@
 # Getting started
 
-You need the application and a folder of Org files. The files can be files that Emacs already
+You need the application (on Windows and Linux, see [Installing](installing.md)) and a folder of Org
+files. The files can be files that Emacs already
 edits. This page assumes that you use the default settings of Org; if you do not, read
 [Configuration](configuration.md) before you make changes.
 

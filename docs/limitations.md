@@ -100,5 +100,6 @@ Three more:
   and [calendar files](using.md#calendar-files) can be shown.
 - **Dragging text in the note editor.**
 - **Automatic updates.**
-- **Linux and Windows.**
+- **A tested version for Windows and Linux.** There is [an application to try](installing.md), without an
+  installer.
 - Some keys of the preferences: see the end of [Configuration](configuration.md#not-in-this-version-yet).

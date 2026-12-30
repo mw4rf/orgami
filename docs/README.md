@@ -12,7 +12,8 @@ database to keep in step with them.
 - Without settings, it behaves like a new installation of Org.
 - Everything beyond that is declared in one text file, `preferences.toml`.
 
-These pages describe version 1.0.0, for macOS on Apple Silicon. What a page touches on and this
+These pages describe version 1.0.0, for macOS on Apple Silicon. On Windows and Linux it is
+[a trial](installing.md). What a page touches on and this
 version does not have is at the end of that page, under "Not in this version yet"; the whole list is
 in [Limitations](limitations.md#not-in-this-version-yet). The interface is in English and in French;
 these pages use the English names. Pictures are to come.
@@ -20,6 +21,7 @@ these pages use the English names. Pictures are to come.
 | Page | What it answers |
 |---|---|
 | [Getting started](getting-started.md) | The first start, step by step, and how to go back |
+| [Installing on Windows and Linux](installing.md) | What to unpack and what to start |
 | [Using the window](using.md) | Lists, calendar, note editor, links, reports, reminders |
 | [Configuration](configuration.md) | Every key of the preferences, and the Org variables they stand for |
 | [Adapting orgami](adapting.md) | One complete example, from a way of working to the preferences |
