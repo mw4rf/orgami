@@ -151,6 +151,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "refiled", List.of());
   private final ObjectProperty<Set<String>> journalParts =
       new SimpleObjectProperty<>(this, "journalParts", Set.of());
+  private final ObjectProperty<Set<String>> journalUnder =
+      new SimpleObjectProperty<>(this, "journalUnder", Set.of());
   private final BooleanProperty journalHours = new SimpleBooleanProperty(this, "journalHours");
   private final ObjectProperty<String> journalLevel =
       new SimpleObjectProperty<>(this, "journalLevel", "");
@@ -210,6 +212,7 @@ public final class MainWindow {
     refiled.set(state.refiled());
     journalParts.set(state.journal().parts());
     journalHours.set(state.journal().hours());
+    journalUnder.set(state.journal().under());
     journalLevel.set(state.journal().level());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
@@ -356,7 +359,8 @@ public final class MainWindow {
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
-            new JournalChoices(journalParts.get(), journalLevel.get(), journalHours.get()));
+            new JournalChoices(
+                journalParts.get(), journalLevel.get(), journalHours.get(), journalUnder.get()));
     return normal;
   }
 
@@ -377,6 +381,7 @@ public final class MainWindow {
             refiled,
             journalParts,
             journalHours,
+            journalUnder,
             journalLevel,
             closedEntries,
             systemEvents,
@@ -580,6 +585,11 @@ public final class MainWindow {
   /** The parts of the day that are not as at first; the page of the Journal keeps it up to date. */
   ObjectProperty<Set<String>> journalPartsProperty() {
     return journalParts;
+  }
+
+  /** The lists under the note that are folded; the page of the Journal keeps it up to date. */
+  ObjectProperty<Set<String>> journalUnderProperty() {
+    return journalUnder;
   }
 
   /** Whether the Journal shows the part Schedule of its day as hours. */

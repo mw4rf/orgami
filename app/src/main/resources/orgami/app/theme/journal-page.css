@@ -604,7 +604,8 @@
     -fx-background-insets: 0 8px 0 8px, 0 8px 1px 8px;
     -fx-background-radius: 0;
     -fx-prompt-text-fill: -og-text-secondary;
-    -fx-padding: 6px 8px 6px 8px;
+    /* The field draws its text a pixel further, beside its caret. */
+    -fx-padding: 6px 8px 6px 7px;
 }
 
 .journal-add:focused {
@@ -736,11 +737,16 @@
 /* ---- Under the note of a day ---------------------------------------------------------------- */
 
 .under-note {
-    -fx-spacing: 14px;
+    -fx-spacing: 2px;
 }
 
-.under-note-part {
+.under-note-part, .under-note-list {
     -fx-spacing: 2px;
+}
+
+/* The room before the next head: a list that is folded needs none. */
+.under-note-list {
+    -fx-padding: 0 0 12px 0;
 }
 
 .under-note-head {
@@ -753,8 +759,9 @@
     -fx-text-fill: -og-text-secondary;
 }
 
+/* Where the title over it and the names under it are. */
 .under-note-kind {
-    -fx-padding: 6px 0 0 0;
+    -fx-padding: 6px 0 0 24px;
 }
 
 /* Its content is where the title starts, and not its ground. */
@@ -777,6 +784,26 @@
 /* Beside the first line, which is higher. */
 .row-button-content > .icon {
     -fx-translate-y: 3px;
+}
+
+.fold-head {
+    -og-icon: -og-text-faint;
+}
+
+.fold-head:hover {
+    -og-icon: -og-text;
+}
+
+.fold-head > .row-button-content {
+    -fx-alignment: center-left;
+}
+
+.fold-head > .row-button-content > .icon {
+    -fx-translate-y: 0;
+}
+
+.fold-head .page-links-title {
+    -fx-padding: 0;
 }
 
 .under-note-name {

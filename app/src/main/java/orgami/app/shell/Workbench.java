@@ -722,6 +722,8 @@ public final class Workbench {
         new JournalNote(messages, journalPage, window.commands(), journalNoteOwner());
     journalNote.setOnPeriod(this::showPeriod);
     window.journalPartsProperty().bind(journalPage.foldsProperty());
+    journalPage.under().setFolded(window.journalUnderProperty().get());
+    window.journalUnderProperty().bind(journalPage.under().foldedProperty());
     JournalLevel.of(window.journalLevelProperty().get()).ifPresent(journalPage::setLevel);
     journalPage.setEvents(systemEvents);
     this.agendaPage =

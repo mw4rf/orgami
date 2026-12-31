@@ -388,6 +388,14 @@ In the field of Go to Date…, type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-0
 | Up, Down | Among the boxes: the one above or below |
 | Escape | Close the line, and go back to it |
 
+**On the name of a list under the note**
+
+| Key | Effect |
+|---|---|
+| Left, Right | Fold the list, unfold it |
+| Space, Enter | Fold it or unfold it |
+| Tab, Shift-Tab | The next or the previous name or line |
+
 **In the hours.** Right on the name of **Schedule**, or Tab from the lines, goes into them. The keys there are
 [those of the calendar](#in-the-calendar): Enter opens the page of the entry, Tab goes on to what is after the hours,
 and Escape goes back as in the lines. To give a time to a line without the pointer, run Schedule… on it, or choose

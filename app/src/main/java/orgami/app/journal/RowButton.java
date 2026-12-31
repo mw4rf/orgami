@@ -10,7 +10,7 @@ import javafx.scene.layout.Region;
 /**
  * A button that is a row of a list: a sign, and lines beside it that have the rest of the width.
  */
-final class RowButton extends Button {
+class RowButton extends Button {
   private final HBox content;
 
   RowButton(Node sign, Region lines) {

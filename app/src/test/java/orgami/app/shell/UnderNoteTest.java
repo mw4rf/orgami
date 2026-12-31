@@ -12,9 +12,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
@@ -138,6 +141,13 @@ class UnderNoteTest {
   private void open(double width, String more) {
     files.preferences(preferences(more));
     session = files.session(Optional.empty());
+    show(width, WindowState.DEFAULT);
+    session.start();
+    TestWorkspace.await(session, one -> one.phase() instanceof Ready);
+    awaitUnder();
+  }
+
+  private void show(double width, WindowState state) {
     HeadlessFx.run(() -> {
       window =
           new MainWindow(
@@ -146,15 +156,12 @@ class UnderNoteTest {
               InterfacePreferences.DEFAULTS,
               messages,
               new Commands(messages, Map.of()),
-              WindowState.DEFAULT);
+              state);
       workbench =
           new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), width, 760);
     scene = fx(() -> window.stage().getScene());
-    session.start();
-    TestWorkspace.await(session, one -> one.phase() instanceof Ready);
-    awaitUnder();
   }
 
   private void open() {
@@ -249,7 +256,7 @@ class UnderNoteTest {
     open();
     awaitNames("The pond", "Order the slates", "Gutters", "Feeder", "2026", "2024");
     assertEquals(List.of("Linked to this day", "On this day"), texts("page-links-title"));
-    assertEquals(List.of("4"), texts("under-note-count"));
+    assertEquals(List.of("4", "2"), texts("under-note-count"));
     assertEquals(List.of("Links", "Dates", "Mentions"), texts("under-note-kind"));
     assertEquals(
         List.of(
@@ -386,6 +393,134 @@ class UnderNoteTest {
     open();
     awaitNames("2024", "2020");
     assertEquals(List.of("4 years ago", "8 years ago"), texts("under-note-place"));
+  }
+
+  // --- Folds -------------------------------------------------------------------
+
+  private List<String> heads() {
+    return fx(() -> page().under().heads().stream().map(Node::getAccessibleText).toList());
+  }
+
+  private ButtonBase head(int index) {
+    return fx(() -> page().under().heads().get(index));
+  }
+
+  private boolean isExpanded(int index) {
+    return fx(() -> (Boolean) head(index).queryAccessibleAttribute(AccessibleAttribute.EXPANDED));
+  }
+
+  private Set<String> kept() {
+    return fx(() -> window.state().journal().under());
+  }
+
+  @Test
+  void aListFoldsToItsHeadByThePointer() {
+    writeAll();
+    open();
+    awaitNames("The pond", "Order the slates", "Gutters", "Feeder", "2026", "2024");
+    assertEquals(
+        List.of("Linked to this day, 4 lines, open", "On this day, 2 lines, open"), heads());
+    HeadlessFx.click(scene, () -> head(0));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(List.of("2026", "2024"), names());
+    assertEquals(List.of(), texts("under-note-kind"));
+    assertEquals(List.of("4", "2"), texts("under-note-count"));
+    assertEquals(
+        List.of("Linked to this day, 4 lines, folded", "On this day, 2 lines, open"), heads());
+    assertFalse(isExpanded(0));
+    assertTrue(isExpanded(1));
+    assertEquals(Set.of("linked"), kept());
+
+    // Also when what is listed changes, and on another day.
+    files.write("notes/birds.org", "#+title: Birds\nNothing.\n");
+    HeadlessFx.run(session::refresh);
+    HeadlessFx.waitUntil("less", () -> texts("under-note-count").equals(List.of("3", "2")));
+    assertEquals(List.of("2026", "2024"), names());
+    go(TODAY.minusYears(1).plusDays(364));
+    go(TODAY);
+    awaitNames("2026", "2024");
+    HeadlessFx.click(scene, () -> head(0));
+    awaitNames("The pond", "Order the slates", "Gutters", "2026", "2024");
+    assertEquals(Set.of(), kept());
+  }
+
+  @Test
+  void aListFoldsByTheKeysOfAPart() {
+    writeAll();
+    open();
+    awaitNames("The pond", "Order the slates", "Gutters", "Feeder", "2026", "2024");
+    HeadlessFx.run(() -> row("Feeder").requestFocus());
+    HeadlessFx.type(KeyCode.TAB);
+    ButtonBase head = head(1);
+    assertTrue(fx(head::isFocused), "Tab goes to the head");
+    for (KeyCode[] keys :
+        List.of(
+            new KeyCode[] {KeyCode.LEFT, KeyCode.RIGHT},
+            new KeyCode[] {KeyCode.ENTER, KeyCode.ENTER},
+            new KeyCode[] {KeyCode.SPACE, KeyCode.SPACE})) {
+      HeadlessFx.type(keys[0]);
+      HeadlessFx.awaitLayout(scene);
+      assertEquals(Set.of("on-this-day"), kept(), "folded by " + keys[0]);
+      assertFalse(names().contains("2026"));
+      if (keys[0] == KeyCode.LEFT) {
+        HeadlessFx.type(KeyCode.LEFT);
+        assertEquals(Set.of("on-this-day"), kept(), "Left only folds");
+      }
+      HeadlessFx.type(keys[1]);
+      HeadlessFx.awaitLayout(scene);
+      assertEquals(Set.of(), kept(), "unfolded by " + keys[1]);
+      assertTrue(names().contains("2026"));
+      assertTrue(fx(head::isFocused), "the keyboard stays");
+    }
+    HeadlessFx.type(KeyCode.TAB);
+    assertTrue(fx(row("2026")::isFocused));
+  }
+
+  @Test
+  void theNoteHasTheRoomOfListsThatAreFoldedAndTheyStaySo() {
+    writeAll();
+    files.write(
+        "days/2027-02-03.org", "#+title: 2027-02-03\n" + "One line of the day.\n\n".repeat(30));
+    open();
+    HeadlessFx.run(() -> window.stage().setHeight(700));
+    awaitUnder();
+    awaitNames("The pond", "Order the slates", "Gutters", "Feeder", "2026", "2024");
+    double before = fx(() -> page().pane().page().getHeight());
+    HeadlessFx.click(scene, () -> head(0));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.click(scene, () -> head(1));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(fx(() -> page().pane().page().getHeight()) > before);
+    assertRoomForTheNote();
+    WindowState left = fx(() -> window.state());
+    assertEquals(Set.of("linked", "on-this-day"), left.journal().under());
+    HeadlessFx.run(window.stage()::hide);
+
+    show(1000, left);
+    HeadlessFx.run(() -> window.stage().setHeight(700));
+    awaitUnder();
+    HeadlessFx.waitUntil("heads", () -> heads().size() == 2);
+    assertEquals(
+        List.of("Linked to this day, 4 lines, folded", "On this day, 2 lines, folded"), heads());
+    assertEquals(List.of(), names());
+    HeadlessFx.awaitLayout(scene);
+    assertRoomForTheNote();
+  }
+
+  /** Both heads are whole, and the note has its title and eight lines. */
+  private void assertRoomForTheNote() {
+    HeadlessFx.run(() -> {
+      Node text = page().pane().page();
+      Node lists = page().pane().lookup(".page-links-scroll");
+      Bounds in = lists.localToScene(lists.getLayoutBounds());
+      Bounds last = head(1).localToScene(head(1).getLayoutBounds());
+      assertTrue(last.getMaxY() <= in.getMaxY() + 1, last + " in " + in);
+      Bounds page = text.localToScene(text.getLayoutBounds());
+      Node pencil = page().pane().lookup(".page-pencil");
+      double title = pencil.localToScene(pencil.getLayoutBounds()).getMaxY() - page.getMinY();
+      double lines = (page.getHeight() - title) / (1.5 * 17);
+      assertTrue(lines >= 8, lines + " lines");
+    });
   }
 
   @Test
@@ -695,6 +830,11 @@ class UnderNoteTest {
         """);
     open(width, "");
     Snapshots.save("journal-under-full" + end, scene);
+    HeadlessFx.run(() -> page().under().setFolded(Set.of("linked", "on-this-day")));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("journal-under-folded" + end, scene);
+    HeadlessFx.run(() -> page().under().setFolded(Set.of()));
+    HeadlessFx.awaitLayout(scene);
     go(LocalDate.of(2027, 2, 10));
     Snapshots.save("journal-under-no-note" + end, scene);
     go(TODAY);

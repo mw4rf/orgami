@@ -305,6 +305,27 @@ class JournalFitTest {
     });
   }
 
+  private void checkFolded() {
+    files.write("days/2025-09-23.org", "#+title: 2025-09-23\nThe first leaves are down.\n");
+    files.write("ladder.org", "* The ladder\nIt was lent on [2026-09-23 Wed] to the neighbours.\n");
+    session.refresh();
+    HeadlessFx.waitUntil("lists", () -> workbench.journalView().under().heads().size() == 2);
+    awaitPage();
+    check("journal-under");
+    HeadlessFx.run(
+        () -> workbench.journalView().under().setFolded(Set.of("linked", "on-this-day")));
+    HeadlessFx.awaitLayout(scene);
+    check("journal-under-folded");
+    HeadlessFx.run(() -> {
+      Bounds lists = inScene(there(".page-links-scroll"));
+      for (Node head : workbench.journalView().under().heads()) {
+        assertTrue(inScene(head).getMaxY() <= lists.getMaxY() + 1, "the head is whole");
+      }
+      workbench.journalView().under().setFolded(Set.of());
+    });
+    HeadlessFx.awaitLayout(scene);
+  }
+
   /** The days of the week have their marks, which leave the names free. */
   private void checkMarks(String page) {
     HeadlessFx.run(() -> {
@@ -451,6 +472,7 @@ class JournalFitTest {
     open(width, language, scale, font);
     check("journal");
     checkMarks("journal");
+    checkFolded();
     run(CommandId.SHOW_SMALL_MONTH);
     checkSmallMonth("small-month");
     HeadlessFx.type(KeyCode.ESCAPE);
@@ -799,6 +821,17 @@ class JournalFitTest {
     return fx(() -> there(".page-edge").isVisible());
   }
 
+  private Node topEdge() {
+    return workbench.journalView().pane().lookupAll(".page-edge").stream()
+        .filter(node -> node != there(".page-edge"))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private boolean hasTopEdge() {
+    return fx(() -> topEdge().isVisible());
+  }
+
   /** The right end of the line that is drawn of a node, inside its bounds. */
   private double endOfLine(String selector) {
     Region node = (Region) there(selector);
@@ -842,7 +875,7 @@ class JournalFitTest {
       Bounds lists = inScene(there(".page-links-scroll"));
       double title = inScene(there(".page-pencil")).getMaxY() - text.getMinY();
       double lines = (text.getHeight() - title) / (1.5 * 17);
-      double first = inScene(there(".row-button")).getMaxY();
+      double first = inScene(workbench.journalView().under().stops().getFirst()).getMaxY();
       boolean least = Math.abs(first - lists.getMaxY()) <= 2;
       if (width > 560) {
         assertTrue(first <= lists.getMaxY() + PIXEL, "the first line of the lists is whole");
@@ -856,22 +889,36 @@ class JournalFitTest {
       assertEquals(endOfLine(".journal-add"), endOfLine(".page-links"), 0.01);
     });
     assertTrue(hasEdge(), "at the start");
+    assertFalse(hasTopEdge(), "at the start");
+    HeadlessFx.run(() -> {
+      Bounds top = inScene(topEdge());
+      Bounds text = inScene(workbench.journalView().pane().page());
+      assertEquals(text.getMinY(), top.getMinY(), PIXEL);
+      assertEquals(inScene(there(".page-edge")).getMinX(), top.getMinX());
+      assertEquals(inScene(there(".page-edge")).getMaxX(), top.getMaxX());
+      Bounds prompt = inScene(there(".journal-add").lookup(".text"));
+      assertEquals(top.getMinX(), prompt.getMinX(), 0.01, "the prompt");
+    });
     HeadlessFx.run(() -> workbench.journalView().pane().page().requestFocus());
     HeadlessFx.type(KeyCode.END);
     HeadlessFx.awaitLayout(scene);
     assertFalse(hasEdge(), "at the end");
+    assertTrue(hasTopEdge(), "at the end");
     HeadlessFx.type(KeyCode.HOME);
     HeadlessFx.awaitLayout(scene);
     assertTrue(hasEdge(), "at the start again");
+    assertFalse(hasTopEdge(), "at the start again");
 
     HeadlessFx.click(scene, () -> there(".page-pencil"));
     HeadlessFx.waitUntil("editor", () -> workbench.journalView().pane().isEditor());
     HeadlessFx.run(() -> workbench.notes().editor().moveTo(0));
     HeadlessFx.awaitLayout(scene);
     assertTrue(hasEdge(), "written");
+    assertFalse(hasTopEdge(), "written");
     HeadlessFx.run(workbench.notes().editor()::moveToEnd);
     HeadlessFx.awaitLayout(scene);
     assertFalse(hasEdge(), "written, at the end");
+    assertTrue(hasTopEdge(), "written, at the end");
   }
 
   @Test

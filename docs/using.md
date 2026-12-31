@@ -150,6 +150,8 @@ read. **Edit the Properties of the Day**, in the menu Entry, goes to the first v
   day without a note has its links and its dates too.
 - **On this day** has the notes of the same day of earlier years.
 
+A click on the name of a list folds it to that line, with its count, and leaves the room to the note.
+
 A click on a row goes to the day, the note or the entry. `ui.journal.linked` and `ui.journal.on_this_day` choose what
 is listed.
 
@@ -198,7 +200,7 @@ beside: see [Agenda](#agenda).
 
 #### What the window keeps
 
-The parts that are folded, the hours or the lines of **Schedule**, and the choice between **Day**, **Week**,
+The parts and the lists under the note that are folded, the hours or the lines of **Schedule**, and the choice between **Day**, **Week**,
 **Month**, **Year** and **All** are the same at the next start. The day is always today.
 
 In a narrow window the note is under the lines, and only **Schedule** and **To do** are open.
