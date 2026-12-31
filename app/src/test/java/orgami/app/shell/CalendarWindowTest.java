@@ -1963,7 +1963,7 @@ class CalendarWindowTest {
 
   /** Its least height was that of a text that it does not have, and not in whole pixels. */
   @ParameterizedTest
-  @ValueSource(doubles = {11, 13, 14, 14.5, 15.5, 16})
+  @ValueSource(doubles = {11, 13, 14, 14.5, 15.5, 16, 18.2, 20.8})
   void theLineOfTheNoteIsAsHighAsItsButtons(double size) {
     open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
     run(CommandId.SHOW_WEEK);
@@ -1976,6 +1976,11 @@ class CalendarWindowTest {
         buttons + fx(() -> note.getInsets().getTop() + note.getInsets().getBottom()),
         fx(note::getHeight),
         this::noteHeights);
+    double height = fx(note::getHeight);
+    HeadlessFx.run(() -> window.stage().setHeight(500));
+    HeadlessFx.waitUntil("shorter", () -> scene.getHeight() <= 500);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(height, fx(note::getHeight), "it does not give way in a short window");
   }
 
   /**

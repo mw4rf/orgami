@@ -164,7 +164,11 @@
 
 .calendar-with-note > .day-note {
     -fx-padding: 2px 16px 6px 16px;
-    -fx-min-height: 2.4em;
+}
+
+/* Where there is no button beside it, as over a year. */
+.calendar-with-note > .day-note > .day-note-line {
+    -fx-min-height: 1.65em;
 }
 
 .day-note-line {
