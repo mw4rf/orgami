@@ -1238,6 +1238,7 @@ file.
 | `Cmd-Alt-F` | Save the search as a view |
 | `Cmd-1` … `Cmd-5` | Day, week, month, year, list |
 | `Cmd-T` | Go to today |
+| `Cmd-Y` | Show History: the bar of time of the note (M15-T13). On Windows and Linux `Ctrl-Shift-Y`: `Ctrl-Y` is Redo there |
 | `Cmd-Enter` | Mark done (first done state) |
 | `Cmd-Shift-S`, `Cmd-Shift-D` | Schedule, deadline |
 | `Cmd-Shift-T` | Tags |
@@ -1476,7 +1477,9 @@ layout and above the editor of the other layouts:
   mine and the other's side by side with their changes marked, and Mine, Theirs, Both;
   what merged by itself is one line of counts. Nothing is written before Merge; Later
   leaves everything as it is.
-- Check the Connection: lines that hold or say what to do, in plain words.
+- Check the Connection (Preferences, Synchronisation; the item `sync` when git is not
+  ready): lines that hold or say what to do, in plain words; in a folder that is no
+  repository, Make a Repository Here, after a sheet that says what it will do.
 - A question of ssh (a passphrase, a host seen for the first time) is asked in a sheet
   of orgami; nothing typed there is kept.
 
