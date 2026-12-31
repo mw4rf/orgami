@@ -1263,6 +1263,23 @@ Rules out: a git library; branches, stashes, rebases and tags in the interface; 
 push; resolving conflict marks by hand in orgami; a restore that goes round the gate; a
 history kept beside the repository.
 
+As built (lead, while M15 was implemented; `M15.md` has the detail in its table):
+
+- **One way to move the files** (rules 6 to 8). Every merge, clean or resolved, is made
+  as a commit by `commit-tree` from a tree that is already known to hold no conflict,
+  and the branch moves to it by `merge --ff-only`; git's own `merge --no-edit`, which
+  the plan named for a clean merge, is not used, so there is no state of a merge under
+  way to leave behind. The closed list is the enum `GitCommand`, asked before each
+  start; `-c` passes four settings only, none of which names a program.
+- **The questions of ssh** (rule 5): the second launcher exists; the question is shown
+  in a sheet that says the words are ssh's, the answer goes to ssh and is kept nowhere,
+  and the time of the answer counts in git's limit.
+- **A restored file has no Undo** (rule 7): `restore-file` of a deleted note is a
+  creation, and the version of a whole file comes back byte for byte with its backup;
+  an entry and a passage are steps that Undo takes back.
+- **Letters in the search of the past** are those of the search page; with accents
+  ignored a long history can pass the limit of ten seconds, and the search says so.
+
 ## DEC-051 — The menus can be in the window on macOS, as a bar or behind a button
 
 Date: 2026-12-31. Owner's request. Details provisional (lead), marked below. The commits of the
