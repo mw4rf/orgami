@@ -8,15 +8,17 @@ package orgami.engine.preferences;
  * @param showEndTime whether an entry shows the time of its end
  * @param otherMonths what becomes of the days before and after the month
  * @param clickOpensDay whether a click on the number of a day opens the day
+ * @param showWeekends whether the days of {@code calendar.weekend_days} have a column
  */
 public record CalendarMonth(
     boolean weekNumbers,
     Weeks weeks,
     boolean showEndTime,
     OtherMonths otherMonths,
-    boolean clickOpensDay) {
+    boolean clickOpensDay,
+    boolean showWeekends) {
   public static final CalendarMonth DEFAULTS =
-      new CalendarMonth(true, Weeks.SIX, false, OtherMonths.PALE, true);
+      new CalendarMonth(true, Weeks.SIX, false, OtherMonths.PALE, true, true);
 
   /** How many weeks a month shows. */
   public enum Weeks implements PreferenceWord {

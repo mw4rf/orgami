@@ -55,6 +55,7 @@ org-agenda-skip-scheduled-if-done nil
 org-agenda-skip-deadline-if-done nil
 org-agenda-skip-timestamp-if-done nil
 org-agenda-start-on-weekday 1
+org-agenda-weekend-days (6 0)
 org-agenda-span week
 calendar-date-style american
 org-agenda-dim-blocked-tasks t

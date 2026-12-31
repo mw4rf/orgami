@@ -176,6 +176,11 @@ view = [{ name = "V", block = [{ agenda = 0 }] }] | 1:43: view[0].block[0].agend
 view = [{ name = "V", block = [{ agenda = true }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found true
 calendar.default_view = "x"         | 1:25: calendar.default_view: expected "day", "days", "week", "month", "year" or "list", found the text "x"
 calendar.days_count = 7             | 1:23: calendar.days_count: expected a whole number from 2 to 6, found 7
+calendar.weekend_days = "sunday"    | 1:25: calendar.weekend_days: expected an array, found the text "sunday"
+calendar.shade_weekends = 1         | 1:27: calendar.shade_weekends: expected true or false, found 1
+calendar.week.show_weekends = "no"  | 1:31: calendar.week.show_weekends: expected true or false, found the text "no"
+calendar.month.show_weekends = 0    | 1:32: calendar.month.show_weekends: expected true or false, found 0
+calendar.hours.only_working_day = 9 | 1:35: calendar.hours.only_working_day: expected true or false, found 9
 calendar.plan_query = " "           | 1:23: calendar.plan_query: expected a text that is not empty, found the text " "
 calendar.hidden_calendars = [""]    | 1:30: calendar.hidden_calendars[0]: expected a text that is not empty, found the text ""
 calendar.hours.lane_lines = 0       | 1:29: calendar.hours.lane_lines: expected a whole number from 1 to 20, found 0

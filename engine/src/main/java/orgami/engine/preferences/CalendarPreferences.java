@@ -1,6 +1,8 @@
 package orgami.engine.preferences;
 
+import java.time.DayOfWeek;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Section {@code calendar}: what the calendar shows and how it opens, and the events of the
@@ -19,6 +21,8 @@ import java.util.List;
  * @param daysCount how many days {@link View#DAYS} has
  * @param planQuery the entries that the column of the calendar offers to give a date to
  * @param noteLine whether the calendar shows the line of the note of its period
+ * @param weekendDays the days of the weekend, each once, Monday first; empty if there is none
+ * @param shadeWeekends whether those days have a shade in every view that has days
  */
 public record CalendarPreferences(
     boolean systemEvents,
@@ -32,6 +36,8 @@ public record CalendarPreferences(
     int daysCount,
     String planQuery,
     boolean noteLine,
+    List<DayOfWeek> weekendDays,
+    boolean shadeWeekends,
     CalendarHours hours,
     CalendarWeek week,
     CalendarMonth month,
@@ -52,6 +58,8 @@ public record CalendarPreferences(
           3,
           "todo:active and sched:none",
           true,
+          List.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+          false,
           CalendarHours.DEFAULTS,
           CalendarWeek.DEFAULTS,
           CalendarMonth.DEFAULTS,
@@ -61,9 +69,27 @@ public record CalendarPreferences(
           CalendarGestures.DEFAULTS);
 
   public CalendarPreferences {
+    weekendDays = weekendDays.stream().distinct().sorted().toList();
     systemCalendars = List.copyOf(systemCalendars);
     ics = List.copyOf(ics);
     hiddenCalendars = List.copyOf(hiddenCalendars);
+  }
+
+  /** The days of the week that a week leaves out. */
+  public Set<DayOfWeek> hiddenInWeek() {
+    return hidden(week.showWeekends());
+  }
+
+  /** The days of the week that a month leaves out. */
+  public Set<DayOfWeek> hiddenInMonth() {
+    return hidden(month.showWeekends());
+  }
+
+  /** None if nothing would be left. */
+  private Set<DayOfWeek> hidden(boolean shown) {
+    return shown || weekendDays.size() == DayOfWeek.values().length
+        ? Set.of()
+        : Set.copyOf(weekendDays);
   }
 
   /** The views of the calendar. */

@@ -335,6 +335,8 @@ reopen_at = "last"
 days_count = 4
 plan_query = "todo:NEXT and sched:none"
 note_line = false
+weekend_days = ["saturday", "friday"]
+shade_weekends = true
 
 [calendar.hours]
 open_at = "now"
@@ -343,10 +345,12 @@ show_now = false
 lane_lines = 6
 deadlines = "with-all-day"
 max_columns = 3
+only_working_day = true
 
 [calendar.week]
 style = "lines"
 starts_on = "today"
+show_weekends = false
 
 [calendar.month]
 week_numbers = false
@@ -354,6 +358,7 @@ weeks = "needed"
 show_end_time = true
 other_months = "hidden"
 click_opens_day = false
+show_weekends = false
 
 [calendar.list]
 empty_days = true

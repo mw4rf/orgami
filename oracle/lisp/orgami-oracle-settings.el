@@ -67,6 +67,7 @@
     (org-agenda-skip-deadline-if-done)
     (org-agenda-skip-timestamp-if-done)
     (org-agenda-start-on-weekday)
+    (org-agenda-weekend-days)
     (org-agenda-span)
     (calendar-date-style)
     (org-agenda-dim-blocked-tasks)
