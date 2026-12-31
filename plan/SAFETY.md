@@ -330,6 +330,12 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   at any step leaves the folder as it was. The resolved text of an Org file is made of
   slices of the three versions and passes the gate's checks of content before it becomes
   an object. Reading a history takes no lock and changes neither a file nor the index.
+- **The files of a merge (M15-T11).** In the directory of git orgami has two files of its
+  own, `orgami-merge-index` and `orgami-merge-target`, written by git alone and deleted
+  by `store.GitMergeIndex` alone, with their locks: no other file of that directory is
+  deleted (the lock of the index on Windows apart, §10). The second is there from before
+  a merge moves the files until they are all in place: found at a later time, it tells
+  that a merge was cut short, and no file that the merge left in part is committed.
 - **The questions of ssh (M15-T03).** A run of git that may ask gets a socket of its own
   in `<data>/ask/` (a folder for the user alone, the socket too) and a random word of 256
   bits in its environment; `store.QuestionFiles` is the only writer there and never
